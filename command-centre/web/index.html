@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#151a18"><meta name="description" content="ARFTECH Command Centre — secure internal operations workspace.">
+  <title>Command Centre · ARFTECH</title><link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="./" aria-label="ARFTECH Command Centre home"><span class="brand-mark">A.</span><span><b>ARFTECH</b><small>COMMAND CENTRE</small></span></a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">⌂</span>Executive overview</button>
+        <div class="nav-heading">OPERATIONS</div>
+        <button class="nav-item" data-view="divisions"><span class="nav-icon">▦</span>Divisions <span class="nav-count">08</span></button>
+        <button class="nav-item" data-view="projects"><span class="nav-icon">◇</span>Projects</button>
+        <button class="nav-item" data-view="tasks"><span class="nav-icon">☷</span>Tasks</button>
+        <button class="nav-item" data-view="crm"><span class="nav-icon">◎</span>CRM & enquiries</button>
+        <button class="nav-item" data-view="partnerships"><span class="nav-icon">⇄</span>Partnerships</button>
+        <button class="nav-item" data-view="contracts"><span class="nav-icon">▤</span>Contracts & delivery</button>
+        <div class="nav-heading">CORPORATE</div>
+        <button class="nav-item" data-view="finance"><span class="nav-icon">₦</span>Finance & procurement</button>
+        <button class="nav-item" data-view="people"><span class="nav-icon">♙</span>People & HR</button>
+        <button class="nav-item" data-view="approvals"><span class="nav-icon">✓</span>Approvals</button>
+        <button class="nav-item" data-view="reports"><span class="nav-icon">▥</span>Reports</button>
+      </nav>
+      <div class="sidebar-bottom"><div class="security-chip"><span class="pulse"></span><span><b>Security first</b><small>Access-controlled workspace</small></span></div><a class="public-link" href="https://arftech.com.ng/" target="_blank" rel="noreferrer">← Public website</a></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="crumb">ARFTECH <span>/</span> <b id="crumbCurrent">Executive overview</b></div><div class="top-actions"><span class="environment">INTERNAL WORKSPACE</span><span class="avatar" aria-label="Not signed in">—</span></div></header>
+      <section class="content">
+        <div class="page-intro"><div><div class="eyebrow">ARFTECH LIMITED · OPERATING SYSTEM</div><h1 id="pageTitle">Executive overview</h1><p id="pageDescription">A consolidated view of delivery, people and business operations.</p></div><div class="date-label" id="todayLabel"></div></div>
+        <section class="connection-banner" id="connectionBanner" role="status"><span class="connection-dot"></span><div><b id="connectionTitle">Secure connection not configured</b><p id="connectionText">The Command Centre interface is ready. Live records remain locked until the identity provider and database are configured.</p></div><span class="status-tag" id="connectionStatus">SETUP REQUIRED</span></section>
+        <div id="viewContent"></div>
+        <footer><span>ARFTECH LIMITED</span><span>INTERNAL · CONFIDENTIAL · ACCESS CONTROLLED</span></footer>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
