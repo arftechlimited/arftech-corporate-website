@@ -208,3 +208,16 @@ Configure all of these together: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_S
 The callback accepts only identities already provisioned as active platform users with exactly one active organisation membership and database-assigned roles. It does not auto-register users or grant privileges from ID-token claims. An unprovisioned identity is denied. The CSRF cookie is intentionally readable by the first-party frontend; the frontend must copy it into the `X-CSRF-Token` header for unsafe API methods and logout.
 
 This is a generic implementation, not a claim that a provider has been selected or configured. Browser login remains disabled until the required environment variables and PostgreSQL are provided and tested against the chosen provider. Local logout revokes ARFTECH's session; provider-wide single sign-out is not implemented.
+
+## Super-admin user administration
+
+When PostgreSQL and `OIDC_ISSUER` are configured, the API mounts a protected user-administration router:
+
+- `GET /api/admin/users` lists provisioned users in the current organisation.
+- `POST /api/admin/users` provisions a user by their exact OIDC subject, email, display name and initial role assignments.
+- `PATCH /api/admin/users/:userId/status` activates or suspends that organisation membership. Suspension revokes every local session for the identity.
+- `PUT /api/admin/users/:userId/roles` replaces the user's role assignments.
+
+Every endpoint requires the `super_admin` role. Role changes and membership status changes are written to `audit_events` in the same database transaction. The API validates active division IDs, prevents duplicate assignments, prevents self-suspension and prevents suspending or removing the last active super administrator. Authorization is resolved from database records on each request, so role changes take effect without waiting for the OIDC token to expire.
+
+Provisioning requires the exact stable `sub` value issued by the configured identity provider; it is not an email-based auto-registration flow. Administrators must verify the identity subject against the selected provider before creating the account. No public registration or default administrator is created. Bootstrap the first super administrator through a reviewed, one-time database operation after the production organisation and identity-provider configuration are ready. Do not expose database credentials or bootstrap scripts to ordinary users.
