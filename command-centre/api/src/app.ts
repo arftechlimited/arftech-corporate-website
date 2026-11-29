@@ -558,8 +558,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   app.post("/api/hr/lifecycle-cases/:caseId/tasks", requireAnyRole("super_admin", "executive", "division_lead"), async (req, res) => {
     const p = req.principal!;
+    const caseId = typeof req.params.caseId === "string" ? req.params.caseId : "";
     if (!hrRepository?.addLifecycleTask || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.caseId ?? "")) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(caseId)) {
       res.status(400).json({ error: "invalid_lifecycle_case_id" }); return;
     }
     const parsed = CreateLifecycleTaskSchema.safeParse(req.body);
@@ -569,15 +570,16 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
         organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
         divisionIds: p.divisionIds,
         organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
-      }, req.params.caseId!, parsed.data));
+      }, caseId, parsed.data));
       res.status(201).json({ task });
     } catch { res.status(409).json({ error: "lifecycle_task_creation_conflict_or_forbidden" }); }
   });
 
   app.patch("/api/hr/lifecycle-tasks/:taskId", requireAuthenticated, async (req, res) => {
     const p = req.principal!;
+    const taskId = typeof req.params.taskId === "string" ? req.params.taskId : "";
     if (!hrRepository?.updateLifecycleTask || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.taskId ?? "")) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(taskId)) {
       res.status(400).json({ error: "invalid_lifecycle_task_id" }); return;
     }
     const parsed = UpdateLifecycleTaskSchema.safeParse(req.body);
@@ -587,7 +589,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
         organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
         divisionIds: p.divisionIds,
         organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
-      }, req.params.taskId!, parsed.data));
+      }, taskId, parsed.data));
       res.status(200).json({ task });
     } catch { res.status(403).json({ error: "lifecycle_task_update_forbidden_or_unavailable" }); }
   });
