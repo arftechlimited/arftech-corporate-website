@@ -98,8 +98,19 @@ try {
   const completedActivity = await crm.updateActivity(scopeA, activity.id, { completed: true, outcome: "Discovery completed" });
   assert.ok(completedActivity.completedAt, "activity completion records a timestamp");
   assert.equal(completedActivity.outcome, "Discovery completed");
-  const reopenedActivity = await crm.updateActivity(scopeA, activity.id, { completed: false });
+  const reopenedActivity = await crm.updateActivity(scopeA, activity.id, {
+    completed: false, dueAt: "2020-01-01T10:00:00.000Z",
+  });
   assert.equal(reopenedActivity.completedAt, null, "activity can be reopened");
+  const overdue = await crm.listActivities(scopeA, account.id, undefined, { overdue: true });
+  assert.equal(overdue.length, 1, "overdue filter returns unfinished activities past due");
+  assert.equal(overdue[0].id, activity.id);
+  const assigned = await crm.listActivities(scopeA, account.id, undefined, { ownerUserId: userA });
+  assert.equal(assigned.length, 1, "owner filter returns assigned activities");
+  const wrongOwner = await crm.listActivities(scopeA, account.id, undefined, { ownerUserId: userB });
+  assert.equal(wrongOwner.length, 0, "owner filter does not expose another tenant's work");
+  const wrongDivision = await crm.listActivities(scopeA, account.id, undefined, { divisionId: divB });
+  assert.equal(wrongDivision.length, 0, "division filter respects the user's division scope");
 
   const otherAccount = await crm.createAccount(scopeA, {
     divisionId: divA, legalName: "Separate Account Ltd", ownerUserId: userA,
