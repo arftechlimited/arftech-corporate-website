@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import {
-  CreateCrmAccountSchema, CreateCrmContactSchema, CreateCrmActivitySchema,
+  CreateCrmAccountSchema, CreateCrmContactSchema, CreateCrmActivitySchema,\n  UpdateCrmAccountSchema, UpdateCrmContactSchema, UpdateCrmActivitySchema,
   CrmAccountSchema, CrmContactSchema, CrmActivitySchema,
   type CrmMasterRepository,
 } from "./contracts.js";
@@ -78,6 +78,28 @@ export function createCrmMasterRouter(repository?: CrmMasterRepository) {
       return res.status(403).json({error:"division_scope_denied"});
     try{const activity=CrmActivitySchema.parse(await repository.createActivity(scope(p),parsed.data));return res.status(201).json({activity});}
     catch{return res.status(409).json({error:"crm_activity_creation_conflict_or_forbidden"});}
+  });
+
+  router.patch("/crm/accounts/:accountId",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!; if(!repository||!p.organisationId)return unavailable(res);
+    const id=uuid.safeParse(req.params.accountId);const parsed=UpdateCrmAccountSchema.safeParse(req.body);
+    if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_crm_account_update"});
+    try{const account=await repository.updateAccount(scope(p),id.data,parsed.data);if(!account)return res.status(404).json({error:"crm_account_not_found"});return res.json({account:CrmAccountSchema.parse(account)});}
+    catch{return res.status(409).json({error:"crm_account_update_conflict_or_forbidden"});}
+  });
+  router.patch("/crm/contacts/:contactId",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);
+    const id=uuid.safeParse(req.params.contactId);const parsed=UpdateCrmContactSchema.safeParse(req.body);
+    if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_crm_contact_update"});
+    try{const contact=await repository.updateContact(scope(p),id.data,parsed.data);if(!contact)return res.status(404).json({error:"crm_contact_not_found"});return res.json({contact:CrmContactSchema.parse(contact)});}
+    catch{return res.status(409).json({error:"crm_contact_update_conflict_or_forbidden"});}
+  });
+  router.patch("/crm/activities/:activityId",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);
+    const id=uuid.safeParse(req.params.activityId);const parsed=UpdateCrmActivitySchema.safeParse(req.body);
+    if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_crm_activity_update"});
+    try{const activity=await repository.updateActivity(scope(p),id.data,parsed.data);if(!activity)return res.status(404).json({error:"crm_activity_not_found"});return res.json({activity:CrmActivitySchema.parse(activity)});}
+    catch{return res.status(409).json({error:"crm_activity_update_conflict_or_forbidden"});}
   });
   return router;
 }
