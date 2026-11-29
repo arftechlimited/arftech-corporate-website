@@ -78,7 +78,7 @@ export const AttendanceRecordSchema = z.object({
   clockInAt: z.string().datetime(),
   clockOutAt: z.string().datetime().nullable(),
   status: AttendanceStatusSchema,
-});
+}).strict();
 export const AttendanceListSchema = z.array(AttendanceRecordSchema).max(200);
 export const AnnouncementSchema = z.object({
   id: z.string().uuid(),
@@ -87,7 +87,7 @@ export const AnnouncementSchema = z.object({
   divisionId: z.string().min(2).max(100).nullable(),
   publishedAt: z.string().datetime(),
   expiresAt: z.string().datetime().nullable(),
-});
+}).strict();
 export const CreateAnnouncementSchema = z.object({
   title: z.string().trim().min(3).max(160),
   body: z.string().trim().min(1).max(5000),
