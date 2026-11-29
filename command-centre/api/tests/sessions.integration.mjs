@@ -49,12 +49,14 @@ try {
   const adminRepo = new PostgresUserAdministrationRepository(pool, identityProvider);
   const adminSession = await store.create({ identityProvider, identitySubject });
   const listed = await adminRepo.listSessions(organisationId,userId);
-  assert.equal(listed.length,1);
-  assert.match(listed[0].session_id,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-  assert.equal("token_hash" in listed[0],false,"administrative session listings never expose credential digests");
-  assert.equal(await adminRepo.revokeSession(organisationId,"session-admin",userId,listed[0].session_id,identityProvider),true);
+  assert.equal(listed.length,2,"administration lists historical and active sessions");
+  assert.ok(listed.every(session=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(session.session_id)));
+  assert.ok(listed.every(session=>!("token_hash" in session)),"administrative session listings never expose credential digests");
+  const activeAdminSession=listed.find(session=>session.revoked_at===null);
+  assert.ok(activeAdminSession);
+  assert.equal(await adminRepo.revokeSession(organisationId,"session-admin",userId,activeAdminSession.session_id,identityProvider),true);
   assert.equal(await store.resolve(adminSession.sessionToken),null,"administrative revocation invalidates the underlying browser token");
-  assert.equal(await adminRepo.revokeSession(organisationId,"session-admin",userId,listed[0].session_id,identityProvider),false,"session revocation is idempotent");
+  assert.equal(await adminRepo.revokeSession(organisationId,"session-admin",userId,activeAdminSession.session_id,identityProvider),false,"session revocation is idempotent");
 
   const second = await store.create({ identityProvider, identitySubject });
   const third = await store.create({ identityProvider, identitySubject });
@@ -64,6 +66,7 @@ try {
 
   process.stdout.write("PostgreSQL session integration checks passed: hashed token storage, active lookup, CSRF, administrative session listing without token digests, single-session and identity-wide revocation.\\n");
 } finally {
+  await pool.query("DELETE FROM organisation_memberships WHERE organisation_id = $1::uuid", [organisationId]).catch(() => undefined);
   await pool.query("DELETE FROM organisations WHERE id = $1::uuid", [organisationId]).catch(() => undefined);
   await pool.query("DELETE FROM platform_users WHERE id = $1", [adminUserId]).catch(() => undefined);
   await pool.query("DELETE FROM platform_users WHERE id = $1", [userId]).catch(() => undefined);
