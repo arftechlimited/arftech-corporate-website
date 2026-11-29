@@ -34,8 +34,8 @@ function mapApproval(row: ApprovalRow) {
     resourceType: row.resource_type,
     resourceId: row.resource_id,
     summary: row.summary,
-    amount: row.amount,
-    currency: row.currency,
+    amount: row.amount ?? null,
+    currency: row.currency ?? null,
     status: row.status,
     requestedByUserId: row.requested_by_user_id,
     assignedToUserId: row.assigned_to_user_id,
@@ -126,7 +126,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
   }
   async list(scope: ApprovalAccessScope, filters: { status?: "pending" | "approved" | "rejected" | "cancelled" }) {
     const result = await this.db.query<ApprovalRow>(
-      `SELECT a.id, a.approval_type, a.resource_type, a.resource_id, a.summary,
+      `SELECT a.id, a.approval_type, a.resource_type, a.resource_id, a.summary, a.amount::text AS amount, a.currency,
               a.status, a.requested_by_user_id, a.assigned_to_user_id,
               a.decision_note, a.decided_by_user_id, a.decided_at, a.created_at
        FROM approvals a
