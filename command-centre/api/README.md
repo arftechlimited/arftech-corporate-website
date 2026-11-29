@@ -229,3 +229,9 @@ When PostgreSQL is configured, the API mounts `GET /api/admin/audit-events`. It 
 The Command Centre browser includes a read-only Security Audit Centre. User administration and audit administration routers are mounted under the protected `/api/admin` prefix. User administration remains disabled until both PostgreSQL and an OIDC issuer are configured; audit administration requires PostgreSQL. The browser obtains its CSRF value from the short-lived same-origin-readable `__Host-arftech_csrf` cookie created during the OIDC callback and sends it in `X-CSRF-Token`; the session cookie itself remains HttpOnly.
 
 Audit visibility is tenant-scoped. Do not expose raw request bodies, authorization headers, cookies, access tokens or secrets in audit metadata. The current request audit middleware records route template, method, outcome, request ID, IP address and user-agent; administrative write paths additionally record structured action metadata.
+
+## Administrator session management
+
+The super-admin user directory exposes `GET /api/admin/users/:userId/sessions` to list the target user's recent session metadata (up to 100 rows), and `DELETE /api/admin/users/:userId/sessions/:sessionId` to revoke one session. The session identifier is the stored SHA-256 token digest, never the raw browser bearer token. Revocation verifies that the session belongs to the target identity within the caller's organisation and writes a security audit event. Both routes require an authenticated super-admin session and CSRF validation for DELETE. Suspending a user continues to revoke all of that identity's sessions.
+
+Session metadata includes creation, last-seen, expiry, revocation timestamp and reason. It intentionally does not expose session cookies, CSRF tokens or token material. The browser UI presents session history and a per-session revoke action from the user directory. Production use remains gated on a configured HTTPS OIDC deployment and PostgreSQL.
