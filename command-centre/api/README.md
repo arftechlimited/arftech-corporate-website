@@ -34,6 +34,15 @@ The response contract includes active projects, at-risk projects, open and overd
 - Creation and updates require an operational role; division leads cannot create tasks outside assigned divisions. Repository calls receive verified organisation, actor, division and project scope.
 - Task routes fail closed until a tenant-aware repository is injected; no live records are generated or exposed.
 
+## Approval and governance API
+
+- `GET /api/approvals` lists the caller's authorised approval queue through an injected repository; optional status filtering is validated.
+- `POST /api/approvals` submits a purchase, project or other resource approval request with a bounded summary and optional assignee.
+- `POST /api/approvals/:approvalId/decision` records an approve/reject decision and requires a written reason.
+- Decision endpoints are restricted to super administrators, executives and finance roles. Staff and other operational roles cannot decide approvals.
+- Repository implementations must enforce organisation membership, assignee authority, separation of duties (requesters cannot approve their own requests), pending-only decisions, and persist the decision plus audit event atomically.
+- All approval endpoints fail closed until an implementation is injected. No approval records are fabricated, and these routes do not yet constitute a live approval workflow.
+
 ## CRM and business development API
 
 - `GET /api/crm/enquiries` lists enquiries with optional division and pipeline-status filters.
