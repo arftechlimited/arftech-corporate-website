@@ -16,14 +16,15 @@ test("persists hashed state and atomically consumes/decrypts PKCE verifier", asy
         rows.set(values[0], {
           nonce: values[1], code_verifier_ciphertext: values[2],
           code_verifier_iv: values[3], code_verifier_auth_tag: values[4],
-          created_at: values[5], expires_at: values[6],
+          created_at: values[5], expires_at: values[6], browser_binding_hash: values[7],
         });
         return { rows: [] };
       }
       if (sql.includes("DELETE FROM oidc_login_transactions") && sql.includes("RETURNING nonce")) {
         const row = rows.get(values[0]);
-        rows.delete(values[0]);
-        return { rows: row ? [row] : [] };
+        const bindingMatches = row && row.browser_binding_hash === values[1];
+        if (bindingMatches) rows.delete(values[0]);
+        return { rows: bindingMatches ? [row] : [] };
       }
       if (sql.includes("DELETE FROM oidc_login_transactions")) {
         const count = rows.size;
@@ -36,13 +37,15 @@ test("persists hashed state and atomically consumes/decrypts PKCE verifier", asy
   const key = randomBytes(32).toString("hex");
   const store = new PostgresOidcTransactionStore(db, key);
   const tx = createOidcLoginTransaction();
-  await store.create(tx);
+  const browserBinding = randomBytes(32).toString("base64url");
+  await store.create(tx, browserBinding);
   assert.equal(rows.size, 1);
   assert.notEqual([...rows.keys()][0], tx.state);
-  const restored = await store.consume(tx.state);
+  assert.equal(await store.consume(tx.state, randomBytes(32).toString("base64url")), null);
+  const restored = await store.consume(tx.state, browserBinding);
   assert.equal(restored?.nonce, tx.nonce);
   assert.equal(restored?.codeVerifier, tx.codeVerifier);
-  assert.equal(await store.consume(tx.state), null);
+  assert.equal(await store.consume(tx.state, browserBinding), null);
 });
 
 test("rejects invalid transaction before persistence", async () => {
