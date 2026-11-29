@@ -116,3 +116,9 @@ test("logout requires CSRF validation before revoking and clears session cookies
     assert.match(accepted.headers.get("set-cookie")!, /__Host-arftech_session=;/);
   });
 });
+
+test("rejects issuer query strings and insecure provider or redirect endpoints", () => {
+  assert.throws(() => setup({ issuer: "https://identity.example/tenant?next=unsafe" }), /issuer_must_not_contain_query/);
+  assert.throws(() => setup({ issuer: "http://identity.example/tenant" }), /must_be_https/);
+  assert.throws(() => setup({ redirectUri: "http://api.arftech.com.ng/auth/oidc/callback" }), /must_be_https/);
+});
