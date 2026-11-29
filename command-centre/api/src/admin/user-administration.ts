@@ -13,8 +13,8 @@ const CreateSchema = z.object({identitySubject:z.string().trim().min(1).max(255)
 const ActiveSchema = z.object({isActive:z.boolean()}).strict();
 const ReplaceRolesSchema = z.object({roles:RolesSchema}).strict();
 
-async function actorId(tx:Tx, org:string, subject:string):Promise<string> {
- const r=await tx.query<{id:string}>("SELECT pu.id::text AS id FROM platform_users pu JOIN organisation_memberships om ON om.user_id=pu.id WHERE pu.identity_subject=$1 AND om.organisation_id=$2 AND om.membership_status='active' LIMIT 1",[subject,org]);
+async function actorId(tx:Tx, org:string, subject:string, provider:string):Promise<string> {
+ const r=await tx.query<{id:string}>("SELECT pu.id::text AS id FROM platform_users pu JOIN organisation_memberships om ON om.user_id=pu.id WHERE pu.identity_provider=$2 AND pu.identity_subject=$3 AND om.organisation_id=$1 AND om.membership_status='active' LIMIT 1",[org,provider,subject]);
  if(!r.rows[0]) throw new Error("admin_actor_not_found"); return r.rows[0].id;
 }
 async function audit(tx:Tx, actor:string, org:string, action:string, target:string, metadata:unknown):Promise<void> {
@@ -29,7 +29,7 @@ export class PostgresUserAdministrationRepository {
  }
  async create(org:string, actorSubject:string, input:z.infer<typeof CreateSchema>) {
   return this.db.transaction(async tx=>{
-   const actor=await actorId(tx,org,actorSubject);
+   const actor=await actorId(tx,org,actorSubject,this.identityProvider);
    const divisions=[...new Set(input.roles.flatMap(x=>x.divisionId?[x.divisionId]:[]))];
    if(divisions.length){const d=await tx.query<{id:string}>("SELECT id FROM divisions WHERE is_active=true AND id=ANY($1::text[])",[divisions]);if(d.rows.length!==divisions.length)throw new Error("invalid_or_inactive_division");}
    const id=randomUUID();
@@ -41,7 +41,7 @@ export class PostgresUserAdministrationRepository {
  }
  async setActive(org:string, actorSubject:string, userId:string, active:boolean) {
   return this.db.transaction(async tx=>{
-   const actor=await actorId(tx,org,actorSubject);
+   const actor=await actorId(tx,org,actorSubject,this.identityProvider);
    const target=await tx.query<{id:string;identity_provider:string;identity_subject:string;membership_status:string}>("SELECT pu.id::text AS id,pu.identity_provider,pu.identity_subject,om.membership_status FROM platform_users pu JOIN organisation_memberships om ON om.user_id=pu.id WHERE pu.id=$1 AND om.organisation_id=$2 FOR UPDATE OF pu,om",[userId,org]);
    const row=target.rows[0]; if(!row)return null; if(row.id===actor && !active)throw new Error("cannot_suspend_own_account");
    if((row.membership_status==="active")===active)return {identityProvider:row.identity_provider,identitySubject:row.identity_subject};
@@ -55,7 +55,7 @@ export class PostgresUserAdministrationRepository {
  }
  async replaceRoles(org:string, actorSubject:string, userId:string, roles:z.infer<typeof RolesSchema>) {
   return this.db.transaction(async tx=>{
-   const actor=await actorId(tx,org,actorSubject);
+   const actor=await actorId(tx,org,actorSubject,this.identityProvider);
    const target=await tx.query<{id:string;identity_provider:string;identity_subject:string}>("SELECT pu.id::text AS id,pu.identity_provider,pu.identity_subject FROM platform_users pu JOIN organisation_memberships om ON om.user_id=pu.id WHERE pu.id=$1 AND om.organisation_id=$2 FOR UPDATE OF pu,om",[userId,org]);
    const row=target.rows[0]; if(!row)return null;
    const old=await tx.query<{role:string;division_id:string|null}>("SELECT role,division_id FROM user_roles WHERE user_id=$1",[userId]);
