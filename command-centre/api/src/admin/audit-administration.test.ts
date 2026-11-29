@@ -7,10 +7,10 @@ const organisationId = "123e4567-e89b-42d3-a456-426614174002";
 test("audit register is tenant-scoped, searchable, filtered and paginated", async () => {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
   const repository = new PostgresAuditAdministrationRepository({
-    async query(sql, values = []) {
+    async query<Row>(sql: string, values: readonly unknown[] = []): Promise<{ rows: Row[] }> {
       calls.push({ sql, values });
-      if (sql.includes("count(*)")) return { rows: [{ total: "31" }] };
-      return { rows: [{ id: "event-1", action: "platform_user.suspended", outcome: "success" }] };
+      if (sql.includes("count(*)")) return { rows: [{ total: "31" } as Row] };
+      return { rows: [{ id: "event-1", action: "platform_user.suspended", outcome: "success" } as Row] };
     },
   });
   const result = await repository.list(organisationId, {
@@ -34,7 +34,7 @@ test("audit register is tenant-scoped, searchable, filtered and paginated", asyn
 test("audit register never accepts caller-provided SQL fragments", async () => {
   let values: readonly unknown[] = [];
   const repository = new PostgresAuditAdministrationRepository({
-    async query(_sql, params = []) { values = params; return { rows: [{ total: "0" }] }; },
+    async query<Row>(_sql: string, params: readonly unknown[] = []): Promise<{ rows: Row[] }> { values = params; return { rows: [{ total: "0" } as Row] }; },
   });
   await repository.list(organisationId, { q: "' OR 1=1 --", page: 1, limit: 25 });
   assert.ok(values.slice(1).every(value => value === "' OR 1=1 --"));
