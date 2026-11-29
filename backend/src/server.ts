@@ -1,0 +1,80 @@
+import "dotenv/config";
+import cors from "cors";
+import express, { type ErrorRequestHandler } from "express";
+import helmet from "helmet";
+import healthRouter from "./routes/health";
+
+const app = express();
+const port = Number(process.env.PORT ?? 4000);
+const allowedOrigins = (process.env.CORS_ORIGINS ?? "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow server-to-server and local command-line requests with no Origin.
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error("Origin is not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
+app.use(express.json({ limit: "1mb" }));
+
+app.get("/", (_request, response) => {
+  response.status(200).json({
+    name: "ARFTECH Platform API",
+    version: "0.1.0",
+    documentation: "See backend/README.md in the repository.",
+  });
+});
+
+app.use("/api/v1/health", healthRouter);
+
+app.use((_request, response) => {
+  response.status(404).json({
+    success: false,
+    error: { code: "NOT_FOUND", message: "The requested resource was not found." },
+  });
+});
+
+const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
+  // Do not expose stack traces or internal error details to clients.
+  const message = error instanceof Error ? error.message : "Unexpected server error";
+  const status = message === "Origin is not allowed by CORS" ? 403 : 500;
+  response.status(status).json({
+    success: false,
+    error: {
+      code: status === 403 ? "CORS_FORBIDDEN" : "INTERNAL_SERVER_ERROR",
+      message: status === 403 ? "This origin is not allowed." : "An unexpected error occurred.",
+    },
+  });
+};
+
+app.use(errorHandler);
+
+const server = app.listen(port, () => {
+  console.log(`ARFTECH Platform API listening on port ${port}`);
+});
+
+const shutdown = (signal: string) => {
+  console.log(`${signal} received; closing HTTP server`);
+  server.close((error) => {
+    if (error) {
+      console.error("Error while closing server", error);
+      process.exit(1);
+    }
+    process.exit(0);
+  });
+};
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
