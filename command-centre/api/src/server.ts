@@ -74,6 +74,7 @@ const userAdministrationRouter = database && sessionStore && issuer
   ? createUserAdministrationRouter({
       repository: new PostgresUserAdministrationRepository(database, issuer),
       sessionStore,
+      identityProvider: issuer,
     })
   : undefined;
 
