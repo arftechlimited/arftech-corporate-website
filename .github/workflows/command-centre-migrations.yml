@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "command-centre/api/migrations/**"
+      - "command-centre/api/tests/**"
       - ".github/workflows/command-centre-migrations.yml"
   pull_request:
     paths:
