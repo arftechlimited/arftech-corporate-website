@@ -127,6 +127,10 @@ jobs:
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
         run: node tests/sessions.integration.mjs
+      - name: Verify OIDC transaction storage and replay protection
+        env:
+          DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
+        run: node tests/oidc-transactions.integration.mjs
       - name: Verify tenant isolation constraints
         env:
           PGHOST: localhost
