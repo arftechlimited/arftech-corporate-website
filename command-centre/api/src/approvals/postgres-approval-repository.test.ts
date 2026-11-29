@@ -104,3 +104,65 @@ test("non-approver cannot call repository decision method", async () => {
   }), /approval_decision_role_required/);
   assert.equal(calls.length, 0);
 });
+
+
+test("assigned approval cannot be decided by a different approver", async () => {
+  const { db, calls } = fakeDatabase((sql) => {
+    if (sql.includes("SELECT u.id")) return [{ id: "123e4567-e89b-42d3-a456-426614174001" }];
+    if (sql.includes("FROM approvals")) return [{
+      id: "123e4567-e89b-42d3-a456-426614174002",
+      approval_type: "purchase", resource_type: "purchase_request", resource_id: "PR-02",
+      summary: "Restricted equipment purchase", status: "pending",
+      requested_by_user_id: "123e4567-e89b-42d3-a456-426614174003",
+      assigned_to_user_id: "123e4567-e89b-42d3-a456-426614174004",
+      decision_note: null, decided_by_user_id: null, decided_at: null,
+      created_at: "2026-11-29T12:00:00.000Z",
+    }];
+    return [];
+  });
+  const repo = new PostgresApprovalRepository(db);
+  const result = await repo.decide(scope, "123e4567-e89b-42d3-a456-426614174002", {
+    decision: "approved", note: "Reviewed and approved",
+  });
+  assert.equal(result, null);
+  assert.equal(calls.find((call) => call.sql.includes("FROM approvals"))?.values[1], scope.organisationId);
+  assert.equal(calls.some((call) => call.sql.includes("UPDATE approvals")), false);
+  assert.equal(calls.some((call) => call.sql.includes("INSERT INTO audit_events")), false);
+});
+
+test("a repeated decision cannot update or audit an approval twice", async () => {
+  let status: "pending" | "approved" = "pending";
+  const { db, calls } = fakeDatabase((sql) => {
+    if (sql.includes("SELECT u.id")) return [{ id: "123e4567-e89b-42d3-a456-426614174001" }];
+    if (sql.includes("FROM approvals")) return [{
+      id: "123e4567-e89b-42d3-a456-426614174002",
+      approval_type: "purchase", resource_type: "purchase_request", resource_id: "PR-03",
+      summary: "Equipment purchase", status,
+      requested_by_user_id: "123e4567-e89b-42d3-a456-426614174003",
+      assigned_to_user_id: null, decision_note: null, decided_by_user_id: null,
+      decided_at: null, created_at: "2026-11-29T12:00:00.000Z",
+    }];
+    if (sql.includes("UPDATE approvals")) {
+      if (status !== "pending") return [];
+      status = "approved";
+      return [{
+        id: "123e4567-e89b-42d3-a456-426614174002",
+        approval_type: "purchase", resource_type: "purchase_request", resource_id: "PR-03",
+        summary: "Equipment purchase", status: "approved",
+        requested_by_user_id: "123e4567-e89b-42d3-a456-426614174003",
+        assigned_to_user_id: null, decision_note: "Within budget",
+        decided_by_user_id: "123e4567-e89b-42d3-a456-426614174001",
+        decided_at: "2026-11-29T12:30:00.000Z", created_at: "2026-11-29T12:00:00.000Z",
+      }];
+    }
+    return [];
+  });
+  const repo = new PostgresApprovalRepository(db);
+  const id = "123e4567-e89b-42d3-a456-426614174002";
+  const first = await repo.decide(scope, id, { decision: "approved", note: "Within budget" });
+  const second = await repo.decide(scope, id, { decision: "rejected", note: "Reconsidered" });
+  assert.equal(first?.status, "approved");
+  assert.equal(second, null);
+  assert.equal(calls.filter((call) => call.sql.includes("UPDATE approvals")).length, 1);
+  assert.equal(calls.filter((call) => call.sql.includes("INSERT INTO audit_events")).length, 1);
+});
