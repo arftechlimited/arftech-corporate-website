@@ -1,6 +1,6 @@
 import express from "express";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+import { existsSync } from "node:fs";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -848,9 +848,13 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   // Serve the private Command Centre UI from the same HTTPS origin as its API and OIDC routes.
   // Resolve relative to this module so both tsx (src/) and compiled (dist/) runs find command-centre/web.
+  const webRootCandidates = [
+    resolve(process.cwd(), "command-centre/web"),
+    resolve(process.cwd(), "../web"),
+  ];
   const webRoot = process.env.COMMAND_CENTRE_WEB_ROOT
     ? resolve(process.env.COMMAND_CENTRE_WEB_ROOT)
-    : resolve(dirname(fileURLToPath(import.meta.url)), "../../web");
+    : webRootCandidates.find(existsSync) ?? webRootCandidates[0]!;
   app.use(express.static(webRoot, {
     index: "index.html",
     dotfiles: "deny",
