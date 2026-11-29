@@ -18,9 +18,11 @@ import { createCrmMasterRouter } from "./crm/routes.js";
 import type { CrmMasterRepository } from "./crm/contracts.js";
 import { createContractRouter } from "./contracts/routes.js";
 import type { ContractRepository } from "./contracts/contracts.js";
+import { createNotificationRouter } from "./notifications/routes.js";
+import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -68,6 +70,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
   app.use("/api", createPartnershipRouter(partnershipRepository));
   app.use("/api", createContractRouter(contractRepository));
+  app.use("/api", createNotificationRouter(notificationRepository));
 
   app.get("/api/divisions", requireAuthenticated, (req, res) => {
     const principal = req.principal!;
