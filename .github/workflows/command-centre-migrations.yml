@@ -102,6 +102,10 @@ jobs:
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
         run: node tests/projects-tasks.integration.mjs
+      - name: Verify CRM repository against PostgreSQL
+        env:
+          DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
+        run: node tests/crm.integration.mjs
       - name: Verify tenant isolation constraints
         env:
           PGHOST: localhost
