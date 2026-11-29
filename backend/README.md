@@ -22,6 +22,20 @@ Admin endpoints require a valid OIDC bearer token and an active identity pre-reg
 
 Configure `STAFF_OIDC_ISSUER`, `STAFF_OIDC_AUDIENCE`, and `STAFF_OIDC_JWKS_URL` only after ARFTECH selects and configures an identity provider. Keep all settings in hosting secrets, not Git.
 
+## Internal dashboard
+
+The isolated dashboard shell is at `/admin/` and is not linked from the public company navigation. It includes overview metrics, enquiry management, project pipeline and project activity views.
+
+Before enabling staff access:
+1. Deploy the API over HTTPS and set `admin/config.js` `apiBaseUrl` to its API origin.
+2. Select and configure an approved OIDC identity provider; integrate its client so `window.arftechAuth` exposes `signIn()`, `getAccessToken()`, and `signOut()`.
+3. Set `identityProviderConfigured: true` only after that integration is complete.
+4. Configure the API's issuer, audience, JWKS URL, CORS allow-list and database secrets in the hosting environment.
+5. Provision staff identities through a controlled administrative process; do not expose public staff registration.
+6. Verify the dashboard with test accounts for admin, staff and viewer roles before launch.
+
+The dashboard does not store access tokens in browser storage. It requests a short-lived access token from the identity-provider client for API calls. The static dashboard page may be publicly reachable, but all operational data and changes remain protected by API authentication and role checks. Do not treat a hidden URL or `noindex` metadata as an access-control measure.
+
 ## Database
 
 See `database/README.md`, `database/001_initial_enquiries.sql`, and `database/002_staff_access_audit.sql`. No database is provisioned by this repository. Apply reviewed migrations to a non-production database first.
