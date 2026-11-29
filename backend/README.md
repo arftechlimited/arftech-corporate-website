@@ -57,6 +57,10 @@ The dashboard does not store access tokens in browser storage. It requests a sho
 
 See `database/README.md`, `database/001_initial_enquiries.sql`, and `database/002_staff_access_audit.sql`. No database is provisioned by this repository. Apply reviewed migrations to a non-production database first.
 
+## Staging and release
+
+Follow [`docs/STAGING-AND-RELEASE-RUNBOOK.md`](../docs/STAGING-AND-RELEASE-RUNBOOK.md) before provisioning staging resources or preparing a release. The runbook is a checklist, not approval to create paid infrastructure or deploy production.
+
 ## Security and launch guardrails
 
 - No BVN, NIN, identity documents, passwords, or payment credentials in the enquiry workflow.
