@@ -12,8 +12,9 @@ import { CreateTaskSchema, UpdateTaskSchema, TaskListSchema, type TaskRepository
 import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, EnquiryStatusSchema, type CrmRepository } from "./crm/contracts.js";
 import { CreateApprovalSchema, DecideApprovalSchema, ApprovalListSchema, ApprovalStatusSchema, type ApprovalRepository } from "./approvals/contracts.js";
 import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSchema, SupplierListSchema, RequisitionListSchema, BudgetListSchema, FinanceSummarySchema, CurrencySchema, type FinanceRepository } from "./finance/contracts.js";
+import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository) {
   const app = express();
 
   app.disable("x-powered-by");
