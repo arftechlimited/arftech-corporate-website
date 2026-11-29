@@ -32,7 +32,7 @@ Migration `migrations/0002_operational_data.sql` defines organisations, active m
 
 The original projects table predates tenant ownership. Its organisation ID remains nullable only as a migration bridge; production is blocked until all existing projects are mapped and a follow-up migration enforces NOT NULL. See [the data-layer plan](../../docs/command-centre-data-layer.md).
 
-`src/data/operational-repository.ts` defines tenant-scoped repository contracts. No PostgreSQL driver or query implementation is connected yet. Every future repository must enforce organisation membership and division/project scope in SQL.
+`src/data/operational-repository.ts` defines tenant-scoped repository contracts. A PostgreSQL-backed executive overview provider now contains parameterized, organisation-scoped aggregate queries and verifies that the requesting OIDC subject has an active organisation membership before reading metrics. Its SQL client is injected; no PostgreSQL driver, connection pool or production database is configured yet. Every future repository must enforce organisation membership and division/project scope in SQL.
 
 ## Division catalogue
 
