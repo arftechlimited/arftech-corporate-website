@@ -27,3 +27,12 @@ test("approval list rejects malformed provider output", () => {
   assert.equal(ApprovalListSchema.safeParse([]).success, true);
   assert.equal(ApprovalListSchema.safeParse([{ id: "bad" }]).success, false);
 });
+
+test("financial approval requests require paired exact-decimal amount and currency", () => {
+  const base = { approvalType: "purchase", resourceType: "purchase_request", resourceId: "PR-10", summary: "Equipment purchase" };
+  assert.equal(CreateApprovalSchema.safeParse({ ...base, amount: "250000.00", currency: "NGN" }).success, true);
+  assert.equal(CreateApprovalSchema.safeParse({ ...base, amount: "250000.00" }).success, false);
+  assert.equal(CreateApprovalSchema.safeParse({ ...base, amount: 250000, currency: "NGN" }).success, false);
+  assert.equal(CreateApprovalSchema.safeParse({ ...base, amount: "0.00", currency: "NGN" }).success, false);
+  assert.equal(CreateApprovalSchema.safeParse({ ...base, amount: "250000.00", currency: "naira" }).success, false);
+});
