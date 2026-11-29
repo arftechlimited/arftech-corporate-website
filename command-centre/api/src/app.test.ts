@@ -9,6 +9,7 @@ import type { TaskRepository } from "./tasks/contracts.js";
 import type { CrmRepository } from "./crm/contracts.js";
 import type { ApprovalRepository } from "./approvals/contracts.js";
 import type { FinanceRepository } from "./finance/contracts.js";
+import type { HrRepository } from "./hr/contracts.js";
 
 async function withServer(
   verifier: TokenVerifier | undefined,
@@ -510,4 +511,77 @@ test("finance role can allocate budgets and repository receives tenant scope", a
     assert.deepEqual(await response.json(), { budget: { id: "budget-created" } });
     assert.equal(capturedOrganisation, "arftech");
   }, undefined, undefined, undefined, undefined, undefined, repository);
+});
+
+
+test("HR endpoints fail closed without a configured repository", async () => {
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const response = await fetch(`${base}/api/hr/staff`, { headers: { authorization: "Bearer test-token" } });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "hr_data_source_not_configured" });
+  });
+});
+
+test("HR leave request validates dates and returns tenant-scoped result", async () => {
+  let receivedScope = "";
+  const hrRepository: HrRepository = {
+    listStaff: async () => [],
+    createStaff: async () => ({}),
+    listLeaveRequests: async () => [],
+    createLeaveRequest: async (scope, input) => {
+      receivedScope = scope.organisationId;
+      return {
+        id: "9c00b741-4a8a-4c35-a8f9-1c98e13d10c1",
+        employeeProfileId: "9c00b741-4a8a-4c35-a8f9-1c98e13d10c2",
+        leaveType: input.leaveType, startDate: input.startDate, endDate: input.endDate,
+        reason: input.reason, status: "pending",
+        approvalId: "9c00b741-4a8a-4c35-a8f9-1c98e13d10c3",
+        createdAt: "2026-11-29T10:00:00.000Z",
+      };
+    },
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const invalid = await fetch(`${base}/api/hr/leave-requests`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        leaveType: "annual", startDate: "2026-12-10", endDate: "2026-12-01",
+        reason: "Family leave request.",
+      }),
+    });
+    assert.equal(invalid.status, 400);
+    const valid = await fetch(`${base}/api/hr/leave-requests`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        leaveType: "annual", startDate: "2026-12-01", endDate: "2026-12-05",
+        reason: "Family leave request for these dates.",
+      }),
+    });
+    assert.equal(valid.status, 201);
+    assert.equal(receivedScope, "arftech");
+  }, undefined, undefined, undefined, undefined, undefined, undefined, hrRepository);
+});
+
+test("HR staff profile creation is restricted to executive administrators", async () => {
+  let created = false;
+  const hrRepository: HrRepository = {
+    listStaff: async () => [],
+    createStaff: async () => { created = true; return {}; },
+    listLeaveRequests: async () => [],
+    createLeaveRequest: async () => ({}),
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const response = await fetch(`${base}/api/hr/staff`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        userId: "9c00b741-4a8a-4c35-a8f9-1c98e13d10c1",
+        employeeCode: "ARF-EMP-001", divisionId: "artificial-intelligence-automation",
+        jobTitle: "Software Engineer", startDate: "2026-11-29",
+      }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(created, false);
+  }, undefined, undefined, undefined, undefined, undefined, undefined, hrRepository);
 });
