@@ -1,4 +1,6 @@
 import express from "express";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -843,6 +845,20 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       }
     },
   );
+
+  // Serve the private Command Centre UI from the same HTTPS origin as its API and OIDC routes.
+  // Resolve relative to this module so both tsx (src/) and compiled (dist/) runs find command-centre/web.
+  const webRoot = process.env.COMMAND_CENTRE_WEB_ROOT
+    ? resolve(process.env.COMMAND_CENTRE_WEB_ROOT)
+    : resolve(dirname(fileURLToPath(import.meta.url)), "../../web");
+  app.use(express.static(webRoot, {
+    index: "index.html",
+    dotfiles: "deny",
+    fallthrough: true,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith("index.html")) res.setHeader("Cache-Control", "no-store");
+    },
+  }));
 
   app.use((_req, res) => res.status(404).json({ error: "not_found" }));
   return app;
