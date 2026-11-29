@@ -98,6 +98,25 @@ try {
      VALUES ($1::uuid,$2::uuid,$3::uuid,1,ARRAY['finance']::text[])`,
     [randomUUID(),organisationId,approvalId],
   );
+
+  const recentlyAdvancedApprovalId = randomUUID();
+  await db.query(
+    `INSERT INTO approvals (id,organisation_id,requested_by_user_id,approval_type,resource_type,resource_id,summary,status,created_at,updated_at)
+     VALUES ($1::uuid,$2::uuid,$3::uuid,'Purchase approval','purchase_order','PO-ESC-2','Recently advanced approval','pending',now()-interval '3 hours',now())`,
+    [recentlyAdvancedApprovalId,organisationId,userId],
+  );
+  await db.query(
+    `INSERT INTO approval_stages (id,organisation_id,approval_id,stage_number,approver_roles,decision,decided_by_user_id,decided_at)
+     VALUES ($1::uuid,$2::uuid,$3::uuid,1,ARRAY['finance']::text[],'approved',$4::uuid,now()),
+            ($5::uuid,$2::uuid,$3::uuid,2,ARRAY['executive']::text[],NULL,NULL,NULL)`,
+    [randomUUID(),organisationId,recentlyAdvancedApprovalId,financeUserId,randomUUID()],
+  );
+  await db.query(
+    `INSERT INTO approval_history (id,organisation_id,approval_id,event_type,actor_user_id,metadata,created_at)
+     VALUES ($1::uuid,$2::uuid,$3::uuid,'stage_approved',$4::uuid,'{"completedStage":1,"nextStage":2}'::jsonb,now())`,
+    [randomUUID(),organisationId,recentlyAdvancedApprovalId,financeUserId],
+  );
+
   assert.deepEqual(await generateApprovalEscalationReminders(db),{approvalsEscalated:1,notificationsCreated:2},
     "overdue stage notifies current finance authority and configured executive oversight");
   assert.deepEqual(await generateApprovalEscalationReminders(db),{approvalsEscalated:0,notificationsCreated:0},
@@ -107,6 +126,8 @@ try {
     [organisationId,approvalId],
   );
   assert.deepEqual(escalationHistory.rows,[{event_type:"escalated",stage_number:"1"}]);
+  const advancedHistory = await db.query("SELECT count(*)::int AS count FROM approval_history WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND event_type='escalated'",[organisationId,recentlyAdvancedApprovalId]);
+  assert.equal(advancedHistory.rows[0].count,0,"the next stage gets a fresh escalation clock even when the overall request is old");
   const escalationInbox = await db.query(
     "SELECT count(*)::int AS count FROM user_notifications WHERE organisation_id=$1::uuid AND resource_id=$2::uuid AND event_type='approval_escalated'",
     [organisationId,approvalId],
