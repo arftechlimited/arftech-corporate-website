@@ -11,7 +11,7 @@ test("requires a 32-byte hexadecimal encryption key", () => {
 test("persists hashed state and atomically consumes/decrypts PKCE verifier", async () => {
   const rows = new Map();
   const db = {
-    async query(sql, values = []) {
+    async query(sql: string, values: readonly unknown[] = []) {
       if (sql.includes("INSERT INTO oidc_login_transactions")) {
         rows.set(values[0], {
           nonce: values[1], code_verifier_ciphertext: values[2],
