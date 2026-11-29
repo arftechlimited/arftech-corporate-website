@@ -15,6 +15,8 @@ export const StaffProfileSchema = z.object({
   endDate: z.string().date().nullable(),
   managerUserId: z.string().uuid().nullable(),
   createdAt: z.string().datetime(),
+  displayName: z.string().min(1).max(160),
+  email: z.string().email(),
 });
 export const CreateStaffProfileSchema = z.object({
   userId: z.string().uuid(),
@@ -61,4 +63,37 @@ export interface HrRepository {
   createStaff(scope: HrScope, input: z.infer<typeof CreateStaffProfileSchema>): Promise<unknown>;
   listLeaveRequests(scope: HrScope, filters: { status?: z.infer<typeof LeaveStatusSchema> }): Promise<unknown>;
   createLeaveRequest(scope: HrScope, input: z.infer<typeof CreateLeaveRequestSchema>): Promise<unknown>;
+  listAttendance(scope: HrScope, filters: { from?: string; to?: string }): Promise<unknown>;
+  clockIn(scope: HrScope): Promise<unknown>;
+  clockOut(scope: HrScope): Promise<unknown>;
+  listAnnouncements(scope: HrScope): Promise<unknown>;
+  createAnnouncement(scope: HrScope, input: z.infer<typeof CreateAnnouncementSchema>): Promise<unknown>;
 }
+
+export const AttendanceStatusSchema = z.enum(["present", "late", "half_day"]);
+export const AttendanceRecordSchema = z.object({
+  id: z.string().uuid(),
+  staffProfileId: z.string().uuid(),
+  workDate: z.string().date(),
+  clockInAt: z.string().datetime(),
+  clockOutAt: z.string().datetime().nullable(),
+  status: AttendanceStatusSchema,
+});
+export const AttendanceListSchema = z.array(AttendanceRecordSchema).max(200);
+export const AnnouncementSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().min(3).max(160),
+  body: z.string().min(1).max(5000),
+  divisionId: z.string().min(2).max(100).nullable(),
+  publishedAt: z.string().datetime(),
+  expiresAt: z.string().datetime().nullable(),
+});
+export const CreateAnnouncementSchema = z.object({
+  title: z.string().trim().min(3).max(160),
+  body: z.string().trim().min(1).max(5000),
+  divisionId: z.string().min(2).max(100).nullable().optional(),
+  expiresAt: z.string().datetime().nullable().optional(),
+}).strict().refine((v) => !v.expiresAt || Date.parse(v.expiresAt) > Date.now(), {
+  message: "Announcement expiry must be in the future", path: ["expiresAt"],
+});
+export const AnnouncementListSchema = z.array(AnnouncementSchema).max(100);
