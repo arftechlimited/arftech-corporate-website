@@ -371,6 +371,101 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     }
   });
 
+
+  // People and HR: identity accounts must already exist and HR records never grant access.
+  app.get("/api/hr/staff", requireAnyRole("super_admin", "executive", "division_lead"), async (req, res) => {
+    const principal = req.principal!;
+    if (!hrRepository || !principal.organisationId) {
+      res.status(503).json({ error: "hr_data_source_not_configured" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    const divisionId = typeof req.query.divisionId === "string" ? req.query.divisionId : undefined;
+    if (divisionId && !organisationWide && !principal.divisionIds.includes(divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" });
+      return;
+    }
+    try {
+      const staff = StaffListSchema.parse(await hrRepository.listStaff({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        roles: principal.roles, divisionIds: principal.divisionIds, organisationWide,
+      }, divisionId));
+      res.status(200).json({ staff });
+    } catch {
+      res.status(503).json({ error: "hr_staff_directory_temporarily_unavailable" });
+    }
+  });
+
+  app.post("/api/hr/staff", requireAnyRole("super_admin", "executive"), async (req, res) => {
+    const principal = req.principal!;
+    if (!hrRepository || !principal.organisationId) {
+      res.status(503).json({ error: "hr_data_source_not_configured" });
+      return;
+    }
+    const parsed = CreateStaffProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_staff_profile" });
+      return;
+    }
+    try {
+      const staff = StaffListSchema.element.parse(await hrRepository.createStaff({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        roles: principal.roles, divisionIds: principal.divisionIds,
+        organisationWide: true,
+      }, parsed.data));
+      res.status(201).json({ staff });
+    } catch {
+      res.status(503).json({ error: "staff_profile_creation_temporarily_unavailable" });
+    }
+  });
+
+  app.get("/api/hr/leave-requests", requireAuthenticated, async (req, res) => {
+    const principal = req.principal!;
+    if (!hrRepository || !principal.organisationId) {
+      res.status(503).json({ error: "hr_data_source_not_configured" });
+      return;
+    }
+    const statusValue = typeof req.query.status === "string" ? req.query.status : undefined;
+    const parsedStatus = statusValue === undefined ? undefined : LeaveStatusSchema.safeParse(statusValue);
+    if (parsedStatus && !parsedStatus.success) {
+      res.status(400).json({ error: "invalid_leave_status_filter" });
+      return;
+    }
+    try {
+      const leaveRequests = LeaveRequestListSchema.parse(await hrRepository.listLeaveRequests({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        roles: principal.roles, divisionIds: principal.divisionIds,
+        organisationWide: principal.roles.includes("super_admin") || principal.roles.includes("executive"),
+      }, { status: parsedStatus?.success ? parsedStatus.data : undefined }));
+      res.status(200).json({ leaveRequests });
+    } catch {
+      res.status(503).json({ error: "leave_requests_temporarily_unavailable" });
+    }
+  });
+
+  app.post("/api/hr/leave-requests", requireAnyRole("super_admin", "executive", "division_lead", "project_manager", "finance", "staff"), async (req, res) => {
+    const principal = req.principal!;
+    if (!hrRepository || !principal.organisationId) {
+      res.status(503).json({ error: "hr_data_source_not_configured" });
+      return;
+    }
+    const parsed = CreateLeaveRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_leave_request" });
+      return;
+    }
+    try {
+      const leaveRequest = LeaveRequestListSchema.element.parse(await hrRepository.createLeaveRequest({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        roles: principal.roles, divisionIds: principal.divisionIds,
+        organisationWide: principal.roles.includes("super_admin") || principal.roles.includes("executive"),
+      }, parsed.data));
+      res.status(201).json({ leaveRequest });
+    } catch {
+      res.status(503).json({ error: "leave_request_submission_temporarily_unavailable" });
+    }
+  });
+
   app.get(
     "/api/executive/overview",
     requireAnyRole("super_admin", "executive"),
