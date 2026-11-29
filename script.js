@@ -34,3 +34,14 @@ if ("IntersectionObserver" in window) {
 } else {
   revealTargets.forEach((element) => element.classList.add("visible"));
 }
+
+
+// Allow keyboard users to dismiss the mobile navigation.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && nav?.classList.contains("open")) {
+    nav.classList.remove("open");
+    menuButton?.setAttribute("aria-expanded", "false");
+    menuButton?.setAttribute("aria-label", "Open navigation");
+    menuButton?.focus();
+  }
+});
