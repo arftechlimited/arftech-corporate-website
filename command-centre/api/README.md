@@ -6,6 +6,14 @@ Private API foundation for the separate Command Centre application.
 
 This is a development foundation only. It is not connected to a selected identity provider or database and must not be deployed as a production admin system. There is deliberately no public registration, password login, demo administrator or seeded user.
 
+## Production readiness endpoint
+
+- `GET /api/admin/production-readiness` is restricted to `super_admin` and `executive` roles.
+- The endpoint combines a secret-safe structural environment preflight with a live PostgreSQL readiness check when a database adapter is configured.
+- Responses use `Cache-Control: no-store` and never include environment values, credential material, database URLs or provider endpoints.
+- A structurally complete configuration is not proof of successful OIDC discovery, provider authentication, email delivery, DNS verification, migration completion or production launch approval.
+- The endpoint does not provision infrastructure, run migrations or send messages. See `docs/command-centre-production-readiness.md` for the controlled activation sequence.
+
 ## Identity verification foundation
 
 A provider-neutral OIDC JWT verifier is implemented using remote JWKS and strict issuer, audience, expiry, issued-at and algorithm checks. It accepts only HTTPS issuer and JWKS endpoints and supports RS256 and ES256.
