@@ -12,6 +12,7 @@ const postLoginRedirectUrl = "https://command.arftech.com.ng/";
 
 async function withServer(handler: ReturnType<typeof createOidcLoginRouter>, run: (baseUrl: string) => Promise<void>) {
   const app = express();
+  app.use(express.json());
   app.use(handler);
   const server = createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
