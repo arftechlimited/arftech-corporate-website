@@ -70,6 +70,39 @@ BEGIN
   EXCEPTION WHEN foreign_key_violation THEN
     RAISE NOTICE 'PASS: contract cannot reference another organisation proposal';
   END;
-END $$;
+  BEGIN
+    INSERT INTO purchase_requisitions (
+      id, organisation_id, reference_code, division_id, supplier_id, title, justification,
+      amount, currency, requested_by_user_id
+    ) VALUES (
+      'a0000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000002',
+      'TENANT-B-CROSS-SUPPLIER', 'software-engineering-digital-platforms',
+      '80000000-0000-4000-8000-000000000001', 'Cross-tenant supplier', 'Isolation test',
+      10.00, 'NGN', '20000000-0000-4000-8000-000000000002'
+    );
+    RAISE EXCEPTION 'Tenant isolation regression: requisition accepted another organisation supplier';
+  EXCEPTION WHEN foreign_key_violation THEN
+    RAISE NOTICE 'PASS: requisition cannot reference another organisation supplier';
+  END;
+
+  BEGIN
+    INSERT INTO expenses (
+      id, organisation_id, division_id, reference_code, description, amount, currency,
+      expense_date, submitted_by_user_id, approval_id
+    ) VALUES (
+      'b0000000-0000-4000-8000-000000000001',
+      '10000000-0000-4000-8000-000000000002',
+      'software-engineering-digital-platforms', 'TENANT-B-CROSS-APPROVAL',
+      'Cross-tenant approval', 10.00, 'NGN', CURRENT_DATE,
+      '20000000-0000-4000-8000-000000000002',
+      '90000000-0000-4000-8000-000000000001'
+    );
+    RAISE EXCEPTION 'Tenant isolation regression: expense accepted another organisation approval';
+  EXCEPTION WHEN foreign_key_violation THEN
+    RAISE NOTICE 'PASS: expense cannot reference another organisation approval';
+  END;
+
+END $;
 
 ROLLBACK;
