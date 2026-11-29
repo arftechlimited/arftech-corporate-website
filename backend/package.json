@@ -9,11 +9,10 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/validation/enquiry.test.ts"
+    "test": "tsx --test src/validation/enquiry.test.ts",
+    "provision:staff": "tsx scripts/provision-staff.ts"
   },
-  "engines": {
-    "node": ">=20"
-  },
+  "engines": { "node": ">=20" },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
