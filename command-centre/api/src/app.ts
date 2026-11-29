@@ -12,7 +12,7 @@ import { CreateTaskSchema, UpdateTaskSchema, TaskListSchema, type TaskRepository
 import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, EnquiryStatusSchema, type CrmRepository } from "./crm/contracts.js";
 import { CreateApprovalSchema, DecideApprovalSchema, ApprovalListSchema, ApprovalStatusSchema, type ApprovalRepository } from "./approvals/contracts.js";
 import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSchema, SupplierListSchema, RequisitionListSchema, BudgetListSchema, FinanceSummarySchema, CurrencySchema, PurchaseRequisitionSchema, type FinanceRepository } from "./finance/contracts.js";
-import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, type HrRepository } from "./hr/contracts.js";
+import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
 export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository) {
   const app = express();
@@ -526,6 +526,71 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     }
   });
 
+
+
+  app.get("/api/hr/lifecycle-cases", requireAuthenticated, async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    try {
+      const cases = LifecycleCaseListSchema.parse(await hrRepository.listLifecycleCases({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
+      }));
+      res.status(200).json({ cases });
+    } catch { res.status(503).json({ error: "lifecycle_cases_temporarily_unavailable" }); }
+  });
+
+  app.post("/api/hr/lifecycle-cases", requireAnyRole("super_admin", "executive", "division_lead"), async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    const parsed = CreateLifecycleCaseSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_lifecycle_case" }); return; }
+    try {
+      const item = LifecycleCaseSchema.parse(await hrRepository.createLifecycleCase({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
+      }, parsed.data));
+      res.status(201).json({ case: item });
+    } catch { res.status(409).json({ error: "lifecycle_case_creation_conflict_or_forbidden" }); }
+  });
+
+  app.post("/api/hr/lifecycle-cases/:caseId/tasks", requireAnyRole("super_admin", "executive", "division_lead"), async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.caseId ?? "")) {
+      res.status(400).json({ error: "invalid_lifecycle_case_id" }); return;
+    }
+    const parsed = CreateLifecycleTaskSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_lifecycle_task" }); return; }
+    try {
+      const task = LifecycleTaskSchema.parse(await hrRepository.addLifecycleTask({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
+      }, req.params.caseId!, parsed.data));
+      res.status(201).json({ task });
+    } catch { res.status(409).json({ error: "lifecycle_task_creation_conflict_or_forbidden" }); }
+  });
+
+  app.patch("/api/hr/lifecycle-tasks/:taskId", requireAuthenticated, async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.taskId ?? "")) {
+      res.status(400).json({ error: "invalid_lifecycle_task_id" }); return;
+    }
+    const parsed = UpdateLifecycleTaskSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_lifecycle_task_update" }); return; }
+    try {
+      const task = LifecycleTaskSchema.parse(await hrRepository.updateLifecycleTask({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
+      }, req.params.taskId!, parsed.data));
+      res.status(200).json({ task });
+    } catch { res.status(403).json({ error: "lifecycle_task_update_forbidden_or_unavailable" }); }
+  });
 
   app.get("/api/hr/attendance", requireAuthenticated, async (req, res) => {
     const p = req.principal!;
