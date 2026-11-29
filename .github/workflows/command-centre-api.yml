@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "command-centre/api/**"
+      - "command-centre/web/**"
       - ".github/workflows/command-centre-api.yml"
 
 permissions:
