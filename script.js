@@ -11,10 +11,12 @@ nav?.querySelectorAll("a").forEach((link) => {
   link.addEventListener("click", () => {
     nav.classList.remove("open");
     menuButton?.setAttribute("aria-expanded", "false");
+    menuButton?.setAttribute("aria-label", "Open navigation");
   });
 });
 
-document.querySelector("#year").textContent = new Date().getFullYear();
+const yearElement = document.querySelector("#year");
+if (yearElement) yearElement.textContent = new Date().getFullYear();
 
 const revealTargets = document.querySelectorAll(
   ".intro-layout, .principles, .solution-card, .statement-content, .sector-list > div, .contact-layout"
