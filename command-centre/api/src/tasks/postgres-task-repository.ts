@@ -170,13 +170,14 @@ export class PostgresTaskRepository implements TaskRepository {
          VALUES ($1::uuid, $2::uuid, $3::uuid, 'task.updated', 'task', $4, 'success', $5, $6::jsonb)`,
         [this.uuid(), scope.organisationId, actorId, taskId, this.uuid(), JSON.stringify({ fields: Object.keys(input) })],
       );
-      const newAssignee = updated.rows[0]?.assignee_user_id;
-      if (input.assigneeUserId !== undefined && newAssignee && newAssignee !== current.assignee_user_id && newAssignee !== actorId) {
+      const updatedTask = updated.rows[0];
+      const newAssignee = updatedTask?.assignee_user_id;
+      if (input.assigneeUserId !== undefined && updatedTask && newAssignee && newAssignee !== current.assignee_user_id && newAssignee !== actorId) {
         await tx.query(
           `INSERT INTO user_notifications
             (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
            VALUES ($1::uuid,$2::uuid,$3::uuid,'task_assignment','Task assigned to you',$4,'task',$5::uuid,$6)`,
-          [this.uuid(),scope.organisationId,newAssignee,`You have been assigned: ${updated.rows[0].title}`,
+          [this.uuid(),scope.organisationId,newAssignee,`You have been assigned: ${updatedTask.title}`,
             taskId,`task-assignment:${taskId}:${this.uuid()}`],
         );
       }
