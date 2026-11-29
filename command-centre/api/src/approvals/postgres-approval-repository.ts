@@ -253,8 +253,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       );
       const pending = locked.rows[0];
       if (!pending || pending.status !== "pending"
-          || pending.requested_by_user_id === actorId
-          || (pending.assigned_to_user_id && pending.assigned_to_user_id !== actorId)) {
+          || pending.requested_by_user_id === actorId) {
         return null;
       }
 
@@ -273,6 +272,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND decided_at IS NULL
          ORDER BY stage_number ASC LIMIT 1 FOR UPDATE`,[scope.organisationId,approvalId]);
       const activeStage = stageResult.rows[0];
+      if (!activeStage && pending.assigned_to_user_id && pending.assigned_to_user_id !== actorId) return null;
       if (activeStage) {
         if (!scope.roles.some(role => activeStage.approver_roles.includes(role)) ||
             (activeStage.assigned_to_user_id && activeStage.assigned_to_user_id !== actorId)) throw new Error('approval_stage_authority_required');
