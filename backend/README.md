@@ -22,6 +22,8 @@ Admin endpoints require a valid OIDC bearer token and an active identity pre-reg
 
 Configure `STAFF_OIDC_ISSUER`, `STAFF_OIDC_AUDIENCE`, and `STAFF_OIDC_JWKS_URL` only after ARFTECH selects and configures an identity provider. Keep all settings in hosting secrets, not Git.
 
+- `GET /api/v1/admin/overview` — protected enquiry and project summary metrics.
+
 ## Internal dashboard
 
 The isolated dashboard shell is at `/admin/` and is not linked from the public company navigation. It includes overview metrics, enquiry management, project pipeline and project activity views.
