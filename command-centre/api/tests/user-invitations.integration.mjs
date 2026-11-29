@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import pg from "pg";
 import { PostgresDatabase } from "../dist/database/postgres-database.js";
 import { PostgresInvitationRepository } from "../dist/admin/user-invitations.js";
@@ -22,17 +22,19 @@ try{
  const before=await pool.query("SELECT id FROM platform_users WHERE identity_provider=$1 AND identity_subject=$2",[provider,provisionedSubject]);
  assert.equal(before.rowCount,0,"invitation does not create an identity before admin verification");
  await assert.rejects(()=>repo.create(organisationId,adminSubject,{email,roles:[{role:"staff"}],expiresInHours:24}),/invitation_already_pending/);
- const provisioned=await repo.provision(organisationId,adminSubject,created.id,{identitySubject:provisionedSubject,displayName:"Verified Invitee"});
+ const tokenHash=createHash("sha256").update(created.invitationToken,"utf8").digest("hex");
+ assert.equal(await repo.acceptByTokenHash(tokenHash,provisionedSubject,"wrong-"+email,"Verified Invitee"),null,"verified email must match invitation");
+ const provisioned=await repo.acceptByTokenHash(tokenHash,provisionedSubject,email,"Verified Invitee");
  assert.equal(provisioned.email,email);assert.equal(provisioned.roles[0].role,"division_lead");
  const user=await pool.query("SELECT pu.email,pu.is_active,om.membership_status,ur.role,ur.division_id FROM platform_users pu JOIN organisation_memberships om ON om.user_id=pu.id JOIN user_roles ur ON ur.user_id=pu.id WHERE pu.id=$1",[provisioned.id]);
  assert.equal(user.rowCount,1);assert.equal(user.rows[0].email,email);assert.equal(user.rows[0].is_active,true);assert.equal(user.rows[0].membership_status,"active");assert.equal(user.rows[0].division_id,"software-engineering-digital-platforms");
  assert.equal((await repo.list(organisationId)).find(x=>x.id===created.id).status,"accepted");
- assert.equal(await repo.provision(organisationId,adminSubject,created.id,{identitySubject:provisionedSubject,displayName:"Verified Invitee"}),null,"accepted invitation cannot be replayed");
+ assert.equal(await repo.acceptByTokenHash(tokenHash,provisionedSubject,email,"Verified Invitee"),null,"accepted invitation cannot be replayed");
  const second=await repo.create(organisationId,adminSubject,{email:"revoked-"+email,roles:[{role:"staff"}],expiresInHours:24});
  assert.equal(await repo.revoke(organisationId,adminSubject,second.id),true);
  assert.equal((await repo.list(organisationId)).find(x=>x.id===second.id).status,"revoked");
- assert.equal(await repo.provision(organisationId,adminSubject,second.id,{identitySubject:revokedSubject,displayName:"Revoked Invitee"}),null);
- process.stdout.write("PostgreSQL onboarding integration checks passed: tenant-scoped issuance, expiry metadata, duplicate prevention, deferred activation, role assignment, acceptance, replay protection and revocation.\n");
+ assert.equal(await repo.acceptByTokenHash(createHash("sha256").update(second.invitationToken,"utf8").digest("hex"),revokedSubject,"revoked-"+email,"Revoked Invitee"),null);
+ process.stdout.write("PostgreSQL onboarding integration checks passed: tenant-scoped issuance, expiry metadata, duplicate prevention, email-match enforcement, role assignment, single-use acceptance, replay protection and revocation.\n");
 }finally{
  await pool.query("DELETE FROM organisation_invitations WHERE organisation_id=$1",[organisationId]).catch(()=>undefined);
  await pool.query("DELETE FROM audit_events WHERE organisation_id=$1",[organisationId]).catch(()=>undefined);
