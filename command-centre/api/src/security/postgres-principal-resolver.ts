@@ -29,7 +29,7 @@ export class PostgresPrincipalResolver implements SessionPrincipalResolver {
 
     const result = await this.db.query<PrincipalRow>(
       `WITH active_memberships AS (
-         SELECT om.organisation_id, om.user_id, count(*) OVER () AS membership_count
+         SELECT om.organisation_id, om.user_id, count(*) OVER (PARTITION BY om.user_id) AS membership_count
          FROM organisation_memberships om
          JOIN organisations o ON o.id = om.organisation_id AND o.status = 'active'
          WHERE om.membership_status = 'active'
@@ -39,11 +39,12 @@ export class PostgresPrincipalResolver implements SessionPrincipalResolver {
          am.organisation_id::text AS organisation_id,
          COALESCE(array_agg(DISTINCT ur.role) FILTER (WHERE ur.role IS NOT NULL), ARRAY[]::text[]) AS roles,
          COALESCE(array_agg(DISTINCT ur.division_id) FILTER (WHERE ur.division_id IS NOT NULL), ARRAY[]::text[]) AS division_ids,
-         COALESCE(array_agg(DISTINCT pm.project_id::text) FILTER (WHERE pm.project_id IS NOT NULL), ARRAY[]::text[]) AS project_ids
+         COALESCE(array_agg(DISTINCT pm.project_id::text) FILTER (WHERE pm.project_id IS NOT NULL AND p.id IS NOT NULL), ARRAY[]::text[]) AS project_ids
        FROM platform_users pu
        JOIN active_memberships am ON am.user_id = pu.id
        LEFT JOIN user_roles ur ON ur.user_id = pu.id
        LEFT JOIN project_members pm ON pm.user_id = pu.id
+       LEFT JOIN projects p ON p.id = pm.project_id AND p.organisation_id = am.organisation_id
        WHERE pu.identity_provider = $1
          AND pu.identity_subject = $2
          AND pu.is_active = true
