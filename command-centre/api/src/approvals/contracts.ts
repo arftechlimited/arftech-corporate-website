@@ -35,6 +35,7 @@ export interface ApprovalAccessScope {
   roles: readonly string[];
 }
 export interface ApprovalRepository {
+  listHistory(scope: ApprovalAccessScope, approvalId: string): Promise<unknown>;
   list(scope: ApprovalAccessScope, filters: { status?: z.infer<typeof ApprovalStatusSchema> }): Promise<unknown>;
   create(scope: ApprovalAccessScope, input: z.infer<typeof CreateApprovalSchema>): Promise<unknown>;
   decide(scope: ApprovalAccessScope, approvalId: string, input: z.infer<typeof DecideApprovalSchema>): Promise<unknown>;
