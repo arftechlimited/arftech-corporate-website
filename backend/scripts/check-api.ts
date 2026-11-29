@@ -149,6 +149,27 @@ async function main() {
     const adminToken = await tokenFor(adminSubject);
     const viewerToken = await tokenFor(viewerSubject);
 
+    const staffDirectory = await api("/api/v1/admin/staff?search=ci-", {}, adminToken);
+    assert.equal(staffDirectory.status, 200, "admin should list staff accounts");
+    const staffDirectoryPayload = await staffDirectory.json() as { data?: Array<{ id: string }> };
+    assert.ok(staffDirectoryPayload.data?.some((item) => item.id === viewerId));
+    const viewerStaffDirectory = await api("/api/v1/admin/staff", {}, viewerToken);
+    assert.equal(viewerStaffDirectory.status, 403, "viewer must not access staff administration");
+    const selfDemotion = await api(`/api/v1/admin/staff/${adminId}`, {
+      method: "PATCH", body: JSON.stringify({ role: "viewer" }),
+    }, adminToken);
+    assert.equal(selfDemotion.status, 409, "admin must not demote their own account");
+    const deactivateViewer = await api(`/api/v1/admin/staff/${viewerId}`, {
+      method: "PATCH", body: JSON.stringify({ isActive: false }),
+    }, adminToken);
+    assert.equal(deactivateViewer.status, 200, "admin should deactivate another staff account");
+    const inactiveViewer = await api("/api/v1/admin/overview", {}, viewerToken);
+    assert.equal(inactiveViewer.status, 403, "deactivated staff account must lose access");
+    const reactivateViewer = await api(`/api/v1/admin/staff/${viewerId}`, {
+      method: "PATCH", body: JSON.stringify({ isActive: true, role: "viewer" }),
+    }, adminToken);
+    assert.equal(reactivateViewer.status, 200, "admin should reactivate a staff account");
+
     const overview = await api("/api/v1/admin/overview", {}, adminToken);
     assert.equal(overview.status, 200, "authorised admin should read overview");
     const viewerOverview = await api("/api/v1/admin/overview", {}, viewerToken);
@@ -230,7 +251,7 @@ async function main() {
     );
     assert.ok(audit.rows[0].count >= 3, "mutating staff operations should create audit events");
 
-    console.log("API integration checks passed: public enquiry intake, JWT/JWKS authentication, staff roles, organisation management, enquiry linking, project creation, project activity, status transitions, audit trail, and CORS.");
+    console.log("API integration checks passed: public enquiry intake, JWT/JWKS authentication, staff directory and lifecycle, role enforcement, organisation management, enquiry linking, project creation, project activity, status transitions, audit trail, and CORS.");
   } finally {
     if (projectId) await pool.query("DELETE FROM project_requests WHERE id = $1", [projectId]).catch(() => undefined);
     if (enquiryId) await pool.query("DELETE FROM enquiries WHERE id = $1", [enquiryId]).catch(() => undefined);
