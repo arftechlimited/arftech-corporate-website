@@ -413,6 +413,7 @@ test("approval API fails closed without a configured repository", async () => {
 test("approval submission validates payload and passes verified actor scope", async () => {
   let actor = "";
   const repository: ApprovalRepository = {
+    listHistory: async () => [],
     list: async () => [],
     create: async (scope, input) => {
       actor = scope.actorSubject;
