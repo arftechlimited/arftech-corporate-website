@@ -491,7 +491,7 @@ test("finance role can allocate budgets and repository receives tenant scope", a
     createBudget: async (scope, input) => {
       capturedOrganisation = scope.organisationId;
       assert.equal(input.allocatedAmount, "5000000.00");
-      return { id: "budget-created" };
+      return { id: "9c00b741-4a8a-4c35-a8f9-1c98e13d10c4", divisionId: input.divisionId, fiscalYear: input.fiscalYear, currency: input.currency, allocatedAmount: input.allocatedAmount, committedAmount: "0.00", spentAmount: "0.00" };
     },
     listBudgets: async () => [],
     getSummary: async () => ({ currency: "NGN", pendingRequisitions: 0, approvedCommitments: "0.00", recordedSpend: "0.00" }),
@@ -509,7 +509,7 @@ test("finance role can allocate budgets and repository receives tenant scope", a
       }),
     });
     assert.equal(response.status, 201);
-    assert.deepEqual(await response.json(), { budget: { id: "budget-created" } });
+    assert.equal((await response.json() as { budget: { divisionId: string } }).budget.divisionId, "software-engineering-digital-platforms");
     assert.equal(capturedOrganisation, "arftech");
   }, undefined, undefined, undefined, undefined, undefined, repository);
 });
