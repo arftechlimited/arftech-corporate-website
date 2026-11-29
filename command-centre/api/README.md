@@ -245,3 +245,8 @@ Approval submissions and final decisions are recorded in the tenant-scoped `appr
 ## Approval authority register
 
 Super administrators can configure organisation-scoped category policies using `GET /api/approvals/policies` and `PUT /api/approvals/policies`. Each policy specifies permitted approver roles, active status and an escalation window from 1 to 720 hours. When a category has a policy, the API enforces its active state and allowed roles at decision time; categories without a policy retain the existing baseline approver-role rules. Policy changes are written to the audit log. The escalation window is configuration only in this release: automatic reminders, multi-stage approvals and monetary thresholds are not yet active. Migration `0017_approval_policies.sql` creates the tenant-scoped policy register.
+
+
+## Sequential approval stages
+
+Approval policy updates may include an ordered `stages` array (maximum eight). Each stage defines allowed approver roles and may optionally bind the stage to a specific active organisation member. On submission, the policy stages are snapshotted onto the approval record. Only the earliest undecided stage can act. Approval advances to the next stage without closing the request; rejection closes it immediately; approval of the final stage completes the request. Policy changes do not rewrite stages on requests already in progress. Migration `0018_approval_stages.sql` adds the policy templates and per-request stage records.
