@@ -50,7 +50,7 @@ export async function generateApprovalEscalationReminders(
       `WITH overdue AS (
          SELECT a.id AS approval_id,a.organisation_id,a.approval_type,a.summary,
                 s.id AS stage_id,s.stage_number,s.approver_roles,s.assigned_to_user_id,
-                p.escalation_hours,started.stage_started_at
+                p.approver_roles AS policy_approver_roles,p.escalation_hours,started.stage_started_at
          FROM approvals a
          JOIN organisations o ON o.id=a.organisation_id AND o.status='active'
          JOIN approval_policies p ON p.organisation_id=a.organisation_id
@@ -97,7 +97,7 @@ export async function generateApprovalEscalationReminders(
            AND m.membership_status='active'
          JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
          JOIN user_roles r ON r.user_id=u.id
-         WHERE r.role=ANY(d.approver_roles) AND r.role IN ('executive','super_admin')
+         WHERE r.role=ANY(d.policy_approver_roles) AND r.role IN ('executive','super_admin')
        ), notified AS (
          INSERT INTO user_notifications
            (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
