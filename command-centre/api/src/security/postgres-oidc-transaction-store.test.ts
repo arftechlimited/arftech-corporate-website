@@ -51,5 +51,5 @@ test("persists hashed state and atomically consumes/decrypts PKCE verifier", asy
 test("rejects invalid transaction before persistence", async () => {
   const store = new PostgresOidcTransactionStore({ query: async () => ({ rows: [] }) }, randomBytes(32).toString("hex"));
   const tx = createOidcLoginTransaction();
-  await assert.rejects(store.create({ ...tx, codeChallenge: "tampered" }), /invalid/);
+  await assert.rejects(store.create({ ...tx, codeChallenge: "tampered" }, randomBytes(32).toString("base64url")), /invalid/);
 });
