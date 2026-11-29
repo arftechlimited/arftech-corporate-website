@@ -13,7 +13,6 @@ This is the first relational model for the corporate website's enquiry and proje
 ## Relationship outline
 
 ```text
-organisations 0..1 ── * contacts
 contacts      1    ── * enquiries
 organisations 0..1 ── * enquiries
 enquiries     1    ── 0..1 project_requests
