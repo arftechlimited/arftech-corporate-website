@@ -36,3 +36,19 @@ test("financial approval requests require paired exact-decimal amount and curren
   assert.equal(CreateApprovalSchema.safeParse({ ...base, amount: "0.00", currency: "NGN" }).success, false);
   assert.equal(CreateApprovalSchema.safeParse({ ...base, amount: "250000.00", currency: "naira" }).success, false);
 });
+
+test("financial authority tiers require strictly increasing exact-decimal ceilings", async () => {
+  const { ApprovalPolicyInputSchema } = await import("./contracts.js");
+  const base = { approvalType: "purchase", approverRoles: ["finance", "executive"], escalationHours: 24, active: true };
+  assert.equal(ApprovalPolicyInputSchema.safeParse({ ...base, financialTiers: { currency: "NGN", tiers: [
+    { maxAmount: "100000.00", requiredRoles: ["finance"] },
+    { maxAmount: "1000000.00", requiredRoles: ["executive"] },
+  ] } }).success, true);
+  assert.equal(ApprovalPolicyInputSchema.safeParse({ ...base, financialTiers: { currency: "NGN", tiers: [
+    { maxAmount: "1000000.00", requiredRoles: ["finance"] },
+    { maxAmount: "100000.00", requiredRoles: ["executive"] },
+  ] } }).success, false);
+  assert.equal(ApprovalPolicyInputSchema.safeParse({ ...base, financialTiers: { currency: "NGN", tiers: [
+    { maxAmount: "100000.001", requiredRoles: ["finance"] },
+  ] } }).success, false);
+});
