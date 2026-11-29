@@ -74,6 +74,7 @@
     const query = status ? "?status=" + encodeURIComponent(status) : "";
     const rows = await request("/api/v1/admin/enquiries" + query);
     renderEnquiries(rows);
+    await loadOrganisationOptions();
   };
   const renderProjects = (rows) => {
     const body = $("#project-rows");
@@ -92,6 +93,13 @@
     const query = status ? "?status=" + encodeURIComponent(status) : "";
     const rows = await request("/api/v1/admin/projects" + query);
     renderProjects(rows);
+  };
+  const loadOrganisationOptions = async () => {
+    const rows = await request("/api/v1/admin/organisations?limit=100");
+    const select = $("#enquiry-organisation-select");
+    const current = select.value;
+    select.innerHTML = '<option value="">Choose an organisation</option>' + rows.map(row => `<option value="${escapeHtml(row.id)}">${escapeHtml(row.name)}</option>`).join("");
+    if (rows.some(row => row.id === current)) select.value = current;
   };
   const renderOrganisations = (rows) => {
     const body = $("#organisation-rows");
@@ -158,6 +166,18 @@
   });
   $("#enquiry-filter").addEventListener("change", loadCurrentView);
   $("#project-filter").addEventListener("change", loadCurrentView);
+  $("#enquiry-organisation-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const enquiryId = String(form.get("enquiryId") || "").trim();
+    const organisationId = String(form.get("organisationId") || "");
+    try {
+      await request("/api/v1/admin/enquiries/" + encodeURIComponent(enquiryId) + "/organisation", { method: "PATCH", body: JSON.stringify({ organisationId }) });
+      event.currentTarget.reset();
+      toast("Enquiry linked to organisation.");
+      await loadEnquiries();
+    } catch (error) { toast(error.message); }
+  });
   $("#enquiry-rows").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-save-enquiry]");
     if (!button) return;
