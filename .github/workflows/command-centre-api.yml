@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "command-centre/api/**"
+      - "command-centre/web/**"
       - ".github/workflows/command-centre-api.yml"
   pull_request:
     paths:
@@ -28,6 +29,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Check Command Centre browser JavaScript syntax
+        run: node --check ../web/app.js
       - name: Type-check
         run: npm run typecheck
       - name: Run tests
