@@ -6,6 +6,28 @@ const router = Router();
 const enquiryStatuses = ["new", "assigned", "in_progress", "resolved", "closed", "spam"] as const;
 router.use(requireStaff);
 
+router.get("/overview", async (_request, response, next) => {
+  if (!pool) {
+    response.status(503).json({ success: false, error: { code: "DATABASE_NOT_CONFIGURED", message: "The database is not configured." } });
+    return;
+  }
+  try {
+    const [enquiries, projects] = await Promise.all([
+      pool.query(`SELECT COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE status = 'new')::int AS new,
+        COUNT(*) FILTER (WHERE status = 'in_progress')::int AS in_progress,
+        COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved
+        FROM enquiries`),
+      pool.query(`SELECT COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE status IN ('received', 'reviewing', 'proposal_preparation', 'proposal_sent'))::int AS pipeline,
+        COUNT(*) FILTER (WHERE status = 'in_delivery')::int AS in_delivery,
+        COUNT(*) FILTER (WHERE status = 'completed')::int AS completed
+        FROM project_requests`),
+    ]);
+    response.json({ success: true, data: { enquiries: enquiries.rows[0], projects: projects.rows[0] } });
+  } catch (error) { next(error); }
+});
+
 router.get("/enquiries", async (request, response, next) => {
   if (!pool) {
     response.status(503).json({ success: false, error: { code: "DATABASE_NOT_CONFIGURED", message: "The database is not configured." } });
