@@ -20,6 +20,7 @@ import type { CrmMasterRepository } from "./crm/contracts.js";
 import { createContractRouter } from "./contracts/routes.js";
 import type { ContractRepository } from "./contracts/contracts.js";
 import { createNotificationRouter } from "./notifications/routes.js";
+import { evaluateProductionReadiness } from "./operations/production-readiness.js";
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
@@ -76,6 +77,17 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (userAdministrationRouter) app.use("/api/admin", userAdministrationRouter);
   if (invitationAdministrationRouter) app.use("/api/admin", invitationAdministrationRouter);
   if (auditAdministrationRouter) app.use("/api/admin", auditAdministrationRouter);
+
+  app.get("/api/admin/production-readiness", requireAnyRole("super_admin", "executive"), async (_req, res) => {
+    const report = evaluateProductionReadiness(process.env);
+    let databaseConnectivity: "reachable" | "unavailable" | "not_configured" = "not_configured";
+    if (readinessCheck) {
+      try { databaseConnectivity = await readinessCheck() ? "reachable" : "unavailable"; }
+      catch { databaseConnectivity = "unavailable"; }
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json({ ...report, databaseConnectivity, checkedAt: new Date().toISOString() });
+  });
 
   app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
   app.use("/api", createPartnershipRouter(partnershipRepository));
