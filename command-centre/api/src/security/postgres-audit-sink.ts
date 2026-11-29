@@ -16,7 +16,7 @@ export interface AuditSqlClient {
  * no UPDATE/DELETE privileges. Apply migrations 0001 and 0002 first.
  */
 export function createPostgresAuditSink(db: AuditSqlClient): AuditSink {
-  return async (event: AuditEvent & { organisationId?: string }): Promise<void> => {
+  return async (event: AuditEvent): Promise<void> => {
     await db.query(
       `INSERT INTO audit_events
         (id, organisation_id, actor_user_id, action, resource_type, outcome,
