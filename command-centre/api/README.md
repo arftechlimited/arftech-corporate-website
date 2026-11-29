@@ -54,6 +54,17 @@ The response contract includes active projects, at-risk projects, open and overd
 - The initial directory stores only employment essentials: employee code, division, job title, status, start/end dates and manager link. It deliberately excludes BVN, NIN, bank details, payroll and medical records.
 - The PostgreSQL repository is `src/hr/postgres-hr-repository.ts`. Routes fail closed until a real database adapter and repository are configured. Identity onboarding, role provisioning, attendance capture, payroll and announcements are not yet enabled.
 
+## Staff onboarding and offboarding
+
+- `GET /api/hr/lifecycle-cases` lists authorised employee lifecycle cases with checklist tasks. Managers see cases within their organisation/division scope; ordinary staff see only their own cases.
+- `POST /api/hr/lifecycle-cases` creates an onboarding or offboarding case for an existing staff profile.
+- `POST /api/hr/lifecycle-cases/:caseId/tasks` adds a bounded checklist task, category, optional organisation member assignee and due date.
+- `PATCH /api/hr/lifecycle-tasks/:taskId` updates task status. Managers can update cases in their scope; ordinary employees can update only tasks assigned to them.
+- Checklist categories include administration, IT access coordination, equipment, handover, induction and compliance. Completing all tasks automatically completes the case.
+- Migration `migrations/0006_staff_lifecycle.sql` creates tenant-scoped lifecycle cases and tasks. It does not store identity credentials, BVN/NIN, bank information, passwords or uploaded identity documents.
+- Offboarding IT tasks are coordination records only. They do not revoke sessions or deactivate accounts; that requires a selected and configured identity provider and an independently verified access-revocation workflow.
+- These endpoints remain unavailable until a tenant-aware HR repository and real database connection are configured.
+
 ## Attendance and internal communications
 
 - `GET /api/hr/attendance?from=YYYY-MM-DD&to=YYYY-MM-DD` returns attendance records visible to the caller's own profile and authorised division/organisation scope.
