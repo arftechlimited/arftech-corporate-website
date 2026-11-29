@@ -19,7 +19,8 @@ const pages={
  finance:["Finance & procurement","Budgets, suppliers, requisitions, expenses and financial controls."],
  people:["People & HR","Staff records, leave, attendance and internal communications."],
  approvals:["Approvals","Controlled review and decision workflows."],
- reports:["Reports","Management reporting and operational performance."]
+ reports:["Reports","Management reporting and operational performance."],
+ security:["Security audit centre","Review organisation-scoped administrative and security activity."]
 };
 const $=s=>document.querySelector(s);
 function setView(key){
@@ -30,6 +31,7 @@ function setView(key){
  if(key==="overview") view.innerHTML=overview();
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); }
+ else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else view.innerHTML=moduleView(key);
  $("#sidebar").classList.remove("open");
 }
@@ -83,6 +85,7 @@ function setAuthenticated(user){
  currentUser=user;$("#signInLink").hidden=!!user;$("#signOutButton").hidden=!user;
  $("#userAvatar").textContent=user?String(user.subject||"A").slice(0,1).toUpperCase():"—";
  document.querySelectorAll(".admin-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
+ document.querySelectorAll(".audit-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
 }
 async function refreshIdentity(){
  try{
@@ -146,3 +149,47 @@ document.addEventListener("click",async event=>{
  }
 });
 refreshIdentity();
+
+
+function auditView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><button class="primary-button" id="refreshAudit">Refresh events</button></div>'+
+ '<section class="panel audit-filter-panel"><form id="auditFilterForm" class="audit-filters"><label>Search<input name="q" maxlength="160" placeholder="Action, resource, actor or request ID"></label>'+
+ '<label>Outcome<select name="outcome"><option value="">All outcomes</option><option value="success">Success</option><option value="denied">Denied</option><option value="failure">Failure</option></select></label>'+
+ '<label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label><button class="primary-button" type="submit">Apply filters</button></form></section>'+
+ '<section class="panel audit-panel"><div class="directory-heading"><h3>Recorded events</h3><span id="auditCount">Loading…</span></div><div id="auditEvents" class="directory-wrap"><div class="empty-state">Loading audit records…</div></div><div class="audit-pagination"><button class="small-button" id="auditPrevious" disabled>Previous</button><span id="auditPageLabel">Page 1</span><button class="small-button" id="auditNext" disabled>Next</button></div></section>'+
+ '<div class="note"><b>Audit integrity:</b> Records are read from the append-only audit event store and filtered by the authenticated organisation. This interface cannot edit or delete events.</div>';
+}
+let auditPage=1,auditPages=1;
+async function loadAudit(){
+ const target=$("#auditEvents");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading audit records…</div>';
+ const form=$("#auditFilterForm"),filters=form?Object.fromEntries(new FormData(form)):{};
+ const params=new URLSearchParams({page:String(auditPage),limit:"25"});
+ Object.entries(filters).forEach(([key,value])=>{if(value)params.set(key,String(value));});
+ try{
+  const data=await api("/api/admin/audit-events?"+params.toString());
+  const events=Array.isArray(data.events)?data.events:[];
+  auditPages=Math.max(1,data.pagination?.pages||1);
+  $("#auditCount").textContent=(data.pagination?.total??events.length)+" events";
+  $("#auditPageLabel").textContent="Page "+auditPage+" of "+auditPages;
+  $("#auditPrevious").disabled=auditPage<=1;$("#auditNext").disabled=auditPage>=auditPages;
+  if(!events.length){target.innerHTML='<div class="empty-state">No audit events match these filters.</div>';return;}
+  target.innerHTML='<table class="audit-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Resource</th><th>Outcome</th><th>Request ID</th></tr></thead><tbody>'+
+   events.map(e=>'<tr><td>'+esc(new Date(e.occurred_at).toLocaleString())+'</td><td><b>'+esc(e.actor_name||"System / unresolved")+'</b><small>'+esc(e.actor_email||"")+'</small></td><td><code>'+esc(e.action)+'</code></td><td>'+esc(e.resource_type)+(e.resource_id?'<small>'+esc(e.resource_id)+'</small>':"")+'</td><td><span class="audit-outcome '+esc(e.outcome)+'">'+esc(e.outcome).toUpperCase()+'</span></td><td><code>'+esc(e.request_id||"—")+'</code></td></tr>').join("")+
+   '</tbody></table>';
+ }catch(error){
+  target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Audit data is available only to authorised executives or super administrators when PostgreSQL is configured.</div>';
+  $("#auditCount").textContent="Unavailable";$("#auditPageLabel").textContent="Page "+auditPage;
+  $("#auditPrevious").disabled=true;$("#auditNext").disabled=true;
+ }
+}
+document.addEventListener("submit",event=>{
+ if(event.target.id!=="auditFilterForm")return;
+ event.preventDefault();auditPage=1;loadAudit();
+});
+document.addEventListener("click",event=>{
+ const button=event.target.closest("button");if(!button)return;
+ if(button.id==="refreshAudit"){loadAudit();return;}
+ if(button.id==="auditPrevious"&&auditPage>1){auditPage--;loadAudit();return;}
+ if(button.id==="auditNext"&&auditPage<auditPages){auditPage++;loadAudit();}
+});
