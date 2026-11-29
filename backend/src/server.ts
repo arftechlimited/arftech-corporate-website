@@ -29,8 +29,9 @@ app.get("/", (_request, response) => response.status(200).json({
 }));
 app.use("/api/v1/health", healthRouter);
 app.use("/api/v1/enquiries", enquiryRouter);
-app.use("/api/v1/admin", adminRouter);
+// Mount the more specific projects router first so each request is authenticated once.
 app.use("/api/v1/admin/projects", projectsRouter);
+app.use("/api/v1/admin", adminRouter);
 app.use((_request, response) => response.status(404).json({
   success: false, error: { code: "NOT_FOUND", message: "The requested resource was not found." },
 }));
