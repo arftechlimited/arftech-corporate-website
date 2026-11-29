@@ -58,11 +58,15 @@ export class PostgresApprovalRepository implements ApprovalRepository {
 
 
   async listPolicies(scope: ApprovalAccessScope) {
-    const result = await this.db.query<{ approval_type: string; approver_roles: string[]; escalation_hours: number; active: boolean; updated_at: Date | string }>(
-      `SELECT approval_type, approver_roles, escalation_hours, active, updated_at FROM approval_policies WHERE organisation_id = $1::uuid ORDER BY approval_type ASC`,
+    const result = await this.db.query<{ approval_type: string; approver_roles: string[]; escalation_hours: number; active: boolean; updated_at: Date | string; limit_currency: string | null; max_amount: string | null; required_roles: string[] | null }>(
+      `SELECT p.approval_type,p.approver_roles,p.escalation_hours,p.active,p.updated_at,
+        l.currency AS limit_currency,l.max_amount::text AS max_amount,l.required_roles
+       FROM approval_policies p LEFT JOIN approval_policy_financial_limits l
+         ON l.organisation_id=p.organisation_id AND l.approval_type=p.approval_type
+       WHERE p.organisation_id=$1::uuid ORDER BY p.approval_type ASC`,
       [scope.organisationId],
     );
-    return result.rows.map(row => ({ approvalType: row.approval_type, approverRoles: row.approver_roles, escalationHours: row.escalation_hours, active: row.active, updatedAt: new Date(row.updated_at).toISOString() }));
+    return result.rows.map(row => ({ approvalType: row.approval_type, approverRoles: row.approver_roles, escalationHours: row.escalation_hours, active: row.active, financialLimit: row.limit_currency ? { currency: row.limit_currency.trim(), maxAmount: row.max_amount, requiredRoles: row.required_roles ?? [] } : null, updatedAt: new Date(row.updated_at).toISOString() }));
   }
 
   async upsertPolicy(scope: ApprovalAccessScope, input: ApprovalPolicyInput) {
