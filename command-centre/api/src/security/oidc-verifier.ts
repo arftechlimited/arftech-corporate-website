@@ -114,6 +114,7 @@ export function createOidcTokenVerifier(config: OidcVerifierConfig): TokenVerifi
         audience: config.audience,
         algorithms: ["RS256", "ES256"],
         requiredClaims: ["sub", "iss", "aud", "exp", "iat"],
+        maxTokenAge: "15m",
         clockTolerance: 5,
       });
       return principalFromVerifiedClaims(payload);
