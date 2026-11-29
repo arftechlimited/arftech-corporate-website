@@ -10,8 +10,9 @@ import { ExecutiveOverviewSchema, type ExecutiveOverviewProvider } from "./dashb
 import { CreateProjectSchema, ProjectListSchema, type ProjectRepository } from "./projects/contracts.js";
 import { CreateTaskSchema, UpdateTaskSchema, TaskListSchema, type TaskRepository, TaskStatusSchema } from "./tasks/contracts.js";
 import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, EnquiryStatusSchema, type CrmRepository } from "./crm/contracts.js";
+import { CreateApprovalSchema, DecideApprovalSchema, ApprovalListSchema, ApprovalStatusSchema, type ApprovalRepository } from "./approvals/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -285,6 +286,86 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       res.status(200).json({ enquiry });
     } catch {
       res.status(503).json({ error: "enquiry_update_temporarily_unavailable" });
+    }
+  });
+
+
+  app.get("/api/approvals", requireAuthenticated, async (req, res) => {
+    const principal = req.principal!;
+    if (!approvalRepository || !principal.organisationId) {
+      res.status(503).json({ error: "approval_data_source_not_configured" });
+      return;
+    }
+    const statusValue = typeof req.query.status === "string" ? req.query.status : undefined;
+    const parsedStatus = statusValue === undefined ? undefined : ApprovalStatusSchema.safeParse(statusValue);
+    if (parsedStatus && !parsedStatus.success) {
+      res.status(400).json({ error: "invalid_approval_status_filter" });
+      return;
+    }
+    try {
+      const approvals = ApprovalListSchema.parse(await approvalRepository.list({
+        organisationId: principal.organisationId,
+        actorSubject: principal.subject,
+        roles: principal.roles,
+      }, { status: parsedStatus?.success ? parsedStatus.data : undefined }));
+      res.status(200).json({ approvals });
+    } catch {
+      res.status(503).json({ error: "approval_data_temporarily_unavailable" });
+    }
+  });
+
+  app.post("/api/approvals", requireAnyRole("super_admin", "executive", "division_lead", "project_manager", "finance", "staff"), async (req, res) => {
+    const principal = req.principal!;
+    if (!approvalRepository || !principal.organisationId) {
+      res.status(503).json({ error: "approval_data_source_not_configured" });
+      return;
+    }
+    const parsed = CreateApprovalSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_approval_input" });
+      return;
+    }
+    try {
+      const approval = await approvalRepository.create({
+        organisationId: principal.organisationId,
+        actorSubject: principal.subject,
+        roles: principal.roles,
+      }, parsed.data);
+      res.status(201).json({ approval });
+    } catch {
+      res.status(503).json({ error: "approval_submission_temporarily_unavailable" });
+    }
+  });
+
+  app.post("/api/approvals/:approvalId/decision", requireAnyRole("super_admin", "executive", "finance"), async (req, res) => {
+    const principal = req.principal!;
+    const approvalId = typeof req.params.approvalId === "string" ? req.params.approvalId : undefined;
+    if (!approvalId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(approvalId)) {
+      res.status(400).json({ error: "invalid_approval_id" });
+      return;
+    }
+    if (!approvalRepository || !principal.organisationId) {
+      res.status(503).json({ error: "approval_data_source_not_configured" });
+      return;
+    }
+    const parsed = DecideApprovalSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_approval_decision" });
+      return;
+    }
+    try {
+      const approval = await approvalRepository.decide({
+        organisationId: principal.organisationId,
+        actorSubject: principal.subject,
+        roles: principal.roles,
+      }, approvalId, parsed.data);
+      if (approval === null) {
+        res.status(404).json({ error: "approval_not_found_or_not_actionable" });
+        return;
+      }
+      res.status(200).json({ approval });
+    } catch {
+      res.status(503).json({ error: "approval_decision_temporarily_unavailable" });
     }
   });
 
