@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import pg from "pg";
+import { runMigrations } from "../dist/database/migration-runner.js";
+import { PostgresDatabase } from "../dist/database/postgres-database.js";
+import { PostgresCrmRepository } from "../dist/crm/postgres-crm-repository.js";
+const { Pool } = pg;
+const adminUrl = new URL(process.env.DATABASE_URL);
+const admin = new Pool({ connectionString: adminUrl.toString() });
+const databaseName = `crm_test_${randomUUID().replaceAll("-", "")}`;
+let pool, db;
+try {
+  await admin.query(`CREATE DATABASE "${databaseName}"`);
+  adminUrl.pathname = `/${databaseName}`;
+  const connectionString = adminUrl.toString();
+  pool = new Pool({ connectionString, max: 5 });
+  await runMigrations(pool, { directory: join(process.cwd(), "migrations") });
+  db = new PostgresDatabase({ connectionString, maxConnections: 5 });
+  const orgA = randomUUID(), orgB = randomUUID();
+  const userA = randomUUID(), userB = randomUUID();
+  const divA = "software-engineering-digital-platforms";
+  const divB = "artificial-intelligence-automation";
+  await db.query(
+    "INSERT INTO organisations (id, legal_name, slug) VALUES ($1::uuid, 'CRM Tenant A', $2), ($3::uuid, 'CRM Tenant B', $4)",
+    [orgA, `crm-a-${orgA}`, orgB, `crm-b-${orgB}`],
+  );
+  await db.query(
+    `INSERT INTO platform_users (id, identity_provider, identity_subject, display_name, email)
+     VALUES ($1::uuid, 'test-idp', 'crm-subject-a', 'CRM User A', 'crm-a@example.test'),
+            ($2::uuid, 'test-idp', 'crm-subject-b', 'CRM User B', 'crm-b@example.test')`,
+    [userA, userB],
+  );
+  await db.query(
+    `INSERT INTO organisation_memberships (organisation_id, user_id, membership_status, joined_at)
+     VALUES ($1::uuid, $2::uuid, 'active', now()), ($3::uuid, $4::uuid, 'active', now())`,
+    [orgA, userA, orgB, userB],
+  );
+  const crm = new PostgresCrmRepository(db);
+  const scopeA = { organisationId: orgA, actorSubject: "crm-subject-a", divisionIds: [divA], organisationWide: false };
+  const scopeB = { organisationId: orgB, actorSubject: "crm-subject-b", divisionIds: [divB], organisationWide: false };
+  const enquiryA = await crm.create(scopeA, {
+    referenceCode: `ENQ-${orgA.slice(0, 8)}`, divisionId: divA,
+    contactName: "Test Contact A", contactEmail: "contact-a@example.test",
+    contactPhone: "+2348000000000", subject: "Enterprise platform enquiry",
+    source: "website", ownerUserId: userA,
+  });
+  await crm.create(scopeB, {
+    referenceCode: `ENQ-${orgB.slice(0, 8)}`, divisionId: divB,
+    contactName: "Test Contact B", subject: "AI automation enquiry", ownerUserId: userB,
+  });
+  const listedA = await crm.list(scopeA, {});
+  assert.equal(listedA.length, 1);
+  assert.equal(listedA[0].id, enquiryA.id, "CRM listing is tenant isolated");
+  const updated = await crm.update(scopeA, enquiryA.id, { status: "qualified", nextActionAt: "2027-01-15T10:00:00.000Z" });
+  assert.equal(updated.status, "qualified");
+  assert.ok(updated.nextActionAt);
+  assert.equal(await crm.update(scopeB, enquiryA.id, { status: "won" }), null,
+    "another tenant cannot update the enquiry");
+  await assert.rejects(crm.create(scopeB, {
+    referenceCode: `BAD-${orgB.slice(0, 8)}`, divisionId: divA,
+    contactName: "Cross Division", subject: "Must be denied",
+  }), /division_scope_denied/);
+  await assert.rejects(crm.create(scopeA, {
+    referenceCode: `BADOWNER-${orgA.slice(0, 8)}`, divisionId: divA,
+    contactName: "Invalid Owner", subject: "Must be denied", ownerUserId: userB,
+  }), /enquiry_owner_must_be_active_tenant_member/);
+  const audit = await db.query(
+    "SELECT action FROM audit_events WHERE organisation_id = $1::uuid ORDER BY occurred_at",
+    [orgA],
+  );
+  assert.deepEqual(audit.rows.map(row => row.action), ["crm.enquiry.created", "crm.enquiry.updated"]);
+  process.stdout.write("CRM PostgreSQL checks passed: persistence, pipeline updates, tenant/division isolation, ownership validation and audit history.\\n");
+} finally {
+  await db?.close();
+  await pool?.end();
+  await admin.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
+  await admin.end();
+}
