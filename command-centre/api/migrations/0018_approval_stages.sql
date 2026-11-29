@@ -1,6 +1,5 @@
 -- Sequential approval workflow templates and per-request stage snapshots.
 BEGIN;
-ALTER TABLE approvals ADD CONSTRAINT uq_approvals_id_organisation UNIQUE (id,organisation_id);
 CREATE TABLE approval_policy_stages (
  id uuid PRIMARY KEY, organisation_id uuid NOT NULL, approval_type text NOT NULL,
  stage_number integer NOT NULL CHECK (stage_number BETWEEN 1 AND 8),
