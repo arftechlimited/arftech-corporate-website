@@ -112,6 +112,15 @@ export class PostgresTaskRepository implements TaskRepository {
           JSON.stringify({ divisionId: input.divisionId, projectId: input.projectId ?? null })],
       );
       if (!inserted.rows[0]) throw new Error("task_insert_returned_no_row");
+      if (input.assigneeUserId && input.assigneeUserId !== actorId) {
+        await tx.query(
+          `INSERT INTO user_notifications
+            (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'task_assignment','Task assigned to you',$4,'task',$5::uuid,$6)`,
+          [this.uuid(),scope.organisationId,input.assigneeUserId,
+            `You have been assigned: ${input.title}`,id,`task-assignment:${id}:${this.uuid()}`],
+        );
+      }
       return mapTask(inserted.rows[0]);
     });
   }
@@ -161,6 +170,16 @@ export class PostgresTaskRepository implements TaskRepository {
          VALUES ($1::uuid, $2::uuid, $3::uuid, 'task.updated', 'task', $4, 'success', $5, $6::jsonb)`,
         [this.uuid(), scope.organisationId, actorId, taskId, this.uuid(), JSON.stringify({ fields: Object.keys(input) })],
       );
+      const newAssignee = updated.rows[0]?.assignee_user_id;
+      if (input.assigneeUserId !== undefined && newAssignee && newAssignee !== current.assignee_user_id && newAssignee !== actorId) {
+        await tx.query(
+          `INSERT INTO user_notifications
+            (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'task_assignment','Task assigned to you',$4,'task',$5::uuid,$6)`,
+          [this.uuid(),scope.organisationId,newAssignee,`You have been assigned: ${updated.rows[0].title}`,
+            taskId,`task-assignment:${taskId}:${this.uuid()}`],
+        );
+      }
       return updated.rows[0] ? mapTask(updated.rows[0]) : null;
     });
   }
