@@ -11,7 +11,7 @@ import { CreateProjectSchema, ProjectListSchema, type ProjectRepository } from "
 import { CreateTaskSchema, UpdateTaskSchema, TaskListSchema, type TaskRepository, TaskStatusSchema } from "./tasks/contracts.js";
 import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, EnquiryStatusSchema, type CrmRepository } from "./crm/contracts.js";
 import { CreateApprovalSchema, DecideApprovalSchema, ApprovalListSchema, ApprovalStatusSchema, type ApprovalRepository } from "./approvals/contracts.js";
-import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSchema, SupplierListSchema, RequisitionListSchema, BudgetListSchema, FinanceSummarySchema, CurrencySchema, type FinanceRepository } from "./finance/contracts.js";
+import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSchema, SupplierListSchema, RequisitionListSchema, BudgetListSchema, FinanceSummarySchema, CurrencySchema, PurchaseRequisitionSchema, type FinanceRepository } from "./finance/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, type HrRepository } from "./hr/contracts.js";
 
 export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository) {
@@ -371,6 +371,113 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     }
   });
 
+
+
+  // Finance and procurement. The repository enforces tenant membership and database scope.
+  app.get("/api/finance/suppliers", requireAnyRole("super_admin", "executive", "finance"), async (req, res) => {
+    const p = req.principal!;
+    if (!financeRepository || !p.organisationId) { res.status(503).json({ error: "finance_data_source_not_configured" }); return; }
+    try {
+      const suppliers = SupplierListSchema.parse(await financeRepository.listSuppliers({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds, organisationWide: true,
+      }));
+      res.status(200).json({ suppliers });
+    } catch { res.status(503).json({ error: "finance_suppliers_temporarily_unavailable" }); }
+  });
+
+  app.post("/api/finance/suppliers", requireAnyRole("super_admin", "executive", "finance"), async (req, res) => {
+    const p = req.principal!;
+    if (!financeRepository || !p.organisationId) { res.status(503).json({ error: "finance_data_source_not_configured" }); return; }
+    const parsed = CreateSupplierSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_supplier_input" }); return; }
+    try {
+      const supplier = SupplierListSchema.element.parse(await financeRepository.createSupplier({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds, organisationWide: true,
+      }, parsed.data));
+      res.status(201).json({ supplier });
+    } catch { res.status(503).json({ error: "supplier_creation_temporarily_unavailable" }); }
+  });
+
+  app.get("/api/finance/requisitions", requireAnyRole("super_admin", "executive", "finance", "division_lead", "project_manager", "staff"), async (req, res) => {
+    const p = req.principal!;
+    if (!financeRepository || !p.organisationId) { res.status(503).json({ error: "finance_data_source_not_configured" }); return; }
+    const statusValue = typeof req.query.status === "string" ? req.query.status : undefined;
+    const status = statusValue === undefined ? undefined : PurchaseRequisitionSchema.shape.status.safeParse(statusValue);
+    if (status && !status.success) { res.status(400).json({ error: "invalid_requisition_status_filter" }); return; }
+    const divisionId = typeof req.query.divisionId === "string" ? req.query.divisionId : undefined;
+    const organisationWide = p.roles.some((r) => r === "super_admin" || r === "executive" || r === "finance");
+    if (divisionId && !organisationWide && !p.divisionIds.includes(divisionId)) { res.status(403).json({ error: "division_scope_denied" }); return; }
+    try {
+      const requisitions = RequisitionListSchema.parse(await financeRepository.listRequisitions({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds, organisationWide,
+      }, { status: status?.success ? status.data : undefined, divisionId }));
+      res.status(200).json({ requisitions });
+    } catch { res.status(503).json({ error: "requisitions_temporarily_unavailable" }); }
+  });
+
+  app.post("/api/finance/requisitions", requireAnyRole("super_admin", "executive", "finance", "division_lead", "project_manager", "staff"), async (req, res) => {
+    const p = req.principal!;
+    if (!financeRepository || !p.organisationId) { res.status(503).json({ error: "finance_data_source_not_configured" }); return; }
+    const parsed = CreatePurchaseRequisitionSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_requisition_input" }); return; }
+    const organisationWide = p.roles.some((r) => r === "super_admin" || r === "executive" || r === "finance");
+    if (!organisationWide && !p.divisionIds.includes(parsed.data.divisionId)) { res.status(403).json({ error: "division_scope_denied" }); return; }
+    try {
+      const requisition = RequisitionListSchema.element.parse(await financeRepository.createRequisition({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds, organisationWide,
+      }, parsed.data));
+      res.status(201).json({ requisition });
+    } catch { res.status(503).json({ error: "requisition_submission_temporarily_unavailable" }); }
+  });
+
+  app.post("/api/finance/budgets", requireAnyRole("super_admin", "executive", "finance"), async (req, res) => {
+    const p = req.principal!;
+    if (!financeRepository || !p.organisationId) { res.status(503).json({ error: "finance_data_source_not_configured" }); return; }
+    const parsed = CreateBudgetSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_budget_input" }); return; }
+    try {
+      const budget = BudgetListSchema.element.parse(await financeRepository.createBudget({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds, organisationWide: true,
+      }, parsed.data));
+      res.status(201).json({ budget });
+    } catch { res.status(503).json({ error: "budget_allocation_temporarily_unavailable" }); }
+  });
+
+  app.get("/api/finance/budgets", requireAnyRole("super_admin", "executive", "finance", "division_lead", "project_manager"), async (req, res) => {
+    const p = req.principal!;
+    if (!financeRepository || !p.organisationId) { res.status(503).json({ error: "finance_data_source_not_configured" }); return; }
+    const yearValue = typeof req.query.fiscalYear === "string" ? Number(req.query.fiscalYear) : undefined;
+    if (yearValue !== undefined && (!Number.isInteger(yearValue) || yearValue < 2020 || yearValue > 2100)) {
+      res.status(400).json({ error: "invalid_fiscal_year" }); return;
+    }
+    try {
+      const budgets = BudgetListSchema.parse(await financeRepository.listBudgets({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.some((r) => r === "super_admin" || r === "executive" || r === "finance"),
+      }, { fiscalYear: yearValue }));
+      res.status(200).json({ budgets });
+    } catch { res.status(503).json({ error: "budgets_temporarily_unavailable" }); }
+  });
+
+  app.get("/api/finance/summary", requireAnyRole("super_admin", "executive", "finance"), async (req, res) => {
+    const p = req.principal!;
+    if (!financeRepository || !p.organisationId) { res.status(503).json({ error: "finance_data_source_not_configured" }); return; }
+    const currency = CurrencySchema.safeParse(typeof req.query.currency === "string" ? req.query.currency : "NGN");
+    if (!currency.success) { res.status(400).json({ error: "invalid_currency" }); return; }
+    try {
+      const summary = FinanceSummarySchema.parse(await financeRepository.getSummary({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds, organisationWide: true,
+      }, currency.data));
+      res.status(200).json({ summary });
+    } catch { res.status(503).json({ error: "finance_summary_temporarily_unavailable" }); }
+  });
 
   // People and HR: identity accounts must already exist and HR records never grant access.
   app.get("/api/hr/staff", requireAnyRole("super_admin", "executive", "division_lead"), async (req, res) => {
