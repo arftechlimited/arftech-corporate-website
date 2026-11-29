@@ -29,6 +29,9 @@ CREATE TABLE staff_profiles (
   CHECK ((employment_status = 'exited' AND end_date IS NOT NULL) OR employment_status <> 'exited')
 );
 
+ALTER TABLE staff_profiles
+  ADD CONSTRAINT uq_staff_profile_id_organisation UNIQUE (id, organisation_id);
+
 CREATE TABLE leave_requests (
   id uuid PRIMARY KEY,
   organisation_id uuid NOT NULL REFERENCES organisations(id) ON DELETE RESTRICT,
@@ -49,11 +52,6 @@ CREATE TABLE leave_requests (
   CONSTRAINT fk_leave_approval_tenant FOREIGN KEY (approval_id, organisation_id)
     REFERENCES approvals(id, organisation_id)
 );
-
-ALTER TABLE staff_profiles
-  ADD CONSTRAINT uq_staff_profile_id_organisation UNIQUE (id, organisation_id);
-ALTER TABLE approvals
-  ADD CONSTRAINT uq_approvals_id_organisation_hr UNIQUE (id, organisation_id);
 
 CREATE INDEX idx_staff_profiles_org_division ON staff_profiles(organisation_id, division_id, employment_status);
 CREATE INDEX idx_leave_requests_org_status ON leave_requests(organisation_id, status, start_date);
