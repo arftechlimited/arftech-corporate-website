@@ -36,7 +36,7 @@ try {
   const repo = new PostgresNotificationRepository(db);
   const scope = { organisationId, actorSubject: "notification-subject" };
   const defaults = await repo.listPreferences(scope);
-  assert.equal(defaults.length, 7, "all event preferences default to enabled");
+  assert.equal(defaults.length, 8, "all event preferences default to enabled");
   assert.ok(defaults.every(item => item.inAppEnabled === true));
 
   const disabled = await repo.updatePreference(scope,"task_assignment",false);
