@@ -29,6 +29,7 @@ function setView(key){
  const view=$("#viewContent");
  if(key==="overview") view.innerHTML=overview();
  else if(key==="divisions") view.innerHTML=divisionView();
+ else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); }
  else view.innerHTML=moduleView(key);
  $("#sidebar").classList.remove("open");
 }
@@ -61,3 +62,87 @@ $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("op
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-NG",{weekday:"short",day:"numeric",month:"short",year:"numeric"}).format(new Date());
 setView("overview");
 (async()=>{try{const response=await fetch("/healthz",{headers:{accept:"application/json"},cache:"no-store"});if(response.ok){$("#connectionTitle").textContent="API health endpoint reachable";$("#connectionText").textContent="The API process responds to health checks. Authentication and live business data remain separately gated.";$("#connectionStatus").textContent="API ONLINE";$("#connectionStatus").style.color="#a5d6a7";$(".connection-dot").style.background="#8fc99a";}}catch{/* Keep the truthful offline state; this static workspace may be hosted separately. */}})();
+
+// Authenticated administration client. The API is expected behind this same trusted origin.
+let currentUser = null;
+const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function csrfToken(){const c=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("__Host-arftech_csrf="));return c?decodeURIComponent(c.slice(c.indexOf("=")+1)):"";}
+async function api(path,options={}){
+ const headers=new Headers(options.headers||{});headers.set("Accept","application/json");
+ if(options.body)headers.set("Content-Type","application/json");
+ if(!["GET","HEAD","OPTIONS"].includes((options.method||"GET").toUpperCase())){
+  const token=csrfToken();if(!token)throw new Error("Secure session token missing. Sign in again.");headers.set("X-CSRF-Token",token);
+ }
+ const response=await fetch(path,{...options,headers,credentials:"same-origin",cache:"no-store"});
+ if(response.status===204)return null;
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");
+ return data;
+}
+function setAuthenticated(user){
+ currentUser=user;$("#signInLink").hidden=!!user;$("#signOutButton").hidden=!user;
+ $("#userAvatar").textContent=user?String(user.subject||"A").slice(0,1).toUpperCase():"—";
+ document.querySelectorAll(".admin-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
+}
+async function refreshIdentity(){
+ try{
+  const data=await api("/api/me");setAuthenticated(data);
+  $("#connectionTitle").textContent="Secure session active";
+  $("#connectionText").textContent="Signed in. Access is determined by current organisation membership and server-side roles.";
+  $("#connectionStatus").textContent="AUTHENTICATED";$("#connectionStatus").style.color="#a5d6a7";$(".connection-dot").style.background="#8fc99a";
+ }catch(error){
+  setAuthenticated(null);
+  if(error.message==="identity_provider_not_configured"||error.message.includes("Failed to fetch")){
+   $("#connectionTitle").textContent="Secure sign-in is not connected";
+   $("#connectionText").textContent="The interface needs the Command Centre API and identity provider behind the same trusted origin before live records can be accessed.";
+  }else{$("#connectionTitle").textContent="Sign-in required";$("#connectionText").textContent="Sign in through the configured identity provider to access authorised workspaces.";}
+ }
+}
+function administrationView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">ACCESS GOVERNANCE</div><h2>People & permissions</h2><p class="panel-sub">Provision authorised identities, manage roles and suspend access.</p></div><button class="primary-button" id="refreshUsers">Refresh directory</button></div>'+
+ '<section class="panel admin-create"><h3>Provision an existing identity</h3><p class="panel-sub">Use the exact OIDC subject from the selected identity provider. This does not create an identity-provider account.</p>'+
+ '<form id="createUserForm" class="admin-form"><label>Identity subject<input name="identitySubject" required maxlength="255" placeholder="Exact provider subject (sub)"></label>'+
+ '<label>Full name<input name="displayName" required maxlength="160" placeholder="User display name"></label><label>Work email<input name="email" type="email" required maxlength="320" placeholder="name@company.com"></label>'+
+ '<label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select></label>'+
+ '<label>Division ID <span class="muted">(required for division lead)</span><input name="divisionId" maxlength="120" placeholder="Existing active division ID"></label><button class="primary-button" type="submit">Provision user</button><p class="form-feedback" id="createUserFeedback" role="status"></p></form></section>'+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Organisation user directory</h3><span id="userCount">Loading…</span></div><div id="userDirectory" class="directory-wrap"><div class="empty-state">Loading authorised user records…</div></div></section>'+
+ '<div class="note"><b>Security:</b> Only verified, pre-existing identity-provider accounts should be provisioned. Role changes are audited. Never assign super-admin without independent approval.</div>';
+}
+function roleLabel(roles){return (roles||[]).map(r=>r.role+(r.divisionId?" · "+r.divisionId:"")).join(", ")||"No role assigned";}
+async function loadUsers(){
+ const target=$("#userDirectory");if(!target)return;target.innerHTML='<div class="empty-state">Loading authorised user records…</div>';
+ try{
+  const data=await api("/api/admin/users"),users=Array.isArray(data.users)?data.users:[];
+  $("#userCount").textContent=users.length+" users";
+  if(!users.length){target.innerHTML='<div class="empty-state">No provisioned users found for this organisation.</div>';return;}
+  target.innerHTML='<table class="user-table"><thead><tr><th>Person</th><th>Identity</th><th>Roles</th><th>Membership</th><th>Access controls</th></tr></thead><tbody>'+
+   users.map(u=>'<tr data-user-id="'+esc(u.id)+'"><td><b>'+esc(u.display_name)+'</b><small>'+esc(u.email)+'</small></td><td><code>'+esc(u.identity_subject)+'</code></td><td>'+esc(roleLabel(u.roles))+'</td>'+
+   '<td><span class="membership-pill '+(u.membership_status==="active"&&u.is_active?"active":"suspended")+'">'+(u.membership_status==="active"&&u.is_active?"ACTIVE":"SUSPENDED")+'</span></td>'+
+   '<td><div class="user-actions"><select class="role-choice" aria-label="New role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select><input class="division-choice" aria-label="Division ID" placeholder="Division ID"><button class="small-button role-save">Update role</button><button class="small-button status-toggle" data-active="'+(u.membership_status==="active"&&u.is_active?"false":"true")+'">'+(u.membership_status==="active"&&u.is_active?"Suspend":"Activate")+'</button></div></td></tr>').join("")+
+   '</tbody></table>';
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Directory unavailable until your authorised session and database are ready.</div>';$("#userCount").textContent="Unavailable";}
+}
+document.addEventListener("submit",async event=>{
+ if(event.target.id!=="createUserForm")return;event.preventDefault();
+ const form=event.target,v=Object.fromEntries(new FormData(form)),roles=[{role:v.role,...(v.divisionId.trim()?{divisionId:v.divisionId.trim()}:{})}],feedback=$("#createUserFeedback");
+ feedback.textContent="Submitting…";
+ try{await api("/api/admin/users",{method:"POST",body:JSON.stringify({identitySubject:v.identitySubject,displayName:v.displayName,email:v.email,roles})});form.reset();feedback.textContent="User provisioned. The user must sign in through the configured identity provider.";await loadUsers();}
+ catch(error){feedback.textContent=error.message;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("button");if(!button)return;
+ if(button.id==="refreshUsers"){await loadUsers();return;}
+ if(button.id==="signOutButton"){try{await api("/auth/logout",{method:"POST"});location.reload();}catch(error){alert(error.message);}return;}
+ const row=button.closest("tr[data-user-id]");if(!row)return;const id=row.dataset.userId;
+ if(button.classList.contains("status-toggle")){
+  const active=button.dataset.active==="true";if(!active&&!confirm("Suspend this user's ARFTECH access and revoke active sessions?"))return;
+  try{await api("/api/admin/users/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({isActive:active})});await loadUsers();}catch(error){alert(error.message);}return;
+ }
+ if(button.classList.contains("role-save")){
+  const role=row.querySelector(".role-choice").value,divisionId=row.querySelector(".division-choice").value.trim();
+  if(role==="division_lead"&&!divisionId){alert("Enter the active division ID for a division lead.");return;}
+  if(!confirm("Replace this user's current role assignments with the selected role?"))return;
+  try{await api("/api/admin/users/"+encodeURIComponent(id)+"/roles",{method:"PUT",body:JSON.stringify({roles:[{role,...(divisionId?{divisionId}:{})}]})});await loadUsers();}catch(error){alert(error.message);}
+ }
+});
+refreshIdentity();
