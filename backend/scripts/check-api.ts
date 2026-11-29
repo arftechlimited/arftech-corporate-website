@@ -53,13 +53,17 @@ async function api(path: string, options: RequestInit = {}, token?: string) {
   return fetch(`${baseUrl}${path}`, { ...options, headers });
 }
 
-const { publicKey, privateKey } = await generateKeyPair("RS256");
-const jwk = await exportJWK(publicKey);
-jwk.kid = "arftech-ci-key";
-jwk.alg = "RS256";
-jwk.use = "sig";
+let privateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"];
+let jwk: Awaited<ReturnType<typeof exportJWK>>;
 
 async function main() {
+  const pair = await generateKeyPair("RS256");
+  privateKey = pair.privateKey;
+  jwk = await exportJWK(pair.publicKey);
+  jwk.kid = "arftech-ci-key";
+  jwk.alg = "RS256";
+  jwk.use = "sig";
+
   jwksServer = createServer((request, response) => {
     if (request.url !== "/.well-known/jwks.json") {
       response.writeHead(404).end();
