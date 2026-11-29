@@ -4,13 +4,15 @@ import type { AddressInfo } from "node:net";
 import { createApp } from "./app.js";
 import type { AuthenticatedPrincipal, TokenVerifier } from "./security/principal.js";
 import type { ExecutiveOverviewProvider } from "./dashboard/overview.js";
+import type { ProjectRepository } from "./projects/contracts.js";
 
 async function withServer(
   verifier: TokenVerifier | undefined,
   run: (baseUrl: string) => Promise<void>,
   overviewProvider?: ExecutiveOverviewProvider,
+  projectRepository?: ProjectRepository,
 ) {
-  const server = createApp(verifier, undefined, overviewProvider).listen(0, "127.0.0.1");
+  const server = createApp(verifier, undefined, overviewProvider, projectRepository).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   try {
@@ -128,4 +130,61 @@ test("executive overview rejects invalid provider data without exposing internal
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: "overview_temporarily_unavailable" });
   }, provider);
+});
+
+
+test("project list is unavailable until a real repository is configured", async () => {
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const response = await fetch(`${base}/api/projects`, {
+      headers: { authorization: "Bearer test-token" },
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "project_data_source_not_configured" });
+  });
+});
+
+test("project creation enforces division scope before calling repository", async () => {
+  let called = false;
+  const repository: ProjectRepository = {
+    list: async () => [],
+    create: async () => { called = true; return {}; },
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const response = await fetch(`${base}/api/projects`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        referenceCode: "ARF-TEST-01",
+        divisionId: "software-engineering-digital-platforms",
+        title: "Out-of-scope project",
+      }),
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "division_scope_denied" });
+    assert.equal(called, false);
+  }, undefined, repository);
+});
+
+test("project creation validates input and returns provider result", async () => {
+  const repository: ProjectRepository = {
+    list: async () => [],
+    create: async (scope, input) => {
+      assert.equal(scope.organisationId, "arftech");
+      assert.equal(input.referenceCode, "ARF-TEST-02");
+      return { id: "created-project" };
+    },
+  };
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const response = await fetch(`${base}/api/projects`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        referenceCode: "ARF-TEST-02",
+        divisionId: "software-engineering-digital-platforms",
+        title: "Command Centre delivery",
+      }),
+    });
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { project: { id: "created-project" } });
+  }, undefined, repository);
 });
