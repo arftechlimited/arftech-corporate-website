@@ -203,3 +203,16 @@ test("an approval advances to the next configured stage without finalising", asy
  assert.equal(calls.some(call=>call.sql.includes("approval.stage_approved")),true);
  assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals SET status")),false);
 });
+
+test("financial ceiling rejects requests above the configured tenant currency limit", async () => {
+ const {db,calls}=fakeDatabase(sql=>{
+  if(sql.includes("SELECT u.id")) return [{id:"123e4567-e89b-42d3-a456-426614174001"}];
+  if(sql.includes("FROM approvals")) return [{id:"123e4567-e89b-42d3-a456-426614174002",approval_type:"purchase",resource_type:"purchase_request",resource_id:"PR-20",summary:"High value purchase",amount:"250000.00",currency:"NGN",status:"pending",requested_by_user_id:"123e4567-e89b-42d3-a456-426614174003",assigned_to_user_id:null,decision_note:null,decided_by_user_id:null,decided_at:null,created_at:"2026-11-29T12:00:00.000Z"}];
+  if(sql.includes("FROM approval_policy_financial_limits")) return [{currency:"NGN",max_amount:"200000.00",required_roles:["finance"]}];
+  return [];
+ });
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.decide(scope,"123e4567-e89b-42d3-a456-426614174002",{decision:"approved",note:"Reviewed purchase"}),/approval_amount_exceeds_authority_limit/);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
+ assert.equal(calls.some(call=>call.sql.includes("INSERT INTO audit_events")),false);
+});
