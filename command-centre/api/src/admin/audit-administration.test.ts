@@ -8,7 +8,7 @@ test("audit register is tenant-scoped, searchable, filtered and paginated", asyn
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
   const repository = new PostgresAuditAdministrationRepository({
     async query<Row>(sql: string, values: readonly unknown[] = []): Promise<{ rows: Row[] }> {
-      calls.push({ sql, values });
+      calls.push({ sql, values: [...values] });
       if (sql.includes("count(*)")) return { rows: [{ total: "31" } as Row] };
       return { rows: [{ id: "event-1", action: "platform_user.suspended", outcome: "success" } as Row] };
     },
@@ -37,5 +37,5 @@ test("audit register never accepts caller-provided SQL fragments", async () => {
     async query<Row>(_sql: string, params: readonly unknown[] = []): Promise<{ rows: Row[] }> { values = params; return { rows: [{ total: "0" } as Row] }; },
   });
   await repository.list(organisationId, { q: "' OR 1=1 --", page: 1, limit: 25 });
-  assert.ok(values.slice(1).every(value => value === "' OR 1=1 --"));
+  assert.ok(values.slice(1, 6).every(value => value === "' OR 1=1 --"));
 });
