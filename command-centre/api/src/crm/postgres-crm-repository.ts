@@ -418,4 +418,4 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       const x=updated.rows[0];return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
     });
   }
-}\n
+}
