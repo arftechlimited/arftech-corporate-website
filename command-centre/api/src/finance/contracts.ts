@@ -35,14 +35,14 @@ export const CreatePurchaseRequisitionSchema = z.object({
   supplierId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(3).max(200),
   justification: z.string().trim().min(10).max(3000),
-  amount: MoneyAmountSchema,
+  amount: MoneyAmountSchema.refine((value) => value !== "0.00", "Amount must be greater than zero"),
   currency: CurrencySchema.default("NGN"),
 });
 export const CreateBudgetSchema = z.object({
   divisionId: z.string().min(2).max(100),
   fiscalYear: z.number().int().min(2020).max(2100),
   currency: CurrencySchema,
-  allocatedAmount: MoneyAmountSchema,
+  allocatedAmount: MoneyAmountSchema.refine((value) => value !== "0.00", "Allocation must be greater than zero"),
 });
 export const BudgetSchema = z.object({
   id: z.string().uuid(),
