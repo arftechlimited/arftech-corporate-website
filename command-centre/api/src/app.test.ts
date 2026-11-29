@@ -464,7 +464,7 @@ test("finance requisition submission enforces division scope and decimal validat
       headers: { authorization: "Bearer test-token", "content-type": "application/json" },
       body: JSON.stringify({
         referenceCode: "ARF-PR-001", divisionId: "artificial-intelligence-automation",
-        title: "Equipment", justification: "Required for project delivery.", amount: "100.00", currency: "NGN",
+        title: "Equipment", justification: "Required for project delivery.", amount: "100", currency: "NGN",
       }),
     });
     assert.equal(invalid.status, 400);
