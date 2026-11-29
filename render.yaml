@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: arftech-command-centre
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: cd command-centre/api && npm install && npm run build
+    startCommand: node command-centre/api/dist/server.js
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
