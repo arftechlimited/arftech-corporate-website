@@ -19,6 +19,7 @@ interface OidcDiscovery {
   authorization_endpoint: string;
   token_endpoint: string;
   jwks_uri: string;
+  token_endpoint_auth_methods_supported?: string[];
 }
 
 export interface OidcLoginRouterOptions {
@@ -89,6 +90,9 @@ function metadataFrom(value: Record<string, unknown>, expectedIssuer: string): O
     authorization_endpoint: authorization,
     token_endpoint: token,
     jwks_uri: jwks,
+    ...(Array.isArray(value.token_endpoint_auth_methods_supported)
+      ? { token_endpoint_auth_methods_supported: value.token_endpoint_auth_methods_supported.filter((item): item is string => typeof item === "string") }
+      : {}),
   };
 }
 
@@ -173,23 +177,35 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
       }
 
       const metadata = await discovery();
-      const basicCredentials = Buffer.from(new URLSearchParams({
-        client_id: options.clientId,
-        client_secret: options.clientSecret,
-      }).toString(), "utf8").toString("base64");
+      const supportedAuthMethods = metadata.token_endpoint_auth_methods_supported;
+      const authMethod = !supportedAuthMethods || supportedAuthMethods.includes("client_secret_basic")
+        ? "client_secret_basic"
+        : supportedAuthMethods.includes("client_secret_post") ? "client_secret_post" : null;
+      if (!authMethod) throw new Error("oidc_client_auth_method_not_supported");
+      const form = new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: options.redirectUri,
+        code_verifier: transaction.codeVerifier,
+      });
+      const headers: Record<string, string> = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      };
+      if (authMethod === "client_secret_basic") {
+        const basicCredentials = Buffer.from(new URLSearchParams({
+          client_id: options.clientId,
+          client_secret: options.clientSecret,
+        }).toString(), "utf8").toString("base64");
+        headers.Authorization = `Basic ${basicCredentials}`;
+      } else {
+        form.set("client_id", options.clientId);
+        form.set("client_secret", options.clientSecret);
+      }
       const tokenResponse = await fetcher(metadata.token_endpoint, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Accept: "application/json",
-          Authorization: `Basic ${basicCredentials}`,
-        },
-        body: new URLSearchParams({
-          grant_type: "authorization_code",
-          code,
-          redirect_uri: options.redirectUri,
-          code_verifier: transaction.codeVerifier,
-        }),
+        headers,
+        body: form,
         signal: AbortSignal.timeout(10_000),
         redirect: "error",
       });
