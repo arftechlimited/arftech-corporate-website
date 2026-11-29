@@ -141,7 +141,7 @@ jobs:
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
         run: node tests/oidc-transactions.integration.mjs
-      - name: Verify tenant isolation constraints
+      - name: Verify user invitation lifecycle against PostgreSQL\n        env:\n          DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test\n        run: node tests/user-invitations.integration.mjs\n      - name: Verify tenant isolation constraints
         env:
           PGHOST: localhost
           PGPORT: 5432
