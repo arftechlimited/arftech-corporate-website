@@ -299,6 +299,30 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()}));
   }
 
+  async listFollowUps(scope: CrmAccessScope, divisionId?: string, ownerUserId?: string) {
+    const r = await this.db.query<any>(
+      `SELECT x.id,x.division_id,x.account_id,x.contact_id,x.activity_type,x.subject,x.description,x.outcome,
+              x.due_at,x.completed_at,x.owner_user_id,x.created_by_user_id,x.created_at
+       FROM crm_activities x
+       JOIN organisation_memberships m ON m.organisation_id=x.organisation_id
+       JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+       JOIN organisations o ON o.id=x.organisation_id AND o.status='active'
+       WHERE x.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
+         AND x.completed_at IS NULL AND x.due_at IS NOT NULL
+         AND x.due_at <= now() + interval '7 days'
+         AND ($3::boolean=true OR x.division_id=ANY($4::text[]) OR x.owner_user_id=u.id)
+         AND ($5::text IS NULL OR x.division_id=$5::text)
+         AND ($6::uuid IS NULL OR x.owner_user_id=$6::uuid)
+       ORDER BY CASE WHEN x.due_at < now() THEN 0 ELSE 1 END, x.due_at ASC
+       LIMIT 100`,
+      [scope.organisationId,scope.actorSubject,scope.organisationWide,scope.divisionIds,divisionId??null,ownerUserId??null],
+    );
+    return r.rows.map(x=>({id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
+      activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,
+      dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:null,
+      ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()}));
+  }
+
   async getActivitySummary(scope: CrmAccessScope, divisionId?: string) {
     const r = await this.db.query<any>(
       `SELECT
