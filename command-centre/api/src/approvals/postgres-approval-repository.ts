@@ -129,6 +129,15 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       );
       const row = inserted.rows[0];
       if (!row) throw new Error("approval_insert_returned_no_row");
+      if (input.assignedToUserId && input.assignedToUserId !== actorId) {
+        await tx.query(
+          `INSERT INTO user_notifications
+            (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'approval_requested','Approval requires your review',$4,'approval',$5::uuid,$6)`,
+          [this.uuid(),scope.organisationId,input.assignedToUserId,input.summary,id,
+            `approval-requested:${id}:${this.uuid()}`],
+        );
+      }
       return mapApproval(row);
     });
   }
@@ -185,6 +194,15 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         [this.uuid(), scope.organisationId, actorId, `approval.${input.decision}`,
           approvalId, this.uuid(), JSON.stringify({ note: input.note })],
       );
+      if (pending.requested_by_user_id !== actorId) {
+        await tx.query(
+          `INSERT INTO user_notifications
+            (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'approval_decided','Your approval request was decided',$4,'approval',$5::uuid,$6)`,
+          [this.uuid(),scope.organisationId,pending.requested_by_user_id,
+            `Your request was ${input.decision}.`,approvalId,`approval-decision:${approvalId}:${input.decision}`],
+        );
+      }
       return mapApproval(row);
     });
   }
