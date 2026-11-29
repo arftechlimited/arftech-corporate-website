@@ -91,7 +91,7 @@ export function principalFromVerifiedClaims(claims: JWTPayload): AuthenticatedPr
  * trusted server-side identity administration, never accepted from user-editable fields.
  */
 export function createOidcTokenVerifier(config: OidcVerifierConfig): TokenVerifier {
-  const issuerUrl = validateHttpsEndpoint(config.issuer, "issuer");
+  validateHttpsEndpoint(config.issuer, "issuer");
   const jwksUrl = validateHttpsEndpoint(config.jwksUrl, "jwks");
   if (
     typeof config.audience !== "string" ||
