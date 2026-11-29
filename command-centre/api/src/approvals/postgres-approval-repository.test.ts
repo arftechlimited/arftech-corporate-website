@@ -166,3 +166,22 @@ test("a repeated decision cannot update or audit an approval twice", async () =>
   assert.equal(calls.filter((call) => call.sql.includes("UPDATE approvals")).length, 1);
   assert.equal(calls.filter((call) => call.sql.includes("INSERT INTO audit_events")).length, 1);
 });
+
+test("approval policy blocks decision by a role outside configured authority", async () => {
+ const {db,calls}=fakeDatabase(sql=>{
+  if(sql.includes("SELECT u.id")) return [{id:"123e4567-e89b-42d3-a456-426614174001"}];
+  if(sql.includes("FROM approvals")) return [{id:"123e4567-e89b-42d3-a456-426614174002",approval_type:"purchase",resource_type:"purchase_request",resource_id:"PR-04",summary:"Purchase",status:"pending",requested_by_user_id:"123e4567-e89b-42d3-a456-426614174003",assigned_to_user_id:null,decision_note:null,decided_by_user_id:null,decided_at:null,created_at:"2026-11-29T12:00:00.000Z"}];
+  if(sql.includes("FROM approval_policies")) return [{approver_roles:["executive"],active:true}];
+  return [];
+ });
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.decide(scope,"123e4567-e89b-42d3-a456-426614174002",{decision:"approved",note:"Reviewed"}),/approval_policy_role_required/);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
+});
+test("approval policy listing is tenant scoped", async () => {
+ const {db,calls}=fakeDatabase(sql=>sql.includes("FROM approval_policies")?[{approval_type:"purchase",approver_roles:["finance"],escalation_hours:24,active:true,updated_at:"2026-11-29T12:00:00.000Z"}]:[]);
+ const repo=new PostgresApprovalRepository(db);
+ const result=await repo.listPolicies(scope);
+ assert.equal(result[0]?.approvalType,"purchase");
+ assert.equal(calls[0]?.values[0],scope.organisationId);
+});
