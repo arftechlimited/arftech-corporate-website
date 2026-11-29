@@ -31,7 +31,16 @@ export interface CreateNotificationInput {
   resourceId?: string | null;
   dedupeKey: string;
 }
+export const NotificationPreferenceSchema = z.object({
+  eventType: NotificationEventTypeSchema,
+  inAppEnabled: z.boolean(),
+});
+export const NotificationPreferencesSchema = z.array(NotificationPreferenceSchema).length(7);
+export const UpdateNotificationPreferenceSchema = z.object({ inAppEnabled: z.boolean() });
+export type NotificationPreference = z.infer<typeof NotificationPreferenceSchema>;
 export interface NotificationRepository {
+  listPreferences(scope: NotificationAccessScope): Promise<unknown>;
+  updatePreference(scope: NotificationAccessScope, eventType: NotificationEventType, inAppEnabled: boolean): Promise<unknown | null>;
   create(organisationId: string, input: CreateNotificationInput): Promise<unknown>;
   unreadCount(scope: NotificationAccessScope): Promise<number>;
   list(scope: NotificationAccessScope, unreadOnly: boolean): Promise<unknown>;
