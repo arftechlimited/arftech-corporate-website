@@ -10,6 +10,7 @@ import organisationsRouter from "./routes/organisations";
 import projectCreationRouter from "./routes/projectCreation";
 import staffRouter from "./routes/staff";
 import enquiryOrganisationRouter from "./routes/enquiryOrganisation";
+import { pool } from "./db";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -58,7 +59,13 @@ const shutdown = (signal: string) => {
   console.log(`${signal} received; closing HTTP server`);
   server.close((error) => {
     if (error) { console.error("Error while closing server", error); process.exit(1); }
-    process.exit(0);
+    if (pool) {
+      await pool.end().catch((poolError: unknown) => {
+        console.error("Error while closing database pool", poolError);
+        process.exitCode = 1;
+      });
+    }
+    process.exit(process.exitCode ?? 0);
   });
 };
 process.on("SIGTERM", () => shutdown("SIGTERM"));
