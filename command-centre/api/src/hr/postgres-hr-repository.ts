@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
-import type { HrRepository, HrScope } from "./contracts.js";
+import type { HrRepository, HrScope, LifecycleRepository } from "./contracts.js";
 
 interface UserRow { id: string }
 interface StaffRow {
@@ -49,7 +49,7 @@ async function activeActor(tx: ApprovalTransaction, scope: HrScope) {
 }
 
 /** Tenant-aware HR repository. Identity credentials and payroll/medical identifiers are deliberately excluded. */
-export class PostgresHrRepository implements HrRepository {
+export class PostgresHrRepository implements HrRepository, LifecycleRepository {
   constructor(private readonly db: ApprovalDatabase, private readonly uuid: () => string = randomUUID) {}
 
   async listStaff(scope: HrScope, divisionId?: string) {
@@ -305,6 +305,170 @@ export class PostgresHrRepository implements HrRepository {
         id: row.id, title: row.title, body: row.body, divisionId: row.division_id,
         publishedAt: new Date(row.published_at).toISOString(),
         expiresAt: row.expires_at ? new Date(row.expires_at).toISOString() : null,
+      };
+    });
+  }
+
+  async listLifecycleCases(scope: HrScope) {
+    const result = await this.db.query<{
+      id: string; staff_profile_id: string; employee_code: string; employee_name: string;
+      division_id: string; lifecycle_type: "onboarding" | "offboarding";
+      status: "open" | "in_progress" | "completed" | "cancelled";
+      target_date: Date | string | null; created_at: Date | string; completed_at: Date | string | null;
+      task_id: string | null; task_title: string | null; task_category: string | null;
+      task_status: string | null; assigned_to_user_id: string | null;
+      task_due_date: Date | string | null; task_completed_at: Date | string | null;
+    }>(
+      `SELECT c.id, c.staff_profile_id, s.employee_code, u.display_name AS employee_name,
+              s.division_id, c.lifecycle_type, c.status, c.target_date, c.created_at, c.completed_at,
+              t.id AS task_id, t.title AS task_title, t.category AS task_category,
+              t.status AS task_status, t.assigned_to_user_id, t.due_date AS task_due_date,
+              t.completed_at AS task_completed_at
+       FROM staff_lifecycle_cases c
+       JOIN staff_profiles s ON s.id = c.staff_profile_id AND s.organisation_id = c.organisation_id
+       JOIN platform_users u ON u.id = s.user_id
+       JOIN organisation_memberships actor_m ON actor_m.organisation_id = c.organisation_id
+       JOIN platform_users actor_u ON actor_u.id = actor_m.user_id AND actor_u.is_active = true
+       JOIN organisations o ON o.id = c.organisation_id AND o.status = 'active'
+       LEFT JOIN staff_lifecycle_tasks t ON t.case_id = c.id AND t.organisation_id = c.organisation_id
+       WHERE c.organisation_id = $1::uuid AND actor_u.identity_subject = $2
+         AND actor_m.membership_status = 'active'
+         AND ($3::boolean = true OR s.division_id = ANY($4::text[]))
+       ORDER BY c.created_at DESC, t.created_at ASC LIMIT 1000`,
+      [scope.organisationId, scope.actorSubject, scope.organisationWide, scope.divisionIds],
+    );
+    const cases = new Map<string, {
+      id: string; staffProfileId: string; employeeCode: string; employeeName: string;
+      divisionId: string; type: "onboarding" | "offboarding"; status: string;
+      targetDate: string | null; createdAt: string; completedAt: string | null;
+      tasks: Array<Record<string, unknown>>;
+    }>();
+    for (const r of result.rows) {
+      let item = cases.get(r.id);
+      if (!item) {
+        item = {
+          id: r.id, staffProfileId: r.staff_profile_id, employeeCode: r.employee_code,
+          employeeName: r.employee_name, divisionId: r.division_id, type: r.lifecycle_type,
+          status: r.status, targetDate: r.target_date ? isoDate(r.target_date) : null,
+          createdAt: new Date(r.created_at).toISOString(),
+          completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null, tasks: [],
+        };
+        cases.set(r.id, item);
+      }
+      if (r.task_id) item.tasks.push({
+        id: r.task_id, caseId: r.id, title: r.task_title, category: r.task_category,
+        status: r.task_status, assignedToUserId: r.assigned_to_user_id,
+        dueDate: r.task_due_date ? isoDate(r.task_due_date) : null,
+        completedAt: r.task_completed_at ? new Date(r.task_completed_at).toISOString() : null,
+      });
+    }
+    return [...cases.values()];
+  }
+
+  async createLifecycleCase(scope: HrScope, input: {
+    staffProfileId: string; type: "onboarding" | "offboarding"; targetDate?: string | null;
+  }) {
+    if (!scope.roles.some((r) => r === "super_admin" || r === "executive" || r === "division_lead")) {
+      throw new Error("lifecycle_manager_role_required");
+    }
+    return this.db.transaction(async (tx) => {
+      const actorId = await activeActor(tx, scope);
+      const profile = await tx.query<{ id: string; division_id: string }>(
+        `SELECT id, division_id FROM staff_profiles
+         WHERE id = $1::uuid AND organisation_id = $2::uuid FOR SHARE`,
+        [input.staffProfileId, scope.organisationId],
+      );
+      const staff = profile.rows[0];
+      if (!staff) throw new Error("staff_profile_not_found");
+      if (!scope.organisationWide && !scope.divisionIds.includes(staff.division_id)) {
+        throw new Error("division_scope_denied");
+      }
+      const result = await tx.query<{ id: string }>(
+        `INSERT INTO staff_lifecycle_cases
+          (id, organisation_id, staff_profile_id, lifecycle_type, target_date, created_by_user_id)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::date, $6::uuid)
+         RETURNING id`,
+        [this.uuid(), scope.organisationId, input.staffProfileId, input.type, input.targetDate ?? null, actorId],
+      );
+      if (!result.rows[0]) throw new Error("lifecycle_case_create_failed");
+      return (await this.listLifecycleCases(scope)).find((c) => c.id === result.rows[0]!.id);
+    });
+  }
+
+  async addLifecycleTask(scope: HrScope, caseId: string, input: {
+    title: string; category: "administration" | "it_access" | "equipment" | "handover" | "induction" | "compliance";
+    assignedToUserId?: string | null; dueDate?: string | null;
+  }) {
+    if (!scope.roles.some((r) => r === "super_admin" || r === "executive" || r === "division_lead")) {
+      throw new Error("lifecycle_manager_role_required");
+    }
+    return this.db.transaction(async (tx) => {
+      const actorId = await activeActor(tx, scope);
+      const caseResult = await tx.query<{ division_id: string }>(
+        `SELECT s.division_id FROM staff_lifecycle_cases c
+         JOIN staff_profiles s ON s.id = c.staff_profile_id AND s.organisation_id = c.organisation_id
+         WHERE c.id = $1::uuid AND c.organisation_id = $2::uuid
+           AND c.status NOT IN ('completed', 'cancelled') FOR UPDATE OF c`,
+        [caseId, scope.organisationId],
+      );
+      const row = caseResult.rows[0];
+      if (!row) throw new Error("lifecycle_case_not_found_or_closed");
+      if (!scope.organisationWide && !scope.divisionIds.includes(row.division_id)) throw new Error("division_scope_denied");
+      if (input.assignedToUserId) {
+        const assignee = await tx.query<{ id: string }>(
+          `SELECT user_id AS id FROM organisation_memberships
+           WHERE organisation_id = $1::uuid AND user_id = $2::uuid AND membership_status = 'active'`,
+          [scope.organisationId, input.assignedToUserId],
+        );
+        if (!assignee.rows[0]) throw new Error("lifecycle_assignee_not_in_organisation");
+      }
+      const inserted = await tx.query<{ id: string }>(
+        `INSERT INTO staff_lifecycle_tasks
+          (id, organisation_id, case_id, title, category, assigned_to_user_id, due_date, created_by_user_id)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::uuid, $7::date, $8::uuid)
+         RETURNING id`,
+        [this.uuid(), scope.organisationId, caseId, input.title, input.category,
+          input.assignedToUserId ?? null, input.dueDate ?? null, actorId],
+      );
+      const id = inserted.rows[0]?.id;
+      if (!id) throw new Error("lifecycle_task_create_failed");
+      return { id, caseId, title: input.title, category: input.category, status: "todo",
+        assignedToUserId: input.assignedToUserId ?? null, dueDate: input.dueDate ?? null, completedAt: null };
+    });
+  }
+
+  async updateLifecycleTask(scope: HrScope, taskId: string, input: { status: "todo" | "in_progress" | "blocked" | "done" | "cancelled" }) {
+    return this.db.transaction(async (tx) => {
+      const actorId = await activeActor(tx, scope);
+      const result = await tx.query<{
+        id: string; case_id: string; title: string; category: "administration" | "it_access" | "equipment" | "handover" | "induction" | "compliance";
+        status: "todo" | "in_progress" | "blocked" | "done" | "cancelled";
+        assigned_to_user_id: string | null; due_date: Date | string | null; completed_at: Date | string | null;
+        division_id: string; assigned_user_id: string | null;
+      }>(
+        `UPDATE staff_lifecycle_tasks t
+         SET status = $3, completed_at = CASE WHEN $3 = 'done' THEN now() ELSE NULL END
+         FROM staff_lifecycle_cases c
+         JOIN staff_profiles s ON s.id = c.staff_profile_id AND s.organisation_id = c.organisation_id
+         WHERE t.case_id = c.id AND t.organisation_id = c.organisation_id
+           AND t.id = $1::uuid AND t.organisation_id = $2::uuid
+           AND c.status NOT IN ('completed', 'cancelled')
+           AND ($4::boolean = true OR s.division_id = ANY($5::text[]))
+         RETURNING t.id, t.case_id, t.title, t.category, t.status, t.assigned_to_user_id,
+                   t.due_date, t.completed_at, s.division_id, t.assigned_to_user_id AS assigned_user_id`,
+        [taskId, scope.organisationId, input.status, scope.organisationWide, scope.divisionIds],
+      );
+      const r = result.rows[0];
+      if (!r) throw new Error("lifecycle_task_not_found_or_forbidden");
+      if (r.assigned_user_id && r.assigned_user_id !== actorId && !scope.roles.some((role) =>
+        role === "super_admin" || role === "executive" || role === "division_lead")) {
+        throw new Error("lifecycle_task_assignee_or_manager_required");
+      }
+      return {
+        id: r.id, caseId: r.case_id, title: r.title, category: r.category,
+        status: r.status, assignedToUserId: r.assigned_to_user_id,
+        dueDate: r.due_date ? isoDate(r.due_date) : null,
+        completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null,
       };
     });
   }
