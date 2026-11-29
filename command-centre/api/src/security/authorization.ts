@@ -33,7 +33,8 @@ export function requireDivisionScope(paramName = "divisionId") {
       res.status(401).json({ error: "authentication_required" });
       return;
     }
-    const divisionId = req.params[paramName];
+    const rawDivisionId = req.params[paramName];
+    const divisionId = typeof rawDivisionId === "string" ? rawDivisionId : undefined;
     const isGlobal = req.principal.roles.includes("super_admin") ||
       req.principal.roles.includes("executive");
     if (!isGlobal && (!divisionId || !req.principal.divisionIds.includes(divisionId))) {
