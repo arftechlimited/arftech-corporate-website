@@ -42,7 +42,7 @@ test("audit uses a safe fallback for unmatched routes and bounds user-agent meta
 
 test("audit sink rejection does not cause an unhandled request-path failure", async () => {
   let finish: (() => void) | undefined;
-  const req = { method: "GET", route: { path: "/api/health" } } as unknown as Request;
+  const req = { method: "GET", route: { path: "/api/health" }, get: () => undefined } as unknown as Request;
   const res = {
     statusCode: 200,
     setHeader: () => undefined,
