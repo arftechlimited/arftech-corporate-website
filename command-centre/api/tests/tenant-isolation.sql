@@ -27,7 +27,21 @@ INSERT INTO proposals (id, organisation_id, opportunity_id, reference_code, titl
 VALUES
   ('50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', 'TENANT-A-PROP', 'Tenant A proposal', '20000000-0000-4000-8000-000000000001');
 
-DO $$
+INSERT INTO suppliers (id, organisation_id, name, created_by_user_id)
+VALUES ('80000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000001',
+        'Tenant A supplier', '20000000-0000-4000-8000-000000000001');
+
+INSERT INTO approvals (
+  id, organisation_id, requested_by_user_id, approval_type, resource_type, resource_id, summary
+) VALUES (
+  '90000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  'test', 'test', 'tenant-a-resource', 'Tenant A approval'
+);
+
+DO $
 BEGIN
   BEGIN
     INSERT INTO tasks (id, organisation_id, division_id, project_id, title, created_by_user_id)
