@@ -25,11 +25,11 @@
   };
   const showView = (name) => {
     state.view = name;
-    ["overview","enquiries","projects","organisations","staff"].forEach((view) => {
+    ["overview","enquiries","projects","organisations","staff","audit"].forEach((view) => {
       $("#" + view + "-view").classList.toggle("hidden", view !== name);
       document.querySelector('[data-view="' + view + '"]').classList.toggle("active", view === name);
     });
-    $("#page-title").textContent = ({overview:"Operations overview",enquiries:"Enquiry inbox",projects:"Project pipeline",organisations:"Organisation directory",staff:"Staff access management"})[name];
+    $("#page-title").textContent = ({overview:"Operations overview",enquiries:"Enquiry inbox",projects:"Project pipeline",organisations:"Organisation directory",staff:"Staff access management",audit:"Audit log"})[name];
     if (state.token) loadCurrentView();
   };
   const request = async (path, options = {}) => {
@@ -123,6 +123,12 @@
     const rows = await request("/api/v1/admin/staff" + query);
     renderStaff(rows);
   };
+  const loadAudit = async () => {
+    const rows = await request("/api/v1/admin/audit?limit=100");
+    const body = $("#audit-rows");
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="5" class="empty-cell">No audit events recorded.</td></tr>'; return; }
+    body.innerHTML = rows.map(row => `<tr><td><span class="contact-name">${escapeHtml(label(row.event_type))}</span></td><td>${escapeHtml(row.actor_email)}<span class="subtext">${escapeHtml(row.actor_role)}</span></td><td>${escapeHtml(row.resource_type)}<span class="subtext">${escapeHtml(row.resource_id || "—")}</span></td><td><code class="audit-metadata">${escapeHtml(JSON.stringify(row.metadata || {}))}</code></td><td>${escapeHtml(formatDate(row.created_at))}</td></tr>`).join("");
+  };
   const loadActivity = async (id) => {
     const rows = await request("/api/v1/admin/projects/" + encodeURIComponent(id) + "/activity");
     $("#project-activity").innerHTML = rows.length ? rows.map(item => `<div class="activity-item"><strong>${escapeHtml(label(item.event_type))}</strong><span class="subtext">${escapeHtml(item.note || "No note")} · ${escapeHtml(formatDate(item.created_at))}</span></div>`).join("") : "No activity recorded yet.";
@@ -134,6 +140,7 @@
       if (state.view === "projects") await loadProjects();
       if (state.view === "organisations") await loadOrganisations();
       if (state.view === "staff") await loadStaff();
+      if (state.view === "audit") await loadAudit();
     } catch (error) { toast(error.message); }
   };
   $("#sign-in").addEventListener("click", async () => {
@@ -157,7 +164,7 @@
     event.preventDefault();
     showView(link.dataset.view);
   }));
-  document.querySelectorAll('a[href="#enquiries"],a[href="#projects"],a[href="#organisations"],a[href="#staff"]').forEach((link) => link.addEventListener("click", (event) => {
+  document.querySelectorAll('a[href="#enquiries"],a[href="#projects"],a[href="#organisations"],a[href="#staff"],a[href="#audit"]').forEach((link) => link.addEventListener("click", (event) => {
     event.preventDefault(); showView(link.getAttribute("href").slice(1));
   }));
   $("#refresh-overview").addEventListener("click", loadCurrentView);
@@ -165,6 +172,7 @@
   $("#refresh-projects").addEventListener("click", loadCurrentView);
   $("#refresh-organisations").addEventListener("click", loadCurrentView);
   $("#refresh-staff").addEventListener("click", loadCurrentView);
+  $("#refresh-audit").addEventListener("click", loadCurrentView);
   $("#staff-search").addEventListener("input", () => { if (state.view === "staff") loadCurrentView(); });
   $("#organisation-search").addEventListener("input", () => { if (state.view === "organisations") loadCurrentView(); });
   $("#organisation-form").addEventListener("submit", async (event) => {
