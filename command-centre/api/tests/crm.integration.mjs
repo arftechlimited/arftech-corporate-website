@@ -102,6 +102,16 @@ try {
     completed: false, dueAt: "2020-01-01T10:00:00.000Z",
   });
   assert.equal(reopenedActivity.completedAt, null, "activity can be reopened");
+  const upcomingActivity = await crm.createActivity(scopeA, {
+    divisionId: divA, accountId: account.id, contactId: contact.id,
+    activityType: "task", subject: "Prepare proposal follow-up",
+    dueAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(), ownerUserId: userA,
+  });
+  const followUps = await crm.listFollowUps(scopeA, divA);
+  assert.deepEqual(followUps.map(x => x.id), [activity.id, upcomingActivity.id],
+    "follow-up queue orders overdue work before upcoming due work");
+  const otherTenantFollowUps = await crm.listFollowUps(scopeB);
+  assert.equal(otherTenantFollowUps.length, 0, "follow-up queue is tenant isolated");
   const activitySummary = await crm.getActivitySummary(scopeA, divA);
   assert.deepEqual(activitySummary, { total: 1, open: 1, overdue: 1, completed: 0, dueNext7Days: 0 },
     "activity summary aggregates only visible division records");
@@ -140,13 +150,14 @@ try {
     "crm.account.created",
     "crm.contact.created",
     "crm.activity.created",
+    "crm.activity.created",
     "crm.account.updated",
     "crm.contact.updated",
     "crm.activity.updated",
     "crm.activity.updated",
     "crm.account.created",
   ], "CRM creates, edits and activity completion changes are all audited");
-  process.stdout.write("CRM PostgreSQL checks passed: enquiries, accounts, contacts, duplicate matching, activity timelines, tenant/division isolation, ownership validation and audit history.\\n");
+  process.stdout.write("CRM PostgreSQL checks passed: enquiries, accounts, contacts, duplicate matching, activity timelines, prioritised follow-ups, tenant/division isolation, ownership validation and audit history.\\n");
 } finally {
   await db?.close();
   await pool?.end();
