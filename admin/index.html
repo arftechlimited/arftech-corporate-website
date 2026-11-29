@@ -28,6 +28,7 @@
         <a href="#projects" data-view="projects"><span>▦</span> Projects</a>
         <a href="#organisations" data-view="organisations"><span>▣</span> Organisations</a>
         <a href="#staff" data-view="staff"><span>♙</span> Staff access</a>
+        <a href="#audit" data-view="audit"><span>≋</span> Audit log</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="secure-note"><span class="secure-dot"></span><div><strong>Protected workspace</strong><small>Authorised staff only</small></div></div>
@@ -75,6 +76,10 @@
         <div class="section-heading"><div><span class="eyebrow">ACCESS GOVERNANCE</span><h2>Staff access management</h2><p class="subtext">Administrator-only directory. Changes are recorded in the audit trail.</p></div><div class="filters"><input id="staff-search" type="search" placeholder="Search staff email" aria-label="Search staff email"><button class="button button-light" id="refresh-staff" type="button">↻ Refresh</button></div></div>
         <div class="table-panel"><div class="table-scroll"><table><thead><tr><th>STAFF ACCOUNT</th><th>ROLE</th><th>ACCESS</th><th>CREATED</th><th>UPDATE</th></tr></thead><tbody id="staff-rows"><tr><td colspan="5" class="empty-cell">Sign in with an administrator account to manage staff.</td></tr></tbody></table></div></div>
         <p class="subtext staff-safety-note">Safety controls: you cannot deactivate or demote your own administrator account, and at least one active administrator must always remain.</p>
+      </section>
+      <section id="audit-view" class="view hidden">
+        <div class="section-heading"><div><span class="eyebrow">SECURITY & ACCOUNTABILITY</span><h2>Audit log</h2><p class="subtext">Administrator-only record of operational changes and staff access events.</p></div><button class="button button-light" id="refresh-audit" type="button">↻ Refresh</button></div>
+        <div class="table-panel"><div class="table-scroll"><table><thead><tr><th>EVENT</th><th>ACTOR</th><th>RESOURCE</th><th>DETAILS</th><th>TIME</th></tr></thead><tbody id="audit-rows"><tr><td colspan="5" class="empty-cell">Sign in with an administrator account to review audit events.</td></tr></tbody></table></div></div>
       </section>
       <footer class="footer"><span>ARFTECH LIMITED</span><span>INTERNAL OPERATIONS • ACCESS CONTROLLED</span></footer>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
