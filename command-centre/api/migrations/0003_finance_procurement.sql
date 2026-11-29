@@ -110,7 +110,7 @@ CREATE INDEX idx_expenses_org_status ON expenses (organisation_id, status, creat
 CREATE FUNCTION sync_purchase_requisition_approval()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 DECLARE
   requisition purchase_requisitions%ROWTYPE;
   budget_rows integer;
@@ -151,7 +151,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER trg_sync_purchase_requisition_approval
 AFTER UPDATE OF status ON approvals
