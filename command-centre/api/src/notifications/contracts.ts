@@ -22,7 +22,17 @@ export interface NotificationAccessScope {
   organisationId: string;
   actorSubject: string;
 }
+export interface CreateNotificationInput {
+  recipientUserId: string;
+  eventType: NotificationEventType;
+  title: string;
+  body: string;
+  resourceType?: string | null;
+  resourceId?: string | null;
+  dedupeKey: string;
+}
 export interface NotificationRepository {
+  create(organisationId: string, input: CreateNotificationInput): Promise<unknown>;
   list(scope: NotificationAccessScope, unreadOnly: boolean): Promise<unknown>;
   markRead(scope: NotificationAccessScope, notificationId: string): Promise<unknown | null>;
 }
