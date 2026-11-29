@@ -1,6 +1,5 @@
 -- Immutable, tenant-scoped approval event history.
 BEGIN;
-ALTER TABLE approvals ADD CONSTRAINT uq_approvals_id_organisation UNIQUE (id, organisation_id);
 CREATE TABLE approval_history (
  id uuid PRIMARY KEY, organisation_id uuid NOT NULL REFERENCES organisations(id) ON DELETE RESTRICT,
  approval_id uuid NOT NULL, event_type text NOT NULL CHECK (event_type IN ('submitted','approved','rejected','cancelled')),
