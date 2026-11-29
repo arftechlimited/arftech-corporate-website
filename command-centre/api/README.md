@@ -20,6 +20,12 @@ See `.env.example`. If all are blank, protected endpoints remain disabled with `
 
 The verifier maps signed custom claims `roles`, `division_ids`, `project_ids` and `organisation_id` into the platform principal. These authorization claims must be provisioned only by trusted server-side identity administration. Do not let end users edit their own roles or scopes. Provider-specific integration, token revocation policy and MFA enforcement still need to be configured and tested before production.
 
+## Executive overview contract
+
+The executive overview endpoint is role-protected and validates its response against a strict schema. It exposes aggregate organisation and division metrics only. The endpoint deliberately returns `503 overview_data_source_not_configured` until a real organisation-scoped data provider is injected; it does not return fabricated dashboard numbers. Invalid or unavailable provider data fails closed without exposing internal errors.
+
+The response contract includes active projects, at-risk projects, open and overdue tasks, open enquiries, pending approvals, and per-division aggregate counts. The API layer does not calculate or persist these figures until a reviewed database repository exists.
+
 ## Division catalogue
 
 The API source of truth mirrors the eight published capability divisions on the ARFTECH corporate services page. Division visibility is filtered by assigned division IDs unless the authenticated principal has organisation-wide executive or super-administrator access.
