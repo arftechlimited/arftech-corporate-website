@@ -14,6 +14,9 @@ Health: `GET /api/v1/health`. Public enquiry intake: `POST /api/v1/enquiries`.
 
 - `GET /api/v1/admin/enquiries?status=new&limit=25&offset=0` — staff enquiry inbox.
 - `PATCH /api/v1/admin/enquiries/:id/status` — staff/admin status update; body: `{"status":"in_progress"}`.
+- `GET /api/v1/admin/projects?status=reviewing&limit=25&offset=0` — protected project pipeline.
+- `GET /api/v1/admin/projects/:id/activity` — latest 100 project activity events.
+- `PATCH /api/v1/admin/projects/:id/status` — staff/admin status update; body: `{"status":"in_delivery","note":"Delivery kickoff approved."}`.
 
 Admin endpoints require a valid OIDC bearer token and an active identity pre-registered in `staff_users`. Roles are `admin`, `staff`, and `viewer`; viewers can read but cannot change enquiry status. JWT signatures are verified using the configured JWKS endpoint, including issuer and audience. Staff access is denied by default when the identity is not in the registry. No local passwords are stored.
 
