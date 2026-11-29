@@ -17,12 +17,23 @@ Health: `GET /api/v1/health`. Public enquiry intake: `POST /api/v1/enquiries`.
 - `GET /api/v1/admin/projects?status=reviewing&limit=25&offset=0` — protected project pipeline.
 - `GET /api/v1/admin/projects/:id/activity` — latest 100 project activity events.
 - `PATCH /api/v1/admin/projects/:id/status` — staff/admin status update; body: `{"status":"in_delivery","note":"Delivery kickoff approved."}`.
+- `GET /api/v1/admin/overview` — protected enquiry and project summary metrics.
 
-Admin endpoints require a valid OIDC bearer token and an active identity pre-registered in `staff_users`. Roles are `admin`, `staff`, and `viewer`; viewers can read but cannot change enquiry status. JWT signatures are verified using the configured JWKS endpoint, including issuer and audience. Staff access is denied by default when the identity is not in the registry. No local passwords are stored.
+Admin endpoints require a valid OIDC bearer token and an active identity pre-registered in `staff_users`. Roles are `admin`, `staff`, and `viewer`; viewers can read but cannot change records. JWT signatures are verified using the configured JWKS endpoint, including issuer and audience. Staff access is denied by default when the identity is not in the registry. No local passwords are stored.
 
 Configure `STAFF_OIDC_ISSUER`, `STAFF_OIDC_AUDIENCE`, and `STAFF_OIDC_JWKS_URL` only after ARFTECH selects and configures an identity provider. Keep all settings in hosting secrets, not Git.
 
-- `GET /api/v1/admin/overview` — protected enquiry and project summary metrics.
+## Controlled staff provisioning
+
+There is no public staff registration endpoint. A designated database operator must first apply the migrations, then obtain the exact `iss` and `sub` claims from the approved identity provider for the staff member. Do not use a display name or email as the OIDC subject.
+
+With `DATABASE_URL` configured in a trusted operator environment, run:
+
+```bash
+npm run provision:staff -- --issuer "https://identity.example.com/" --subject "provider-subject" --email "staff@example.com" --role viewer
+```
+
+Replace the example values with the exact issuer and subject from the verified ID token. Choose the least-privileged role: `viewer` for read-only access, `staff` for operational updates, or `admin` only for designated administrators. The command inserts one registry entry and refuses duplicates without changing an existing account. It does not create an identity-provider account or grant access to anyone who cannot authenticate with that provider. Keep database credentials out of shell history, source control and chat. For a role change or deactivation, use a reviewed database change with an audit record; do not delete staff rows because audit history references them.
 
 ## Internal dashboard
 
@@ -33,7 +44,7 @@ Before enabling staff access:
 2. Select and configure an approved OIDC identity provider; integrate its client so `window.arftechAuth` exposes `signIn()`, `getAccessToken()`, and `signOut()`.
 3. Set `identityProviderConfigured: true` only after that integration is complete.
 4. Configure the API's issuer, audience, JWKS URL, CORS allow-list and database secrets in the hosting environment.
-5. Provision staff identities through a controlled administrative process; do not expose public staff registration.
+5. Provision staff identities using the controlled process above; do not expose public staff registration.
 6. Verify the dashboard with test accounts for admin, staff and viewer roles before launch.
 
 The dashboard does not store access tokens in browser storage. It requests a short-lived access token from the identity-provider client for API calls. The static dashboard page may be publicly reachable, but all operational data and changes remain protected by API authentication and role checks. Do not treat a hidden URL or `noindex` metadata as an access-control measure.
@@ -56,3 +67,4 @@ See `database/README.md`, `database/001_initial_enquiries.sql`, and `database/00
 - `npm run typecheck`
 - `npm test`
 - `npm run build`
+- `npm run provision:staff -- --issuer ... --subject ... --email ... --role viewer`
