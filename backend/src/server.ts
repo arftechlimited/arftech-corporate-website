@@ -8,6 +8,7 @@ import adminRouter from "./routes/admin";
 import projectsRouter from "./routes/projects";
 import organisationsRouter from "./routes/organisations";
 import projectCreationRouter from "./routes/projectCreation";
+import staffRouter from "./routes/staff";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -35,6 +36,7 @@ app.use("/api/v1/enquiries", enquiryRouter);
 app.use("/api/v1/admin/projects", projectCreationRouter);
 app.use("/api/v1/admin/projects", projectsRouter);
 app.use("/api/v1/admin/organisations", organisationsRouter);
+app.use("/api/v1/admin/staff", staffRouter);
 app.use("/api/v1/admin", adminRouter);
 app.use((_request, response) => response.status(404).json({
   success: false, error: { code: "NOT_FOUND", message: "The requested resource was not found." },
