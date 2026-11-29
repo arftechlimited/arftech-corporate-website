@@ -25,11 +25,11 @@
   };
   const showView = (name) => {
     state.view = name;
-    ["overview","enquiries","projects","organisations"].forEach((view) => {
+    ["overview","enquiries","projects","organisations","staff"].forEach((view) => {
       $("#" + view + "-view").classList.toggle("hidden", view !== name);
       document.querySelector('[data-view="' + view + '"]').classList.toggle("active", view === name);
     });
-    $("#page-title").textContent = ({overview:"Operations overview",enquiries:"Enquiry inbox",projects:"Project pipeline",organisations:"Organisation directory"})[name];
+    $("#page-title").textContent = ({overview:"Operations overview",enquiries:"Enquiry inbox",projects:"Project pipeline",organisations:"Organisation directory",staff:"Staff access management"})[name];
     if (state.token) loadCurrentView();
   };
   const request = async (path, options = {}) => {
@@ -112,6 +112,17 @@
     const rows = await request("/api/v1/admin/organisations" + query);
     renderOrganisations(rows);
   };
+  const renderStaff = (rows) => {
+    const body = $("#staff-rows");
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="5" class="empty-cell">No staff accounts found.</td></tr>'; return; }
+    body.innerHTML = rows.map(row => `<tr data-staff-row="${escapeHtml(row.id)}"><td><span class="contact-name">${escapeHtml(row.email)}</span><span class="subtext">ID: ${escapeHtml(row.id)}</span></td><td><select class="status-select" data-staff-role="${escapeHtml(row.id)}" aria-label="Staff role"><option value="viewer" ${row.role === "viewer" ? "selected" : ""}>Viewer</option><option value="staff" ${row.role === "staff" ? "selected" : ""}>Staff</option><option value="admin" ${row.role === "admin" ? "selected" : ""}>Admin</option></select></td><td><label class="staff-active"><input type="checkbox" data-staff-active="${escapeHtml(row.id)}" ${row.is_active ? "checked" : ""}> ${row.is_active ? "Active" : "Inactive"}</label></td><td>${escapeHtml(formatDate(row.created_at))}</td><td><button class="save-status" data-save-staff="${escapeHtml(row.id)}">Save changes</button></td></tr>`).join("");
+  };
+  const loadStaff = async () => {
+    const search = $("#staff-search").value.trim();
+    const query = search ? "?search=" + encodeURIComponent(search) : "";
+    const rows = await request("/api/v1/admin/staff" + query);
+    renderStaff(rows);
+  };
   const loadActivity = async (id) => {
     const rows = await request("/api/v1/admin/projects/" + encodeURIComponent(id) + "/activity");
     $("#project-activity").innerHTML = rows.length ? rows.map(item => `<div class="activity-item"><strong>${escapeHtml(label(item.event_type))}</strong><span class="subtext">${escapeHtml(item.note || "No note")} · ${escapeHtml(formatDate(item.created_at))}</span></div>`).join("") : "No activity recorded yet.";
@@ -122,6 +133,7 @@
       if (state.view === "enquiries") await loadEnquiries();
       if (state.view === "projects") await loadProjects();
       if (state.view === "organisations") await loadOrganisations();
+      if (state.view === "staff") await loadStaff();
     } catch (error) { toast(error.message); }
   };
   $("#sign-in").addEventListener("click", async () => {
@@ -145,13 +157,15 @@
     event.preventDefault();
     showView(link.dataset.view);
   }));
-  document.querySelectorAll('a[href="#enquiries"],a[href="#projects"],a[href="#organisations"]').forEach((link) => link.addEventListener("click", (event) => {
+  document.querySelectorAll('a[href="#enquiries"],a[href="#projects"],a[href="#organisations"],a[href="#staff"]').forEach((link) => link.addEventListener("click", (event) => {
     event.preventDefault(); showView(link.getAttribute("href").slice(1));
   }));
   $("#refresh-overview").addEventListener("click", loadCurrentView);
   $("#refresh-enquiries").addEventListener("click", loadCurrentView);
   $("#refresh-projects").addEventListener("click", loadCurrentView);
   $("#refresh-organisations").addEventListener("click", loadCurrentView);
+  $("#refresh-staff").addEventListener("click", loadCurrentView);
+  $("#staff-search").addEventListener("input", () => { if (state.view === "staff") loadCurrentView(); });
   $("#organisation-search").addEventListener("input", () => { if (state.view === "organisations") loadCurrentView(); });
   $("#organisation-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -162,6 +176,18 @@
       event.currentTarget.reset();
       toast("Organisation created.");
       await loadOrganisations();
+    } catch (error) { toast(error.message); }
+  });
+  $("#staff-rows").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-save-staff]");
+    if (!button) return;
+    const id = button.dataset.saveStaff;
+    const role = document.querySelector('[data-staff-role="' + CSS.escape(id) + '"]').value;
+    const isActive = document.querySelector('[data-staff-active="' + CSS.escape(id) + '"]').checked;
+    try {
+      await request("/api/v1/admin/staff/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ role, isActive }) });
+      toast("Staff access updated and audited.");
+      await loadStaff();
     } catch (error) { toast(error.message); }
   });
   $("#enquiry-filter").addEventListener("change", loadCurrentView);
