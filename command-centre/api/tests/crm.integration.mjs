@@ -65,6 +65,33 @@ try {
     referenceCode: `BADOWNER-${orgA.slice(0, 8)}`, divisionId: divA,
     contactName: "Invalid Owner", subject: "Must be denied", ownerUserId: userB,
   }), /enquiry_owner_must_be_active_tenant_member/);
+  const account = await crm.createAccount(scopeA, {
+    divisionId: divA, accountType: "company", legalName: "Northstar Systems Ltd",
+    displayName: "Northstar", ownerUserId: userA, industry: "Technology",
+  });
+  assert.equal(account.legalName, "Northstar Systems Ltd");
+  const contact = await crm.createContact(scopeA, {
+    accountId: account.id, firstName: "Ada", lastName: "Okafor",
+    email: "ADA@EXAMPLE.TEST", phone: "+234 800 111 2222", isPrimary: true,
+  });
+  assert.equal(contact.accountId, account.id);
+  const duplicates = await crm.findContactDuplicates(scopeA, "ada@example.test");
+  assert.equal(duplicates.length, 1, "normalized email finds possible duplicate");
+  assert.equal(duplicates[0].id, contact.id);
+  const activity = await crm.createActivity(scopeA, {
+    divisionId: divA, accountId: account.id, contactId: contact.id,
+    activityType: "meeting", subject: "Discovery meeting", description: "Initial discovery",
+    dueAt: "2027-01-16T10:00:00.000Z", ownerUserId: userA,
+  });
+  assert.equal(activity.accountId, account.id);
+  const timeline = await crm.listActivities(scopeA, account.id);
+  assert.equal(timeline.length, 1, "account timeline returns linked activity");
+  await assert.rejects(crm.createContact(scopeB, {
+    accountId: account.id, firstName: "Cross", email: "cross@example.test",
+  }), /crm_account_not_found_or_forbidden/);
+  await assert.rejects(crm.createActivity(scopeB, {
+    accountId: account.id, activityType: "note", subject: "Cross tenant activity",
+  }), /crm_account_not_found_or_forbidden/);
   const audit = await db.query(
     "SELECT action FROM audit_events WHERE organisation_id = $1::uuid ORDER BY occurred_at",
     [orgA],
