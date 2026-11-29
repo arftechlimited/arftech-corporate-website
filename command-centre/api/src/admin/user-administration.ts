@@ -70,7 +70,7 @@ export class PostgresUserAdministrationRepository {
  }
 
  async listSessions(org:string,userId:string) {
-  const r=await this.db.query("SELECT ws.token_hash AS session_id,ws.created_at,ws.last_seen_at,ws.expires_at,ws.revoked_at,ws.revoke_reason FROM web_sessions ws JOIN platform_users pu ON pu.identity_provider=ws.identity_provider AND pu.identity_subject=ws.identity_subject JOIN organisation_memberships om ON om.user_id=pu.id WHERE pu.id=$1 AND om.organisation_id=$2 ORDER BY ws.created_at DESC LIMIT 100",[userId,org]);
+  const r=await this.db.query("SELECT ws.session_id::text AS session_id,ws.created_at,ws.last_seen_at,ws.expires_at,ws.revoked_at,ws.revoke_reason FROM web_sessions ws JOIN platform_users pu ON pu.identity_provider=ws.identity_provider AND pu.identity_subject=ws.identity_subject JOIN organisation_memberships om ON om.user_id=pu.id WHERE pu.id=$1 AND om.organisation_id=$2 ORDER BY ws.created_at DESC LIMIT 100",[userId,org]);
   return r.rows;
  }
  async revokeSession(org:string,actorSubject:string,userId:string,sessionId:string,provider:string) {
@@ -78,7 +78,7 @@ export class PostgresUserAdministrationRepository {
    const actor=await actorId(tx,org,actorSubject,provider);
    const target=await tx.query<{identity_provider:string;identity_subject:string}>("SELECT pu.identity_provider,pu.identity_subject FROM platform_users pu JOIN organisation_memberships om ON om.user_id=pu.id WHERE pu.id=$1 AND om.organisation_id=$2",[userId,org]);
    const identity=target.rows[0];if(!identity)return false;
-   const revoked=await tx.query<{token_hash:string}>("UPDATE web_sessions SET revoked_at=now(),revoke_reason='administrator_revocation' WHERE token_hash=$1 AND identity_provider=$2 AND identity_subject=$3 AND revoked_at IS NULL RETURNING token_hash",[sessionId,identity.identity_provider,identity.identity_subject]);
+   const revoked=await tx.query<{session_id:string}>("UPDATE web_sessions SET revoked_at=now(),revoke_reason='administrator_revocation' WHERE session_id=$1::uuid AND identity_provider=$2 AND identity_subject=$3 AND revoked_at IS NULL RETURNING session_id",[sessionId,identity.identity_provider,identity.identity_subject]);
    if(!revoked.rows.length)return false;
    await audit(tx,actor,org,"web_session.revoked",userId,{sessionId});
    return true;
