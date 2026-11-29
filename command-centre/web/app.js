@@ -139,7 +139,7 @@ async function loadInvitations(){
    const tr=document.createElement("tr");tr.dataset.invitationId=item.id;
    [item.email,roleLabel(item.roles),new Date(item.expires_at).toLocaleString(),item.status.toUpperCase()].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
    const action=document.createElement("td");
-   if(item.status==="pending"){const activate=document.createElement("button");activate.className="small-button invitation-provision";activate.textContent="Verify & activate";action.appendChild(activate);const revoke=document.createElement("button");revoke.className="small-button invitation-revoke";revoke.textContent="Revoke";action.appendChild(revoke);}
+   if(item.status==="pending"){const revoke=document.createElement("button");revoke.className="small-button invitation-revoke";revoke.textContent="Revoke";action.appendChild(revoke);}
    tr.appendChild(action);body.appendChild(tr);
   });
   table.appendChild(body);target.appendChild(table);
@@ -185,7 +185,7 @@ document.addEventListener("click",async event=>{
  if(button.id==="signOutButton"){try{await api("/auth/logout",{method:"POST"});location.reload();}catch(error){alert(error.message);}return;}
  const invitationRow=button.closest("tr[data-invitation-id]");
  if(invitationRow&&button.classList.contains("invitation-revoke")){const id=invitationRow.dataset.invitationId;if(!confirm("Revoke this pending invitation?"))return;try{await api("/api/admin/invitations/"+encodeURIComponent(id),{method:"DELETE"});await loadInvitations();}catch(error){alert(error.message);}return;}
- if(invitationRow&&button.classList.contains("invitation-provision")){const id=invitationRow.dataset.invitationId,identitySubject=prompt("Exact verified identity-provider subject (sub):");if(!identitySubject)return;const displayName=prompt("Full name shown by the identity provider:");if(!displayName)return;if(!confirm("Confirm you independently verified the account and matching email?"))return;try{await api("/api/admin/invitations/"+encodeURIComponent(id)+"/provision",{method:"POST",body:JSON.stringify({identitySubject:identitySubject.trim(),displayName:displayName.trim()})});alert("User activated. They can now sign in.");await loadInvitations();await loadUsers();}catch(error){alert(error.message);}return;}
+
  const row=button.closest("tr[data-user-id]");if(!row)return;const id=row.dataset.userId;
  if(button.classList.contains("session-list")){
   const existing=row.nextElementSibling;if(existing&&existing.classList.contains("session-detail")){existing.remove();return;}
