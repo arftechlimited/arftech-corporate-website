@@ -53,5 +53,7 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+      - name: API integration checks
+        run: npx tsx scripts/check-api.ts
       - name: Validate admin dashboard JavaScript
         run: node --check ../admin/dashboard.js && node --check ../admin/config.js
