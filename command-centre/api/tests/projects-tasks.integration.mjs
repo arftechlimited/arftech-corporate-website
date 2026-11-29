@@ -18,6 +18,12 @@ try {
   adminUrl.pathname = `/${databaseName}`;
   const connectionString = adminUrl.toString();
   pool = new Pool({ connectionString, max: 6 });
+  // DROP DATABASE ... WITH (FORCE) may emit 57P01 for idle pooled clients during teardown.
+  pool.on("error", (error) => {
+    if (error.code !== "57P01") {
+      process.stderr.write(`Unexpected operational test pool error: ${error.message}\\n`);
+    }
+  });
   await runMigrations(pool, { directory: join(process.cwd(), "migrations") });
   db = new PostgresDatabase({ connectionString, maxConnections: 6 });
 
