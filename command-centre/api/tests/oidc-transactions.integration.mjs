@@ -11,7 +11,8 @@ const hash = (value) => createHash("sha256").update(value, "utf8").digest("hex")
 try {
   const store = new PostgresOidcTransactionStore(pool, key);
   const transaction = createOidcLoginTransaction();
-  await store.create(transaction);
+  const browserBinding = randomBytes(32).toString("base64url");
+  await store.create(transaction, browserBinding);
 
   const stored = await pool.query(
     "SELECT state_hash, nonce, code_verifier_ciphertext FROM oidc_login_transactions WHERE state_hash = $1",
@@ -22,14 +23,15 @@ try {
   assert.notEqual(stored.rows[0].state_hash, transaction.state);
   assert.notEqual(stored.rows[0].code_verifier_ciphertext, transaction.codeVerifier);
 
-  const consumed = await store.consume(transaction.state);
+  assert.equal(await store.consume(transaction.state, randomBytes(32).toString("base64url")), null);
+  const consumed = await store.consume(transaction.state, browserBinding);
   assert.equal(consumed?.nonce, transaction.nonce);
   assert.equal(consumed?.codeVerifier, transaction.codeVerifier);
-  assert.equal(await store.consume(transaction.state), null);
+  assert.equal(await store.consume(transaction.state, browserBinding), null);
 
   const expired = createOidcLoginTransaction(Date.now() - 11 * 60 * 1000);
-  await store.create(expired);
-  assert.equal(await store.consume(expired.state), null);
+  await store.create(expired, randomBytes(32).toString("base64url"));
+  assert.equal(await store.consume(expired.state, randomBytes(32).toString("base64url")), null);
   await store.purgeExpired();
 
   process.stdout.write("OIDC transaction integration checks passed: hashed state, encrypted PKCE verifier, one-time consumption and expiry.\\n");
