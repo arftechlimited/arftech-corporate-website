@@ -30,8 +30,9 @@ try {
   assert.equal(await store.consume(transaction.state, browserBinding), null);
 
   const expired = createOidcLoginTransaction(Date.now() - 11 * 60 * 1000);
-  await store.create(expired, randomBytes(32).toString("base64url"));
-  assert.equal(await store.consume(expired.state, randomBytes(32).toString("base64url")), null);
+  const expiredBinding = randomBytes(32).toString("base64url");
+  await store.create(expired, expiredBinding);
+  assert.equal(await store.consume(expired.state, expiredBinding), null);
   await store.purgeExpired();
 
   process.stdout.write("OIDC transaction integration checks passed: hashed state, encrypted PKCE verifier, one-time consumption and expiry.\\n");
