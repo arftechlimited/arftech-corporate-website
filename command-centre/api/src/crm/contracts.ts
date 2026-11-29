@@ -51,3 +51,65 @@ export interface CrmRepository {
   create(scope: CrmAccessScope, input: CreateEnquiry): Promise<unknown>;
   update(scope: CrmAccessScope, enquiryId: string, input: UpdateEnquiry): Promise<unknown>;
 }
+
+export const CrmAccountTypeSchema = z.enum(["company","government","nonprofit","individual","other"]);
+export const CrmAccountStatusSchema = z.enum(["prospect","active","customer","inactive","archived"]);
+export const CreateCrmAccountSchema = z.object({
+  divisionId: z.string().min(1).max(160).nullable().optional(),
+  accountType: CrmAccountTypeSchema.default("company"),
+  legalName: z.string().trim().min(2).max(200),
+  displayName: z.string().trim().max(200).nullable().optional(),
+  website: z.string().url().max(500).nullable().optional(),
+  industry: z.string().trim().max(120).nullable().optional(),
+  source: z.string().trim().max(80).nullable().optional(),
+  ownerUserId: z.string().uuid().nullable().optional(),
+  notes: z.string().max(4000).nullable().optional(),
+});
+export const CrmAccountSchema = z.object({
+  id: z.string().uuid(), divisionId: z.string().nullable(), accountType: CrmAccountTypeSchema,
+  legalName: z.string(), displayName: z.string().nullable(), website: z.string().nullable(),
+  industry: z.string().nullable(), status: CrmAccountStatusSchema, source: z.string().nullable(),
+  ownerUserId: z.string().uuid().nullable(), createdAt: z.string().datetime(), updatedAt: z.string().datetime(),
+});
+export const CreateCrmContactSchema = z.object({
+  accountId: z.string().uuid().nullable().optional(),
+  firstName: z.string().trim().min(1).max(100), lastName: z.string().trim().max(100).nullable().optional(),
+  jobTitle: z.string().trim().max(120).nullable().optional(),
+  email: z.string().trim().email().max(254).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  isPrimary: z.boolean().optional(), ownerUserId: z.string().uuid().nullable().optional(),
+});
+export const CrmContactSchema = z.object({
+  id: z.string().uuid(), accountId: z.string().uuid().nullable(), firstName: z.string(),
+  lastName: z.string().nullable(), jobTitle: z.string().nullable(), email: z.string().email().nullable(),
+  phone: z.string().nullable(), isPrimary: z.boolean(), status: z.enum(["active","inactive"]),
+  ownerUserId: z.string().uuid().nullable(), createdAt: z.string().datetime(),
+});
+export const CreateCrmActivitySchema = z.object({
+  divisionId: z.string().min(1).max(160).nullable().optional(),
+  accountId: z.string().uuid().nullable().optional(), contactId: z.string().uuid().nullable().optional(),
+  activityType: z.enum(["call","email","meeting","note","task","status_change"]),
+  subject: z.string().trim().min(2).max(200), description: z.string().max(4000).nullable().optional(),
+  outcome: z.string().trim().max(500).nullable().optional(),
+  dueAt: z.string().datetime().nullable().optional(),
+  ownerUserId: z.string().uuid().nullable().optional(),
+});
+export const CrmActivitySchema = z.object({
+  id: z.string().uuid(), divisionId: z.string().nullable(), accountId: z.string().uuid().nullable(),
+  contactId: z.string().uuid().nullable(), activityType: z.enum(["call","email","meeting","note","task","status_change"]),
+  subject: z.string(), description: z.string().nullable(), outcome: z.string().nullable(),
+  dueAt: z.string().datetime().nullable(), completedAt: z.string().datetime().nullable(),
+  ownerUserId: z.string().uuid().nullable(), createdByUserId: z.string().uuid(), createdAt: z.string().datetime(),
+});
+export type CreateCrmAccount = z.infer<typeof CreateCrmAccountSchema>;
+export type CreateCrmContact = z.infer<typeof CreateCrmContactSchema>;
+export type CreateCrmActivity = z.infer<typeof CreateCrmActivitySchema>;
+export interface CrmMasterRepository {
+  listAccounts(scope: CrmAccessScope, divisionId?: string): Promise<unknown>;
+  createAccount(scope: CrmAccessScope, input: CreateCrmAccount): Promise<unknown>;
+  listContacts(scope: CrmAccessScope, accountId?: string): Promise<unknown>;
+  createContact(scope: CrmAccessScope, input: CreateCrmContact): Promise<unknown>;
+  findContactDuplicates(scope: CrmAccessScope, email?: string, phone?: string): Promise<unknown>;
+  listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string): Promise<unknown>;
+  createActivity(scope: CrmAccessScope, input: CreateCrmActivity): Promise<unknown>;
+}
