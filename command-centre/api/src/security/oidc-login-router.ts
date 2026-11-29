@@ -101,8 +101,9 @@ function metadataFrom(value: Record<string, unknown>, expectedIssuer: string): O
 export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
   const issuerUrl = httpsUrl(options.issuer, "issuer");
   if (issuerUrl.search) throw new Error("oidc_issuer_must_not_contain_query");
-  httpsUrl(options.redirectUri, "redirect_uri");
-  httpsUrl(options.postLoginRedirectUrl, "post_login_redirect_url");
+  const redirectUrl = httpsUrl(options.redirectUri, "redirect_uri");
+  const postLoginUrl = httpsUrl(options.postLoginRedirectUrl, "post_login_redirect_url");
+  if (redirectUrl.origin !== postLoginUrl.origin) throw new Error("oidc_callback_and_application_must_share_origin_for_host_only_cookies");
   if (!options.clientId || options.clientId.length > 512 || options.clientId.trim() !== options.clientId ||
       !options.clientSecret || options.clientSecret.length > 4_096) {
     throw new Error("oidc_client_credentials_invalid");
