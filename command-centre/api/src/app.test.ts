@@ -739,3 +739,21 @@ test("lifecycle case creation validates payload before repository access", async
     assert.equal(called, false);
   }, undefined, undefined, undefined, undefined, undefined, undefined, hrRepository);
 });
+
+test("approval authority policies are super-admin controlled and validated", async () => {
+ let saved=false;
+ const repository: ApprovalRepository={
+  list:async()=>[],create:async()=>({}),decide:async()=>null,listHistory:async()=>[],
+  listPolicies:async scope=>{assert.equal(scope.organisationId,"arftech");return [];},
+  upsertPolicy:async(scope,input)=>{saved=true;assert.equal(scope.actorSubject,"root-1");assert.equal(input.escalationHours,24);return input;},
+ };
+ const root: AuthenticatedPrincipal={subject:"root-1",roles:["super_admin"],divisionIds:[],projectIds:[],organisationId:"arftech"};
+ await withServer({verifyBearerToken:async()=>root},async base=>{
+  const list=await fetch(base+"/api/approvals/policies",{headers:{authorization:"Bearer test-token"}});
+  assert.equal(list.status,200);
+  const invalid=await fetch(base+"/api/approvals/policies",{method:"PUT",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({approvalType:"purchase",approverRoles:["staff"],escalationHours:24,active:true})});
+  assert.equal(invalid.status,400);
+  const valid=await fetch(base+"/api/approvals/policies",{method:"PUT",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({approvalType:"purchase",approverRoles:["finance","executive"],escalationHours:24,active:true})});
+  assert.equal(valid.status,200);assert.equal(saved,true);
+ },undefined,undefined,undefined,undefined,repository);
+});
