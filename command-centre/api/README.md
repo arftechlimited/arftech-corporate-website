@@ -30,18 +30,18 @@ The response contract includes active projects, at-risk projects, open and overd
 
 - `GET /api/tasks` lists tenant-scoped tasks and supports division and status filters.
 - `POST /api/tasks` creates tasks with a division, optional project, priority, assignee and due date.
-- `PATCH /api/tasks/:taskId` supports controlled updates to status, priority, assignee, due date and task text.
-- Creation and updates require an operational role; division leads cannot create tasks outside their assigned divisions. Every repository call receives verified organisation, actor, division and project scope.
-- Invalid identifiers, invalid status filters, empty updates and malformed input are rejected. Missing records return 404.
+- `PATCH /api/tasks/:taskId` updates supported task fields; malformed IDs and empty updates are rejected.
+- Creation and updates require an operational role; division leads cannot create tasks outside assigned divisions. Repository calls receive verified organisation, actor, division and project scope.
 - Task routes fail closed until a tenant-aware repository is injected; no live records are generated or exposed.
 
-## Task management API
+## CRM and business development API
 
-- `GET /api/tasks` lists tasks with optional `divisionId` and validated `status` filters.
-- `POST /api/tasks` creates a task with division, optional project, priority, assignee and due date.
-- `PATCH /api/tasks/:taskId` updates supported task fields; malformed IDs and empty updates are rejected.
-- Creation and updates are role-gated; division leads cannot create tasks outside their assigned divisions. Repository calls receive verified tenant, actor, division and project scope.
-- All task endpoints fail closed with `503 task_data_source_not_configured` until a real tenant-aware repository is injected. The API does not fabricate task data.
+- `GET /api/crm/enquiries` lists enquiries with optional division and pipeline-status filters.
+- `POST /api/crm/enquiries` registers an enquiry with contact details, reference code, source, division, owner and follow-up date.
+- `PATCH /api/crm/enquiries/:enquiryId` updates contact details, ownership, follow-up date and pipeline stage.
+- Supported stages: new, qualified, proposal, won, lost and closed.
+- Enquiry access is organisation-scoped and division filters are checked against the signed principal. Repository implementations must also enforce tenant and division rules in SQL.
+- CRM routes fail closed until a real repository is injected. Contact records are not stored in this API scaffold.
 
 ## Project management API
 
