@@ -96,8 +96,14 @@ try {
     "SELECT action FROM audit_events WHERE organisation_id = $1::uuid ORDER BY occurred_at",
     [orgA],
   );
-  assert.deepEqual(audit.rows.map(row => row.action), ["crm.enquiry.created", "crm.enquiry.updated"]);
-  process.stdout.write("CRM PostgreSQL checks passed: persistence, pipeline updates, tenant/division isolation, ownership validation and audit history.\\n");
+  assert.deepEqual(audit.rows.map(row => row.action), [
+    "crm.enquiry.created",
+    "crm.enquiry.updated",
+    "crm.account.created",
+    "crm.contact.created",
+    "crm.activity.created",
+  ], "enquiry, account, contact and activity writes are all audited");
+  process.stdout.write("CRM PostgreSQL checks passed: enquiries, accounts, contacts, duplicate matching, activity timelines, tenant/division isolation, ownership validation and audit history.\\n");
 } finally {
   await db?.close();
   await pool?.end();
