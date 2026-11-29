@@ -62,13 +62,24 @@ export class PostgresPartnershipRepository implements PartnershipRepository {
   }
   async updatePartner(scope: PartnershipScope,id:string,input:any) {
     await this.actor(scope);
-    const cols:Record<string,string>={name:"name",partnerType:"partner_type",status:"status",website:"website",
-      contactName:"contact_name",contactEmail:"contact_email",contactPhone:"contact_phone",ownerUserId:"owner_user_id",notes:"notes"};
-    const entries=Object.entries(input).filter(([k])=>cols[k]);
-    const values:unknown[]=[scope.organisationId,id]; const sets=entries.map(([k,v])=>{values.push(v);return cols[k]+"=$"+values.length;});
-    if(!sets.length) return null;
-    const r=await this.db.query<Row>(`UPDATE partners SET ${sets.join(",")},updated_at=now()
-      WHERE organisation_id=$1::uuid AND id=$2::uuid\n      AND ($3::boolean OR EXISTS (SELECT 1 FROM partnership_opportunities o WHERE o.partner_id=partners.id\n        AND o.organisation_id=partners.organisation_id AND o.division_id=ANY($4::text[]))) RETURNING *`,[...values,scope.organisationWide,scope.divisionIds]);
+    const r=await this.db.query<Row>(
+      `UPDATE partners SET
+       name=COALESCE($3,name), partner_type=COALESCE($4,partner_type), status=COALESCE($5,status),
+       website=CASE WHEN $6::boolean THEN $7 ELSE website END,
+       contact_name=CASE WHEN $8::boolean THEN $9 ELSE contact_name END,
+       contact_email=CASE WHEN $10::boolean THEN $11 ELSE contact_email END,
+       contact_phone=CASE WHEN $12::boolean THEN $13 ELSE contact_phone END,
+       owner_user_id=CASE WHEN $14::boolean THEN $15::uuid ELSE owner_user_id END,
+       notes=CASE WHEN $16::boolean THEN $17 ELSE notes END, updated_at=now()
+       WHERE organisation_id=$1::uuid AND id=$2::uuid
+       AND ($18::boolean OR EXISTS (SELECT 1 FROM partnership_opportunities o
+         WHERE o.partner_id=partners.id AND o.organisation_id=partners.organisation_id
+         AND o.division_id=ANY($19::text[]))) RETURNING *`,
+      [scope.organisationId,id,input.name??null,input.partnerType??null,input.status??null,
+       "website" in input,input.website??null,"contactName" in input,input.contactName??null,
+       "contactEmail" in input,input.contactEmail??null,"contactPhone" in input,input.contactPhone??null,
+       "ownerUserId" in input,input.ownerUserId??null,"notes" in input,input.notes??null,
+       scope.organisationWide,scope.divisionIds]);
     return r.rows[0]?partner(r.rows[0]):null;
   }
   async listOpportunities(scope: PartnershipScope, filters:{divisionId?:string;stage?:string}) {
