@@ -35,6 +35,17 @@ try {
   assert.equal(await store.consume(expired.state, expiredBinding), null);
   await store.purgeExpired();
 
+  const invitationTransaction = { ...createOidcLoginTransaction(), invitationTokenHash: "a".repeat(64) };
+  const invitationBinding = randomBytes(32).toString("base64url");
+  await store.create(invitationTransaction, invitationBinding);
+  const invitationStored = await pool.query(
+    "SELECT invitation_token_hash FROM oidc_login_transactions WHERE state_hash=$1",
+    [hash(invitationTransaction.state)],
+  );
+  assert.equal(invitationStored.rows[0].invitation_token_hash, "a".repeat(64));
+  const invitationConsumed = await store.consume(invitationTransaction.state, invitationBinding);
+  assert.equal(invitationConsumed?.invitationTokenHash, "a".repeat(64));
+
   process.stdout.write("OIDC transaction integration checks passed: hashed state, encrypted PKCE verifier, one-time consumption and expiry.\\n");
 } finally {
   await pool.end();
