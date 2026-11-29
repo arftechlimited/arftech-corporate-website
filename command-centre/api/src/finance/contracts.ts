@@ -38,6 +38,12 @@ export const CreatePurchaseRequisitionSchema = z.object({
   amount: MoneyAmountSchema,
   currency: CurrencySchema.default("NGN"),
 });
+export const CreateBudgetSchema = z.object({
+  divisionId: z.string().min(2).max(100),
+  fiscalYear: z.number().int().min(2020).max(2100),
+  currency: CurrencySchema,
+  allocatedAmount: MoneyAmountSchema,
+});
 export const BudgetSchema = z.object({
   id: z.string().uuid(),
   divisionId: z.string().min(2).max(100),
@@ -69,6 +75,7 @@ export interface FinanceRepository {
   createSupplier(scope: FinanceScope, input: z.infer<typeof CreateSupplierSchema>): Promise<unknown>;
   listRequisitions(scope: FinanceScope, filters: { status?: z.infer<typeof PurchaseRequisitionSchema>["status"]; divisionId?: string }): Promise<unknown>;
   createRequisition(scope: FinanceScope, input: z.infer<typeof CreatePurchaseRequisitionSchema>): Promise<unknown>;
+  createBudget(scope: FinanceScope, input: z.infer<typeof CreateBudgetSchema>): Promise<unknown>;
   listBudgets(scope: FinanceScope, filters: { fiscalYear?: number }): Promise<unknown>;
   getSummary(scope: FinanceScope, currency: string): Promise<unknown>;
 }
