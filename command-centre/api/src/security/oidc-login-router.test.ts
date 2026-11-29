@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import express from "express";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createOidcLoginRouter } from "./oidc-login-router.js";
 
 const issuer = "https://identity.example/tenant";
@@ -70,6 +70,23 @@ test("OIDC login redirects with state, nonce, PKCE S256 and secure browser bindi
     assert.match(cookie, /Secure/);
     assert.match(cookie, /SameSite=Lax/);
     assert.equal(response.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("invitation sign-in binds only the token digest to the OIDC transaction", async () => {
+  const token=randomBytes(32).toString("base64url");
+  const {router,transactions}=setup({invitationAcceptance:{async acceptByTokenHash(){return null;}}});
+  await withServer(router,async(baseUrl)=>{
+    const response=await fetch(baseUrl+"/auth/oidc/invitation-login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({invitationToken:token})});
+    assert.equal(response.status,200);
+    const body=await response.json() as {authorizationUrl:string};
+    assert.equal(new URL(body.authorizationUrl).origin,"https://identity.example");
+    assert.equal(body.authorizationUrl.includes(token),false);
+    assert.equal(transactions.length,1);
+    const transaction=transactions[0]!.transaction as {invitationTokenHash?:string};
+    assert.equal(transaction.invitationTokenHash,createHash("sha256").update(token,"utf8").digest("hex"));
+    assert.notEqual(transaction.invitationTokenHash,token);
+    assert.match(response.headers.get("set-cookie")!,/__Host-arftech_oidc_binding=/);
   });
 });
 
