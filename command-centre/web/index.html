@@ -25,11 +25,13 @@
         <button class="nav-item" data-view="people"><span class="nav-icon">♙</span>People & HR</button>
         <button class="nav-item" data-view="approvals"><span class="nav-icon">✓</span>Approvals</button>
         <button class="nav-item" data-view="reports"><span class="nav-icon">▥</span>Reports</button>
+        <div class="nav-heading admin-only" hidden>ADMINISTRATION</div>
+        <button class="nav-item admin-only" data-view="administration" hidden><span class="nav-icon">♙</span>User administration</button>
       </nav>
       <div class="sidebar-bottom"><div class="security-chip"><span class="pulse"></span><span><b>Security first</b><small>Access-controlled workspace</small></span></div><a class="public-link" href="https://arftech.com.ng/" target="_blank" rel="noreferrer">← Public website</a></div>
     </aside>
     <main class="main">
-      <header class="topbar"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="crumb">ARFTECH <span>/</span> <b id="crumbCurrent">Executive overview</b></div><div class="top-actions"><span class="environment">INTERNAL WORKSPACE</span><span class="avatar" aria-label="Not signed in">—</span></div></header>
+      <header class="topbar"><button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="crumb">ARFTECH <span>/</span> <b id="crumbCurrent">Executive overview</b></div><div class="top-actions"><span class="environment">INTERNAL WORKSPACE</span><a class="sign-in-link" id="signInLink" href="/auth/oidc/login">Sign in securely</a><button class="sign-out-button" id="signOutButton" hidden>Sign out</button><span class="avatar" id="userAvatar" aria-label="Not signed in">—</span></div></header>
       <section class="content">
         <div class="page-intro"><div><div class="eyebrow">ARFTECH LIMITED · OPERATING SYSTEM</div><h1 id="pageTitle">Executive overview</h1><p id="pageDescription">A consolidated view of delivery, people and business operations.</p></div><div class="date-label" id="todayLabel"></div></div>
         <section class="connection-banner" id="connectionBanner" role="status"><span class="connection-dot"></span><div><b id="connectionTitle">Secure connection not configured</b><p id="connectionText">The Command Centre interface is ready. Live records remain locked until the identity provider and database are configured.</p></div><span class="status-tag" id="connectionStatus">SETUP REQUIRED</span></section>
