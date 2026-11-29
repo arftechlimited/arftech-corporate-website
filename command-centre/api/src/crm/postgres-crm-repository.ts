@@ -287,8 +287,12 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
        WHERE x.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
          AND ($3::uuid IS NULL OR x.account_id=$3::uuid) AND ($4::uuid IS NULL OR x.contact_id=$4::uuid)
          AND ($5::boolean=true OR x.division_id=ANY($6::text[]) OR x.owner_user_id=u.id)
+         AND ($7::uuid IS NULL OR x.owner_user_id=$7::uuid)
+         AND ($8::boolean IS NULL OR ($8=true AND x.due_at<now() AND x.completed_at IS NULL) OR ($8=false))
+         AND ($9::text IS NULL OR x.division_id=$9::text)
        ORDER BY x.created_at DESC LIMIT 200`,
-      [scope.organisationId,scope.actorSubject,accountId??null,contactId??null,scope.organisationWide,scope.divisionIds]);
+      [scope.organisationId,scope.actorSubject,accountId??null,contactId??null,scope.organisationWide,scope.divisionIds,
+       filters.ownerUserId??null,filters.overdue??null,filters.divisionId??null]);
     return r.rows.map(x=>({id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
       activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,
       dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,
