@@ -52,6 +52,21 @@ export class PostgresApprovalRepository implements ApprovalRepository {
     private readonly uuid: () => string = randomUUID,
   ) {}
 
+  async listHistory(scope: ApprovalAccessScope, approvalId: string) {
+    const result = await this.db.query<{ id: string; event_type: string; actor_name: string | null; actor_email: string | null; note: string | null; metadata: Record<string, unknown>; created_at: Date | string }>(
+      `SELECT h.id, h.event_type, u.display_name AS actor_name, u.email AS actor_email, h.note, h.metadata, h.created_at
+       FROM approval_history h
+       JOIN approvals a ON a.id = h.approval_id AND a.organisation_id = h.organisation_id
+       LEFT JOIN platform_users u ON u.id = h.actor_user_id
+       WHERE h.organisation_id = $1::uuid AND h.approval_id = $2::uuid
+         AND EXISTS (SELECT 1 FROM organisation_memberships m JOIN platform_users actor ON actor.id = m.user_id JOIN organisations o ON o.id = m.organisation_id
+           WHERE m.organisation_id = h.organisation_id AND actor.identity_subject = $3 AND actor.is_active = true AND m.membership_status = 'active' AND o.status = 'active')
+         AND ($4::boolean = true OR a.requested_by_user_id = (SELECT id FROM platform_users WHERE identity_subject = $3 LIMIT 1) OR a.assigned_to_user_id = (SELECT id FROM platform_users WHERE identity_subject = $3 LIMIT 1))
+       ORDER BY h.created_at ASC, h.id ASC LIMIT 200`,
+      [scope.organisationId, approvalId, scope.actorSubject, scope.roles.some((role) => APPROVER_ROLES.includes(role as typeof APPROVER_ROLES[number]))],
+    );
+    return result.rows.map((row) => ({ id: row.id, eventType: row.event_type, actorName: row.actor_name, actorEmail: row.actor_email, note: row.note, metadata: row.metadata, createdAt: new Date(row.created_at).toISOString() }));
+  }
   async list(scope: ApprovalAccessScope, filters: { status?: "pending" | "approved" | "rejected" | "cancelled" }) {
     const result = await this.db.query<ApprovalRow>(
       `SELECT a.id, a.approval_type, a.resource_type, a.resource_id, a.summary,
@@ -127,6 +142,11 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         [this.uuid(), scope.organisationId, actorId, id, this.uuid(),
           JSON.stringify({ approvalType: input.approvalType, resourceType: input.resourceType })],
       );
+      await tx.query(
+        `INSERT INTO approval_history (id, organisation_id, approval_id, event_type, actor_user_id, metadata)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, 'submitted', $4::uuid, $5::jsonb)`,
+        [this.uuid(), scope.organisationId, id, actorId, JSON.stringify({ approvalType: input.approvalType, resourceType: input.resourceType })],
+      );
       const row = inserted.rows[0];
       if (!row) throw new Error("approval_insert_returned_no_row");
       if (input.assignedToUserId && input.assignedToUserId !== actorId) {
@@ -193,6 +213,11 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'approval', $5, 'success', $6, $7::jsonb)`,
         [this.uuid(), scope.organisationId, actorId, `approval.${input.decision}`,
           approvalId, this.uuid(), JSON.stringify({ note: input.note })],
+      );
+      await tx.query(
+        `INSERT INTO approval_history (id, organisation_id, approval_id, event_type, actor_user_id, note, metadata)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::uuid, $6, $7::jsonb)`,
+        [this.uuid(), scope.organisationId, approvalId, input.decision, actorId, input.note, JSON.stringify({ assignedToUserId: pending.assigned_to_user_id })],
       );
       if (pending.requested_by_user_id !== actorId) {
         await tx.query(
