@@ -23,7 +23,7 @@ interface ApprovalRow {
   decided_at: Date | string | null;
   created_at: Date | string;
 }
-const APPROVER_ROLES = ["super_admin", "executive", "finance"] as const;
+const APPROVER_ROLES = ["super_admin", "executive", "finance", "division_lead"] as const;
 
 function mapApproval(row: ApprovalRow) {
   return {
@@ -190,6 +190,14 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         [id, scope.organisationId, actorId, input.assignedToUserId ?? null,
           input.approvalType, input.resourceType, input.resourceId, input.summary],
       );
+      for (const stage of stageDefinitions) {
+        if (stage.assigned_to_user_id) {
+          const eligible = await tx.query<{id:string}>(`+"SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id JOIN user_roles r ON r.user_id=u.id WHERE m.organisation_id=$1::uuid AND m.user_id=$2::uuid AND m.membership_status='active' AND u.is_active=true AND r.role=ANY($3::text[]) LIMIT 1"+`,[scope.organisationId,stage.assigned_to_user_id,stage.approver_roles]);
+          if (!eligible.rows[0]) throw new Error('approval_stage_assignee_not_eligible');
+        }
+        await tx.query(`+"INSERT INTO approval_stages (id,organisation_id,approval_id,stage_number,approver_roles,assigned_to_user_id) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5::text[],$6::uuid)"+`,
+          [this.uuid(),scope.organisationId,id,stage.stage_number,stage.approver_roles,stage.assigned_to_user_id]);
+      }
       await tx.query(
         `INSERT INTO audit_events
           (id, organisation_id, actor_user_id, action, resource_type, resource_id, outcome, request_id, metadata)
