@@ -448,6 +448,7 @@ test("approval submission validates payload and passes verified actor scope", as
 test("approval decisions are restricted to authorised roles", async () => {
   let decideCalled = false;
   const repository: ApprovalRepository = {
+    listHistory: async () => [],
     list: async () => [],
     create: async () => ({}),
     decide: async () => { decideCalled = true; return {}; },
@@ -468,6 +469,7 @@ test("approval decisions are restricted to authorised roles", async () => {
 
 test("approval decision requires a reason and handles non-actionable records", async () => {
   const repository: ApprovalRepository = {
+    listHistory: async () => [],
     list: async () => [],
     create: async () => ({}),
     decide: async (scope, id, input) => {
