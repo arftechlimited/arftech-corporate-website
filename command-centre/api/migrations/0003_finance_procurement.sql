@@ -15,6 +15,7 @@ CREATE TABLE suppliers (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (organisation_id, name),
+  UNIQUE (id, organisation_id),
   CONSTRAINT fk_suppliers_creator_membership
     FOREIGN KEY (organisation_id, created_by_user_id)
     REFERENCES organisation_memberships(organisation_id, user_id)
