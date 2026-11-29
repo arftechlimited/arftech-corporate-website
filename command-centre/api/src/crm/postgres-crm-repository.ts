@@ -299,6 +299,31 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()}));
   }
 
+  async getActivitySummary(scope: CrmAccessScope, divisionId?: string) {
+    const r = await this.db.query<any>(
+      `SELECT
+         count(*)::int AS total,
+         count(*) FILTER (WHERE x.completed_at IS NULL)::int AS open,
+         count(*) FILTER (WHERE x.completed_at IS NULL AND x.due_at < now())::int AS overdue,
+         count(*) FILTER (WHERE x.completed_at IS NOT NULL)::int AS completed,
+         count(*) FILTER (WHERE x.completed_at IS NULL AND x.due_at >= now() AND x.due_at < now() + interval '7 days')::int AS due_next_7_days
+       FROM crm_activities x
+       JOIN organisation_memberships m ON m.organisation_id=x.organisation_id
+       JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+       JOIN organisations o ON o.id=x.organisation_id AND o.status='active'
+       WHERE x.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
+         AND ($3::boolean=true OR x.division_id=ANY($4::text[]) OR x.owner_user_id=u.id)
+         AND ($5::text IS NULL OR x.division_id=$5::text)`,
+      [scope.organisationId, scope.actorSubject, scope.organisationWide, scope.divisionIds, divisionId??null],
+    );
+    const row=r.rows[0] ?? {};
+    return {
+      total: Number(row.total ?? 0), open: Number(row.open ?? 0),
+      overdue: Number(row.overdue ?? 0), completed: Number(row.completed ?? 0),
+      dueNext7Days: Number(row.due_next_7_days ?? 0),
+    };
+  }
+
   async createActivity(scope: CrmAccessScope, input: CreateCrmActivity) {
     if(!input.accountId&&!input.contactId) throw new Error("crm_activity_target_required");
     if(input.divisionId&&!scope.organisationWide&&!scope.divisionIds.includes(input.divisionId)) throw new Error("division_scope_denied");
