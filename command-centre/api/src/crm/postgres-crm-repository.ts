@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
-import type { CrmAccessScope, CrmRepository, CreateEnquiry, UpdateEnquiry } from "./contracts.js";
+import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity } from "./contracts.js";
 
 interface UserRow { id: string }
 interface EnquiryRow {
@@ -158,6 +158,179 @@ export class PostgresCrmRepository implements CrmRepository {
           JSON.stringify({ changedFields: Object.keys(input), status: input.status ?? locked.rows[0].status })],
       );
       return updated.rows[0] ? mapEnquiry(updated.rows[0]) : null;
+    });
+  }
+
+  async listAccounts(scope: CrmAccessScope, divisionId?: string) {
+    const result = await this.db.query<any>(
+      `SELECT a.id, a.division_id, a.account_type, a.legal_name, a.display_name, a.website,
+              a.industry, a.status, a.source, a.owner_user_id, a.created_at, a.updated_at
+       FROM crm_accounts a
+       JOIN organisation_memberships m ON m.organisation_id = a.organisation_id
+       JOIN platform_users u ON u.id = m.user_id AND u.is_active = true
+       JOIN organisations o ON o.id = a.organisation_id AND o.status = 'active'
+       WHERE a.organisation_id = $1::uuid AND u.identity_subject = $2
+         AND m.membership_status = 'active'
+         AND ($3::text IS NULL OR a.division_id = $3)
+         AND ($4::boolean = true OR a.division_id = ANY($5::text[]) OR a.owner_user_id = u.id)
+       ORDER BY a.updated_at DESC LIMIT 200`,
+      [scope.organisationId, scope.actorSubject, divisionId ?? null, scope.organisationWide, scope.divisionIds],
+    );
+    return result.rows.map((r) => ({
+      id:r.id, divisionId:r.division_id, accountType:r.account_type, legalName:r.legal_name,
+      displayName:r.display_name, website:r.website, industry:r.industry, status:r.status,
+      source:r.source, ownerUserId:r.owner_user_id, createdAt:new Date(r.created_at).toISOString(),
+      updatedAt:new Date(r.updated_at).toISOString(),
+    }));
+  }
+
+  async createAccount(scope: CrmAccessScope, input: CreateCrmAccount) {
+    if (input.divisionId && !scope.organisationWide && !scope.divisionIds.includes(input.divisionId)) throw new Error("division_scope_denied");
+    return this.db.transaction(async (tx) => {
+      const actorId = await activeActor(tx, scope);
+      if (input.divisionId) {
+        const d = await tx.query("SELECT id FROM divisions WHERE id=$1 AND is_active=true",[input.divisionId]);
+        if (!d.rows[0]) throw new Error("active_division_required");
+      }
+      await validateOwner(tx, scope.organisationId, input.ownerUserId);
+      const id=this.uuid();
+      const r=await tx.query<any>(
+        `INSERT INTO crm_accounts
+         (id,organisation_id,division_id,account_type,legal_name,display_name,website,industry,source,owner_user_id,notes)
+         VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10::uuid,$11)
+         RETURNING id,division_id,account_type,legal_name,display_name,website,industry,status,source,owner_user_id,created_at,updated_at`,
+        [id,scope.organisationId,input.divisionId??null,input.accountType,input.legalName,input.displayName??null,
+         input.website??null,input.industry??null,input.source??null,input.ownerUserId??actorId,input.notes??null]);
+      await tx.query(
+        `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.account.created','crm_account',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({divisionId:input.divisionId??null,accountType:input.accountType})]);
+      const a=r.rows[0]; return {id:a.id,divisionId:a.division_id,accountType:a.account_type,legalName:a.legal_name,
+        displayName:a.display_name,website:a.website,industry:a.industry,status:a.status,source:a.source,
+        ownerUserId:a.owner_user_id,createdAt:new Date(a.created_at).toISOString(),updatedAt:new Date(a.updated_at).toISOString()};
+    });
+  }
+
+  async listContacts(scope: CrmAccessScope, accountId?: string) {
+    const r=await this.db.query<any>(
+      `SELECT c.id,c.account_id,c.first_name,c.last_name,c.job_title,c.email,c.phone,c.is_primary,c.status,c.owner_user_id,c.created_at
+       FROM crm_contacts c JOIN organisation_memberships m ON m.organisation_id=c.organisation_id
+       JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+       JOIN organisations o ON o.id=c.organisation_id AND o.status='active'
+       LEFT JOIN crm_accounts a ON a.id=c.account_id AND a.organisation_id=c.organisation_id
+       WHERE c.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
+         AND ($3::uuid IS NULL OR c.account_id=$3::uuid)
+         AND ($4::boolean=true OR a.division_id=ANY($5::text[]) OR c.owner_user_id=u.id)
+       ORDER BY c.created_at DESC LIMIT 200`,
+      [scope.organisationId,scope.actorSubject,accountId??null,scope.organisationWide,scope.divisionIds]);
+    return r.rows.map((c)=>({id:c.id,accountId:c.account_id,firstName:c.first_name,lastName:c.last_name,
+      jobTitle:c.job_title,email:c.email,phone:c.phone,isPrimary:c.is_primary,status:c.status,
+      ownerUserId:c.owner_user_id,createdAt:new Date(c.created_at).toISOString()}));
+  }
+
+  async createContact(scope: CrmAccessScope, input: CreateCrmContact) {
+    return this.db.transaction(async(tx)=>{
+      const actorId=await activeActor(tx,scope);
+      if(input.accountId){
+        const a=await tx.query<any>(
+          `SELECT id,division_id FROM crm_accounts WHERE id=$1::uuid AND organisation_id=$2::uuid
+           AND ($3::boolean=true OR division_id=ANY($4::text[]) OR owner_user_id=$5::uuid) FOR SHARE`,
+          [input.accountId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+        if(!a.rows[0]) throw new Error("crm_account_not_found_or_forbidden");
+      }
+      await validateOwner(tx,scope.organisationId,input.ownerUserId);
+      const id=this.uuid();
+      const r=await tx.query<any>(
+        `INSERT INTO crm_contacts (id,organisation_id,account_id,first_name,last_name,job_title,email,phone,is_primary,owner_user_id)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10::uuid)
+         RETURNING id,account_id,first_name,last_name,job_title,email,phone,is_primary,status,owner_user_id,created_at`,
+        [id,scope.organisationId,input.accountId??null,input.firstName,input.lastName??null,input.jobTitle??null,
+         input.email??null,input.phone??null,input.isPrimary??false,input.ownerUserId??actorId]);
+      await tx.query(
+        `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.contact.created','crm_contact',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({accountId:input.accountId??null})]);
+      const c=r.rows[0];return {id:c.id,accountId:c.account_id,firstName:c.first_name,lastName:c.last_name,
+        jobTitle:c.job_title,email:c.email,phone:c.phone,isPrimary:c.is_primary,status:c.status,
+        ownerUserId:c.owner_user_id,createdAt:new Date(c.created_at).toISOString()};
+    });
+  }
+
+  async findContactDuplicates(scope: CrmAccessScope, email?: string, phone?: string) {
+    const normalizedEmail=email?.trim().toLowerCase()||null;
+    const normalizedPhone=phone?.replace(/[^0-9+]/g,"")||null;
+    if(!normalizedEmail&&!normalizedPhone) throw new Error("email_or_phone_required");
+    const r=await this.db.query<any>(
+      `SELECT c.id,c.account_id,c.first_name,c.last_name,c.email,c.phone,
+              CASE WHEN $3::text IS NOT NULL AND c.email_normalized=$3 THEN 'email'
+                   WHEN $4::text IS NOT NULL AND c.phone_normalized=$4 THEN 'phone' END AS match_type
+       FROM crm_contacts c JOIN organisation_memberships m ON m.organisation_id=c.organisation_id
+       JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+       LEFT JOIN crm_accounts a ON a.id=c.account_id AND a.organisation_id=c.organisation_id
+       WHERE c.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
+         AND (($3::text IS NOT NULL AND c.email_normalized=$3) OR ($4::text IS NOT NULL AND c.phone_normalized=$4))
+         AND ($5::boolean=true OR a.division_id=ANY($6::text[]) OR c.owner_user_id=u.id)
+       ORDER BY c.created_at DESC LIMIT 20`,
+      [scope.organisationId,scope.actorSubject,normalizedEmail,normalizedPhone,scope.organisationWide,scope.divisionIds]);
+    return r.rows.map(c=>({id:c.id,accountId:c.account_id,firstName:c.first_name,lastName:c.last_name,
+      email:c.email,phone:c.phone,matchType:c.match_type}));
+  }
+
+  async listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string) {
+    const r=await this.db.query<any>(
+      `SELECT x.id,x.division_id,x.account_id,x.contact_id,x.activity_type,x.subject,x.description,x.outcome,
+              x.due_at,x.completed_at,x.owner_user_id,x.created_by_user_id,x.created_at
+       FROM crm_activities x JOIN organisation_memberships m ON m.organisation_id=x.organisation_id
+       JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+       JOIN organisations o ON o.id=x.organisation_id AND o.status='active'
+       LEFT JOIN crm_accounts a ON a.id=x.account_id AND a.organisation_id=x.organisation_id
+       WHERE x.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
+         AND ($3::uuid IS NULL OR x.account_id=$3::uuid) AND ($4::uuid IS NULL OR x.contact_id=$4::uuid)
+         AND ($5::boolean=true OR x.division_id=ANY($6::text[]) OR x.owner_user_id=u.id)
+       ORDER BY x.created_at DESC LIMIT 200`,
+      [scope.organisationId,scope.actorSubject,accountId??null,contactId??null,scope.organisationWide,scope.divisionIds]);
+    return r.rows.map(x=>({id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
+      activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,
+      dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,
+      ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()}));
+  }
+
+  async createActivity(scope: CrmAccessScope, input: CreateCrmActivity) {
+    if(!input.accountId&&!input.contactId) throw new Error("crm_activity_target_required");
+    if(input.divisionId&&!scope.organisationWide&&!scope.divisionIds.includes(input.divisionId)) throw new Error("division_scope_denied");
+    return this.db.transaction(async(tx)=>{
+      const actorId=await activeActor(tx,scope);
+      if(input.accountId){
+        const a=await tx.query<any>(
+          `SELECT id FROM crm_accounts WHERE id=$1::uuid AND organisation_id=$2::uuid
+           AND ($3::boolean=true OR division_id=ANY($4::text[]) OR owner_user_id=$5::uuid) FOR SHARE`,
+          [input.accountId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+        if(!a.rows[0]) throw new Error("crm_account_not_found_or_forbidden");
+      }
+      if(input.contactId){
+        const c=await tx.query<any>(
+          `SELECT id FROM crm_contacts WHERE id=$1::uuid AND organisation_id=$2::uuid
+           AND ($3::boolean=true OR owner_user_id=$4::uuid OR EXISTS
+             (SELECT 1 FROM crm_accounts a WHERE a.id=crm_contacts.account_id AND a.organisation_id=crm_contacts.organisation_id AND a.division_id=ANY($5::text[]))) FOR SHARE`,
+          [input.contactId,scope.organisationId,scope.organisationWide,actorId,scope.divisionIds]);
+        if(!c.rows[0]) throw new Error("crm_contact_not_found_or_forbidden");
+      }
+      await validateOwner(tx,scope.organisationId,input.ownerUserId);
+      const id=this.uuid();
+      const r=await tx.query<any>(
+        `INSERT INTO crm_activities (id,organisation_id,division_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,owner_user_id,created_by_user_id)
+         VALUES ($1::uuid,$2::uuid,$3,$4::uuid,$5::uuid,$6,$7,$8,$9,$10::timestamptz,$11::uuid,$12::uuid)
+         RETURNING id,division_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,completed_at,owner_user_id,created_by_user_id,created_at`,
+        [id,scope.organisationId,input.divisionId??null,input.accountId??null,input.contactId??null,input.activityType,
+         input.subject,input.description??null,input.outcome??null,input.dueAt??null,input.ownerUserId??actorId,actorId]);
+      await tx.query(
+        `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.activity.created','crm_activity',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({activityType:input.activityType,accountId:input.accountId??null,contactId:input.contactId??null})]);
+      const x=r.rows[0];return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
+        activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,
+        dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:null,ownerUserId:x.owner_user_id,
+        createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
     });
   }
 }
