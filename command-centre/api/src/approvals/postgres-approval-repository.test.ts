@@ -216,3 +216,34 @@ test("financial ceiling rejects requests above the configured tenant currency li
  assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
  assert.equal(calls.some(call=>call.sql.includes("INSERT INTO audit_events")),false);
 });
+
+test("tiered authority blocks submissions above the highest configured ceiling", async () => {
+ const {db,calls}=fakeDatabase(sql=>{
+  if(sql.includes("SELECT u.id")) return [{id:"123e4567-e89b-42d3-a456-426614174001"}];
+  if(sql.includes("FROM approval_policy_financial_tiers")) return [
+   {currency:"NGN",max_amount:"100000.00",required_roles:["finance"]},
+   {currency:"NGN",max_amount:"500000.00",required_roles:["executive"]},
+  ];
+  return [];
+ });
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.create(scope,{approvalType:"purchase",resourceType:"purchase_request",resourceId:"PR-TIER-1",summary:"High value purchase",amount:"500000.01",currency:"NGN"}),/approval_amount_exceeds_authority_limit/);
+ assert.equal(calls.some(call=>call.sql.includes("INSERT INTO approvals")),false);
+});
+
+test("tiered authority requires the role assigned to the matching amount band", async () => {
+ const {db,calls}=fakeDatabase(sql=>{
+  if(sql.includes("SELECT u.id")) return [{id:"123e4567-e89b-42d3-a456-426614174001"}];
+  if(sql.includes("FROM approvals")) return [{id:"123e4567-e89b-42d3-a456-426614174002",approval_type:"purchase",resource_type:"purchase_request",resource_id:"PR-TIER-2",summary:"Mid value purchase",amount:"500000.00",currency:"NGN",status:"pending",requested_by_user_id:"123e4567-e89b-42d3-a456-426614174003",assigned_to_user_id:null,decision_note:null,decided_by_user_id:null,decided_at:null,created_at:"2026-11-29T12:00:00.000Z"}];
+  if(sql.includes("FROM approval_policies")) return [{approver_roles:["finance","executive"],active:true}];
+  if(sql.includes("FROM approval_policy_financial_tiers")) return [
+   {currency:"NGN",max_amount:"100000.00",required_roles:["finance"]},
+   {currency:"NGN",max_amount:"1000000.00",required_roles:["executive"]},
+  ];
+  return [];
+ });
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.decide(scope,"123e4567-e89b-42d3-a456-426614174002",{decision:"approved",note:"Reviewed mid-value purchase"}),/approval_financial_authority_required/);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
+ assert.equal(calls.some(call=>call.sql.includes("INSERT INTO audit_events")),false);
+});
