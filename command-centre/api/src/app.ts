@@ -12,7 +12,7 @@ import { CreateTaskSchema, UpdateTaskSchema, TaskListSchema, type TaskRepository
 import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, EnquiryStatusSchema, type CrmRepository } from "./crm/contracts.js";
 import { CreateApprovalSchema, DecideApprovalSchema, ApprovalListSchema, ApprovalStatusSchema, type ApprovalRepository } from "./approvals/contracts.js";
 import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSchema, SupplierListSchema, RequisitionListSchema, BudgetListSchema, FinanceSummarySchema, CurrencySchema, PurchaseRequisitionSchema, type FinanceRepository } from "./finance/contracts.js";
-import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, type HrRepository } from "./hr/contracts.js";
+import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, type HrRepository } from "./hr/contracts.js";
 
 export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository) {
   const app = express();
@@ -524,6 +524,85 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     } catch {
       res.status(503).json({ error: "staff_profile_creation_temporarily_unavailable" });
     }
+  });
+
+
+  app.get("/api/hr/attendance", requireAuthenticated, async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    const from = typeof req.query.from === "string" ? req.query.from : undefined;
+    const to = typeof req.query.to === "string" ? req.query.to : undefined;
+    if ((from && !/^\\d{4}-\\d{2}-\\d{2}$/.test(from)) || (to && !/^\\d{4}-\\d{2}-\\d{2}$/.test(to)) || (from && to && from > to)) {
+      res.status(400).json({ error: "invalid_attendance_date_range" }); return;
+    }
+    try {
+      const attendance = AttendanceListSchema.parse(await hrRepository.listAttendance({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
+      }, { from, to }));
+      res.status(200).json({ attendance });
+    } catch { res.status(503).json({ error: "attendance_records_temporarily_unavailable" }); }
+  });
+
+  app.post("/api/hr/attendance/clock-in", requireAuthenticated, async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    try {
+      const attendance = AttendanceRecordSchema.parse(await hrRepository.clockIn({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
+      }));
+      res.status(201).json({ attendance });
+    } catch { res.status(409).json({ error: "clock_in_unavailable_or_already_recorded" }); }
+  });
+
+  app.post("/api/hr/attendance/clock-out", requireAuthenticated, async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    try {
+      const attendance = AttendanceRecordSchema.parse(await hrRepository.clockOut({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
+      }));
+      res.status(200).json({ attendance });
+    } catch { res.status(409).json({ error: "open_attendance_record_not_found" }); }
+  });
+
+  app.get("/api/hr/announcements", requireAuthenticated, async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    try {
+      const announcements = AnnouncementListSchema.parse(await hrRepository.listAnnouncements({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds,
+        organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
+      }));
+      res.status(200).json({ announcements });
+    } catch { res.status(503).json({ error: "announcements_temporarily_unavailable" }); }
+  });
+
+  app.post("/api/hr/announcements", requireAnyRole("super_admin", "executive", "division_lead"), async (req, res) => {
+    const p = req.principal!;
+    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    const parsed = CreateAnnouncementSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_announcement" }); return; }
+    const organisationWide = p.roles.includes("super_admin") || p.roles.includes("executive");
+    if (parsed.data.divisionId && !organisationWide && !p.divisionIds.includes(parsed.data.divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" }); return;
+    }
+    if (!parsed.data.divisionId && !organisationWide) {
+      res.status(403).json({ error: "organisation_wide_announcement_not_permitted" }); return;
+    }
+    try {
+      const announcement = AnnouncementSchema.parse(await hrRepository.createAnnouncement({
+        organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
+        divisionIds: p.divisionIds, organisationWide,
+      }, parsed.data));
+      res.status(201).json({ announcement });
+    } catch { res.status(503).json({ error: "announcement_publish_temporarily_unavailable" }); }
   });
 
   app.get("/api/hr/leave-requests", requireAuthenticated, async (req, res) => {
