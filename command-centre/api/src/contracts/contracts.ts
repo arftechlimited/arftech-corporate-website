@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-const DateSchema=z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/);
+const DateSchema=z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
 const IdSchema=z.string().uuid();
-const MoneySchema=z.string().regex(/^[0-9]{1,12}(\\.[0-9]{1,2})?$/);
+const MoneySchema=z.string().regex(/^[0-9]{1,12}([.][0-9]{1,2})?$/);
 export const ContractStatusSchema=z.enum(["draft","under_review","approved_for_signature","executed","active","completed","terminated","expired"]);
 export const ContractTypeSchema=z.enum(["partnership","service","supply","implementation","memorandum","other"]);
 export const ContractSchema=z.object({
