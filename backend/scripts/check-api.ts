@@ -117,6 +117,20 @@ async function main() {
       }),
     });
     assert.equal(submitted.status, 201, "valid enquiry should be accepted");
+
+    // The first invalid and valid requests above count toward the same client-IP window.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const withinLimit = await api("/api/v1/enquiries", {
+        method: "POST",
+        body: JSON.stringify({ fullName: "A", email: "invalid", category: "unknown" }),
+      });
+      assert.equal(withinLimit.status, 400, "requests within the five-request window should reach validation");
+    }
+    const rateLimited = await api("/api/v1/enquiries", {
+      method: "POST",
+      body: JSON.stringify({ fullName: "A", email: "invalid", category: "unknown" }),
+    });
+    assert.equal(rateLimited.status, 429, "the sixth enquiry request from one IP should be rate limited");
     const payload = await submitted.json() as { success?: boolean; data?: { reference?: string } };
     assert.equal(payload.success, true);
     assert.ok(payload.data?.reference, "successful submission should return a reference");
