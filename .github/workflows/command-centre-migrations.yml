@@ -73,7 +73,7 @@ jobs:
           set -euo pipefail
           output="$(npm run db:migrate)"
           echo "$output"
-          echo "$output" | grep -q "Applied: 0; already applied: 21."
+          echo "$output" | grep -q "Applied: 0; already applied: 22."
       - name: Verify migration history count and schema objects
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
@@ -83,7 +83,7 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           try {
             const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (history.rows[0].count !== 21) throw new Error(`Expected 21 migrations, got ${history.rows[0].count}`);
+            if (history.rows[0].count !== 22) throw new Error(`Expected 22 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
                 to_regclass('public.organisations') IS NOT NULL
@@ -106,6 +106,7 @@ jobs:
                 AND to_regclass('public.approval_policy_financial_limits') IS NOT NULL\n                AND to_regclass('public.approval_policy_financial_tiers') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.check_constraints WHERE constraint_schema='public' AND constraint_name='user_notifications_event_type_check' AND check_clause LIKE '%approval_escalated%')
                 AND to_regclass('public.web_sessions') IS NOT NULL
+                AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='web_sessions' AND column_name='session_id' AND data_type='uuid')
                 AND to_regclass('public.oidc_login_transactions') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oidc_login_transactions' AND column_name = 'browser_binding_hash')
                 AS ready
