@@ -5,6 +5,8 @@ import { createPostgresAuditSink } from "./security/postgres-audit-sink.js";
 import { PostgresWebSessionStore } from "./security/postgres-session-store.js";
 import { PostgresPrincipalResolver } from "./security/postgres-principal-resolver.js";
 import { createSessionAuthenticationMiddleware } from "./security/session-authentication.js";
+import { PostgresOidcTransactionStore } from "./security/postgres-oidc-transaction-store.js";
+import { createOidcLoginRouter } from "./security/oidc-login-router.js";
 import { PostgresProjectRepository } from "./projects/postgres-project-repository.js";
 import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
@@ -15,40 +17,71 @@ const issuer = process.env.OIDC_ISSUER;
 const audience = process.env.OIDC_AUDIENCE;
 const jwksUrl = process.env.OIDC_JWKS_URL;
 
-const configuredCount = [issuer, audience, jwksUrl].filter(Boolean).length;
-if (configuredCount !== 0 && configuredCount !== 3) {
-  throw new Error("OIDC configuration is incomplete; set OIDC_ISSUER, OIDC_AUDIENCE and OIDC_JWKS_URL together");
+const bearerConfiguredCount = [audience, jwksUrl].filter(Boolean).length;
+if (bearerConfiguredCount !== 0 && (bearerConfiguredCount !== 2 || !issuer)) {
+  throw new Error("OIDC bearer verification requires OIDC_ISSUER, OIDC_AUDIENCE and OIDC_JWKS_URL together");
 }
-
-const tokenVerifier = configuredCount === 3
+const tokenVerifier = bearerConfiguredCount === 2
   ? createOidcTokenVerifier({ issuer: issuer!, audience: audience!, jwksUrl: jwksUrl! })
   : undefined;
 
+const loginEnvironment = [
+  issuer,
+  process.env.OIDC_CLIENT_ID,
+  process.env.OIDC_CLIENT_SECRET,
+  process.env.OIDC_REDIRECT_URI,
+  process.env.OIDC_POST_LOGIN_REDIRECT_URL,
+  process.env.OIDC_TRANSACTION_ENCRYPTION_KEY,
+];
+const loginConfiguredCount = loginEnvironment.filter(Boolean).length;
+if (loginConfiguredCount !== 0 && loginConfiguredCount !== loginEnvironment.length) {
+  throw new Error("OIDC login configuration is incomplete; set issuer, client credentials, redirect URLs and transaction encryption key together");
+}
+
 const database = createDatabaseFromEnvironment();
+if (loginConfiguredCount === loginEnvironment.length && !database) {
+  throw new Error("OIDC login requires DATABASE_URL for transaction and session storage");
+}
+
 const auditSink = database ? createPostgresAuditSink(database) : undefined;
 const projectRepository = database ? new PostgresProjectRepository(database) : undefined;
 const taskRepository = database ? new PostgresTaskRepository(database) : undefined;
 const crmRepository = database ? new PostgresCrmRepository(database) : undefined;
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
-// Browser sessions use DB-provisioned roles/scopes, never authorization claims from the ID token.
-const sessionAuthentication = database && tokenVerifier
-  ? createSessionAuthenticationMiddleware({
-      store: new PostgresWebSessionStore(database),
-      principalResolver: new PostgresPrincipalResolver(database),
+const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
+const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
+
+const sessionAuthentication = sessionStore && principalResolver
+  ? createSessionAuthenticationMiddleware({ store: sessionStore, principalResolver })
+  : undefined;
+
+const authenticationRouter = loginConfiguredCount === loginEnvironment.length && database && sessionStore && principalResolver
+  ? createOidcLoginRouter({
+      issuer: issuer!,
+      clientId: process.env.OIDC_CLIENT_ID!,
+      clientSecret: process.env.OIDC_CLIENT_SECRET!,
+      redirectUri: process.env.OIDC_REDIRECT_URI!,
+      postLoginRedirectUrl: process.env.OIDC_POST_LOGIN_REDIRECT_URL!,
+      transactionStore: new PostgresOidcTransactionStore(database, process.env.OIDC_TRANSACTION_ENCRYPTION_KEY!),
+      sessionStore,
+      principalResolver,
     })
   : undefined;
+
 const app = createApp(
   tokenVerifier, auditSink,
   undefined, projectRepository, taskRepository,
   crmRepository, undefined, undefined, undefined, undefined, undefined,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
+  authenticationRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
   process.stdout.write(`ARFTECH Command Centre API scaffold listening on ${port}\\n`);
-  process.stdout.write(tokenVerifier ? "OIDC verifier configured\\n" : "Protected API disabled: OIDC identity provider not configured\\n");
+  process.stdout.write(tokenVerifier ? "OIDC bearer verifier configured\\n" : "OIDC bearer verifier not configured\\n");
   process.stdout.write(database ? "PostgreSQL pool configured; readiness checks enabled\\n" : "Database not configured; readiness endpoint will return 503\\n");
-  process.stdout.write(sessionAuthentication ? "Cookie sessions enabled with database-backed authorization\\n" : "Cookie sessions disabled until OIDC and PostgreSQL are configured\\n");
+  process.stdout.write(sessionAuthentication ? "Cookie sessions enabled with database-backed authorization\\n" : "Cookie sessions disabled until PostgreSQL is configured\\n");
+  process.stdout.write(authenticationRouter ? "OIDC browser login and logout routes enabled\\n" : "OIDC browser login disabled until provider configuration is complete\\n");
 });
 
 let shuttingDown = false;
