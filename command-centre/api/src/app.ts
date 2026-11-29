@@ -23,7 +23,7 @@ import { createNotificationRouter } from "./notifications/routes.js";
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -72,6 +72,8 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       res.status(401).json({ error: "invalid_or_expired_token" });
     }
   });
+
+  if (userAdministrationRouter) app.use("/api/admin", userAdministrationRouter);
 
   app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
   app.use("/api", createPartnershipRouter(partnershipRepository));
