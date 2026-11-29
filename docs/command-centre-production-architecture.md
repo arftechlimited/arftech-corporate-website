@@ -7,7 +7,7 @@
 ## 1. Current verified baseline
 
 - The API has a provider-neutral OIDC JWT verifier and protected routes fail closed while identity configuration is absent.
-- The API has domain contracts, role/division checks, PostgreSQL repository implementations for several workspaces, and nine ordered SQL migrations (0001–0009).
+- The API has domain contracts, role/division checks, PostgreSQL repository implementations for several workspaces, and twelve ordered SQL migrations (0001–0012).
 - The static web interface is a navigation and presentation scaffold. It is not a login application and does not hold credentials or tokens.
 - No production identity tenant, PostgreSQL instance, connection pool, migration execution, or live operational dataset is configured.
 - The public corporate website and internal Command Centre must remain separate deployment surfaces. Never publish the internal web directory as a public static path.
@@ -53,7 +53,7 @@ Use separate development/staging/production databases. Never test destructive mi
 
 ## 5. Database integration sequence
 
-1. Reconcile all nine migrations against repository SQL assumptions; run them from an empty disposable PostgreSQL database.
+1. Reconcile all twelve migrations against repository SQL assumptions; run them from an empty disposable PostgreSQL database.
 2. Add a migration ledger and a deterministic migration command that refuses out-of-order or checksum-changed migrations.
 3. Add a bounded PostgreSQL pool with TLS/configuration validation, startup failure on partial configuration, and graceful shutdown.
 4. Inject real repositories only when a database connection is configured; retain fail-closed responses otherwise.
