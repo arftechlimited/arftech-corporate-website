@@ -21,6 +21,9 @@ CREATE TABLE staff_lifecycle_cases (
   CHECK ((status = 'completed' AND completed_at IS NOT NULL) OR status <> 'completed')
 );
 
+ALTER TABLE staff_lifecycle_cases
+  ADD CONSTRAINT uq_lifecycle_case_id_tenant UNIQUE (id, organisation_id);
+
 CREATE TABLE staff_lifecycle_tasks (
   id uuid PRIMARY KEY,
   organisation_id uuid NOT NULL REFERENCES organisations(id) ON DELETE RESTRICT,
@@ -42,9 +45,6 @@ CREATE TABLE staff_lifecycle_tasks (
     REFERENCES organisation_memberships(organisation_id, user_id),
   CHECK ((status = 'done' AND completed_at IS NOT NULL) OR status <> 'done')
 );
-
-ALTER TABLE staff_lifecycle_cases
-  ADD CONSTRAINT uq_lifecycle_case_id_tenant UNIQUE (id, organisation_id);
 
 CREATE INDEX idx_lifecycle_cases_org_status ON staff_lifecycle_cases(organisation_id, status, target_date);
 CREATE INDEX idx_lifecycle_tasks_case_status ON staff_lifecycle_tasks(organisation_id, case_id, status, due_date);
