@@ -24,7 +24,8 @@ router.get("/", async (request: Request, response: Response, next: NextFunction)
 
 router.patch("/:id", async (request: Request, response: Response, next: NextFunction) => {
   if (!pool) return response.status(503).json({ success: false, error: { code: "DATABASE_UNAVAILABLE", message: "Staff access is unavailable." } });
-  const id = request.params.id;
+  const rawId = request.params.id;
+  const id = typeof rawId === "string" ? rawId : "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
     return response.status(400).json({ success: false, error: { code: "INVALID_STAFF_ID", message: "A valid staff ID is required." } });
   }
