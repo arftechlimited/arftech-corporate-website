@@ -26,6 +26,8 @@ interface ApprovalRow {
   created_at: Date | string;
 }
 const APPROVER_ROLES = ["super_admin", "executive", "finance", "division_lead"] as const;
+function amountMinor(value: string): bigint { const [whole, fraction] = value.split("."); return BigInt(whole!) * 100n + BigInt(fraction!); }
+function matchingFinancialTier<T extends { max_amount: string }>(tiers: T[], amount: string): T | undefined { const requested=amountMinor(amount); return tiers.find(tier=>requested<=amountMinor(tier.max_amount)); }
 
 function mapApproval(row: ApprovalRow) {
   return {
@@ -58,17 +60,17 @@ export class PostgresApprovalRepository implements ApprovalRepository {
 
 
   async listPolicies(scope: ApprovalAccessScope) {
-    const result = await this.db.query<{ approval_type: string; approver_roles: string[]; escalation_hours: number; active: boolean; updated_at: Date | string; limit_currency: string | null; max_amount: string | null; required_roles: string[] | null }>(
+    const result = await this.db.query<{ approval_type:string; approver_roles:string[]; escalation_hours:number; active:boolean; updated_at:Date|string; limit_currency:string|null; max_amount:string|null; required_roles:string[]|null; financial_tiers:Array<{currency:string;maxAmount:string;requiredRoles:string[]}>|null }>(
       `SELECT p.approval_type,p.approver_roles,p.escalation_hours,p.active,p.updated_at,
-        l.currency AS limit_currency,l.max_amount::text AS max_amount,l.required_roles
-       FROM approval_policies p LEFT JOIN approval_policy_financial_limits l
-         ON l.organisation_id=p.organisation_id AND l.approval_type=p.approval_type
-       WHERE p.organisation_id=$1::uuid ORDER BY p.approval_type ASC`,
-      [scope.organisationId],
-    );
-    return result.rows.map(row => ({ approvalType: row.approval_type, approverRoles: row.approver_roles, escalationHours: row.escalation_hours, active: row.active, financialLimit: row.limit_currency ? { currency: row.limit_currency.trim(), maxAmount: row.max_amount, requiredRoles: row.required_roles ?? [] } : null, updatedAt: new Date(row.updated_at).toISOString() }));
+        l.currency AS limit_currency,l.max_amount::text AS max_amount,l.required_roles,
+        (SELECT json_agg(json_build_object('currency',t.currency,'maxAmount',t.max_amount::text,'requiredRoles',t.required_roles) ORDER BY t.tier_number)
+         FROM approval_policy_financial_tiers t WHERE t.organisation_id=p.organisation_id AND t.approval_type=p.approval_type) AS financial_tiers
+       FROM approval_policies p LEFT JOIN approval_policy_financial_limits l ON l.organisation_id=p.organisation_id AND l.approval_type=p.approval_type
+       WHERE p.organisation_id=$1::uuid ORDER BY p.approval_type ASC`,[scope.organisationId]);
+    return result.rows.map(row=>({approvalType:row.approval_type,approverRoles:row.approver_roles,escalationHours:row.escalation_hours,active:row.active,
+      financialLimit:row.limit_currency?{currency:row.limit_currency.trim(),maxAmount:row.max_amount,requiredRoles:row.required_roles??[]}:null,
+      financialTiers:row.financial_tiers??[],updatedAt:new Date(row.updated_at).toISOString()}));
   }
-
   async upsertPolicy(scope: ApprovalAccessScope, input: ApprovalPolicyInput) {
     if (!scope.roles.includes("super_admin")) throw new Error("approval_policy_admin_required");
     return this.db.transaction(async tx => {
