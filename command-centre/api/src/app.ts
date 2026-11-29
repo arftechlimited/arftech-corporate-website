@@ -6,8 +6,9 @@ import type { TokenVerifier } from "./security/principal.js";
 import { requireAuthenticated, requireAnyRole } from "./security/authorization.js";
 import { divisionsVisibleTo } from "./domain/divisions.js";
 import { auditRequest, type AuditSink } from "./security/audit.js";
+import { ExecutiveOverviewSchema, type ExecutiveOverviewProvider } from "./dashboard/overview.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -52,7 +53,20 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink) 
   app.get(
     "/api/executive/overview",
     requireAnyRole("super_admin", "executive"),
-    (_req, res) => res.status(501).json({ error: "overview_not_implemented" }),
+    async (req, res) => {
+      const organisationId = req.principal?.organisationId;
+      if (!overviewProvider || !organisationId) {
+        res.status(503).json({ error: "overview_data_source_not_configured" });
+        return;
+      }
+      try {
+        const rawOverview = await overviewProvider.getOverview(organisationId);
+        const overview = ExecutiveOverviewSchema.parse(rawOverview);
+        res.status(200).json(overview);
+      } catch {
+        res.status(503).json({ error: "overview_temporarily_unavailable" });
+      }
+    },
   );
 
   app.use((_req, res) => res.status(404).json({ error: "not_found" }));
