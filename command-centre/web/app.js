@@ -217,7 +217,7 @@ document.addEventListener("submit",async event=>{
  catch(error){feedback.textContent=error.message;}
 });
 document.addEventListener("click",event=>{if(event.target.closest("#refreshApprovalPolicies"))loadApprovalPolicies();});
-\nfunction auditView(){
+function auditView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><button class="primary-button" id="refreshAudit">Refresh events</button></div>'+
  '<section class="panel audit-filter-panel"><form id="auditFilterForm" class="audit-filters"><label>Search<input name="q" maxlength="160" placeholder="Action, resource, actor or request ID"></label>'+
  '<label>Outcome<select name="outcome"><option value="">All outcomes</option><option value="success">Success</option><option value="denied">Denied</option><option value="failure">Failure</option></select></label>'+
