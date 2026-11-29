@@ -374,9 +374,10 @@ export class PostgresHrRepository implements HrRepository, LifecycleRepository {
     }
     return this.db.transaction(async (tx) => {
       const actorId = await activeActor(tx, scope);
-      const profile = await tx.query<{ id: string; division_id: string }>(
-        `SELECT id, division_id FROM staff_profiles
-         WHERE id = $1::uuid AND organisation_id = $2::uuid FOR SHARE`,
+      const profile = await tx.query<{ id: string; division_id: string; employee_code: string; display_name: string }>(
+        `SELECT s.id, s.division_id, s.employee_code, u.display_name
+         FROM staff_profiles s JOIN platform_users u ON u.id = s.user_id AND u.is_active = true
+         WHERE s.id = $1::uuid AND s.organisation_id = $2::uuid FOR SHARE OF s`,
         [input.staffProfileId, scope.organisationId],
       );
       const staff = profile.rows[0];
@@ -384,15 +385,22 @@ export class PostgresHrRepository implements HrRepository, LifecycleRepository {
       if (!scope.organisationWide && !scope.divisionIds.includes(staff.division_id)) {
         throw new Error("division_scope_denied");
       }
-      const result = await tx.query<{ id: string }>(
+      const result = await tx.query<{ id: string; created_at: Date | string }>(
         `INSERT INTO staff_lifecycle_cases
           (id, organisation_id, staff_profile_id, lifecycle_type, target_date, created_by_user_id)
          VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::date, $6::uuid)
-         RETURNING id`,
+         RETURNING id, created_at`,
         [this.uuid(), scope.organisationId, input.staffProfileId, input.type, input.targetDate ?? null, actorId],
       );
-      if (!result.rows[0]) throw new Error("lifecycle_case_create_failed");
-      return (await this.listLifecycleCases(scope)).find((c) => c.id === result.rows[0]!.id);
+      const created = result.rows[0];
+      if (!created) throw new Error("lifecycle_case_create_failed");
+      return {
+        id: created.id, staffProfileId: input.staffProfileId,
+        employeeCode: staff.employee_code, employeeName: staff.display_name,
+        divisionId: staff.division_id, type: input.type, status: "open",
+        targetDate: input.targetDate ?? null, createdAt: new Date(created.created_at).toISOString(),
+        completedAt: null, tasks: [],
+      };
     });
   }
 
