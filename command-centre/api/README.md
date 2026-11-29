@@ -26,6 +26,14 @@ The executive overview endpoint is role-protected and validates its response aga
 
 The response contract includes active projects, at-risk projects, open and overdue tasks, open enquiries, pending approvals, and per-division aggregate counts. The API layer does not calculate or persist these figures until a reviewed database repository exists.
 
+## Operational data layer
+
+Migration `migrations/0002_operational_data.sql` defines organisations, active membership, tasks, enquiries and approvals. It adds tenant-aware references and query indexes, including membership foreign keys that prevent assigning operational records to users outside the organisation.
+
+The original projects table predates tenant ownership. Its organisation ID remains nullable only as a migration bridge; production is blocked until all existing projects are mapped and a follow-up migration enforces NOT NULL. See [the data-layer plan](../../docs/command-centre-data-layer.md).
+
+`src/data/operational-repository.ts` defines tenant-scoped repository contracts. No PostgreSQL driver or query implementation is connected yet. Every future repository must enforce organisation membership and division/project scope in SQL.
+
 ## Division catalogue
 
 The API source of truth mirrors the eight published capability divisions on the ARFTECH corporate services page. Division visibility is filtered by assigned division IDs unless the authenticated principal has organisation-wide executive or super-administrator access.
