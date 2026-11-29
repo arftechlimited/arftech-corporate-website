@@ -129,8 +129,8 @@ try {
   await repo.markRead(scope,systemNotice.id);
   assert.equal(await repo.unreadCount(scope),1);
   const attempts = await db.query("SELECT count(*)::int AS count FROM notification_delivery_attempts");
-  assert.equal(attempts.rows[0].count,2);
-  process.stdout.write("Notification PostgreSQL checks passed: tenant preferences, suppression, scheduled reminders, daily idempotency, inbox, read state and delivery history.\\n");
+  assert.equal(attempts.rows[0].count,4, "CRM, escalation, and welcome in-app inserts each record delivery history");
+  process.stdout.write("Notification PostgreSQL checks passed: tenant preferences, suppression, CRM and approval reminders, stage escalation idempotency, inbox, read state and delivery history.\\n");
 } finally {
   await db?.close();
   await pool?.end();
