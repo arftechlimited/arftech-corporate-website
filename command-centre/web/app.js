@@ -26,9 +26,9 @@ const $=s=>document.querySelector(s);
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");
 if(inviteToken){
  history.replaceState(null,"",location.pathname+location.search);
- const shell=document.querySelector(".app-shell");if(shell)shell.hidden=true;
- const panel=document.createElement("main");panel.style.cssText="min-height:100vh;display:grid;place-items:center;padding:24px;background:#101714;color:#f3f5f4;font-family:Arial,sans-serif";
- panel.innerHTML='<section style="max-width:520px;width:100%;padding:32px;border:1px solid #35443b;border-radius:18px;background:#18211c"><div style="font-size:12px;letter-spacing:2px;color:#a7c4ad">ARFTECH LIMITED · SECURE ONBOARDING</div><h1 style="font-size:28px;margin:18px 0 10px">Accept your invitation</h1><p style="line-height:1.6;color:#c5d0c8">Continue to the configured identity provider. Your account will be activated only if the provider confirms the email address invited by ARFTECH.</p><button id="acceptInvite" style="margin-top:18px;padding:14px 20px;border:0;border-radius:8px;background:#c5dfc8;color:#102015;font-weight:700;cursor:pointer">Continue with secure sign-in</button><p id="inviteStatus" role="status" style="color:#e6c9a9"></p></section>';
+ const shell=document.querySelector(".app-shell");if(shell)shell.classList.add("invitation-shell-hidden");
+ const panel=document.createElement("main");panel.className="invitation-landing";
+ panel.innerHTML='<section class="invitation-card"><div class="invitation-eyebrow">ARFTECH LIMITED · SECURE ONBOARDING</div><h1>Accept your invitation</h1><p>Continue to the configured identity provider. Your account will be activated only if the provider confirms the email address invited by ARFTECH.</p><button id="acceptInvite" class="primary-button">Continue with secure sign-in</button><p id="inviteStatus" role="status" class="invitation-status"></p></section>';
  document.body.append(panel);
  document.querySelector("#acceptInvite").addEventListener("click",async()=>{
   const button=document.querySelector("#acceptInvite"),status=document.querySelector("#inviteStatus");button.disabled=true;status.textContent="Connecting to identity provider…";
