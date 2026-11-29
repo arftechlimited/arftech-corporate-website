@@ -113,6 +113,7 @@ export interface CrmMasterRepository {
   updateContact(scope: CrmAccessScope, id: string, input: UpdateCrmContact): Promise<unknown>;
   findContactDuplicates(scope: CrmAccessScope, email?: string, phone?: string): Promise<unknown>;
   listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string, filters?: { ownerUserId?: string; overdue?: boolean; divisionId?: string }): Promise<unknown>;
+  getActivitySummary(scope: CrmAccessScope, divisionId?: string): Promise<unknown>;
   createActivity(scope: CrmAccessScope, input: CreateCrmActivity): Promise<unknown>;
   updateActivity(scope: CrmAccessScope, id: string, input: UpdateCrmActivity): Promise<unknown>;
 }
