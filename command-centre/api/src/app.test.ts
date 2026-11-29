@@ -571,6 +571,11 @@ test("HR staff profile creation is restricted to executive administrators", asyn
     createStaff: async () => { created = true; return {}; },
     listLeaveRequests: async () => [],
     createLeaveRequest: async () => ({}),
+    listAttendance: async () => [],
+    clockIn: async () => ({}),
+    clockOut: async () => ({}),
+    listAnnouncements: async () => [],
+    createAnnouncement: async () => ({}),
   };
   await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
     const response = await fetch(`${base}/api/hr/staff`, {
