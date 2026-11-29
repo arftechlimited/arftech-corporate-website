@@ -41,7 +41,7 @@ INSERT INTO approvals (
   'test', 'test', 'tenant-a-resource', 'Tenant A approval'
 );
 
-DO $
+DO $$
 BEGIN
   BEGIN
     INSERT INTO tasks (id, organisation_id, division_id, project_id, title, created_by_user_id)
@@ -103,6 +103,6 @@ BEGIN
     RAISE NOTICE 'PASS: expense cannot reference another organisation approval';
   END;
 
-END $;
+END $$;
 
 ROLLBACK;
