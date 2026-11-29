@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 export interface OidcLoginTransaction {
   state: string;
@@ -43,7 +43,7 @@ export function verifyOidcState(expected: string, received: string): boolean {
   }
   const left = Buffer.from(expected, "ascii");
   const right = Buffer.from(received, "ascii");
-  return left.length === right.length && left.equals(right);
+  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 /** Reject expired transactions and malformed/non-opaque values before token exchange. */
