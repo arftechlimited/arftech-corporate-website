@@ -3,8 +3,10 @@ import { randomUUID, createHash } from "node:crypto";
 import pg from "pg";
 import { PostgresWebSessionStore } from "../dist/security/postgres-session-store.js";
 import { PostgresUserAdministrationRepository } from "../dist/admin/user-administration.js";
+import { PostgresDatabase } from "../dist/database/postgres-database.js";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
+const database = new PostgresDatabase({ connectionString: process.env.DATABASE_URL, maxConnections: 2 });
 const identityProvider = "integration-test-oidc";
 const identitySubject = `session-test-${randomUUID()}`;
 const userId = randomUUID();
@@ -46,7 +48,7 @@ try {
   assert.equal(await store.verifyCsrf(first.sessionToken, first.csrfToken), false);
   assert.equal(await store.revoke(first.sessionToken), false);
 
-  const adminRepo = new PostgresUserAdministrationRepository(pool, identityProvider);
+  const adminRepo = new PostgresUserAdministrationRepository(database, identityProvider);
   const adminSession = await store.create({ identityProvider, identitySubject });
   const listed = await adminRepo.listSessions(organisationId,userId);
   assert.equal(listed.length,2,"administration lists historical and active sessions");
@@ -70,5 +72,6 @@ try {
   await pool.query("DELETE FROM organisations WHERE id = $1::uuid", [organisationId]).catch(() => undefined);
   await pool.query("DELETE FROM platform_users WHERE id = $1", [adminUserId]).catch(() => undefined);
   await pool.query("DELETE FROM platform_users WHERE id = $1", [userId]).catch(() => undefined);
+  await database.close();
   await pool.end();
 }
