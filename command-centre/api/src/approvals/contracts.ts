@@ -56,9 +56,21 @@ export const ApprovalPolicyInputSchema = z.object({
   active: z.boolean(),
   stages: z.array(z.object({ approverRoles: ApprovalPolicyRolesSchema, assignedToUserId: z.string().uuid().nullable().optional() })).min(1).max(8).optional(),
   financialLimit: z.object({ currency: z.string().regex(/^[A-Z]{3}$/), maxAmount: z.string().regex(/^(0|[1-9]\d{0,17})\.\d{2}$/).refine(value => value !== "0.00"), requiredRoles: ApprovalPolicyRolesSchema }).optional(),
+  financialTiers: z.object({
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    tiers: z.array(z.object({
+      maxAmount: z.string().regex(/^(0|[1-9]\d{0,17})\.\d{2}$/).refine(value => value !== "0.00"),
+      requiredRoles: ApprovalPolicyRolesSchema,
+    })).min(1).max(8),
+  }).optional().superRefine((value,ctx)=>{
+    if (!value) return;
+    const cents=value.tiers.map(tier=>{const [whole,fraction]=tier.maxAmount.split(".");return BigInt(whole!)*100n+BigInt(fraction!);});
+    for(let index=1;index<cents.length;index++) if(cents[index]!<=cents[index-1]!) ctx.addIssue({code:"custom",path:["tiers",index,"maxAmount"],message:"Tier ceilings must be strictly increasing"});
+  }),
 });
 export interface ApprovalPolicyInput {
   approvalType: string; approverRoles: string[]; escalationHours: number; active: boolean;
   stages?: Array<{ approverRoles: string[]; assignedToUserId?: string | null }>;
-  financialLimit?: { currency: string; maxAmount: string; requiredRoles: string[] };\n  financialTiers?: { currency: string; tiers: Array<{ maxAmount: string; requiredRoles: string[] }> };
+  financialLimit?: { currency: string; maxAmount: string; requiredRoles: string[] };
+  financialTiers?: { currency: string; tiers: Array<{ maxAmount: string; requiredRoles: string[] }> };
 }
