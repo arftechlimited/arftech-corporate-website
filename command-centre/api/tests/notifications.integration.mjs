@@ -5,7 +5,7 @@ import pg from "pg";
 import { runMigrations } from "../dist/database/migration-runner.js";
 import { PostgresDatabase } from "../dist/database/postgres-database.js";
 import { PostgresNotificationRepository } from "../dist/notifications/postgres-notification-repository.js";
-import { generateCrmFollowUpReminders } from "../dist/notifications/reminder-service.js";
+import { generateApprovalEscalationReminders, generateCrmFollowUpReminders } from "../dist/notifications/reminder-service.js";
 
 const { Pool } = pg;
 const adminUrl = new URL(process.env.DATABASE_URL);
@@ -65,6 +65,53 @@ try {
   assert.deepEqual(await generateCrmFollowUpReminders(db),{created:1});
   assert.deepEqual(await generateCrmFollowUpReminders(db),{created:0},
     "daily dedupe key prevents duplicate reminder delivery on repeated job runs");
+
+
+  const financeUserId = randomUUID(), executiveUserId = randomUUID(), approvalId = randomUUID();
+  await db.query(
+    `INSERT INTO platform_users (id,identity_provider,identity_subject,display_name,email)
+     VALUES ($1::uuid,'test-idp','finance-escalation-subject','Finance Reviewer','finance@example.test'),
+            ($2::uuid,'test-idp','executive-escalation-subject','Executive Reviewer','executive@example.test')`,
+    [financeUserId,executiveUserId],
+  );
+  await db.query(
+    `INSERT INTO organisation_memberships (organisation_id,user_id,membership_status,joined_at)
+     VALUES ($1::uuid,$2::uuid,'active',now()),($1::uuid,$3::uuid,'active',now())`,
+    [organisationId,financeUserId,executiveUserId],
+  );
+  await db.query(
+    `INSERT INTO user_roles (id,user_id,role) VALUES ($1::uuid,$2::uuid,'finance'),($3::uuid,$4::uuid,'executive')`,
+    [randomUUID(),financeUserId,randomUUID(),executiveUserId],
+  );
+  await db.query(
+    `INSERT INTO approval_policies (id,organisation_id,approval_type,approver_roles,escalation_hours,active,created_by_user_id,updated_by_user_id)
+     VALUES ($1::uuid,$2::uuid,'Purchase approval',ARRAY['finance','executive']::text[],1,true,$3::uuid,$3::uuid)`,
+    [randomUUID(),organisationId,userId],
+  );
+  await db.query(
+    `INSERT INTO approvals (id,organisation_id,requested_by_user_id,approval_type,resource_type,resource_id,summary,status,created_at,updated_at)
+     VALUES ($1::uuid,$2::uuid,$3::uuid,'Purchase approval','purchase_order','PO-ESC-1','Overdue purchase approval','pending',now()-interval '2 hours',now()-interval '2 hours')`,
+    [approvalId,organisationId,userId],
+  );
+  await db.query(
+    `INSERT INTO approval_stages (id,organisation_id,approval_id,stage_number,approver_roles)
+     VALUES ($1::uuid,$2::uuid,$3::uuid,1,ARRAY['finance']::text[])`,
+    [randomUUID(),organisationId,approvalId],
+  );
+  assert.deepEqual(await generateApprovalEscalationReminders(db),{approvalsEscalated:1,notificationsCreated:2},
+    "overdue stage notifies current finance authority and configured executive oversight");
+  assert.deepEqual(await generateApprovalEscalationReminders(db),{approvalsEscalated:0,notificationsCreated:0},
+    "stage history and recipient dedupe keys prevent repeat escalation");
+  const escalationHistory = await db.query(
+    "SELECT event_type,metadata->>'stageNumber' AS stage_number FROM approval_history WHERE organisation_id=$1::uuid AND approval_id=$2::uuid",
+    [organisationId,approvalId],
+  );
+  assert.deepEqual(escalationHistory.rows,[{event_type:"escalated",stage_number:"1"}]);
+  const escalationInbox = await db.query(
+    "SELECT count(*)::int AS count FROM user_notifications WHERE organisation_id=$1::uuid AND resource_id=$2::uuid AND event_type='approval_escalated'",
+    [organisationId,approvalId],
+  );
+  assert.equal(escalationInbox.rows[0].count,2);
 
   const systemNotice = await repo.create(organisationId,{
     recipientUserId:userId,eventType:"system_notice",title:"Welcome",body:"Your workspace is ready",
