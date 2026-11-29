@@ -67,6 +67,13 @@ export const ApprovalPolicyInputSchema = z.object({
     const cents=value.tiers.map(tier=>{const [whole,fraction]=tier.maxAmount.split(".");return BigInt(whole!)*100n+BigInt(fraction!);});
     for(let index=1;index<cents.length;index++) if(cents[index]!<=cents[index-1]!) ctx.addIssue({code:"custom",path:["tiers",index,"maxAmount"],message:"Tier ceilings must be strictly increasing"});
   }),
+}).superRefine((value,ctx)=>{
+  if (value.financialLimit && value.financialTiers) ctx.addIssue({code:"custom",path:["financialTiers"],message:"Choose either a single ceiling or tiered authority, not both"});
+  for (const tier of value.financialTiers?.tiers ?? []) {
+    for (const role of tier.requiredRoles) if (!value.approverRoles.includes(role as typeof value.approverRoles[number])) {
+      ctx.addIssue({code:"custom",path:["financialTiers"],message:"Every tier role must also be an authorised approver role"});
+    }
+  }
 });
 export interface ApprovalPolicyInput {
   approvalType: string; approverRoles: string[]; escalationHours: number; active: boolean;
