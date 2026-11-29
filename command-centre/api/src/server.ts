@@ -7,6 +7,7 @@ import { PostgresPrincipalResolver } from "./security/postgres-principal-resolve
 import { createSessionAuthenticationMiddleware } from "./security/session-authentication.js";
 import { PostgresOidcTransactionStore } from "./security/postgres-oidc-transaction-store.js";
 import { createOidcLoginRouter } from "./security/oidc-login-router.js";
+import { PostgresUserAdministrationRepository, createUserAdministrationRouter } from "./admin/user-administration.js";
 import { PostgresProjectRepository } from "./projects/postgres-project-repository.js";
 import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
@@ -68,6 +69,13 @@ const authenticationRouter = loginConfiguredCount === loginEnvironment.length &&
     })
   : undefined;
 
+const userAdministrationRouter = database && sessionStore && issuer
+  ? createUserAdministrationRouter({
+      repository: new PostgresUserAdministrationRepository(database, issuer),
+      sessionStore,
+    })
+  : undefined;
+
 const app = createApp(
   tokenVerifier, auditSink,
   undefined, projectRepository, taskRepository,
@@ -82,6 +90,7 @@ const server = app.listen(port, "0.0.0.0", () => {
   process.stdout.write(database ? "PostgreSQL pool configured; readiness checks enabled\\n" : "Database not configured; readiness endpoint will return 503\\n");
   process.stdout.write(sessionAuthentication ? "Cookie sessions enabled with database-backed authorization\\n" : "Cookie sessions disabled until PostgreSQL is configured\\n");
   process.stdout.write(authenticationRouter ? "OIDC browser login and logout routes enabled\\n" : "OIDC browser login disabled until provider configuration is complete\\n");
+  process.stdout.write(userAdministrationRouter ? "Super-admin user administration routes enabled\\n" : "User administration disabled until PostgreSQL and OIDC issuer are configured\\n");
 });
 
 let shuttingDown = false;
