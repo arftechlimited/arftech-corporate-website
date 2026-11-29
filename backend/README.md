@@ -15,6 +15,10 @@ Health: `GET /api/v1/health`. Public enquiry intake: `POST /api/v1/enquiries`.
 - `GET /api/v1/admin/enquiries?status=new&limit=25&offset=0` — staff enquiry inbox.
 - `PATCH /api/v1/admin/enquiries/:id/status` — staff/admin status update; body: `{"status":"in_progress"}`.
 - `GET /api/v1/admin/projects?status=reviewing&limit=25&offset=0` — protected project pipeline.
+- `POST /api/v1/admin/projects` — create a project from an existing enquiry; body: `{"enquiryId":"<uuid>","serviceArea":"Cloud services","projectSummary":"A sufficiently detailed project scope...","estimatedBudgetRange":"₦1m–₦2m","targetStartDate":"2027-01-15"}`.
+- `GET /api/v1/admin/organisations?search=...&limit=25&offset=0` — protected organisation directory with enquiry counts.
+- `POST /api/v1/admin/organisations` — create an organisation; body: `{"name":"Example Organisation","organisationType":"business","website":"https://example.org"}`.
+- `PATCH /api/v1/admin/enquiries/:id/organisation` — link an enquiry to an organisation; body: `{"organisationId":"<uuid>"}`; send `null` to unlink.
 - `GET /api/v1/admin/projects/:id/activity` — latest 100 project activity events.
 - `PATCH /api/v1/admin/projects/:id/status` — staff/admin status update; body: `{"status":"in_delivery","note":"Delivery kickoff approved."}`.
 - `GET /api/v1/admin/overview` — protected enquiry and project summary metrics.
