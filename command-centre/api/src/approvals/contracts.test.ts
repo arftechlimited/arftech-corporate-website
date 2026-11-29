@@ -52,3 +52,14 @@ test("financial authority tiers require strictly increasing exact-decimal ceilin
     { maxAmount: "100000.001", requiredRoles: ["finance"] },
   ] } }).success, false);
 });
+
+test("financial tier roles must be included in category approver authority", async () => {
+  const { ApprovalPolicyInputSchema } = await import("./contracts.js");
+  const base = { approvalType: "purchase", approverRoles: ["finance"], escalationHours: 24, active: true };
+  assert.equal(ApprovalPolicyInputSchema.safeParse({ ...base, financialTiers: { currency: "NGN", tiers: [
+    { maxAmount: "100000.00", requiredRoles: ["executive"] },
+  ] } }).success, false);
+  assert.equal(ApprovalPolicyInputSchema.safeParse({ ...base, financialLimit: { currency: "NGN", maxAmount: "100000.00", requiredRoles: ["finance"] }, financialTiers: { currency: "NGN", tiers: [
+    { maxAmount: "100000.00", requiredRoles: ["finance"] },
+  ] } }).success, false);
+});
