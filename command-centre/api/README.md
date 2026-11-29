@@ -194,3 +194,17 @@ MIGRATIONS_ALLOW_APPLY=true npm run db:migrate
 For production, set `NODE_ENV=production`, `MIGRATIONS_ALLOW_APPLY=true`, `MIGRATIONS_BACKUP_CONFIRMED=true` and `MIGRATIONS_ALLOW_PRODUCTION=true`. The backup flag is an operator attestation, not an automated backup check. The runner acquires a PostgreSQL advisory lock, stores SHA-256 checksums in `schema_migrations`, rejects checksum drift and applies each migration with its history record in one transaction. It does not create or validate backups.
 
 See [the backup and restore runbook](../../../docs/command-centre-backup-restore.md). Never run against production until a database is provisioned, restore testing is complete and the target is explicitly approved.
+
+## Generic OIDC browser sign-in
+
+The API now includes provider-neutral browser sign-in routes, enabled only when all OIDC browser-login settings and PostgreSQL are configured:
+
+- `GET /auth/oidc/login` discovers the provider metadata and redirects using Authorization Code flow with PKCE S256, state and nonce.
+- `GET /auth/oidc/callback` consumes the one-time browser-bound transaction, exchanges the authorization code, verifies the ID-token signature/issuer/audience/expiry/issued-at/nonce, and creates a short-lived opaque session.
+- `POST /auth/logout` validates the session-bound CSRF token, revokes the local session and clears cookies.
+
+Configure all of these together: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `OIDC_POST_LOGIN_REDIRECT_URL`, and `OIDC_TRANSACTION_ENCRYPTION_KEY`. The issuer's HTTPS discovery document must advertise HTTPS authorization, token and JWKS endpoints. The transaction key must be 32 random bytes encoded as 64 hexadecimal characters. Never commit real credentials or encryption keys.
+
+The callback accepts only identities already provisioned as active platform users with exactly one active organisation membership and database-assigned roles. It does not auto-register users or grant privileges from ID-token claims. An unprovisioned identity is denied. The CSRF cookie is intentionally readable by the first-party frontend; the frontend must copy it into the `X-CSRF-Token` header for unsafe API methods and logout.
+
+This is a generic implementation, not a claim that a provider has been selected or configured. Browser login remains disabled until the required environment variables and PostgreSQL are provided and tested against the chosen provider. Local logout revokes ARFTECH's session; provider-wide single sign-out is not implemented.
