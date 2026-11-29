@@ -1,10 +1,14 @@
 # ARFTECH Command Centre API
 
-Private API scaffold for the separate Command Centre application.
+Private API foundation for the separate Command Centre application.
 
 ## Current state
 
 This is a development foundation only. It is not connected to an identity provider or database and must not be deployed as a production admin system. There is deliberately no public registration, password login, demo administrator or seeded user.
+
+## Division catalogue
+
+The API source of truth now mirrors the eight published capability divisions on the ARFTECH corporate services page. Division visibility is filtered by assigned division IDs unless the authenticated principal has organisation-wide executive or super-administrator access.
 
 ## Local development
 
@@ -13,6 +17,8 @@ Requirements: Node.js 20 or later.
 ```sh
 npm install
 npm run dev
+npm test
+npm run typecheck
 ```
 
 Health check: `GET /healthz`.
