@@ -28,6 +28,15 @@ The response contract includes active projects, at-risk projects, open and overd
 
 ## Task management API
 
+- `GET /api/tasks` lists tenant-scoped tasks and supports division and status filters.
+- `POST /api/tasks` creates tasks with a division, optional project, priority, assignee and due date.
+- `PATCH /api/tasks/:taskId` supports controlled updates to status, priority, assignee, due date and task text.
+- Creation and updates require an operational role; division leads cannot create tasks outside their assigned divisions. Every repository call receives verified organisation, actor, division and project scope.
+- Invalid identifiers, invalid status filters, empty updates and malformed input are rejected. Missing records return 404.
+- Task routes fail closed until a tenant-aware repository is injected; no live records are generated or exposed.
+
+## Task management API
+
 - `GET /api/tasks` lists tasks with optional `divisionId` and validated `status` filters.
 - `POST /api/tasks` creates a task with division, optional project, priority, assignee and due date.
 - `PATCH /api/tasks/:taskId` updates supported task fields; malformed IDs and empty updates are rejected.
