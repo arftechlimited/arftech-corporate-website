@@ -24,5 +24,5 @@ export type ExecutiveOverview = z.infer<typeof ExecutiveOverviewSchema>;
 
 /** Implement only with a real, permission-scoped database repository. */
 export interface ExecutiveOverviewProvider {
-  getOverview(organisationId: string): Promise<unknown>;
+  getOverview(organisationId: string, actorSubject: string): Promise<unknown>;
 }
