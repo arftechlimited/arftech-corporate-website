@@ -26,6 +26,8 @@ INSERT INTO approval_policy_financial_tiers
   (id,organisation_id,approval_type,currency,tier_number,max_amount,required_roles,created_by_user_id,updated_by_user_id)
 SELECT gen_random_uuid(),organisation_id,approval_type,currency,1,max_amount,required_roles,created_by_user_id,updated_by_user_id
 FROM approval_policy_financial_limits;
+-- The migrated tier becomes the canonical enforcement record.
+DELETE FROM approval_policy_financial_limits;
 CREATE INDEX idx_approval_policy_financial_tiers_lookup
   ON approval_policy_financial_tiers(organisation_id,approval_type,currency,max_amount);
 COMMENT ON TABLE approval_policy_financial_tiers IS
