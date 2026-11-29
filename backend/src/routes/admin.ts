@@ -38,7 +38,8 @@ router.patch("/enquiries/:id/status", requireRole("admin", "staff"), async (requ
     response.status(503).json({ success: false, error: { code: "DATABASE_NOT_CONFIGURED", message: "The database is not configured." } });
     return;
   }
-  const id = request.params.id;
+  const rawId = request.params.id;
+  const id = typeof rawId === "string" ? rawId : "";
   const status: unknown = request.body?.status;
   const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
   if (!validId || typeof status !== "string" || !enquiryStatuses.some((allowed) => allowed === status)) {
