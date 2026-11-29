@@ -150,11 +150,11 @@ try {
     "crm.account.created",
     "crm.contact.created",
     "crm.activity.created",
-    "crm.activity.created",
     "crm.account.updated",
     "crm.contact.updated",
     "crm.activity.updated",
     "crm.activity.updated",
+    "crm.activity.created",
     "crm.account.created",
   ], "CRM creates, edits and activity completion changes are all audited");
   process.stdout.write("CRM PostgreSQL checks passed: enquiries, accounts, contacts, duplicate matching, activity timelines, prioritised follow-ups, tenant/division isolation, ownership validation and audit history.\\n");
