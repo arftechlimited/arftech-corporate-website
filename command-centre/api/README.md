@@ -41,7 +41,8 @@ The response contract includes active projects, at-risk projects, open and overd
 - `POST /api/approvals/:approvalId/decision` records an approve/reject decision and requires a written reason.
 - Decision endpoints are restricted to super administrators, executives and finance roles. Staff and other operational roles cannot decide approvals.
 - Repository implementations must enforce organisation membership, assignee authority, separation of duties (requesters cannot approve their own requests), pending-only decisions, and persist the decision plus audit event atomically.
-- All approval endpoints fail closed until an implementation is injected. No approval records are fabricated, and these routes do not yet constitute a live approval workflow.
+- A PostgreSQL repository implementation is available in `src/approvals/postgres-approval-repository.ts`. It verifies active organisation membership, checks assignee membership and approver role, locks pending records before decisions, prevents self-approval, and writes decision audit events in the same transaction.
+- The repository requires a database adapter with real transaction support. No PostgreSQL driver, connection pool, database, or runtime injection is configured yet; the API routes therefore remain fail-closed. No approval records are fabricated.
 
 ## CRM and business development API
 
