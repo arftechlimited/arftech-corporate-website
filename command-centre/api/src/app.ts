@@ -532,7 +532,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
     const from = typeof req.query.from === "string" ? req.query.from : undefined;
     const to = typeof req.query.to === "string" ? req.query.to : undefined;
-    if ((from && !/^\\d{4}-\\d{2}-\\d{2}$/.test(from)) || (to && !/^\\d{4}-\\d{2}-\\d{2}$/.test(to)) || (from && to && from > to)) {
+    if ((from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) || (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) || (from && to && from > to)) {
       res.status(400).json({ error: "invalid_attendance_date_range" }); return;
     }
     try {
