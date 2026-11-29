@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://arftech.com.ng/sitemap.xml
