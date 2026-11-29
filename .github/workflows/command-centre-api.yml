@@ -1,0 +1,36 @@
+name: Command Centre API checks
+
+on:
+  push:
+    paths:
+      - "command-centre/api/**"
+      - ".github/workflows/command-centre-api.yml"
+  pull_request:
+    paths:
+      - "command-centre/api/**"
+      - ".github/workflows/command-centre-api.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: command-centre/api
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run typecheck
+      - name: Run tests
+        run: npm test
+      - name: Build
+        run: npm run build
