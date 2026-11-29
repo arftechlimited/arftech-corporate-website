@@ -33,10 +33,11 @@ export class PostgresOidcTransactionStore {
     this.key = encryptionKey(keyHex);
   }
 
-  async create(transaction: OidcLoginTransaction): Promise<void> {
+  async create(transaction: OidcLoginTransaction, browserBinding: string): Promise<void> {
     const created = Date.parse(transaction.createdAt);
     const expires = Date.parse(transaction.expiresAt);
-    if (!/^[A-Za-z0-9_-]{43}$/.test(transaction.state) ||
+    if (!/^[A-Za-z0-9_-]{43}$/.test(browserBinding) ||
+        !/^[A-Za-z0-9_-]{43}$/.test(transaction.state) ||
         !/^[A-Za-z0-9_-]{43}$/.test(transaction.nonce) ||
         !/^[A-Za-z0-9_-]{43}$/.test(transaction.codeVerifier) ||
         transaction.codeChallengeMethod !== "S256" ||
@@ -57,22 +58,23 @@ export class PostgresOidcTransactionStore {
     await this.db.query(
       `INSERT INTO oidc_login_transactions
         (state_hash, nonce, code_verifier_ciphertext, code_verifier_iv,
-         code_verifier_auth_tag, created_at, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz)`,
+         code_verifier_auth_tag, created_at, expires_at, browser_binding_hash)
+       VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8)`,
       [digest(transaction.state), transaction.nonce, ciphertext.toString("base64"),
-        iv.toString("hex"), authTag.toString("hex"), transaction.createdAt, transaction.expiresAt],
+        iv.toString("hex"), authTag.toString("hex"), transaction.createdAt, transaction.expiresAt, digest(browserBinding)],
     );
   }
 
   /** Atomically consumes state: replayed callbacks cannot retrieve the same transaction twice. */
-  async consume(state: string): Promise<OidcLoginTransaction | null> {
-    if (typeof state !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(state)) return null;
+  async consume(state: string, browserBinding: string): Promise<OidcLoginTransaction | null> {
+    if (typeof state !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(state) ||
+        typeof browserBinding !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(browserBinding)) return null;
     const result = await this.db.query<StoredTransaction>(
       `DELETE FROM oidc_login_transactions
-       WHERE state_hash = $1 AND expires_at > now()
+       WHERE state_hash = $1 AND browser_binding_hash = $2 AND expires_at > now()
        RETURNING nonce, code_verifier_ciphertext, code_verifier_iv,
                  code_verifier_auth_tag, created_at, expires_at`,
-      [digest(state)],
+      [digest(state), digest(browserBinding)],
     );
     const row = result.rows[0];
     if (!row) return null;
