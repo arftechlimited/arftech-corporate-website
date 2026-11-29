@@ -44,6 +44,17 @@ The response contract includes active projects, at-risk projects, open and overd
 - A PostgreSQL repository implementation is available in `src/approvals/postgres-approval-repository.ts`. It verifies active organisation membership, checks assignee membership and approver role, locks pending records before decisions, prevents self-approval, and writes decision audit events in the same transaction.
 - The repository requires a database adapter with real transaction support. No PostgreSQL driver, connection pool, database, or runtime injection is configured yet; the API routes therefore remain fail-closed. No approval records are fabricated.
 
+## Finance and procurement API
+
+- `GET /api/finance/suppliers` and `POST /api/finance/suppliers` manage organisation-scoped supplier records; finance, executive and super-administrator roles only.
+- `GET /api/finance/requisitions` lists requests with optional status and division filters. `POST /api/finance/requisitions` submits a purchase request and creates its linked approval record in the same database transaction.
+- `POST /api/finance/budgets` allocates a division budget for a fiscal year and currency. `GET /api/finance/budgets` reads the caller's permitted divisions.
+- `GET /api/finance/summary` returns pending requisitions, approved commitments and paid expenses for one currency. It does not combine unlike currencies.
+- Monetary values are decimal strings at the API boundary and PostgreSQL `numeric(14,2)` in storage; floating-point money inputs are rejected.
+- Approval decisions update procurement status through a database trigger. Approval of a requisition increments the matching division/year/currency budget commitment only when sufficient budget exists; otherwise the entire decision transaction is rolled back.
+- Migration `migrations/0003_finance_procurement.sql` adds suppliers, division budgets, purchase requisitions, expense records and tenant-aware indexes/constraints.
+- A PostgreSQL repository is provided in `src/finance/postgres-finance-repository.ts`. The API remains fail-closed until a real PostgreSQL driver, connection pool, migrations and repository injection are configured. No live financial data is seeded.
+
 ## CRM and business development API
 
 - `GET /api/crm/enquiries` lists enquiries with optional division and pipeline-status filters.
