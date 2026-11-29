@@ -22,12 +22,17 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink) 
   // Until a real identity provider verifier is configured, protected routes fail closed.
   app.use("/api", async (req, res, next) => {
     const header = req.header("authorization");
-    if (!tokenVerifier || !header?.startsWith("Bearer ")) {
+    if (!tokenVerifier) {
       res.status(503).json({ error: "identity_provider_not_configured" });
       return;
     }
+    const bearer = header?.match(/^Bearer ([^\\s]+)$/i)?.[1];
+    if (!bearer) {
+      res.status(401).json({ error: "invalid_authorization_header" });
+      return;
+    }
     try {
-      req.principal = await tokenVerifier.verifyBearerToken(header.slice(7));
+      req.principal = await tokenVerifier.verifyBearerToken(bearer);
       next();
     } catch {
       res.status(401).json({ error: "invalid_or_expired_token" });
