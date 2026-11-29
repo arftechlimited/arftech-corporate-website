@@ -10,3 +10,10 @@
 .hero .eyebrow span{background:#00A651;box-shadow:0 0 12px rgba(0,166,81,.65)}
 .button-primary{background:#00A651}
 .button-primary:hover{background:#31C878}
+
+
+/* Accessibility and interaction polish */
+:where(a,button):focus-visible{outline:3px solid var(--green2);outline-offset:4px;border-radius:2px}
+[id]{scroll-margin-top:24px}
+@media(hover:none){.solution-card:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.brand-symbol{transition:none}}
