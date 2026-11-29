@@ -26,6 +26,13 @@ The executive overview endpoint is role-protected and validates its response aga
 
 The response contract includes active projects, at-risk projects, open and overdue tasks, open enquiries, pending approvals, and per-division aggregate counts. The API layer does not calculate or persist these figures until a reviewed database repository exists.
 
+## Project management API
+
+- `GET /api/projects` lists validated projects from an injected repository. Optional `divisionId` filtering is checked against the caller's division scope.
+- `POST /api/projects` validates project references, titles, status and date order. Creation is limited to super administrators, executives, division leads and project managers, and division-scoped roles cannot create projects outside their assigned divisions.
+- Both endpoints fail closed with `503 project_data_source_not_configured` until a real repository is injected. No project records are fabricated.
+- Repository methods receive the organisation, verified actor subject and division scope; database implementations must enforce these constraints in SQL.
+
 ## Operational data layer
 
 Migration `migrations/0002_operational_data.sql` defines organisations, active membership, tasks, enquiries and approvals. It adds tenant-aware references and query indexes, including membership foreign keys that prevent assigning operational records to users outside the organisation.
