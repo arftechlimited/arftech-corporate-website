@@ -26,7 +26,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink) 
       res.status(503).json({ error: "identity_provider_not_configured" });
       return;
     }
-    const bearer = header?.match(/^Bearer ([^\\s]+)$/i)?.[1];
+    const bearer = header?.match(/^Bearer ([^\s]+)$/i)?.[1];
     if (!bearer) {
       res.status(401).json({ error: "invalid_authorization_header" });
       return;
