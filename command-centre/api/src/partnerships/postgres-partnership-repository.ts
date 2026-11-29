@@ -68,7 +68,7 @@ export class PostgresPartnershipRepository implements PartnershipRepository {
     const values:unknown[]=[scope.organisationId,id]; const sets=entries.map(([k,v])=>{values.push(v);return cols[k]+"=$"+values.length;});
     if(!sets.length) return null;
     const r=await this.db.query<Row>(`UPDATE partners SET ${sets.join(",")},updated_at=now()
-      WHERE organisation_id=$1::uuid AND id=$2::uuid RETURNING *`,values);
+      WHERE organisation_id=$1::uuid AND id=$2::uuid\n      AND ($3::boolean OR EXISTS (SELECT 1 FROM partnership_opportunities o WHERE o.partner_id=partners.id\n        AND o.organisation_id=partners.organisation_id AND o.division_id=ANY($4::text[]))) RETURNING *`,[...values,scope.organisationWide,scope.divisionIds]);
     return r.rows[0]?partner(r.rows[0]):null;
   }
   async listOpportunities(scope: PartnershipScope, filters:{divisionId?:string;stage?:string}) {
