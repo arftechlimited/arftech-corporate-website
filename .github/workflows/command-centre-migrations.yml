@@ -6,6 +6,7 @@ on:
     paths:
       - "command-centre/api/migrations/**"
       - "command-centre/api/src/database/**"
+      - "command-centre/api/src/crm/**"
       - "command-centre/api/tests/**"
       - "command-centre/api/package.json"
       - "command-centre/api/package-lock.json"
@@ -14,6 +15,7 @@ on:
     paths:
       - "command-centre/api/migrations/**"
       - "command-centre/api/src/database/**"
+      - "command-centre/api/src/crm/**"
       - "command-centre/api/tests/**"
       - "command-centre/api/package.json"
       - "command-centre/api/package-lock.json"
