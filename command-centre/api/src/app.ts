@@ -4,6 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import type { TokenVerifier } from "./security/principal.js";
 import { requireAuthenticated, requireAnyRole } from "./security/authorization.js";
+import { divisionsVisibleTo } from "./domain/divisions.js";
 
 export function createApp(tokenVerifier?: TokenVerifier) {
   const app = express();
@@ -29,6 +30,12 @@ export function createApp(tokenVerifier?: TokenVerifier) {
     } catch {
       res.status(401).json({ error: "invalid_or_expired_token" });
     }
+  });
+
+  app.get("/api/divisions", requireAuthenticated, (req, res) => {
+    const principal = req.principal!;
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    res.json({ divisions: divisionsVisibleTo(principal.divisionIds, organisationWide) });
   });
 
   app.get("/api/me", requireAuthenticated, (req, res) => {
