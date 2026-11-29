@@ -82,19 +82,14 @@ export class PostgresWebSessionStore {
     if (typeof sessionToken !== "string" || sessionToken.length > 256) return null;
     const tokenHash = digest(sessionToken);
     const result = await this.db.query<SessionRow>(
-      `SELECT identity_provider, identity_subject, expires_at
-       FROM web_sessions
+      `UPDATE web_sessions
+       SET last_seen_at = now()
        WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now()
-       LIMIT 1`,
+       RETURNING identity_provider, identity_subject, expires_at`,
       [tokenHash],
     );
     const row = result.rows[0];
     if (!row) return null;
-
-    await this.db.query(
-      "UPDATE web_sessions SET last_seen_at = now() WHERE token_hash = $1 AND revoked_at IS NULL",
-      [tokenHash],
-    );
 
     return {
       identityProvider: row.identity_provider,
