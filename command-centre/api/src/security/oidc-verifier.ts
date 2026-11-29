@@ -110,7 +110,7 @@ export function createOidcTokenVerifier(config: OidcVerifierConfig): TokenVerifi
         throw new Error("invalid_bearer_token");
       }
       const { payload } = await jwtVerify(token, jwks, {
-        issuer: issuerUrl.href,
+        issuer: config.issuer,
         audience: config.audience,
         algorithms: ["RS256", "ES256"],
         requiredClaims: ["sub", "iss", "aud", "exp", "iat"],
