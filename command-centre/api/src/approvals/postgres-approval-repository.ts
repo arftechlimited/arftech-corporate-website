@@ -1,0 +1,191 @@
+import { randomUUID } from "node:crypto";
+import type { SqlResult } from "../dashboard/postgres-overview-provider.js";
+import type { ApprovalAccessScope, ApprovalRepository } from "./contracts.js";
+
+export interface ApprovalTransaction {
+  query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<SqlResult<Row>>;
+}
+export interface ApprovalDatabase extends ApprovalTransaction {
+  transaction<T>(work: (tx: ApprovalTransaction) => Promise<T>): Promise<T>;
+}
+interface UserRow { id: string }
+interface ApprovalRow {
+  id: string;
+  approval_type: string;
+  resource_type: string;
+  resource_id: string;
+  summary: string;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  requested_by_user_id: string;
+  assigned_to_user_id: string | null;
+  decision_note: string | null;
+  decided_by_user_id: string | null;
+  decided_at: Date | string | null;
+  created_at: Date | string;
+}
+const APPROVER_ROLES = ["super_admin", "executive", "finance"] as const;
+
+function mapApproval(row: ApprovalRow) {
+  return {
+    id: row.id,
+    approvalType: row.approval_type,
+    resourceType: row.resource_type,
+    resourceId: row.resource_id,
+    summary: row.summary,
+    status: row.status,
+    requestedByUserId: row.requested_by_user_id,
+    assignedToUserId: row.assigned_to_user_id,
+    decisionNote: row.decision_note,
+    decidedByUserId: row.decided_by_user_id,
+    decidedAt: row.decided_at ? new Date(row.decided_at).toISOString() : null,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+/**
+ * Transactional approval persistence. The DB adapter must implement transaction()
+ * with a real PostgreSQL transaction (BEGIN/COMMIT/ROLLBACK), not a query wrapper.
+ */
+export class PostgresApprovalRepository implements ApprovalRepository {
+  constructor(
+    private readonly db: ApprovalDatabase,
+    private readonly uuid: () => string = randomUUID,
+  ) {}
+
+  async list(scope: ApprovalAccessScope, filters: { status?: "pending" | "approved" | "rejected" | "cancelled" }) {
+    const result = await this.db.query<ApprovalRow>(
+      `SELECT a.id, a.approval_type, a.resource_type, a.resource_id, a.summary,
+              a.status, a.requested_by_user_id, a.assigned_to_user_id,
+              a.decision_note, a.decided_by_user_id, a.decided_at, a.created_at
+       FROM approvals a
+       JOIN organisations o ON o.id = a.organisation_id AND o.status = 'active'
+       JOIN organisation_memberships m ON m.organisation_id = a.organisation_id
+       JOIN platform_users u ON u.id = m.user_id AND u.is_active = true
+       WHERE a.organisation_id = $1::uuid
+         AND u.identity_subject = $2
+         AND m.membership_status = 'active'
+         AND ($3::text IS NULL OR a.status = $3)
+         AND (
+           $4::boolean = true
+           OR a.requested_by_user_id = u.id
+           OR a.assigned_to_user_id = u.id
+         )
+       ORDER BY a.created_at DESC
+       LIMIT 200`,
+      [scope.organisationId, scope.actorSubject, filters.status ?? null,
+        scope.roles.some((role) => APPROVER_ROLES.includes(role as typeof APPROVER_ROLES[number]))],
+    );
+    return result.rows.map(mapApproval);
+  }
+
+  async create(scope: ApprovalAccessScope, input: {
+    approvalType: string; resourceType: string; resourceId: string; summary: string; assignedToUserId?: string | null;
+  }) {
+    return this.db.transaction(async (tx) => {
+      const actor = await tx.query<UserRow>(
+        `SELECT u.id FROM platform_users u
+         JOIN organisation_memberships m ON m.user_id = u.id
+         JOIN organisations o ON o.id = m.organisation_id
+         WHERE m.organisation_id = $1::uuid AND u.identity_subject = $2
+           AND u.is_active = true AND m.membership_status = 'active' AND o.status = 'active'
+         FOR SHARE`,
+        [scope.organisationId, scope.actorSubject],
+      );
+      const actorId = actor.rows[0]?.id;
+      if (!actorId) throw new Error("active_organisation_membership_required");
+
+      if (input.assignedToUserId) {
+        const assignee = await tx.query<{ id: string }>(
+          `SELECT u.id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id = u.id
+           JOIN user_roles r ON r.user_id = u.id
+           WHERE m.organisation_id = $1::uuid AND m.user_id = $2::uuid
+             AND m.membership_status = 'active' AND u.is_active = true
+             AND r.role = ANY($3::text[])
+           LIMIT 1`,
+          [scope.organisationId, input.assignedToUserId, [...APPROVER_ROLES]],
+        );
+        if (!assignee.rows[0]) throw new Error("assignee_not_an_active_approver");
+      }
+
+      const id = this.uuid();
+      const inserted = await tx.query<ApprovalRow>(
+        `INSERT INTO approvals
+          (id, organisation_id, requested_by_user_id, assigned_to_user_id,
+           approval_type, resource_type, resource_id, summary)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8)
+         RETURNING id, approval_type, resource_type, resource_id, summary, status,
+           requested_by_user_id, assigned_to_user_id, decision_note, decided_by_user_id,
+           decided_at, created_at`,
+        [id, scope.organisationId, actorId, input.assignedToUserId ?? null,
+          input.approvalType, input.resourceType, input.resourceId, input.summary],
+      );
+      await tx.query(
+        `INSERT INTO audit_events
+          (id, organisation_id, actor_user_id, action, resource_type, resource_id, outcome, request_id, metadata)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, 'approval.submitted', 'approval', $4, 'success', $5, $6::jsonb)`,
+        [this.uuid(), scope.organisationId, actorId, id, this.uuid(),
+          JSON.stringify({ approvalType: input.approvalType, resourceType: input.resourceType })],
+      );
+      const row = inserted.rows[0];
+      if (!row) throw new Error("approval_insert_returned_no_row");
+      return mapApproval(row);
+    });
+  }
+
+  async decide(scope: ApprovalAccessScope, approvalId: string, input: { decision: "approved" | "rejected"; note: string }) {
+    if (!scope.roles.some((role) => APPROVER_ROLES.includes(role as typeof APPROVER_ROLES[number]))) {
+      throw new Error("approval_decision_role_required");
+    }
+    return this.db.transaction(async (tx) => {
+      const actor = await tx.query<UserRow>(
+        `SELECT u.id FROM platform_users u
+         JOIN organisation_memberships m ON m.user_id = u.id
+         JOIN organisations o ON o.id = m.organisation_id
+         WHERE m.organisation_id = $1::uuid AND u.identity_subject = $2
+           AND u.is_active = true AND m.membership_status = 'active' AND o.status = 'active'
+         FOR SHARE`,
+        [scope.organisationId, scope.actorSubject],
+      );
+      const actorId = actor.rows[0]?.id;
+      if (!actorId) throw new Error("active_organisation_membership_required");
+
+      const locked = await tx.query<ApprovalRow>(
+        `SELECT id, approval_type, resource_type, resource_id, summary, status,
+                requested_by_user_id, assigned_to_user_id, decision_note,
+                decided_by_user_id, decided_at, created_at
+         FROM approvals
+         WHERE id = $1::uuid AND organisation_id = $2::uuid
+         FOR UPDATE`,
+        [approvalId, scope.organisationId],
+      );
+      const pending = locked.rows[0];
+      if (!pending || pending.status !== "pending"
+          || pending.requested_by_user_id === actorId
+          || (pending.assigned_to_user_id && pending.assigned_to_user_id !== actorId)) {
+        return null;
+      }
+
+      const updated = await tx.query<ApprovalRow>(
+        `UPDATE approvals SET status = $1, decision_note = $2,
+           decided_by_user_id = $3::uuid, decided_at = now(), updated_at = now()
+         WHERE id = $4::uuid AND organisation_id = $5::uuid AND status = 'pending'
+         RETURNING id, approval_type, resource_type, resource_id, summary, status,
+           requested_by_user_id, assigned_to_user_id, decision_note, decided_by_user_id,
+           decided_at, created_at`,
+        [input.decision, input.note, actorId, approvalId, scope.organisationId],
+      );
+      const row = updated.rows[0];
+      if (!row) return null;
+
+      await tx.query(
+        `INSERT INTO audit_events
+          (id, organisation_id, actor_user_id, action, resource_type, resource_id, outcome, request_id, metadata)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'approval', $5, 'success', $6, $7::jsonb)`,
+        [this.uuid(), scope.organisationId, actorId, `approval.${input.decision}`,
+          approvalId, this.uuid(), JSON.stringify({ note: input.note })],
+      );
+      return mapApproval(row);
+    });
+  }
+}
