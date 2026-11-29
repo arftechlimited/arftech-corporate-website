@@ -130,7 +130,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
     return metadata;
   }
 
-  async function beginLogin(res: Response, invitationTokenHash?: string): Promise<void> {
+  async function beginLogin(res: Response, invitationTokenHash?: string, returnAuthorizationUrl = false): Promise<void> {
     noStore(res);
     try {
       const metadata = await discovery();
@@ -148,7 +148,8 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
       authorizationUrl.searchParams.set("code_challenge", transaction.codeChallenge);
       authorizationUrl.searchParams.set("code_challenge_method", "S256");
       setCookies(res, [createOidcBindingCookie(browserBinding)]);
-      res.redirect(302, authorizationUrl.toString());
+      if (returnAuthorizationUrl) res.status(200).json({ authorizationUrl: authorizationUrl.toString() });
+      else res.redirect(302, authorizationUrl.toString());
     } catch {
       res.status(503).json({ error: "identity_provider_temporarily_unavailable" });
     }
@@ -165,7 +166,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
     }
     const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
     try {
-      await beginLogin(res, tokenHash);
+      await beginLogin(res, tokenHash, true);
     } catch {
       res.status(503).json({ error: "identity_provider_temporarily_unavailable" });
     }
