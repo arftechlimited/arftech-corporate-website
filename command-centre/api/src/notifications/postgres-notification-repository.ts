@@ -52,6 +52,20 @@ export class PostgresNotificationRepository implements NotificationRepository {
     });
   }
 
+  async unreadCount(scope: NotificationAccessScope) {
+    const result = await this.db.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM user_notifications n
+       JOIN organisation_memberships m ON m.organisation_id=n.organisation_id AND m.user_id=n.recipient_user_id
+       JOIN platform_users u ON u.id=m.user_id
+       JOIN organisations o ON o.id=m.organisation_id
+       WHERE n.organisation_id=$1::uuid AND u.identity_subject=$2
+         AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+         AND n.read_at IS NULL`,
+      [scope.organisationId,scope.actorSubject],
+    );
+    return Number(result.rows[0]?.count ?? 0);
+  }
+
   async list(scope: NotificationAccessScope, unreadOnly: boolean) {
     const result = await this.db.query<NotificationRow>(
       `SELECT n.id,n.event_type,n.title,n.body,n.resource_type,n.resource_id,n.read_at,n.created_at
