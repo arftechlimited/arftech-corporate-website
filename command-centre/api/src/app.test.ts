@@ -6,6 +6,7 @@ import type { AuthenticatedPrincipal, TokenVerifier } from "./security/principal
 import type { ExecutiveOverviewProvider } from "./dashboard/overview.js";
 import type { ProjectRepository } from "./projects/contracts.js";
 import type { TaskRepository } from "./tasks/contracts.js";
+import type { CrmRepository } from "./crm/contracts.js";
 
 async function withServer(
   verifier: TokenVerifier | undefined,
@@ -13,8 +14,9 @@ async function withServer(
   overviewProvider?: ExecutiveOverviewProvider,
   projectRepository?: ProjectRepository,
   taskRepository?: TaskRepository,
+  crmRepository?: CrmRepository,
 ) {
-  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository).listen(0, "127.0.0.1");
+  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   try {
@@ -255,4 +257,85 @@ test("task updates reject invalid identifiers and return not found safely", asyn
     });
     assert.equal(missing.status, 404);
   }, undefined, undefined, repository);
+});
+
+
+test("CRM endpoints remain unavailable until a repository is configured", async () => {
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const response = await fetch(`${base}/api/crm/enquiries`, { headers: { authorization: "Bearer test-token" } });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "crm_data_source_not_configured" });
+  });
+});
+
+test("CRM enquiry creation validates data and passes tenant scope", async () => {
+  let capturedOrganisation = "";
+  const repository: CrmRepository = {
+    list: async () => [],
+    create: async (scope, input) => {
+      capturedOrganisation = scope.organisationId;
+      assert.equal(input.referenceCode, "CRM-TEST-01");
+      return { id: "enquiry-created" };
+    },
+    update: async () => null,
+  };
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const bad = await fetch(`${base}/api/crm/enquiries`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({ referenceCode: "bad ref", contactName: "X", subject: "x" }),
+    });
+    assert.equal(bad.status, 400);
+    const good = await fetch(`${base}/api/crm/enquiries`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        referenceCode: "CRM-TEST-01",
+        contactName: "Prospective Client",
+        contactEmail: "client@example.com",
+        subject: "Managed cloud services",
+      }),
+    });
+    assert.equal(good.status, 201);
+    assert.deepEqual(await good.json(), { enquiry: { id: "enquiry-created" } });
+    assert.equal(capturedOrganisation, "arftech");
+  }, undefined, undefined, undefined, repository);
+});
+
+test("CRM filters reject invalid pipeline status and enforce division scope", async () => {
+  let listCalled = false;
+  const repository: CrmRepository = {
+    list: async () => { listCalled = true; return []; },
+    create: async () => ({}),
+    update: async () => null,
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const badStatus = await fetch(`${base}/api/crm/enquiries?status=active`, { headers: { authorization: "Bearer test-token" } });
+    assert.equal(badStatus.status, 400);
+    const outsideDivision = await fetch(`${base}/api/crm/enquiries?divisionId=software-engineering-digital-platforms`, { headers: { authorization: "Bearer test-token" } });
+    assert.equal(outsideDivision.status, 403);
+    assert.equal(listCalled, false);
+  }, undefined, undefined, undefined, repository);
+});
+
+test("CRM update rejects malformed IDs and reports missing enquiries", async () => {
+  const repository: CrmRepository = {
+    list: async () => [],
+    create: async () => ({}),
+    update: async () => null,
+  };
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const invalid = await fetch(`${base}/api/crm/enquiries/nope`, {
+      method: "PATCH",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({ status: "proposal" }),
+    });
+    assert.equal(invalid.status, 400);
+    const missing = await fetch(`${base}/api/crm/enquiries/123e4567-e89b-42d3-a456-426614174000`, {
+      method: "PATCH",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({ status: "proposal" }),
+    });
+    assert.equal(missing.status, 404);
+  }, undefined, undefined, undefined, repository);
 });
