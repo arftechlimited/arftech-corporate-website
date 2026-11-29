@@ -10,6 +10,7 @@ import { createOidcLoginRouter } from "./security/oidc-login-router.js";
 import { PostgresUserAdministrationRepository, createUserAdministrationRouter } from "./admin/user-administration.js";
 import { PostgresAuditAdministrationRepository, createAuditAdministrationRouter } from "./admin/audit-administration.js";
 import { PostgresInvitationRepository, createInvitationAdministrationRouter } from "./admin/user-invitations.js";
+import { ResendInvitationEmailSender } from "./admin/invitation-email.js";
 import { PostgresProjectRepository } from "./projects/postgres-project-repository.js";
 import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
@@ -40,6 +41,13 @@ const loginConfiguredCount = loginEnvironment.filter(Boolean).length;
 if (loginConfiguredCount !== 0 && loginConfiguredCount !== loginEnvironment.length) {
   throw new Error("OIDC login configuration is incomplete; set issuer, client credentials, redirect URLs and transaction encryption key together");
 }
+
+const emailConfiguredCount = [process.env.RESEND_API_KEY, process.env.EMAIL_FROM].filter(Boolean).length;
+if (emailConfiguredCount !== 0 && emailConfiguredCount !== 2) throw new Error("Invitation email requires RESEND_API_KEY and EMAIL_FROM together");
+if (emailConfiguredCount === 2 && loginConfiguredCount !== loginEnvironment.length) throw new Error("Invitation email requires the complete OIDC browser-login configuration");
+const invitationEmailSender = emailConfiguredCount === 2
+  ? new ResendInvitationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
+  : undefined;
 
 const database = createDatabaseFromEnvironment();
 if (loginConfiguredCount === loginEnvironment.length && !database) {
@@ -87,7 +95,7 @@ const auditAdministrationRouter = database
   : undefined;
 
 const invitationAdministrationRouter = invitationRepository
-  ? createInvitationAdministrationRouter(invitationRepository)
+  ? createInvitationAdministrationRouter(invitationRepository, invitationEmailSender, process.env.OIDC_POST_LOGIN_REDIRECT_URL)
   : undefined;
 
 const app = createApp(
