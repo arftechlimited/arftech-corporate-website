@@ -102,6 +102,11 @@ try {
     completed: false, dueAt: "2020-01-01T10:00:00.000Z",
   });
   assert.equal(reopenedActivity.completedAt, null, "activity can be reopened");
+  const activitySummary = await crm.getActivitySummary(scopeA, divA);
+  assert.deepEqual(activitySummary, { total: 1, open: 1, overdue: 1, completed: 0, dueNext7Days: 0 },
+    "activity summary aggregates only visible division records");
+  const hiddenSummary = await crm.getActivitySummary(scopeB);
+  assert.equal(hiddenSummary.total, 0, "activity summary is tenant isolated");
   const overdue = await crm.listActivities(scopeA, account.id, undefined, { overdue: true });
   assert.equal(overdue.length, 1, "overdue filter returns unfinished activities past due");
   assert.equal(overdue[0].id, activity.id);
