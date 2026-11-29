@@ -12,6 +12,7 @@ interface StoredTransaction {
   code_verifier_auth_tag: string;
   created_at: Date | string;
   expires_at: Date | string;
+  invitation_token_hash: string | null;
 }
 
 function digest(value: string): string {
@@ -58,8 +59,8 @@ export class PostgresOidcTransactionStore {
     await this.db.query(
       `INSERT INTO oidc_login_transactions
         (state_hash, nonce, code_verifier_ciphertext, code_verifier_iv,
-         code_verifier_auth_tag, created_at, expires_at, browser_binding_hash)
-       VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8)`,
+         code_verifier_auth_tag, created_at, expires_at, browser_binding_hash, invitation_token_hash)
+       VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8, $9)`,
       [digest(transaction.state), transaction.nonce, ciphertext.toString("base64"),
         iv.toString("hex"), authTag.toString("hex"), transaction.createdAt, transaction.expiresAt, digest(browserBinding), transaction.invitationTokenHash ?? null],
     );
@@ -73,7 +74,7 @@ export class PostgresOidcTransactionStore {
       `DELETE FROM oidc_login_transactions
        WHERE state_hash = $1 AND browser_binding_hash = $2 AND expires_at > now()
        RETURNING nonce, code_verifier_ciphertext, code_verifier_iv,
-                 code_verifier_auth_tag, created_at, expires_at`,
+                 code_verifier_auth_tag, created_at, expires_at, invitation_token_hash`,
       [digest(state), digest(browserBinding)],
     );
     const row = result.rows[0];
