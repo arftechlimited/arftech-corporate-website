@@ -97,3 +97,51 @@ export const CreateAnnouncementSchema = z.object({
   message: "Announcement expiry must be in the future", path: ["expiresAt"],
 });
 export const AnnouncementListSchema = z.array(AnnouncementSchema).max(100);
+
+export const LifecycleTypeSchema = z.enum(["onboarding", "offboarding"]);
+export const LifecycleStatusSchema = z.enum(["open", "in_progress", "completed", "cancelled"]);
+export const LifecycleTaskStatusSchema = z.enum(["todo", "in_progress", "blocked", "done", "cancelled"]);
+export const LifecycleTaskSchema = z.object({
+  id: z.string().uuid(),
+  caseId: z.string().uuid(),
+  title: z.string().min(3).max(160),
+  category: z.enum(["administration", "it_access", "equipment", "handover", "induction", "compliance"]),
+  status: LifecycleTaskStatusSchema,
+  assignedToUserId: z.string().uuid().nullable(),
+  dueDate: z.string().date().nullable(),
+  completedAt: z.string().datetime().nullable(),
+}).strict();
+export const LifecycleCaseSchema = z.object({
+  id: z.string().uuid(),
+  staffProfileId: z.string().uuid(),
+  employeeCode: z.string(),
+  employeeName: z.string(),
+  divisionId: z.string(),
+  type: LifecycleTypeSchema,
+  status: LifecycleStatusSchema,
+  targetDate: z.string().date().nullable(),
+  createdAt: z.string().datetime(),
+  completedAt: z.string().datetime().nullable(),
+  tasks: z.array(LifecycleTaskSchema).max(50),
+}).strict();
+export const LifecycleCaseListSchema = z.array(LifecycleCaseSchema).max(200);
+export const CreateLifecycleCaseSchema = z.object({
+  staffProfileId: z.string().uuid(),
+  type: LifecycleTypeSchema,
+  targetDate: z.string().date().nullable().optional(),
+}).strict();
+export const CreateLifecycleTaskSchema = z.object({
+  title: z.string().trim().min(3).max(160),
+  category: z.enum(["administration", "it_access", "equipment", "handover", "induction", "compliance"]),
+  assignedToUserId: z.string().uuid().nullable().optional(),
+  dueDate: z.string().date().nullable().optional(),
+}).strict();
+export const UpdateLifecycleTaskSchema = z.object({
+  status: LifecycleTaskStatusSchema,
+}).strict();
+export interface LifecycleRepository {
+  listLifecycleCases(scope: HrScope): Promise<unknown>;
+  createLifecycleCase(scope: HrScope, input: z.infer<typeof CreateLifecycleCaseSchema>): Promise<unknown>;
+  addLifecycleTask(scope: HrScope, caseId: string, input: z.infer<typeof CreateLifecycleTaskSchema>): Promise<unknown>;
+  updateLifecycleTask(scope: HrScope, taskId: string, input: z.infer<typeof UpdateLifecycleTaskSchema>): Promise<unknown>;
+}
