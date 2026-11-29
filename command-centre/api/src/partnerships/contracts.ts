@@ -29,7 +29,7 @@ export const OpportunityStageSchema = z.enum(["identified", "qualified", "engage
 export const OpportunitySchema = z.object({
   id: z.string().uuid(), partnerId: z.string().uuid().nullable(), divisionId: z.string().min(1).max(160),
   referenceCode: z.string().min(2).max(40), title: z.string().min(3).max(200), description: z.string().nullable(),
-  stage: OpportunityStageSchema, estimatedValue: z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/).nullable(),
+  stage: OpportunityStageSchema, estimatedValue: z.string().regex(/^[0-9]{1,12}(\.[0-9]{1,2})?$/).nullable(),
   currency: z.string().regex(/^[A-Z]{3}$/).nullable(), ownerUserId: z.string().uuid().nullable(),
   nextActionAt: z.string().datetime().nullable(), createdAt: z.string().datetime(), updatedAt: z.string().datetime(),
 }).strict();
@@ -37,14 +37,14 @@ export const CreateOpportunitySchema = z.object({
   partnerId: z.string().uuid().nullable().optional(), divisionId: z.string().min(1).max(160),
   referenceCode: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9-]+$/),
   title: z.string().trim().min(3).max(200), description: z.string().trim().max(5000).nullable().optional(),
-  estimatedValue: z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/).nullable().optional(),
+  estimatedValue: z.string().regex(/^[0-9]{1,12}(\.[0-9]{1,2})?$/).nullable().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ownerUserId: z.string().uuid().nullable().optional(),
   nextActionAt: z.string().datetime().nullable().optional(),
 }).strict().refine(v => (v.estimatedValue == null) === (v.currency == null), { message: "value_and_currency_must_be_provided_together" });
 export const UpdateOpportunitySchema = z.object({
   partnerId: z.string().uuid().nullable().optional(), title: z.string().trim().min(3).max(200).optional(),
   description: z.string().trim().max(5000).nullable().optional(), stage: OpportunityStageSchema.optional(),
-  estimatedValue: z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/).nullable().optional(),
+  estimatedValue: z.string().regex(/^[0-9]{1,12}(\.[0-9]{1,2})?$/).nullable().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ownerUserId: z.string().uuid().nullable().optional(),
   nextActionAt: z.string().datetime().nullable().optional(),
 }).strict().refine(v => Object.keys(v).length > 0, { message: "empty_opportunity_update" });
