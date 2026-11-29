@@ -57,6 +57,7 @@ CREATE TABLE proposals (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (organisation_id, reference_code, version),
+  UNIQUE (id, organisation_id),
   FOREIGN KEY (opportunity_id, organisation_id) REFERENCES partnership_opportunities(id, organisation_id) ON DELETE RESTRICT,
   FOREIGN KEY (organisation_id, created_by_user_id) REFERENCES organisation_memberships(organisation_id, user_id)
 );
