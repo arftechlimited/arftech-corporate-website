@@ -8,6 +8,7 @@ export interface OidcLoginTransaction {
   codeChallengeMethod: "S256";
   createdAt: string;
   expiresAt: string;
+  invitationTokenHash?: string;
 }
 
 const TRANSACTION_TTL_MS = 10 * 60 * 1000;
