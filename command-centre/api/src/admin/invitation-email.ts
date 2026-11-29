@@ -26,7 +26,8 @@ export class ResendInvitationEmailSender implements InvitationEmailSender {
   }
   async send(message: InvitationEmail): Promise<{ providerMessageId: string }> {
     const url = new URL(message.acceptanceUrl);
-    if (url.protocol !== "https:" || url.username || url.password || url.hash !== "#invite=" + url.hash.slice("#invite=".length).split("&")[0]?.slice("#invite=".length)) {
+    if (url.protocol !== "https:" || url.username || url.password || url.search ||
+        !/^#invite=[A-Za-z0-9_-]{43}$/.test(url.hash)) {
       throw new Error("invalid_invitation_acceptance_url");
     }
     const roles = message.roles.map((item) => item.role + (item.divisionId ? " — " + item.divisionId : "")).join(", ");
