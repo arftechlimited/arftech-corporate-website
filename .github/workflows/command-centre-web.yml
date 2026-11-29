@@ -1,0 +1,37 @@
+name: Command Centre web checks
+
+on:
+  push:
+    paths:
+      - "command-centre/web/**"
+      - ".github/workflows/command-centre-web.yml"
+  pull_request:
+    paths:
+      - "command-centre/web/**"
+      - ".github/workflows/command-centre-web.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: command-centre/web
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: node --check app.js
+      - name: Verify required static assets
+        run: |
+          test -s index.html
+          test -s styles.css
+          test -s app.js
+          grep -q 'id="viewContent"' index.html
+          grep -q 'identity provider' README.md
