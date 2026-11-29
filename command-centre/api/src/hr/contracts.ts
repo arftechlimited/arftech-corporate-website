@@ -68,6 +68,10 @@ export interface HrRepository {
   clockOut(scope: HrScope): Promise<unknown>;
   listAnnouncements(scope: HrScope): Promise<unknown>;
   createAnnouncement(scope: HrScope, input: z.infer<typeof CreateAnnouncementSchema>): Promise<unknown>;
+  listLifecycleCases(scope: HrScope): Promise<unknown>;
+  createLifecycleCase(scope: HrScope, input: z.infer<typeof CreateLifecycleCaseSchema>): Promise<unknown>;
+  addLifecycleTask(scope: HrScope, caseId: string, input: z.infer<typeof CreateLifecycleTaskSchema>): Promise<unknown>;
+  updateLifecycleTask(scope: HrScope, taskId: string, input: z.infer<typeof UpdateLifecycleTaskSchema>): Promise<unknown>;
 }
 
 export const AttendanceStatusSchema = z.enum(["present", "late", "half_day"]);
