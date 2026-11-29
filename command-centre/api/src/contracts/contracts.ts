@@ -47,7 +47,7 @@ export const UpdateMilestoneSchema=z.object({
  ownerUserId:IdSchema.nullable().optional()
 }).strict().refine(v=>Object.keys(v).length>0,{message:"empty_milestone_update"});
 export interface ContractScope {organisationId:string;actorSubject:string;roles:readonly string[];divisionIds:readonly string[];organisationWide:boolean}
-export interface ContractRepository {
+export const HandoverSchema=z.object({referenceCode:z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9-]+$/),title:z.string().trim().min(2).max(180),startDate:DateSchema.nullable().optional(),targetDate:DateSchema.nullable().optional()}).strict().refine(v=>!v.startDate||!v.targetDate||v.targetDate>=v.startDate,{message:"target_date_before_start_date"});\nexport interface ContractRepository {
  listContracts(scope:ContractScope):Promise<unknown>;
  createContract(scope:ContractScope,input:z.infer<typeof CreateContractSchema>):Promise<unknown>;
  updateContract(scope:ContractScope,id:string,input:z.infer<typeof UpdateContractSchema>):Promise<unknown>;
@@ -56,5 +56,5 @@ export interface ContractRepository {
  updateObligation(scope:ContractScope,id:string,input:z.infer<typeof UpdateObligationSchema>):Promise<unknown>;
  listMilestones(scope:ContractScope):Promise<unknown>;
  createMilestone(scope:ContractScope,input:z.infer<typeof CreateMilestoneSchema>):Promise<unknown>;
- updateMilestone(scope:ContractScope,id:string,input:z.infer<typeof UpdateMilestoneSchema>):Promise<unknown>;
+ updateMilestone(scope:ContractScope,id:string,input:z.infer<typeof UpdateMilestoneSchema>):Promise<unknown>;\n upcomingRenewals(scope:ContractScope,days:number):Promise<unknown>;\n handoverToProject(scope:ContractScope,contractId:string,input:z.infer<typeof HandoverSchema>):Promise<unknown>;
 }
