@@ -5,6 +5,17 @@ import { MarkNotificationReadSchema, NotificationListSchema, NotificationSchema,
 
 export function createNotificationRouter(repository?: NotificationRepository) {
   const router = Router();
+  router.get("/notifications/unread-count", requireAuthenticated, async (req, res) => {
+    const principal = req.principal!;
+    if (!repository || !principal.organisationId) return res.status(503).json({ error: "notification_data_source_not_configured" });
+    try {
+      const count = await repository.unreadCount({ organisationId: principal.organisationId, actorSubject: principal.subject });
+      return res.json({ unreadCount: count });
+    } catch {
+      return res.status(503).json({ error: "notifications_temporarily_unavailable" });
+    }
+  });
+
   router.get("/notifications", requireAuthenticated, async (req, res) => {
     const principal = req.principal!;
     if (!repository || !principal.organisationId) {
