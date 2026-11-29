@@ -109,8 +109,27 @@ function administrationView(){
  '<label>Full name<input name="displayName" required maxlength="160" placeholder="User display name"></label><label>Work email<input name="email" type="email" required maxlength="320" placeholder="name@company.com"></label>'+
  '<label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select></label>'+
  '<label>Division ID <span class="muted">(required for division lead)</span><input name="divisionId" maxlength="120" placeholder="Existing active division ID"></label><button class="primary-button" type="submit">Provision user</button><p class="form-feedback" id="createUserFeedback" role="status"></p></form></section>'+
- '<section class="panel directory-panel"><div class="directory-heading"><h3>Organisation user directory</h3><span id="userCount">Loading…</span></div><div id="userDirectory" class="directory-wrap"><div class="empty-state">Loading authorised user records…</div></div></section>'+
+ '<section class="panel admin-create"><h3>Invite a team member</h3><p class="panel-sub">Create a time-limited onboarding record. No email is sent automatically. Verify the existing identity-provider account before activation.</p><form id="inviteUserForm" class="admin-form"><label>Work email<input name="email" type="email" required maxlength="320"></label><label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option></select></label><label>Division ID (required for division lead)<input name="divisionId" maxlength="120"></label><label>Validity<select name="expiresInHours"><option value="24">24 hours</option><option value="72" selected>3 days</option><option value="168">7 days</option></select></label><button class="primary-button" type="submit">Create invitation</button><p class="form-feedback" id="inviteUserFeedback" role="status"></p></form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Onboarding invitations</h3><span id="invitationCount">Loading...</span></div><div id="invitationDirectory" class="directory-wrap"></div></section><section class="panel directory-panel"><div class="directory-heading"><h3>Organisation user directory</h3><span id="userCount">Loading…</span></div><div id="userDirectory" class="directory-wrap"><div class="empty-state">Loading authorised user records…</div></div></section>'+
  '<div class="note"><b>Security:</b> Only verified, pre-existing identity-provider accounts should be provisioned. Role changes are audited. Never assign super-admin without independent approval.</div>';
+}
+async function loadInvitations(){
+ const target=$("#invitationDirectory");if(!target)return;
+ try{
+  const data=await api("/api/admin/invitations"),items=Array.isArray(data.invitations)?data.invitations:[];
+  $("#invitationCount").textContent=items.length+" records";target.textContent="";
+  if(!items.length){target.textContent="No invitations have been issued.";return;}
+  const table=document.createElement("table");table.className="user-table";
+  const head=document.createElement("thead");head.innerHTML="<tr><th>Recipient</th><th>Roles</th><th>Expires</th><th>Status</th><th>Action</th></tr>";table.appendChild(head);
+  const body=document.createElement("tbody");
+  items.forEach(item=>{
+   const tr=document.createElement("tr");tr.dataset.invitationId=item.id;
+   [item.email,roleLabel(item.roles),new Date(item.expires_at).toLocaleString(),item.status.toUpperCase()].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
+   const action=document.createElement("td");
+   if(item.status==="pending"){const activate=document.createElement("button");activate.className="small-button invitation-provision";activate.textContent="Verify & activate";action.appendChild(activate);const revoke=document.createElement("button");revoke.className="small-button invitation-revoke";revoke.textContent="Revoke";action.appendChild(revoke);}
+   tr.appendChild(action);body.appendChild(tr);
+  });
+  table.appendChild(body);target.appendChild(table);
+ }catch(error){target.textContent=error.message;$("#invitationCount").textContent="Unavailable";}
 }
 function roleLabel(roles){return (roles||[]).map(r=>r.role+(r.divisionId?" · "+r.divisionId:"")).join(", ")||"No role assigned";}
 async function loadUsers(){
@@ -135,8 +154,11 @@ document.addEventListener("submit",async event=>{
 });
 document.addEventListener("click",async event=>{
  const button=event.target.closest("button");if(!button)return;
- if(button.id==="refreshUsers"){await loadUsers();return;}
+ if(button.id==="refreshUsers"){await loadUsers();await loadInvitations();return;}
  if(button.id==="signOutButton"){try{await api("/auth/logout",{method:"POST"});location.reload();}catch(error){alert(error.message);}return;}
+ const invitationRow=button.closest("tr[data-invitation-id]");
+ if(invitationRow&&button.classList.contains("invitation-revoke")){const id=invitationRow.dataset.invitationId;if(!confirm("Revoke this pending invitation?"))return;try{await api("/api/admin/invitations/"+encodeURIComponent(id),{method:"DELETE"});await loadInvitations();}catch(error){alert(error.message);}return;}
+ if(invitationRow&&button.classList.contains("invitation-provision")){const id=invitationRow.dataset.invitationId,identitySubject=prompt("Exact verified identity-provider subject (sub):");if(!identitySubject)return;const displayName=prompt("Full name shown by the identity provider:");if(!displayName)return;if(!confirm("Confirm you independently verified the account and matching email?"))return;try{await api("/api/admin/invitations/"+encodeURIComponent(id)+"/provision",{method:"POST",body:JSON.stringify({identitySubject:identitySubject.trim(),displayName:displayName.trim()})});alert("User activated. They can now sign in.");await loadInvitations();await loadUsers();}catch(error){alert(error.message);}return;}
  const row=button.closest("tr[data-user-id]");if(!row)return;const id=row.dataset.userId;
  if(button.classList.contains("session-list")){
   const existing=row.nextElementSibling;if(existing&&existing.classList.contains("session-detail")){existing.remove();return;}
