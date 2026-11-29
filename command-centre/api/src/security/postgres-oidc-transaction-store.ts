@@ -44,7 +44,8 @@ export class PostgresOidcTransactionStore {
         transaction.codeChallengeMethod !== "S256" ||
         transaction.codeChallenge !== createHash("sha256").update(transaction.codeVerifier, "ascii").digest("base64url") ||
         !Number.isFinite(created) || !Number.isFinite(expires) ||
-        expires <= created || expires - created > 10 * 60 * 1000 ||\n        (transaction.invitationTokenHash !== undefined && !/^[0-9a-f]{64}$/.test(transaction.invitationTokenHash))) {
+        expires <= created || expires - created > 10 * 60 * 1000 ||
+        (transaction.invitationTokenHash !== undefined && !/^[0-9a-f]{64}$/.test(transaction.invitationTokenHash))) {
       throw new Error("invalid_oidc_login_transaction");
     }
 
@@ -93,7 +94,8 @@ export class PostgresOidcTransactionStore {
       return {
         state, nonce: row.nonce, codeVerifier: verifier,
         codeChallenge: createHash("sha256").update(verifier, "ascii").digest("base64url"),
-        codeChallengeMethod: "S256", createdAt, expiresAt,\n        ...(row.invitation_token_hash ? { invitationTokenHash: row.invitation_token_hash } : {}),
+        codeChallengeMethod: "S256", createdAt, expiresAt,
+        ...(row.invitation_token_hash ? { invitationTokenHash: row.invitation_token_hash } : {}),
       };
     } catch {
       // The row is already consumed. Never permit a corrupted record to be replayed.
