@@ -72,3 +72,16 @@ See `database/README.md`, `database/001_initial_enquiries.sql`, and `database/00
 - `npm test`
 - `npm run build`
 - `npm run provision:staff -- --issuer ... --subject ... --email ... --role viewer`
+
+
+### Staff access lifecycle
+
+Administrators can review the staff registry with `GET /api/v1/admin/staff?search=&limit=50&offset=0` and update a staff member with `PATCH /api/v1/admin/staff/:id`.
+
+Example body:
+
+```json
+{ "role": "viewer", "isActive": true }
+```
+
+Only administrators can access these endpoints. Changes are written to the audit trail in the same transaction. The API prevents an administrator from demoting or deactivating their own account and prevents removal of the final active administrator. Staff identities must still be created through the controlled `npm run provision:staff` CLI after the identity provider has issued the user's subject identifier.
