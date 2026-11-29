@@ -8,7 +8,7 @@ Node.js 20+ / Express API foundation for ARFTECH's corporate enquiry and interna
 2. Run `npm install`.
 3. Run `npm run dev`.
 
-Health: `GET /api/v1/health`. Public enquiry intake: `POST /api/v1/enquiries`.
+Liveness: `GET /api/v1/health`. Readiness: `GET /api/v1/health/ready` (returns HTTP 200 only when PostgreSQL is reachable; otherwise HTTP 503). Public enquiry intake: `POST /api/v1/enquiries`.
 
 ## Internal administration API
 
