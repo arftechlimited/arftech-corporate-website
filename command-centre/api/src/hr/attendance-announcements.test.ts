@@ -16,7 +16,7 @@ test("attendance records require valid timestamps and never require location dat
   };
   assert.equal(AttendanceRecordSchema.safeParse(record).success, true);
   assert.equal(AttendanceRecordSchema.safeParse({ ...record, clockInAt: "not-a-date" }).success, false);
-  assert.equal(AttendanceRecordSchema.safeParse({ ...record, gpsCoordinates: "6.5,3.3" }).success, true);
+  assert.equal(AttendanceRecordSchema.safeParse({ ...record, gpsCoordinates: "6.5,3.3" }).success, false);
 });
 
 test("announcements validate bounded text and optional expiry", () => {
