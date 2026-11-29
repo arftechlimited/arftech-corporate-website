@@ -96,6 +96,17 @@ The response contract includes active projects, at-risk projects, open and overd
 - Enquiry access is organisation-scoped and division filters are checked against the signed principal. Repository implementations must also enforce tenant and division rules in SQL.
 - CRM routes fail closed until a real repository is injected. Contact records are not stored in this API scaffold.
 
+
+## Partnerships and proposal pipeline
+
+- `GET/POST /api/partnerships/partners` and `PATCH /api/partnerships/partners/:id` maintain organisation-scoped partner records, contact points, relationship owners and partner status.
+- `GET/POST /api/partnerships/opportunities` and `PATCH /api/partnerships/opportunities/:id` manage division-owned opportunities, stages, next actions and optional decimal-string value/currency pairs.
+- `GET/POST /api/partnerships/proposals` and `PATCH /api/partnerships/proposals/:id` manage proposal records, status and document references. A submitted proposal receives a submission timestamp; accepted, rejected and withdrawn proposals are locked from subsequent status edits.
+- Proposal records are version-labelled (initial version 1); create a new version as a separate record with a distinct reference/version through a future revision workflow. The current API does not yet provide binary document storage or automatic contract signing.
+- Proposal approval is an internal workflow state, not an electronic signature or authority to bind ARFTECH. External submission and contract execution remain separate controlled actions.
+- Migration `migrations/0007_partnerships_proposals.sql` creates tenant-scoped partner, opportunity and proposal tables. Database-level foreign keys enforce organisation membership for owners and same-organisation partner/opportunity links.
+- A PostgreSQL repository is available in `src/partnerships/postgres-partnership-repository.ts`; protected routes are mounted in `src/partnerships/routes.ts`. Inject the repository only after a reviewed PostgreSQL adapter, identity provider and migrations are configured. No live partner data is seeded.
+
 ## Project management API
 
 - `GET /api/projects` lists validated projects from an injected repository. Optional `divisionId` filtering is checked against the caller's division scope.
