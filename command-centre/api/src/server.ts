@@ -86,7 +86,7 @@ const app = createApp(
   undefined, projectRepository, taskRepository,
   crmRepository, undefined, undefined, undefined, undefined, undefined,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
