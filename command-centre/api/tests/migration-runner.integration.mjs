@@ -16,6 +16,14 @@ try {
   await admin.query(`CREATE DATABASE "${databaseName}"`);
   baseUrl.pathname = `/${databaseName}`;
   testPool = new Pool({ connectionString: baseUrl.toString(), max: 4 });
+  // The cleanup path drops the disposable database with FORCE; PostgreSQL may
+  // emit 57P01 for an idle pooled client during teardown. Handle pool-level
+  // idle-client errors so teardown does not crash the Node process.
+  testPool.on("error", (error) => {
+    if (error.code !== "57P01") {
+      process.stderr.write(`Unexpected idle PostgreSQL pool error: ${error.message}\\n`);
+    }
+  });
 
   await writeFile(join(directory, "0001_create_probe.sql"),
     "CREATE TABLE runner_probe (id integer PRIMARY KEY);");
