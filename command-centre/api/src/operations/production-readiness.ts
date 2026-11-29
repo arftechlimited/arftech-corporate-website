@@ -74,7 +74,7 @@ export function evaluateProductionReadiness(env: NodeJS.ProcessEnv): ReadinessRe
   const bearerIssuer = env.OIDC_ISSUER ?? "";
   const bearerAudience = env.OIDC_AUDIENCE ?? "";
   const jwks = env.OIDC_JWKS_URL ?? "";
-  const bearerAny = Boolean(bearerIssuer || bearerAudience || jwks);
+  const bearerAny = Boolean(bearerAudience || jwks);
   let bearerValid = false;
   if (bearerAny && bearerIssuer && bearerAudience && jwks) {
     try { bearerValid = new URL(bearerIssuer).protocol === "https:" && new URL(jwks).protocol === "https:" && bearerAudience.trim() === bearerAudience; }
