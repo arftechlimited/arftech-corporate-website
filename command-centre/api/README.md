@@ -172,3 +172,12 @@ The API is intentionally separate from the public static corporate website.
 - Migration `0008_contracts_delivery_governance.sql` adds tenant-scoped contracts, obligations and milestones. Apply only after database backup and migration review.
 - Status `approved_for_signature` is an internal gate; `executed` is a recorded business assertion and does not create an electronic signature or validate legal authority. The system does not sign contracts or provide legal advice.
 - Contract routes are fail-closed until a reviewed repository, identity provider and database connection are injected. No live contracts are stored by this scaffold.
+
+
+## Contract repository, renewals and project handover
+
+- `src/contracts/postgres-contract-repository.ts` provides transactional PostgreSQL persistence for contract records, obligations and milestones. Each write records a tenant-scoped event in `contract_governance_events` in the same transaction.
+- `GET /api/contracts/renewals?days=60` lists executed/active contracts expiring within a bounded 1–365 day window, subject to organisation membership and division scope. This is a query endpoint; scheduled notifications require a separately configured worker and delivery channel.
+- `POST /api/contracts/:id/project-handover` creates a planned project only from an executed/active contract. The project keeps a source-contract link, inherits its division and records the handover event transactionally.
+- Migration `0009_contract_audit_handover.sql` adds the governance event table and project source-contract link. The database adapter must implement real transaction semantics.
+- The repository is not yet wired to a live database. Do not apply migrations or enable production writes until identity, database connectivity, backups, migration review and authorization tests are in place.
