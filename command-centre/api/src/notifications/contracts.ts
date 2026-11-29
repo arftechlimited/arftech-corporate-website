@@ -33,6 +33,7 @@ export interface CreateNotificationInput {
 }
 export interface NotificationRepository {
   create(organisationId: string, input: CreateNotificationInput): Promise<unknown>;
+  unreadCount(scope: NotificationAccessScope): Promise<number>;
   list(scope: NotificationAccessScope, unreadOnly: boolean): Promise<unknown>;
   markRead(scope: NotificationAccessScope, notificationId: string): Promise<unknown | null>;
 }
