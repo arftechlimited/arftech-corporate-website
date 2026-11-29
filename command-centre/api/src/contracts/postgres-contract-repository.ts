@@ -37,6 +37,13 @@ export class PostgresContractRepository implements ContractRepository {
  }
  async createContract(s:ContractScope,i:any){
   return this.db.transaction(async tx=>{const a=await actor(tx,s);if(!s.organisationWide&&!s.divisionIds.includes(i.divisionId))throw Error("division_scope_denied");
+   const links=await tx.query<{ok:boolean}>(`SELECT
+    ($1::uuid IS NULL OR EXISTS(SELECT 1 FROM partnership_opportunities o WHERE o.id=$1::uuid AND o.organisation_id=$3::uuid AND o.division_id=$2)) AND
+    ($4::uuid IS NULL OR EXISTS(SELECT 1 FROM proposals p JOIN partnership_opportunities o ON o.id=p.opportunity_id AND o.organisation_id=p.organisation_id
+      WHERE p.id=$4::uuid AND p.organisation_id=$3::uuid AND o.division_id=$2
+      AND ($1::uuid IS NULL OR p.opportunity_id=$1::uuid))) AS ok`,
+    [i.opportunityId??null,i.divisionId,s.organisationId,i.proposalId??null]);
+   if(links.rows[0]?.ok!==true)throw Error("contract_source_reference_scope_mismatch");
    const id=this.uuid();const r=await tx.query<Row>(`INSERT INTO commercial_contracts(id,organisation_id,opportunity_id,proposal_id,division_id,reference_code,counterparty_name,title,contract_type,effective_date,expiry_date,renewal_notice_days,currency,contract_value,document_url,owner_user_id)
    VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8,$9,$10::date,$11::date,$12,$13,$14::numeric,$15,$16::uuid) RETURNING *`,
    [id,s.organisationId,i.opportunityId??null,i.proposalId??null,i.divisionId,i.referenceCode,i.counterpartyName,i.title,i.contractType,i.effectiveDate??null,i.expiryDate??null,i.renewalNoticeDays??30,i.currency??null,i.contractValue??null,i.documentUrl??null,a]);
@@ -50,6 +57,11 @@ export class PostgresContractRepository implements ContractRepository {
     renewal_notice_days=COALESCE($8,renewal_notice_days),
     document_url=CASE WHEN $9::boolean THEN $10 ELSE document_url END,updated_at=now()
     WHERE id=$1::uuid AND organisation_id=$2::uuid AND ($11::boolean OR division_id=ANY($12::text[]))
+    AND ($3::text IS NULL OR status=$3 OR (status='draft' AND $3='under_review') OR
+      (status='under_review' AND $3 IN ('draft','approved_for_signature')) OR
+      (status='approved_for_signature' AND $3='executed') OR
+      (status='executed' AND $3 IN ('active','completed','terminated','expired')) OR
+      (status='active' AND $3 IN ('completed','terminated','expired')))
     RETURNING *`,[id,s.organisationId,i.status??null,"effectiveDate" in i,i.effectiveDate??null,
      "expiryDate" in i,i.expiryDate??null,i.renewalNoticeDays??null,"documentUrl" in i,i.documentUrl??null,s.organisationWide,s.divisionIds]);
    if(!r.rows[0])return null;await event(tx,s,a,"contract",id,"contract.updated",id,i);return mapContract(r.rows[0]);});
