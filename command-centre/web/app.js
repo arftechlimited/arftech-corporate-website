@@ -121,7 +121,7 @@ async function loadUsers(){
   target.innerHTML='<table class="user-table"><thead><tr><th>Person</th><th>Identity</th><th>Roles</th><th>Membership</th><th>Access controls</th></tr></thead><tbody>'+
    users.map(u=>'<tr data-user-id="'+esc(u.id)+'"><td><b>'+esc(u.display_name)+'</b><small>'+esc(u.email)+'</small></td><td><code>'+esc(u.identity_subject)+'</code></td><td>'+esc(roleLabel(u.roles))+'</td>'+
    '<td><span class="membership-pill '+(u.membership_status==="active"&&u.is_active?"active":"suspended")+'">'+(u.membership_status==="active"&&u.is_active?"ACTIVE":"SUSPENDED")+'</span></td>'+
-   '<td><div class="user-actions"><select class="role-choice" aria-label="New role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select><input class="division-choice" aria-label="Division ID" placeholder="Division ID"><button class="small-button role-save">Update role</button><button class="small-button status-toggle" data-active="'+(u.membership_status==="active"&&u.is_active?"false":"true")+'">'+(u.membership_status==="active"&&u.is_active?"Suspend":"Activate")+'</button></div></td></tr>').join("")+
+   '<td><div class="user-actions"><select class="role-choice" aria-label="New role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select><input class="division-choice" aria-label="Division ID" placeholder="Division ID"><button class="small-button role-save">Update role</button><button class="small-button session-list">Sessions</button><button class="small-button status-toggle" data-active="'+(u.membership_status==="active"&&u.is_active?"false":"true")+'">'+(u.membership_status==="active"&&u.is_active?"Suspend":"Activate")+'</button></div></td></tr>').join("")+
    '</tbody></table>';
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Directory unavailable until your authorised session and database are ready.</div>';$("#userCount").textContent="Unavailable";}
 }
@@ -137,6 +137,39 @@ document.addEventListener("click",async event=>{
  if(button.id==="refreshUsers"){await loadUsers();return;}
  if(button.id==="signOutButton"){try{await api("/auth/logout",{method:"POST"});location.reload();}catch(error){alert(error.message);}return;}
  const row=button.closest("tr[data-user-id]");if(!row)return;const id=row.dataset.userId;
+ if(button.classList.contains("session-list")){
+  const existing=row.nextElementSibling;if(existing&&existing.classList.contains("session-detail")){existing.remove();return;}
+  try{
+   const data=await api("/api/admin/users/"+encodeURIComponent(id)+"/sessions");
+   const sessions=Array.isArray(data.sessions)?data.sessions:[];
+   const detail=document.createElement("tr");detail.className="session-detail";
+   const cell=document.createElement("td");cell.colSpan=5;
+   if(!sessions.length){cell.textContent="No sessions recorded for this account."; }
+   else{
+    const table=document.createElement("table");table.className="session-table";
+    table.innerHTML="<thead><tr><th>Created</th><th>Last seen</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>";
+    const body=document.createElement("tbody");
+    sessions.forEach(session=>{
+     const tr=document.createElement("tr");
+     const values=[new Date(session.created_at).toLocaleString(),new Date(session.last_seen_at).toLocaleString(),new Date(session.expires_at).toLocaleString(),session.revoked_at?"Revoked":new Date(session.expires_at)<=new Date()?"Expired":"Active"];
+     values.forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
+     const action=document.createElement("td");
+     if(!session.revoked_at&&new Date(session.expires_at)>new Date()){
+      const revoke=document.createElement("button");revoke.type="button";revoke.className="small-button revoke-session";revoke.textContent="Revoke";revoke.dataset.sessionId=session.session_id;action.appendChild(revoke);
+     }else action.textContent="—";
+     tr.appendChild(action);body.appendChild(tr);
+    });
+    table.appendChild(body);cell.appendChild(table);
+   }
+   detail.appendChild(cell);row.after(detail);
+  }catch(error){alert(error.message);}
+  return;
+ }
+ if(button.classList.contains("revoke-session")){
+  const sessionId=button.dataset.sessionId;if(!confirm("Revoke this browser session immediately?"))return;
+  try{await api("/api/admin/users/"+encodeURIComponent(id)+"/sessions/"+encodeURIComponent(sessionId),{method:"DELETE"});const detail=row.nextElementSibling;if(detail&&detail.classList.contains("session-detail"))detail.remove();row.querySelector(".session-list").click();}catch(error){alert(error.message);}
+  return;
+ }
  if(button.classList.contains("status-toggle")){
   const active=button.dataset.active==="true";if(!active&&!confirm("Suspend this user's ARFTECH access and revoke active sessions?"))return;
   try{await api("/api/admin/users/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({isActive:active})});await loadUsers();}catch(error){alert(error.message);}return;
