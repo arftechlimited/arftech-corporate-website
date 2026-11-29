@@ -49,7 +49,9 @@ export const ApprovalPolicyInputSchema = z.object({
   approverRoles: ApprovalPolicyRolesSchema,
   escalationHours: z.number().int().min(1).max(720),
   active: z.boolean(),
+  stages: z.array(z.object({ approverRoles: ApprovalPolicyRolesSchema, assignedToUserId: z.string().uuid().nullable().optional() })).min(1).max(8).optional(),
 });
 export interface ApprovalPolicyInput {
   approvalType: string; approverRoles: string[]; escalationHours: number; active: boolean;
+  stages?: Array<{ approverRoles: string[]; assignedToUserId?: string | null }>;
 }
