@@ -276,7 +276,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       email:c.email,phone:c.phone,matchType:c.match_type}));
   }
 
-  async listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string) {
+  async listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string, filters: { ownerUserId?: string; overdue?: boolean; divisionId?: string } = {}) {
     const r=await this.db.query<any>(
       `SELECT x.id,x.division_id,x.account_id,x.contact_id,x.activity_type,x.subject,x.description,x.outcome,
               x.due_at,x.completed_at,x.owner_user_id,x.created_by_user_id,x.created_at
