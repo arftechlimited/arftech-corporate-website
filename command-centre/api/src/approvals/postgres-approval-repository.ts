@@ -88,6 +88,13 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          VALUES ($1::uuid,$2::uuid,$3::uuid,'approval.policy_updated','approval_policy',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,input.approvalType,this.uuid(),JSON.stringify(input)],
       );
+      if (input.stages) {
+        await tx.query(`DELETE FROM approval_policy_stages WHERE organisation_id=$1::uuid AND approval_type=$2`,[scope.organisationId,input.approvalType]);
+        for (const [index, stage] of input.stages.entries()) {
+          await tx.query(`INSERT INTO approval_policy_stages (id,organisation_id,approval_type,stage_number,approver_roles,assigned_to_user_id) VALUES ($1::uuid,$2::uuid,$3,$4,$5::text[],$6::uuid)`,
+            [this.uuid(),scope.organisationId,input.approvalType,index+1,stage.approverRoles,stage.assignedToUserId ?? null]);
+        }
+      }
       const row = saved.rows[0];
       if (!row) throw new Error("approval_policy_save_failed");
       return { approvalType: row.approval_type, approverRoles: row.approver_roles, escalationHours: row.escalation_hours, active: row.active, updatedAt: new Date(row.updated_at).toISOString() };
@@ -166,6 +173,12 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       }
 
       const id = this.uuid();
+      const configuredStages = await tx.query<{ stage_number: number; approver_roles: string[]; assigned_to_user_id: string | null }>(
+        `SELECT s.stage_number,s.approver_roles,s.assigned_to_user_id FROM approval_policy_stages s
+         JOIN approval_policies p ON p.organisation_id=s.organisation_id AND p.approval_type=s.approval_type AND p.active=true
+         WHERE s.organisation_id=$1::uuid AND s.approval_type=$2 ORDER BY s.stage_number`,[scope.organisationId,input.approvalType]);
+      const stageDefinitions = configuredStages.rows.length ? configuredStages.rows :
+        [{stage_number:1,approver_roles:[...APPROVER_ROLES],assigned_to_user_id:input.assignedToUserId ?? null}];
       const inserted = await tx.query<ApprovalRow>(
         `INSERT INTO approvals
           (id, organisation_id, requested_by_user_id, assigned_to_user_id,
@@ -247,6 +260,29 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         throw new Error("approval_policy_role_required");
       }
 
+      const stageResult = await tx.query<{ id: string; stage_number: number; approver_roles: string[]; assigned_to_user_id: string | null }>(
+        `SELECT id,stage_number,approver_roles,assigned_to_user_id FROM approval_stages
+         WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND decided_at IS NULL
+         ORDER BY stage_number ASC LIMIT 1 FOR UPDATE`,[scope.organisationId,approvalId]);
+      const activeStage = stageResult.rows[0];
+      if (activeStage) {
+        if (!scope.roles.some(role => activeStage.approver_roles.includes(role)) ||
+            (activeStage.assigned_to_user_id && activeStage.assigned_to_user_id !== actorId)) throw new Error('approval_stage_authority_required');
+        await tx.query(`UPDATE approval_stages SET decision=$1,note=$2,decided_by_user_id=$3::uuid,decided_at=now() WHERE id=$4::uuid AND organisation_id=$5::uuid AND decided_at IS NULL`,
+          [input.decision,input.note,actorId,activeStage.id,scope.organisationId]);
+        if (input.decision === 'approved') {
+          const nextStage = await tx.query<{stage_number:number}>(`SELECT stage_number FROM approval_stages WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND stage_number>$3 ORDER BY stage_number LIMIT 1`,[scope.organisationId,approvalId,activeStage.stage_number]);
+          if (nextStage.rows[0]) {
+            await tx.query(`INSERT INTO approval_history (id,organisation_id,approval_id,event_type,actor_user_id,note,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'stage_approved',$4::uuid,$5,$6::jsonb)`,
+              [this.uuid(),scope.organisationId,approvalId,actorId,input.note,JSON.stringify({completedStage:activeStage.stage_number,nextStage:nextStage.rows[0].stage_number})]);
+            await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'approval.stage_approved','approval',$4,'success',$5,$6::jsonb)`,
+              [this.uuid(),scope.organisationId,actorId,approvalId,this.uuid(),JSON.stringify({completedStage:activeStage.stage_number,nextStage:nextStage.rows[0].stage_number})]);
+            const pendingResult = await tx.query<ApprovalRow>(
+              `SELECT id,approval_type,resource_type,resource_id,summary,status,requested_by_user_id,assigned_to_user_id,decision_note,decided_by_user_id,decided_at,created_at FROM approvals WHERE id=$1::uuid AND organisation_id=$2::uuid`,[approvalId,scope.organisationId]);
+            return pendingResult.rows[0] ? {...mapApproval(pendingResult.rows[0]),currentStage:nextStage.rows[0].stage_number} : null;
+          }
+        }
+      }
       const updated = await tx.query<ApprovalRow>(
         `UPDATE approvals SET status = $1, decision_note = $2,
            decided_by_user_id = $3::uuid, decided_at = now(), updated_at = now()
