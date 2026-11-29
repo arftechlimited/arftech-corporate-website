@@ -1,0 +1,28 @@
+import { z } from "zod";
+
+export const NotificationEventTypeSchema = z.enum([
+  "crm_follow_up_due", "crm_assignment", "task_assignment", "approval_requested",
+  "approval_decided", "project_update", "system_notice",
+]);
+export const NotificationSchema = z.object({
+  id: z.string().uuid(),
+  eventType: NotificationEventTypeSchema,
+  title: z.string().min(1).max(160),
+  body: z.string().min(1).max(1000),
+  resourceType: z.string().nullable(),
+  resourceId: z.string().uuid().nullable(),
+  readAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+});
+export const NotificationListSchema = z.array(NotificationSchema).max(100);
+export const MarkNotificationReadSchema = z.object({ read: z.literal(true) });
+export type NotificationEventType = z.infer<typeof NotificationEventTypeSchema>;
+
+export interface NotificationAccessScope {
+  organisationId: string;
+  actorSubject: string;
+}
+export interface NotificationRepository {
+  list(scope: NotificationAccessScope, unreadOnly: boolean): Promise<unknown>;
+  markRead(scope: NotificationAccessScope, notificationId: string): Promise<unknown | null>;
+}
