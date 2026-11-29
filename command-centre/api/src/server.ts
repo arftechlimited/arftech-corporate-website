@@ -41,7 +41,7 @@ const app = createApp(
   tokenVerifier, auditSink,
   undefined, projectRepository, taskRepository,
   crmRepository, undefined, undefined, undefined, undefined, undefined,
-  database ? () => database.checkReady() : undefined, notificationRepository,
+  database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
