@@ -85,3 +85,8 @@ Example body:
 ```
 
 Only administrators can access these endpoints. Changes are written to the audit trail in the same transaction. The API prevents an administrator from demoting or deactivating their own account and prevents removal of the final active administrator. Staff identities must still be created through the controlled `npm run provision:staff` CLI after the identity provider has issued the user's subject identifier.
+
+
+### Audit log
+
+Administrators can review recent staff and operational changes with `GET /api/v1/admin/audit?eventType=&limit=50&offset=0`. The response includes event type, resource, actor email and role, event metadata, and timestamp. The endpoint is restricted to the admin role; viewers and operational staff cannot access it.
