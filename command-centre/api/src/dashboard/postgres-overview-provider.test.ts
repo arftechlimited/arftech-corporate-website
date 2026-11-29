@@ -9,7 +9,7 @@ test("requires active organisation membership before reading metrics", async () 
   const db: SqlClient = {
     async query<Row>(sql: string) {
       calls.push(sql);
-      return { rows: [{ active: false }] as Row[] };
+      return { rows: [{ active: false }] as unknown as Row[] };
     },
   };
   const provider = new PostgresExecutiveOverviewProvider(db, () => fixedNow);
@@ -26,18 +26,18 @@ test("calculates overview using organisation-scoped parameterized queries", asyn
     async query<Row>(sql: string, values: readonly unknown[] = []) {
       calls.push({ sql, values });
       if (sql.includes("organisation_memberships")) {
-        return { rows: [{ active: true }] as Row[] };
+        return { rows: [{ active: true }] as unknown as Row[] };
       }
       if (sql.includes("projects_at_risk")) {
         return { rows: [{
           active_projects: 3, projects_at_risk: 1, open_tasks: 8,
           overdue_tasks: 2, open_enquiries: 4, pending_approvals: 1,
-        }] as Row[] };
+        }] as unknown as Row[] };
       }
       return { rows: [{
         division_id: "software-engineering-digital-platforms",
         active_projects: 2, open_tasks: 5, overdue_tasks: 1,
-      }] as Row[] };
+      }] as unknown as Row[] };
     },
   };
   const provider = new PostgresExecutiveOverviewProvider(db, () => fixedNow);
