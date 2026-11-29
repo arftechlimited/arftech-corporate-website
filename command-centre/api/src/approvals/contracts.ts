@@ -8,7 +8,7 @@ export const ApprovalSchema = z.object({
   resourceType: z.string().min(2).max(80),
   resourceId: z.string().min(1).max(160),
   summary: z.string().min(3).max(500),
-  amount: z.string().regex(/^(0|[1-9]\\d{0,17})\\.\\d{2}$/).nullable(),
+  amount: z.string().regex(/^(0|[1-9]\d{0,17})\.\d{2}$/).nullable(),
   currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
   status: ApprovalStatusSchema,
   requestedByUserId: z.string().uuid(),
@@ -23,7 +23,7 @@ export const CreateApprovalSchema = z.object({
   resourceType: z.string().trim().min(2).max(80).regex(/^[a-zA-Z0-9 _-]+$/),
   resourceId: z.string().trim().min(1).max(160),
   summary: z.string().trim().min(3).max(500),
-  amount: z.string().regex(/^(0|[1-9]\\d{0,17})\\.\\d{2}$/).optional(),
+  amount: z.string().regex(/^(0|[1-9]\d{0,17})\.\d{2}$/).optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).optional(),
   assignedToUserId: z.string().uuid().nullable().optional(),
 }).refine((value) => (value.amount === undefined) === (value.currency === undefined), { message: "Amount and currency must be supplied together" })
@@ -55,7 +55,7 @@ export const ApprovalPolicyInputSchema = z.object({
   escalationHours: z.number().int().min(1).max(720),
   active: z.boolean(),
   stages: z.array(z.object({ approverRoles: ApprovalPolicyRolesSchema, assignedToUserId: z.string().uuid().nullable().optional() })).min(1).max(8).optional(),
-  financialLimit: z.object({ currency: z.string().regex(/^[A-Z]{3}$/), maxAmount: z.string().regex(/^(0|[1-9]\\d{0,17})\\.\\d{2}$/).refine(value => value !== "0.00"), requiredRoles: ApprovalPolicyRolesSchema }).optional(),
+  financialLimit: z.object({ currency: z.string().regex(/^[A-Z]{3}$/), maxAmount: z.string().regex(/^(0|[1-9]\d{0,17})\.\d{2}$/).refine(value => value !== "0.00"), requiredRoles: ApprovalPolicyRolesSchema }).optional(),
 });
 export interface ApprovalPolicyInput {
   approvalType: string; approverRoles: string[]; escalationHours: number; active: boolean;
