@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
-import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity } from "./contracts.js";
+import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity, UpdateCrmAccount, UpdateCrmContact, UpdateCrmActivity } from "./contracts.js";
 
 interface UserRow { id: string }
 interface EnquiryRow {
@@ -309,11 +309,12 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       }
       if(input.contactId){
         const c=await tx.query<any>(
-          `SELECT id FROM crm_contacts WHERE id=$1::uuid AND organisation_id=$2::uuid
+          `SELECT id,account_id FROM crm_contacts WHERE id=$1::uuid AND organisation_id=$2::uuid
            AND ($3::boolean=true OR owner_user_id=$4::uuid OR EXISTS
              (SELECT 1 FROM crm_accounts a WHERE a.id=crm_contacts.account_id AND a.organisation_id=crm_contacts.organisation_id AND a.division_id=ANY($5::text[]))) FOR SHARE`,
           [input.contactId,scope.organisationId,scope.organisationWide,actorId,scope.divisionIds]);
         if(!c.rows[0]) throw new Error("crm_contact_not_found_or_forbidden");
+        if(input.accountId && c.rows[0].account_id !== input.accountId) throw new Error("crm_contact_account_mismatch");
       }
       await validateOwner(tx,scope.organisationId,input.ownerUserId);
       const id=this.uuid();
@@ -333,4 +334,85 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
         createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
     });
   }
-}
+
+  async updateAccount(scope: CrmAccessScope, id: string, input: UpdateCrmAccount) {
+    if (input.divisionId && !scope.organisationWide && !scope.divisionIds.includes(input.divisionId)) throw new Error("division_scope_denied");
+    return this.db.transaction(async tx => {
+      const actorId = await activeActor(tx, scope);
+      const locked = await tx.query<any>(
+        `SELECT id FROM crm_accounts WHERE id=$1::uuid AND organisation_id=$2::uuid
+         AND ($3::boolean=true OR division_id=ANY($4::text[]) OR owner_user_id=$5::uuid) FOR UPDATE`,
+        [id, scope.organisationId, scope.organisationWide, scope.divisionIds, actorId]);
+      if (!locked.rows[0]) return null;
+      if (input.divisionId) {
+        const d=await tx.query("SELECT id FROM divisions WHERE id=$1 AND is_active=true",[input.divisionId]);
+        if(!d.rows[0]) throw new Error("active_division_required");
+      }
+      if(input.ownerUserId!==undefined) await validateOwner(tx,scope.organisationId,input.ownerUserId);
+      const columns: Record<string,string>={divisionId:"division_id",accountType:"account_type",legalName:"legal_name",displayName:"display_name",website:"website",industry:"industry",status:"status",source:"source",ownerUserId:"owner_user_id",notes:"notes"};
+      const values:unknown[]=[]; const sets:string[]=[];
+      for(const [key,column] of Object.entries(columns)) if((input as any)[key]!==undefined){values.push((input as any)[key]);sets.push(`${column}=$${values.length}${key==="ownerUserId"?"::uuid":""}`);}
+      values.push(id,scope.organisationId);
+      const q=await tx.query<any>(`UPDATE crm_accounts SET ${sets.join(",")},updated_at=now() WHERE id=$${values.length-1}::uuid AND organisation_id=$${values.length}::uuid RETURNING id`,values);
+      await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.account.updated','crm_account',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({changedFields:Object.keys(input)})]);
+      return (await this.listAccounts(scope)).find((x:any)=>x.id===q.rows[0]?.id) ?? null;
+    });
+  }
+
+  async updateContact(scope: CrmAccessScope, id: string, input: UpdateCrmContact) {
+    return this.db.transaction(async tx => {
+      const actorId=await activeActor(tx,scope);
+      const locked=await tx.query<any>(
+        `SELECT c.id,c.account_id FROM crm_contacts c LEFT JOIN crm_accounts a
+         ON a.id=c.account_id AND a.organisation_id=c.organisation_id
+         WHERE c.id=$1::uuid AND c.organisation_id=$2::uuid
+         AND ($3::boolean=true OR a.division_id=ANY($4::text[]) OR c.owner_user_id=$5::uuid) FOR UPDATE OF c`,
+        [id,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+      if(!locked.rows[0]) return null;
+      if(input.accountId){
+        const a=await tx.query<any>(`SELECT id FROM crm_accounts WHERE id=$1::uuid AND organisation_id=$2::uuid
+          AND ($3::boolean=true OR division_id=ANY($4::text[]) OR owner_user_id=$5::uuid) FOR SHARE`,
+          [input.accountId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+        if(!a.rows[0]) throw new Error("crm_account_not_found_or_forbidden");
+      }
+      if(input.ownerUserId!==undefined) await validateOwner(tx,scope.organisationId,input.ownerUserId);
+      const columns:Record<string,string>={accountId:"account_id",firstName:"first_name",lastName:"last_name",jobTitle:"job_title",email:"email",phone:"phone",isPrimary:"is_primary",status:"status",ownerUserId:"owner_user_id"};
+      const values:unknown[]=[];const sets:string[]=[];
+      for(const [key,column] of Object.entries(columns))if((input as any)[key]!==undefined){values.push((input as any)[key]);sets.push(`${column}=$${values.length}${key==="accountId"||key==="ownerUserId"?"::uuid":""}`);}
+      values.push(id,scope.organisationId);
+      const updated=await tx.query<any>(`UPDATE crm_contacts SET ${sets.join(",")} WHERE id=$${values.length-1}::uuid AND organisation_id=$${values.length}::uuid
+        RETURNING id,account_id,first_name,last_name,job_title,email,phone,is_primary,status,owner_user_id,created_at`,values);
+      await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.contact.updated','crm_contact',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({changedFields:Object.keys(input)})]);
+      const x=updated.rows[0];return {id:x.id,accountId:x.account_id,firstName:x.first_name,lastName:x.last_name,jobTitle:x.job_title,email:x.email,phone:x.phone,isPrimary:x.is_primary,status:x.status,ownerUserId:x.owner_user_id,createdAt:new Date(x.created_at).toISOString()};
+    });
+  }
+
+  async updateActivity(scope: CrmAccessScope, id: string, input: UpdateCrmActivity) {
+    return this.db.transaction(async tx => {
+      const actorId=await activeActor(tx,scope);
+      const locked=await tx.query<any>(
+        `SELECT x.id,x.division_id,x.owner_user_id FROM crm_activities x
+         WHERE x.id=$1::uuid AND x.organisation_id=$2::uuid
+         AND ($3::boolean=true OR x.division_id=ANY($4::text[]) OR x.owner_user_id=$5::uuid) FOR UPDATE`,
+        [id,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+      if(!locked.rows[0]) return null;
+      if(input.ownerUserId!==undefined) await validateOwner(tx,scope.organisationId,input.ownerUserId);
+      const sets:string[]=[];const values:unknown[]=[];
+      if(input.outcome!==undefined){values.push(input.outcome);sets.push(`outcome=$${values.length}`);}
+      if(input.dueAt!==undefined){values.push(input.dueAt);sets.push(`due_at=$${values.length}::timestamptz`);}
+      if(input.ownerUserId!==undefined){values.push(input.ownerUserId);sets.push(`owner_user_id=$${values.length}::uuid`);}
+      if(input.completed!==undefined) sets.push(input.completed ? "completed_at=COALESCE(completed_at,now())" : "completed_at=NULL");
+      values.push(id,scope.organisationId);
+      const updated=await tx.query<any>(`UPDATE crm_activities SET ${sets.join(",")} WHERE id=$${values.length-1}::uuid AND organisation_id=$${values.length}::uuid
+        RETURNING id,division_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,completed_at,owner_user_id,created_by_user_id,created_at`,values);
+      await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.activity.updated','crm_activity',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({changedFields:Object.keys(input),completed:input.completed??null})]);
+      const x=updated.rows[0];return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
+    });
+  }
+}\n
