@@ -14,7 +14,7 @@ The onboarding register provides controlled, organisation-scoped invitations. Ne
 8. Administrators can revoke pending invitations. Expired, revoked and accepted invitations remain visible in the register.
 
 ## Optional Resend configuration
-Set both `RESEND_API_KEY` and `EMAIL_FROM` on the API service to enable email delivery. The configured sender domain must be verified with Resend. Leave both unset to use the manual one-time link fallback. The service also requires complete OIDC browser-login configuration and a valid HTTPS `OIDC_POST_LOGIN_REDIRECT_URL`.
+Set both `RESEND_API_KEY` and `EMAIL_FROM` on the API service to enable email delivery. The configured sender domain must be verified with Resend. Leave both unset to use the manual one-time link fallback. The service also requires complete OIDC browser-login configuration and a valid HTTPS `OIDC_POST_LOGIN_REDIRECT_URL`. The OIDC callback URL and application URL must share the same origin because session cookies are host-only and SameSite=Lax.
 
 Resend's API uses `POST https://api.resend.com/emails`, bearer authentication and supports an `Idempotency-Key` header. See the [Resend email API documentation](https://resend.com/docs/api-reference/emails/send-email).
 
