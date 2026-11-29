@@ -107,9 +107,45 @@ export type CreateCrmActivity = z.infer<typeof CreateCrmActivitySchema>;
 export interface CrmMasterRepository {
   listAccounts(scope: CrmAccessScope, divisionId?: string): Promise<unknown>;
   createAccount(scope: CrmAccessScope, input: CreateCrmAccount): Promise<unknown>;
+  updateAccount(scope: CrmAccessScope, id: string, input: UpdateCrmAccount): Promise<unknown>;
   listContacts(scope: CrmAccessScope, accountId?: string): Promise<unknown>;
   createContact(scope: CrmAccessScope, input: CreateCrmContact): Promise<unknown>;
+  updateContact(scope: CrmAccessScope, id: string, input: UpdateCrmContact): Promise<unknown>;
   findContactDuplicates(scope: CrmAccessScope, email?: string, phone?: string): Promise<unknown>;
   listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string): Promise<unknown>;
   createActivity(scope: CrmAccessScope, input: CreateCrmActivity): Promise<unknown>;
+  updateActivity(scope: CrmAccessScope, id: string, input: UpdateCrmActivity): Promise<unknown>;
 }
+
+export const UpdateCrmAccountSchema = z.object({
+  divisionId: z.string().min(1).max(160).nullable().optional(),
+  accountType: CrmAccountTypeSchema.optional(),
+  legalName: z.string().trim().min(2).max(200).optional(),
+  displayName: z.string().trim().max(200).nullable().optional(),
+  website: z.string().url().max(500).nullable().optional(),
+  industry: z.string().trim().max(120).nullable().optional(),
+  status: CrmAccountStatusSchema.optional(),
+  source: z.string().trim().max(80).nullable().optional(),
+  ownerUserId: z.string().uuid().nullable().optional(),
+  notes: z.string().max(4000).nullable().optional(),
+}).refine(v => Object.keys(v).length > 0, { message: "empty_crm_account_update" });
+export const UpdateCrmContactSchema = z.object({
+  accountId: z.string().uuid().nullable().optional(),
+  firstName: z.string().trim().min(1).max(100).optional(),
+  lastName: z.string().trim().max(100).nullable().optional(),
+  jobTitle: z.string().trim().max(120).nullable().optional(),
+  email: z.string().trim().email().max(254).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  isPrimary: z.boolean().optional(),
+  status: z.enum(["active","inactive"]).optional(),
+  ownerUserId: z.string().uuid().nullable().optional(),
+}).refine(v => Object.keys(v).length > 0, { message: "empty_crm_contact_update" });
+export const UpdateCrmActivitySchema = z.object({
+  completed: z.boolean().optional(),
+  outcome: z.string().trim().max(500).nullable().optional(),
+  dueAt: z.string().datetime().nullable().optional(),
+  ownerUserId: z.string().uuid().nullable().optional(),
+}).refine(v => Object.keys(v).length > 0, { message: "empty_crm_activity_update" });
+export type UpdateCrmAccount = z.infer<typeof UpdateCrmAccountSchema>;
+export type UpdateCrmContact = z.infer<typeof UpdateCrmContactSchema>;
+export type UpdateCrmActivity = z.infer<typeof UpdateCrmActivitySchema>;
