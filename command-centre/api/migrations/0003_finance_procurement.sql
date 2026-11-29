@@ -40,6 +40,9 @@ CREATE TABLE finance_budgets (
     REFERENCES organisation_memberships(organisation_id, user_id)
 );
 
+ALTER TABLE approvals
+  ADD CONSTRAINT uq_approvals_id_organisation UNIQUE (id, organisation_id);
+
 CREATE TABLE purchase_requisitions (
   id uuid PRIMARY KEY,
   organisation_id uuid NOT NULL REFERENCES organisations(id) ON DELETE RESTRICT,
@@ -67,9 +70,6 @@ CREATE TABLE purchase_requisitions (
     FOREIGN KEY (approval_id, organisation_id)
     REFERENCES approvals(id, organisation_id) ON DELETE RESTRICT
 );
-
-ALTER TABLE approvals
-  ADD CONSTRAINT uq_approvals_id_organisation UNIQUE (id, organisation_id);
 
 CREATE TABLE expenses (
   id uuid PRIMARY KEY,
@@ -101,6 +101,63 @@ CREATE INDEX idx_requisitions_org_status ON purchase_requisitions (organisation_
 CREATE INDEX idx_requisitions_division ON purchase_requisitions (organisation_id, division_id, status);
 CREATE INDEX idx_expenses_org_date ON expenses (organisation_id, expense_date DESC);
 CREATE INDEX idx_expenses_org_status ON expenses (organisation_id, status, created_at DESC);
+
+
+
+-- Keep procurement status and division budget commitments in sync with the
+-- approval decision in the same transaction. A missing/insufficient budget
+-- rejects the approval transaction rather than silently overspending.
+CREATE FUNCTION sync_purchase_requisition_approval()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+DECLARE
+  requisition purchase_requisitions%ROWTYPE;
+  budget_rows integer;
+BEGIN
+  IF NEW.status = OLD.status OR NEW.resource_type <> 'purchase_requisition' THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT * INTO requisition
+  FROM purchase_requisitions
+  WHERE id::text = NEW.resource_id
+    AND organisation_id = NEW.organisation_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.status = 'approved' THEN
+    UPDATE finance_budgets
+       SET committed_amount = committed_amount + requisition.amount,
+           updated_at = now()
+     WHERE organisation_id = requisition.organisation_id
+       AND division_id = requisition.division_id
+       AND fiscal_year = EXTRACT(YEAR FROM requisition.created_at)::integer
+       AND currency = requisition.currency
+       AND committed_amount + requisition.amount <= allocated_amount;
+    GET DIAGNOSTICS budget_rows = ROW_COUNT;
+    IF budget_rows <> 1 THEN
+      RAISE EXCEPTION 'No sufficient approved budget for requisition %', requisition.reference_code
+        USING ERRCODE = 'check_violation';
+    END IF;
+    UPDATE purchase_requisitions SET status = 'approved', updated_at = now()
+     WHERE id = requisition.id;
+  ELSIF NEW.status = 'rejected' THEN
+    UPDATE purchase_requisitions SET status = 'rejected', updated_at = now()
+     WHERE id = requisition.id;
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER trg_sync_purchase_requisition_approval
+AFTER UPDATE OF status ON approvals
+FOR EACH ROW
+WHEN (OLD.status = 'pending' AND NEW.status IN ('approved', 'rejected'))
+EXECUTE FUNCTION sync_purchase_requisition_approval();
 
 COMMENT ON TABLE finance_budgets IS
   'Division budget allocations. Monetary values use numeric(14,2), never floating-point storage.';
