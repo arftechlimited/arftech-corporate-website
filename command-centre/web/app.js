@@ -191,7 +191,7 @@ function approvalGovernanceView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">GOVERNANCE CONTROLS</div><h2>Approval authority register</h2><p class="panel-sub">Configure permitted approver roles and escalation windows by approval category.</p></div><button class="primary-button" id="refreshApprovalPolicies">Refresh policies</button></div>'+
  '<section class="panel admin-create"><h3>Create or update a category policy</h3><form id="approvalPolicyForm" class="admin-form">'+
  '<label>Approval category<input name="approvalType" required maxlength="80" placeholder="e.g. purchase"></label>'+
- '<label>Escalation window (hours)<input name="escalationHours" type="number" min="1" max="720" value="24" required></label>'+
+ '<label>Escalation window (hours)<input name="escalationHours" type="number" min="1" max="720" value="24" required></label><label>Sequential stages (one per line; comma-separated roles)<textarea name="stages" rows="3" placeholder="finance\nexecutive"></textarea><small>Leave blank to use the category default single-stage authority.</small></label>'+
  '<fieldset><legend>Authorised approver roles</legend><label><input type="checkbox" name="approverRoles" value="super_admin" checked> Super administrator</label><label><input type="checkbox" name="approverRoles" value="executive" checked> Executive</label><label><input type="checkbox" name="approverRoles" value="finance"> Finance</label><label><input type="checkbox" name="approverRoles" value="division_lead"> Division lead</label></fieldset>'+
  '<label><input type="checkbox" name="active" checked> Policy active</label><button class="primary-button" type="submit">Save authority policy</button><p class="form-feedback" id="approvalPolicyFeedback" role="status"></p></form></section>'+
  '<section class="panel directory-panel"><div class="directory-heading"><h3>Configured approval categories</h3><span id="approvalPolicyCount">Loading…</span></div><div id="approvalPolicies" class="directory-wrap"><div class="empty-state">Loading policies…</div></div></section>'+
@@ -212,7 +212,7 @@ document.addEventListener("submit",async event=>{
  event.preventDefault();const form=event.target,feedback=$("#approvalPolicyFeedback");
  const roles=[...form.querySelectorAll('input[name="approverRoles"]:checked')].map(x=>x.value);
  if(!roles.length){feedback.textContent="Select at least one authorised role.";return;}
- const payload={approvalType:form.elements.approvalType.value,approverRoles:roles,escalationHours:Number(form.elements.escalationHours.value),active:form.elements.active.checked};
+ const rawStages=form.elements.stages.value.trim();const stages=rawStages?rawStages.split(/\r?\n/).map(line=>({approverRoles:line.split(",").map(role=>role.trim()).filter(Boolean)})):undefined;const payload={approvalType:form.elements.approvalType.value,approverRoles:roles,escalationHours:Number(form.elements.escalationHours.value),active:form.elements.active.checked,...(stages?{stages}:{})};
  try{await api("/api/approvals/policies",{method:"PUT",body:JSON.stringify(payload)});feedback.textContent="Policy saved and audited.";form.reset();form.elements.escalationHours.value="24";loadApprovalPolicies();}
  catch(error){feedback.textContent=error.message;}
 });
