@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import pg from "pg";
 import { PostgresWebSessionStore } from "../dist/security/postgres-session-store.js";
+import { PostgresUserAdministrationRepository } from "../dist/admin/user-administration.js";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
 const identityProvider = "integration-test-oidc";
 const identitySubject = `session-test-${randomUUID()}`;
 const userId = randomUUID();
+const adminUserId = randomUUID();
+const organisationId = randomUUID();
 const hash = (value) => createHash("sha256").update(value, "utf8").digest("hex");
 
 try {
@@ -16,6 +19,9 @@ try {
     [userId, identityProvider, identitySubject, "Session Integration Test", `${identitySubject}@example.invalid`],
   );
 
+  await pool.query("INSERT INTO organisations (id,legal_name,slug) VALUES ($1::uuid,'Session Test Tenant',$2)",[organisationId,"session-"+organisationId]);
+  await pool.query("INSERT INTO platform_users (id,identity_provider,identity_subject,display_name,email) VALUES ($1,$2,'session-admin','Session Admin','session-admin@example.invalid')",[adminUserId,identityProvider]);
+  await pool.query("INSERT INTO organisation_memberships (organisation_id,user_id,membership_status,joined_at) VALUES ($1,$2,'active',now()),($1,$3,'active',now())",[organisationId,userId,adminUserId]);
   const store = new PostgresWebSessionStore(pool);
   const first = await store.create({ identityProvider, identitySubject });
   const stored = await pool.query(
@@ -40,14 +46,26 @@ try {
   assert.equal(await store.verifyCsrf(first.sessionToken, first.csrfToken), false);
   assert.equal(await store.revoke(first.sessionToken), false);
 
+  const adminRepo = new PostgresUserAdministrationRepository(pool, identityProvider);
+  const adminSession = await store.create({ identityProvider, identitySubject });
+  const listed = await adminRepo.listSessions(organisationId,userId);
+  assert.equal(listed.length,1);
+  assert.match(listed[0].session_id,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+  assert.equal("token_hash" in listed[0],false,"administrative session listings never expose credential digests");
+  assert.equal(await adminRepo.revokeSession(organisationId,"session-admin",userId,listed[0].session_id,identityProvider),true);
+  assert.equal(await store.resolve(adminSession.sessionToken),null,"administrative revocation invalidates the underlying browser token");
+  assert.equal(await adminRepo.revokeSession(organisationId,"session-admin",userId,listed[0].session_id,identityProvider),false,"session revocation is idempotent");
+
   const second = await store.create({ identityProvider, identitySubject });
   const third = await store.create({ identityProvider, identitySubject });
   assert.equal(await store.revokeAllForIdentity(identityProvider, identitySubject), 2);
   assert.equal(await store.resolve(second.sessionToken), null);
   assert.equal(await store.resolve(third.sessionToken), null);
 
-  process.stdout.write("PostgreSQL session integration checks passed: hashed token storage, active lookup, CSRF, single-session and identity-wide revocation.\\n");
+  process.stdout.write("PostgreSQL session integration checks passed: hashed token storage, active lookup, CSRF, administrative session listing without token digests, single-session and identity-wide revocation.\\n");
 } finally {
+  await pool.query("DELETE FROM organisations WHERE id = $1::uuid", [organisationId]).catch(() => undefined);
+  await pool.query("DELETE FROM platform_users WHERE id = $1", [adminUserId]).catch(() => undefined);
   await pool.query("DELETE FROM platform_users WHERE id = $1", [userId]).catch(() => undefined);
   await pool.end();
 }
