@@ -412,7 +412,10 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
         roles: principal.roles,
       }, parsed.data);
       res.status(201).json({ approval });
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && ["approval_amount_required","approval_financial_policy_missing","approval_amount_exceeds_authority_limit"].includes(error.message)) {
+        res.status(422).json({ error: error.message }); return;
+      }
       res.status(503).json({ error: "approval_submission_temporarily_unavailable" });
     }
   });
