@@ -45,3 +45,23 @@ document.addEventListener("keydown", (event) => {
     menuButton?.focus();
   }
 });
+
+const enquiryForm = document.querySelector("#enquiry-form");
+enquiryForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!enquiryForm.reportValidity()) return;
+  const fields = new FormData(enquiryForm);
+  const subject = "Website enquiry - " + fields.get("topic");
+  const body = [
+    "Name: " + fields.get("name"),
+    "Email: " + fields.get("email"),
+    "Enquiry type: " + fields.get("topic"),
+    "",
+    "Message:",
+    fields.get("message")
+  ].join("\n");
+  const mailto = "mailto:arftechlimited@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  const note = document.querySelector("#form-note");
+  if (note) note.textContent = "Opening your email application. Review the message and send it to complete your enquiry.";
+  window.location.href = mailto;
+});
