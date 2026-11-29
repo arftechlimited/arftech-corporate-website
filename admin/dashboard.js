@@ -4,7 +4,7 @@
   const apiBase = typeof config.apiBaseUrl === "string" ? config.apiBaseUrl.replace(/\/$/, "") : "";
   const auth = () => window.arftechAuth;
   const $ = (selector) => document.querySelector(selector);
-  const state = { token: null, view: "overview" };
+  const state = { token: null, view: "overview", staffSearchTimer: null, organisationSearchTimer: null };
   const toast = (message) => {
     const node = $("#toast");
     node.textContent = message;
@@ -124,7 +124,9 @@
     renderStaff(rows);
   };
   const loadAudit = async () => {
-    const rows = await request("/api/v1/admin/audit?limit=100");
+    const eventType = $("#audit-event-filter").value;
+    const query = eventType ? "?eventType=" + encodeURIComponent(eventType) + "&limit=100" : "?limit=100";
+    const rows = await request("/api/v1/admin/audit" + query);
     const body = $("#audit-rows");
     if (!rows.length) { body.innerHTML = '<tr><td colspan="5" class="empty-cell">No audit events recorded.</td></tr>'; return; }
     body.innerHTML = rows.map(row => `<tr><td><span class="contact-name">${escapeHtml(label(row.event_type))}</span></td><td>${escapeHtml(row.actor_email)}<span class="subtext">${escapeHtml(row.actor_role)}</span></td><td>${escapeHtml(row.resource_type)}<span class="subtext">${escapeHtml(row.resource_id || "—")}</span></td><td><code class="audit-metadata">${escapeHtml(JSON.stringify(row.metadata || {}))}</code></td><td>${escapeHtml(formatDate(row.created_at))}</td></tr>`).join("");
@@ -173,8 +175,15 @@
   $("#refresh-organisations").addEventListener("click", loadCurrentView);
   $("#refresh-staff").addEventListener("click", loadCurrentView);
   $("#refresh-audit").addEventListener("click", loadCurrentView);
-  $("#staff-search").addEventListener("input", () => { if (state.view === "staff") loadCurrentView(); });
-  $("#organisation-search").addEventListener("input", () => { if (state.view === "organisations") loadCurrentView(); });
+  $("#staff-search").addEventListener("input", () => {
+    window.clearTimeout(state.staffSearchTimer);
+    state.staffSearchTimer = window.setTimeout(() => { if (state.view === "staff") loadCurrentView(); }, 250);
+  });
+  $("#organisation-search").addEventListener("input", () => {
+    window.clearTimeout(state.organisationSearchTimer);
+    state.organisationSearchTimer = window.setTimeout(() => { if (state.view === "organisations") loadCurrentView(); }, 250);
+  });
+  $("#audit-event-filter").addEventListener("change", () => { if (state.view === "audit") loadCurrentView(); });
   $("#organisation-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
