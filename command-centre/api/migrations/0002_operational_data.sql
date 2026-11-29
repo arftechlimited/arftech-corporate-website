@@ -33,6 +33,12 @@ ALTER TABLE projects
 ALTER TABLE projects
   ADD CONSTRAINT uq_projects_id_organisation UNIQUE (id, organisation_id);
 
+-- Tenant membership foreign keys prevent assigning records to users outside the organisation.
+ALTER TABLE projects
+  ADD CONSTRAINT fk_projects_owner_membership
+  FOREIGN KEY (organisation_id, owner_user_id)
+  REFERENCES organisation_memberships(organisation_id, user_id);
+
 CREATE TABLE tasks (
   id uuid PRIMARY KEY,
   organisation_id uuid NOT NULL REFERENCES organisations(id) ON DELETE RESTRICT,
@@ -51,6 +57,12 @@ CREATE TABLE tasks (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((status = 'done' AND completed_at IS NOT NULL) OR status <> 'done'),
+  CONSTRAINT fk_tasks_creator_membership
+    FOREIGN KEY (organisation_id, created_by_user_id)
+    REFERENCES organisation_memberships(organisation_id, user_id),
+  CONSTRAINT fk_tasks_assignee_membership
+    FOREIGN KEY (organisation_id, assignee_user_id)
+    REFERENCES organisation_memberships(organisation_id, user_id),
   CONSTRAINT fk_tasks_project_same_organisation
     FOREIGN KEY (project_id, organisation_id)
     REFERENCES projects(id, organisation_id) ON DELETE RESTRICT
@@ -72,7 +84,10 @@ CREATE TABLE enquiries (
   next_action_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (organisation_id, reference_code)
+  UNIQUE (organisation_id, reference_code),
+  CONSTRAINT fk_enquiries_owner_membership
+    FOREIGN KEY (organisation_id, owner_user_id)
+    REFERENCES organisation_memberships(organisation_id, user_id)
 );
 
 CREATE TABLE approvals (
@@ -91,6 +106,15 @@ CREATE TABLE approvals (
   decided_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT fk_approvals_requester_membership
+    FOREIGN KEY (organisation_id, requested_by_user_id)
+    REFERENCES organisation_memberships(organisation_id, user_id),
+  CONSTRAINT fk_approvals_assignee_membership
+    FOREIGN KEY (organisation_id, assigned_to_user_id)
+    REFERENCES organisation_memberships(organisation_id, user_id),
+  CONSTRAINT fk_approvals_decider_membership
+    FOREIGN KEY (organisation_id, decided_by_user_id)
+    REFERENCES organisation_memberships(organisation_id, user_id),
   CHECK (
     (status IN ('approved', 'rejected') AND decided_by_user_id IS NOT NULL AND decided_at IS NOT NULL)
     OR status NOT IN ('approved', 'rejected')
@@ -99,6 +123,11 @@ CREATE TABLE approvals (
 
 ALTER TABLE audit_events
   ADD COLUMN organisation_id uuid REFERENCES organisations(id) ON DELETE RESTRICT;
+
+ALTER TABLE audit_events
+  ADD CONSTRAINT fk_audit_actor_membership
+  FOREIGN KEY (organisation_id, actor_user_id)
+  REFERENCES organisation_memberships(organisation_id, user_id);
 
 CREATE INDEX idx_memberships_user_status
   ON organisation_memberships (user_id, membership_status);
