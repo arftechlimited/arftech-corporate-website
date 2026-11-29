@@ -47,7 +47,7 @@ async function validateOwner(tx: ApprovalTransaction, organisationId: string, ow
 }
 
 /** Tenant- and division-scoped CRM enquiry repository. Contact data is kept out of audit metadata. */
-export class PostgresCrmRepository implements CrmRepository {
+export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository {
   constructor(private readonly db: ApprovalDatabase, private readonly uuid: () => string = randomUUID) {}
 
   async list(scope: CrmAccessScope, filters: { divisionId?: string; status?: EnquiryRow["status"] }) {
