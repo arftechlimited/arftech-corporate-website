@@ -157,6 +157,17 @@ test("cookie-backed session writes require CSRF validation before protected hand
   }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, sessionAuthentication);
 });
 
+test("serves the Command Centre interface from the API origin", async () => {
+  await withServer(undefined, async (base) => {
+    const response = await fetch(base + "/");
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type") ?? "", /text\\/html/);
+    const html = await response.text();
+    assert.match(html, /ARFTECH Command Centre/);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  });
+});
+
 test("protected API remains closed without configured identity provider", async () => {
   await withServer(undefined, async (base) => {
     const response = await fetch(`${base}/api/me`);
