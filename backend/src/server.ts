@@ -5,6 +5,7 @@ import helmet from "helmet";
 import healthRouter from "./routes/health";
 import enquiryRouter from "./routes/enquiries";
 import adminRouter from "./routes/admin";
+import projectsRouter from "./routes/projects";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -29,6 +30,7 @@ app.get("/", (_request, response) => response.status(200).json({
 app.use("/api/v1/health", healthRouter);
 app.use("/api/v1/enquiries", enquiryRouter);
 app.use("/api/v1/admin", adminRouter);
+app.use("/api/v1/admin/projects", projectsRouter);
 app.use((_request, response) => response.status(404).json({
   success: false, error: { code: "NOT_FOUND", message: "The requested resource was not found." },
 }));
