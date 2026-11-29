@@ -58,12 +58,12 @@ export class PostgresTaskRepository implements TaskRepository {
               t.priority, t.assignee_user_id, t.due_at, t.completed_at
        FROM tasks t
        WHERE t.organisation_id = $1::uuid
-         AND ($3::text IS NULL OR t.division_id = $3)
-         AND ($4::text IS NULL OR t.status = $4)
-         AND ($5::boolean = true OR t.division_id = ANY($6::text[])
-              OR t.project_id = ANY($7::uuid[]) OR t.assignee_user_id = $8::uuid)
+         AND ($2::text IS NULL OR t.division_id = $2)
+         AND ($3::text IS NULL OR t.status = $3)
+         AND ($4::boolean = true OR t.division_id = ANY($5::text[])
+              OR t.project_id = ANY($6::uuid[]) OR t.assignee_user_id = $7::uuid)
        ORDER BY t.due_at NULLS LAST, t.created_at DESC LIMIT 200`,
-      [scope.organisationId, scope.actorSubject, filters.divisionId ?? null, filters.status ?? null,
+      [scope.organisationId, filters.divisionId ?? null, filters.status ?? null,
         scope.organisationWide, scope.divisionIds, scope.projectIds, membership.rows[0].id],
     );
     return result.rows.map(mapTask);
