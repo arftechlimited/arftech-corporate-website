@@ -58,6 +58,8 @@ const sessionAuthentication = sessionStore && principalResolver
   ? createSessionAuthenticationMiddleware({ store: sessionStore, principalResolver })
   : undefined;
 
+const invitationRepository = database && issuer ? new PostgresInvitationRepository(database, issuer) : undefined;
+
 const authenticationRouter = loginConfiguredCount === loginEnvironment.length && database && sessionStore && principalResolver
   ? createOidcLoginRouter({
       issuer: issuer!,
