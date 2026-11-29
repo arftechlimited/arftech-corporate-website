@@ -17,8 +17,14 @@ try{
  await pool.query("INSERT INTO organisation_memberships(organisation_id,user_id,membership_status,joined_at) VALUES($1,$2,'active',now())",[organisationId,adminId]);
  const repo=new PostgresInvitationRepository(database,provider);
  const created=await repo.create(organisationId,adminSubject,{email,roles:[{role:"division_lead",divisionId:"software-engineering-digital-platforms"}],expiresInHours:72});
- assert.ok(created.id);assert.ok(Date.parse(created.expires_at)>Date.now());
+ assert.ok(created.id);assert.ok(Date.parse(created.expires_at)>Date.now());assert.match(created.invitationToken,/^[A-Za-z0-9_-]{43}$/);
  assert.equal((await repo.list(organisationId)).find(x=>x.id===created.id).status,"pending");
+ const storedToken=await pool.query("SELECT invitation_token_hash,email_delivery_status FROM organisation_invitations WHERE id=$1",[created.id]);
+ assert.equal(storedToken.rows[0].invitation_token_hash,createHash("sha256").update(created.invitationToken,"utf8").digest("hex"));
+ assert.equal(storedToken.rows[0].invitation_token_hash.includes(created.invitationToken),false);
+ assert.equal(storedToken.rows[0].email_delivery_status,"not_configured");
+ await repo.recordEmailDelivery(organisationId,created.id,"sent","resend-test-message");
+ assert.equal((await repo.list(organisationId)).find(x=>x.id===created.id).email_delivery_status,"sent");
  const before=await pool.query("SELECT id FROM platform_users WHERE identity_provider=$1 AND identity_subject=$2",[provider,provisionedSubject]);
  assert.equal(before.rowCount,0,"invitation does not create an identity before admin verification");
  await assert.rejects(()=>repo.create(organisationId,adminSubject,{email,roles:[{role:"staff"}],expiresInHours:24}),/invitation_already_pending/);
@@ -33,6 +39,8 @@ try{
  const second=await repo.create(organisationId,adminSubject,{email:"revoked-"+email,roles:[{role:"staff"}],expiresInHours:24});
  assert.equal(await repo.revoke(organisationId,adminSubject,second.id),true);
  assert.equal((await repo.list(organisationId)).find(x=>x.id===second.id).status,"revoked");
+ await repo.recordEmailDelivery(organisationId,second.id,"failed");
+ assert.equal((await repo.list(organisationId)).find(x=>x.id===second.id).email_delivery_status,"failed");
  assert.equal(await repo.acceptByTokenHash(createHash("sha256").update(second.invitationToken,"utf8").digest("hex"),revokedSubject,"revoked-"+email,"Revoked Invitee"),null);
  process.stdout.write("PostgreSQL onboarding integration checks passed: tenant-scoped issuance, expiry metadata, duplicate prevention, email-match enforcement, role assignment, single-use acceptance, replay protection and revocation.\n");
 }finally{
