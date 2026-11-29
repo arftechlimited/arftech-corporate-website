@@ -95,6 +95,9 @@ async function main() {
     const health = await api("/api/v1/health");
     assert.equal(health.status, 200, "health endpoint should be available");
 
+    const readiness = await api("/api/v1/health/ready");
+    assert.equal(readiness.status, 200, "readiness endpoint should confirm PostgreSQL connectivity");
+
     const invalid = await api("/api/v1/enquiries", {
       method: "POST",
       body: JSON.stringify({ fullName: "A", email: "invalid", category: "unknown" }),
