@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import express from "express";
 import { randomBytes } from "node:crypto";
 import { createOidcLoginRouter } from "./oidc-login-router.js";
 
@@ -10,7 +11,9 @@ const redirectUri = "https://api.arftech.com.ng/auth/oidc/callback";
 const postLoginRedirectUrl = "https://command.arftech.com.ng/";
 
 async function withServer(handler: ReturnType<typeof createOidcLoginRouter>, run: (baseUrl: string) => Promise<void>) {
-  const server = createServer(handler);
+  const app = express();
+  app.use(handler);
+  const server = createServer(app);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   assert.ok(address && typeof address === "object");
