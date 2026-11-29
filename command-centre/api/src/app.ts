@@ -5,8 +5,9 @@ import rateLimit from "express-rate-limit";
 import type { TokenVerifier } from "./security/principal.js";
 import { requireAuthenticated, requireAnyRole } from "./security/authorization.js";
 import { divisionsVisibleTo } from "./domain/divisions.js";
+import { auditRequest, type AuditSink } from "./security/audit.js";
 
-export function createApp(tokenVerifier?: TokenVerifier) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -14,6 +15,7 @@ export function createApp(tokenVerifier?: TokenVerifier) {
   app.use(cors({ origin: false }));
   app.use(express.json({ limit: "100kb" }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
+  app.use(auditRequest(auditSink));
 
   app.get("/healthz", (_req, res) => res.status(200).json({ status: "ok" }));
 
