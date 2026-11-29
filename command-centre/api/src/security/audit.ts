@@ -17,6 +17,7 @@ export interface AuditEvent {
 }
 
 export type AuditSink = (event: AuditEvent) => Promise<void>;
+export type AuditSinkErrorHandler = (error: unknown, event: AuditEvent) => void;
 
 declare global {
   namespace Express {
@@ -30,7 +31,7 @@ declare global {
  * Records request metadata only. Never serialises headers, query strings,
  * request bodies, bearer tokens, cookies or response bodies.
  */
-export function auditRequest(sink?: AuditSink) {
+export function auditRequest(sink?: AuditSink, onSinkError?: AuditSinkErrorHandler) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const requestId = randomUUID();
     req.auditRequestId = requestId;
@@ -60,8 +61,14 @@ export function auditRequest(sink?: AuditSink) {
       };
 
       // Audit persistence must not break a response already sent to a client.
-      // The sink must alert on its own persistence failures.
-      void sink(event).catch(() => undefined);
+      // Surface persistence failures to an operational alerting hook when supplied.
+      void sink(event).catch((error: unknown) => {
+        try {
+          onSinkError?.(error, event);
+        } catch {
+          // Alerting failures must never create an unhandled rejection.
+        }
+      });
     });
 
     next();
