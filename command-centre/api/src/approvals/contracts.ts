@@ -60,5 +60,5 @@ export const ApprovalPolicyInputSchema = z.object({
 export interface ApprovalPolicyInput {
   approvalType: string; approverRoles: string[]; escalationHours: number; active: boolean;
   stages?: Array<{ approverRoles: string[]; assignedToUserId?: string | null }>;
-  financialLimit?: { currency: string; maxAmount: string; requiredRoles: string[] };
+  financialLimit?: { currency: string; maxAmount: string; requiredRoles: string[] };\n  financialTiers?: { currency: string; tiers: Array<{ maxAmount: string; requiredRoles: string[] }> };
 }
