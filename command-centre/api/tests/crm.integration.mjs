@@ -15,6 +15,10 @@ try {
   adminUrl.pathname = `/${databaseName}`;
   const connectionString = adminUrl.toString();
   pool = new Pool({ connectionString, max: 5 });
+  // Forced database teardown can close idle pooled clients with PostgreSQL 57P01.
+  pool.on("error", (error) => {
+    if (error.code !== "57P01") process.stderr.write(`Unexpected CRM test pool error: ${error.message}\\n`);
+  });
   await runMigrations(pool, { directory: join(process.cwd(), "migrations") });
   db = new PostgresDatabase({ connectionString, maxConnections: 5 });
   const orgA = randomUUID(), orgB = randomUUID();
