@@ -127,10 +127,11 @@ export class PostgresHrRepository implements HrRepository {
        WHERE l.organisation_id = $1::uuid AND u.identity_subject = $2
          AND m.membership_status = 'active'
          AND ($3::text IS NULL OR l.status = $3)
-         AND ($4::boolean = true OR s.division_id = ANY($5::text[]) OR s.user_id = u.id)
+         AND ($4::boolean = true OR (s.division_id = ANY($5::text[]) AND $6::boolean = true) OR s.user_id = u.id)
        ORDER BY l.created_at DESC LIMIT 200`,
       [scope.organisationId, scope.actorSubject, filters.status ?? null,
-        scope.organisationWide, scope.divisionIds],
+        scope.organisationWide, scope.divisionIds,
+        scope.roles.some((role) => role === "super_admin" || role === "executive" || role === "division_lead")],
     );
     return result.rows.map(mapLeave);
   }
@@ -193,10 +194,11 @@ export class PostgresHrRepository implements HrRepository {
          AND actor_m.membership_status = 'active'
          AND ($3::date IS NULL OR a.work_date >= $3::date)
          AND ($4::date IS NULL OR a.work_date <= $4::date)
-         AND ($5::boolean = true OR s.division_id = ANY($6::text[]) OR s.user_id = actor_u.id)
+         AND ($5::boolean = true OR (s.division_id = ANY($6::text[]) AND $7::boolean = true) OR s.user_id = actor_u.id)
        ORDER BY a.work_date DESC, a.clock_in_at DESC LIMIT 200`,
       [scope.organisationId, scope.actorSubject, filters.from ?? null, filters.to ?? null,
-        scope.organisationWide, scope.divisionIds],
+        scope.organisationWide, scope.divisionIds,
+        scope.roles.some((role) => role === "super_admin" || role === "executive" || role === "division_lead")],
     );
     return result.rows.map((r) => ({
       id: r.id, staffProfileId: r.staff_profile_id, workDate: isoDate(r.work_date),
