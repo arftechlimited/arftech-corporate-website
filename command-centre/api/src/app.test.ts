@@ -24,8 +24,9 @@ async function withServer(
   financeRepository?: FinanceRepository,
   hrRepository?: HrRepository,
   sessionAuthentication?: RequestHandler,
+  readinessCheck?: () => Promise<boolean>,
 ) {
-  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository, approvalRepository, financeRepository, hrRepository, undefined, undefined, undefined, undefined, sessionAuthentication).listen(0, "127.0.0.1");
+  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository, approvalRepository, financeRepository, hrRepository, undefined, undefined, readinessCheck, undefined, sessionAuthentication).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   try {
@@ -45,6 +46,66 @@ const divisionLead: AuthenticatedPrincipal = {
   organisationId: "arftech",
 };
 
+
+test("protected production readiness endpoint rejects unauthorised roles", async () => {
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const response = await fetch(`${base}/api/admin/production-readiness`, {
+      headers: { authorization: "Bearer test-token" },
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "insufficient_permission" });
+  });
+});
+
+test("executive production readiness reports safe configuration and live database status", async () => {
+  const original = process.env;
+  process.env = {
+    ...original,
+    DATABASE_URL: "postgresql://user:password@database.invalid:5432/platform",
+    OIDC_ISSUER: "https://identity.example/tenant",
+    OIDC_CLIENT_ID: "command-centre",
+    OIDC_CLIENT_SECRET: "secret-value-must-not-leak",
+    OIDC_REDIRECT_URI: "https://command.arftech.com.ng/auth/oidc/callback",
+    OIDC_POST_LOGIN_REDIRECT_URL: "https://command.arftech.com.ng/",
+    OIDC_TRANSACTION_ENCRYPTION_KEY: "a".repeat(64),
+    PGSSL: "true",
+  };
+  try {
+    await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+      const response = await fetch(`${base}/api/admin/production-readiness`, {
+        headers: { authorization: "Bearer test-token" },
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      const body = await response.json() as {
+        status: string; databaseConnectivity: string; readyForBrowserLogin: boolean;
+        items: Array<{ code: string }>;
+      };
+      assert.equal(body.status, "ready_with_warnings");
+      assert.equal(body.databaseConnectivity, "reachable");
+      assert.equal(body.readyForBrowserLogin, true);
+      assert.ok(body.items.some(item => item.code === "invitation_email"));
+      const serialized = JSON.stringify(body);
+      assert.equal(serialized.includes("secret-value-must-not-leak"), false);
+      assert.equal(serialized.includes("database.invalid"), false);
+    }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, async () => true);
+  } finally {
+    process.env = original;
+  }
+});
+
+test("production readiness masks database connectivity failures", async () => {
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const response = await fetch(`${base}/api/admin/production-readiness`, {
+      headers: { authorization: "Bearer test-token" },
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { databaseConnectivity: string };
+    assert.equal(body.databaseConnectivity, "unavailable");
+  }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, async () => {
+    throw new Error("database password and host must not leak");
+  });
+});
 
 test("cookie-backed session authenticates API when OIDC bearer verifier is not configured", async () => {
   const sessionAuthentication = createSessionAuthenticationMiddleware({
