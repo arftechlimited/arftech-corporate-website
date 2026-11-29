@@ -7,6 +7,7 @@ export type AuditOutcome = "success" | "denied" | "failure";
 export interface AuditEvent {
   id: string;
   actorSubject: string | null;
+  organisationId?: string;
   action: string;
   resourceType: string;
   outcome: AuditOutcome;
@@ -48,6 +49,7 @@ export function auditRequest(sink?: AuditSink, onSinkError?: AuditSinkErrorHandl
       const event: AuditEvent = {
         id: randomUUID(),
         actorSubject: principal?.subject ?? null,
+        organisationId: principal?.organisationId,
         action: req.method,
         // Route template avoids leaking identifiers embedded in URL paths.
         resourceType: req.route?.path
