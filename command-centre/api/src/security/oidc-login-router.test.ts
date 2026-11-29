@@ -7,7 +7,7 @@ import { createOidcLoginRouter } from "./oidc-login-router.js";
 
 const issuer = "https://identity.example/tenant";
 const clientId = "arftech-command-centre";
-const redirectUri = "https://api.arftech.com.ng/auth/oidc/callback";
+const redirectUri = "https://command.arftech.com.ng/auth/oidc/callback";
 const postLoginRedirectUrl = "https://command.arftech.com.ng/";
 
 async function withServer(handler: ReturnType<typeof createOidcLoginRouter>, run: (baseUrl: string) => Promise<void>) {
@@ -138,5 +138,6 @@ test("logout requires CSRF validation before revoking and clears session cookies
 test("rejects issuer query strings and insecure provider or redirect endpoints", () => {
   assert.throws(() => setup({ issuer: "https://identity.example/tenant?next=unsafe" }), /issuer_must_not_contain_query/);
   assert.throws(() => setup({ issuer: "http://identity.example/tenant" }), /must_be_https/);
-  assert.throws(() => setup({ redirectUri: "http://api.arftech.com.ng/auth/oidc/callback" }), /must_be_https/);
+  assert.throws(() => setup({ redirectUri: "http://command.arftech.com.ng/auth/oidc/callback" }), /must_be_https/);
+  assert.throws(() => setup({ redirectUri: "https://api.arftech.com.ng/auth/oidc/callback" }), /must_share_origin/);
 });
