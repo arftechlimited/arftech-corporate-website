@@ -44,6 +44,16 @@ The response contract includes active projects, at-risk projects, open and overd
 - A PostgreSQL repository implementation is available in `src/approvals/postgres-approval-repository.ts`. It verifies active organisation membership, checks assignee membership and approver role, locks pending records before decisions, prevents self-approval, and writes decision audit events in the same transaction.
 - The repository requires a database adapter with real transaction support. No PostgreSQL driver, connection pool, database, or runtime injection is configured yet; the API routes therefore remain fail-closed. No approval records are fabricated.
 
+## People, HR and leave management
+
+- `GET /api/hr/staff` returns the tenant-scoped staff directory; division leads are restricted to their assigned divisions.
+- `POST /api/hr/staff` creates an employment profile only for an existing active organisation member. It does not create login credentials or assign platform roles.
+- `GET /api/hr/leave-requests` lists the caller's own requests and the requests visible to their authorised division/organisation scope.
+- `POST /api/hr/leave-requests` submits a leave request and its approval item in one PostgreSQL transaction. Approval decisions made through the governance API synchronize the leave status through a database trigger.
+- HR migration `migrations/0004_people_hr.sql` adds staff profiles and leave requests with tenant-aware foreign keys and indexes.
+- The initial directory stores only employment essentials: employee code, division, job title, status, start/end dates and manager link. It deliberately excludes BVN, NIN, bank details, payroll and medical records.
+- The PostgreSQL repository is `src/hr/postgres-hr-repository.ts`. Routes fail closed until a real database adapter and repository are configured. Identity onboarding, role provisioning, attendance capture, payroll and announcements are not yet enabled.
+
 ## Finance and procurement API
 
 - `GET /api/finance/suppliers` and `POST /api/finance/suppliers` manage organisation-scoped supplier records; finance, executive and super-administrator roles only.
