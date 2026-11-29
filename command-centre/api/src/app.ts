@@ -8,8 +8,9 @@ import { divisionsVisibleTo } from "./domain/divisions.js";
 import { auditRequest, type AuditSink } from "./security/audit.js";
 import { ExecutiveOverviewSchema, type ExecutiveOverviewProvider } from "./dashboard/overview.js";
 import { CreateProjectSchema, ProjectListSchema, type ProjectRepository } from "./projects/contracts.js";
+import { CreateTaskSchema, UpdateTaskSchema, TaskListSchema, type TaskRepository, TaskStatusSchema } from "./tasks/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -101,6 +102,95 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       res.status(201).json({ project });
     } catch {
       res.status(503).json({ error: "project_creation_temporarily_unavailable" });
+    }
+  });
+
+
+  app.get("/api/tasks", requireAuthenticated, async (req, res) => {
+    const principal = req.principal!;
+    if (!taskRepository || !principal.organisationId) {
+      res.status(503).json({ error: "task_data_source_not_configured" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    const divisionId = typeof req.query.divisionId === "string" ? req.query.divisionId : undefined;
+    const statusValue = typeof req.query.status === "string" ? req.query.status : undefined;
+    const parsedStatus = statusValue === undefined ? undefined : TaskStatusSchema.safeParse(statusValue);
+    if (parsedStatus && !parsedStatus.success) {
+      res.status(400).json({ error: "invalid_task_status_filter" });
+      return;
+    }
+    if (divisionId && !organisationWide && !principal.divisionIds.includes(divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" });
+      return;
+    }
+    try {
+      const tasks = TaskListSchema.parse(await taskRepository.list({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        divisionIds: principal.divisionIds, projectIds: principal.projectIds, organisationWide,
+      }, { divisionId, status: parsedStatus?.success ? parsedStatus.data : undefined }));
+      res.status(200).json({ tasks });
+    } catch {
+      res.status(503).json({ error: "task_data_temporarily_unavailable" });
+    }
+  });
+
+  app.post("/api/tasks", requireAnyRole("super_admin", "executive", "division_lead", "project_manager"), async (req, res) => {
+    const principal = req.principal!;
+    if (!taskRepository || !principal.organisationId) {
+      res.status(503).json({ error: "task_data_source_not_configured" });
+      return;
+    }
+    const parsed = CreateTaskSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_task_input" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    if (!organisationWide && !principal.divisionIds.includes(parsed.data.divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" });
+      return;
+    }
+    try {
+      const task = await taskRepository.create({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        divisionIds: principal.divisionIds, projectIds: principal.projectIds, organisationWide,
+      }, parsed.data);
+      res.status(201).json({ task });
+    } catch {
+      res.status(503).json({ error: "task_creation_temporarily_unavailable" });
+    }
+  });
+
+  app.patch("/api/tasks/:taskId", requireAnyRole("super_admin", "executive", "division_lead", "project_manager", "staff"), async (req, res) => {
+    const principal = req.principal!;
+    const taskId = typeof req.params.taskId === "string" ? req.params.taskId : undefined;
+    if (!taskId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(taskId)) {
+      res.status(400).json({ error: "invalid_task_id" });
+      return;
+    }
+    if (!taskRepository || !principal.organisationId) {
+      res.status(503).json({ error: "task_data_source_not_configured" });
+      return;
+    }
+    const parsed = UpdateTaskSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_task_update" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    try {
+      const task = await taskRepository.update({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        divisionIds: principal.divisionIds, projectIds: principal.projectIds, organisationWide,
+      }, taskId, parsed.data);
+      if (task === null) {
+        res.status(404).json({ error: "task_not_found" });
+        return;
+      }
+      res.status(200).json({ task });
+    } catch {
+      res.status(503).json({ error: "task_update_temporarily_unavailable" });
     }
   });
 
