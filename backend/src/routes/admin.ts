@@ -92,4 +92,29 @@ router.patch("/enquiries/:id/status", requireRole("admin", "staff"), async (requ
     next(error);
   } finally { client.release(); }
 });
+
+router.get("/audit", requireRole("admin"), async (request, response, next) => {
+  if (!pool) {
+    response.status(503).json({ success: false, error: { code: "DATABASE_NOT_CONFIGURED", message: "The audit log is not available." } });
+    return;
+  }
+  const rawLimit = Number(request.query.limit ?? 50);
+  const rawOffset = Number(request.query.offset ?? 0);
+  const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 50;
+  const offset = Number.isInteger(rawOffset) ? Math.max(rawOffset, 0) : 0;
+  const eventType = typeof request.query.eventType === "string" ? request.query.eventType.trim().slice(0, 80) : "";
+  try {
+    const result = await pool.query(
+      `SELECT a.id, a.event_type, a.resource_type, a.resource_id, a.metadata, a.created_at,
+              s.email AS actor_email, s.role AS actor_role
+       FROM audit_events a
+       JOIN staff_users s ON s.id = a.staff_user_id
+       WHERE ($1::text = '' OR a.event_type = $1)
+       ORDER BY a.created_at DESC LIMIT $2 OFFSET $3`,
+      [eventType, limit, offset],
+    );
+    response.json({ success: true, data: result.rows, pagination: { limit, offset, count: result.rowCount } });
+  } catch (error) { next(error); }
+});
+
 export default router;
