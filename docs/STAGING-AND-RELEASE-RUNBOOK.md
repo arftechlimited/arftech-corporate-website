@@ -45,6 +45,8 @@ Do not paste credentials, tokens, private keys, BVN/NIN, or real customer inform
 
 Do not provision a real staff account until the company has approved the identity provider and access owner.
 
+The enquiry endpoint currently uses the default in-process rate-limit store. This is suitable for the current single-process development/test setup only: counters reset on restart and are not shared across multiple instances. Before running multiple API instances, configure a supported shared rate-limit store (for example, the approved Valkey/Redis service) and test that limits are enforced across instances. When deployed behind a reverse proxy, configure Express proxy trust only for the exact trusted proxy hop count confirmed for that hosting path; do not blindly trust arbitrary forwarded headers.
+
 ## 5. Required staging tests
 
 - `GET /api/v1/health` returns 200 while the process is running.
