@@ -117,6 +117,13 @@ export class PostgresFinanceRepository implements FinanceRepository {
       const requisitionId = this.uuid();
       const approvalId = this.uuid();
       const approvalReference = input.referenceCode;
+      await tx.query(
+        `INSERT INTO approvals
+          (id, organisation_id, requested_by_user_id, approval_type, resource_type, resource_id, summary)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, 'procurement', 'purchase_requisition', $4, $5)`,
+        [approvalId, scope.organisationId, userId, requisitionId,
+          `Purchase requisition ${approvalReference}: ${input.title}`],
+      );
       const inserted = await tx.query<RequisitionRow>(
         `INSERT INTO purchase_requisitions
           (id, organisation_id, reference_code, division_id, supplier_id, title, justification,
@@ -127,13 +134,6 @@ export class PostgresFinanceRepository implements FinanceRepository {
         [requisitionId, scope.organisationId, input.referenceCode, input.divisionId,
           input.supplierId ?? null, input.title, input.justification, input.amount,
           input.currency, userId, approvalId],
-      );
-      await tx.query(
-        `INSERT INTO approvals
-          (id, organisation_id, requested_by_user_id, approval_type, resource_type, resource_id, summary)
-         VALUES ($1::uuid, $2::uuid, $3::uuid, 'procurement', 'purchase_requisition', $4, $5)`,
-        [approvalId, scope.organisationId, userId, requisitionId,
-          `Purchase requisition ${approvalReference}: ${input.title}`],
       );
       await tx.query(
         `INSERT INTO audit_events
