@@ -5,14 +5,16 @@ import { createApp } from "./app.js";
 import type { AuthenticatedPrincipal, TokenVerifier } from "./security/principal.js";
 import type { ExecutiveOverviewProvider } from "./dashboard/overview.js";
 import type { ProjectRepository } from "./projects/contracts.js";
+import type { TaskRepository } from "./tasks/contracts.js";
 
 async function withServer(
   verifier: TokenVerifier | undefined,
   run: (baseUrl: string) => Promise<void>,
   overviewProvider?: ExecutiveOverviewProvider,
   projectRepository?: ProjectRepository,
+  taskRepository?: TaskRepository,
 ) {
-  const server = createApp(verifier, undefined, overviewProvider, projectRepository).listen(0, "127.0.0.1");
+  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   try {
@@ -187,4 +189,70 @@ test("project creation validates input and returns provider result", async () =>
     assert.equal(response.status, 201);
     assert.deepEqual(await response.json(), { project: { id: "created-project" } });
   }, undefined, repository);
+});
+
+
+test("task API remains unavailable without a configured repository", async () => {
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const response = await fetch(`${base}/api/tasks`, { headers: { authorization: "Bearer test-token" } });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "task_data_source_not_configured" });
+  });
+});
+
+test("task creation blocks a division lead from another division", async () => {
+  let called = false;
+  const repository: TaskRepository = {
+    list: async () => [],
+    create: async () => { called = true; return {}; },
+    update: async () => null,
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const response = await fetch(`${base}/api/tasks`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({ divisionId: "software-engineering-digital-platforms", title: "Out of scope" }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(called, false);
+  }, undefined, undefined, repository);
+});
+
+test("task list validates status filters and passes tenant scope to repository", async () => {
+  let receivedScope: unknown;
+  const repository: TaskRepository = {
+    list: async (scope, filters) => { receivedScope = scope; assert.deepEqual(filters, { divisionId: undefined, status: "blocked" }); return []; },
+    create: async () => ({}),
+    update: async () => null,
+  };
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const bad = await fetch(`${base}/api/tasks?status=unknown`, { headers: { authorization: "Bearer test-token" } });
+    assert.equal(bad.status, 400);
+    const good = await fetch(`${base}/api/tasks?status=blocked`, { headers: { authorization: "Bearer test-token" } });
+    assert.equal(good.status, 200);
+    assert.deepEqual(await good.json(), { tasks: [] });
+    assert.equal((receivedScope as { organisationId: string }).organisationId, "arftech");
+  }, undefined, undefined, repository);
+});
+
+test("task updates reject invalid identifiers and return not found safely", async () => {
+  const repository: TaskRepository = {
+    list: async () => [],
+    create: async () => ({}),
+    update: async () => null,
+  };
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const bad = await fetch(`${base}/api/tasks/not-a-uuid`, {
+      method: "PATCH",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({ status: "done" }),
+    });
+    assert.equal(bad.status, 400);
+    const missing = await fetch(`${base}/api/tasks/123e4567-e89b-42d3-a456-426614174000`, {
+      method: "PATCH",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({ status: "done" }),
+    });
+    assert.equal(missing.status, 404);
+  }, undefined, undefined, repository);
 });
