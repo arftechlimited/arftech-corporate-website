@@ -11,7 +11,7 @@ import { ExecutiveOverviewSchema, type ExecutiveOverviewProvider } from "./dashb
 import { CreateProjectSchema, ProjectListSchema, type ProjectRepository } from "./projects/contracts.js";
 import { CreateTaskSchema, UpdateTaskSchema, TaskListSchema, type TaskRepository, TaskStatusSchema } from "./tasks/contracts.js";
 import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, EnquiryStatusSchema, type CrmRepository } from "./crm/contracts.js";
-import { CreateApprovalSchema, DecideApprovalSchema, ApprovalListSchema, ApprovalStatusSchema, type ApprovalRepository } from "./approvals/contracts.js";
+import { CreateApprovalSchema, DecideApprovalSchema, ApprovalListSchema, ApprovalStatusSchema, ApprovalPolicyInputSchema, type ApprovalRepository } from "./approvals/contracts.js";
 import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSchema, SupplierListSchema, RequisitionListSchema, BudgetListSchema, FinanceSummarySchema, CurrencySchema, PurchaseRequisitionSchema, type FinanceRepository } from "./finance/contracts.js";
 import { createPartnershipRouter } from "./partnerships/routes.js";
 import type { PartnershipRepository } from "./partnerships/contracts.js";
@@ -337,6 +337,39 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       res.status(200).json({ events });
     } catch { res.status(503).json({ error: "approval_history_temporarily_unavailable" }); }
   });
+
+  app.get("/api/approvals/policies", requireAnyRole("super_admin"), async (req, res) => {
+    const principal = req.principal!;
+    if (!approvalRepository?.listPolicies || !principal.organisationId) {
+      res.status(503).json({ error: "approval_policy_data_source_not_configured" }); return;
+    }
+    try {
+      const policies = await approvalRepository.listPolicies({
+        organisationId: principal.organisationId, actorSubject: principal.subject, roles: principal.roles,
+      });
+      res.status(200).json({ policies });
+    } catch {
+      res.status(503).json({ error: "approval_policies_temporarily_unavailable" });
+    }
+  });
+
+  app.put("/api/approvals/policies", requireAnyRole("super_admin"), async (req, res) => {
+    const principal = req.principal!;
+    if (!approvalRepository?.upsertPolicy || !principal.organisationId) {
+      res.status(503).json({ error: "approval_policy_data_source_not_configured" }); return;
+    }
+    const parsed = ApprovalPolicyInputSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_approval_policy" }); return; }
+    try {
+      const policy = await approvalRepository.upsertPolicy({
+        organisationId: principal.organisationId, actorSubject: principal.subject, roles: principal.roles,
+      }, parsed.data);
+      res.status(200).json({ policy });
+    } catch {
+      res.status(503).json({ error: "approval_policy_update_temporarily_unavailable" });
+    }
+  });
+
   app.get("/api/approvals", requireAuthenticated, async (req, res) => {
     const principal = req.principal!;
     if (!approvalRepository || !principal.organisationId) {
@@ -411,7 +444,10 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
         return;
       }
       res.status(200).json({ approval });
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "approval_policy_role_required") {
+        res.status(403).json({ error: "approval_policy_role_required" }); return;
+      }
       res.status(503).json({ error: "approval_decision_temporarily_unavailable" });
     }
   });
