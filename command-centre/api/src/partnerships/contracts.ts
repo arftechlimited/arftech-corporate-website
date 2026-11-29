@@ -58,7 +58,7 @@ export const ProposalSchema = z.object({
 }).strict();
 export const CreateProposalSchema = z.object({
   opportunityId: z.string().uuid(), referenceCode: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9-]+$/),
-  title: z.string().trim().min(3).max(200), summary: z.string().trim().max(5000).nullable().optional(),
+  title: z.string().trim().min(3).max(200), version: z.number().int().min(1).max(99).optional(), summary: z.string().trim().max(5000).nullable().optional(),
   documentUrl: z.string().url().nullable().optional(),
 }).strict();
 export const UpdateProposalSchema = z.object({
