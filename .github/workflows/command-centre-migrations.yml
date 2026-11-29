@@ -70,3 +70,12 @@ jobs:
               AND to_regclass('public.contract_governance_events') IS NOT NULL
               AS schema_ready
           " | grep -q t
+      - name: Verify tenant isolation constraints
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: arftech_test
+          PGUSER: migration_test
+          PGPASSWORD: migration_test_only
+        run: |
+          psql --set ON_ERROR_STOP=1 --file command-centre/api/tests/tenant-isolation.sql
