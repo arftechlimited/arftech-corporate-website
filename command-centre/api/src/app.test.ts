@@ -591,3 +591,59 @@ test("HR staff profile creation is restricted to executive administrators", asyn
     assert.equal(created, false);
   }, undefined, undefined, undefined, undefined, undefined, undefined, hrRepository);
 });
+
+
+test("attendance API validates ranges and keeps clock events self-service", async () => {
+  let scopeDivisionIds: readonly string[] = [];
+  const hrRepository: HrRepository = {
+    listStaff: async () => [], createStaff: async () => ({}),
+    listLeaveRequests: async () => [], createLeaveRequest: async () => ({}),
+    listAttendance: async (scope) => { scopeDivisionIds = scope.divisionIds; return []; },
+    clockIn: async () => ({
+      id: "9c00b741-4a8a-4c35-a8f9-1c98e13d10c1",
+      staffProfileId: "9c00b741-4a8a-4c35-a8f9-1c98e13d10c2",
+      workDate: "2026-11-29", clockInAt: "2026-11-29T08:00:00.000Z",
+      clockOutAt: null, status: "present",
+    }),
+    clockOut: async () => ({}), listAnnouncements: async () => [],
+    createAnnouncement: async () => ({}),
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const invalid = await fetch(`${base}/api/hr/attendance?from=2026-12-10&to=2026-12-01`, {
+      headers: { authorization: "Bearer test-token" },
+    });
+    assert.equal(invalid.status, 400);
+    const listed = await fetch(`${base}/api/hr/attendance?from=2026-11-01&to=2026-11-29`, {
+      headers: { authorization: "Bearer test-token" },
+    });
+    assert.equal(listed.status, 200);
+    assert.deepEqual(scopeDivisionIds, ["artificial-intelligence-automation"]);
+    const clocked = await fetch(`${base}/api/hr/attendance/clock-in`, {
+      method: "POST", headers: { authorization: "Bearer test-token" },
+    });
+    assert.equal(clocked.status, 201);
+  }, undefined, undefined, undefined, undefined, undefined, undefined, hrRepository);
+});
+
+test("division leads cannot publish organisation-wide announcements", async () => {
+  let published = false;
+  const hrRepository: HrRepository = {
+    listStaff: async () => [], createStaff: async () => ({}),
+    listLeaveRequests: async () => [], createLeaveRequest: async () => ({}),
+    listAttendance: async () => [], clockIn: async () => ({}), clockOut: async () => ({}),
+    listAnnouncements: async () => [],
+    createAnnouncement: async () => { published = true; return {}; },
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const response = await fetch(`${base}/api/hr/announcements`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "Company-wide notice",
+        body: "This announcement is intended for everyone in the organisation.",
+      }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(published, false);
+  }, undefined, undefined, undefined, undefined, undefined, undefined, hrRepository);
+});
