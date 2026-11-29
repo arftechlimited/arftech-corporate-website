@@ -20,8 +20,9 @@ async function withServer(
   crmRepository?: CrmRepository,
   approvalRepository?: ApprovalRepository,
   financeRepository?: FinanceRepository,
+  hrRepository?: HrRepository,
 ) {
-  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository, approvalRepository, financeRepository).listen(0, "127.0.0.1");
+  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository, approvalRepository, financeRepository, hrRepository).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   try {
