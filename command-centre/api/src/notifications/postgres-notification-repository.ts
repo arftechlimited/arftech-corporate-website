@@ -1,5 +1,6 @@
 import type { ApprovalDatabase } from "../approvals/postgres-approval-repository.js";
-import type { NotificationAccessScope, NotificationRepository } from "./contracts.js";
+import { randomUUID } from "node:crypto";
+import type { CreateNotificationInput, NotificationAccessScope, NotificationRepository } from "./contracts.js";
 
 interface NotificationRow {
   id: string; event_type: string; title: string; body: string;
@@ -16,6 +17,40 @@ const mapNotification = (row: NotificationRow) => ({
 /** Inbox access is resolved from the verified identity subject and active tenant membership. */
 export class PostgresNotificationRepository implements NotificationRepository {
   constructor(private readonly db: ApprovalDatabase) {}
+
+
+  async create(organisationId: string, input: CreateNotificationInput) {
+    return this.db.transaction(async (tx) => {
+      const recipient = await tx.query<{ id: string }>(
+        `SELECT u.id FROM platform_users u
+         JOIN organisation_memberships m ON m.user_id=u.id
+         JOIN organisations o ON o.id=m.organisation_id
+         WHERE u.id=$1::uuid AND m.organisation_id=$2::uuid
+           AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+         FOR SHARE`, [input.recipientUserId, organisationId]);
+      if (!recipient.rows[0]) throw new Error("notification_recipient_must_be_active_tenant_member");
+      const inserted = await tx.query<NotificationRow>(
+        `INSERT INTO user_notifications
+          (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::uuid,$9)
+         ON CONFLICT (organisation_id,recipient_user_id,dedupe_key) DO NOTHING
+         RETURNING id,event_type,title,body,resource_type,resource_id,read_at,created_at`,
+        [randomUUID(),organisationId,input.recipientUserId,input.eventType,input.title,input.body,
+          input.resourceType??null,input.resourceId??null,input.dedupeKey]);
+      if (inserted.rows[0]) {
+        await tx.query(
+          `INSERT INTO notification_delivery_attempts (id,notification_id,channel,attempt_number,status)
+           VALUES ($1::uuid,$2::uuid,'in_app',1,'sent')`, [randomUUID(),inserted.rows[0].id]);
+        return mapNotification(inserted.rows[0]);
+      }
+      const existing = await tx.query<NotificationRow>(
+        `SELECT id,event_type,title,body,resource_type,resource_id,read_at,created_at
+         FROM user_notifications WHERE organisation_id=$1::uuid AND recipient_user_id=$2::uuid AND dedupe_key=$3`,
+        [organisationId,input.recipientUserId,input.dedupeKey]);
+      if (!existing.rows[0]) throw new Error("notification_idempotency_lookup_failed");
+      return mapNotification(existing.rows[0]);
+    });
+  }
 
   async list(scope: NotificationAccessScope, unreadOnly: boolean) {
     const result = await this.db.query<NotificationRow>(
