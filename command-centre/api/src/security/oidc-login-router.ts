@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import {
@@ -13,6 +13,7 @@ import { createOidcLoginTransaction } from "./oidc-login-transaction.js";
 import type { PostgresOidcTransactionStore } from "./postgres-oidc-transaction-store.js";
 import type { PostgresWebSessionStore, ActiveWebSession } from "./postgres-session-store.js";
 import type { SessionPrincipalResolver } from "./session-authentication.js";
+import type { InvitationAcceptanceService } from "../admin/user-invitations.js";
 
 interface OidcDiscovery {
   issuer: string;
@@ -31,6 +32,7 @@ export interface OidcLoginRouterOptions {
   transactionStore: Pick<PostgresOidcTransactionStore, "create" | "consume">;
   sessionStore: Pick<PostgresWebSessionStore, "create" | "revoke" | "verifyCsrf">;
   principalResolver: SessionPrincipalResolver;
+  invitationAcceptance?: InvitationAcceptanceService;
   fetcher?: typeof fetch;
 }
 
@@ -128,11 +130,11 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
     return metadata;
   }
 
-  router.get("/auth/oidc/login", async (_req: Request, res: Response) => {
+  async function beginLogin(res: Response, invitationTokenHash?: string): Promise<void> {
     noStore(res);
     try {
       const metadata = await discovery();
-      const transaction = createOidcLoginTransaction();
+      const transaction = { ...createOidcLoginTransaction(), ...(invitationTokenHash ? { invitationTokenHash } : {}) };
       const browserBinding = randomBytes(32).toString("base64url");
       await options.transactionStore.create(transaction, browserBinding);
       const authorizationUrl = new URL(metadata.authorization_endpoint);
@@ -147,6 +149,23 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
       authorizationUrl.searchParams.set("code_challenge_method", "S256");
       setCookies(res, [createOidcBindingCookie(browserBinding)]);
       res.redirect(302, authorizationUrl.toString());
+    } catch {
+      res.status(503).json({ error: "identity_provider_temporarily_unavailable" });
+    }
+  }
+
+  router.get("/auth/oidc/login", async (_req: Request, res: Response) => beginLogin(res));
+
+  router.post("/auth/oidc/invitation-login", async (req: Request, res: Response) => {
+    noStore(res);
+    const token = typeof req.body?.invitationToken === "string" ? req.body.invitationToken : "";
+    if (!options.invitationAcceptance || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      res.status(400).json({ error: "invalid_invitation_token" });
+      return;
+    }
+    const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
+    try {
+      await beginLogin(res, tokenHash);
     } catch {
       res.status(503).json({ error: "identity_provider_temporarily_unavailable" });
     }
@@ -229,6 +248,25 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
           typeof payload.sub !== "string" || payload.sub.length === 0 ||
           payload.sub.length > 255 || payload.sub.trim() !== payload.sub) {
         throw new Error("oidc_id_token_claims_invalid");
+      }
+
+      if (transaction.invitationTokenHash) {
+        const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+        const emailVerified = payload.email_verified === true;
+        const displayName = typeof payload.name === "string" && payload.name.trim().length > 0
+          ? payload.name.trim().slice(0, 160)
+          : email;
+        if (!emailVerified || !email || email.length > 320 || !options.invitationAcceptance) {
+          res.status(403).json({ error: "verified_invitation_email_required" });
+          return;
+        }
+        const accepted = await options.invitationAcceptance.acceptByTokenHash(
+          transaction.invitationTokenHash, payload.sub, email, displayName,
+        );
+        if (!accepted) {
+          res.status(403).json({ error: "invitation_invalid_expired_or_email_mismatch" });
+          return;
+        }
       }
 
       const session = await options.sessionStore.create({
