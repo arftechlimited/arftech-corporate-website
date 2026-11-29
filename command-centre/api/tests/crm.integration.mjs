@@ -113,8 +113,8 @@ try {
   const otherTenantFollowUps = await crm.listFollowUps(scopeB);
   assert.equal(otherTenantFollowUps.length, 0, "follow-up queue is tenant isolated");
   const activitySummary = await crm.getActivitySummary(scopeA, divA);
-  assert.deepEqual(activitySummary, { total: 1, open: 1, overdue: 1, completed: 0, dueNext7Days: 0 },
-    "activity summary aggregates only visible division records");
+  assert.deepEqual(activitySummary, { total: 2, open: 2, overdue: 1, completed: 0, dueNext7Days: 1 },
+    "activity summary aggregates only visible division records, including upcoming follow-ups");
   const hiddenSummary = await crm.getActivitySummary(scopeB);
   assert.equal(hiddenSummary.total, 0, "activity summary is tenant isolated");
   const overdue = await crm.listActivities(scopeA, account.id, undefined, { overdue: true });
