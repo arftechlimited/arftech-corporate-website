@@ -478,7 +478,7 @@ test("finance requisition submission enforces division scope and decimal validat
     });
     assert.equal(outside.status, 403);
     assert.equal(called, false);
-  }, undefined, undefined, undefined, undefined, undefined, repository);
+  }, undefined, undefined, undefined, undefined, undefined, undefined, repository);
 });
 
 test("finance role can allocate budgets and repository receives tenant scope", async () => {
@@ -511,7 +511,7 @@ test("finance role can allocate budgets and repository receives tenant scope", a
     assert.equal(response.status, 201);
     assert.equal((await response.json() as { budget: { divisionId: string } }).budget.divisionId, "software-engineering-digital-platforms");
     assert.equal(capturedOrganisation, "arftech");
-  }, undefined, undefined, undefined, undefined, undefined, repository);
+  }, undefined, undefined, undefined, undefined, undefined, undefined, repository);
 });
 
 
