@@ -43,7 +43,7 @@ export class PostgresOidcTransactionStore {
         transaction.codeChallengeMethod !== "S256" ||
         transaction.codeChallenge !== createHash("sha256").update(transaction.codeVerifier, "ascii").digest("base64url") ||
         !Number.isFinite(created) || !Number.isFinite(expires) ||
-        expires <= created || expires - created > 10 * 60 * 1000) {
+        expires <= created || expires - created > 10 * 60 * 1000 ||\n        (transaction.invitationTokenHash !== undefined && !/^[0-9a-f]{64}$/.test(transaction.invitationTokenHash))) {
       throw new Error("invalid_oidc_login_transaction");
     }
 
@@ -61,7 +61,7 @@ export class PostgresOidcTransactionStore {
          code_verifier_auth_tag, created_at, expires_at, browser_binding_hash)
        VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8)`,
       [digest(transaction.state), transaction.nonce, ciphertext.toString("base64"),
-        iv.toString("hex"), authTag.toString("hex"), transaction.createdAt, transaction.expiresAt, digest(browserBinding)],
+        iv.toString("hex"), authTag.toString("hex"), transaction.createdAt, transaction.expiresAt, digest(browserBinding), transaction.invitationTokenHash ?? null],
     );
   }
 
@@ -92,7 +92,7 @@ export class PostgresOidcTransactionStore {
       return {
         state, nonce: row.nonce, codeVerifier: verifier,
         codeChallenge: createHash("sha256").update(verifier, "ascii").digest("base64url"),
-        codeChallengeMethod: "S256", createdAt, expiresAt,
+        codeChallengeMethod: "S256", createdAt, expiresAt,\n        ...(row.invitation_token_hash ? { invitationTokenHash: row.invitation_token_hash } : {}),
       };
     } catch {
       // The row is already consumed. Never permit a corrupted record to be replayed.
