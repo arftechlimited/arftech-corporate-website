@@ -8,6 +8,7 @@ import { createSessionAuthenticationMiddleware } from "./security/session-authen
 import { PostgresOidcTransactionStore } from "./security/postgres-oidc-transaction-store.js";
 import { createOidcLoginRouter } from "./security/oidc-login-router.js";
 import { PostgresUserAdministrationRepository, createUserAdministrationRouter } from "./admin/user-administration.js";
+import { PostgresAuditAdministrationRepository, createAuditAdministrationRouter } from "./admin/audit-administration.js";
 import { PostgresProjectRepository } from "./projects/postgres-project-repository.js";
 import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
@@ -76,6 +77,10 @@ const userAdministrationRouter = database && sessionStore && issuer
     })
   : undefined;
 
+const auditAdministrationRouter = database
+  ? createAuditAdministrationRouter(new PostgresAuditAdministrationRepository(database))
+  : undefined;
+
 const app = createApp(
   tokenVerifier, auditSink,
   undefined, projectRepository, taskRepository,
@@ -91,6 +96,7 @@ const server = app.listen(port, "0.0.0.0", () => {
   process.stdout.write(sessionAuthentication ? "Cookie sessions enabled with database-backed authorization\\n" : "Cookie sessions disabled until PostgreSQL is configured\\n");
   process.stdout.write(authenticationRouter ? "OIDC browser login and logout routes enabled\\n" : "OIDC browser login disabled until provider configuration is complete\\n");
   process.stdout.write(userAdministrationRouter ? "Super-admin user administration routes enabled\\n" : "User administration disabled until PostgreSQL and OIDC issuer are configured\\n");
+  process.stdout.write(auditAdministrationRouter ? "Tenant-scoped audit administration routes enabled\\n" : "Audit administration disabled until PostgreSQL is configured\\n");
 });
 
 let shuttingDown = false;
