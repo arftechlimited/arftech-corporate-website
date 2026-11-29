@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import {
-  CreateCrmAccountSchema, CreateCrmContactSchema, CreateCrmActivitySchema,\n  UpdateCrmAccountSchema, UpdateCrmContactSchema, UpdateCrmActivitySchema,
+  CreateCrmAccountSchema, CreateCrmContactSchema, CreateCrmActivitySchema,
+  UpdateCrmAccountSchema, UpdateCrmContactSchema, UpdateCrmActivitySchema,
   CrmAccountSchema, CrmContactSchema, CrmActivitySchema,
   type CrmMasterRepository,
 } from "./contracts.js";
