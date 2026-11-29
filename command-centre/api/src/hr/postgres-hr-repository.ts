@@ -333,9 +333,10 @@ export class PostgresHrRepository implements HrRepository, LifecycleRepository {
        LEFT JOIN staff_lifecycle_tasks t ON t.case_id = c.id AND t.organisation_id = c.organisation_id
        WHERE c.organisation_id = $1::uuid AND actor_u.identity_subject = $2
          AND actor_m.membership_status = 'active'
-         AND ($3::boolean = true OR s.division_id = ANY($4::text[]))
+         AND ($3::boolean = true OR (s.division_id = ANY($4::text[]) AND $5::boolean = true) OR s.user_id = actor_u.id)
        ORDER BY c.created_at DESC, t.created_at ASC LIMIT 1000`,
-      [scope.organisationId, scope.actorSubject, scope.organisationWide, scope.divisionIds],
+      [scope.organisationId, scope.actorSubject, scope.organisationWide, scope.divisionIds,
+        scope.roles.some((role) => role === "super_admin" || role === "executive" || role === "division_lead")],
     );
     const cases = new Map<string, {
       id: string; staffProfileId: string; employeeCode: string; employeeName: string;
@@ -454,9 +455,11 @@ export class PostgresHrRepository implements HrRepository, LifecycleRepository {
            AND t.id = $1::uuid AND t.organisation_id = $2::uuid
            AND c.status NOT IN ('completed', 'cancelled')
            AND ($4::boolean = true OR s.division_id = ANY($5::text[]))
+           AND ($6::boolean = true OR t.assigned_to_user_id = $7::uuid)
          RETURNING t.id, t.case_id, t.title, t.category, t.status, t.assigned_to_user_id,
                    t.due_date, t.completed_at, s.division_id, t.assigned_to_user_id AS assigned_user_id`,
-        [taskId, scope.organisationId, input.status, scope.organisationWide, scope.divisionIds],
+        [taskId, scope.organisationId, input.status, scope.organisationWide, scope.divisionIds,
+          scope.roles.some((role) => role === "super_admin" || role === "executive" || role === "division_lead"), actorId],
       );
       const r = result.rows[0];
       if (!r) throw new Error("lifecycle_task_not_found_or_forbidden");
