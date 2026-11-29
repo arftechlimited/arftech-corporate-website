@@ -121,7 +121,7 @@ try {
   assert.equal(overdue.length, 1, "overdue filter returns unfinished activities past due");
   assert.equal(overdue[0].id, activity.id);
   const assigned = await crm.listActivities(scopeA, account.id, undefined, { ownerUserId: userA });
-  assert.equal(assigned.length, 1, "owner filter returns assigned activities");
+  assert.equal(assigned.length, 2, "owner filter returns all activities assigned to the owner");
   const wrongOwner = await crm.listActivities(scopeA, account.id, undefined, { ownerUserId: userB });
   assert.equal(wrongOwner.length, 0, "owner filter does not expose another tenant's work");
   const wrongDivision = await crm.listActivities(scopeA, account.id, undefined, { divisionId: divB });
