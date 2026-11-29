@@ -26,6 +26,14 @@ The executive overview endpoint is role-protected and validates its response aga
 
 The response contract includes active projects, at-risk projects, open and overdue tasks, open enquiries, pending approvals, and per-division aggregate counts. The API layer does not calculate or persist these figures until a reviewed database repository exists.
 
+## Task management API
+
+- `GET /api/tasks` lists tasks with optional `divisionId` and validated `status` filters.
+- `POST /api/tasks` creates a task with division, optional project, priority, assignee and due date.
+- `PATCH /api/tasks/:taskId` updates supported task fields; malformed IDs and empty updates are rejected.
+- Creation and updates are role-gated; division leads cannot create tasks outside their assigned divisions. Repository calls receive verified tenant, actor, division and project scope.
+- All task endpoints fail closed with `503 task_data_source_not_configured` until a real tenant-aware repository is injected. The API does not fabricate task data.
+
 ## Project management API
 
 - `GET /api/projects` lists validated projects from an injected repository. Optional `divisionId` filtering is checked against the caller's division scope.
