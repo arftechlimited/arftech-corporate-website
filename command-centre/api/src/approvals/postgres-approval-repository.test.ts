@@ -199,7 +199,7 @@ test("an approval advances to the next configured stage without finalising", asy
  const repo=new PostgresApprovalRepository(db);
  const result=await repo.decide(scope,"123e4567-e89b-42d3-a456-426614174002",{decision:"approved",note:"Finance review complete"});
  assert.equal(result?.status,"pending");
- assert.equal(result?.currentStage,2);
+ assert.equal((result as (typeof result & {currentStage?:number}))?.currentStage,2);
  assert.equal(calls.some(call=>call.sql.includes("approval.stage_approved")),true);
  assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals SET status")),false);
 });
