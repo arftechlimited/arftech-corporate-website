@@ -4,6 +4,7 @@ import { createDatabaseFromEnvironment } from "./database/postgres-database.js";
 import { createPostgresAuditSink } from "./security/postgres-audit-sink.js";
 import { PostgresProjectRepository } from "./projects/postgres-project-repository.js";
 import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
+import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -23,10 +24,11 @@ const database = createDatabaseFromEnvironment();
 const auditSink = database ? createPostgresAuditSink(database) : undefined;
 const projectRepository = database ? new PostgresProjectRepository(database) : undefined;
 const taskRepository = database ? new PostgresTaskRepository(database) : undefined;
+const crmRepository = database ? new PostgresCrmRepository(database) : undefined;
 const app = createApp(
   tokenVerifier, auditSink,
   undefined, projectRepository, taskRepository,
-  undefined, undefined, undefined, undefined, undefined, undefined,
+  crmRepository, undefined, undefined, undefined, undefined, undefined,
   database ? () => database.checkReady() : undefined,
 );
 
