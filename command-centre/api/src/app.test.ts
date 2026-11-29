@@ -10,6 +10,8 @@ import type { CrmRepository } from "./crm/contracts.js";
 import type { ApprovalRepository } from "./approvals/contracts.js";
 import type { FinanceRepository } from "./finance/contracts.js";
 import type { HrRepository } from "./hr/contracts.js";
+import type { RequestHandler } from "express";
+import { createSessionAuthenticationMiddleware } from "./security/session-authentication.js";
 
 async function withServer(
   verifier: TokenVerifier | undefined,
@@ -21,8 +23,9 @@ async function withServer(
   approvalRepository?: ApprovalRepository,
   financeRepository?: FinanceRepository,
   hrRepository?: HrRepository,
+  sessionAuthentication?: RequestHandler,
 ) {
-  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository, approvalRepository, financeRepository, hrRepository).listen(0, "127.0.0.1");
+  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository, approvalRepository, financeRepository, hrRepository, undefined, undefined, undefined, undefined, sessionAuthentication).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   try {
@@ -41,6 +44,57 @@ const divisionLead: AuthenticatedPrincipal = {
   projectIds: [],
   organisationId: "arftech",
 };
+
+
+test("cookie-backed session authenticates API when OIDC bearer verifier is not configured", async () => {
+  const sessionAuthentication = createSessionAuthenticationMiddleware({
+    store: {
+      resolve: async () => ({
+        identityProvider: "arftech-oidc",
+        identitySubject: divisionLead.subject,
+        expiresAt: "2026-12-01T00:00:00.000Z",
+      }),
+      verifyCsrf: async () => true,
+    } as never,
+    principalResolver: { resolve: async () => divisionLead },
+  });
+  await withServer(undefined, async (base) => {
+    const response = await fetch(`${base}/api/me`, {
+      headers: { cookie: `__Host-arftech_session=${"A".repeat(43)}` },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      subject: divisionLead.subject,
+      roles: divisionLead.roles,
+    });
+  }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, sessionAuthentication);
+});
+
+test("cookie-backed session writes require CSRF validation before protected handlers", async () => {
+  const sessionAuthentication = createSessionAuthenticationMiddleware({
+    store: {
+      resolve: async () => ({
+        identityProvider: "arftech-oidc",
+        identitySubject: divisionLead.subject,
+        expiresAt: "2026-12-01T00:00:00.000Z",
+      }),
+      verifyCsrf: async () => false,
+    } as never,
+    principalResolver: { resolve: async () => divisionLead },
+  });
+  await withServer(undefined, async (base) => {
+    const response = await fetch(`${base}/api/projects`, {
+      method: "POST",
+      headers: {
+        cookie: `__Host-arftech_session=${"A".repeat(43)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "csrf_validation_failed" });
+  }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, sessionAuthentication);
+});
 
 test("protected API remains closed without configured identity provider", async () => {
   await withServer(undefined, async (base) => {
