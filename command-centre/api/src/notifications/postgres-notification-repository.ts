@@ -63,7 +63,7 @@ export class PostgresNotificationRepository implements NotificationRepository {
       `SELECT event.event_type,COALESCE(p.in_app_enabled,true) AS in_app_enabled
        FROM unnest(ARRAY[
          'crm_follow_up_due','crm_assignment','task_assignment','approval_requested',
-         'approval_decided','project_update','system_notice'
+         'approval_decided','approval_escalated','project_update','system_notice'
        ]::text[]) AS event(event_type)
        JOIN platform_users u ON u.identity_subject=$2 AND u.is_active=true
        JOIN organisation_memberships m ON m.organisation_id=$1::uuid AND m.user_id=u.id AND m.membership_status='active'
