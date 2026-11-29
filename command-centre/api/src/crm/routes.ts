@@ -1,0 +1,83 @@
+import { Router } from "express";
+import { z } from "zod";
+import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
+import {
+  CreateCrmAccountSchema, CreateCrmContactSchema, CreateCrmActivitySchema,
+  CrmAccountSchema, CrmContactSchema, CrmActivitySchema,
+  type CrmMasterRepository,
+} from "./contracts.js";
+
+export function createCrmMasterRouter(repository?: CrmMasterRepository) {
+  const router=Router();
+  const unavailable=(res:any)=>res.status(503).json({error:"crm_master_data_source_not_configured"});
+  const scope=(p:any)=>({
+    organisationId:p.organisationId,actorSubject:p.subject,divisionIds:p.divisionIds,
+    organisationWide:p.roles.includes("super_admin")||p.roles.includes("executive"),
+  });
+  const uuid=z.string().uuid();
+  router.get("/crm/accounts",requireAuthenticated,async(req,res)=>{
+    const p=req.principal!;
+    if(!repository||!p.organisationId)return unavailable(res);
+    const divisionId=typeof req.query.divisionId==="string"?req.query.divisionId:undefined;
+    if(divisionId&&!p.roles.some((r)=>r==="super_admin"||r==="executive")&&!p.divisionIds.includes(divisionId))
+      return res.status(403).json({error:"division_scope_denied"});
+    try{const accounts=z.array(CrmAccountSchema).max(200).parse(await repository.listAccounts(scope(p),divisionId));return res.json({accounts});}
+    catch{return res.status(503).json({error:"crm_accounts_temporarily_unavailable"});}
+  });
+  router.post("/crm/accounts",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!;
+    if(!repository||!p.organisationId)return unavailable(res);
+    const parsed=CreateCrmAccountSchema.safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({error:"invalid_crm_account"});
+    if(parsed.data.divisionId&&!p.roles.some((r)=>r==="super_admin"||r==="executive")&&!p.divisionIds.includes(parsed.data.divisionId))
+      return res.status(403).json({error:"division_scope_denied"});
+    try{const account=CrmAccountSchema.parse(await repository.createAccount(scope(p),parsed.data));return res.status(201).json({account});}
+    catch{return res.status(409).json({error:"crm_account_creation_conflict_or_forbidden"});}
+  });
+  router.get("/crm/contacts",requireAuthenticated,async(req,res)=>{
+    const p=req.principal!;
+    if(!repository||!p.organisationId)return unavailable(res);
+    const parsed=req.query.accountId===undefined?undefined:uuid.safeParse(req.query.accountId);
+    if(parsed&&!parsed.success)return res.status(400).json({error:"invalid_account_id"});
+    try{const contacts=z.array(CrmContactSchema).max(200).parse(await repository.listContacts(scope(p),parsed?.success?parsed.data:undefined));return res.json({contacts});}
+    catch{return res.status(503).json({error:"crm_contacts_temporarily_unavailable"});}
+  });
+  router.post("/crm/contacts",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!;
+    if(!repository||!p.organisationId)return unavailable(res);
+    const parsed=CreateCrmContactSchema.safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({error:"invalid_crm_contact"});
+    try{const contact=CrmContactSchema.parse(await repository.createContact(scope(p),parsed.data));return res.status(201).json({contact});}
+    catch{return res.status(409).json({error:"crm_contact_creation_conflict_or_forbidden"});}
+  });
+  router.get("/crm/contacts/duplicates",requireAuthenticated,async(req,res)=>{
+    const p=req.principal!;
+    if(!repository||!p.organisationId)return unavailable(res);
+    const email=typeof req.query.email==="string"?req.query.email:undefined;
+    const phone=typeof req.query.phone==="string"?req.query.phone:undefined;
+    if(!email&&!phone)return res.status(400).json({error:"email_or_phone_required"});
+    try{return res.json({matches:await repository.findContactDuplicates(scope(p),email,phone)});}
+    catch{return res.status(503).json({error:"crm_duplicate_lookup_unavailable"});}
+  });
+  router.get("/crm/activities",requireAuthenticated,async(req,res)=>{
+    const p=req.principal!;
+    if(!repository||!p.organisationId)return unavailable(res);
+    const account=req.query.accountId===undefined?undefined:uuid.safeParse(req.query.accountId);
+    const contact=req.query.contactId===undefined?undefined:uuid.safeParse(req.query.contactId);
+    if((account&&!account.success)||(contact&&!contact.success))return res.status(400).json({error:"invalid_activity_target_id"});
+    if(!account&&!contact)return res.status(400).json({error:"account_or_contact_id_required"});
+    try{const activities=z.array(CrmActivitySchema).max(200).parse(await repository.listActivities(scope(p),account?.success?account.data:undefined,contact?.success?contact.data:undefined));return res.json({activities});}
+    catch{return res.status(503).json({error:"crm_activity_timeline_unavailable"});}
+  });
+  router.post("/crm/activities",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!;
+    if(!repository||!p.organisationId)return unavailable(res);
+    const parsed=CreateCrmActivitySchema.safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({error:"invalid_crm_activity"});
+    if(parsed.data.divisionId&&!p.roles.some((r)=>r==="super_admin"||r==="executive")&&!p.divisionIds.includes(parsed.data.divisionId))
+      return res.status(403).json({error:"division_scope_denied"});
+    try{const activity=CrmActivitySchema.parse(await repository.createActivity(scope(p),parsed.data));return res.status(201).json({activity});}
+    catch{return res.status(409).json({error:"crm_activity_creation_conflict_or_forbidden"});}
+  });
+  return router;
+}
