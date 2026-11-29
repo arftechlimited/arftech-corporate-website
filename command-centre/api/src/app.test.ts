@@ -37,6 +37,7 @@ const divisionLead: AuthenticatedPrincipal = {
   roles: ["division_lead"],
   divisionIds: ["artificial-intelligence-automation"],
   projectIds: [],
+  organisationId: "arftech",
 };
 
 test("protected API remains closed without configured identity provider", async () => {
