@@ -133,11 +133,11 @@ async function loadInvitations(){
   $("#invitationCount").textContent=items.length+" records";target.textContent="";
   if(!items.length){target.textContent="No invitations have been issued.";return;}
   const table=document.createElement("table");table.className="user-table";
-  const head=document.createElement("thead");head.innerHTML="<tr><th>Recipient</th><th>Roles</th><th>Expires</th><th>Status</th><th>Action</th></tr>";table.appendChild(head);
+  const head=document.createElement("thead");head.innerHTML="<tr><th>Recipient</th><th>Roles</th><th>Expires</th><th>Status</th><th>Email</th><th>Action</th></tr>";table.appendChild(head);
   const body=document.createElement("tbody");
   items.forEach(item=>{
    const tr=document.createElement("tr");tr.dataset.invitationId=item.id;
-   [item.email,roleLabel(item.roles),new Date(item.expires_at).toLocaleString(),item.status.toUpperCase()].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
+   [item.email,roleLabel(item.roles),new Date(item.expires_at).toLocaleString(),item.status.toUpperCase(),(item.email_delivery_status||"not_configured").replaceAll("_"," ").toUpperCase()].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
    const action=document.createElement("td");
    if(item.status==="pending"){const revoke=document.createElement("button");revoke.className="small-button invitation-revoke";revoke.textContent="Revoke";action.appendChild(revoke);}
    tr.appendChild(action);body.appendChild(tr);
@@ -165,7 +165,7 @@ document.addEventListener("submit",async event=>{
  const role={role:v.role,...(v.divisionId.trim()?{divisionId:v.divisionId.trim()}:{})};feedback.textContent="Creating secure invitation…";
  try{
   const result=await api("/api/admin/invitations",{method:"POST",body:JSON.stringify({email:v.email,roles:[role],expiresInHours:Number(v.expiresInHours)})});
-  form.reset();const token=result.invitation.invitationToken;if(typeof token!=="string")throw new Error("Invitation created but one-time token was not returned.");
+  form.reset();if(result.delivery==="sent"){feedback.textContent="Invitation email accepted by the configured email provider.";await loadInvitations();return;}const token=result.invitation.invitationToken;if(typeof token!=="string")throw new Error("Invitation created but one-time token was not returned.");
   const url=location.origin+location.pathname+"#invite="+encodeURIComponent(token);
   feedback.textContent="Created. Copy and deliver this single-use link through your approved channel; it will not be shown again.";
   const link=document.createElement("a");link.href=url;link.textContent="Open acceptance page";link.target="_blank";link.rel="noopener noreferrer";feedback.append(document.createTextNode(" "),link);
