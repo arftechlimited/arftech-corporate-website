@@ -245,6 +245,13 @@ async function main() {
     }, adminToken);
     assert.equal(enquiryStatus.status, 200, "admin should update enquiry status");
 
+    const auditLog = await api("/api/v1/admin/audit?limit=100", {}, adminToken);
+    assert.equal(auditLog.status, 200, "admin should read audit log");
+    const auditLogPayload = await auditLog.json() as { data?: Array<{ event_type: string }> };
+    assert.ok(auditLogPayload.data?.some((item) => item.event_type === "organisation.created"));
+    const viewerAuditLog = await api("/api/v1/admin/audit", {}, viewerToken);
+    assert.equal(viewerAuditLog.status, 403, "viewer must not read audit log");
+
     const audit = await pool.query<{ count: number }>(
       "SELECT COUNT(*)::int AS count FROM audit_events WHERE staff_user_id = $1",
       [adminId],
