@@ -99,6 +99,7 @@ jobs:
                 AND to_regclass('public.user_notifications') IS NOT NULL
                 AND to_regclass('public.notification_delivery_attempts') IS NOT NULL
                 AND to_regclass('public.notification_preferences') IS NOT NULL
+                AND to_regclass('public.approval_history') IS NOT NULL
                 AND to_regclass('public.web_sessions') IS NOT NULL
                 AND to_regclass('public.oidc_login_transactions') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oidc_login_transactions' AND column_name = 'browser_binding_hash')
