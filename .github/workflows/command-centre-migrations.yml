@@ -122,6 +122,10 @@ jobs:
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
         run: node tests/notifications.integration.mjs
+      - name: Verify opaque web sessions against PostgreSQL
+        env:
+          DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
+        run: node tests/sessions.integration.mjs
       - name: Verify tenant isolation constraints
         env:
           PGHOST: localhost
