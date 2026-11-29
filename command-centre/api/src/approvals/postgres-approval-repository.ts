@@ -15,6 +15,8 @@ interface ApprovalRow {
   resource_type: string;
   resource_id: string;
   summary: string;
+  amount: string | null;
+  currency: string | null;
   status: "pending" | "approved" | "rejected" | "cancelled";
   requested_by_user_id: string;
   assigned_to_user_id: string | null;
@@ -32,6 +34,8 @@ function mapApproval(row: ApprovalRow) {
     resourceType: row.resource_type,
     resourceId: row.resource_id,
     summary: row.summary,
+    amount: row.amount,
+    currency: row.currency,
     status: row.status,
     requestedByUserId: row.requested_by_user_id,
     assignedToUserId: row.assigned_to_user_id,
@@ -88,6 +92,10 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          VALUES ($1::uuid,$2::uuid,$3::uuid,'approval.policy_updated','approval_policy',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,input.approvalType,this.uuid(),JSON.stringify(input)],
       );
+      if (input.financialLimit) {
+        await tx.query(`INSERT INTO approval_policy_financial_limits (id,organisation_id,approval_type,currency,max_amount,required_roles,created_by_user_id,updated_by_user_id) VALUES ($1::uuid,$2::uuid,$3,$4,$5::numeric,$6::text[],$7::uuid,$7::uuid) ON CONFLICT (organisation_id,approval_type,currency) DO UPDATE SET max_amount=EXCLUDED.max_amount,required_roles=EXCLUDED.required_roles,updated_by_user_id=EXCLUDED.updated_by_user_id,updated_at=now()`,
+          [this.uuid(),scope.organisationId,input.approvalType,input.financialLimit.currency,input.financialLimit.maxAmount,input.financialLimit.requiredRoles,actorId]);
+      }
       if (input.stages) {
         await tx.query(`DELETE FROM approval_policy_stages WHERE organisation_id=$1::uuid AND approval_type=$2`,[scope.organisationId,input.approvalType]);
         for (const [index, stage] of input.stages.entries()) {
@@ -143,7 +151,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
   }
 
   async create(scope: ApprovalAccessScope, input: {
-    approvalType: string; resourceType: string; resourceId: string; summary: string; assignedToUserId?: string | null;
+    approvalType: string; resourceType: string; resourceId: string; summary: string; amount?: string; currency?: string; assignedToUserId?: string | null;
   }) {
     return this.db.transaction(async (tx) => {
       const actor = await tx.query<UserRow>(
@@ -182,13 +190,13 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       const inserted = await tx.query<ApprovalRow>(
         `INSERT INTO approvals
           (id, organisation_id, requested_by_user_id, assigned_to_user_id,
-           approval_type, resource_type, resource_id, summary)
-         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8)
-         RETURNING id, approval_type, resource_type, resource_id, summary, status,
+           approval_type, resource_type, resource_id, summary, amount, currency)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9::numeric, $10)
+         RETURNING id, approval_type, resource_type, resource_id, summary, amount::text AS amount, currency, status,
            requested_by_user_id, assigned_to_user_id, decision_note, decided_by_user_id,
            decided_at, created_at`,
         [id, scope.organisationId, actorId, input.assignedToUserId ?? null,
-          input.approvalType, input.resourceType, input.resourceId, input.summary],
+          input.approvalType, input.resourceType, input.resourceId, input.summary, input.amount ?? null, input.currency ?? null],
       );
       for (const stage of stageDefinitions) {
         if (stage.assigned_to_user_id) {
@@ -243,7 +251,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       if (!actorId) throw new Error("active_organisation_membership_required");
 
       const locked = await tx.query<ApprovalRow>(
-        `SELECT id, approval_type, resource_type, resource_id, summary, status,
+        `SELECT id, approval_type, resource_type, resource_id, summary, amount::text AS amount, currency, status,
                 requested_by_user_id, assigned_to_user_id, decision_note,
                 decided_by_user_id, decided_at, created_at
          FROM approvals
@@ -272,6 +280,17 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND decided_at IS NULL
          ORDER BY stage_number ASC LIMIT 1 FOR UPDATE`,[scope.organisationId,approvalId]);
       const activeStage = stageResult.rows[0];
+      const financialLimits = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(
+        `SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_limits WHERE organisation_id=$1::uuid AND approval_type=$2`,
+        [scope.organisationId,pending.approval_type]);
+      if (financialLimits.rows.length) {
+        if (!pending.amount || !pending.currency) throw new Error("approval_amount_required");
+        const financialLimit = financialLimits.rows.find(limit => limit.currency.trim() === pending.currency);
+        if (!financialLimit) throw new Error("approval_financial_policy_missing");
+        const toMinor = (value:string) => { const [whole,fraction] = value.split("."); return BigInt(whole!) * 100n + BigInt(fraction!); };
+        if (toMinor(pending.amount) > toMinor(financialLimit.max_amount)) throw new Error("approval_amount_exceeds_authority_limit");
+        if (!scope.roles.some(role => financialLimit.required_roles.includes(role))) throw new Error("approval_financial_authority_required");
+      }
       if (!activeStage && pending.assigned_to_user_id && pending.assigned_to_user_id !== actorId) return null;
       if (activeStage) {
         if (!scope.roles.some(role => activeStage.approver_roles.includes(role)) ||
@@ -286,7 +305,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
             await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'approval.stage_approved','approval',$4,'success',$5,$6::jsonb)`,
               [this.uuid(),scope.organisationId,actorId,approvalId,this.uuid(),JSON.stringify({completedStage:activeStage.stage_number,nextStage:nextStage.rows[0].stage_number})]);
             const pendingResult = await tx.query<ApprovalRow>(
-              `SELECT id,approval_type,resource_type,resource_id,summary,status,requested_by_user_id,assigned_to_user_id,decision_note,decided_by_user_id,decided_at,created_at FROM approvals WHERE id=$1::uuid AND organisation_id=$2::uuid`,[approvalId,scope.organisationId]);
+              `SELECT id,approval_type,resource_type,resource_id,summary,amount::text AS amount,currency,status,requested_by_user_id,assigned_to_user_id,decision_note,decided_by_user_id,decided_at,created_at FROM approvals WHERE id=$1::uuid AND organisation_id=$2::uuid`,[approvalId,scope.organisationId]);
             return pendingResult.rows[0] ? {...mapApproval(pendingResult.rows[0]),currentStage:nextStage.rows[0].stage_number} : null;
           }
         }
@@ -295,7 +314,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         `UPDATE approvals SET status = $1, decision_note = $2,
            decided_by_user_id = $3::uuid, decided_at = now(), updated_at = now()
          WHERE id = $4::uuid AND organisation_id = $5::uuid AND status = 'pending'
-         RETURNING id, approval_type, resource_type, resource_id, summary, status,
+         RETURNING id, approval_type, resource_type, resource_id, summary, amount::text AS amount, currency, status,
            requested_by_user_id, assigned_to_user_id, decision_note, decided_by_user_id,
            decided_at, created_at`,
         [input.decision, input.note, actorId, approvalId, scope.organisationId],
