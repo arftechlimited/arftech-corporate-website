@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SqlResult } from "../dashboard/postgres-overview-provider.js";
-import type { ApprovalAccessScope, ApprovalRepository } from "./contracts.js";
+import type { ApprovalAccessScope, ApprovalRepository, ApprovalPolicyInput } from "./contracts.js";
 
 export interface ApprovalTransaction {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<SqlResult<Row>>;
@@ -51,6 +51,48 @@ export class PostgresApprovalRepository implements ApprovalRepository {
     private readonly db: ApprovalDatabase,
     private readonly uuid: () => string = randomUUID,
   ) {}
+
+
+  async listPolicies(scope: ApprovalAccessScope) {
+    const result = await this.db.query<{ approval_type: string; approver_roles: string[]; escalation_hours: number; active: boolean; updated_at: Date | string }>(
+      `SELECT approval_type, approver_roles, escalation_hours, active, updated_at FROM approval_policies WHERE organisation_id = $1::uuid ORDER BY approval_type ASC`,
+      [scope.organisationId],
+    );
+    return result.rows.map(row => ({ approvalType: row.approval_type, approverRoles: row.approver_roles, escalationHours: row.escalation_hours, active: row.active, updatedAt: new Date(row.updated_at).toISOString() }));
+  }
+
+  async upsertPolicy(scope: ApprovalAccessScope, input: ApprovalPolicyInput) {
+    if (!scope.roles.includes("super_admin")) throw new Error("approval_policy_admin_required");
+    return this.db.transaction(async tx => {
+      const actor = await tx.query<UserRow>(
+        `SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id = u.id
+         JOIN user_roles r ON r.user_id = u.id AND r.role = 'super_admin'
+         JOIN organisations o ON o.id = m.organisation_id
+         WHERE m.organisation_id = $1::uuid AND u.identity_subject = $2 AND u.is_active = true
+           AND m.membership_status = 'active' AND o.status = 'active' FOR SHARE`,
+        [scope.organisationId, scope.actorSubject],
+      );
+      const actorId = actor.rows[0]?.id;
+      if (!actorId) throw new Error("active_super_admin_membership_required");
+      const saved = await tx.query<{ approval_type: string; approver_roles: string[]; escalation_hours: number; active: boolean; updated_at: Date | string }>(
+        `INSERT INTO approval_policies (id,organisation_id,approval_type,approver_roles,escalation_hours,active,created_by_user_id,updated_by_user_id)
+         VALUES ($1::uuid,$2::uuid,$3,$4::text[],$5,$6,$7::uuid,$7::uuid)
+         ON CONFLICT (organisation_id,approval_type) DO UPDATE SET approver_roles=EXCLUDED.approver_roles,
+           escalation_hours=EXCLUDED.escalation_hours, active=EXCLUDED.active,
+           updated_by_user_id=EXCLUDED.updated_by_user_id, updated_at=now()
+         RETURNING approval_type,approver_roles,escalation_hours,active,updated_at`,
+        [this.uuid(),scope.organisationId,input.approvalType,input.approverRoles,input.escalationHours,input.active,actorId],
+      );
+      await tx.query(
+        `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'approval.policy_updated','approval_policy',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(),scope.organisationId,actorId,input.approvalType,this.uuid(),JSON.stringify(input)],
+      );
+      const row = saved.rows[0];
+      if (!row) throw new Error("approval_policy_save_failed");
+      return { approvalType: row.approval_type, approverRoles: row.approver_roles, escalationHours: row.escalation_hours, active: row.active, updatedAt: new Date(row.updated_at).toISOString() };
+    });
+  }
 
   async listHistory(scope: ApprovalAccessScope, approvalId: string) {
     const result = await this.db.query<{ id: string; event_type: string; actor_name: string | null; actor_email: string | null; note: string | null; metadata: Record<string, unknown>; created_at: Date | string }>(
@@ -193,6 +235,16 @@ export class PostgresApprovalRepository implements ApprovalRepository {
           || pending.requested_by_user_id === actorId
           || (pending.assigned_to_user_id && pending.assigned_to_user_id !== actorId)) {
         return null;
+      }
+
+
+      const policy = await tx.query<{ approver_roles: string[]; active: boolean }>(
+        `SELECT approver_roles, active FROM approval_policies WHERE organisation_id = $1::uuid AND approval_type = $2 FOR SHARE`,
+        [scope.organisationId, pending.approval_type],
+      );
+      const configuredPolicy = policy.rows[0];
+      if (configuredPolicy && (!configuredPolicy.active || !scope.roles.some(role => configuredPolicy.approver_roles.includes(role)))) {
+        throw new Error("approval_policy_role_required");
       }
 
       const updated = await tx.query<ApprovalRow>(
