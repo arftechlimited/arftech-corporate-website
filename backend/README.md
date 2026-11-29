@@ -1,6 +1,6 @@
 # ARFTECH Platform API
 
-Node.js 20+ / Express API foundation for ARFTECH's corporate enquiry workflow.
+Node.js 20+ / Express API foundation for ARFTECH's corporate enquiry and internal operations workflow.
 
 ## Local development
 
@@ -8,37 +8,29 @@ Node.js 20+ / Express API foundation for ARFTECH's corporate enquiry workflow.
 2. Run `npm install`.
 3. Run `npm run dev`.
 
-The health endpoint is `GET /api/v1/health`. The enquiry endpoint is `POST /api/v1/enquiries`.
+Health: `GET /api/v1/health`. Public enquiry intake: `POST /api/v1/enquiries`.
 
-## Enquiry endpoint
+## Internal administration API
 
-The API validates the submitted contact name, email, optional phone, category, subject, message, and explicit consent. It limits submissions to five per IP per 15 minutes. With no `DATABASE_URL`, it returns HTTP 503 and does not retain submitted data. With a configured PostgreSQL database, it writes the contact and enquiry in one transaction.
+- `GET /api/v1/admin/enquiries?status=new&limit=25&offset=0` — staff enquiry inbox.
+- `PATCH /api/v1/admin/enquiries/:id/status` — staff/admin status update; body: `{"status":"in_progress"}`.
 
-Example request:
+Admin endpoints require a valid OIDC bearer token and an active identity pre-registered in `staff_users`. Roles are `admin`, `staff`, and `viewer`; viewers can read but cannot change enquiry status. JWT signatures are verified using the configured JWKS endpoint, including issuer and audience. Staff access is denied by default when the identity is not in the registry. No local passwords are stored.
 
-```json
-{
-  "fullName": "Ada Example",
-  "email": "ada@example.com",
-  "category": "services",
-  "subject": "Website development",
-  "message": "I would like to discuss a new business website.",
-  "consentToContact": true
-}
-```
+Configure `STAFF_OIDC_ISSUER`, `STAFF_OIDC_AUDIENCE`, and `STAFF_OIDC_JWKS_URL` only after ARFTECH selects and configures an identity provider. Keep all settings in hosting secrets, not Git.
 
 ## Database
 
-See `database/README.md` and `database/001_initial_enquiries.sql`. No database is provisioned by this repository. Configure `DATABASE_URL` only after selecting and approving a provider and applying the reviewed migration to a non-production database.
+See `database/README.md`, `database/001_initial_enquiries.sql`, and `database/002_staff_access_audit.sql`. No database is provisioned by this repository. Apply reviewed migrations to a non-production database first.
 
-## Security guardrails
+## Security and launch guardrails
 
-- Keep secrets in the hosting provider's environment settings, never in Git.
-- Configure exact trusted browser origins in `CORS_ORIGINS`.
-- Use HTTPS and verified database TLS in production.
-- Do not collect BVN, NIN, identity documents, passwords, or payment-card data through this enquiry workflow.
-- Add staff authentication, role-based authorization, audit logging, privacy/retention controls, and integration tests before an admin dashboard or production customer-data handling.
-- Do not connect the public website form until the privacy notice and production deployment have been reviewed.
+- No BVN, NIN, identity documents, passwords, or payment credentials in the enquiry workflow.
+- Configure exact CORS origins, HTTPS, verified database TLS, backups and retention.
+- Keep staff identity provisioning restricted to designated company administrators.
+- Audit status changes in the same database transaction as the update.
+- Add integration tests against disposable PostgreSQL and an OIDC test issuer before production.
+- Do not connect the public website form or enable real customer-data handling until the privacy notice, access controls and production deployment have been reviewed.
 
 ## Commands
 
