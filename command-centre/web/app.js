@@ -20,7 +20,8 @@ const pages={
  people:["People & HR","Staff records, leave, attendance and internal communications."],
  approvals:["Approvals","Controlled review and decision workflows."],
  reports:["Reports","Management reporting and operational performance."],
- security:["Security audit centre","Review organisation-scoped administrative and security activity."]
+ security:["Security audit centre","Review organisation-scoped administrative and security activity."],
+ readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."]
 };
 const $=s=>document.querySelector(s);
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");
@@ -46,6 +47,7 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
+ else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else view.innerHTML=moduleView(key);
  $("#sidebar").classList.remove("open");
@@ -101,6 +103,7 @@ function setAuthenticated(user){
  $("#userAvatar").textContent=user?String(user.subject||"A").slice(0,1).toUpperCase():"—";
  document.querySelectorAll(".admin-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
  document.querySelectorAll(".audit-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
+ document.querySelectorAll(".readiness-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
 }
 async function refreshIdentity(){
  try{
@@ -267,6 +270,32 @@ document.addEventListener("submit",async event=>{
  catch(error){feedback.textContent=error.message;}
 });
 document.addEventListener("click",event=>{if(event.target.closest("#refreshApprovalPolicies"))loadApprovalPolicies();});
+function readinessView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">LEADERSHIP CONTROL ROOM</div><h2>Production activation checklist</h2><p class="panel-sub">Live configuration preflight. This screen never displays secret values or changes production infrastructure.</p></div><button class="primary-button" id="refreshReadiness">Run checks again</button></div>'+
+ '<div id="readinessSummary" class="readiness-summary"><div class="empty-state">Checking configuration…</div></div>'+
+ '<section class="panel readiness-panel"><div class="directory-heading"><h3>Configuration controls</h3><span id="readinessCheckedAt">Checking…</span></div><div id="readinessItems" class="readiness-list"><div class="empty-state">Loading readiness checks…</div></div></section>'+
+ '<section class="panel readiness-panel"><h3>Production activation sequence</h3><ol class="readiness-steps"><li>Select an OIDC provider and register the exact HTTPS callback URL.</li><li>Provision PostgreSQL with verified TLS, backups and a tested restore procedure.</li><li>Set credentials only in the hosting provider’s encrypted environment settings.</li><li>Run migration CI against a disposable database; obtain change approval and backup confirmation before any production migration.</li><li>Test sign-in, invitation acceptance, role boundaries, CSRF protection and audit records with controlled accounts.</li><li>Verify the email sender domain and run a controlled invitation delivery test.</li></ol></section>'+
+ '<div class="note"><b>Safety boundary:</b> A green configuration check is not a live provider authentication test or production launch approval. This dashboard does not create resources, send email, reveal secrets or run migrations.</div>';
+}
+async function loadProductionReadiness(){
+ const summary=$("#readinessSummary"),items=$("#readinessItems");if(!summary||!items)return;
+ summary.innerHTML='<div class="empty-state">Checking protected configuration…</div>';items.innerHTML="";
+ try{
+  const data=await api("/api/admin/production-readiness");
+  const status=data.status||"blocked";
+  const title=status==="ready"?"Configuration preflight passed":status==="ready_with_warnings"?"Configuration present with outstanding warnings":"Production activation blocked";
+  summary.innerHTML='<article class="readiness-status '+esc(status)+'"><div><span class="eyebrow">OVERALL STATUS</span><h3>'+esc(title)+'</h3><p>Browser login: '+(data.readyForBrowserLogin?"Structurally configured":"Not ready")+' · Invitation email: '+(data.readyForInvitationEmail?"Structurally configured":"Not ready")+'</p></div><span class="readiness-pill">'+esc(status.replaceAll("_"," ").toUpperCase())+'</span></article>'+
+   '<div class="readiness-live"><div><span>PostgreSQL connectivity</span><b class="'+(data.databaseConnectivity==="reachable"?"ready":"blocked")+'">'+esc((data.databaseConnectivity||"not_configured").replaceAll("_"," ").toUpperCase())+'</b></div><div><span>Browser sign-in</span><b class="'+(data.readyForBrowserLogin?"ready":"blocked")+'">'+(data.readyForBrowserLogin?"CONFIGURED":"BLOCKED")+'</b></div><div><span>Invitation email</span><b class="'+(data.readyForInvitationEmail?"ready":"warning")+'">'+(data.readyForInvitationEmail?"CONFIGURED":"NOT READY")+'</b></div></div>';
+  $("#readinessCheckedAt").textContent="Checked "+new Date(data.checkedAt).toLocaleString();
+  const rows=Array.isArray(data.items)?data.items:[];
+  items.innerHTML=rows.map(item=>'<article class="readiness-item"><span class="readiness-indicator '+(item.ready?"ready":item.severity==="blocker"?"blocked":"warning")+'"></span><div><b>'+esc(item.code.replaceAll("_"," "))+'</b><p>'+esc(item.message)+'</p></div><span class="readiness-result '+(item.ready?"ready":item.severity==="blocker"?"blocked":"warning")+'">'+(item.ready?"READY":item.severity.toUpperCase())+'</span></article>').join("")||'<div class="empty-state">No configuration checks returned.</div>';
+ }catch(error){
+  summary.innerHTML='<div class="empty-state">'+esc(error.message)+'. Sign in with an authorised executive or super-administrator account and confirm the API is connected.</div>';
+  items.innerHTML="";
+  $("#readinessCheckedAt").textContent="Unavailable";
+ }
+}
+document.addEventListener("click",event=>{if(event.target.closest("#refreshReadiness"))loadProductionReadiness();});
 function auditView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><button class="primary-button" id="refreshAudit">Refresh events</button></div>'+
  '<section class="panel audit-filter-panel"><form id="auditFilterForm" class="audit-filters"><label>Search<input name="q" maxlength="160" placeholder="Action, resource, actor or request ID"></label>'+
