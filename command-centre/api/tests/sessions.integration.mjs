@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { randomUUID, createHash } from "node:crypto";
+import pg from "pg";
+import { PostgresWebSessionStore } from "../dist/security/postgres-session-store.js";
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
+const identityProvider = "integration-test-oidc";
+const identitySubject = `session-test-${randomUUID()}`;
+const userId = randomUUID();
+const hash = (value) => createHash("sha256").update(value, "utf8").digest("hex");
+
+try {
+  await pool.query(
+    `INSERT INTO platform_users (id, identity_provider, identity_subject, display_name, email)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [userId, identityProvider, identitySubject, "Session Integration Test", `${identitySubject}@example.invalid`],
+  );
+
+  const store = new PostgresWebSessionStore(pool);
+  const first = await store.create({ identityProvider, identitySubject });
+  const stored = await pool.query(
+    "SELECT token_hash, csrf_token_hash FROM web_sessions WHERE token_hash = $1",
+    [hash(first.sessionToken)],
+  );
+  assert.equal(stored.rowCount, 1);
+  assert.equal(stored.rows[0].token_hash, hash(first.sessionToken));
+  assert.equal(stored.rows[0].csrf_token_hash, hash(first.csrfToken));
+  assert.notEqual(stored.rows[0].token_hash, first.sessionToken);
+
+  const resolved = await store.resolve(first.sessionToken);
+  assert.deepEqual(resolved && {
+    identityProvider: resolved.identityProvider,
+    identitySubject: resolved.identitySubject,
+  }, { identityProvider, identitySubject });
+  assert.equal(await store.verifyCsrf(first.sessionToken, first.csrfToken), true);
+  assert.equal(await store.verifyCsrf(first.sessionToken, "incorrect-csrf-token"), false);
+
+  assert.equal(await store.revoke(first.sessionToken), true);
+  assert.equal(await store.resolve(first.sessionToken), null);
+  assert.equal(await store.verifyCsrf(first.sessionToken, first.csrfToken), false);
+  assert.equal(await store.revoke(first.sessionToken), false);
+
+  const second = await store.create({ identityProvider, identitySubject });
+  const third = await store.create({ identityProvider, identitySubject });
+  assert.equal(await store.revokeAllForIdentity(identityProvider, identitySubject), 2);
+  assert.equal(await store.resolve(second.sessionToken), null);
+  assert.equal(await store.resolve(third.sessionToken), null);
+
+  process.stdout.write("PostgreSQL session integration checks passed: hashed token storage, active lookup, CSRF, single-session and identity-wide revocation.\\n");
+} finally {
+  await pool.query("DELETE FROM platform_users WHERE id = $1", [userId]).catch(() => undefined);
+  await pool.end();
+}
