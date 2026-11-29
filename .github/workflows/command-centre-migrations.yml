@@ -5,11 +5,18 @@ on:
     branches: [main]
     paths:
       - "command-centre/api/migrations/**"
+      - "command-centre/api/src/database/**"
       - "command-centre/api/tests/**"
+      - "command-centre/api/package.json"
+      - "command-centre/api/package-lock.json"
       - ".github/workflows/command-centre-migrations.yml"
   pull_request:
     paths:
       - "command-centre/api/migrations/**"
+      - "command-centre/api/src/database/**"
+      - "command-centre/api/tests/**"
+      - "command-centre/api/package.json"
+      - "command-centre/api/package-lock.json"
       - ".github/workflows/command-centre-migrations.yml"
   workflow_dispatch:
 
@@ -33,44 +40,62 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+    defaults:
+      run:
+        working-directory: command-centre/api
     steps:
       - uses: actions/checkout@v4
-      - name: Install PostgreSQL client
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes postgresql-client
-      - name: Apply migrations in lexical order
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: command-centre/api/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build migration CLI
+        run: npm run build
+      - name: Apply all migrations through the application runner
         env:
-          PGHOST: localhost
-          PGPORT: 5432
-          PGDATABASE: arftech_test
-          PGUSER: migration_test
-          PGPASSWORD: migration_test_only
+          DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
+          MIGRATIONS_ALLOW_APPLY: "true"
+          NODE_ENV: test
+        run: npm run db:migrate
+      - name: Verify repeat execution is a no-op
+        env:
+          DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
+          MIGRATIONS_ALLOW_APPLY: "true"
+          NODE_ENV: test
         run: |
           set -euo pipefail
-          for migration in command-centre/api/migrations/*.sql; do
-            echo "Applying $migration"
-            psql --set ON_ERROR_STOP=1 --file "$migration"
-          done
-      - name: Verify expected schema objects
+          output="$(npm run db:migrate)"
+          echo "$output"
+          echo "$output" | grep -q '"applied": \[\]'
+      - name: Verify migration history count and schema objects
         env:
-          PGHOST: localhost
-          PGPORT: 5432
-          PGDATABASE: arftech_test
-          PGUSER: migration_test
-          PGPASSWORD: migration_test_only
+          DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
         run: |
-          psql --set ON_ERROR_STOP=1 --command "
-            SELECT
-              to_regclass('public.organisations') IS NOT NULL
-              AND to_regclass('public.projects') IS NOT NULL
-              AND to_regclass('public.finance_budgets') IS NOT NULL
-              AND to_regclass('public.staff_profiles') IS NOT NULL
-              AND to_regclass('public.partners') IS NOT NULL
-              AND to_regclass('public.commercial_contracts') IS NOT NULL
-              AND to_regclass('public.contract_governance_events') IS NOT NULL
-              AS schema_ready
-          " | grep -q t
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+          try {
+            const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
+            if (history.rows[0].count !== 9) throw new Error(`Expected 9 migrations, got ${history.rows[0].count}`);
+            const schema = await pool.query(`
+              SELECT
+                to_regclass('public.organisations') IS NOT NULL
+                AND to_regclass('public.projects') IS NOT NULL
+                AND to_regclass('public.finance_budgets') IS NOT NULL
+                AND to_regclass('public.staff_profiles') IS NOT NULL
+                AND to_regclass('public.partners') IS NOT NULL
+                AND to_regclass('public.commercial_contracts') IS NOT NULL
+                AND to_regclass('public.contract_governance_events') IS NOT NULL
+                AS ready
+            `);
+            if (!schema.rows[0].ready) throw new Error("Required schema objects are missing");
+          } finally {
+            await pool.end();
+          }
+          NODE
       - name: Verify tenant isolation constraints
         env:
           PGHOST: localhost
@@ -78,5 +103,4 @@ jobs:
           PGDATABASE: arftech_test
           PGUSER: migration_test
           PGPASSWORD: migration_test_only
-        run: |
-          psql --set ON_ERROR_STOP=1 --file command-centre/api/tests/tenant-isolation.sql
+        run: psql --set ON_ERROR_STOP=1 --file tests/tenant-isolation.sql
