@@ -530,7 +530,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   app.get("/api/hr/lifecycle-cases", requireAuthenticated, async (req, res) => {
     const p = req.principal!;
-    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    if (!hrRepository?.listLifecycleCases || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
     try {
       const cases = LifecycleCaseListSchema.parse(await hrRepository.listLifecycleCases({
         organisationId: p.organisationId, actorSubject: p.subject, roles: p.roles,
@@ -543,7 +543,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   app.post("/api/hr/lifecycle-cases", requireAnyRole("super_admin", "executive", "division_lead"), async (req, res) => {
     const p = req.principal!;
-    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    if (!hrRepository?.createLifecycleCase || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
     const parsed = CreateLifecycleCaseSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "invalid_lifecycle_case" }); return; }
     try {
@@ -558,7 +558,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   app.post("/api/hr/lifecycle-cases/:caseId/tasks", requireAnyRole("super_admin", "executive", "division_lead"), async (req, res) => {
     const p = req.principal!;
-    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    if (!hrRepository?.addLifecycleTask || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.caseId ?? "")) {
       res.status(400).json({ error: "invalid_lifecycle_case_id" }); return;
     }
@@ -576,7 +576,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   app.patch("/api/hr/lifecycle-tasks/:taskId", requireAuthenticated, async (req, res) => {
     const p = req.principal!;
-    if (!hrRepository || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
+    if (!hrRepository?.updateLifecycleTask || !p.organisationId) { res.status(503).json({ error: "hr_data_source_not_configured" }); return; }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.taskId ?? "")) {
       res.status(400).json({ error: "invalid_lifecycle_task_id" }); return;
     }
