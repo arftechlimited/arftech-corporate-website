@@ -7,6 +7,7 @@ import enquiryRouter from "./routes/enquiries";
 import adminRouter from "./routes/admin";
 import projectsRouter from "./routes/projects";
 import organisationsRouter from "./routes/organisations";
+import projectCreationRouter from "./routes/projectCreation";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -31,6 +32,7 @@ app.get("/", (_request, response) => response.status(200).json({
 app.use("/api/v1/health", healthRouter);
 app.use("/api/v1/enquiries", enquiryRouter);
 // Mount the more specific projects router first so each request is authenticated once.
+app.use("/api/v1/admin/projects", projectCreationRouter);
 app.use("/api/v1/admin/projects", projectsRouter);
 app.use("/api/v1/admin/organisations", organisationsRouter);
 app.use("/api/v1/admin", adminRouter);
