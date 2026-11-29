@@ -154,6 +154,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
       return;
     }
 
+    let issuedSessionToken: string | undefined;
     try {
       const transaction = await options.transactionStore.consume(state, browserBinding);
       if (!transaction) {
@@ -166,7 +167,10 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
       }
 
       const metadata = await discovery();
-      const basicCredentials = Buffer.from(`${options.clientId}:${options.clientSecret}`, "utf8").toString("base64");
+      const basicCredentials = Buffer.from(new URLSearchParams({
+        client_id: options.clientId,
+        client_secret: options.clientSecret,
+      }).toString(), "utf8").toString("base64");
       const tokenResponse = await fetcher(metadata.token_endpoint, {
         method: "POST",
         headers: {
@@ -206,6 +210,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         identityProvider: options.issuer,
         identitySubject: payload.sub,
       });
+      issuedSessionToken = session.sessionToken;
       const activeSession: ActiveWebSession = {
         identityProvider: options.issuer,
         identitySubject: payload.sub,
@@ -219,11 +224,15 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
       }
 
       setCookies(res, [
+        clearOidcBindingCookie(),
         createSessionCookie(session.sessionToken, session.expiresAt),
         `__Host-arftech_csrf=${session.csrfToken}; Path=/; Max-Age=${Math.max(0, Math.floor((Date.parse(session.expiresAt) - Date.now()) / 1000))}; Secure; SameSite=Lax`,
       ]);
       res.redirect(303, options.postLoginRedirectUrl);
     } catch {
+      if (issuedSessionToken) {
+        try { await options.sessionStore.revoke(issuedSessionToken, "oidc_callback_failed"); } catch { /* fail closed */ }
+      }
       res.status(401).json({ error: "oidc_authentication_failed" });
     }
   });
@@ -232,11 +241,11 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
     noStore(res);
     const sessionToken = readSessionCookie(req.headers.cookie);
     const csrfToken = req.header("x-csrf-token");
-    if (!sessionToken || !csrfToken || !(await options.sessionStore.verifyCsrf(sessionToken, csrfToken))) {
-      res.status(403).json({ error: "csrf_validation_failed" });
-      return;
-    }
     try {
+      if (!sessionToken || !csrfToken || !(await options.sessionStore.verifyCsrf(sessionToken, csrfToken))) {
+        res.status(403).json({ error: "csrf_validation_failed" });
+        return;
+      }
       await options.sessionStore.revoke(sessionToken, "user_logout");
       setCookies(res, [
         clearSessionCookie(),
