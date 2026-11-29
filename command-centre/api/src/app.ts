@@ -448,6 +448,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       if (error instanceof Error && error.message === "approval_policy_role_required") {
         res.status(403).json({ error: "approval_policy_role_required" }); return;
       }
+      if (error instanceof Error && (error.message === "approval_stage_authority_required" || error.message === "approval_stage_assignee_not_eligible")) {
+        res.status(403).json({ error: error.message }); return;
+      }
       res.status(503).json({ error: "approval_decision_temporarily_unavailable" });
     }
   });
