@@ -51,7 +51,7 @@ test("reads one valid session cookie and rejects duplicate or malformed values",
 test("creates, reads and clears the short-lived OIDC browser-binding cookie", () => {
   const cookie = createOidcBindingCookie(token);
   assert.match(cookie, /^__Host-arftech_oidc_binding=/);
-  assert.match(cookie, /Path=\\//);
+  assert.match(cookie, /Path=\//);
   assert.match(cookie, /Max-Age=600/);
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /Secure/);
