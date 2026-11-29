@@ -54,6 +54,17 @@ The response contract includes active projects, at-risk projects, open and overd
 - The initial directory stores only employment essentials: employee code, division, job title, status, start/end dates and manager link. It deliberately excludes BVN, NIN, bank details, payroll and medical records.
 - The PostgreSQL repository is `src/hr/postgres-hr-repository.ts`. Routes fail closed until a real database adapter and repository are configured. Identity onboarding, role provisioning, attendance capture, payroll and announcements are not yet enabled.
 
+## Attendance and internal communications
+
+- `GET /api/hr/attendance?from=YYYY-MM-DD&to=YYYY-MM-DD` returns attendance records visible to the caller's own profile and authorised division/organisation scope.
+- `POST /api/hr/attendance/clock-in` records one clock-in per employee per database-local work date.
+- `POST /api/hr/attendance/clock-out` closes the caller's open attendance record for the current database-local work date.
+- `GET /api/hr/announcements` lists current organisation-wide and authorised division announcements.
+- `POST /api/hr/announcements` publishes an announcement. Division leads may publish only to their assigned division; executive and super-admin roles may publish organisation-wide or division-specific messages.
+- Migration `migrations/0005_attendance_communications.sql` adds attendance and announcement tables. Attendance stores only work date and clock timestamps; no GPS, biometrics, device fingerprinting or continuous tracking is collected.
+- The database server's local date determines the work date. Set and verify the PostgreSQL timezone to the organisation's operating timezone before enabling live clocking.
+- These endpoints remain unavailable until a real database connection and HR repository are configured.
+
 ## Finance and procurement API
 
 - `GET /api/finance/suppliers` and `POST /api/finance/suppliers` manage organisation-scoped supplier records; finance, executive and super-administrator roles only.
