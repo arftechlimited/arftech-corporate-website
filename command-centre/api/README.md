@@ -240,3 +240,8 @@ Session metadata includes creation, last-seen, expiry, revocation timestamp and 
 ## Approval decision history
 
 Approval submissions and final decisions are recorded in the tenant-scoped `approval_history` table in the same database transaction as the approval change. The authenticated `GET /api/approvals/:approvalId/history` endpoint returns the chronological event trail, including actor, timestamp, decision note and structured metadata. Visibility follows the approval queue rules: approvers can review organisation records; other users can review only requests they submitted or were assigned. The history is not editable through the API. Migration `0016_approval_history.sql` adds tenant-composite foreign keys and a timeline index; apply it only through the normal backed-up migration process.
+
+
+## Approval authority register
+
+Super administrators can configure organisation-scoped category policies using `GET /api/approvals/policies` and `PUT /api/approvals/policies`. Each policy specifies permitted approver roles, active status and an escalation window from 1 to 720 hours. When a category has a policy, the API enforces its active state and allowed roles at decision time; categories without a policy retain the existing baseline approver-role rules. Policy changes are written to the audit log. The escalation window is configuration only in this release: automatic reminders, multi-stage approvals and monetary thresholds are not yet active. Migration `0017_approval_policies.sql` creates the tenant-scoped policy register.
