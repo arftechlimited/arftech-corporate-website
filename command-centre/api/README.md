@@ -162,3 +162,13 @@ Health check: `GET /healthz`.
 6. Implement server-side data access policies, dependency review, deployment health checks and restore testing.
 
 The API is intentionally separate from the public static corporate website.
+
+
+## Contracts and delivery governance
+
+- `GET/POST /api/contracts` and `PATCH /api/contracts/:id` provide a scoped contract register with counterparty, division, contract type, value/currency, effective and expiry dates, renewal notice period and document reference.
+- `GET/POST /api/contracts/:id/obligations` and `PATCH /api/contracts/obligations/:id` track responsible party, due date, owner, fulfilment status and evidence reference.
+- `GET/POST /api/delivery/milestones` and `PATCH /api/delivery/milestones/:id` track delivery milestones associated with a contract or opportunity.
+- Migration `0008_contracts_delivery_governance.sql` adds tenant-scoped contracts, obligations and milestones. Apply only after database backup and migration review.
+- Status `approved_for_signature` is an internal gate; `executed` is a recorded business assertion and does not create an electronic signature or validate legal authority. The system does not sign contracts or provide legal advice.
+- Contract routes are fail-closed until a reviewed repository, identity provider and database connection are injected. No live contracts are stored by this scaffold.
