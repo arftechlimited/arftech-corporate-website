@@ -1,0 +1,72 @@
+name: Command Centre database migrations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "command-centre/api/migrations/**"
+      - ".github/workflows/command-centre-migrations.yml"
+  pull_request:
+    paths:
+      - "command-centre/api/migrations/**"
+      - ".github/workflows/command-centre-migrations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apply-from-empty-database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: arftech_test
+          POSTGRES_USER: migration_test
+          POSTGRES_PASSWORD: migration_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U migration_test -d arftech_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply migrations in lexical order
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: arftech_test
+          PGUSER: migration_test
+          PGPASSWORD: migration_test_only
+        run: |
+          set -euo pipefail
+          for migration in command-centre/api/migrations/*.sql; do
+            echo "Applying $migration"
+            psql --set ON_ERROR_STOP=1 --file "$migration"
+          done
+      - name: Verify expected schema objects
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: arftech_test
+          PGUSER: migration_test
+          PGPASSWORD: migration_test_only
+        run: |
+          psql --set ON_ERROR_STOP=1 --command "
+            SELECT
+              to_regclass('public.organisations') IS NOT NULL
+              AND to_regclass('public.projects') IS NOT NULL
+              AND to_regclass('public.finance_budgets') IS NOT NULL
+              AND to_regclass('public.staff_profiles') IS NOT NULL
+              AND to_regclass('public.partners') IS NOT NULL
+              AND to_regclass('public.commercial_contracts') IS NOT NULL
+              AND to_regclass('public.contract_governance_events') IS NOT NULL
+              AS schema_ready
+          " | grep -q t
