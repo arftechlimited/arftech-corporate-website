@@ -1,5 +1,7 @@
 import { createApp } from "./app.js";
 import { createOidcTokenVerifier } from "./security/oidc-verifier.js";
+import { createDatabaseFromEnvironment } from "./database/postgres-database.js";
+import { createPostgresAuditSink } from "./security/postgres-audit-sink.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -15,9 +17,32 @@ const tokenVerifier = configuredCount === 3
   ? createOidcTokenVerifier({ issuer: issuer!, audience: audience!, jwksUrl: jwksUrl! })
   : undefined;
 
-const app = createApp(tokenVerifier);
+const database = createDatabaseFromEnvironment();
+const auditSink = database ? createPostgresAuditSink(database) : undefined;
+const app = createApp(
+  tokenVerifier, auditSink,
+  undefined, undefined, undefined, undefined, undefined,
+  undefined, undefined, undefined, undefined,
+  database ? () => database.checkReady() : undefined,
+);
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`ARFTECH Command Centre API scaffold listening on ${port}`);
-  console.log(tokenVerifier ? "OIDC verifier configured" : "Protected API disabled: OIDC identity provider not configured");
+const server = app.listen(port, "0.0.0.0", () => {
+  process.stdout.write(`ARFTECH Command Centre API scaffold listening on ${port}\\n`);
+  process.stdout.write(tokenVerifier ? "OIDC verifier configured\\n" : "Protected API disabled: OIDC identity provider not configured\\n");
+  process.stdout.write(database ? "PostgreSQL pool configured; readiness checks enabled\\n" : "Database not configured; readiness endpoint will return 503\\n");
 });
+
+let shuttingDown = false;
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  process.stdout.write(`[server] ${signal}: shutting down\\n`);
+  server.close(async () => {
+    try { await database?.close(); }
+    finally { process.exit(0); }
+  });
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
