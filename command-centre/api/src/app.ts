@@ -28,7 +28,20 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
 
-  app.get("/healthz", (_req, res) => res.status(200).json({ status: "ok" }));\n\n  app.get("/readyz", async (_req, res) => {\n    if (!readinessCheck) {\n      res.status(503).json({ status: "not_ready", reason: "database_not_configured" });\n      return;\n    }\n    try {\n      const ready = await readinessCheck();\n      res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready" });\n    } catch {\n      res.status(503).json({ status: "not_ready" });\n    }\n  });
+  app.get("/healthz", (_req, res) => res.status(200).json({ status: "ok" }));
+  
+  app.get("/readyz", async (_req, res) => {
+    if (!readinessCheck) {
+      res.status(503).json({ status: "not_ready", reason: "database_not_configured" });
+      return;
+    }
+    try {
+      const ready = await readinessCheck();
+      res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready" });
+    } catch {
+      res.status(503).json({ status: "not_ready" });
+    }
+  });
 
   // Until a real identity provider verifier is configured, protected routes fail closed.
   app.use("/api", async (req, res, next) => {
