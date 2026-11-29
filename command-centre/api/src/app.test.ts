@@ -540,6 +540,11 @@ test("HR leave request validates dates and returns tenant-scoped result", async 
         createdAt: "2026-11-29T10:00:00.000Z",
       };
     },
+    listAttendance: async () => [],
+    clockIn: async () => ({}),
+    clockOut: async () => ({}),
+    listAnnouncements: async () => [],
+    createAnnouncement: async () => ({}),
   };
   await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
     const invalid = await fetch(`${base}/api/hr/leave-requests`, {
