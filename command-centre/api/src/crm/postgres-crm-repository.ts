@@ -381,7 +381,17 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
         `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
          VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.activity.created','crm_activity',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({activityType:input.activityType,accountId:input.accountId??null,contactId:input.contactId??null})]);
-      const x=r.rows[0];return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
+      const x=r.rows[0];
+      if (x.owner_user_id && x.owner_user_id !== actorId) {
+        await tx.query(
+          `INSERT INTO user_notifications
+            (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'crm_assignment','CRM follow-up assigned to you',$4,'crm_activity',$5::uuid,$6)`,
+          [this.uuid(),scope.organisationId,x.owner_user_id,`You have a new follow-up: ${x.subject}`,
+            id,`crm-assignment:${id}:${this.uuid()}`],
+        );
+      }
+      return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
         activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,
         dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:null,ownerUserId:x.owner_user_id,
         createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
@@ -468,7 +478,17 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
         VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.activity.updated','crm_activity',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({changedFields:Object.keys(input),completed:input.completed??null})]);
-      const x=updated.rows[0];return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
+      const x=updated.rows[0];
+      if(input.ownerUserId!==undefined && x.owner_user_id && x.owner_user_id!==locked.rows[0].owner_user_id && x.owner_user_id!==actorId){
+        await tx.query(
+          `INSERT INTO user_notifications
+            (id,organisation_id,recipient_user_id,event_type,title,body,resource_type,resource_id,dedupe_key)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'crm_assignment','CRM follow-up assigned to you',$4,'crm_activity',$5::uuid,$6)`,
+          [this.uuid(),scope.organisationId,x.owner_user_id,`You have a new follow-up: ${x.subject}`,
+            id,`crm-assignment:${id}:${this.uuid()}`],
+        );
+      }
+      return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
     });
   }
 }
