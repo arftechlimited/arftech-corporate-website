@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import type { TokenVerifier } from "./security/principal.js";
+import type { RequestHandler } from "express";
 import { requireAuthenticated, requireAnyRole } from "./security/authorization.js";
 import { divisionsVisibleTo } from "./domain/divisions.js";
 import { auditRequest, type AuditSink } from "./security/audit.js";
@@ -22,7 +23,7 @@ import { createNotificationRouter } from "./notifications/routes.js";
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -47,8 +48,12 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     }
   });
 
+  // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
+  if (sessionAuthentication) app.use("/api", sessionAuthentication);
+
   // Until a real identity provider verifier is configured, protected routes fail closed.
   app.use("/api", async (req, res, next) => {
+    if (req.principal) { next(); return; }
     const header = req.header("authorization");
     if (!tokenVerifier) {
       res.status(503).json({ error: "identity_provider_not_configured" });
