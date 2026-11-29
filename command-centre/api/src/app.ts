@@ -60,7 +60,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
         return;
       }
       try {
-        const rawOverview = await overviewProvider.getOverview(organisationId);
+        const rawOverview = await overviewProvider.getOverview(organisationId, req.principal!.subject);
         const overview = ExecutiveOverviewSchema.parse(rawOverview);
         res.status(200).json(overview);
       } catch {
