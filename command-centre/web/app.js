@@ -23,6 +23,20 @@ const pages={
  security:["Security audit centre","Review organisation-scoped administrative and security activity."]
 };
 const $=s=>document.querySelector(s);
+const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");
+if(inviteToken){
+ history.replaceState(null,"",location.pathname+location.search);
+ const shell=document.querySelector(".app-shell");if(shell)shell.hidden=true;
+ const panel=document.createElement("main");panel.style.cssText="min-height:100vh;display:grid;place-items:center;padding:24px;background:#101714;color:#f3f5f4;font-family:Arial,sans-serif";
+ panel.innerHTML='<section style="max-width:520px;width:100%;padding:32px;border:1px solid #35443b;border-radius:18px;background:#18211c"><div style="font-size:12px;letter-spacing:2px;color:#a7c4ad">ARFTECH LIMITED · SECURE ONBOARDING</div><h1 style="font-size:28px;margin:18px 0 10px">Accept your invitation</h1><p style="line-height:1.6;color:#c5d0c8">Continue to the configured identity provider. Your account will be activated only if the provider confirms the email address invited by ARFTECH.</p><button id="acceptInvite" style="margin-top:18px;padding:14px 20px;border:0;border-radius:8px;background:#c5dfc8;color:#102015;font-weight:700;cursor:pointer">Continue with secure sign-in</button><p id="inviteStatus" role="status" style="color:#e6c9a9"></p></section>';
+ document.body.append(panel);
+ document.querySelector("#acceptInvite").addEventListener("click",async()=>{
+  const button=document.querySelector("#acceptInvite"),status=document.querySelector("#inviteStatus");button.disabled=true;status.textContent="Connecting to identity provider…";
+  try{const response=await fetch("/auth/oidc/invitation-login",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({invitationToken:inviteToken})});const data=await response.json().catch(()=>({}));if(!response.ok||typeof data.authorizationUrl!=="string")throw new Error(data.error||"Invitation sign-in is unavailable.");location.assign(data.authorizationUrl);}
+  catch(error){status.textContent=error.message;button.disabled=false;}
+ });
+}
+
 function setView(key){
  const [title,description]=pages[key]||pages.overview;
  $("#pageTitle").textContent=title;$("#pageDescription").textContent=description;$("#crumbCurrent").textContent=title;
@@ -145,6 +159,19 @@ async function loadUsers(){
    '</tbody></table>';
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Directory unavailable until your authorised session and database are ready.</div>';$("#userCount").textContent="Unavailable";}
 }
+document.addEventListener("submit",async event=>{
+ if(event.target.id!=="inviteUserForm")return;
+ event.preventDefault();const form=event.target,v=Object.fromEntries(new FormData(form)),feedback=$("#inviteUserFeedback");
+ const role={role:v.role,...(v.divisionId.trim()?{divisionId:v.divisionId.trim()}:{})};feedback.textContent="Creating secure invitation…";
+ try{
+  const result=await api("/api/admin/invitations",{method:"POST",body:JSON.stringify({email:v.email,roles:[role],expiresInHours:Number(v.expiresInHours)})});
+  form.reset();const token=result.invitation.invitationToken;if(typeof token!=="string")throw new Error("Invitation created but one-time token was not returned.");
+  const url=location.origin+location.pathname+"#invite="+encodeURIComponent(token);
+  feedback.textContent="Created. Copy and deliver this single-use link through your approved channel; it will not be shown again.";
+  const link=document.createElement("a");link.href=url;link.textContent="Open acceptance page";link.target="_blank";link.rel="noopener noreferrer";feedback.append(document.createTextNode(" "),link);
+  const copy=document.createElement("button");copy.type="button";copy.className="small-button";copy.textContent="Copy secure invitation link";copy.addEventListener("click",async()=>{await navigator.clipboard.writeText(url);copy.textContent="Copied";});feedback.append(document.createTextNode(" "),copy);await loadInvitations();
+ }catch(error){feedback.textContent=error.message;}
+});
 document.addEventListener("submit",async event=>{
  if(event.target.id!=="createUserForm")return;event.preventDefault();
  const form=event.target,v=Object.fromEntries(new FormData(form)),roles=[{role:v.role,...(v.divisionId.trim()?{divisionId:v.divisionId.trim()}:{})}],feedback=$("#createUserFeedback");
