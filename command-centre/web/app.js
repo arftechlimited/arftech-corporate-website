@@ -30,7 +30,7 @@ function setView(key){
  const view=$("#viewContent");
  if(key==="overview") view.innerHTML=overview();
  else if(key==="divisions") view.innerHTML=divisionView();
- else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); }
+ else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else view.innerHTML=moduleView(key);
