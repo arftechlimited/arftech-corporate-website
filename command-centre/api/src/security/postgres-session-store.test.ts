@@ -57,7 +57,9 @@ test("resolves active session by digest and updates last-seen metadata", async (
     expiresAt: "2026-12-01T00:00:00.000Z",
   });
   assert.equal(db.calls.length, 1);
-  assert.match(db.calls[0]!.sql, /UPDATE web_sessions[\\s\\S]*revoked_at IS NULL AND expires_at > now\\(\\)[\\s\\S]*RETURNING identity_provider/);
+  assert.match(db.calls[0]!.sql, /UPDATE web_sessions/);
+  assert.match(db.calls[0]!.sql, /revoked_at IS NULL AND expires_at > now\\(\\)/);
+  assert.match(db.calls[0]!.sql, /RETURNING identity_provider/);
   assert.deepEqual(db.calls[0]!.values, [hash("opaque-session-token")]);
 });
 
