@@ -108,7 +108,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         }
       }
       if (input.financialLimit) {
-        await tx.query(`DELETE FROM approval_policy_financial_tiers WHERE organisation_id=$1::uuid AND approval_type=$2 AND currency=$3`,[scope.organisationId,input.approvalType,input.financialLimit.currency]);
+        await tx.query(`DELETE FROM approval_policy_financial_tiers WHERE organisation_id=$1::uuid AND approval_type=$2`,[scope.organisationId,input.approvalType]);
         await tx.query(`INSERT INTO approval_policy_financial_limits (id,organisation_id,approval_type,currency,max_amount,required_roles,created_by_user_id,updated_by_user_id) VALUES ($1::uuid,$2::uuid,$3,$4,$5::numeric,$6::text[],$7::uuid,$7::uuid) ON CONFLICT (organisation_id,approval_type,currency) DO UPDATE SET max_amount=EXCLUDED.max_amount,required_roles=EXCLUDED.required_roles,updated_by_user_id=EXCLUDED.updated_by_user_id,updated_at=now()`,
           [this.uuid(),scope.organisationId,input.approvalType,input.financialLimit.currency,input.financialLimit.maxAmount,input.financialLimit.requiredRoles,actorId]);
       }
