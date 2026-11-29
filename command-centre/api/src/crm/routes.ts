@@ -75,6 +75,19 @@ export function createCrmMasterRouter(repository?: CrmMasterRepository) {
     try{const activities=z.array(CrmActivitySchema).max(200).parse(await repository.listActivities(scope(p),account?.success?account.data:undefined,contact?.success?contact.data:undefined,{ownerUserId:owner?.success?owner.data:undefined,overdue,divisionId}));return res.json({activities});}
     catch{return res.status(503).json({error:"crm_activity_timeline_unavailable"});}
   });
+  router.get("/crm/reports/activity-summary",requireAuthenticated,async(req,res)=>{
+    const p=req.principal!;
+    if(!repository||!p.organisationId)return unavailable(res);
+    const divisionId=typeof req.query.divisionId==="string"?req.query.divisionId:undefined;
+    if(divisionId&&!p.roles.some((r)=>r==="super_admin"||r==="executive")&&!p.divisionIds.includes(divisionId))
+      return res.status(403).json({error:"division_scope_denied"});
+    try{
+      const summary=z.object({total:z.number().int().nonnegative(),open:z.number().int().nonnegative(),
+        overdue:z.number().int().nonnegative(),completed:z.number().int().nonnegative(),
+        dueNext7Days:z.number().int().nonnegative()}).parse(await repository.getActivitySummary(scope(p),divisionId));
+      return res.json({summary});
+    }catch{return res.status(503).json({error:"crm_activity_report_unavailable"});}
+  });
   router.post("/crm/activities",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
     const p=req.principal!;
     if(!repository||!p.organisationId)return unavailable(res);
