@@ -8,6 +8,7 @@ import type { ProjectRepository } from "./projects/contracts.js";
 import type { TaskRepository } from "./tasks/contracts.js";
 import type { CrmRepository } from "./crm/contracts.js";
 import type { ApprovalRepository } from "./approvals/contracts.js";
+import type { FinanceRepository } from "./finance/contracts.js";
 
 async function withServer(
   verifier: TokenVerifier | undefined,
@@ -17,8 +18,9 @@ async function withServer(
   taskRepository?: TaskRepository,
   crmRepository?: CrmRepository,
   approvalRepository?: ApprovalRepository,
+  financeRepository?: FinanceRepository,
 ) {
-  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository, approvalRepository).listen(0, "127.0.0.1");
+  const server = createApp(verifier, undefined, overviewProvider, projectRepository, taskRepository, crmRepository, approvalRepository, financeRepository).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
   try {
@@ -431,4 +433,80 @@ test("approval decision requires a reason and handles non-actionable records", a
     });
     assert.equal(missing.status, 404);
   }, undefined, undefined, undefined, undefined, repository);
+});
+
+
+test("finance endpoints fail closed without a configured repository", async () => {
+  await withServer({ verifyBearerToken: async () => executive }, async (base) => {
+    const response = await fetch(`${base}/api/finance/requisitions`, { headers: { authorization: "Bearer test-token" } });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "finance_data_source_not_configured" });
+  });
+});
+
+test("finance requisition submission enforces division scope and decimal validation", async () => {
+  let called = false;
+  const repository: FinanceRepository = {
+    listSuppliers: async () => [],
+    createSupplier: async () => ({}),
+    listRequisitions: async () => [],
+    createRequisition: async () => { called = true; return { id: "req-1" }; },
+    createBudget: async () => ({}),
+    listBudgets: async () => [],
+    getSummary: async () => ({ currency: "NGN", pendingRequisitions: 0, approvedCommitments: "0.00", recordedSpend: "0.00" }),
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const invalid = await fetch(`${base}/api/finance/requisitions`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        referenceCode: "ARF-PR-001", divisionId: "artificial-intelligence-automation",
+        title: "Equipment", justification: "Required for project delivery.", amount: "100.00", currency: "NGN",
+      }),
+    });
+    assert.equal(invalid.status, 400);
+    const outside = await fetch(`${base}/api/finance/requisitions`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        referenceCode: "ARF-PR-002", divisionId: "software-engineering-digital-platforms",
+        title: "Equipment", justification: "Required for project delivery.", amount: "100.00", currency: "NGN",
+      }),
+    });
+    assert.equal(outside.status, 403);
+    assert.equal(called, false);
+  }, undefined, undefined, undefined, undefined, undefined, repository);
+});
+
+test("finance role can allocate budgets and repository receives tenant scope", async () => {
+  let capturedOrganisation = "";
+  const repository: FinanceRepository = {
+    listSuppliers: async () => [],
+    createSupplier: async () => ({}),
+    listRequisitions: async () => [],
+    createRequisition: async () => ({}),
+    createBudget: async (scope, input) => {
+      capturedOrganisation = scope.organisationId;
+      assert.equal(input.allocatedAmount, "5000000.00");
+      return { id: "budget-created" };
+    },
+    listBudgets: async () => [],
+    getSummary: async () => ({ currency: "NGN", pendingRequisitions: 0, approvedCommitments: "0.00", recordedSpend: "0.00" }),
+  };
+  const financeUser: AuthenticatedPrincipal = {
+    subject: "finance-1", roles: ["finance"], divisionIds: [], projectIds: [], organisationId: "arftech",
+  };
+  await withServer({ verifyBearerToken: async () => financeUser }, async (base) => {
+    const response = await fetch(`${base}/api/finance/budgets`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({
+        divisionId: "software-engineering-digital-platforms",
+        fiscalYear: 2027, currency: "NGN", allocatedAmount: "5000000.00",
+      }),
+    });
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { budget: { id: "budget-created" } });
+    assert.equal(capturedOrganisation, "arftech");
+  }, undefined, undefined, undefined, undefined, undefined, repository);
 });
