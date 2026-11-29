@@ -70,6 +70,7 @@ const authenticationRouter = loginConfiguredCount === loginEnvironment.length &&
       transactionStore: new PostgresOidcTransactionStore(database, process.env.OIDC_TRANSACTION_ENCRYPTION_KEY!),
       sessionStore,
       principalResolver,
+      invitationAcceptance: invitationRepository,
     })
   : undefined;
 
@@ -85,8 +86,8 @@ const auditAdministrationRouter = database
   ? createAuditAdministrationRouter(new PostgresAuditAdministrationRepository(database))
   : undefined;
 
-const invitationAdministrationRouter = database && issuer
-  ? createInvitationAdministrationRouter(new PostgresInvitationRepository(database, issuer))
+const invitationAdministrationRouter = invitationRepository
+  ? createInvitationAdministrationRouter(invitationRepository)
   : undefined;
 
 const app = createApp(
