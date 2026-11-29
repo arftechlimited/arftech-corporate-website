@@ -48,13 +48,24 @@ router.post("/", requireRole("admin", "staff"), async (request, response, next) 
     response.status(400).json({ success: false, error: { code: "INVALID_ORGANISATION", message: "Provide a name, valid organisation type, and optional HTTPS website URL." } });
     return;
   }
+  const client = await pool.connect().catch(next);
+  if (!client) return;
   try {
-    const result = await pool.query(
+    await client.query("BEGIN");
+    const result = await client.query(
       "INSERT INTO organisations (name, organisation_type, website) VALUES ($1, $2, $3) RETURNING id, name, organisation_type, website, created_at",
       [name, type, website],
     );
+    await client.query(
+      "INSERT INTO audit_events (staff_user_id, event_type, resource_type, resource_id, metadata) VALUES ($1, 'organisation.created', 'organisation', $2, jsonb_build_object('organisationType', $3::text))",
+      [request.staff!.id, result.rows[0].id, type],
+    );
+    await client.query("COMMIT");
     response.status(201).json({ success: true, data: result.rows[0] });
-  } catch (error) { next(error); }
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    next(error);
+  } finally { client.release(); }
 });
 
 router.patch("/enquiries/:id/organisation", requireRole("admin", "staff"), async (request, response, next) => {
