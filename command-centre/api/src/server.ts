@@ -9,6 +9,7 @@ import { PostgresOidcTransactionStore } from "./security/postgres-oidc-transacti
 import { createOidcLoginRouter } from "./security/oidc-login-router.js";
 import { PostgresUserAdministrationRepository, createUserAdministrationRouter } from "./admin/user-administration.js";
 import { PostgresAuditAdministrationRepository, createAuditAdministrationRouter } from "./admin/audit-administration.js";
+import { PostgresInvitationRepository, createInvitationAdministrationRouter } from "./admin/user-invitations.js";
 import { PostgresProjectRepository } from "./projects/postgres-project-repository.js";
 import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
@@ -82,12 +83,16 @@ const auditAdministrationRouter = database
   ? createAuditAdministrationRouter(new PostgresAuditAdministrationRepository(database))
   : undefined;
 
+const invitationAdministrationRouter = database && issuer
+  ? createInvitationAdministrationRouter(new PostgresInvitationRepository(database, issuer))
+  : undefined;
+
 const app = createApp(
   tokenVerifier, auditSink,
   undefined, projectRepository, taskRepository,
   crmRepository, undefined, undefined, undefined, undefined, undefined,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
