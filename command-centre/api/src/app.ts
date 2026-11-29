@@ -327,6 +327,16 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   });
 
 
+  app.get("/api/approvals/:approvalId/history", requireAuthenticated, async (req, res) => {
+    const principal = req.principal!;
+    const approvalId = typeof req.params.approvalId === "string" ? req.params.approvalId : undefined;
+    if (!approvalId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(approvalId)) { res.status(400).json({ error: "invalid_approval_id" }); return; }
+    if (!approvalRepository || !principal.organisationId) { res.status(503).json({ error: "approval_data_source_not_configured" }); return; }
+    try {
+      const events = await approvalRepository.listHistory({ organisationId: principal.organisationId, actorSubject: principal.subject, roles: principal.roles }, approvalId);
+      res.status(200).json({ events });
+    } catch { res.status(503).json({ error: "approval_history_temporarily_unavailable" }); }
+  });
   app.get("/api/approvals", requireAuthenticated, async (req, res) => {
     const principal = req.principal!;
     if (!approvalRepository || !principal.organisationId) {
