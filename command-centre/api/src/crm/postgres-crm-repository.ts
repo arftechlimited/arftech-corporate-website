@@ -353,11 +353,14 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       const values:unknown[]=[]; const sets:string[]=[];
       for(const [key,column] of Object.entries(columns)) if((input as any)[key]!==undefined){values.push((input as any)[key]);sets.push(`${column}=$${values.length}${key==="ownerUserId"?"::uuid":""}`);}
       values.push(id,scope.organisationId);
-      const q=await tx.query<any>(`UPDATE crm_accounts SET ${sets.join(",")},updated_at=now() WHERE id=$${values.length-1}::uuid AND organisation_id=$${values.length}::uuid RETURNING id`,values);
+      const q=await tx.query<any>(`UPDATE crm_accounts SET ${sets.join(",")},updated_at=now() WHERE id=${values.length-1}::uuid AND organisation_id=${values.length}::uuid
+        RETURNING id,division_id,account_type,legal_name,display_name,website,industry,status,source,owner_user_id,created_at,updated_at`,values);
       await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
         VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.account.updated','crm_account',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({changedFields:Object.keys(input)})]);
-      return (await this.listAccounts(scope)).find((x:any)=>x.id===q.rows[0]?.id) ?? null;
+      const a=q.rows[0];return a?{id:a.id,divisionId:a.division_id,accountType:a.account_type,legalName:a.legal_name,
+        displayName:a.display_name,website:a.website,industry:a.industry,status:a.status,source:a.source,
+        ownerUserId:a.owner_user_id,createdAt:new Date(a.created_at).toISOString(),updatedAt:new Date(a.updated_at).toISOString()}:null;
     });
   }
 
