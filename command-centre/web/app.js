@@ -32,6 +32,7 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
+ else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else view.innerHTML=moduleView(key);
  $("#sidebar").classList.remove("open");
 }
@@ -184,7 +185,39 @@ document.addEventListener("click",async event=>{
 refreshIdentity();
 
 
-function auditView(){
+
+function approvalGovernanceView(){
+ if(!currentUser||!currentUser.roles.includes("super_admin")) return '<section class="panel"><h3>Approval authority register</h3><div class="empty-state">Only a super administrator can view or change approval authority policies.</div></section>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">GOVERNANCE CONTROLS</div><h2>Approval authority register</h2><p class="panel-sub">Configure permitted approver roles and escalation windows by approval category.</p></div><button class="primary-button" id="refreshApprovalPolicies">Refresh policies</button></div>'+
+ '<section class="panel admin-create"><h3>Create or update a category policy</h3><form id="approvalPolicyForm" class="admin-form">'+
+ '<label>Approval category<input name="approvalType" required maxlength="80" placeholder="e.g. purchase"></label>'+
+ '<label>Escalation window (hours)<input name="escalationHours" type="number" min="1" max="720" value="24" required></label>'+
+ '<fieldset><legend>Authorised approver roles</legend><label><input type="checkbox" name="approverRoles" value="super_admin" checked> Super administrator</label><label><input type="checkbox" name="approverRoles" value="executive" checked> Executive</label><label><input type="checkbox" name="approverRoles" value="finance"> Finance</label><label><input type="checkbox" name="approverRoles" value="division_lead"> Division lead</label></fieldset>'+
+ '<label><input type="checkbox" name="active" checked> Policy active</label><button class="primary-button" type="submit">Save authority policy</button><p class="form-feedback" id="approvalPolicyFeedback" role="status"></p></form></section>'+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Configured approval categories</h3><span id="approvalPolicyCount">Loading…</span></div><div id="approvalPolicies" class="directory-wrap"><div class="empty-state">Loading policies…</div></div></section>'+
+ '<div class="note"><b>Control boundary:</b> A configured policy is enforced by the API when a decision is made. The escalation window is stored for future escalation automation; automatic reminders, multi-stage approval routing and monetary limits are not enabled in this release.</div>';
+}
+async function loadApprovalPolicies(){
+ const target=$("#approvalPolicies");if(!target)return;
+ try{
+  const data=await api("/api/approvals/policies");const policies=Array.isArray(data.policies)?data.policies:[];
+  $("#approvalPolicyCount").textContent=policies.length+" policies";
+  if(!policies.length){target.innerHTML='<div class="empty-state">No category policies configured. Existing baseline approver rules remain in effect.</div>';return;}
+  target.innerHTML='<table class="audit-table"><thead><tr><th>Category</th><th>Permitted roles</th><th>Escalation window</th><th>Status</th></tr></thead><tbody>'+
+   policies.map(p=>'<tr><td><b>'+esc(p.approvalType)+'</b></td><td>'+esc((p.approverRoles||[]).join(", "))+'</td><td>'+esc(p.escalationHours)+' hours</td><td>'+ (p.active?'<span class="audit-outcome success">ACTIVE</span>':'<span class="audit-outcome denied">INACTIVE</span>')+'</td></tr>').join("")+'</tbody></table>';
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#approvalPolicyCount").textContent="Unavailable";}
+}
+document.addEventListener("submit",async event=>{
+ if(event.target.id!=="approvalPolicyForm")return;
+ event.preventDefault();const form=event.target,feedback=$("#approvalPolicyFeedback");
+ const roles=[...form.querySelectorAll('input[name="approverRoles"]:checked')].map(x=>x.value);
+ if(!roles.length){feedback.textContent="Select at least one authorised role.";return;}
+ const payload={approvalType:form.elements.approvalType.value,approverRoles:roles,escalationHours:Number(form.elements.escalationHours.value),active:form.elements.active.checked};
+ try{await api("/api/approvals/policies",{method:"PUT",body:JSON.stringify(payload)});feedback.textContent="Policy saved and audited.";form.reset();form.elements.escalationHours.value="24";loadApprovalPolicies();}
+ catch(error){feedback.textContent=error.message;}
+});
+document.addEventListener("click",event=>{if(event.target.closest("#refreshApprovalPolicies"))loadApprovalPolicies();});
+\nfunction auditView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><button class="primary-button" id="refreshAudit">Refresh events</button></div>'+
  '<section class="panel audit-filter-panel"><form id="auditFilterForm" class="audit-filters"><label>Search<input name="q" maxlength="160" placeholder="Action, resource, actor or request ID"></label>'+
  '<label>Outcome<select name="outcome"><option value="">All outcomes</option><option value="success">Success</option><option value="denied">Denied</option><option value="failure">Failure</option></select></label>'+
