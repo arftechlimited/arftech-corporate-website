@@ -25,11 +25,11 @@
   };
   const showView = (name) => {
     state.view = name;
-    ["overview","enquiries","projects"].forEach((view) => {
+    ["overview","enquiries","projects","organisations"].forEach((view) => {
       $("#" + view + "-view").classList.toggle("hidden", view !== name);
       document.querySelector('[data-view="' + view + '"]').classList.toggle("active", view === name);
     });
-    $("#page-title").textContent = ({overview:"Operations overview",enquiries:"Enquiry inbox",projects:"Project pipeline"})[name];
+    $("#page-title").textContent = ({overview:"Operations overview",enquiries:"Enquiry inbox",projects:"Project pipeline",organisations:"Organisation directory"})[name];
     if (state.token) loadCurrentView();
   };
   const request = async (path, options = {}) => {
@@ -93,6 +93,17 @@
     const rows = await request("/api/v1/admin/projects" + query);
     renderProjects(rows);
   };
+  const renderOrganisations = (rows) => {
+    const body = $("#organisation-rows");
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="5" class="empty-cell">No organisations found.</td></tr>'; return; }
+    body.innerHTML = rows.map(row => `<tr><td><span class="contact-name">${escapeHtml(row.name)}</span></td><td>${escapeHtml(label(row.organisation_type))}</td><td>${row.website ? `<a href="${escapeHtml(row.website)}" target="_blank" rel="noopener noreferrer">${escapeHtml(row.website)}</a>` : "—"}</td><td>${escapeHtml(row.enquiry_count ?? 0)}</td><td>${escapeHtml(formatDate(row.created_at))}</td></tr>`).join("");
+  };
+  const loadOrganisations = async () => {
+    const search = $("#organisation-search").value.trim();
+    const query = search ? "?search=" + encodeURIComponent(search) : "";
+    const rows = await request("/api/v1/admin/organisations" + query);
+    renderOrganisations(rows);
+  };
   const loadActivity = async (id) => {
     const rows = await request("/api/v1/admin/projects/" + encodeURIComponent(id) + "/activity");
     $("#project-activity").innerHTML = rows.length ? rows.map(item => `<div class="activity-item"><strong>${escapeHtml(label(item.event_type))}</strong><span class="subtext">${escapeHtml(item.note || "No note")} · ${escapeHtml(formatDate(item.created_at))}</span></div>`).join("") : "No activity recorded yet.";
@@ -102,6 +113,7 @@
       if (state.view === "overview") await loadOverview();
       if (state.view === "enquiries") await loadEnquiries();
       if (state.view === "projects") await loadProjects();
+      if (state.view === "organisations") await loadOrganisations();
     } catch (error) { toast(error.message); }
   };
   $("#sign-in").addEventListener("click", async () => {
@@ -125,12 +137,25 @@
     event.preventDefault();
     showView(link.dataset.view);
   }));
-  document.querySelectorAll('a[href="#enquiries"],a[href="#projects"]').forEach((link) => link.addEventListener("click", (event) => {
+  document.querySelectorAll('a[href="#enquiries"],a[href="#projects"],a[href="#organisations"]').forEach((link) => link.addEventListener("click", (event) => {
     event.preventDefault(); showView(link.getAttribute("href").slice(1));
   }));
   $("#refresh-overview").addEventListener("click", loadCurrentView);
   $("#refresh-enquiries").addEventListener("click", loadCurrentView);
   $("#refresh-projects").addEventListener("click", loadCurrentView);
+  $("#refresh-organisations").addEventListener("click", loadCurrentView);
+  $("#organisation-search").addEventListener("input", () => { if (state.view === "organisations") loadCurrentView(); });
+  $("#organisation-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const payload = { name: String(form.get("name") || "").trim(), organisationType: String(form.get("organisationType") || "other"), website: String(form.get("website") || "").trim() || null };
+    try {
+      await request("/api/v1/admin/organisations", { method: "POST", body: JSON.stringify(payload) });
+      event.currentTarget.reset();
+      toast("Organisation created.");
+      await loadOrganisations();
+    } catch (error) { toast(error.message); }
+  });
   $("#enquiry-filter").addEventListener("change", loadCurrentView);
   $("#project-filter").addEventListener("change", loadCurrentView);
   $("#enquiry-rows").addEventListener("click", async (event) => {
@@ -141,6 +166,17 @@
       const status = document.querySelector('[data-status-for="' + CSS.escape(id) + '"]').value;
       await request("/api/v1/admin/enquiries/" + encodeURIComponent(id) + "/status", {method:"PATCH",body:JSON.stringify({status})});
       toast("Enquiry status updated."); await loadEnquiries();
+    } catch (error) { toast(error.message); }
+  });
+  $("#project-create-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const payload = { enquiryId: String(form.get("enquiryId") || "").trim(), serviceArea: String(form.get("serviceArea") || "").trim(), projectSummary: String(form.get("projectSummary") || "").trim(), estimatedBudgetRange: String(form.get("estimatedBudgetRange") || "").trim() || null, targetStartDate: String(form.get("targetStartDate") || "").trim() || null };
+    try {
+      await request("/api/v1/admin/projects", { method: "POST", body: JSON.stringify(payload) });
+      event.currentTarget.reset();
+      toast("Project created from enquiry.");
+      await loadProjects();
     } catch (error) { toast(error.message); }
   });
   $("#project-rows").addEventListener("click", async (event) => {
