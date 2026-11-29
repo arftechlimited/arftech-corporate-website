@@ -7,8 +7,9 @@ import { requireAuthenticated, requireAnyRole } from "./security/authorization.j
 import { divisionsVisibleTo } from "./domain/divisions.js";
 import { auditRequest, type AuditSink } from "./security/audit.js";
 import { ExecutiveOverviewSchema, type ExecutiveOverviewProvider } from "./dashboard/overview.js";
+import { CreateProjectSchema, ProjectListSchema, type ProjectRepository } from "./projects/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -48,6 +49,59 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   app.get("/api/me", requireAuthenticated, (req, res) => {
     res.json({ subject: req.principal!.subject, roles: req.principal!.roles });
+  });
+
+
+  app.get("/api/projects", requireAuthenticated, async (req, res) => {
+    const principal = req.principal!;
+    const organisationId = principal.organisationId;
+    if (!projectRepository || !organisationId) {
+      res.status(503).json({ error: "project_data_source_not_configured" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    const divisionId = typeof req.query.divisionId === "string" ? req.query.divisionId : undefined;
+    if (divisionId && !organisationWide && !principal.divisionIds.includes(divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" });
+      return;
+    }
+    try {
+      const projects = ProjectListSchema.parse(await projectRepository.list({
+        organisationId, actorSubject: principal.subject,
+        divisionIds: principal.divisionIds, organisationWide,
+      }, divisionId));
+      res.status(200).json({ projects });
+    } catch {
+      res.status(503).json({ error: "project_data_temporarily_unavailable" });
+    }
+  });
+
+  app.post("/api/projects", requireAnyRole("super_admin", "executive", "division_lead", "project_manager"), async (req, res) => {
+    const principal = req.principal!;
+    const organisationId = principal.organisationId;
+    if (!projectRepository || !organisationId) {
+      res.status(503).json({ error: "project_data_source_not_configured" });
+      return;
+    }
+    const parsed = CreateProjectSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_project_input" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    if (!organisationWide && !principal.divisionIds.includes(parsed.data.divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" });
+      return;
+    }
+    try {
+      const project = await projectRepository.create({
+        organisationId, actorSubject: principal.subject,
+        divisionIds: principal.divisionIds, organisationWide,
+      }, parsed.data);
+      res.status(201).json({ project });
+    } catch {
+      res.status(503).json({ error: "project_creation_temporarily_unavailable" });
+    }
   });
 
   app.get(
