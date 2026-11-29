@@ -652,3 +652,33 @@ test("division leads cannot publish organisation-wide announcements", async () =
     assert.equal(published, false);
   }, undefined, undefined, undefined, undefined, undefined, undefined, hrRepository);
 });
+
+
+test("lifecycle endpoints fail closed when the workflow repository is absent", async () => {
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const response = await fetch(`${base}/api/hr/lifecycle-cases`, {
+      headers: { authorization: "Bearer test-token" },
+    });
+    assert.equal(response.status, 503);
+  });
+});
+
+test("lifecycle case creation validates payload before repository access", async () => {
+  let called = false;
+  const hrRepository: HrRepository = {
+    listStaff: async () => [], createStaff: async () => ({}),
+    listLeaveRequests: async () => [], createLeaveRequest: async () => ({}),
+    listAttendance: async () => [], clockIn: async () => ({}), clockOut: async () => ({}),
+    listAnnouncements: async () => [], createAnnouncement: async () => ({}),
+    createLifecycleCase: async () => { called = true; return {}; },
+  };
+  await withServer({ verifyBearerToken: async () => divisionLead }, async (base) => {
+    const response = await fetch(`${base}/api/hr/lifecycle-cases`, {
+      method: "POST",
+      headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+      body: JSON.stringify({ staffProfileId: "not-a-uuid", type: "onboarding" }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(called, false);
+  }, undefined, undefined, undefined, undefined, undefined, undefined, hrRepository);
+});
