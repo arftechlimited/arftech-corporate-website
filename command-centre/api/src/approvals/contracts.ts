@@ -36,7 +36,20 @@ export interface ApprovalAccessScope {
 }
 export interface ApprovalRepository {
   listHistory(scope: ApprovalAccessScope, approvalId: string): Promise<unknown>;
+  listPolicies?(scope: ApprovalAccessScope): Promise<unknown>;
+  upsertPolicy?(scope: ApprovalAccessScope, input: ApprovalPolicyInput): Promise<unknown>;
   list(scope: ApprovalAccessScope, filters: { status?: z.infer<typeof ApprovalStatusSchema> }): Promise<unknown>;
   create(scope: ApprovalAccessScope, input: z.infer<typeof CreateApprovalSchema>): Promise<unknown>;
   decide(scope: ApprovalAccessScope, approvalId: string, input: z.infer<typeof DecideApprovalSchema>): Promise<unknown>;
+}
+
+export const ApprovalPolicyRolesSchema = z.array(z.enum(["super_admin", "executive", "finance", "division_lead"])).min(1).max(4).refine((roles) => new Set(roles).size === roles.length);
+export const ApprovalPolicyInputSchema = z.object({
+  approvalType: z.string().trim().min(2).max(80).regex(/^[a-zA-Z0-9 _-]+$/),
+  approverRoles: ApprovalPolicyRolesSchema,
+  escalationHours: z.number().int().min(1).max(720),
+  active: z.boolean(),
+});
+export interface ApprovalPolicyInput {
+  approvalType: string; approverRoles: string[]; escalationHours: number; active: boolean;
 }
