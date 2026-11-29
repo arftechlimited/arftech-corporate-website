@@ -18,7 +18,7 @@ import { createContractRouter } from "./contracts/routes.js";
 import type { ContractRepository } from "./contracts/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -28,7 +28,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
 
-  app.get("/healthz", (_req, res) => res.status(200).json({ status: "ok" }));
+  app.get("/healthz", (_req, res) => res.status(200).json({ status: "ok" }));\n\n  app.get("/readyz", async (_req, res) => {\n    if (!readinessCheck) {\n      res.status(503).json({ status: "not_ready", reason: "database_not_configured" });\n      return;\n    }\n    try {\n      const ready = await readinessCheck();\n      res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready" });\n    } catch {\n      res.status(503).json({ status: "not_ready" });\n    }\n  });
 
   // Until a real identity provider verifier is configured, protected routes fail closed.
   app.use("/api", async (req, res, next) => {
