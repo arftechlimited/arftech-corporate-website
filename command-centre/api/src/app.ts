@@ -448,6 +448,12 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       if (error instanceof Error && error.message === "approval_policy_role_required") {
         res.status(403).json({ error: "approval_policy_role_required" }); return;
       }
+      if (error instanceof Error && error.message === "approval_financial_authority_required") {
+        res.status(403).json({ error: "approval_financial_authority_required" }); return;
+      }
+      if (error instanceof Error && ["approval_amount_required","approval_financial_policy_missing","approval_amount_exceeds_authority_limit"].includes(error.message)) {
+        res.status(422).json({ error: error.message }); return;
+      }
       if (error instanceof Error && (error.message === "approval_stage_authority_required" || error.message === "approval_stage_assignee_not_eligible")) {
         res.status(403).json({ error: error.message }); return;
       }
