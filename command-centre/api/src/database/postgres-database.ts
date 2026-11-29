@@ -75,11 +75,27 @@ export class PostgresDatabase implements ApprovalDatabase {
 export function createDatabaseFromEnvironment(env: NodeJS.ProcessEnv = process.env): PostgresDatabase | undefined {
   const connectionString = env.DATABASE_URL?.trim();
   if (!connectionString) return undefined;
+  let parsed: URL;
+  try { parsed = new URL(connectionString); } catch { throw new Error("invalid_database_url"); }
+  if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") {
+    throw new Error("database_url_must_use_postgres_protocol");
+  }
+  const positiveInteger = (name: string, fallback: number, maximum: number): number => {
+    const raw = env[name];
+    if (raw === undefined || raw.trim() === "") return fallback;
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < 1 || value > maximum) {
+      throw new Error(`invalid_${name.toLowerCase()}`);
+    }
+    return value;
+  };
+  const sslValue = env.PGSSL ?? "false";
+  if (sslValue !== "true" && sslValue !== "false") throw new Error("invalid_pgssl");
   return new PostgresDatabase({
     connectionString,
-    maxConnections: Number(env.PGPOOL_MAX ?? 5),
-    connectionTimeoutMs: Number(env.PGCONNECT_TIMEOUT_MS ?? 5_000),
-    idleTimeoutMs: Number(env.PGIDLE_TIMEOUT_MS ?? 30_000),
-    ssl: env.PGSSL === "true",
+    maxConnections: positiveInteger("PGPOOL_MAX", 5, 50),
+    connectionTimeoutMs: positiveInteger("PGCONNECT_TIMEOUT_MS", 5_000, 120_000),
+    idleTimeoutMs: positiveInteger("PGIDLE_TIMEOUT_MS", 30_000, 600_000),
+    ssl: sslValue === "true",
   });
 }
