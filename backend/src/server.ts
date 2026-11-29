@@ -57,7 +57,7 @@ app.use(errorHandler);
 const server = app.listen(port, () => console.log(`ARFTECH Platform API listening on port ${port}`));
 const shutdown = (signal: string) => {
   console.log(`${signal} received; closing HTTP server`);
-  server.close((error) => {
+  server.close(async (error) => {
     if (error) { console.error("Error while closing server", error); process.exit(1); }
     if (pool) {
       await pool.end().catch((poolError: unknown) => {
