@@ -9,8 +9,9 @@ import { auditRequest, type AuditSink } from "./security/audit.js";
 import { ExecutiveOverviewSchema, type ExecutiveOverviewProvider } from "./dashboard/overview.js";
 import { CreateProjectSchema, ProjectListSchema, type ProjectRepository } from "./projects/contracts.js";
 import { CreateTaskSchema, UpdateTaskSchema, TaskListSchema, type TaskRepository, TaskStatusSchema } from "./tasks/contracts.js";
+import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, EnquiryStatusSchema, type CrmRepository } from "./crm/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -191,6 +192,99 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       res.status(200).json({ task });
     } catch {
       res.status(503).json({ error: "task_update_temporarily_unavailable" });
+    }
+  });
+
+
+  app.get("/api/crm/enquiries", requireAuthenticated, async (req, res) => {
+    const principal = req.principal!;
+    if (!crmRepository || !principal.organisationId) {
+      res.status(503).json({ error: "crm_data_source_not_configured" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    const divisionId = typeof req.query.divisionId === "string" ? req.query.divisionId : undefined;
+    const statusValue = typeof req.query.status === "string" ? req.query.status : undefined;
+    const parsedStatus = statusValue === undefined ? undefined : EnquiryStatusSchema.safeParse(statusValue);
+    if (parsedStatus && !parsedStatus.success) {
+      res.status(400).json({ error: "invalid_enquiry_status_filter" });
+      return;
+    }
+    if (divisionId && !organisationWide && !principal.divisionIds.includes(divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" });
+      return;
+    }
+    try {
+      const enquiries = EnquiryListSchema.parse(await crmRepository.list({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        divisionIds: principal.divisionIds, organisationWide,
+      }, { divisionId, status: parsedStatus?.success ? parsedStatus.data : undefined }));
+      res.status(200).json({ enquiries });
+    } catch {
+      res.status(503).json({ error: "crm_data_temporarily_unavailable" });
+    }
+  });
+
+  app.post("/api/crm/enquiries", requireAnyRole("super_admin", "executive", "division_lead", "project_manager", "staff"), async (req, res) => {
+    const principal = req.principal!;
+    if (!crmRepository || !principal.organisationId) {
+      res.status(503).json({ error: "crm_data_source_not_configured" });
+      return;
+    }
+    const parsed = CreateEnquirySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_enquiry_input" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    if (parsed.data.divisionId && !organisationWide && !principal.divisionIds.includes(parsed.data.divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" });
+      return;
+    }
+    try {
+      const enquiry = await crmRepository.create({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        divisionIds: principal.divisionIds, organisationWide,
+      }, parsed.data);
+      res.status(201).json({ enquiry });
+    } catch {
+      res.status(503).json({ error: "enquiry_creation_temporarily_unavailable" });
+    }
+  });
+
+  app.patch("/api/crm/enquiries/:enquiryId", requireAnyRole("super_admin", "executive", "division_lead", "project_manager", "staff"), async (req, res) => {
+    const principal = req.principal!;
+    const enquiryId = typeof req.params.enquiryId === "string" ? req.params.enquiryId : undefined;
+    if (!enquiryId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(enquiryId)) {
+      res.status(400).json({ error: "invalid_enquiry_id" });
+      return;
+    }
+    if (!crmRepository || !principal.organisationId) {
+      res.status(503).json({ error: "crm_data_source_not_configured" });
+      return;
+    }
+    const parsed = UpdateEnquirySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_enquiry_update" });
+      return;
+    }
+    const organisationWide = principal.roles.includes("super_admin") || principal.roles.includes("executive");
+    if (parsed.data.divisionId && !organisationWide && !principal.divisionIds.includes(parsed.data.divisionId)) {
+      res.status(403).json({ error: "division_scope_denied" });
+      return;
+    }
+    try {
+      const enquiry = await crmRepository.update({
+        organisationId: principal.organisationId, actorSubject: principal.subject,
+        divisionIds: principal.divisionIds, organisationWide,
+      }, enquiryId, parsed.data);
+      if (enquiry === null) {
+        res.status(404).json({ error: "enquiry_not_found" });
+        return;
+      }
+      res.status(200).json({ enquiry });
+    } catch {
+      res.status(503).json({ error: "enquiry_update_temporarily_unavailable" });
     }
   });
 
