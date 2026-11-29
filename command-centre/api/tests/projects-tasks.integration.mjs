@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { Pool } from "pg";
+import pg from "pg";
+const { Pool } = pg;
 import { join } from "node:path";
 import { runMigrations } from "../dist/database/migration-runner.js";
 import { PostgresDatabase } from "../dist/database/postgres-database.js";
