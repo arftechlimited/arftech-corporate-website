@@ -148,6 +148,28 @@ export class PostgresFinanceRepository implements FinanceRepository {
     });
   }
 
+
+  async createBudget(scope: FinanceScope, input: {
+    divisionId: string; fiscalYear: number; currency: string; allocatedAmount: string;
+  }) {
+    if (!scope.roles.some((role) => ["super_admin", "executive", "finance"].includes(role))) {
+      throw new Error("budget_allocation_role_required");
+    }
+    return this.db.transaction(async (tx) => {
+      const userId = await actorId(tx, scope);
+      const result = await tx.query<BudgetRow>(
+        `INSERT INTO finance_budgets
+          (id, organisation_id, division_id, fiscal_year, currency, allocated_amount, created_by_user_id)
+         VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6::numeric, $7::uuid)
+         RETURNING id, division_id, fiscal_year, currency, allocated_amount, committed_amount, spent_amount`,
+        [this.uuid(), scope.organisationId, input.divisionId, input.fiscalYear,
+          input.currency, input.allocatedAmount, userId],
+      );
+      if (!result.rows[0]) throw new Error("budget_insert_returned_no_row");
+      return mapBudget(result.rows[0]);
+    });
+  }
+
   async listBudgets(scope: FinanceScope, filters: { fiscalYear?: number }) {
     const result = await this.db.query<BudgetRow>(
       `SELECT b.id, b.division_id, b.fiscal_year, b.currency, b.allocated_amount, b.committed_amount, b.spent_amount
