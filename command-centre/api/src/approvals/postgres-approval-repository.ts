@@ -310,16 +310,24 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND decided_at IS NULL
          ORDER BY stage_number ASC LIMIT 1 FOR UPDATE`,[scope.organisationId,approvalId]);
       const activeStage = stageResult.rows[0];
-      const financialLimits = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(
-        `SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_limits WHERE organisation_id=$1::uuid AND approval_type=$2`,
+      const financialTiers = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(`SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_tiers WHERE organisation_id=$1::uuid AND approval_type=$2 ORDER BY currency,max_amount`,
         [scope.organisationId,pending.approval_type]);
-      if (financialLimits.rows.length) {
+      const financialLimits = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(`SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_limits WHERE organisation_id=$1::uuid AND approval_type=$2`,
+        [scope.organisationId,pending.approval_type]);
+      if (financialTiers.rows.length || financialLimits.rows.length) {
         if (!pending.amount || !pending.currency) throw new Error("approval_amount_required");
-        const financialLimit = financialLimits.rows.find(limit => limit.currency.trim() === pending.currency);
-        if (!financialLimit) throw new Error("approval_financial_policy_missing");
-        const toMinor = (value:string) => { const [whole,fraction] = value.split("."); return BigInt(whole!) * 100n + BigInt(fraction!); };
-        if (toMinor(pending.amount) > toMinor(financialLimit.max_amount)) throw new Error("approval_amount_exceeds_authority_limit");
-        if (!scope.roles.some(role => financialLimit.required_roles.includes(role))) throw new Error("approval_financial_authority_required");
+        if (financialTiers.rows.length) {
+          const tiers=financialTiers.rows.filter(tier=>tier.currency.trim()===pending.currency);
+          if (!tiers.length) throw new Error("approval_financial_policy_missing");
+          const tier=matchingFinancialTier(tiers,pending.amount);
+          if (!tier) throw new Error("approval_amount_exceeds_authority_limit");
+          if (!scope.roles.some(role=>tier.required_roles.includes(role))) throw new Error("approval_financial_authority_required");
+        } else {
+          const financialLimit=financialLimits.rows.find(limit=>limit.currency.trim()===pending.currency);
+          if (!financialLimit) throw new Error("approval_financial_policy_missing");
+          if (amountMinor(pending.amount)>amountMinor(financialLimit.max_amount)) throw new Error("approval_amount_exceeds_authority_limit");
+          if (!scope.roles.some(role=>financialLimit.required_roles.includes(role))) throw new Error("approval_financial_authority_required");
+        }
       }
       if (!activeStage && pending.assigned_to_user_id && pending.assigned_to_user_id !== actorId) return null;
       if (activeStage) {
