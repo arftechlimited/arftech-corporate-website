@@ -14,6 +14,8 @@ import { CreateApprovalSchema, DecideApprovalSchema, ApprovalListSchema, Approva
 import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSchema, SupplierListSchema, RequisitionListSchema, BudgetListSchema, FinanceSummarySchema, CurrencySchema, PurchaseRequisitionSchema, type FinanceRepository } from "./finance/contracts.js";
 import { createPartnershipRouter } from "./partnerships/routes.js";
 import type { PartnershipRepository } from "./partnerships/contracts.js";
+import { createCrmMasterRouter } from "./crm/routes.js";
+import type { CrmMasterRepository } from "./crm/contracts.js";
 import { createContractRouter } from "./contracts/routes.js";
 import type { ContractRepository } from "./contracts/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
@@ -63,6 +65,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     }
   });
 
+  app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
   app.use("/api", createPartnershipRouter(partnershipRepository));
   app.use("/api", createContractRouter(contractRepository));
 
