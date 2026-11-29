@@ -5,8 +5,16 @@ import { generateCrmFollowUpReminders } from "./reminder-service.js";
 test("CRM reminder job inserts due work using an idempotent database query", async () => {
   let sql = "";
   const db = {
-    transaction: async (work: (tx: { query: (query: string) => Promise<{ rows: { id: string }[] }> }) => Promise<unknown>) =>
-      work({ query: async (query: string) => { sql = query; return { rows: [{ id: "one" }, { id: "two" }] }; }),
+    transaction: async (
+      work: (tx: { query: (query: string) => Promise<{ rows: { id: string }[] }> }) => Promise<unknown>,
+    ) => {
+      return work({
+        query: async (query: string) => {
+          sql = query;
+          return { rows: [{ id: "one" }, { id: "two" }] };
+        },
+      });
+    },
   };
   const result = await generateCrmFollowUpReminders(db as never);
   assert.deepEqual(result, { created: 2 });
