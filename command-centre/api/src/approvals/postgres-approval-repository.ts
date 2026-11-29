@@ -201,13 +201,19 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         `SELECT s.stage_number,s.approver_roles,s.assigned_to_user_id FROM approval_policy_stages s
          JOIN approval_policies p ON p.organisation_id=s.organisation_id AND p.approval_type=s.approval_type AND p.active=true
          WHERE s.organisation_id=$1::uuid AND s.approval_type=$2 ORDER BY s.stage_number`,[scope.organisationId,input.approvalType]);
+      const configuredFinancialTiers = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(`SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_tiers WHERE organisation_id=$1::uuid AND approval_type=$2 ORDER BY currency,max_amount`,[scope.organisationId,input.approvalType]);
       const configuredFinancialLimits = await tx.query<{currency:string;max_amount:string}>(`SELECT currency,max_amount::text AS max_amount FROM approval_policy_financial_limits WHERE organisation_id=$1::uuid AND approval_type=$2`,[scope.organisationId,input.approvalType]);
-      if (configuredFinancialLimits.rows.length) {
+      if (configuredFinancialTiers.rows.length || configuredFinancialLimits.rows.length) {
         if (!input.amount || !input.currency) throw new Error("approval_amount_required");
-        const currencyLimit = configuredFinancialLimits.rows.find(limit => limit.currency.trim() === input.currency);
-        if (!currencyLimit) throw new Error("approval_financial_policy_missing");
-        const toMinor = (value:string) => { const [whole,fraction] = value.split("."); return BigInt(whole!) * 100n + BigInt(fraction!); };
-        if (toMinor(input.amount) > toMinor(currencyLimit.max_amount)) throw new Error("approval_amount_exceeds_authority_limit");
+        if (configuredFinancialTiers.rows.length) {
+          const tiers=configuredFinancialTiers.rows.filter(tier=>tier.currency.trim()===input.currency);
+          if (!tiers.length) throw new Error("approval_financial_policy_missing");
+          if (!matchingFinancialTier(tiers,input.amount)) throw new Error("approval_amount_exceeds_authority_limit");
+        } else {
+          const currencyLimit=configuredFinancialLimits.rows.find(limit=>limit.currency.trim()===input.currency);
+          if (!currencyLimit) throw new Error("approval_financial_policy_missing");
+          if (amountMinor(input.amount)>amountMinor(currencyLimit.max_amount)) throw new Error("approval_amount_exceeds_authority_limit");
+        }
       }
       const stageDefinitions = configuredStages.rows.length ? configuredStages.rows :
         [{stage_number:1,approver_roles:[...APPROVER_ROLES],assigned_to_user_id:input.assignedToUserId ?? null}];
