@@ -113,7 +113,7 @@ try {
   assert.equal(wrongDivision.length, 0, "division filter respects the user's division scope");
 
   const otherAccount = await crm.createAccount(scopeA, {
-    divisionId: divA, legalName: "Separate Account Ltd", ownerUserId: userA,
+    divisionId: divA, accountType: "company", legalName: "Separate Account Ltd", ownerUserId: userA,
   });
   await assert.rejects(crm.createActivity(scopeA, {
     accountId: otherAccount.id, contactId: contact.id,
