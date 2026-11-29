@@ -86,6 +86,28 @@ try {
   assert.equal(activity.accountId, account.id);
   const timeline = await crm.listActivities(scopeA, account.id);
   assert.equal(timeline.length, 1, "account timeline returns linked activity");
+
+  const updatedAccount = await crm.updateAccount(scopeA, account.id, { legalName: "Northstar Systems Group Ltd", status: "customer" });
+  assert.equal(updatedAccount.legalName, "Northstar Systems Group Ltd");
+  assert.equal(updatedAccount.status, "customer");
+
+  const updatedContact = await crm.updateContact(scopeA, contact.id, { firstName: "Ada-Mae", jobTitle: "Chief Technology Officer" });
+  assert.equal(updatedContact.firstName, "Ada-Mae");
+  assert.equal(updatedContact.jobTitle, "Chief Technology Officer");
+
+  const completedActivity = await crm.updateActivity(scopeA, activity.id, { completed: true, outcome: "Discovery completed" });
+  assert.ok(completedActivity.completedAt, "activity completion records a timestamp");
+  assert.equal(completedActivity.outcome, "Discovery completed");
+  const reopenedActivity = await crm.updateActivity(scopeA, activity.id, { completed: false });
+  assert.equal(reopenedActivity.completedAt, null, "activity can be reopened");
+
+  const otherAccount = await crm.createAccount(scopeA, {
+    divisionId: divA, legalName: "Separate Account Ltd", ownerUserId: userA,
+  });
+  await assert.rejects(crm.createActivity(scopeA, {
+    accountId: otherAccount.id, contactId: contact.id,
+    activityType: "note", subject: "Mismatched account/contact",
+  }), /crm_contact_account_mismatch/);
   await assert.rejects(crm.createContact(scopeB, {
     accountId: account.id, firstName: "Cross", email: "cross@example.test",
   }), /crm_account_not_found_or_forbidden/);
@@ -102,7 +124,12 @@ try {
     "crm.account.created",
     "crm.contact.created",
     "crm.activity.created",
-  ], "enquiry, account, contact and activity writes are all audited");
+    "crm.account.updated",
+    "crm.contact.updated",
+    "crm.activity.updated",
+    "crm.activity.updated",
+    "crm.account.created",
+  ], "CRM creates, edits and activity completion changes are all audited");
   process.stdout.write("CRM PostgreSQL checks passed: enquiries, accounts, contacts, duplicate matching, activity timelines, tenant/division isolation, ownership validation and audit history.\\n");
 } finally {
   await db?.close();
