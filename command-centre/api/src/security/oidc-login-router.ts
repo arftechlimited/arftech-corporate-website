@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import {
@@ -45,6 +45,11 @@ function httpsUrl(value: string, name: string): URL {
   return url;
 }
 
+function constantTimeEqual(left: unknown, right: unknown): boolean {
+  if (typeof left !== "string" || typeof right !== "string" || left.length === 0 || left.length !== right.length) return false;
+  return timingSafeEqual(Buffer.from(left, "utf8"), Buffer.from(right, "utf8"));
+}
+
 function queryValue(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 && value.length <= 4_096 ? value : null;
 }
@@ -88,7 +93,8 @@ function metadataFrom(value: Record<string, unknown>, expectedIssuer: string): O
 }
 
 export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
-  httpsUrl(options.issuer, "issuer");
+  const issuerUrl = httpsUrl(options.issuer, "issuer");
+  if (issuerUrl.search) throw new Error("oidc_issuer_must_not_contain_query");
   httpsUrl(options.redirectUri, "redirect_uri");
   httpsUrl(options.postLoginRedirectUrl, "post_login_redirect_url");
   if (!options.clientId || options.clientId.length > 512 || options.clientId.trim() !== options.clientId ||
@@ -200,7 +206,10 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         maxTokenAge: "10m",
         clockTolerance: 5,
       });
-      if (payload.nonce !== transaction.nonce ||
+      const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+      if ((audiences.length > 1 && payload.azp !== options.clientId) ||
+          (payload.azp !== undefined && payload.azp !== options.clientId) ||
+          !constantTimeEqual(payload.nonce, transaction.nonce) ||
           typeof payload.sub !== "string" || payload.sub.length === 0 ||
           payload.sub.length > 255 || payload.sub.trim() !== payload.sub) {
         throw new Error("oidc_id_token_claims_invalid");
