@@ -181,3 +181,16 @@ The API is intentionally separate from the public static corporate website.
 - `POST /api/contracts/:id/project-handover` creates a planned project only from an executed/active contract. The project keeps a source-contract link, inherits its division and records the handover event transactionally.
 - Migration `0009_contract_audit_handover.sql` adds the governance event table and project source-contract link. The database adapter must implement real transaction semantics.
 - The repository is not yet wired to a live database. Do not apply migrations or enable production writes until identity, database connectivity, backups, migration review and authorization tests are in place.
+
+## Controlled migration command
+
+The migration runner is an explicit operator command and is never invoked by API startup. Run it from this package directory so the migration directory resolves to `./migrations`.
+
+```sh
+npm run build
+MIGRATIONS_ALLOW_APPLY=true npm run db:migrate
+```
+
+For production, set `NODE_ENV=production`, `MIGRATIONS_ALLOW_APPLY=true`, `MIGRATIONS_BACKUP_CONFIRMED=true` and `MIGRATIONS_ALLOW_PRODUCTION=true`. The backup flag is an operator attestation, not an automated backup check. The runner acquires a PostgreSQL advisory lock, stores SHA-256 checksums in `schema_migrations`, rejects checksum drift and applies each migration with its history record in one transaction. It does not create or validate backups.
+
+See [the backup and restore runbook](../../../docs/command-centre-backup-restore.md). Never run against production until a database is provisioned, restore testing is complete and the target is explicitly approved.
