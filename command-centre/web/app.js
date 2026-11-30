@@ -50,7 +50,9 @@ function setView(key){
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
- else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }\n else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }\n else view.innerHTML=moduleView(key);
+ else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
+ else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
+ else view.innerHTML=moduleView(key);
  $("#sidebar").classList.remove("open");
 }
 function overview(){return `
@@ -76,7 +78,7 @@ const moduleInfo={
  reports:["Management intelligence","Division performance, delivery trends and approved financial reporting."]
 };
 function moduleView(key){const [heading,desc]=moduleInfo[key]||["Workspace","Operational workspace"];
- return \`<section class="panel"><h3>\${heading}</h3><p class="panel-sub">\${desc}</p><div class="empty-state">This workspace is scaffolded in the Command Centre interface.<br>Live records are not available until the relevant API repository is connected.</div></section><div class="note"><b>Access model:</b> Data access is authorised by the API using organisation membership, role and division scope. This screen does not grant permissions or create records.</div>\`;}
+ return `<section class="panel"><h3>\${heading}</h3><p class="panel-sub">\${desc}</p><div class="empty-state">This workspace is scaffolded in the Command Centre interface.<br>Live records are not available until the relevant API repository is connected.</div></section><div class="note"><b>Access model:</b> Data access is authorised by the API using organisation membership, role and division scope. This screen does not grant permissions or create records.</div>`;}
 function canManageWork(){return !!(currentUser&&currentUser.roles.some(role=>["super_admin","executive","division_lead","project_manager"].includes(role)));}
 let workspaceDivisions=[],workspaceProjects=[],workspaceTasks=[];
 const divisionLabel=id=>workspaceDivisions.find(d=>d.id===id)?.name||id||"—";
