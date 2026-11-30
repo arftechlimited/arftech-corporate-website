@@ -26,3 +26,20 @@ testRunner("fails closed when the provider rejects delivery",async()=>{
  const sender=new ResendInvitationEmailSender("re_test_secret","ARFTECH <access@example.com>",async()=>new Response("{}",{status:401}));
  await assert.rejects(sender.send({invitationId:"id",recipient:"member@example.com",acceptanceUrl:"https://command.example.com/#invite="+"a".repeat(43),expiresAt:"2026-12-01T00:00:00.000Z",roles:[{role:"staff"}]}),/delivery_failed/);
 });
+
+testRunner("sends a dedicated test email without creating an invitation",async()=>{
+ let request:Request|undefined;
+ const sender=new ResendInvitationEmailSender("re_test_secret","ARFTECH <access@example.com>",async(input,init)=>{request=new Request(input,init);return new Response(JSON.stringify({id:"test-email-456"}),{status:200,headers:{"content-type":"application/json"}});});
+ const result=await sender.sendTestEmail("owner@example.com");
+ assert.equal(result.providerMessageId,"test-email-456");
+ assert.equal(request?.headers.get("authorization"),"Bearer re_test_secret");
+ const body=await request!.json() as {to:string[];subject:string;html:string;text:string};
+ assert.deepEqual(body.to,["owner@example.com"]);
+ assert.match(body.subject,/email delivery test/i);
+ assert.match(body.text,/No user account or invitation was created/);
+ assert.doesNotMatch(body.text,/acceptance|invite=/i);
+});
+testRunner("rejects invalid test email recipients",async()=>{
+ const sender=new ResendInvitationEmailSender("re_test_secret","ARFTECH <access@example.com>",async()=>new Response(JSON.stringify({id:"email"}),{status:200}));
+ await assert.rejects(sender.sendTestEmail("not-an-email"),/invalid_test_email_recipient/);
+});
