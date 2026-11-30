@@ -294,7 +294,11 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         `__Host-arftech_csrf=${session.csrfToken}; Path=/; Max-Age=${Math.max(0, Math.floor((Date.parse(session.expiresAt) - Date.now()) / 1000))}; Secure; SameSite=Lax`,
       ]);
       res.redirect(303, options.postLoginRedirectUrl);
-    } catch {
+    } catch (error) {
+      const diagnostic = error instanceof Error
+        ? { name: error.name, message: error.message.slice(0, 160) }
+        : { name: "UnknownError" };
+      console.error("[oidc] callback failed", diagnostic);
       if (issuedSessionToken) {
         try { await options.sessionStore.revoke(issuedSessionToken, "oidc_callback_failed"); } catch { /* fail closed */ }
       }
