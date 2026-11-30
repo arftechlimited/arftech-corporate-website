@@ -18,6 +18,8 @@ import { PostgresNotificationRepository } from "./notifications/postgres-notific
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
+const oidcClientId = process.env.OIDC_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID;
+const oidcClientSecret = process.env.OIDC_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET;
 const audience = process.env.OIDC_AUDIENCE;
 const jwksUrl = process.env.OIDC_JWKS_URL;
 
@@ -31,8 +33,8 @@ const tokenVerifier = bearerConfiguredCount === 2
 
 const loginEnvironment = [
   issuer,
-  process.env.OIDC_CLIENT_ID,
-  process.env.OIDC_CLIENT_SECRET,
+  oidcClientId,
+  oidcClientSecret,
   process.env.OIDC_REDIRECT_URI,
   process.env.OIDC_POST_LOGIN_REDIRECT_URL,
   process.env.OIDC_TRANSACTION_ENCRYPTION_KEY,
@@ -71,8 +73,8 @@ const invitationRepository = database && issuer ? new PostgresInvitationReposito
 const authenticationRouter = loginConfiguredCount === loginEnvironment.length && database && sessionStore && principalResolver
   ? createOidcLoginRouter({
       issuer: issuer!,
-      clientId: process.env.OIDC_CLIENT_ID!,
-      clientSecret: process.env.OIDC_CLIENT_SECRET!,
+      clientId: oidcClientId!,
+      clientSecret: oidcClientSecret!,
       redirectUri: process.env.OIDC_REDIRECT_URI!,
       postLoginRedirectUrl: process.env.OIDC_POST_LOGIN_REDIRECT_URL!,
       transactionStore: new PostgresOidcTransactionStore(database, process.env.OIDC_TRANSACTION_ENCRYPTION_KEY!),
