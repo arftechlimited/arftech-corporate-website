@@ -18,8 +18,8 @@ import { PostgresNotificationRepository } from "./notifications/postgres-notific
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
-const oidcClientId = process.env.OIDC_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID;
-const oidcClientSecret = process.env.OIDC_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET;
+const oidcClientId = process.env.OIDC_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
+const oidcClientSecret = process.env.OIDC_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET;
 const audience = process.env.OIDC_AUDIENCE;
 const jwksUrl = process.env.OIDC_JWKS_URL;
 
