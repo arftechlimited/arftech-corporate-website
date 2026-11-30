@@ -49,6 +49,8 @@ function setView(key){
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
+ else if(key==="projects") { view.innerHTML=projectWorkspaceView(); loadProjectsWorkspace(); }
+ else if(key==="tasks") { view.innerHTML=taskWorkspaceView(); loadTasksWorkspace(); }
  else view.innerHTML=moduleView(key);
  $("#sidebar").classList.remove("open");
 }
@@ -76,6 +78,51 @@ const moduleInfo={
 };
 function moduleView(key){const [heading,desc]=moduleInfo[key]||["Workspace","Operational workspace"];
  return `<section class="panel"><h3>${heading}</h3><p class="panel-sub">${desc}</p><div class="empty-state">This workspace is scaffolded in the Command Centre interface.<br>Live records are not available until the API identity provider and PostgreSQL repositories are configured.</div></section><div class="note"><b>Access model:</b> Data access must be authorised by the API using organisation membership, role and division scope. This screen does not grant permissions or create records.</div>`;}
+let operationalDivisions=[];
+let operationalProjects=[];
+const canManageDelivery=()=>!!currentUser&&currentUser.roles.some(role=>["super_admin","executive","division_lead","project_manager"].includes(role));
+const divisionOptions=()=>operationalDivisions.map(d=>'<option value="'+esc(d.id)+'">'+esc(d.number+" · "+d.name)+'</option>').join("");
+const statusLabel=value=>String(value||"").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
+function projectWorkspaceView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">DELIVERY MANAGEMENT</div><h2>Project register</h2><p class="panel-sub">Live projects returned by the Command Centre API, limited to your organisation and authorised divisions.</p></div><button class="primary-button" id="refreshProjects">Refresh projects</button></div>'+
+ (canManageDelivery()?'<section class="panel admin-create"><h3>Register a project</h3><form id="projectCreateForm" class="admin-form"><label>Project reference<input name="referenceCode" required maxlength="40" pattern="[A-Za-z0-9-]+" placeholder="e.g. ARF-2026-001"></label><label>Project title<input name="title" required minlength="2" maxlength="180" placeholder="Project name"></label><label>Division<select name="divisionId" required><option value="">Select authorised division</option>'+divisionOptions()+'</select></label><label>Initial status<select name="status"><option value="draft">Draft</option><option value="planned">Planned</option><option value="active">Active</option></select></label><label>Start date<input type="date" name="startDate"></label><label>Target date<input type="date" name="targetDate"></label><button class="primary-button" type="submit">Create project</button><p class="form-feedback" id="projectFeedback" role="status"></p></form></section>':'')+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Authorised projects</h3><span id="projectCount">Loading…</span></div><div id="projectDirectory" class="directory-wrap"><div class="empty-state">Loading live project records…</div></div></section><div class="note"><b>Data integrity:</b> Projects are read from PostgreSQL through authenticated API routes. Creation is available only to authorised delivery roles; division and organisation boundaries are enforced by the server.</div>';
+}
+function taskWorkspaceView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">WORK ALLOCATION</div><h2>Task register</h2><p class="panel-sub">Live task records, priorities and completion status within your authorised scope.</p></div><button class="primary-button" id="refreshTasks">Refresh tasks</button></div>'+
+ (canManageDelivery()?'<section class="panel admin-create"><h3>Create a task</h3><form id="taskCreateForm" class="admin-form"><label>Task title<input name="title" required minlength="2" maxlength="180" placeholder="Work item"></label><label>Division<select name="divisionId" required><option value="">Select authorised division</option>'+divisionOptions()+'</select></label><label>Related project<select name="projectId"><option value="">No linked project</option>'+operationalProjects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.referenceCode+" · "+p.title)+'</option>').join("")+'</select></label><label>Priority<select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select></label><label>Due date and time<input type="datetime-local" name="dueAt"></label><label>Description<textarea name="description" rows="3" maxlength="5000" placeholder="Task details (optional)"></textarea></label><button class="primary-button" type="submit">Create task</button><p class="form-feedback" id="taskFeedback" role="status"></p></form></section>':'')+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Authorised tasks</h3><span id="taskCount">Loading…</span></div><div id="taskDirectory" class="directory-wrap"><div class="empty-state">Loading live task records…</div></div></section><div class="note"><b>Control:</b> Task updates are submitted to the API and audited. You can only view or update records permitted by your organisation, division and project access.</div>';
+}
+async function loadOperationalDivisions(){const data=await api("/api/divisions");operationalDivisions=Array.isArray(data.divisions)?data.divisions:[];}
+async function loadProjectsWorkspace(){
+ const target=$("#projectDirectory");if(!target)return;target.innerHTML='<div class="empty-state">Loading live project records…</div>';
+ try{
+  await loadOperationalDivisions();const data=await api("/api/projects");operationalProjects=Array.isArray(data.projects)?data.projects:[];
+  const form=$("#projectCreateForm");if(form)form.elements.divisionId.innerHTML='<option value="">Select authorised division</option>'+divisionOptions();
+  $("#projectCount").textContent=operationalProjects.length+" projects";
+  if(!operationalProjects.length){target.innerHTML='<div class="empty-state">No projects are recorded in your authorised scope yet. Create the first project if your role permits it.</div>';return;}
+  target.innerHTML='<table class="user-table"><thead><tr><th>Reference / project</th><th>Division</th><th>Status</th><th>Start</th><th>Target</th></tr></thead><tbody>'+operationalProjects.map(p=>'<tr><td><b>'+esc(p.referenceCode)+'</b><small>'+esc(p.title)+'</small></td><td>'+esc(operationalDivisions.find(d=>d.id===p.divisionId)?.name||p.divisionId)+'</td><td><span class="membership-pill '+(p.status==="active"?"active":"suspended")+'">'+esc(statusLabel(p.status))+'</span></td><td>'+esc(p.startDate||"—")+'</td><td>'+esc(p.targetDate||"—")+'</td></tr>').join("")+'</tbody></table>';
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#projectCount").textContent="Unavailable";}
+}
+async function loadTasksWorkspace(){
+ const target=$("#taskDirectory");if(!target)return;target.innerHTML='<div class="empty-state">Loading live task records…</div>';
+ try{
+  if(!operationalDivisions.length)await loadOperationalDivisions();if(!operationalProjects.length){const p=await api("/api/projects");operationalProjects=Array.isArray(p.projects)?p.projects:[];}
+  const form=$("#taskCreateForm");if(form){form.elements.divisionId.innerHTML='<option value="">Select authorised division</option>'+divisionOptions();form.elements.projectId.innerHTML='<option value="">No linked project</option>'+operationalProjects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.referenceCode+" · "+p.title)+'</option>').join("");}
+  const data=await api("/api/tasks"),items=Array.isArray(data.tasks)?data.tasks:[];$("#taskCount").textContent=items.length+" tasks";
+  if(!items.length){target.innerHTML='<div class="empty-state">No tasks are recorded in your authorised scope yet.</div>';return;}
+  target.innerHTML='<table class="user-table"><thead><tr><th>Task</th><th>Division / project</th><th>Priority</th><th>Status</th><th>Due</th><th>Update</th></tr></thead><tbody>'+items.map(t=>'<tr data-task-id="'+esc(t.id)+'"><td><b>'+esc(t.title)+'</b><small>'+esc(t.description||"No description")+'</small></td><td>'+esc(operationalDivisions.find(d=>d.id===t.divisionId)?.name||t.divisionId)+'<small>'+esc(operationalProjects.find(p=>p.id===t.projectId)?.referenceCode||"No linked project")+'</small></td><td>'+esc(statusLabel(t.priority))+'</td><td><span class="membership-pill '+(t.status==="done"?"active":"suspended")+'">'+esc(statusLabel(t.status))+'</span></td><td>'+esc(t.dueAt?new Date(t.dueAt).toLocaleString():"—")+'</td><td><select class="task-status-choice" aria-label="Task status"><option value="todo" '+(t.status==="todo"?"selected":"")+'>To do</option><option value="in_progress" '+(t.status==="in_progress"?"selected":"")+'>In progress</option><option value="blocked" '+(t.status==="blocked"?"selected":"")+'>Blocked</option><option value="done" '+(t.status==="done"?"selected":"")+'>Done</option><option value="cancelled" '+(t.status==="cancelled"?"selected":"")+'>Cancelled</option></select><button class="small-button task-status-save">Save</button></td></tr>').join("")+'</tbody></table>';
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#taskCount").textContent="Unavailable";}
+}
+document.addEventListener("submit",async event=>{
+ if(event.target.id==="projectCreateForm"){event.preventDefault();const form=event.target,feedback=$("#projectFeedback");const payload={referenceCode:form.elements.referenceCode.value.trim(),title:form.elements.title.value.trim(),divisionId:form.elements.divisionId.value,status:form.elements.status.value,startDate:form.elements.startDate.value||null,targetDate:form.elements.targetDate.value||null};try{await api("/api/projects",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Project created and recorded.";form.reset();await loadProjectsWorkspace();}catch(error){feedback.textContent=error.message;}}
+ if(event.target.id==="taskCreateForm"){event.preventDefault();const form=event.target,feedback=$("#taskFeedback");const due=form.elements.dueAt.value?new Date(form.elements.dueAt.value).toISOString():null;const payload={title:form.elements.title.value.trim(),divisionId:form.elements.divisionId.value,projectId:form.elements.projectId.value||null,priority:form.elements.priority.value,dueAt:due,description:form.elements.description.value.trim()||null};try{await api("/api/tasks",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Task created and recorded.";form.reset();await loadTasksWorkspace();}catch(error){feedback.textContent=error.message;}}
+});
+document.addEventListener("click",async event=>{
+ if(event.target.closest("#refreshProjects"))loadProjectsWorkspace();if(event.target.closest("#refreshTasks"))loadTasksWorkspace();
+ const save=event.target.closest(".task-status-save");if(save){const row=save.closest("tr[data-task-id]");if(!row)return;try{await api("/api/tasks/"+encodeURIComponent(row.dataset.taskId),{method:"PATCH",body:JSON.stringify({status:row.querySelector(".task-status-choice").value})});await loadTasksWorkspace();}catch(error){alert(error.message);}}
+});
+
 document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-NG",{weekday:"short",day:"numeric",month:"short",year:"numeric"}).format(new Date());
