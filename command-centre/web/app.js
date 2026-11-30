@@ -24,6 +24,7 @@ const pages={
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."]
 };
 const $=s=>document.querySelector(s);
+let executiveOverviewData = null;
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");
 if(inviteToken){
  history.replaceState(null,"",location.pathname+location.search);
@@ -43,7 +44,7 @@ function setView(key){
  $("#pageTitle").textContent=title;$("#pageDescription").textContent=description;$("#crumbCurrent").textContent=title;
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===key));
  const view=$("#viewContent");
- if(key==="overview") view.innerHTML=overview();
+ if(key==="overview"){ view.innerHTML=overview(); if(executiveOverviewData) renderExecutiveOverview(executiveOverviewData); }
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
@@ -53,13 +54,13 @@ function setView(key){
  $("#sidebar").classList.remove("open");
 }
 function overview(){return `
- <div class="section-head"><h2>Organisation snapshot</h2><span>LIVE DATA · LOCKED UNTIL SETUP</span></div>
+ <div class="section-head"><h2>Organisation snapshot</h2><span>LIVE DATABASE METRICS</span></div>
  <div class="metric-grid">
- ${[["Active projects","—","Awaiting database"],["Projects at risk","—","Awaiting database"],["Open tasks","—","Awaiting database"],["Pending approvals","—","Awaiting database"]].map(x=>`<article class="metric-card"><div class="metric-label">${x[0]}</div><div class="metric-value placeholder">${x[1]}</div><div class="metric-note">${x[2]}</div></article>`).join("")}
+ ${[["Active projects","activeProjects"],["Projects at risk","projectsAtRisk"],["Open tasks","openTasks"],["Pending approvals","pendingApprovals"]].map(x=>`<article class="metric-card"><div class="metric-label">${x[0]}</div><div class="metric-value placeholder" data-overview-value="${x[1]}">—</div><div class="metric-note" data-overview-note="${x[1]}">Waiting for secure data…</div></article>`).join("")}
  </div>
- <div class="section-head"><h2>Operational intelligence</h2><span>NO DEMO FIGURES</span></div>
- <div class="overview-grid"><section class="panel"><h3>Delivery overview</h3><p class="panel-sub">Projects and tasks across authorised divisions</p><div class="empty-state">Live delivery metrics will appear here after secure sign-in and database activation.<br>No sample figures are being presented as real company data.</div></section>
- <section class="panel"><h3>Executive actions</h3><p class="panel-sub">Items requiring leadership attention</p><div class="empty-state">No live approval or risk feed is connected yet.</div></section></div>
+ <div class="section-head"><h2>Operational intelligence</h2><span>LIVE · ORGANISATION SCOPED</span></div>
+ <div class="overview-grid"><section class="panel"><h3>Delivery overview</h3><p class="panel-sub">Projects and tasks across authorised divisions</p><div class="empty-state" id="deliveryOverview">Live delivery metrics will load after secure sign-in.</div></section>
+ <section class="panel"><h3>Executive actions</h3><p class="panel-sub">Items requiring leadership attention</p><div class="empty-state" id="executiveActions">Checking pending approvals…</div></section></div>
  <div class="section-head"><h2>Eight operating divisions</h2><span>APPROVED BUSINESS STRUCTURE</span></div><div class="division-grid">${divisionCards()}</div>`;}
 function divisionCards(){return divisions.map(d=>`<article class="division-card"><div class="division-number">${d[0]}</div><div><h3>${d[1]}</h3><p>${d[2]}</p></div></article>`).join("");}
 function divisionView(){return `<div class="section-head"><h2>Division directory</h2><span>8 DIVISIONS</span></div><div class="division-grid">${divisionCards()}</div><div class="note">Division data visibility will be filtered by the signed-in user's assigned permissions. Executive access and division-level access are enforced by the API, not by this interface.</div>`;}
@@ -111,12 +112,47 @@ async function refreshIdentity(){
   $("#connectionTitle").textContent="Secure session active";
   $("#connectionText").textContent="Signed in. Access is determined by current organisation membership and server-side roles.";
   $("#connectionStatus").textContent="AUTHENTICATED";$("#connectionStatus").style.color="#a5d6a7";$(".connection-dot").style.background="#8fc99a";
+  if(data.roles.includes("super_admin")||data.roles.includes("executive")) await loadExecutiveOverview();
  }catch(error){
   setAuthenticated(null);
+  executiveOverviewData = null;
   if(error.message==="identity_provider_not_configured"||error.message.includes("Failed to fetch")){
    $("#connectionTitle").textContent="Secure sign-in is not connected";
    $("#connectionText").textContent="The interface needs the Command Centre API and identity provider behind the same trusted origin before live records can be accessed.";
   }else{$("#connectionTitle").textContent="Sign-in required";$("#connectionText").textContent="Sign in through the configured identity provider to access authorised workspaces.";}
+ }
+}
+function renderExecutiveOverview(data){
+ const metrics={activeProjects:data.organisation.activeProjects,projectsAtRisk:data.organisation.projectsAtRisk,openTasks:data.organisation.openTasks,pendingApprovals:data.organisation.pendingApprovals};
+ Object.entries(metrics).forEach(([key,value])=>{
+  const target=document.querySelector('[data-overview-value="'+key+'"]');
+  if(target){target.textContent=String(value);target.classList.remove("placeholder");}
+  const note=document.querySelector('[data-overview-note="'+key+'"]');
+  if(note)note.textContent="Verified live database count";
+ });
+ const delivery=$("#deliveryOverview");
+ if(delivery){
+  delivery.classList.remove("empty-state");
+  delivery.textContent=data.organisation.openTasks+" open tasks · "+data.organisation.overdueTasks+" overdue tasks · "+data.organisation.openEnquiries+" open enquiries across "+data.divisions.length+" active divisions.";
+ }
+ const actions=$("#executiveActions");
+ if(actions){
+  actions.classList.remove("empty-state");
+  actions.textContent=data.organisation.pendingApprovals===0?"No pending approvals are currently recorded.":data.organisation.pendingApprovals+" approval(s) are awaiting a decision.";
+ }
+}
+async function loadExecutiveOverview(){
+ try{
+  const data=await api("/api/executive/overview");
+  executiveOverviewData=data;
+  if($("#viewContent")&&$("#viewContent").querySelector("[data-overview-value]"))renderExecutiveOverview(data);
+ }catch(error){
+  executiveOverviewData=null;
+  const delivery=$("#deliveryOverview");
+  if(delivery)delivery.textContent="Live metrics could not be loaded ("+error.message+").";
+  const actions=$("#executiveActions");
+  if(actions)actions.textContent="Executive metrics are temporarily unavailable. Refresh after checking your secure session.";
+  document.querySelectorAll("[data-overview-note]").forEach(el=>el.textContent="Live data unavailable");
  }
 }
 function administrationView(){
