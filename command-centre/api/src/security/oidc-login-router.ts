@@ -199,9 +199,12 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
 
       const metadata = await discovery();
       const supportedAuthMethods = metadata.token_endpoint_auth_methods_supported;
-      const authMethod = !supportedAuthMethods || supportedAuthMethods.includes("client_secret_basic")
-        ? "client_secret_basic"
-        : supportedAuthMethods.includes("client_secret_post") ? "client_secret_post" : null;
+      // Respect the provider metadata order. Google advertises client_secret_post first
+      // and documents client_id/client_secret in the form body; preferring Basic here
+      // omitted those required body parameters and caused invalid_request at token exchange.
+      const authMethod = supportedAuthMethods
+        ? supportedAuthMethods.find((method) => method === "client_secret_post" || method === "client_secret_basic") ?? null
+        : "client_secret_basic";
       if (!authMethod) throw new Error("oidc_client_auth_method_not_supported");
       const form = new URLSearchParams({
         grant_type: "authorization_code",
