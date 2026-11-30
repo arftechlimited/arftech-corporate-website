@@ -72,13 +72,24 @@ export class PostgresDatabase implements ApprovalDatabase {
   }
 }
 
-export function createDatabaseFromEnvironment(env: NodeJS.ProcessEnv = process.env): PostgresDatabase | undefined {
-  const connectionString = env.DATABASE_URL?.trim();
-  if (!connectionString) return undefined;
-  let parsed: URL;
-  try { parsed = new URL(connectionString); } catch { throw new Error("invalid_database_url"); }
+/** Enforces encrypted PostgreSQL connections with CA and hostname verification. */
+export function normalizeVerifiedTlsConnectionString(connectionString: string): string {
+  const parsed = new URL(connectionString);
   if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") {
     throw new Error("database_url_must_use_postgres_protocol");
+  }
+  parsed.searchParams.set("sslmode", "verify-full");
+  return parsed.toString();
+}
+
+export function createDatabaseFromEnvironment(env: NodeJS.ProcessEnv = process.env): PostgresDatabase | undefined {
+  const rawConnectionString = env.DATABASE_URL?.trim();
+  if (!rawConnectionString) return undefined;
+  let connectionString: string;
+  try { connectionString = normalizeVerifiedTlsConnectionString(rawConnectionString); }
+  catch (error) {
+    if (error instanceof Error && error.message === "database_url_must_use_postgres_protocol") throw error;
+    throw new Error("invalid_database_url");
   }
   const positiveInteger = (name: string, fallback: number, maximum: number): number => {
     const raw = env[name];
