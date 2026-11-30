@@ -118,3 +118,5 @@
 .task-update select{min-width:105px;flex:1;text-transform:capitalize}
 .task-update .small-button{padding:8px 10px}
 @media(max-width:760px){.task-filters{justify-content:flex-start}.task-filters label{align-items:flex-start;flex-direction:column}.task-update{min-width:145px}}
+
+#emailTestPanel .admin-form{grid-template-columns:minmax(0,1fr) auto}#emailTestPanel .form-feedback{grid-column:1/-1}@media(max-width:650px){#emailTestPanel .admin-form{grid-template-columns:1fr}}

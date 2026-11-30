@@ -128,6 +128,14 @@ async function loadOperationalModule(key){
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. The API is connected, but this module could not load its authorised records. Check role permissions and the database connection.</div>';const count=$("#moduleRecordCount");if(count)count.textContent="Unavailable";}
 }
 document.addEventListener("submit",async event=>{
+ const form=event.target;if(form.id!=="emailTestForm")return;event.preventDefault();
+ const button=form.querySelector('button[type="submit"]'),feedback=$("#emailTestFeedback"),email=String(new FormData(form).get("email")||"").trim();
+ if(button)button.disabled=true;if(feedback)feedback.textContent="Sending test message…";
+ try{await api("/api/admin/email-test",{method:"POST",body:JSON.stringify({email})});if(feedback)feedback.textContent="The email provider accepted the test message for "+email+". Check the inbox and spam folder.";form.reset();}
+ catch(error){if(feedback)feedback.textContent=error.message==="email_delivery_not_configured"?"Email delivery is not configured on this service.":error.message==="test_email_delivery_failed"?"The email provider rejected the test message. Check the sender configuration and provider logs.":error.message;}
+ finally{if(button)button.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("form[data-module-form]"))return;event.preventDefault();
  const v=Object.fromEntries(new FormData(form)),kind=form.dataset.moduleForm,feedback=form.querySelector("[data-module-feedback]");if(feedback)feedback.textContent="Saving…";
  const nullable=x=>x&&String(x).trim()?String(x).trim():null;
@@ -407,11 +415,12 @@ document.addEventListener("submit",async event=>{
 });
 document.addEventListener("click",event=>{if(event.target.closest("#refreshApprovalPolicies"))loadApprovalPolicies();});
 function readinessView(){
- return '<div class="admin-toolbar"><div><div class="eyebrow">LEADERSHIP CONTROL ROOM</div><h2>Production activation checklist</h2><p class="panel-sub">Live configuration preflight. This screen never displays secret values or changes production infrastructure.</p></div><button class="primary-button" id="refreshReadiness">Run checks again</button>'+(currentUser&&currentUser.roles.includes("super_admin")?'<button class="small-button" id="openEmailTest">Send a test invitation</button>':'')+'</div>'+
+ return '<div class="admin-toolbar"><div><div class="eyebrow">LEADERSHIP CONTROL ROOM</div><h2>Production activation checklist</h2><p class="panel-sub">Live configuration preflight. This screen never displays secret values or changes production infrastructure.</p></div><button class="primary-button" id="refreshReadiness">Run checks again</button>'+(currentUser&&currentUser.roles.includes("super_admin")?'<button class="small-button" id="openEmailTest" type="button">Test email delivery</button>':'')+'</div>'+
+ '<section class="panel readiness-panel" id="emailTestPanel" hidden><h3>Send a test email</h3><p class="panel-sub">Send a delivery check to an inbox you control. This does not create a user account or invitation.</p><form class="admin-form" id="emailTestForm"><label>Recipient email<input name="email" type="email" maxlength="320" autocomplete="email" placeholder="you@example.com" required></label><button class="primary-button" type="submit">Send test email</button><p class="form-feedback" id="emailTestFeedback" role="status" aria-live="polite"></p></form></section>'+
  '<div id="readinessSummary" class="readiness-summary"><div class="empty-state">Checking configuration…</div></div>'+
  '<section class="panel readiness-panel"><div class="directory-heading"><h3>Configuration controls</h3><span id="readinessCheckedAt">Checking…</span></div><div id="readinessItems" class="readiness-list"><div class="empty-state">Loading readiness checks…</div></div></section>'+
  '<section class="panel readiness-panel"><h3>Production activation sequence</h3><ol class="readiness-steps"><li>Select an OIDC provider and register the exact HTTPS callback URL.</li><li>Provision PostgreSQL with verified TLS, backups and a tested restore procedure.</li><li>Set credentials only in the hosting provider’s encrypted environment settings.</li><li>Run migration CI against a disposable database; obtain change approval and backup confirmation before any production migration.</li><li>Test sign-in, invitation acceptance, role boundaries, CSRF protection and audit records with controlled accounts.</li><li>Verify the email sender domain and run a controlled invitation delivery test.</li></ol></section>'+
- '<div class="note"><b>Safety boundary:</b> A green configuration check is not a live provider authentication test or production launch approval. This dashboard does not create resources, send email, reveal secrets or run migrations.</div>';
+ '<div class="note"><b>Safety boundary:</b> A green configuration check is not a live provider authentication test or production launch approval. Sending a test email requires a separate explicit action. This dashboard does not create resources, reveal secrets or run migrations.</div>';
 }
 async function loadProductionReadiness(){
  const summary=$("#readinessSummary"),items=$("#readinessItems");if(!summary||!items)return;
@@ -431,7 +440,7 @@ async function loadProductionReadiness(){
   $("#readinessCheckedAt").textContent="Unavailable";
  }
 }
-document.addEventListener("click",event=>{if(event.target.closest("#refreshReadiness"))loadProductionReadiness();if(event.target.closest("#openEmailTest"))setView("administration");});
+document.addEventListener("click",event=>{if(event.target.closest("#refreshReadiness"))loadProductionReadiness();if(event.target.closest("#openEmailTest")){const panel=$("#emailTestPanel");if(panel){panel.hidden=!panel.hidden;if(!panel.hidden)panel.querySelector("input")?.focus();}}});
 function auditView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><button class="primary-button" id="refreshAudit">Refresh events</button></div>'+
  '<section class="panel audit-filter-panel"><form id="auditFilterForm" class="audit-filters"><label>Search<input name="q" maxlength="160" placeholder="Action, resource, actor or request ID"></label>'+

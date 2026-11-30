@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 export interface InvitationEmail {
   invitationId: string;
   recipient: string;
@@ -7,6 +8,7 @@ export interface InvitationEmail {
 }
 export interface InvitationEmailSender {
   send(message: InvitationEmail): Promise<{ providerMessageId: string }>;
+  sendTestEmail?(recipient: string): Promise<{ providerMessageId: string }>;
 }
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -23,6 +25,36 @@ export class ResendInvitationEmailSender implements InvitationEmailSender {
         !from || from.trim() !== from || from.length > 320 || !from.includes("@")) {
       throw new Error("invalid_resend_email_configuration");
     }
+  }
+
+  async sendTestEmail(recipient: string): Promise<{ providerMessageId: string }> {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.length > 320) {
+      throw new Error("invalid_test_email_recipient");
+    }
+    const response = await this.fetcher("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + this.apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "Idempotency-Key": "arftech-test-email-" + randomUUID(),
+      },
+      body: JSON.stringify({
+        from: this.from,
+        to: [recipient],
+        subject: "ARFTECH Command Centre — Email delivery test",
+        html: "<div><p>ARFTECH LIMITED</p><h1>Email delivery test</h1><p>This is a test message from the ARFTECH Command Centre.</p><p>If you received this email, the configured email delivery service accepted the message.</p><p>No user account or invitation was created.</p></div>",
+        text: "ARFTECH LIMITED — Command Centre email delivery test\n\nThis is a test message from the ARFTECH Command Centre. If you received it, the configured email delivery service accepted the message.\n\nNo user account or invitation was created.",
+      }),
+      signal: AbortSignal.timeout(10_000),
+      redirect: "error",
+    });
+    if (!response.ok) throw new Error("test_email_delivery_failed");
+    const result = await response.json() as { id?: unknown };
+    if (typeof result.id !== "string" || result.id.length < 1 || result.id.length > 256) {
+      throw new Error("test_email_provider_response_invalid");
+    }
+    return { providerMessageId: result.id };
   }
   async send(message: InvitationEmail): Promise<{ providerMessageId: string }> {
     const url = new URL(message.acceptanceUrl);
