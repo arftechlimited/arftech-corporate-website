@@ -13,6 +13,7 @@ import { PostgresUserAdministrationRepository, createUserAdministrationRouter } 
 import { PostgresAuditAdministrationRepository, createAuditAdministrationRouter } from "./admin/audit-administration.js";
 import { PostgresInvitationRepository, createInvitationAdministrationRouter } from "./admin/user-invitations.js";
 import { ResendInvitationEmailSender } from "./admin/invitation-email.js";
+import { ResendTestEmailSender, createTestEmailRouter } from "./admin/test-email.js";
 import { PostgresProjectRepository } from "./projects/postgres-project-repository.js";
 import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
@@ -57,6 +58,10 @@ if (emailConfiguredCount === 2 && loginConfiguredCount !== loginEnvironment.leng
 const invitationEmailSender = emailConfiguredCount === 2
   ? new ResendInvitationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
+const testEmailSender = emailConfiguredCount === 2
+  ? new ResendTestEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
+  : undefined;
+const testEmailRouter = createTestEmailRouter(testEmailSender);
 
 const database = createDatabaseFromEnvironment();
 if (loginConfiguredCount === loginEnvironment.length && !database) {
@@ -119,7 +124,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, testEmailRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
