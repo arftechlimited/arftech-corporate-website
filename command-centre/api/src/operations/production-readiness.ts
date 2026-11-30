@@ -32,8 +32,9 @@ export function evaluateProductionReadiness(env: NodeJS.ProcessEnv): ReadinessRe
     : "Set DATABASE_URL to a valid PostgreSQL connection string.");
 
   const issuer = env.OIDC_ISSUER ?? "";
-  const clientId = env.OIDC_CLIENT_ID ?? "";
-  const clientSecret = env.OIDC_CLIENT_SECRET ?? "";
+  // Match server.ts: Google-prefixed client credentials are supported aliases.
+  const clientId = env.OIDC_CLIENT_ID || env.GOOGLE_CLIENT_ID || "";
+  const clientSecret = env.OIDC_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET || "";
   const callback = env.OIDC_REDIRECT_URI ?? "";
   const postLogin = env.OIDC_POST_LOGIN_REDIRECT_URL ?? "";
   const encryptionKey = env.OIDC_TRANSACTION_ENCRYPTION_KEY ?? "";
@@ -58,7 +59,7 @@ export function evaluateProductionReadiness(env: NodeJS.ProcessEnv): ReadinessRe
   add("oidc_browser_login", "blocker", oidcValid, oidcValid
     ? "OIDC browser-login settings are structurally valid and callback/application origins match."
     : oidcAny
-      ? "Complete and validate OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_REDIRECT_URI, OIDC_POST_LOGIN_REDIRECT_URL and a 32-byte hex OIDC_TRANSACTION_ENCRYPTION_KEY."
+      ? "Complete and validate OIDC_ISSUER, OIDC_CLIENT_ID (or GOOGLE_CLIENT_ID), OIDC_CLIENT_SECRET (or GOOGLE_CLIENT_SECRET), OIDC_REDIRECT_URI, OIDC_POST_LOGIN_REDIRECT_URL and a 32-byte hex OIDC_TRANSACTION_ENCRYPTION_KEY."
       : "Configure the six OIDC browser-login settings before enabling sign-in.");
 
   const emailKey = env.RESEND_API_KEY ?? "";
