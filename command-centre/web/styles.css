@@ -101,3 +101,20 @@
 .readiness-steps{padding-left:20px;margin:14px 0 0;color:#cbd5cd;font-size:11px;line-height:1.9}
 .readiness-steps li{padding-left:5px;margin:5px 0}
 @media(max-width:650px){.readiness-live{grid-template-columns:1fr}.readiness-status{align-items:flex-start;flex-direction:column}.readiness-item{grid-template-columns:8px minmax(0,1fr)}.readiness-result{grid-column:2;justify-self:start}}
+
+
+/* Projects and task register */
+.work-table{min-width:760px}
+.work-status,.work-priority{display:inline-block;border-radius:20px;padding:5px 8px;font-size:8px;letter-spacing:.5px;white-space:nowrap;background:#26342a;color:#c6dfc9}
+.work-status.completed,.work-status.done{background:#203729;color:#a9d9b1}
+.work-status.cancelled,.work-status.blocked{background:#3a2925;color:#e2ad9f}
+.work-status.on_hold,.work-status.draft,.work-status.todo{background:#302d22;color:#dfcf9e}
+.work-priority.urgent{background:#482b26;color:#f1b5a5}
+.work-priority.high{background:#3d3424;color:#e8ce91}
+.task-filters{display:flex;justify-content:flex-end;margin:-4px 0 14px}
+.task-filters label{display:flex;align-items:center;gap:9px;color:#aeb9b1;font-size:10px}
+.task-filters select,.task-update select{background:#101612;border:1px solid #3a473e;border-radius:6px;padding:8px;color:#e9f0ea;font:inherit;font-size:10px}
+.task-update{display:flex;gap:6px;align-items:center;min-width:155px}
+.task-update select{min-width:105px;flex:1;text-transform:capitalize}
+.task-update .small-button{padding:8px 10px}
+@media(max-width:760px){.task-filters{justify-content:flex-start}.task-filters label{align-items:flex-start;flex-direction:column}.task-update{min-width:145px}}
