@@ -407,11 +407,15 @@ document.addEventListener("submit",async event=>{
 });
 document.addEventListener("click",event=>{if(event.target.closest("#refreshApprovalPolicies"))loadApprovalPolicies();});
 function readinessView(){
+ const testEmailPanel=currentUser&&currentUser.roles.includes("super_admin")
+  ? '<section class="panel readiness-panel"><div class="eyebrow">CONTROLLED COMMUNICATIONS TEST</div><h3>Test outbound email</h3><p class="panel-sub">Send one controlled message through the configured Resend sender. This action is restricted to super administrators and limited to one message every 10 minutes.</p><form id="testEmailForm" class="admin-form"><label>Recipient inbox<input name="to" type="email" maxlength="320" required value="hamzashehu1997@gmail.com" autocomplete="email"></label><button class="primary-button" id="sendTestEmail" type="submit">Send test email</button><p class="form-feedback" id="testEmailFeedback" role="status" aria-live="polite"></p></form></section>'
+  : '';
  return '<div class="admin-toolbar"><div><div class="eyebrow">LEADERSHIP CONTROL ROOM</div><h2>Production activation checklist</h2><p class="panel-sub">Live configuration preflight. This screen never displays secret values or changes production infrastructure.</p></div><button class="primary-button" id="refreshReadiness">Run checks again</button></div>'+
  '<div id="readinessSummary" class="readiness-summary"><div class="empty-state">Checking configuration…</div></div>'+
+ testEmailPanel+
  '<section class="panel readiness-panel"><div class="directory-heading"><h3>Configuration controls</h3><span id="readinessCheckedAt">Checking…</span></div><div id="readinessItems" class="readiness-list"><div class="empty-state">Loading readiness checks…</div></div></section>'+
  '<section class="panel readiness-panel"><h3>Production activation sequence</h3><ol class="readiness-steps"><li>Select an OIDC provider and register the exact HTTPS callback URL.</li><li>Provision PostgreSQL with verified TLS, backups and a tested restore procedure.</li><li>Set credentials only in the hosting provider’s encrypted environment settings.</li><li>Run migration CI against a disposable database; obtain change approval and backup confirmation before any production migration.</li><li>Test sign-in, invitation acceptance, role boundaries, CSRF protection and audit records with controlled accounts.</li><li>Verify the email sender domain and run a controlled invitation delivery test.</li></ol></section>'+
- '<div class="note"><b>Safety boundary:</b> A green configuration check is not a live provider authentication test or production launch approval. This dashboard does not create resources, send email, reveal secrets or run migrations.</div>';
+ '<div class="note"><b>Safety boundary:</b> A green configuration check is not a live provider authentication test or production launch approval. The controlled email test sends only when explicitly submitted; this dashboard never reveals secrets or runs migrations.</div>';
 }
 async function loadProductionReadiness(){
  const summary=$("#readinessSummary"),items=$("#readinessItems");if(!summary||!items)return;
@@ -432,6 +436,22 @@ async function loadProductionReadiness(){
  }
 }
 document.addEventListener("click",event=>{if(event.target.closest("#refreshReadiness"))loadProductionReadiness();});
+document.addEventListener("submit",async event=>{
+ if(event.target.id!=="testEmailForm")return;
+ event.preventDefault();
+ const form=event.target,button=$("#sendTestEmail"),feedback=$("#testEmailFeedback");
+ const to=String(new FormData(form).get("to")||"").trim();
+ if(!to)return;
+ button.disabled=true;button.textContent="Sending…";feedback.textContent="Submitting test message to Resend…";
+ try{
+  const result=await api("/api/admin/test-email",{method:"POST",body:JSON.stringify({to})});
+  feedback.textContent="Resend accepted the message. Message ID: "+result.providerMessageId+". This is not yet proof of inbox delivery; check Resend Email Logs and the recipient inbox.";
+  feedback.style.color="#a9d9b1";
+ }catch(error){
+  feedback.textContent=error.message==="test_email_rate_limited"?"A test email was already sent recently. Wait 10 minutes before trying again.":error.message;
+  feedback.style.color="#e2ad9f";
+ }finally{button.disabled=false;button.textContent="Send test email";}
+});
 function auditView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><button class="primary-button" id="refreshAudit">Refresh events</button></div>'+
  '<section class="panel audit-filter-panel"><form id="auditFilterForm" class="audit-filters"><label>Search<input name="q" maxlength="160" placeholder="Action, resource, actor or request ID"></label>'+
