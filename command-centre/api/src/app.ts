@@ -29,6 +29,10 @@ import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, Le
 export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler) {
   const app = express();
 
+  // Render terminates public TLS and forwards requests through one trusted proxy hop.
+  // Do not use trust proxy=true: a fixed hop count avoids trusting arbitrary headers.
+  app.set("trust proxy", 1);
+
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: false }));
