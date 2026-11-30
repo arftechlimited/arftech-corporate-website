@@ -18,6 +18,10 @@ import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
 import { PostgresNotificationRepository } from "./notifications/postgres-notification-repository.js";
 import { PostgresApprovalRepository } from "./approvals/postgres-approval-repository.js";
+import { PostgresFinanceRepository } from "./finance/postgres-finance-repository.js";
+import { PostgresHrRepository } from "./hr/postgres-hr-repository.js";
+import { PostgresPartnershipRepository } from "./partnerships/postgres-partnership-repository.js";
+import { PostgresContractRepository } from "./contracts/postgres-contract-repository.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -65,6 +69,10 @@ const projectRepository = database ? new PostgresProjectRepository(database) : u
 const taskRepository = database ? new PostgresTaskRepository(database) : undefined;
 const crmRepository = database ? new PostgresCrmRepository(database) : undefined;
 const approvalRepository = database ? new PostgresApprovalRepository(database) : undefined;
+const financeRepository = database ? new PostgresFinanceRepository(database) : undefined;
+const hrRepository = database ? new PostgresHrRepository(database) : undefined;
+const partnershipRepository = database ? new PostgresPartnershipRepository(database) : undefined;
+const contractRepository = database ? new PostgresContractRepository(database) : undefined;
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
@@ -109,7 +117,7 @@ const invitationAdministrationRouter = invitationRepository
 const app = createApp(
   tokenVerifier, auditSink,
   overviewProvider, projectRepository, taskRepository,
-  crmRepository, approvalRepository, undefined, undefined, undefined, undefined,
+  crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
   authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter,
 );
