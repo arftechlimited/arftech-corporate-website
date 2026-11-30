@@ -1,9 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
 
-const TestEmailInput = z.object({ to: z.email().max(320) }).strict();
+const TestEmailInput = z.object({ to: z.string().trim().email().max(320) }).strict();
 
 export class ResendTestEmailSender {
   constructor(
@@ -24,7 +25,7 @@ export class ResendTestEmailSender {
         Authorization: "Bearer " + this.apiKey,
         "Content-Type": "application/json",
         Accept: "application/json",
-        "Idempotency-Key": "arftech-test-" + crypto.randomUUID(),
+        "Idempotency-Key": "arftech-test-" + randomUUID(),
       },
       body: JSON.stringify({
         from: this.from,
