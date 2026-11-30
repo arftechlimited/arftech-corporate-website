@@ -1,7 +1,4 @@
 import { createApp } from "./app.js";
-import express from "express";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { PostgresExecutiveOverviewProvider } from "./dashboard/postgres-overview-provider.js";
 import { createOidcTokenVerifier } from "./security/oidc-verifier.js";
 import { createDatabaseFromEnvironment } from "./database/postgres-database.js";
@@ -124,11 +121,6 @@ const app = createApp(
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
   authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter,
 );
-
-// Serve the Command Centre UI from the same HTTPS origin as its API and OIDC routes.
-// The compiled server lives in command-centre/api/dist, so ../../web resolves to command-centre/web.
-const commandCentreWebRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../web");
-app.use(express.static(commandCentreWebRoot, { index: "index.html", maxAge: "5m", fallthrough: true }));
 
 const server = app.listen(port, "0.0.0.0", () => {
   process.stdout.write(`ARFTECH Command Centre API scaffold listening on ${port}\\n`);
