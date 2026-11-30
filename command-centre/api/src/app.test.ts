@@ -13,6 +13,11 @@ import type { HrRepository } from "./hr/contracts.js";
 import type { RequestHandler } from "express";
 import { createSessionAuthenticationMiddleware } from "./security/session-authentication.js";
 
+test("trusts exactly one Render proxy hop for client IP resolution", () => {
+  const app = createApp();
+  assert.equal(app.get("trust proxy"), 1);
+});
+
 async function withServer(
   verifier: TokenVerifier | undefined,
   run: (baseUrl: string) => Promise<void>,
