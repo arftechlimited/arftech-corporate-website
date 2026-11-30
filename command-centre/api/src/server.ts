@@ -1,4 +1,5 @@
 import { createApp } from "./app.js";
+import { PostgresExecutiveOverviewProvider } from "./dashboard/postgres-overview-provider.js";
 import { createOidcTokenVerifier } from "./security/oidc-verifier.js";
 import { createDatabaseFromEnvironment } from "./database/postgres-database.js";
 import { createPostgresAuditSink } from "./security/postgres-audit-sink.js";
@@ -58,6 +59,7 @@ if (loginConfiguredCount === loginEnvironment.length && !database) {
   throw new Error("OIDC login requires DATABASE_URL for transaction and session storage");
 }
 
+const overviewProvider = database ? new PostgresExecutiveOverviewProvider(database) : undefined;
 const auditSink = database ? createPostgresAuditSink(database) : undefined;
 const projectRepository = database ? new PostgresProjectRepository(database) : undefined;
 const taskRepository = database ? new PostgresTaskRepository(database) : undefined;
@@ -106,7 +108,7 @@ const invitationAdministrationRouter = invitationRepository
 
 const app = createApp(
   tokenVerifier, auditSink,
-  undefined, projectRepository, taskRepository,
+  overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, undefined, undefined, undefined, undefined,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
   authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter,
