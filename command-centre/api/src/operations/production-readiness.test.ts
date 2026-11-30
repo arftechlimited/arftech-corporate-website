@@ -25,6 +25,17 @@ test("complete production configuration passes structural preflight without retu
   assert.equal(JSON.stringify(report).includes("db.example"), false);
 });
 
+test("Google client credential aliases accepted by the runtime also pass readiness", () => {
+  const env = complete();
+  env.GOOGLE_CLIENT_ID = env.OIDC_CLIENT_ID;
+  env.GOOGLE_CLIENT_SECRET = env.OIDC_CLIENT_SECRET;
+  delete env.OIDC_CLIENT_ID;
+  delete env.OIDC_CLIENT_SECRET;
+  const report = evaluateProductionReadiness(env);
+  assert.equal(report.readyForBrowserLogin, true);
+  assert.equal(report.readyForInvitationEmail, true);
+});
+
 test("missing database and OIDC settings block browser login", () => {
   const report = evaluateProductionReadiness({});
   assert.equal(report.status, "blocked");
