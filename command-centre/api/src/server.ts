@@ -16,6 +16,7 @@ import { PostgresProjectRepository } from "./projects/postgres-project-repositor
 import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
 import { PostgresNotificationRepository } from "./notifications/postgres-notification-repository.js";
+import { PostgresApprovalRepository } from "./approvals/postgres-approval-repository.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -61,6 +62,7 @@ const auditSink = database ? createPostgresAuditSink(database) : undefined;
 const projectRepository = database ? new PostgresProjectRepository(database) : undefined;
 const taskRepository = database ? new PostgresTaskRepository(database) : undefined;
 const crmRepository = database ? new PostgresCrmRepository(database) : undefined;
+const approvalRepository = database ? new PostgresApprovalRepository(database) : undefined;
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
@@ -105,7 +107,7 @@ const invitationAdministrationRouter = invitationRepository
 const app = createApp(
   tokenVerifier, auditSink,
   undefined, projectRepository, taskRepository,
-  crmRepository, undefined, undefined, undefined, undefined, undefined,
+  crmRepository, approvalRepository, undefined, undefined, undefined, undefined,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
   authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter,
 );
