@@ -28,7 +28,7 @@ export class ResendInvitationEmailSender implements InvitationEmailSender {
   }
 
   async sendTestEmail(recipient: string): Promise<{ providerMessageId: string }> {
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient) || recipient.length > 320) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.length > 320) {
       throw new Error("invalid_test_email_recipient");
     }
     const response = await this.fetcher("https://api.resend.com/emails", {
