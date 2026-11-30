@@ -53,7 +53,14 @@ export class PostgresInvitationRepository implements InvitationAcceptanceService
  async revoke(org:string,subject:string,id:string){return this.db.transaction(async tx=>{const by=await actor(tx,org,subject,this.provider);const r=await tx.query<{id:string}>("UPDATE organisation_invitations SET revoked_at=now(),revoked_by_user_id=$3 WHERE id=$1 AND organisation_id=$2 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now() RETURNING id::text AS id",[id,org,by]);if(!r.rows.length)return false;await audit(tx,by,org,"user_invitation.revoked",id,{});return true;});}
 
 }
-export function createInvitationAdministrationRouter(repository:PostgresInvitationRepository,emailSender?:import("./invitation-email.js").InvitationEmailSender,acceptanceBaseUrl?:string){const router=Router(),admin=requireAnyRole("super_admin");router.get("/invitations",admin,async(req:Request,res:Response)=>{try{res.json({invitations:await repository.list(req.principal!.organisationId!)});}catch{res.status(503).json({error:"invitation_directory_unavailable"});}});router.post("/invitations",admin,async(req:Request,res:Response)=>{const p=InviteInput.safeParse(req.body);if(!p.success){res.status(400).json({error:"invalid_invitation_input"});return;}try{
+export function createInvitationAdministrationRouter(repository:PostgresInvitationRepository,emailSender?:import("./invitation-email.js").InvitationEmailSender,acceptanceBaseUrl?:string){const router=Router(),admin=requireAnyRole("super_admin");router.get("/invitations",admin,async(req:Request,res:Response)=>{try{res.json({invitations:await repository.list(req.principal!.organisationId!)});}catch{res.status(503).json({error:"invitation_directory_unavailable"});}});router.post("/email-test",admin,async(req:Request,res:Response)=>{
+ const parsed=z.object({email:z.string().trim().email().max(320)}).strict().safeParse(req.body);
+ if(!parsed.success){res.status(400).json({error:"invalid_test_email_recipient"});return;}
+ if(!emailSender?.sendTestEmail){res.status(503).json({error:"email_delivery_not_configured"});return;}
+ try{await emailSender.sendTestEmail(parsed.data.email.toLowerCase());res.status(200).json({status:"sent"});}
+ catch{res.status(502).json({error:"test_email_delivery_failed"});}
+});
+router.post("/invitations",admin,async(req:Request,res:Response)=>{const p=InviteInput.safeParse(req.body);if(!p.success){res.status(400).json({error:"invalid_invitation_input"});return;}try{
  const invitation=await repository.create(req.principal!.organisationId!,req.principal!.subject,p.data);
  let responseInvitation:Record<string,unknown>={...invitation},delivery:"sent"|"manual"|"manual_fallback"="manual";
  if(emailSender&&acceptanceBaseUrl){
