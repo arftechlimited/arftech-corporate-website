@@ -290,22 +290,25 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         }
       }
 
+      // Resolve the provisioned platform identity before creating a session.
+      // web_sessions has a foreign key to platform_users, so attempting to
+      // create the session first fails for identities that are not provisioned.
+      const activeSession: ActiveWebSession = {
+        identityProvider: options.issuer,
+        identitySubject: payload.sub,
+        expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+      };
+      const principal = await options.principalResolver.resolve(activeSession);
+      if (!principal || principal.subject !== payload.sub) {
+        res.status(403).json({ error: "account_not_provisioned" });
+        return;
+      }
+
       const session = await options.sessionStore.create({
         identityProvider: options.issuer,
         identitySubject: payload.sub,
       });
       issuedSessionToken = session.sessionToken;
-      const activeSession: ActiveWebSession = {
-        identityProvider: options.issuer,
-        identitySubject: payload.sub,
-        expiresAt: session.expiresAt,
-      };
-      const principal = await options.principalResolver.resolve(activeSession);
-      if (!principal || principal.subject !== payload.sub) {
-        await options.sessionStore.revoke(session.sessionToken, "unprovisioned_identity");
-        res.status(403).json({ error: "account_not_provisioned" });
-        return;
-      }
 
       setCookies(res, [
         clearOidcBindingCookie(),
