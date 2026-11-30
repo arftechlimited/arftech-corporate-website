@@ -230,7 +230,23 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         signal: AbortSignal.timeout(10_000),
         redirect: "error",
       });
-      if (!tokenResponse.ok) throw new Error("oidc_code_exchange_failed");
+      if (!tokenResponse.ok) {
+        let providerDiagnostic: { error?: string; error_description?: string } = {};
+        try {
+          const body = await readJsonResponse(tokenResponse);
+          providerDiagnostic = {
+            ...(typeof body.error === "string" ? { error: body.error.slice(0, 80) } : {}),
+            ...(typeof body.error_description === "string" ? { error_description: body.error_description.slice(0, 160) } : {}),
+          };
+        } catch {
+          providerDiagnostic = {};
+        }
+        console.error("[oidc] token endpoint rejected code exchange", {
+          status: tokenResponse.status,
+          ...providerDiagnostic,
+        });
+        throw new Error("oidc_code_exchange_failed");
+      }
       const tokenBody = await readJsonResponse(tokenResponse);
       const idToken = typeof tokenBody.id_token === "string" ? tokenBody.id_token : "";
       if (!idToken || idToken.length > 16_384 || !cachedJwks) throw new Error("oidc_id_token_missing");
