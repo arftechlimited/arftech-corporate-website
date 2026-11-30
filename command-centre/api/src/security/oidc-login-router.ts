@@ -14,6 +14,7 @@ import type { PostgresOidcTransactionStore } from "./postgres-oidc-transaction-s
 import type { PostgresWebSessionStore, ActiveWebSession } from "./postgres-session-store.js";
 import type { SessionPrincipalResolver } from "./session-authentication.js";
 import type { InvitationAcceptanceService } from "../admin/user-invitations.js";
+import type { FirstAdminBootstrap } from "./first-admin-bootstrap.js";
 
 interface OidcDiscovery {
   issuer: string;
@@ -33,6 +34,7 @@ export interface OidcLoginRouterOptions {
   sessionStore: Pick<PostgresWebSessionStore, "create" | "revoke" | "verifyCsrf">;
   principalResolver: SessionPrincipalResolver;
   invitationAcceptance?: InvitationAcceptanceService;
+  firstAdminBootstrap?: Pick<FirstAdminBootstrap, "provision">;
   fetcher?: typeof fetch;
 }
 
@@ -298,7 +300,24 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         identitySubject: payload.sub,
         expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
       };
-      const principal = await options.principalResolver.resolve(activeSession);
+      let principal = await options.principalResolver.resolve(activeSession);
+      if (!principal && options.firstAdminBootstrap) {
+        const verifiedEmail = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+        const emailVerified = payload.email_verified === true;
+        const displayName = typeof payload.name === "string" && payload.name.trim()
+          ? payload.name.trim().slice(0, 160)
+          : verifiedEmail;
+        if (emailVerified && verifiedEmail === "arftechlimited@gmail.com") {
+          await options.firstAdminBootstrap.provision({
+            identityProvider: options.issuer,
+            identitySubject: payload.sub,
+            email: verifiedEmail,
+            emailVerified,
+            displayName,
+          });
+          principal = await options.principalResolver.resolve(activeSession);
+        }
+      }
       if (!principal || principal.subject !== payload.sub) {
         res.status(403).json({ error: "account_not_provisioned" });
         return;

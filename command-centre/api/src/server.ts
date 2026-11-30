@@ -4,6 +4,7 @@ import { createDatabaseFromEnvironment } from "./database/postgres-database.js";
 import { createPostgresAuditSink } from "./security/postgres-audit-sink.js";
 import { PostgresWebSessionStore } from "./security/postgres-session-store.js";
 import { PostgresPrincipalResolver } from "./security/postgres-principal-resolver.js";
+import { FirstAdminBootstrap } from "./security/first-admin-bootstrap.js";
 import { createSessionAuthenticationMiddleware } from "./security/session-authentication.js";
 import { PostgresOidcTransactionStore } from "./security/postgres-oidc-transaction-store.js";
 import { createOidcLoginRouter } from "./security/oidc-login-router.js";
@@ -81,6 +82,7 @@ const authenticationRouter = loginConfiguredCount === loginEnvironment.length &&
       sessionStore,
       principalResolver,
       invitationAcceptance: invitationRepository,
+      firstAdminBootstrap: new FirstAdminBootstrap(database),
     })
   : undefined;
 
