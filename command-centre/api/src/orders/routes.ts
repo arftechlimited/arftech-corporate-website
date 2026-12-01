@@ -22,13 +22,13 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         pu.display_name AS created_by_name
         FROM crm_order_cases c JOIN crm_orders o ON o.id=c.order_id AND o.organisation_id=c.organisation_id
         JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+        JOIN organisation_memberships m ON m.organisation_id=c.organisation_id AND m.membership_status='active'
+        JOIN platform_users u ON u.id=m.user_id AND u.identity_subject=$3 AND u.is_active=true
         LEFT JOIN platform_users pu ON pu.id=c.created_by_user_id
         WHERE c.order_id=$1::uuid AND c.organisation_id=$2::uuid
-          AND EXISTS(SELECT 1 FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
-            WHERE u.identity_subject=$3 AND u.id=$4::uuid AND u.is_active=true AND m.organisation_id=$2::uuid AND m.membership_status='active')
-          AND ($5::boolean=true OR e.division_id=ANY($6::text[]) OR e.owner_user_id=$4::uuid OR o.assigned_to_user_id=$4::uuid)
-        ORDER BY c.created_at DESC LIMIT 100\`,
-        [id.data,p.organisationId,p.subject,(await db.query<any>(\`SELECT id FROM platform_users WHERE identity_subject=$1 AND is_active=true LIMIT 1\`,[p.subject])).rows[0]?.id||"00000000-0000-0000-0000-000000000000",wide(p),p.divisionIds]);
+          AND ($4::boolean=true OR e.division_id=ANY($5::text[]) OR e.owner_user_id=u.id OR o.assigned_to_user_id=u.id)
+        ORDER BY c.created_at DESC LIMIT 100`,
+        [id.data,p.organisationId,p.subject,wide(p),p.divisionIds]);
       return res.json({cases:rows.rows.map((x:any)=>({id:x.id,caseNumber:x.case_number,type:x.case_type,reason:x.reason,description:x.description,status:x.status,resolution:x.resolution,createdByName:x.created_by_name,createdAt:new Date(x.created_at).toISOString(),updatedAt:new Date(x.updated_at).toISOString()}))});
     }catch{return res.status(503).json({error:"order_cases_temporarily_unavailable"});}
   });
