@@ -343,11 +343,11 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
       await db.query(
         `INSERT INTO enquiries
          (id,organisation_id,reference_code,contact_name,contact_email,contact_phone,
-          subject,source,urgency,purpose,catalogue_product_id)
-         VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,'website_product_catalogue',$8,$9,$10::uuid)`,
+          subject,source,urgency,purpose,catalogue_product_id,customer_message)
+         VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,'website_product_catalogue',$8,$9,$10::uuid,$11)`,
         [randomUUID(), organisationId, referenceCode, input.contactName,
           input.contactEmail || null, input.contactPhone || null, subject,
-          input.urgency, input.purpose, input.productId || null],
+          input.urgency, input.purpose, input.productId || null, input.message],
       );
       res.setHeader("Cache-Control", "no-store");
       res.status(201).json({ accepted: true, referenceCode });
