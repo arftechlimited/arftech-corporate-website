@@ -108,7 +108,39 @@ export const CrmActivitySchema = z.object({
 export type CreateCrmAccount = z.infer<typeof CreateCrmAccountSchema>;
 export type CreateCrmContact = z.infer<typeof CreateCrmContactSchema>;
 export type CreateCrmActivity = z.infer<typeof CreateCrmActivitySchema>;
+export const SupportTicketStatusSchema = z.enum(["new","open","pending_customer","resolved","closed"]);
+export const SupportTicketPrioritySchema = z.enum(["low","normal","high","urgent"]);
+export const CreateSupportTicketSchema = z.object({
+  divisionId:z.string().min(1).max(160).nullable().optional(),
+  category:z.enum(["general","product","service","technical","billing","delivery","other"]),
+  subject:z.string().trim().min(3).max(200),
+  description:z.string().trim().min(5).max(4000),
+  customerName:z.string().trim().min(2).max(160),
+  customerEmail:z.string().trim().email().max(254).nullable().optional(),
+  customerPhone:z.string().trim().max(40).nullable().optional(),
+  priority:SupportTicketPrioritySchema.default("normal"),
+  assignedToUserId:z.string().uuid().nullable().optional(),
+});
+export const UpdateSupportTicketSchema = z.object({
+  status:SupportTicketStatusSchema.optional(),
+  priority:SupportTicketPrioritySchema.optional(),
+  assignedToUserId:z.string().uuid().nullable().optional(),
+  resolution:z.string().trim().max(3000).nullable().optional(),
+}).refine(v=>Object.keys(v).length>0,{message:"empty_support_ticket_update"});
+export const SupportTicketSchema = z.object({
+  id:z.string().uuid(),ticketNumber:z.string(),divisionId:z.string().nullable(),
+  category:z.enum(["general","product","service","technical","billing","delivery","other"]),
+  subject:z.string(),description:z.string(),customerName:z.string(),customerEmail:z.string().email().nullable(),
+  customerPhone:z.string().nullable(),priority:SupportTicketPrioritySchema,status:SupportTicketStatusSchema,
+  assignedToUserId:z.string().uuid().nullable(),resolution:z.string().nullable(),
+  createdAt:z.string().datetime(),updatedAt:z.string().datetime(),
+});
+export type CreateSupportTicket = z.infer<typeof CreateSupportTicketSchema>;
+export type UpdateSupportTicket = z.infer<typeof UpdateSupportTicketSchema>;
 export interface CrmMasterRepository {
+  listSupportTickets(scope: CrmAccessScope): Promise<unknown>;
+  createSupportTicket(scope: CrmAccessScope, input: CreateSupportTicket): Promise<unknown>;
+  updateSupportTicket(scope: CrmAccessScope, id: string, input: UpdateSupportTicket): Promise<unknown>;
   listAccounts(scope: CrmAccessScope, divisionId?: string): Promise<unknown>;
   createAccount(scope: CrmAccessScope, input: CreateCrmAccount): Promise<unknown>;
   updateAccount(scope: CrmAccessScope, id: string, input: UpdateCrmAccount): Promise<unknown>;
