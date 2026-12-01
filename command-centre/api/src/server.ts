@@ -23,6 +23,7 @@ import { PostgresHrRepository } from "./hr/postgres-hr-repository.js";
 import { PostgresPartnershipRepository } from "./partnerships/postgres-partnership-repository.js";
 import { PostgresContractRepository } from "./contracts/postgres-contract-repository.js";
 import { createCatalogueRouter, createPublicCatalogueRouter } from "./catalogue/routes.js";
+import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier.js";
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
 
@@ -78,12 +79,15 @@ const partnershipRepository = database ? new PostgresPartnershipRepository(datab
 const contractRepository = database ? new PostgresContractRepository(database) : undefined;
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
 const catalogueRouter = createCatalogueRouter(database);
-const publicCatalogueRouter = createPublicCatalogueRouter(database);
 const quotationEmailConfiguredCount = [process.env.RESEND_API_KEY, process.env.EMAIL_FROM].filter(Boolean).length;
 if (quotationEmailConfiguredCount !== 0 && quotationEmailConfiguredCount !== 2) throw new Error("Quotation email requires RESEND_API_KEY and EMAIL_FROM together");
 const quotationEmailSender = quotationEmailConfiguredCount === 2
   ? new ResendQuotationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
+const publicEnquiryNotifier = quotationEmailConfiguredCount === 2
+  ? new ResendPublicEnquiryNotifier(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!, process.env.ENQUIRY_NOTIFY_TO || "info@arftech.com.ng")
+  : undefined;
+const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const orderRouter = database ? createOrderRouter(database) : undefined;
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
