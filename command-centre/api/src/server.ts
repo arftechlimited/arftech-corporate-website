@@ -21,7 +21,8 @@ import { PostgresApprovalRepository } from "./approvals/postgres-approval-reposi
 import { PostgresFinanceRepository } from "./finance/postgres-finance-repository.js";
 import { PostgresHrRepository } from "./hr/postgres-hr-repository.js";
 import { PostgresPartnershipRepository } from "./partnerships/postgres-partnership-repository.js";
-import { PostgresContractRepository } from "./contracts/postgres-contract-repository.js";\nimport { createCatalogueRouter } from "./catalogue/routes.js";
+import { PostgresContractRepository } from "./contracts/postgres-contract-repository.js";
+import { createCatalogueRouter } from "./catalogue/routes.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -73,7 +74,8 @@ const financeRepository = database ? new PostgresFinanceRepository(database) : u
 const hrRepository = database ? new PostgresHrRepository(database) : undefined;
 const partnershipRepository = database ? new PostgresPartnershipRepository(database) : undefined;
 const contractRepository = database ? new PostgresContractRepository(database) : undefined;
-const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;\nconst catalogueRouter = createCatalogueRouter(database);
+const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
+const catalogueRouter = createCatalogueRouter(database);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
