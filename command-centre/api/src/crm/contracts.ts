@@ -10,6 +10,8 @@ export const EnquirySchema = z.object({
   contactPhone: z.string().max(40).nullable(),
   subject: z.string().min(2).max(240),
   source: z.string().max(80).nullable(),
+  urgency: z.enum(["urgent", "normal"]).default("normal"),
+  purpose: z.enum(["booking", "discussion", "demo", "advice"]).default("discussion"),
   status: EnquiryStatusSchema,
   ownerUserId: z.string().uuid().nullable(),
   nextActionAt: z.string().datetime().nullable(),
