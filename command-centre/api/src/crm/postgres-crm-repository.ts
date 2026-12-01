@@ -232,12 +232,14 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
   async createContact(scope: CrmAccessScope, input: CreateCrmContact) {
     return this.db.transaction(async(tx)=>{
       const actorId=await activeActor(tx,scope);
+      let resolvedDivisionId=input.divisionId??null;
       if(input.enquiryId){
         const e=await tx.query<any>(`SELECT id,division_id FROM enquiries WHERE id=$1::uuid AND organisation_id=$2::uuid
           AND ($3::boolean=true OR division_id=ANY($4::text[]) OR owner_user_id=$5::uuid) FOR SHARE`,
           [input.enquiryId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
         if(!e.rows[0]) throw new Error("crm_enquiry_not_found_or_forbidden");
         if(input.divisionId && e.rows[0].division_id && input.divisionId!==e.rows[0].division_id) throw new Error("crm_enquiry_division_mismatch");
+        resolvedDivisionId=input.divisionId??e.rows[0].division_id??null;
       }
       if(input.accountId){
         const a=await tx.query<any>(
@@ -384,7 +386,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
         `INSERT INTO crm_activities (id,organisation_id,division_id,enquiry_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,owner_user_id,created_by_user_id)
          VALUES ($1::uuid,$2::uuid,$3,$4::uuid,$5::uuid,$6::uuid,$7,$8,$9,$10,$11::timestamptz,$12::uuid,$13::uuid)
          RETURNING id,division_id,enquiry_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,completed_at,owner_user_id,created_by_user_id,created_at`,
-        [id,scope.organisationId,input.divisionId??null,input.enquiryId??null,input.accountId??null,input.contactId??null,input.activityType,
+        [id,scope.organisationId,resolvedDivisionId,input.enquiryId??null,input.accountId??null,input.contactId??null,input.activityType,
          input.subject,input.description??null,input.outcome??null,input.dueAt??null,input.ownerUserId??actorId,actorId]);
       await tx.query(
         `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
