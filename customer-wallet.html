@@ -26,8 +26,7 @@
         <div class="wallet-card-footer"><span>Wallet status</span><strong id="wallet-state">—</strong></div>
       </article>
       <div class="wallet-actions">
-        <button type="button" class="button button-primary" disabled aria-disabled="true">Fund wallet · Coming soon</button>
-        <p>Wallet funding will be enabled after Paystack test verification and secure same-site customer sign-in checks are completed.</p>
+        <form id="wallet-fund-form" class="wallet-fund-form"><label for="fund-amount">Amount to add (₦)</label><input id="fund-amount" name="amount" type="number" min="100" max="50000" step="1" value="1000" required><button type="submit" class="button button-primary">Continue to secure Paystack checkout</button></form><p>Test-mode funding only. Minimum ₦100; maximum ₦50,000 per attempt. Your wallet is credited only after server-side Paystack verification.</p>
       </div>
       <section class="wallet-history">
         <div class="wallet-history-heading"><div><div class="section-kicker">ACCOUNT ACTIVITY</div><h2>Transaction history</h2></div><button id="refresh-wallet" type="button" class="wallet-refresh">Refresh</button></div>
