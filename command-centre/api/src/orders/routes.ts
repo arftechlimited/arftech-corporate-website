@@ -18,7 +18,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
     const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"invalid_order_id"});
     try{
-      const rows=await db.query<any>(\`SELECT c.id,c.case_number,c.case_type,c.reason,c.description,c.status,c.resolution,c.created_at,c.updated_at,
+      const rows=await db.query<any>(`SELECT c.id,c.case_number,c.case_type,c.reason,c.description,c.status,c.resolution,c.created_at,c.updated_at,
         pu.display_name AS created_by_name
         FROM crm_order_cases c JOIN crm_orders o ON o.id=c.order_id AND o.organisation_id=c.organisation_id
         JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
@@ -41,22 +41,22 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(!body.success)return res.status(400).json({error:"invalid_order_case"});
     try{
       const saved=await db.transaction(async tx=>{
-        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
           JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
-          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
         if(!actor.rows[0])throw new Error("active_membership_required");
-        const order=await tx.query<any>(\`SELECT o.id,o.order_number FROM crm_orders o JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+        const order=await tx.query<any>(`SELECT o.id,o.order_number FROM crm_orders o JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
           WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
           AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)
-          FOR UPDATE OF o\`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+          FOR UPDATE OF o`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
         if(!order.rows[0])return null;
         const caseId=randomUUID(),caseNumber="ARF-CASE-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+randomUUID().slice(0,6).toUpperCase();
-        const row=await tx.query<any>(\`INSERT INTO crm_order_cases(id,organisation_id,order_id,case_number,case_type,reason,description,created_by_user_id)
+        const row=await tx.query<any>(`INSERT INTO crm_order_cases(id,organisation_id,order_id,case_number,case_type,reason,description,created_by_user_id)
           VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::uuid)
-          RETURNING id,case_number,case_type,reason,description,status,created_at,updated_at\`,
+          RETURNING id,case_number,case_type,reason,description,status,created_at,updated_at`,
           [caseId,p.organisationId,id.data,caseNumber,body.data.type,body.data.reason,body.data.description,actor.rows[0].id]);
-        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
-          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.case_created','crm_order',$4,'success',$5,$6::jsonb)\`,
+        await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.case_created','crm_order',$4,'success',$5,$6::jsonb)`,
           [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({caseNumber,caseType:body.data.type,orderNumber:order.rows[0].order_number})]);
         return row.rows[0];
       });
@@ -74,23 +74,23 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(body.data.status==="resolved"&&!(body.data.resolution||"").trim())return res.status(400).json({error:"resolution_required"});
     try{
       const result=await db.transaction(async tx=>{
-        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
           JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
-          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
         if(!actor.rows[0])throw new Error("active_membership_required");
-        const current=await tx.query<any>(\`SELECT c.id,c.status,o.order_number FROM crm_order_cases c
+        const current=await tx.query<any>(`SELECT c.id,c.status,o.order_number FROM crm_order_cases c
           JOIN crm_orders o ON o.id=c.order_id AND o.organisation_id=c.organisation_id
           JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
           WHERE c.id=$1::uuid AND c.order_id=$2::uuid AND c.organisation_id=$3::uuid
           AND ($4::boolean=true OR e.division_id=ANY($5::text[]) OR e.owner_user_id=$6::uuid OR o.assigned_to_user_id=$6::uuid)
-          FOR UPDATE OF c\`,[caseId.data,id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+          FOR UPDATE OF c`,[caseId.data,id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
         if(!current.rows[0])return null;
-        const row=await tx.query<any>(\`UPDATE crm_order_cases SET status=$4,resolution=$5,updated_at=now()
+        const row=await tx.query<any>(`UPDATE crm_order_cases SET status=$4,resolution=$5,updated_at=now()
           WHERE id=$1::uuid AND order_id=$2::uuid AND organisation_id=$3::uuid
-          RETURNING id,case_number,status,resolution,updated_at\`,
+          RETURNING id,case_number,status,resolution,updated_at`,
           [caseId.data,id.data,p.organisationId,body.data.status,body.data.resolution??null]);
-        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
-          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.case_updated','crm_order',$4,'success',$5,$6::jsonb)\`,
+        await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.case_updated','crm_order',$4,'success',$5,$6::jsonb)`,
           [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({caseNumber:row.rows[0].case_number,status:body.data.status,resolutionProvided:!!body.data.resolution})]);
         return row.rows[0];
       });
@@ -321,22 +321,22 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(body.data.deliveredDate&&body.data.dispatchDate&&body.data.deliveredDate<body.data.dispatchDate)return res.status(400).json({error:"delivery_date_before_dispatch_date"});
     try{
       const result=await db.transaction(async tx=>{
-        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
           JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
-          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
         if(!actor.rows[0])throw new Error("active_membership_required");
-        const order=await tx.query<any>(\`SELECT o.id,e.division_id,e.owner_user_id,o.assigned_to_user_id FROM crm_orders o
+        const order=await tx.query<any>(`SELECT o.id,e.division_id,e.owner_user_id,o.assigned_to_user_id FROM crm_orders o
           JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
           WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
           AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)
-          FOR UPDATE OF o\`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+          FOR UPDATE OF o`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
         if(!order.rows[0])return null;
-        await tx.query(\`UPDATE crm_orders SET dispatch_date=$3::date,delivery_provider=$4,driver_name=$5,driver_phone=$6,
+        await tx.query(`UPDATE crm_orders SET dispatch_date=$3::date,delivery_provider=$4,driver_name=$5,driver_phone=$6,
           proof_of_delivery_reference=$7,delivered_date=$8::date,updated_at=now()
-          WHERE id=$1::uuid AND organisation_id=$2::uuid\`,
+          WHERE id=$1::uuid AND organisation_id=$2::uuid`,
           [id.data,p.organisationId,body.data.dispatchDate,body.data.deliveryProvider,body.data.driverName,body.data.driverPhone,body.data.proofOfDeliveryReference,body.data.deliveredDate]);
-        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
-          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.dispatch_details_updated','crm_order',$4,'success',$5,$6::jsonb)\`,
+        await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.dispatch_details_updated','crm_order',$4,'success',$5,$6::jsonb)`,
           [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({hasDispatchDate:!!body.data.dispatchDate,hasProvider:!!body.data.deliveryProvider,hasDriver:!!body.data.driverName,hasProofReference:!!body.data.proofOfDeliveryReference,hasDeliveredDate:!!body.data.deliveredDate})]);
         return body.data;
       });
@@ -362,22 +362,22 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(hasAny&&!complete)return res.status(400).json({error:"receiver_date_and_time_required_together"});
     try{
       const result=await db.transaction(async tx=>{
-        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
           JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
-          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
         if(!actor.rows[0])throw new Error("active_membership_required");
-        const order=await tx.query<any>(\`SELECT o.id,e.division_id,e.owner_user_id,o.assigned_to_user_id FROM crm_orders o
+        const order=await tx.query<any>(`SELECT o.id,e.division_id,e.owner_user_id,o.assigned_to_user_id FROM crm_orders o
           JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
           WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
           AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)
-          FOR UPDATE OF o\`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+          FOR UPDATE OF o`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
         if(!order.rows[0])return null;
-        await tx.query(\`UPDATE crm_orders SET delivery_received_by=$3,delivery_receiver_relationship=$4,
+        await tx.query(`UPDATE crm_orders SET delivery_received_by=$3,delivery_receiver_relationship=$4,
           delivery_confirmation_note=$5,delivery_confirmation_date=$6::date,delivery_confirmation_time=$7::time,updated_at=now()
-          WHERE id=$1::uuid AND organisation_id=$2::uuid\`,
+          WHERE id=$1::uuid AND organisation_id=$2::uuid`,
           [id.data,p.organisationId,body.data.receivedBy,body.data.relationship,body.data.note,body.data.confirmationDate,body.data.confirmationTime]);
-        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
-          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.delivery_confirmation_recorded','crm_order',$4,'success',$5,$6::jsonb)\`,
+        await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.delivery_confirmation_recorded','crm_order',$4,'success',$5,$6::jsonb)`,
           [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({confirmed:complete,hasRelationship:!!body.data.relationship,hasNote:!!body.data.note})]);
         return body.data;
       });
@@ -428,26 +428,26 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(!body.success)return res.status(400).json({error:"invalid_closure_note"});
     try{
       const result=await db.transaction(async tx=>{
-        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
           JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
-          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
         if(!actor.rows[0])throw new Error("active_membership_required");
-        const q=await tx.query<any>(\`SELECT o.id,o.status,o.order_number,o.fulfilment_checklist,o.delivered_date,
+        const q=await tx.query<any>(`SELECT o.id,o.status,o.order_number,o.fulfilment_checklist,o.delivered_date,
           o.delivery_received_by,o.delivery_confirmation_date,o.delivery_confirmation_time
           FROM crm_orders o JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
           WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
           AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)
-          FOR UPDATE OF o\`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+          FOR UPDATE OF o`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
         const order=q.rows[0];if(!order)return null;
         if(order.status!=="processing")throw new Error("order_must_be_processing");
         const c=order.fulfilment_checklist||{};
         if(!c.preparation||!c.qualityCheck||!c.dispatch||!c.deliveryConfirmation)throw new Error("fulfilment_checklist_incomplete");
         if(!order.delivered_date||!order.delivery_received_by||!order.delivery_confirmation_date||!order.delivery_confirmation_time)throw new Error("delivery_confirmation_incomplete");
-        const saved=await tx.query<any>(\`UPDATE crm_orders SET status='fulfilled',closed_at=now(),closed_by_user_id=$3::uuid,
+        const saved=await tx.query<any>(`UPDATE crm_orders SET status='fulfilled',closed_at=now(),closed_by_user_id=$3::uuid,
           closure_note=$4,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid
-          RETURNING id,order_number,status,closed_at\`,[id.data,p.organisationId,actor.rows[0].id,body.data.closureNote||null]);
-        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
-          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.closed','crm_order',$4,'success',$5,$6::jsonb)\`,
+          RETURNING id,order_number,status,closed_at`,[id.data,p.organisationId,actor.rows[0].id,body.data.closureNote||null]);
+        await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.closed','crm_order',$4,'success',$5,$6::jsonb)`,
           [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({orderNumber:order.order_number,closureNoteProvided:!!body.data.closureNote})]);
         return saved.rows[0];
       });
