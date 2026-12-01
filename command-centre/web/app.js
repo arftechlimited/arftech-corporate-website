@@ -312,7 +312,7 @@ document.addEventListener("click",async event=>{
  const action=button.dataset.quotationAction,id=button.dataset.quotationId;
  button.disabled=true;
  try{await api("/api/quotations/"+encodeURIComponent(id)+"/"+action,{method:"POST",body:"{}"});await loadOperationalModule("crm");}
- catch(error){button.disabled=false;alert(error.message==="quotation_email_not_configured"?"Quotation email is not configured yet. Add QUOTATION_RESEND_API_KEY and QUOTATION_EMAIL_FROM to the API environment.":error.message||"Quotation action failed.");}
+ catch(error){button.disabled=false;alert(error.message==="quotation_email_not_configured"?"Quotation email is not configured yet. Add RESEND_API_KEY and EMAIL_FROM to the Command Centre API environment.":error.message||"Quotation action failed.");}
 });
 document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("form[data-module-form]"))return;event.preventDefault();
