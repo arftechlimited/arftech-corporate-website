@@ -75,7 +75,8 @@ const hrRepository = database ? new PostgresHrRepository(database) : undefined;
 const partnershipRepository = database ? new PostgresPartnershipRepository(database) : undefined;
 const contractRepository = database ? new PostgresContractRepository(database) : undefined;
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
-const catalogueRouter = createCatalogueRouter(database);\nconst publicCatalogueRouter = createPublicCatalogueRouter(database);
+const catalogueRouter = createCatalogueRouter(database);
+const publicCatalogueRouter = createPublicCatalogueRouter(database);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
