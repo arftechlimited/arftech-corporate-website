@@ -65,14 +65,15 @@ export function createCrmMasterRouter(repository?: CrmMasterRepository) {
     if(!repository||!p.organisationId)return unavailable(res);
     const account=req.query.accountId===undefined?undefined:uuid.safeParse(req.query.accountId);
     const contact=req.query.contactId===undefined?undefined:uuid.safeParse(req.query.contactId);
+    const enquiry=req.query.enquiryId===undefined?undefined:uuid.safeParse(req.query.enquiryId);
     const owner=req.query.ownerUserId===undefined?undefined:uuid.safeParse(req.query.ownerUserId);
     const overdue=req.query.overdue===undefined?false:req.query.overdue==="true";
     const divisionId=typeof req.query.divisionId==="string"?req.query.divisionId:undefined;
-    if((account&&!account.success)||(contact&&!contact.success)||(owner&&!owner.success))return res.status(400).json({error:"invalid_activity_filter"});
+    if((account&&!account.success)||(contact&&!contact.success)||(enquiry&&!enquiry.success)||(owner&&!owner.success))return res.status(400).json({error:"invalid_activity_filter"});
     if(req.query.overdue!==undefined&&!["true","false"].includes(String(req.query.overdue)))return res.status(400).json({error:"invalid_overdue_filter"});
     if(divisionId&&!p.roles.some((r)=>r==="super_admin"||r==="executive")&&!p.divisionIds.includes(divisionId))return res.status(403).json({error:"division_scope_denied"});
-    if(!account&&!contact&&!owner&&!overdue&&!divisionId)return res.status(400).json({error:"activity_filter_required"});
-    try{const activities=z.array(CrmActivitySchema).max(200).parse(await repository.listActivities(scope(p),account?.success?account.data:undefined,contact?.success?contact.data:undefined,{ownerUserId:owner?.success?owner.data:undefined,overdue,divisionId}));return res.json({activities});}
+    if(!account&&!contact&&!enquiry&&!owner&&!overdue&&!divisionId)return res.status(400).json({error:"activity_filter_required"});
+    try{const activities=z.array(CrmActivitySchema).max(200).parse(await repository.listActivities(scope(p),account?.success?account.data:undefined,contact?.success?contact.data:undefined,{ownerUserId:owner?.success?owner.data:undefined,overdue,divisionId,enquiryId:enquiry?.success?enquiry.data:undefined}));return res.json({activities});}
     catch{return res.status(503).json({error:"crm_activity_timeline_unavailable"});}
   });
   router.get("/crm/follow-ups",requireAuthenticated,async(req,res)=>{
