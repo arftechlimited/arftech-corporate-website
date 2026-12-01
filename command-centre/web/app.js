@@ -10,6 +10,7 @@ const divisions=[
 ];
 const pages={
  overview:["Executive overview","A consolidated view of delivery, people and business operations."],
+ "action-centre":["Action centre","Your authorised queue of approvals, customer enquiries, follow-ups and tasks."],
  divisions:["Division workspaces","Eight operating divisions aligned to ARFTECH's approved business architecture."],
  projects:["Projects","Project portfolio, ownership, milestones and delivery health."],
  tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],
@@ -48,6 +49,7 @@ function setView(key){
  const view=$("#viewContent");
  if(key==="overview"){ view.innerHTML=overview(); if(executiveOverviewData) renderExecutiveOverview(executiveOverviewData); }
  else if(key==="notifications"){ view.innerHTML=notificationsView(); loadNotifications(false); loadNotificationPreferences(); }
+ else if(key==="action-centre"){ view.innerHTML=actionCentreView(); loadActionCentre(); }
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
@@ -58,6 +60,35 @@ function setView(key){
  else if(key==="catalogue"){ view.innerHTML=catalogueView(); loadCatalogue(); }
  else { view.innerHTML=moduleView(key); if(["crm","partnerships","contracts","finance","people","reports"].includes(key)) loadOperationalModule(key); }
  $("#sidebar").classList.remove("open");
+}
+
+
+function actionCentreView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">MY WORK · LIVE QUEUE</div><h2>Action centre</h2><p class="panel-sub">A consolidated view of work visible to your signed-in role and division permissions.</p></div><button type="button" class="primary-button" id="refreshActionCentre">Refresh queue</button></div><div id="actionCentreSummary" class="action-centre-summary"><div class="empty-state">Loading your authorised work…</div></div><div class="action-centre-grid"><section class="panel action-centre-panel"><div class="action-centre-heading"><h3>Pending approvals</h3><button class="small-button" data-action-view="approvals">Open approvals</button></div><div id="actionApprovals" class="action-centre-list"><div class="empty-state">Loading…</div></div></section><section class="panel action-centre-panel"><div class="action-centre-heading"><h3>Customer enquiries</h3><button class="small-button" data-action-view="crm">Open CRM</button></div><div id="actionEnquiries" class="action-centre-list"><div class="empty-state">Loading…</div></div></section><section class="panel action-centre-panel"><div class="action-centre-heading"><h3>CRM follow-ups</h3><button class="small-button" data-action-view="crm">Open CRM</button></div><div id="actionFollowUps" class="action-centre-list"><div class="empty-state">Loading…</div></div></section><section class="panel action-centre-panel"><div class="action-centre-heading"><h3>Assigned tasks</h3><button class="small-button" data-action-view="tasks">Open tasks</button></div><div id="actionTasks" class="action-centre-list"><div class="empty-state">Loading…</div></div></section></div><p class="action-centre-footnote">Records are read from existing Command Centre APIs. Updates and decisions remain in their dedicated, permission-controlled workspaces.</p>';
+}
+function actionCentreItem(title,meta,status,urgent=false){
+ return '<article class="action-centre-item"><div><b>'+esc(title)+'</b><small>'+esc(meta)+'</small></div><span class="action-centre-status '+(urgent?'urgent':'')+'">'+esc(status)+'</span></article>';
+}
+async function loadActionCentre(){
+ const ids=["actionApprovals","actionEnquiries","actionFollowUps","actionTasks"];
+ ids.forEach(id=>{const el=$("#"+id);if(el)el.innerHTML='<div class="empty-state">Loading…</div>';});
+ const summary=$("#actionCentreSummary");if(summary)summary.innerHTML='<div class="empty-state">Loading authorised records…</div>';
+ const jobs=[["approvals",()=>api("/api/approvals?status=pending")],["enquiries",()=>api("/api/crm/enquiries")],["followups",()=>api("/api/crm/follow-ups")],["tasks",()=>api("/api/tasks")]];
+ const results=await Promise.all(jobs.map(async([key,fn])=>{try{return [key,await fn(),null]}catch(error){return [key,null,error]}}));
+ const data=Object.fromEntries(results.map(([key,value,error])=>[key,{value,error}]));
+ const approvals=data.approvals.value?.approvals||[];
+ const enquiries=(data.enquiries.value?.enquiries||[]).filter(e=>!["won","lost","closed"].includes(e.status));
+ const followups=data.followups.value?.activities||[];
+ const tasks=(data.tasks.value?.tasks||[]).filter(t=>!["done","cancelled"].includes(t.status));
+ const counts={approvals:approvals.length,enquiries:enquiries.length,followups:followups.length,tasks:tasks.length};
+ const labels={approvals:"Approvals",enquiries:"Open enquiries",followups:"Follow-ups",tasks:"Open tasks"};
+ const total=Object.values(counts).reduce((a,b)=>a+b,0);
+ if(summary)summary.innerHTML='<div class="action-centre-metric"><b>'+total+'</b><span>Open items in your authorised queue</span></div>'+Object.keys(counts).map(k=>'<div class="action-centre-mini"><b>'+counts[k]+'</b><span>'+labels[k]+'</span></div>').join("");
+ const render=(id,items,fn,error)=>{const el=$("#"+id);if(!el)return;if(error){el.innerHTML='<div class="empty-state">Unavailable: '+esc(error.message)+'</div>';return;}el.innerHTML=items.length?items.slice(0,5).map(fn).join(""):'<div class="empty-state">Nothing currently requires attention.</div>';};
+ render("actionApprovals",approvals,a=>actionCentreItem(a.summary,a.approvalType+" · "+new Date(a.createdAt).toLocaleDateString(),a.status,true),data.approvals.error);
+ render("actionEnquiries",enquiries,e=>actionCentreItem(e.name||e.subject||"Customer enquiry",e.email||e.phone||"Contact details available in CRM",e.status||"open",e.urgency==="urgent"),data.enquiries.error);
+ render("actionFollowUps",followups,a=>actionCentreItem(a.subject||a.description||"CRM follow-up",a.dueAt?"Due "+new Date(a.dueAt).toLocaleString():"No due date",a.completedAt?"Completed":a.dueAt&&new Date(a.dueAt)<new Date()?"Overdue":"Upcoming",!!(a.dueAt&&new Date(a.dueAt)<new Date())),data.followups.error);
+ render("actionTasks",tasks,t=>actionCentreItem(t.title,t.dueAt?"Due "+new Date(t.dueAt).toLocaleString():t.priority+" priority",t.status,t.priority==="urgent"||t.status==="blocked"),data.tasks.error);
 }
 
 function catalogueView(){
@@ -695,3 +726,5 @@ document.addEventListener("click",async event=>{
  }catch(error){alert(error.message);await loadNotificationPreferences();}
  finally{toggle.disabled=false;}
 });
+
+document.addEventListener("click",event=>{if(event.target.closest("#refreshActionCentre")){loadActionCentre();return;}const nav=event.target.closest("[data-action-view]");if(nav)setView(nav.dataset.actionView);});
