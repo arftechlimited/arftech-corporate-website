@@ -219,3 +219,14 @@ Configuration required before customer email flows can operate:
 - Existing `DATABASE_URL`, with migration 0045 applied only to a disposable/test database for initial verification.
 
 Phase 2 is API scaffolding, not a launch-ready customer experience. The public website still needs the registration/sign-in/verification/password-reset pages and must call the API with credentials enabled. The email links currently target the website landing paths; those pages and end-to-end browser flow have not yet been implemented. GitHub Actions type-check, automated tests and build passed. The migration workflow also applied all 46 migrations to an ephemeral PostgreSQL 16 test database, verified that a repeat run was a no-op, checked the expected customer tables, and passed the existing migration/repository/security integration checks. This is CI-only validation: no persistent staging or production database was connected and no production migration was executed. Before staging, review CORS/cookie behaviour on the real API hostname, email delivery, password-reset enumeration/rate limits, and customer session lifecycle. No production or hosting configuration was changed.
+
+### Phase 3 customer website access screens
+
+Added to the existing static ARFTECH website on this feature branch:
+- `customer-account.html`, `customer-account.css`, and `customer-account.js`.
+- Sign-in and customer registration forms, password-reset request and confirmation, and email-verification token handling.
+- The page calls the existing Command Centre API at the same API origin already configured by the Unique Store page, using credentialed requests for the separate customer session cookie.
+- Added a My Account link to the Unique Store navigation. Public browsing and enquiry forms remain available without authentication.
+- Updated account email links to return to `customer-account.html` with the appropriate one-time token and action.
+
+This is a first customer-facing access screen, not the wallet dashboard. The API's email routes require the existing private Resend configuration (`RESEND_API_KEY` and `EMAIL_FROM`); no secrets were added. Before release, verify the deployed API CORS/cookie behaviour, test email delivery and token links end-to-end, and review accessibility/mobile layouts. Wallet balance, funding, history and purchase screens remain pending. No production deployment or live payment changes were made.
