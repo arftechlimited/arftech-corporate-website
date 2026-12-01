@@ -109,6 +109,10 @@ export type CreateCrmAccount = z.infer<typeof CreateCrmAccountSchema>;
 export type CreateCrmContact = z.infer<typeof CreateCrmContactSchema>;
 export type CreateCrmActivity = z.infer<typeof CreateCrmActivitySchema>;
 
+export const SupportFeedbackRatingSchema=z.number().int().min(1).max(5);
+export const CreateSupportFeedbackSchema=z.object({rating:SupportFeedbackRatingSchema,category:z.enum(["staff_service","response_time","product_quality","delivery","resolution","overall","other"]).default("overall"),customerName:z.string().trim().min(2).max(160),comment:z.string().trim().max(3000).nullable().optional(),receivedAt:z.string().datetime().nullable().optional()});
+export const SupportFeedbackSchema=z.object({id:z.string().uuid(),ticketId:z.string().uuid(),ticketNumber:z.string(),rating:SupportFeedbackRatingSchema,category:z.enum(["staff_service","response_time","product_quality","delivery","resolution","overall","other"]),customerName:z.string(),comment:z.string().nullable(),receivedAt:z.string().datetime(),recordedAt:z.string().datetime(),recordedByUserId:z.string().uuid()});
+export type CreateSupportFeedback=z.infer<typeof CreateSupportFeedbackSchema>;
 export const SupportCommunicationChannelSchema=z.enum(["email","phone","whatsapp","internal_note"]);
 export const SupportCommunicationDirectionSchema=z.enum(["inbound","outbound","internal"]);
 export const CreateSupportCommunicationSchema=z.object({
@@ -159,6 +163,8 @@ export interface CrmMasterRepository {
   updateSupportTicket(scope: CrmAccessScope, id: string, input: UpdateSupportTicket): Promise<unknown>;
   listSupportCommunications(scope: CrmAccessScope, ticketId: string): Promise<unknown>;
   createSupportCommunication(scope: CrmAccessScope, ticketId: string, input: CreateSupportCommunication): Promise<unknown>;
+  listSupportFeedback(scope: CrmAccessScope): Promise<unknown>;
+  createSupportFeedback(scope: CrmAccessScope, ticketId: string, input: CreateSupportFeedback): Promise<unknown>;
   listAccounts(scope: CrmAccessScope, divisionId?: string): Promise<unknown>;
   createAccount(scope: CrmAccessScope, input: CreateCrmAccount): Promise<unknown>;
   updateAccount(scope: CrmAccessScope, id: string, input: UpdateCrmAccount): Promise<unknown>;
