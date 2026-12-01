@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
-import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity, UpdateCrmAccount, UpdateCrmContact, UpdateCrmActivity, CreateSupportTicket, UpdateSupportTicket } from "./contracts.js";
+import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity, UpdateCrmAccount, UpdateCrmContact, UpdateCrmActivity, CreateSupportTicket, UpdateSupportTicket, CreateSupportCommunication } from "./contracts.js";
 
 interface UserRow { id: string }
 interface EnquiryRow {
@@ -561,6 +561,45 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
         description:x.description,customerName:x.customer_name,customerEmail:x.customer_email,customerPhone:x.customer_phone,
         priority:x.priority,status:x.status,assignedToUserId:x.assigned_to_user_id,resolution:x.resolution,
         createdAt:new Date(x.created_at).toISOString(),updatedAt:new Date(x.updated_at).toISOString()};
+    });
+  }
+
+  async listSupportCommunications(scope:CrmAccessScope,ticketId:string) {
+    const result=await this.db.query<any>(
+      \`SELECT c.* FROM crm_support_communications c
+       JOIN crm_support_tickets t ON t.id=c.ticket_id AND t.organisation_id=c.organisation_id
+       JOIN organisations o ON o.id=t.organisation_id AND o.status='active'
+       JOIN organisation_memberships m ON m.organisation_id=t.organisation_id AND m.membership_status='active'
+       JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+       WHERE c.ticket_id=$1::uuid AND c.organisation_id=$2::uuid AND u.identity_subject=$3
+         AND ($4::boolean=true OR t.division_id=ANY($5::text[]) OR t.assigned_to_user_id=u.id OR t.created_by_user_id=u.id)
+       ORDER BY c.occurred_at DESC,c.created_at DESC LIMIT 200\`,
+      [ticketId,scope.organisationId,scope.actorSubject,scope.organisationWide,scope.divisionIds]);
+    return result.rows.map((x:any)=>({id:x.id,ticketId:x.ticket_id,channel:x.channel,direction:x.direction,
+      subject:x.subject,message:x.message,occurredAt:new Date(x.occurred_at).toISOString(),
+      loggedAt:new Date(x.created_at).toISOString(),loggedByUserId:x.created_by_user_id}));
+  }
+
+  async createSupportCommunication(scope:CrmAccessScope,ticketId:string,input:CreateSupportCommunication) {
+    return this.db.transaction(async tx=>{
+      const actorId=await activeActor(tx,scope);
+      const ticket=await tx.query<any>(
+        \`SELECT id FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid
+         AND ($3::boolean=true OR division_id=ANY($4::text[]) OR assigned_to_user_id=$5::uuid OR created_by_user_id=$5::uuid)
+         FOR UPDATE\`,
+        [ticketId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+      if(!ticket.rows[0])return null;
+      const id=this.uuid();
+      const q=await tx.query<any>(
+        \`INSERT INTO crm_support_communications(id,organisation_id,ticket_id,channel,direction,subject,message,occurred_at,created_by_user_id)
+         VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,COALESCE($8::timestamptz,now()),$9::uuid) RETURNING *\`,
+        [id,scope.organisationId,ticketId,input.channel,input.direction,input.subject??null,input.message,input.occurredAt??null,actorId]);
+      await tx.query(\`UPDATE crm_support_tickets SET updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid\`,[ticketId,scope.organisationId]);
+      await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_communication.logged','crm_support_ticket',$4,'success',$5,$6::jsonb)\`,
+        [this.uuid(),scope.organisationId,actorId,ticketId,this.uuid(),JSON.stringify({channel:input.channel,direction:input.direction})]);
+      const x=q.rows[0];return {id:x.id,ticketId:x.ticket_id,channel:x.channel,direction:x.direction,subject:x.subject,
+        message:x.message,occurredAt:new Date(x.occurred_at).toISOString(),loggedAt:new Date(x.created_at).toISOString(),loggedByUserId:x.created_by_user_id};
     });
   }
 
