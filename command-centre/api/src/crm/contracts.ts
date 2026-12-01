@@ -90,6 +90,7 @@ export const CrmContactSchema = z.object({
 });
 export const CreateCrmActivitySchema = z.object({
   divisionId: z.string().min(1).max(160).nullable().optional(),
+  enquiryId: z.string().uuid().nullable().optional(),
   accountId: z.string().uuid().nullable().optional(), contactId: z.string().uuid().nullable().optional(),
   activityType: z.enum(["call","email","meeting","note","task","status_change"]),
   subject: z.string().trim().min(2).max(200), description: z.string().max(4000).nullable().optional(),
