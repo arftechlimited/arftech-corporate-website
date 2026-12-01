@@ -1,7 +1,7 @@
 import { randomBytes, createHash, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { z } from "zod";
+import { z } from "zod";\nimport rateLimit from "express-rate-limit";
 import type { PostgresDatabase } from "../database/postgres-database.js";
 
 const scrypt = promisify(scryptCallback);
@@ -78,12 +78,12 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
   resendApiKey?: string; emailFrom?: string; publicBaseUrl?: string;
 }) {
   const router = Router();
-  router.use(requireTrustedOrigin);
+  router.use(requireTrustedOrigin);\n  const accountActionLimit = rateLimit({ windowMs: 15 * 60_000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
   const configured = Boolean(db && config.resendApiKey && config.emailFrom && config.publicBaseUrl);
   const baseUrl = config.publicBaseUrl?.replace(/\/$/, "");
   const unavailable = (_req: Request, res: Response) => res.status(503).json({ error: "customer_accounts_not_configured" });
 
-  router.post("/register", async (req, res) => {
+  router.post("/register", accountActionLimit, async (req, res) => {
     if (!configured || !db) { unavailable(req, res); return; }
     const parsed = z.object({ email: EmailSchema, password: PasswordSchema }).safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "invalid_registration_input" }); return; }
@@ -116,7 +116,7 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
     }
   });
 
-  router.post("/verify-email", async (req, res) => {
+  router.post("/verify-email", accountActionLimit, async (req, res) => {
     if (!configured || !db) { unavailable(req, res); return; }
     const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/).safeParse(req.body?.token);
     if (!token.success) { res.status(400).json({ error: "invalid_verification_token" }); return; }
@@ -136,7 +136,7 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
     } catch { res.status(503).json({ error: "verification_temporarily_unavailable" }); }
   });
 
-  router.post("/login", async (req, res) => {
+  router.post("/login", accountActionLimit, async (req, res) => {
     if (!db) { unavailable(req, res); return; }
     const parsed = z.object({ email: EmailSchema, password: z.string().min(1).max(128) }).safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "invalid_login_input" }); return; }
@@ -179,7 +179,7 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
     } catch { res.status(503).json({ error: "logout_temporarily_unavailable" }); }
   });
 
-  router.post("/password-reset/request", async (req, res) => {
+  router.post("/password-reset/request", accountActionLimit, async (req, res) => {
     if (!configured || !db) { unavailable(req, res); return; }
     const parsed = EmailSchema.safeParse(req.body?.email);
     if (!parsed.success) { res.status(202).json({ message: "If the account exists, a reset email will be sent." }); return; }
@@ -195,7 +195,7 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
     } catch { res.status(202).json({ message: "If the account exists, a reset email will be sent." }); }
   });
 
-  router.post("/password-reset/confirm", async (req, res) => {
+  router.post("/password-reset/confirm", accountActionLimit, async (req, res) => {
     if (!db) { unavailable(req, res); return; }
     const parsed = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/), password: PasswordSchema }).safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "invalid_password_reset_input" }); return; }
