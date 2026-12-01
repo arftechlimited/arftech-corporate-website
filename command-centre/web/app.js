@@ -392,7 +392,7 @@ document.addEventListener("submit",async event=>{
 document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("form[data-order-note]"))return;event.preventDefault();
  const button=form.querySelector('button[type="submit"]'),feedback=form.querySelector(".form-feedback"),note=new FormData(form).get("note");button.disabled=true;if(feedback)feedback.textContent="Saving…";
- try{await api("/api/orders/"+encodeURIComponent(form.dataset.orderId)+"/updates",{method:"POST",body:JSON.stringify({note})});form.reset();if(feedback)feedback.textContent="Note saved.";const panel=$("#order-history-"+form.dataset.orderId);if(panel)panel.innerHTML=""; }
+ try{await api("/api/orders/"+encodeURIComponent(form.dataset.orderId)+"/updates",{method:"POST",body:JSON.stringify({note})});form.reset();if(feedback)feedback.textContent="Note saved.";const panel=$("#order-history-"+form.dataset.orderId);if(panel){panel.innerHTML="";panel.dataset.loaded="false";} }
  catch(error){if(feedback)feedback.textContent=error.message||"Could not save note."; }
  finally{button.disabled=false;}
 });
