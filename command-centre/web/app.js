@@ -228,7 +228,7 @@ function ordersRegisterView(rows){
  rows.forEach(o=>{if(Object.prototype.hasOwnProperty.call(counts,o.status))counts[o.status]++;});
  const labels={pending_confirmation:"Pending confirmation",confirmed:"Confirmed",processing:"Processing",fulfilled:"Fulfilled",cancelled:"Cancelled"};
  const next={pending_confirmation:["confirmed","cancelled"],confirmed:["processing","cancelled"],processing:["fulfilled","cancelled"]};
- const records=rows.map(o=>'<tr><td><b>'+esc(o.orderNumber)+'</b><small>'+esc(o.customerName||"Customer")+'</small><small>From '+esc(o.quoteNumber)+'</small></td><td>'+esc(o.currency)+' '+Number(o.totalAmount||0).toLocaleString()+'</td><td><span class="crm-quote-status">'+esc(labels[o.status]||o.status)+'</span></td><td>'+esc(o.createdAt?new Date(o.createdAt).toLocaleDateString():"—")+'</td><td>'+(next[o.status]&&next[o.status].length?'<form data-order-status data-order-id="'+esc(o.id)+'"><select name="status">'+next[o.status].map(s=>'<option value="'+s+'">'+labels[s]+'</option>').join("")+'</select><button class="small-button" type="submit">Update</button></form>':'—')+'</td></tr>').join("");
+ const records=rows.map(o=>'<tr><td><b>'+esc(o.orderNumber)+'</b><small>'+esc(o.customerName||"Customer")+'</small><small>From '+esc(o.quoteNumber)+'</small></td><td>'+esc(o.currency)+' '+Number(o.totalAmount||0).toLocaleString()+'</td><td><span class="crm-quote-status">'+esc(labels[o.status]||o.status)+'</span></td><td>'+esc(o.createdAt?new Date(o.createdAt).toLocaleDateString():"—")+'</td><td>'+(next[o.status]&&next[o.status].length?'<form data-order-status data-order-id="'+esc(o.id)+'"><select name="status">'+next[o.status].map(s=>'<option value="'+s+'">'+labels[s]+'</option>').join("")+'</select><button class="small-button" type="submit">Update</button></form>':'—')+'</td></tr><tr><td colspan="5"><form class="crm-order-note-form" data-order-note data-order-id="'+esc(o.id)+'"><label>Fulfilment / customer-service note<textarea name="note" maxlength="3000" required placeholder="Record stock checks, delivery arrangements, customer updates or blockers"></textarea></label><button class="small-button" type="submit">Add note</button><button class="secondary-button" type="button" data-order-history="'+esc(o.id)+'">View progress history</button><span class="form-feedback" role="status"></span></form><div class="crm-order-history" id="order-history-'+esc(o.id)+'"></div></td></tr>').join("");
  return '<section class="panel crm-quotation-register"><div class="directory-heading"><div><h3>Order register</h3><p class="panel-sub">Orders created from accepted customer quotations. Update their operational progress here.</p></div><span>'+rows.length+' records</span></div><div class="crm-quote-status-summary">'+Object.keys(counts).map(k=>'<div><b>'+counts[k]+'</b><small>'+labels[k]+'</small></div>').join("")+'</div>'+(rows.length?'<div class="table-wrap"><table><thead><tr><th>Order / customer</th><th>Total</th><th>Status</th><th>Created</th><th>Next action</th></tr></thead><tbody>'+records+'</tbody></table></div>':'<div class="empty-state">No orders yet. When a customer accepts a quotation, staff can convert it into an order here.</div>')+'</section>';
 }
 async function loadOperationalModule(key){
@@ -388,6 +388,22 @@ document.addEventListener("submit",async event=>{
  const button=form.querySelector('button[type="submit"]');button.disabled=true;
  try{await api("/api/orders/"+encodeURIComponent(form.dataset.orderId)+"/status",{method:"PATCH",body:JSON.stringify({status:new FormData(form).get("status")})});await loadOperationalModule("crm");}
  catch(error){alert(error.message||"Order status could not be updated.");button.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target;if(!form.matches("form[data-order-note]"))return;event.preventDefault();
+ const button=form.querySelector('button[type="submit"]'),feedback=form.querySelector(".form-feedback"),note=new FormData(form).get("note");button.disabled=true;if(feedback)feedback.textContent="Saving…";
+ try{await api("/api/orders/"+encodeURIComponent(form.dataset.orderId)+"/updates",{method:"POST",body:JSON.stringify({note})});form.reset();if(feedback)feedback.textContent="Note saved.";const panel=$("#order-history-"+form.dataset.orderId);if(panel)panel.innerHTML=""; }
+ catch(error){if(feedback)feedback.textContent=error.message||"Could not save note."; }
+ finally{button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-order-history]");if(!button)return;
+ const id=button.dataset.orderHistory,panel=$("#order-history-"+id);if(!panel)return;
+ if(panel.dataset.loaded==="true"){panel.hidden=!panel.hidden;return;}
+ button.disabled=true;button.textContent="Loading history…";
+ try{const result=await api("/api/orders/"+encodeURIComponent(id)+"/updates");const items=result.updates||[];panel.innerHTML=items.length?'<ol class="crm-order-history-list">'+items.map(x=>'<li><b>'+esc(x.type==="status"?"Status changed": "Fulfilment note")+'</b><small>'+esc(x.actorName||"Staff")+' · '+esc(new Date(x.createdAt).toLocaleString())+'</small>'+(x.type==="status"?'<p>'+esc((x.fromStatus||"").replaceAll("_"," "))+' → '+esc((x.toStatus||"").replaceAll("_"," "))+'</p>':'<p>'+esc(x.note||"")+'</p>')+'</li>').join("")+'</ol>':'<p class="empty-state">No progress updates have been recorded yet.</p>';panel.dataset.loaded="true";}
+ catch(error){panel.textContent=error.message||"Could not load order history.";}
+ finally{button.disabled=false;button.textContent="View progress history";}
 });
 document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("form[data-module-form]"))return;event.preventDefault();
