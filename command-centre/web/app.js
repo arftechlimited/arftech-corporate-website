@@ -180,7 +180,7 @@ async function loadOperationalModule(key){
   if(["crm","partnerships","contracts","finance","people"].includes(key))await loadWorkspaceDivisions();
   if(key==="crm"){
    const d=await api("/api/crm/enquiries");const a=d.enquiries||[];$("#moduleRecordCount").textContent=a.length+" enquiries";
-   target.innerHTML=moduleTable(["Reference","Customer","Email","Phone","Enquiry / request","Source","Status","Next action"],a.map(x=>[x.referenceCode,x.contactName,x.contactEmail||"—",x.contactPhone||"—",x.subject,x.source||"—",x.status,x.nextActionAt?new Date(x.nextActionAt).toLocaleString():"Not scheduled"]));
+   target.innerHTML=a.length?a.map(x=>'<article class="crm-enquiry-card"><div class="crm-enquiry-top"><div><span class="crm-reference">'+esc(x.referenceCode)+'</span><h3>'+esc(x.contactName)+'</h3><p>'+esc(x.subject)+'</p></div><span class="crm-priority '+(x.urgency==="urgent"?"urgent":"normal")+'">'+(x.urgency==="urgent"?"URGENT":"NORMAL")+'</span></div><div class="crm-enquiry-contact"><span>'+esc(x.contactEmail||"No email")+'</span><span>'+esc(x.contactPhone||"No phone")+'</span><span>'+esc(x.purpose||"discussion")+'</span><span>'+esc(x.source||"Website / other")+'</span></div>'+(x.customerMessage?'<div class="crm-customer-message"><b>Customer notes</b><p>'+esc(x.customerMessage)+'</p></div>':'')+'<form class="crm-enquiry-update" data-enquiry-update="'+esc(x.id)+'"><label>Status<select name="status">'+["new","qualified","proposal","won","lost","closed"].map(s=>'<option value="'+s+'"'+(x.status===s?" selected":"")+'>'+s.replaceAll("_"," ")+'</option>').join("")+'</select></label><label>Next follow-up<input name="nextActionAt" type="datetime-local" value="'+(x.nextActionAt?new Date(x.nextActionAt).toISOString().slice(0,16):"")+'"></label><button class="small-button" type="submit">Save update</button></form></article>').join(""):'<div class="empty-state">No enquiries have been recorded for your authorised scope.</div>';
   }else if(key==="partnerships"){
    const [p,o,v]=await Promise.all([api("/api/partnerships/partners"),api("/api/partnerships/opportunities"),api("/api/partnerships/proposals")]);
    const partners=p.partners||[],opps=o.opportunities||[],proposals=v.proposals||[];$("#moduleRecordCount").textContent=partners.length+" partners · "+opps.length+" opportunities · "+proposals.length+" proposals";
@@ -211,6 +211,14 @@ document.addEventListener("submit",async event=>{
  try{await api("/api/admin/email-test",{method:"POST",body:JSON.stringify({email})});if(feedback)feedback.textContent="The email provider accepted the test message for "+email+". Check the inbox and spam folder.";form.reset();}
  catch(error){if(feedback)feedback.textContent=error.message==="email_delivery_not_configured"?"Email delivery is not configured on this service.":error.message==="test_email_delivery_failed"?"The email provider rejected the test message. Check the sender configuration and provider logs.":error.message;}
  finally{if(button)button.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target;if(!form.matches("form[data-enquiry-update]"))return;event.preventDefault();
+ const id=form.dataset.enquiryUpdate,values=new FormData(form),status=String(values.get("status")||"new"),rawDate=String(values.get("nextActionAt")||"");
+ const payload={status,nextActionAt:rawDate?new Date(rawDate).toISOString():null};
+ const button=form.querySelector('button[type="submit"]');if(button){button.disabled=true;button.textContent="Saving…";}
+ try{await api("/api/crm/enquiries/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify(payload)});await loadOperationalModule("crm");}
+ catch(error){alert("Could not update enquiry: "+error.message);if(button){button.disabled=false;button.textContent="Save update";}}
 });
 document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("form[data-module-form]"))return;event.preventDefault();
