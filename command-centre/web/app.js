@@ -219,7 +219,7 @@ function quotationRegisterView(rows){
  const counts={draft:0,pending_approval:0,approved:0,sent:0,rejected:0};
  rows.forEach(q=>{if(Object.prototype.hasOwnProperty.call(counts,q.status))counts[q.status]++;});
  const labels={draft:"Draft",pending_approval:"Awaiting approval",approved:"Approved",sent:"Sent by email",rejected:"Rejected"};
- const records=rows.map(q=>'<tr><td><b>'+esc(q.quoteNumber)+'</b><small>'+esc(q.customerName||"Customer")+'</small></td><td>'+esc(q.currency)+' '+Number(q.totalAmount||0).toLocaleString()+'</td><td><span class="crm-quote-status">'+esc(labels[q.status]||q.status)+'</span></td><td>'+esc(q.createdAt?new Date(q.createdAt).toLocaleDateString():"—")+'</td><td>'+esc(q.sentAt?new Date(q.sentAt).toLocaleDateString():"—")+'</td><td><button class="small-button" type="button" data-quotation-preview="'+encodeURIComponent(JSON.stringify(q))+'">Preview / Print</button><button class="small-button" type="button" data-quotation-history="'+esc(q.id)+'">Activity history</button><div class="crm-quotation-history" id="quotation-history-'+esc(q.id)+'" hidden></div></td></tr>').join("");
+ const records=rows.map(q=>'<tr><td><b>'+esc(q.quoteNumber)+'</b><small>'+esc(q.customerName||"Customer")+'</small></td><td>'+esc(q.currency)+' '+Number(q.totalAmount||0).toLocaleString()+'</td><td><span class="crm-quote-status">'+esc(labels[q.status]||q.status)+'</span></td><td>'+esc(q.createdAt?new Date(q.createdAt).toLocaleDateString():"—")+'</td><td>'+esc(q.sentAt?new Date(q.sentAt).toLocaleDateString():"—")+'</td><td><button class="small-button" type="button" data-quotation-preview="'+encodeURIComponent(JSON.stringify(q))+'">Preview / Print</button><button class="small-button" type="button" data-quotation-history="'+esc(q.id)+'">Activity history</button><div class="crm-quotation-history" id="quotation-history-'+esc(q.id)+'" hidden></div>'+(q.status==="sent"?'<details class="crm-customer-response"><summary>Record customer response</summary><form data-quotation-response data-quotation-id="'+esc(q.id)+'"><label>Customer response<select name="response" required><option value="accepted">Accepted</option><option value="declined">Declined</option><option value="revision_requested">Requested a revision</option></select></label><label>Customer comment (optional)<textarea name="note" maxlength="2000"></textarea></label><button class="small-button" type="submit">Save response</button><p class="form-feedback" role="status"></p></form></details>':'')+(q.customerResponseStatus?'<small class="crm-quote-response-label">Customer response: '+esc(q.customerResponseStatus.replaceAll("_"," "))+(q.customerRespondedAt?' · '+esc(new Date(q.customerRespondedAt).toLocaleDateString()):'')+'</small>':'')+'</td></tr>').join("");
  return '<section class="panel crm-quotation-register"><div class="directory-heading"><div><h3>Quotation register</h3><p class="panel-sub">Latest '+rows.length+' quotations in your authorised scope, including their current status and email-send date.</p></div><span>'+rows.length+' records</span></div><div class="crm-quote-status-summary">'+Object.keys(counts).map(k=>'<div><b>'+counts[k]+'</b><small>'+labels[k]+'</small></div>').join("")+'</div>'+(rows.length?'<div class="table-wrap"><table><thead><tr><th>Quotation / customer</th><th>Total</th><th>Status</th><th>Created</th><th>Email sent</th><th>Document</th></tr></thead><tbody>'+records+'</tbody></table></div>':'<div class="empty-state">No quotations have been created yet. Prepare the first quotation from a customer enquiry below.</div>')+'</section>';
 }
 async function loadOperationalModule(key){
@@ -315,6 +315,18 @@ document.addEventListener("submit",async event=>{
  finally{button.disabled=false;}
 });
 
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("[data-quotation-response]");
+ if(!form)return;
+ event.preventDefault();
+ const button=form.querySelector('button[type="submit"]'),feedback=form.querySelector(".form-feedback"),values=Object.fromEntries(new FormData(form));
+ button.disabled=true;feedback.textContent="Saving customer response…";
+ try{
+  await api("/api/quotations/"+encodeURIComponent(form.dataset.quotationId)+"/customer-response",{method:"POST",body:JSON.stringify({response:values.response,note:values.note||null})});
+  feedback.textContent="Customer response recorded. Refreshing quotation register…";
+  await loadOperationalModule("crm");
+ }catch(error){feedback.textContent=error.message||"Could not record the response.";button.disabled=false;}
+});
 document.addEventListener("click",async event=>{
  const historyButton=event.target.closest("[data-quotation-history]");
  if(!historyButton)return;
