@@ -330,6 +330,14 @@ The CRM quotation workflow is available under each customer enquiry:
 - Migration `0036_crm_order_fulfilment_checklist.sql` adds the JSONB checklist with a database shape constraint. Apply it after migrations `0030`–`0035` using the approved backup and migration procedure.
 
 
+## Customer service performance dashboard
+
+- The CRM workspace includes a live, access-scoped performance summary for support tickets: total, open, completed, urgent/high-priority open tickets, average feedback rating, low ratings and five-star responses.
+- It includes a six-month ticket-volume/completion trend and ticket-category rating summary.
+- All aggregates are calculated from support tickets and feedback visible to the signed-in staff member under the organisation/division/assignment access rules.
+- Average ticket age is measured from creation to latest update; it is not an SLA or verified resolution-time metric.
+- No additional database table or migration is required; the dashboard reads the existing support ticket and feedback records.
+
 ## Customer satisfaction and feedback
 
 - Staff can record one customer satisfaction response against a support ticket after its status is `resolved` or `closed`.
