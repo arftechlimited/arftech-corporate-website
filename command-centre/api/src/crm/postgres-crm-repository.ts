@@ -618,4 +618,43 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       const x=q.rows[0];return {id:x.id,ticketId:x.ticket_id,ticketNumber:ticket.rows[0].ticket_number,rating:x.rating,category:x.category,customerName:x.customer_name,comment:x.comment,receivedAt:new Date(x.received_at).toISOString(),recordedAt:new Date(x.created_at).toISOString(),recordedByUserId:x.created_by_user_id};
     });
   }
+  async getSupportPerformance(scope:CrmAccessScope) {
+    const result=await this.db.query<any>(`
+      WITH accessible_tickets AS (
+        SELECT t.* FROM crm_support_tickets t
+        JOIN organisations o ON o.id=t.organisation_id AND o.status='active'
+        JOIN organisation_memberships m ON m.organisation_id=t.organisation_id AND m.membership_status='active'
+        JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+        WHERE t.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND ($3::boolean=true OR t.division_id=ANY($4::text[]) OR t.assigned_to_user_id=u.id OR t.created_by_user_id=u.id)
+      ), accessible_feedback AS (
+        SELECT f.* FROM crm_support_feedback f
+        JOIN accessible_tickets t ON t.id=f.ticket_id AND t.organisation_id=f.organisation_id
+      )
+      SELECT jsonb_build_object(
+        'tickets',(SELECT jsonb_build_object(
+          'total',COUNT(*),
+          'open',COUNT(*) FILTER (WHERE status IN ('new','open','pending_customer')),
+          'completed',COUNT(*) FILTER (WHERE status IN ('resolved','closed')),
+          'urgent',COUNT(*) FILTER (WHERE priority IN ('urgent','high') AND status NOT IN ('resolved','closed')),
+          'averageAgeDays',COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(updated_at,created_at)-created_at))/86400)::numeric,1),0)
+        ) FROM accessible_tickets),
+        'satisfaction',(SELECT jsonb_build_object(
+          'responses',COUNT(*),'averageRating',ROUND(AVG(rating)::numeric,2),
+          'fiveStar',COUNT(*) FILTER (WHERE rating=5),'lowRatings',COUNT(*) FILTER (WHERE rating<=2)
+        ) FROM accessible_feedback),
+        'categories',(SELECT COALESCE(jsonb_agg(jsonb_build_object('category',category,'tickets',tickets,'averageRating',average_rating) ORDER BY tickets DESC),'[]'::jsonb)
+          FROM (SELECT t.category,COUNT(DISTINCT t.id)::int AS tickets,ROUND(AVG(f.rating)::numeric,2) AS average_rating
+            FROM accessible_tickets t LEFT JOIN accessible_feedback f ON f.ticket_id=t.id
+            GROUP BY t.category) category_stats),
+        'monthly',(SELECT COALESCE(jsonb_agg(jsonb_build_object('month',to_char(month_start,'YYYY-MM'),'tickets',tickets,'completed',completed) ORDER BY month_start),'[]'::jsonb)
+          FROM (SELECT months.month_start,COUNT(t.id)::int AS tickets,
+            COUNT(t.id) FILTER (WHERE t.status IN ('resolved','closed'))::int AS completed
+            FROM generate_series(date_trunc('month',now())-interval '5 months',date_trunc('month',now()),interval '1 month') months(month_start)
+            LEFT JOIN accessible_tickets t ON t.created_at>=months.month_start AND t.created_at<months.month_start+interval '1 month'
+            GROUP BY months.month_start) monthly_stats)
+      ) AS performance`,[scope.organisationId,scope.actorSubject,scope.organisationWide,scope.divisionIds]);
+    return result.rows[0]?.performance??{tickets:{total:0,open:0,completed:0,urgent:0,averageAgeDays:0},satisfaction:{responses:0,averageRating:null,fiveStar:0,lowRatings:0},categories:[],monthly:[]};
+  }
+
 }
