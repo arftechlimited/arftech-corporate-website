@@ -22,7 +22,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
         WHERE o.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
           AND EXISTS(SELECT 1 FROM enquiries e WHERE e.id=o.enquiry_id AND
-            ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=u.id))
+            ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=u.id OR o.assigned_to_user_id=u.id))
         ORDER BY o.created_at DESC LIMIT 300`,[p.organisationId,p.subject,wide(p),p.divisionIds]);
       return res.json({orders:rows.rows.map((r:any)=>({
         id:r.id,orderNumber:r.order_number,quotationId:r.quotation_id,enquiryId:r.enquiry_id,quoteNumber:r.quote_number,
@@ -83,7 +83,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         JOIN user_roles ur ON ur.user_id=pu.id
         WHERE m.organisation_id=$1::uuid AND m.membership_status='active' AND pu.is_active=true
           AND ur.role IN ('super_admin','executive','division_lead','project_manager','staff')
-          AND (ur.role IN ('super_admin','executive') OR ur.division_id=ANY($2::text[]))
+          AND (ur.role IN ('super_admin','executive') OR ur.division_id IS NULL OR ur.division_id=ANY($2::text[]))
         ORDER BY pu.display_name,pu.email LIMIT 250`,[p.organisationId,p.divisionIds]);
       return res.json({assignees:rows.rows.map((r:any)=>({id:r.id,name:r.display_name,email:r.email}))});
     }catch{return res.status(503).json({error:"order_assignees_temporarily_unavailable"});}
@@ -141,7 +141,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         JOIN platform_users active ON active.id=m.user_id AND active.is_active=true
         WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid AND active.identity_subject=$3 AND m.membership_status='active'
           AND EXISTS(SELECT 1 FROM enquiries e WHERE e.id=o.enquiry_id AND
-            ($4::boolean=true OR e.division_id=ANY($5::text[]) OR e.owner_user_id=active.id))
+            ($4::boolean=true OR e.division_id=ANY($5::text[]) OR e.owner_user_id=active.id OR o.assigned_to_user_id=active.id))
         ORDER BY u.created_at DESC LIMIT 100`,[id.data,p.organisationId,p.subject,wide(p),p.divisionIds]);
       return res.json({updates:rows.rows.map((r:any)=>({id:r.id,type:r.update_type,note:r.note,fromStatus:r.from_status,toStatus:r.to_status,actorName:r.actor_name,createdAt:new Date(r.created_at).toISOString()}))});
     }catch{return res.status(503).json({error:"order_updates_temporarily_unavailable"});}
