@@ -35,7 +35,7 @@ export function createCrmMasterRouter(repository?: CrmMasterRepository) {
     if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_support_ticket_update"});
     try{const ticket=await repository.updateSupportTicket(scope(p),id.data,parsed.data);if(!ticket)return res.status(404).json({error:"support_ticket_not_found"});
       return res.json({ticket:SupportTicketSchema.parse(ticket)});}
-    catch(error){return res.status(409).json({error:error instanceof Error&&error.message==="support_ticket_resolution_required"?"support_ticket_resolution_required":"support_ticket_update_conflict"});}
+    catch(error){const code=error instanceof Error?error.message:"";return res.status(409).json({error:code==="support_ticket_resolution_required"?"support_ticket_resolution_required":code==="support_ticket_closed"?"support_ticket_closed":"support_ticket_update_conflict"});}
   });
 
   router.get("/crm/accounts",requireAuthenticated,async(req,res)=>{
