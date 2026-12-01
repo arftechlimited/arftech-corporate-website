@@ -222,3 +222,23 @@
 .notification-detail dd{margin:0;font-size:10px;color:#dce6dd;overflow-wrap:anywhere}
 .notification-detail p{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:11px;line-height:1.6;color:#dce6dd}
 @media(max-width:480px){.notification-detail dl{grid-template-columns:1fr;gap:4px}.notification-detail dd{margin-bottom:7px}}
+
+
+/* Consolidated action centre */
+.action-centre-summary{display:grid;grid-template-columns:1.5fr repeat(4,minmax(90px,1fr));gap:10px;margin:18px 0}
+.action-centre-metric,.action-centre-mini{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.action-centre-metric b,.action-centre-mini b{display:block;font-size:24px;line-height:1.2;color:#e8f0e9}
+.action-centre-metric span,.action-centre-mini span{display:block;margin-top:6px;font-size:10px;color:var(--muted)}
+.action-centre-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.action-centre-panel{min-width:0;padding:16px}
+.action-centre-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.action-centre-heading h3{font-size:13px;margin:0}
+.action-centre-list{display:grid;gap:8px}
+.action-centre-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px;border:1px solid var(--line);border-radius:9px;background:rgba(7,12,9,.22)}
+.action-centre-item b,.action-centre-item small{display:block}
+.action-centre-item b{font-size:11px;color:#e2eae3;overflow-wrap:anywhere}
+.action-centre-item small{font-size:10px;color:var(--muted);margin-top:4px}
+.action-centre-status{flex:0 0 auto;padding:5px 8px;border-radius:99px;background:#26352a;color:#c8d9ca;font-size:9px;text-transform:capitalize}
+.action-centre-status.urgent{background:#49302a;color:#f2c5b6}
+.action-centre-footnote{margin-top:14px;color:var(--muted);font-size:10px;line-height:1.6}
+@media(max-width:760px){.action-centre-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.action-centre-metric{grid-column:1/-1}.action-centre-grid{grid-template-columns:1fr}}
