@@ -27,7 +27,7 @@ test("catalogue route fails closed when SMEAPI is not configured", async () => {
   }
 });
 
-test("catalogue route requests the provider with server-side token and returns JSON", async () => {
+test("catalogue route checks provider with server-side token without exposing supplier payload", async () => {
   let requestedUrl = "";
   let authorization = "";
   const fetcher: typeof fetch = async (input, init) => {
@@ -44,9 +44,10 @@ test("catalogue route requests the provider with server-side token and returns J
     assert.equal(requestedUrl, "https://smeapi.com.ng/api/catalog/");
     assert.equal(authorization, "Token server-secret");
     assert.match(response.headers.get("cache-control") || "", /max-age=120/);
-    const body = await response.json() as { source: string; catalogue: { providers: Array<{ code: string }> }; fetchedAt: string };
+    const body = await response.json() as { source: string; available: boolean; fetchedAt: string; catalogue?: unknown };
     assert.equal(body.source, "smeapi");
-    assert.equal(body.catalogue.providers[0]?.code, "demo");
+    assert.equal(body.available, true);
+    assert.equal("catalogue" in body, false);
     assert.ok(Number.isFinite(Date.parse(body.fetchedAt)));
   } finally {
     server.close();
@@ -54,7 +55,7 @@ test("catalogue route requests the provider with server-side token and returns J
   }
 });
 
-test("data plans route calls the documented data-plans endpoint", async () => {
+test("data plans route checks the documented endpoint without exposing supplier plan payload", async () => {
   let requestedUrl = "";
   const fetcher: typeof fetch = async input => {
     requestedUrl = String(input);
@@ -67,8 +68,9 @@ test("data plans route calls the documented data-plans endpoint", async () => {
     const response = await fetch(baseUrl + "/data-plans");
     assert.equal(response.status, 200);
     assert.equal(requestedUrl, "https://smeapi.com.ng/api/dataplans/");
-    const body = await response.json() as { plans: { plans: Array<{ id: number; amount: number }> } };
-    assert.equal(body.plans.plans[0]?.id, 123);
+    const body = await response.json() as { available: boolean; plans?: unknown };
+    assert.equal(body.available, true);
+    assert.equal("plans" in body, false);
   } finally {
     server.close();
     await once(server, "close");
