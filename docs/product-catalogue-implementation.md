@@ -11,7 +11,7 @@
 
 ## Current implementation milestone
 - The Command Centre now has a Product catalogue workspace with a draft-entry form, three image URL slots, an optional video URL, image previews, and a product list.
-- Authenticated API endpoints support tenant-scoped product listing, draft creation, and submit / approve / reject / publish / unpublish transitions. Mutations check active organisation membership and write an audit event in the same database transaction.
+- Authenticated API endpoints support tenant-scoped product listing, draft creation, and submit / approve / reject / publish / unpublish transitions. Mutations check active organisation membership and write an audit event in the same database transaction.\n- The public read endpoint is `GET /public/catalogue/products`; it returns only approved and published products for the active `arftech-limited` organisation. The storefront reads this endpoint and displays all four categories, product imagery, descriptions, prices where supplied, and brochure links.
 - The API validates public HTTPS media links and rejects common local/private network hosts. It does not fetch remote URLs.
 - Product editing and the unauthenticated public storefront read endpoint remain to be implemented. The current Command Centre includes staff submit-for-review and administrator review / publishing controls.
 
@@ -31,4 +31,4 @@
 ## Database rollout
 - Migration `0026_product_catalog.sql` creates the catalogue table and constraints, including the three-image limit and optional video URL.
 - This migration is not applied to any database by this commit. Production rollout requires an approved database, verified backup, and the existing controlled migration procedure.
-- The public Unique Store remains a brochure/enquiry experience until its public read endpoint is implemented and integrated. The current migration is not applied and the recent UI/API changes have not yet passed a build or runtime test.
+- The public Unique Store now reads approved and published product records through the public endpoint. The enquiry modal remains email-based. `Pay Now` remains disabled because a secure checkout provider is not yet integrated.\n- The storefront API origin is currently configured as `https://arftech-command-centre-shq5.onrender.com`; CORS allows read-only GET/HEAD access from `https://arftech.com.ng`. Confirm the Render service hostname and production origin before rollout.\n- The current migration is not applied and the recent UI/API changes have not yet passed a build or runtime test.
