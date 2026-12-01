@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { CreateSupportTicketSchema, UpdateSupportTicketSchema, SupportTicketSchema, CreateSupportCommunicationSchema, SupportCommunicationSchema } from "./contracts.js";
+import { CreateSupportTicketSchema, UpdateSupportTicketSchema, SupportTicketSchema, CreateSupportCommunicationSchema, SupportCommunicationSchema, CreateSupportFeedbackSchema, SupportFeedbackSchema } from "./contracts.js";
 import { z } from "zod";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import {
@@ -17,6 +17,9 @@ export function createCrmMasterRouter(repository?: CrmMasterRepository) {
     organisationWide:p.roles.includes("super_admin")||p.roles.includes("executive"),
   });
   const uuid=z.string().uuid();
+  router.get("/crm/support-feedback",requireAuthenticated,async(req,res)=>{const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);try{return res.json({feedback:z.array(SupportFeedbackSchema).max(300).parse(await repository.listSupportFeedback(scope(p)))});}catch{return res.status(503).json({error:"support_feedback_unavailable"});}});
+  router.post("/crm/support-tickets/:ticketId/feedback",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);const id=uuid.safeParse(req.params.ticketId),parsed=CreateSupportFeedbackSchema.safeParse(req.body);if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_support_feedback"});try{const feedback=await repository.createSupportFeedback(scope(p),id.data,parsed.data);if(!feedback)return res.status(404).json({error:"support_ticket_not_found"});return res.status(201).json({feedback:SupportFeedbackSchema.parse(feedback)});}catch(error){const code=error instanceof Error?error.message:"";return res.status(409).json({error:code==="support_feedback_ticket_not_completed"?code:"support_feedback_already_recorded_or_conflict"});}});
+
   router.get("/crm/support-tickets",requireAuthenticated,async(req,res)=>{
     const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);
     try{return res.json({tickets:z.array(SupportTicketSchema).max(200).parse(await repository.listSupportTickets(scope(p)))});}
