@@ -19,6 +19,34 @@ const FilterSchema = z.object({
 export class PostgresAuditAdministrationRepository {
   constructor(private readonly db: AuditDb) {}
 
+  async summary(organisationId: string, filters: { from?: string; to?: string }) {
+    const conditions = ["ae.organisation_id = $1::uuid"];
+    const values: unknown[] = [organisationId];
+    if (filters.from) { values.push(filters.from); conditions.push("ae.occurred_at >= $"+values.length+"::date"); }
+    if (filters.to) { values.push(filters.to); conditions.push("ae.occurred_at < ($"+values.length+"::date + interval '1 day')"); }
+    const where = conditions.join(" AND ");
+    const totals = await this.db.query<{ total_events: string; success_events: string; denied_events: string; failure_events: string; distinct_actors: string }>(
+      "SELECT count(*)::text AS total_events, count(*) FILTER (WHERE ae.outcome='success')::text AS success_events, count(*) FILTER (WHERE ae.outcome='denied')::text AS denied_events, count(*) FILTER (WHERE ae.outcome='failure')::text AS failure_events, count(DISTINCT ae.actor_user_id) FILTER (WHERE ae.actor_user_id IS NOT NULL)::text AS distinct_actors FROM audit_events ae WHERE " + where,
+      values,
+    );
+    const actors = await this.db.query(
+      "SELECT pu.id::text AS actor_id, pu.display_name AS actor_name, pu.email AS actor_email, count(*)::text AS total_events, count(*) FILTER (WHERE ae.outcome='success')::text AS success_events, count(*) FILTER (WHERE ae.outcome='denied')::text AS denied_events, count(*) FILTER (WHERE ae.outcome='failure')::text AS failure_events, max(ae.occurred_at) AS last_activity_at FROM audit_events ae JOIN platform_users pu ON pu.id=ae.actor_user_id WHERE " + where + " GROUP BY pu.id, pu.display_name, pu.email ORDER BY count(*) DESC, max(ae.occurred_at) DESC LIMIT 100",
+      values,
+    );
+    const row = totals.rows[0];
+    return {
+      range: { from: filters.from ?? null, to: filters.to ?? null },
+      totals: {
+        totalEvents: Number(row?.total_events ?? 0),
+        successEvents: Number(row?.success_events ?? 0),
+        deniedEvents: Number(row?.denied_events ?? 0),
+        failureEvents: Number(row?.failure_events ?? 0),
+        distinctActors: Number(row?.distinct_actors ?? 0),
+      },
+      actors: actors.rows,
+    };
+  }
+
   async list(organisationId: string, filters: z.infer<typeof FilterSchema>) {
     const conditions = ["ae.organisation_id = $1::uuid"];
     const values: unknown[] = [organisationId];
@@ -59,6 +87,19 @@ export class PostgresAuditAdministrationRepository {
 
 export function createAuditAdministrationRouter(repository: PostgresAuditAdministrationRepository) {
   const router = Router();
+  router.get("/audit-summary", requireAnyRole("super_admin", "executive"), async (req: Request, res: Response) => {
+    const parsed = z.object({
+      from: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+      to: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+    }).strict().superRefine((v, ctx) => {
+      if (v.from && v.to && v.from > v.to) ctx.addIssue({ code: "custom", message: "invalid_date_range" });
+    }).safeParse(req.query);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_audit_filters" }); return; }
+    const organisationId = req.principal?.organisationId;
+    if (!organisationId) { res.status(403).json({ error: "organisation_scope_required" }); return; }
+    try { res.json(await repository.summary(organisationId, parsed.data)); }
+    catch { res.status(503).json({ error: "audit_summary_temporarily_unavailable" }); }
+  });
   router.get("/audit-events", requireAnyRole("super_admin", "executive"), async (req: Request, res: Response) => {
     const parsed = FilterSchema.safeParse(req.query);
     if (!parsed.success) { res.status(400).json({ error: "invalid_audit_filters" }); return; }
