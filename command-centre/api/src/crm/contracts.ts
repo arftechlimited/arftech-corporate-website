@@ -109,6 +109,12 @@ export type CreateCrmAccount = z.infer<typeof CreateCrmAccountSchema>;
 export type CreateCrmContact = z.infer<typeof CreateCrmContactSchema>;
 export type CreateCrmActivity = z.infer<typeof CreateCrmActivitySchema>;
 
+export const SupportPerformanceSchema=z.object({
+ tickets:z.object({total:z.number().int().nonnegative(),open:z.number().int().nonnegative(),completed:z.number().int().nonnegative(),urgent:z.number().int().nonnegative(),averageAgeDays:z.number().nonnegative()}),
+ satisfaction:z.object({responses:z.number().int().nonnegative(),averageRating:z.number().nullable(),fiveStar:z.number().int().nonnegative(),lowRatings:z.number().int().nonnegative()}),
+ categories:z.array(z.object({category:z.string(),tickets:z.number().int().nonnegative(),averageRating:z.number().nullable()})).max(20),
+ monthly:z.array(z.object({month:z.string(),tickets:z.number().int().nonnegative(),completed:z.number().int().nonnegative()})).max(12),
+});
 export const SupportFeedbackRatingSchema=z.number().int().min(1).max(5);
 export const CreateSupportFeedbackSchema=z.object({rating:SupportFeedbackRatingSchema,category:z.enum(["staff_service","response_time","product_quality","delivery","resolution","overall","other"]).default("overall"),customerName:z.string().trim().min(2).max(160),comment:z.string().trim().max(3000).nullable().optional(),receivedAt:z.string().datetime().nullable().optional()});
 export const SupportFeedbackSchema=z.object({id:z.string().uuid(),ticketId:z.string().uuid(),ticketNumber:z.string(),rating:SupportFeedbackRatingSchema,category:z.enum(["staff_service","response_time","product_quality","delivery","resolution","overall","other"]),customerName:z.string(),comment:z.string().nullable(),receivedAt:z.string().datetime(),recordedAt:z.string().datetime(),recordedByUserId:z.string().uuid()});
@@ -164,6 +170,7 @@ export interface CrmMasterRepository {
   listSupportCommunications(scope: CrmAccessScope, ticketId: string): Promise<unknown>;
   createSupportCommunication(scope: CrmAccessScope, ticketId: string, input: CreateSupportCommunication): Promise<unknown>;
   listSupportFeedback(scope: CrmAccessScope): Promise<unknown>;
+  getSupportPerformance(scope: CrmAccessScope): Promise<unknown>;
   createSupportFeedback(scope: CrmAccessScope, ticketId: string, input: CreateSupportFeedback): Promise<unknown>;
   listAccounts(scope: CrmAccessScope, divisionId?: string): Promise<unknown>;
   createAccount(scope: CrmAccessScope, input: CreateCrmAccount): Promise<unknown>;
