@@ -1,20 +1,4 @@
-// Unique Store catalogue and enquiry experience.
-// Payments remain unavailable until a product's price/stock are verified AND a secure checkout is configured.
-const storeItems = [
-  {name:"Solar Water Pumping Systems",category:"Agriculture",description:"Solar-powered pumping options for farm irrigation and water supply. Ask us about capacity and installation requirements.",image:"https://images.unsplash.com/photo-1466611653911-95081537e5b7?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Knapsack Sprayers",category:"Agriculture",description:"Manual and motorised agricultural sprayers for crop care and farm operations.",image:"https://images.unsplash.com/photo-1499529112087-3cb3b737588?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Irrigation Equipment",category:"Agriculture",description:"Drip irrigation, hoses, fittings and water-distribution equipment for farms and gardens.",image:"https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Digital Blood Pressure Monitors",category:"Health and wellness",description:"Digital blood pressure monitoring devices for home and professional wellness settings.",image:"https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Digital Thermometers",category:"Health and wellness",description:"Digital temperature measurement devices for personal and care settings.",image:"https://images.unsplash.com/photo-1584362917165-526a968579e8?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Pulse Oximeters",category:"Health and wellness",description:"Compact fingertip devices for spot-checking blood oxygen saturation and pulse rate.",image:"https://images.unsplash.com/photo-1615486511484-92e172cc4fe0?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Smartphones",category:"Phones and accessories",description:"Android and other smartphone options across different sizes, storage capacities and budgets. Confirm available models with our team.",image:"https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Power Banks",category:"Phones and accessories",description:"Portable charging options for smartphones and compatible mobile devices.",image:"https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Phone Chargers and Cables",category:"Phones and accessories",description:"Charging adapters, USB cables and compatible mobile-device accessories.",image:"https://images.unsplash.com/photo-1583394838336-acd977736f90?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Routers and Network Switches",category:"ICT infrastructure",description:"Wired and wireless networking equipment for homes, offices and enterprise environments.",image:"https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Servers and Storage",category:"ICT infrastructure",description:"Server, network-attached storage and data infrastructure options for organisations.",image:"https://images.unsplash.com/photo-1591405351990-4726e331f141?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false},
-  {name:"Uninterruptible Power Supplies (UPS)",category:"ICT infrastructure",description:"Backup power and power-protection equipment for computers, networking and critical IT systems.",image:"https://images.unsplash.com/photo-1621905251918-48416bd8575a?auto=format&fit=crop&w=900&q=80",verified:false,paymentEnabled:false}
-];
-
+let storeItems = [];
 const categoryRoot = document.querySelector("#store-categories");
 const productRoot = document.querySelector("#store-products");
 const resultTitle = document.querySelector("#store-result-title");
@@ -53,44 +37,30 @@ function openEnquiry(item) {
 }
 
 function renderStore(selectedCategory = "All categories") {
-  if (!categoryRoot || !productRoot) return;
-  const categories = ["All categories", ...new Set(storeItems.map((item) => item.category))];
-  categoryRoot.innerHTML = categories.map((category) => {
-    const count = category === "All categories" ? storeItems.length : storeItems.filter((item) => item.category === category).length;
-    return `<button class="store-category${category === selectedCategory ? " active" : ""}" type="button" data-category="${escapeHTML(category)}" aria-pressed="${category === selectedCategory}">${escapeHTML(category)} <span class="store-category-count">${count}</span></button>`;
-  }).join("");
-
-  const visibleItems = selectedCategory === "All categories" ? storeItems : storeItems.filter((item) => item.category === selectedCategory);
-  productRoot.innerHTML = visibleItems.map((item) => {
-    const canPay = item.verified === true && item.paymentEnabled === true && Number.isFinite(item.price) && item.price > 0;
-    return `
-    <article class="store-product-card">
-      <div class="store-product-image"><img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.name)}" loading="lazy"><span class="store-product-category">${escapeHTML(item.category)}</span></div>
-      <div class="store-product-copy">
-        <h3>${escapeHTML(item.name)}</h3><p>${escapeHTML(item.description)}</p>
-        <div class="store-product-bottom"><span class="store-product-price">${canPay ? "₦" + item.price.toLocaleString("en-NG") : "Price on request"}</span>
-          <div class="store-product-actions">
-            <button class="store-enquire-button" type="button" data-item="${escapeHTML(item.name)}">Make an enquiry <span>↗</span></button>
-            <button class="store-pay-button" type="button" ${canPay ? "" : "disabled"} title="${canPay ? "Proceed to secure checkout" : "Payment will be enabled after price, stock and secure checkout are verified."}">Pay Now</button>
-          </div>
-        </div>
-      </div>
-    </article>`;
-  }).join("");
-
-  if (resultTitle) resultTitle.textContent = selectedCategory;
-  if (resultCount) resultCount.textContent = `${visibleItems.length} ${visibleItems.length === 1 ? "item" : "items"}`;
+ if (!categoryRoot || !productRoot) return;
+ const categories=["All categories",...new Set(storeItems.map(x=>x.category))];
+ categoryRoot.innerHTML=categories.map(category=>{const count=category==="All categories"?storeItems.length:storeItems.filter(x=>x.category===category).length;return `<button class="store-category${category===selectedCategory?" active":""}" type="button" data-category="${escapeHTML(category)}" aria-pressed="${category===selectedCategory}">${escapeHTML(category)} <span class="store-category-count">${count}</span></button>`;}).join("");
+ const visible=selectedCategory==="All categories"?storeItems:storeItems.filter(x=>x.category===selectedCategory);
+ if(!visible.length){productRoot.innerHTML='<div class="store-empty-state"><h3>Our catalogue is being updated.</h3><p>There are no published products in this category yet. Contact our team if you need help sourcing a product.</p><a href="mailto:info@arftech.com.ng">Contact ARFTECH ↗</a></div>';}
+ else productRoot.innerHTML=visible.map(item=>{const hasPrice=Number.isFinite(Number(item.price))&&Number(item.price)>0;const checkoutReady=false;const canPay=item.verified===true&&item.paymentEnabled===true&&hasPrice&&checkoutReady;const image=item.imageUrls?.[0]||"";return `<article class="store-product-card"><div class="store-product-image">${image?'<img src="'+escapeHTML(image)+'" alt="'+escapeHTML(item.name)+'" loading="lazy" referrerpolicy="no-referrer">':'<div class="store-product-image-placeholder">ARFTECH</div>'}<span class="store-product-category">${escapeHTML(item.category)}</span></div><div class="store-product-copy"><h3>${escapeHTML(item.name)}</h3><p>${escapeHTML(item.description)}</p><div class="store-product-bottom"><span class="store-product-price">${hasPrice?"₦"+Number(item.price).toLocaleString("en-NG"):"Price on request"}</span><div class="store-product-actions"><button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button><button class="store-pay-button" type="button" disabled title="${canPay?"Checkout will be available soon.":"Online checkout is not yet configured. Please enquire to order."}">Pay Now</button></div></div>${item.brochureUrl?'<a class="store-brochure-link" href="'+escapeHTML(item.brochureUrl)+'" target="_blank" rel="noopener noreferrer">View brochure ↗</a>':""}</div></article>`;}).join("");
+ if(resultTitle)resultTitle.textContent=selectedCategory;if(resultCount)resultCount.textContent=`${visible.length} ${visible.length===1?"product":"products"}`;
 }
-
+async function loadPublicCatalogue(){
+ const apiBase=document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/,"");
+ if(!apiBase){productRoot.innerHTML='<div class="store-empty-state"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';return;}
+ try{const response=await fetch(apiBase+"/public/catalogue/products",{headers:{Accept:"application/json"}});if(!response.ok)throw new Error("catalogue_request_failed");const data=await response.json();storeItems=Array.isArray(data.products)?data.products:[];renderStore();}
+ catch{productRoot.innerHTML='<div class="store-empty-state"><h3>We could not load the catalogue.</h3><p>Please try again shortly or contact <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a>.</p><button class="store-enquire-button" type="button" id="store-retry">Try again</button></div>';}
+}
 categoryRoot?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-category]");
   if (button) renderStore(button.dataset.category);
 });
 
 productRoot?.addEventListener("click", (event) => {
+  if (event.target.closest("#store-retry")) { loadPublicCatalogue(); return; }
   const button = event.target.closest("[data-item]");
   if (!button) return;
-  const item = storeItems.find((entry) => entry.name === button.dataset.item);
+  const item = storeItems.find((entry) => entry.id === button.dataset.itemId);
   if (item) openEnquiry(item);
 });
 
@@ -114,4 +84,4 @@ enquiryForm?.addEventListener("submit", (event) => {
   window.location.href = mailto;
 });
 
-renderStore();
+loadPublicCatalogue();
