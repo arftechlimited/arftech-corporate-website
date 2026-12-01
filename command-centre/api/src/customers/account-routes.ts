@@ -1,4 +1,4 @@
-import { randomBytes, createHash, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { randomBytes, createHash, createHmac, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
@@ -55,7 +55,7 @@ async function sendMail(apiKey: string, from: string, to: string, subject: strin
 }
 
 function requireTrustedOrigin(req: Request, res: Response, next: NextFunction): void {
-  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) { next(); return; }
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method) || req.path === "/paystack/webhook") { next(); return; }
   if (req.get("origin") !== EMAIL_ORIGIN) { res.status(403).json({ error: "untrusted_request_origin" }); return; }
   next();
 }
@@ -82,6 +82,7 @@ async function currentCustomer(db: PostgresDatabase, req: Request) {
 
 export function createCustomerAccountRouter(db: PostgresDatabase | undefined, config: {
   resendApiKey?: string; emailFrom?: string; publicBaseUrl?: string;
+  paystackSecretKey?: string; paystackTestMode?: boolean;
 }) {
   const router = Router();
   router.use(requireTrustedOrigin);
@@ -259,6 +260,122 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
       res.setHeader("Cache-Control", "no-store");
       res.status(200).json({ transactions: result.rows });
     } catch { res.status(503).json({ error: "customer_wallet_history_temporarily_unavailable" }); }
+  });
+
+
+  const paystackEnabled = Boolean(config.paystackTestMode && config.paystackSecretKey?.startsWith("sk_test_"));
+  const paystackRequest = async (path: string, body?: Record<string, unknown>) => {
+    const response = await fetch("https://api.paystack.co" + path, {
+      method: body ? "POST" : "GET",
+      headers: { Authorization: \`Bearer \${config.paystackSecretKey}\`, "Content-Type": "application/json", Accept: "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(12_000), redirect: "error",
+    });
+    const payload = await response.json().catch(() => ({})) as {
+      status?: boolean; data?: { authorization_url?: string; reference?: string; status?: string; amount?: number; currency?: string; id?: number };
+    };
+    if (!response.ok || payload.status !== true || !payload.data) throw new Error("paystack_request_failed");
+    return payload.data;
+  };
+
+  async function verifyAndCreditFunding(reference: string, expectedCustomerId?: string) {
+    if (!db || !paystackEnabled) throw new Error("paystack_test_funding_disabled");
+    const found = await db.query<{ customer_id: string; amount_kobo: string; status: string }>(
+      "SELECT customer_id, amount_kobo::text, status FROM customer_paystack_fundings WHERE reference=$1 LIMIT 1", [reference],
+    );
+    const funding = found.rows[0];
+    if (!funding || (expectedCustomerId && funding.customer_id !== expectedCustomerId)) throw new Error("funding_reference_not_found");
+    if (funding.status === "successful") return { credited: false, alreadyProcessed: true };
+    const verified = await paystackRequest("/transaction/verify/" + encodeURIComponent(reference));
+    if (verified.status !== "success" || verified.reference !== reference || verified.currency !== "NGN" ||
+        String(verified.amount) !== funding.amount_kobo || !Number.isSafeInteger(verified.id)) {
+      await db.query("UPDATE customer_paystack_fundings SET status='pending',updated_at=now() WHERE reference=$1 AND status<>'successful'",[reference]);
+      throw new Error("paystack_payment_not_verified");
+    }
+    return db.transaction(async (tx) => {
+      const locked = await tx.query<{ customer_id:string; wallet_id:string; amount_kobo:string; status:string }>(
+        "SELECT customer_id,wallet_id,amount_kobo::text,status FROM customer_paystack_fundings WHERE reference=$1 FOR UPDATE",[reference],
+      );
+      const row=locked.rows[0];
+      if(!row || (expectedCustomerId && row.customer_id!==expectedCustomerId)) throw new Error("funding_reference_not_found");
+      if(row.status==="successful") return {credited:false,alreadyProcessed:true};
+      if(row.amount_kobo!==funding.amount_kobo) throw new Error("funding_amount_changed");
+      const wr=await tx.query<{balance_kobo:string;status:string}>(
+        "SELECT balance_kobo::text,status FROM customer_wallets WHERE id=$1 AND customer_id=$2 FOR UPDATE",[row.wallet_id,row.customer_id],
+      );
+      const wallet=wr.rows[0];
+      if(!wallet || wallet.status!=="active") throw new Error("customer_wallet_not_active");
+      const newBalance=(BigInt(wallet.balance_kobo)+BigInt(row.amount_kobo)).toString();
+      await tx.query("UPDATE customer_wallets SET balance_kobo=$1,updated_at=now() WHERE id=$2 AND customer_id=$3",[newBalance,row.wallet_id,row.customer_id]);
+      const ledger=await tx.query<{id:string}>(
+        \`INSERT INTO customer_wallet_ledger
+          (wallet_id,customer_id,entry_type,amount_kobo,balance_after_kobo,reference,idempotency_key,description,metadata)
+         VALUES ($1,$2,'credit',$3,$4,$5,$6,'Paystack wallet funding',$7::jsonb)
+         ON CONFLICT (customer_id,idempotency_key) DO NOTHING RETURNING id\`,
+        [row.wallet_id,row.customer_id,row.amount_kobo,newBalance,"WALLET-"+reference,"paystack:"+reference,JSON.stringify({provider:"paystack",transactionId:String(verified.id)})],
+      );
+      if(!ledger.rows[0]) throw new Error("funding_ledger_already_exists");
+      await tx.query(
+        "UPDATE customer_paystack_fundings SET status='successful',paystack_transaction_id=$1,verified_at=now(),credited_ledger_id=$2,updated_at=now() WHERE reference=$3 AND status<>'successful'",
+        [String(verified.id),ledger.rows[0].id,reference],
+      );
+      return {credited:true,alreadyProcessed:false};
+    });
+  }
+
+  router.post("/wallet/fund/initialize", accountActionLimit, async (req,res) => {
+    if(!db || !paystackEnabled){res.status(503).json({error:"paystack_test_funding_not_configured"});return;}
+    const customer=await currentCustomer(db,req).catch(()=>null);
+    if(!customer){res.status(401).json({error:"customer_session_required"});return;}
+    const parsed=z.object({amountKobo:z.number().int().safe().min(10_000).max(5_000_000)}).safeParse(req.body);
+    if(!parsed.success){res.status(400).json({error:"invalid_funding_amount",minimumKobo:10_000,maximumKobo:5_000_000});return;}
+    let reference:string|undefined;
+    try{
+      const wr=await db.query<{id:string;status:string}>("SELECT id,status FROM customer_wallets WHERE customer_id=$1 LIMIT 1",[customer.id]);
+      const wallet=wr.rows[0];
+      if(!wallet || wallet.status!=="active"){res.status(409).json({error:"customer_wallet_not_active"});return;}
+      reference="ARF-"+randomBytes(18).toString("hex").toUpperCase();
+      await db.query("INSERT INTO customer_paystack_fundings (customer_id,wallet_id,reference,amount_kobo,status) VALUES ($1,$2,$3,$4,'initialized')",[customer.id,wallet.id,reference,String(parsed.data.amountKobo)]);
+      const payment=await paystackRequest("/transaction/initialize",{
+        email:customer.email,amount:String(parsed.data.amountKobo),currency:"NGN",reference,
+        callback_url:\`\${baseUrl || "https://arftech.com.ng"}/customer-wallet.html\`,
+        metadata:{customerId:customer.id,purpose:"arftech_customer_wallet_funding"},
+      });
+      if(!payment.authorization_url || payment.reference!==reference) throw new Error("invalid_paystack_initialization_response");
+      await db.query("UPDATE customer_paystack_fundings SET status='pending',authorization_url=$1,updated_at=now() WHERE reference=$2 AND customer_id=$3",[payment.authorization_url,reference,customer.id]);
+      res.setHeader("Cache-Control","no-store");res.status(201).json({authorizationUrl:payment.authorization_url,reference});
+    }catch{
+      if(reference) await db.query("UPDATE customer_paystack_fundings SET status='failed',updated_at=now() WHERE reference=$1 AND status='initialized'",[reference]).catch(()=>undefined);
+      res.status(503).json({error:"paystack_initialization_temporarily_unavailable"});
+    }
+  });
+
+  router.post("/wallet/fund/verify", accountActionLimit, async (req,res) => {
+    if(!db || !paystackEnabled){res.status(503).json({error:"paystack_test_funding_not_configured"});return;}
+    const customer=await currentCustomer(db,req).catch(()=>null);
+    if(!customer){res.status(401).json({error:"customer_session_required"});return;}
+    const parsed=z.object({reference:z.string().regex(/^ARF-[A-F0-9]{36}$/)}).safeParse(req.body);
+    if(!parsed.success){res.status(400).json({error:"invalid_funding_reference"});return;}
+    try{
+      const result=await verifyAndCreditFunding(parsed.data.reference,customer.id);
+      res.setHeader("Cache-Control","no-store");res.status(200).json({status:"successful",...result});
+    }catch(error){
+      const code=error instanceof Error?error.message:"funding_verification_failed";
+      res.status(code==="funding_reference_not_found"?404:409).json({error:code});
+    }
+  });
+
+  router.post("/paystack/webhook", async (req,res) => {
+    if(!db || !paystackEnabled || !config.paystackSecretKey){res.sendStatus(503);return;}
+    const signature=req.get("x-paystack-signature");
+    if(!signature){res.sendStatus(401);return;}
+    const expected=createHmac("sha512",config.paystackSecretKey).update(JSON.stringify(req.body)).digest();
+    const supplied=Buffer.from(signature,"hex");
+    if(supplied.length!==expected.length || !timingSafeEqual(supplied,expected)){res.sendStatus(401);return;}
+    const event=req.body as {event?:string;data?:{reference?:string}};
+    if(event.event!=="charge.success" || !event.data?.reference){res.sendStatus(200);return;}
+    try{await verifyAndCreditFunding(event.data.reference);res.sendStatus(200);}
+    catch{res.sendStatus(503);}
   });
 
   return router;
