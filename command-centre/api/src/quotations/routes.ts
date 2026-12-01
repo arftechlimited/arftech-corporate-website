@@ -119,7 +119,7 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
             AND (e.division_id=ANY($5::text[]) OR e.owner_user_id=u.id)))
           AND a.resource_type='crm_quotation'
           AND a.action IN ('crm.quotation.created','crm.quotation.updated','crm.quotation.approved',
-            'crm.quotation.rejected','crm.quotation.email_sent','crm.quotation.customer_response_recorded')
+            'crm.quotation.rejected','crm.quotation.email_sent','crm.quotation.customer_response_recorded','crm.quotation.revision_created')
         ORDER BY a.occurred_at DESC LIMIT 100`,
         [id.data,p.organisationId,p.subject,scope(p).organisationWide,p.divisionIds]);
       return res.json({history:rows.rows.map((r:any)=>({
