@@ -665,7 +665,7 @@ function exportAuditCurrentPage(){
  const columns=["occurred_at","actor_name","actor_email","action","resource_type","resource_id","outcome","request_id","ip_address"];
  const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
  const csv=[columns.join(","),...auditCurrentEvents.map(event=>columns.map(key=>quote(event[key])).join(","))].join("\r\n");
- const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
  link.href=url;link.download="arftech-audit-page-"+new Date().toISOString().slice(0,10)+".csv";link.click();URL.revokeObjectURL(url);
 }
 async function loadAudit(){
