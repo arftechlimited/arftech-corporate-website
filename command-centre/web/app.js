@@ -12,7 +12,7 @@ const pages={
  overview:["Executive overview","A consolidated view of delivery, people and business operations."],
  divisions:["Division workspaces","Eight operating divisions aligned to ARFTECH's approved business architecture."],
  projects:["Projects","Project portfolio, ownership, milestones and delivery health."],
- tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],
+ tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],\n catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
  crm:["CRM & enquiries","Enquiry pipeline, prospective clients and relationship follow-up."],
  partnerships:["Partnerships","Partner directory, opportunities and proposal management."],
  contracts:["Contracts & delivery","Contract obligations, renewal windows and delivery milestones."],
@@ -55,7 +55,50 @@ function setView(key){
  else { view.innerHTML=moduleView(key); if(["crm","partnerships","contracts","finance","people","reports"].includes(key)) loadOperationalModule(key); }
  $("#sidebar").classList.remove("open");
 }
-function overview(){return `
+
+function catalogueView(){
+ const allowed=currentUser&&currentUser.roles.some(r=>["super_admin","executive","division_lead","project_manager","staff"].includes(r));
+ if(!allowed)return '<section class="panel"><h3>Product catalogue</h3><div class="empty-state">You do not have permission to manage catalogue records.</div></section>';
+ return `<div class="admin-toolbar"><div><div class="eyebrow">PRODUCT OPERATIONS</div><h2>Product manager</h2><p class="panel-sub">Create product drafts with up to three images and one optional video. Staff submissions are not public until approved.</p></div><button class="primary-button" id="refreshCatalogue" type="button">Refresh catalogue</button></div>
+ <section class="panel admin-create"><h3>Add a product</h3><form class="admin-form" id="catalogueProductForm">
+ <label>Category<select name="category" required><option value="Agriculture">Agriculture</option><option value="Health and wellness">Health and wellness</option><option value="Phones and accessories">Phones and accessories</option><option value="ICT infrastructure">ICT infrastructure</option></select></label>
+ <label>Product name<input name="name" required minlength="2" maxlength="180" placeholder="Product or service name"></label>
+ <label class="wide-field">Description<textarea name="description" required minlength="10" maxlength="4000" placeholder="Describe the product, key benefits and use cases"></textarea></label>
+ <label>Price in NGN (optional)<input name="price" inputmode="decimal" pattern="\\d+(\\.\\d{1,2})?" placeholder="e.g. 250000"></label>
+ <label>Availability<select name="availability"><option value="on_request">On request</option><option value="in_stock">In stock</option><option value="limited">Limited</option><option value="out_of_stock">Out of stock</option></select></label>
+ <div class="media-entry"><b>Product images · maximum 3</b><p>Paste public HTTPS image links. Images are previewed before saving.</p>
+ <label>Image 1 URL<input name="image1" type="url" placeholder="https://…"></label><label>Image 2 URL<input name="image2" type="url" placeholder="https://…"></label><label>Image 3 URL<input name="image3" type="url" placeholder="https://…"></label><div class="media-preview-grid" id="catalogueImagePreviews"><span class="media-empty">Image previews will appear here.</span></div></div>
+ <div class="media-entry"><b>Product video · optional, maximum 1</b><p>Paste a public HTTPS video link from a trusted host.</p><label>Video URL<input name="videoUrl" type="url" placeholder="https://…"></label><p id="catalogueVideoPreview" class="media-empty">Video link preview will appear here.</p></div>
+ <label>Brochure PDF URL (optional)<input name="brochureUrl" type="url" placeholder="https://…"></label>
+ <button class="primary-button" type="submit">Save product draft</button><p class="form-feedback" id="catalogueFeedback" role="status"></p>
+ </form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Product records</h3><span id="catalogueCount">Loading…</span></div><div id="catalogueRecords" class="catalogue-records"><div class="empty-state">Loading catalogue…</div></div></section>`;
+}
+async function loadCatalogue(){
+ const target=$("#catalogueRecords");if(!target)return;
+ try{const data=await api("/api/catalogue/products");const products=data.products||[];$("#catalogueCount").textContent=products.length+" records";
+ if(!products.length){target.innerHTML='<div class="empty-state">No products have been added yet. Create the first product draft above.</div>';return;}
+ target.innerHTML=products.map(p=>'<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(p.workflowStatus.replaceAll("_"," "))+'</small><p>'+esc(p.description)+'</p></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>').join("");
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#catalogueCount").textContent="Unavailable";}
+}
+document.addEventListener("change",event=>{
+ const form=event.target.closest("#catalogueProductForm");if(!form)return;
+ const urls=["image1","image2","image3"].map(n=>form.elements[n].value.trim()).filter(Boolean);
+ const preview=$("#catalogueImagePreviews");
+ preview.innerHTML=urls.length?urls.map(url=>'<div class="media-thumb"><img src="'+esc(url)+'" alt="Product image preview" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.textContent=\'Preview unavailable\'"></div>').join(""):'<span class="media-empty">Image previews will appear here.</span>';
+ if(event.target.name==="videoUrl"){const v=event.target.value.trim();$("#catalogueVideoPreview").innerHTML=v?'<a href="'+esc(v)+'" target="_blank" rel="noopener noreferrer">Open video link to verify it</a>':'Video link preview will appear here.';}
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target;if(form.id!=="catalogueProductForm")return;event.preventDefault();
+ const feedback=$("#catalogueFeedback");feedback.textContent="Saving product draft…";
+ const v=Object.fromEntries(new FormData(form));
+ const imageUrls=[v.image1,v.image2,v.image3].map(x=>String(x||"").trim()).filter(Boolean);
+ const payload={category:v.category,name:String(v.name).trim(),description:String(v.description).trim(),imageUrls,videoUrl:String(v.videoUrl||"").trim(),brochureUrl:String(v.brochureUrl||"").trim(),availability:v.availability};
+ if(v.price)payload.price=String(v.price).trim();
+ try{await api("/api/catalogue/products",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Product draft saved. It is not public until reviewed and approved.";form.reset();$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";await loadCatalogue();}
+ catch(error){feedback.textContent=error.message;}
+});
+document.addEventListener("click",event=>{if(event.target.closest("#refreshCatalogue"))loadCatalogue();});
+\nfunction overview(){return `
  <div class="section-head"><h2>Organisation snapshot</h2><span>LIVE DATABASE METRICS</span></div>
  <div class="metric-grid">
  ${[["Active projects","activeProjects"],["Projects at risk","projectsAtRisk"],["Open tasks","openTasks"],["Pending approvals","pendingApprovals"]].map(x=>`<article class="metric-card"><div class="metric-label">${x[0]}</div><div class="metric-value placeholder" data-overview-value="${x[1]}">—</div><div class="metric-note" data-overview-note="${x[1]}">Waiting for secure data…</div></article>`).join("")}
