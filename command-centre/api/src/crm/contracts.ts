@@ -98,7 +98,7 @@ export const CreateCrmActivitySchema = z.object({
   ownerUserId: z.string().uuid().nullable().optional(),
 });
 export const CrmActivitySchema = z.object({
-  id: z.string().uuid(), divisionId: z.string().nullable(), accountId: z.string().uuid().nullable(),
+  id: z.string().uuid(), divisionId: z.string().nullable(), enquiryId: z.string().uuid().nullable(), accountId: z.string().uuid().nullable(),
   contactId: z.string().uuid().nullable(), activityType: z.enum(["call","email","meeting","note","task","status_change"]),
   subject: z.string(), description: z.string().nullable(), outcome: z.string().nullable(),
   dueAt: z.string().datetime().nullable(), completedAt: z.string().datetime().nullable(),
@@ -115,7 +115,7 @@ export interface CrmMasterRepository {
   createContact(scope: CrmAccessScope, input: CreateCrmContact): Promise<unknown>;
   updateContact(scope: CrmAccessScope, id: string, input: UpdateCrmContact): Promise<unknown>;
   findContactDuplicates(scope: CrmAccessScope, email?: string, phone?: string): Promise<unknown>;
-  listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string, filters?: { ownerUserId?: string; overdue?: boolean; divisionId?: string }): Promise<unknown>;
+  listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string, filters?: { ownerUserId?: string; overdue?: boolean; divisionId?: string; enquiryId?: string }): Promise<unknown>;
   getActivitySummary(scope: CrmAccessScope, divisionId?: string): Promise<unknown>;
   listFollowUps(scope: CrmAccessScope, divisionId?: string, ownerUserId?: string): Promise<unknown>;
   createActivity(scope: CrmAccessScope, input: CreateCrmActivity): Promise<unknown>;
