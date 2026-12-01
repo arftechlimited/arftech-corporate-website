@@ -1,5 +1,5 @@
 -- ARFTECH product catalogue foundation.
--- Product media is URL-based: no product image or brochure binaries are stored in PostgreSQL.
+-- Product media is URL-based: no product image, video, or brochure binaries are stored in PostgreSQL.
 -- Publishing is a separate approval action; staff submissions remain private until approved.
 BEGIN;
 
@@ -17,7 +17,8 @@ CREATE TABLE catalogue_products (
   specifications jsonb NOT NULL DEFAULT '{}'::jsonb
     CHECK (jsonb_typeof(specifications) = 'object'),
   image_urls text[] NOT NULL DEFAULT '{}'
-    CHECK (cardinality(image_urls) <= 8),
+    CHECK (cardinality(image_urls) <= 3),
+  video_url text,
   brochure_url text,
   price numeric(14,2),
   currency char(3) NOT NULL DEFAULT 'NGN' CHECK (currency = 'NGN'),
@@ -64,9 +65,11 @@ CREATE INDEX idx_catalogue_products_creator
   ON catalogue_products (organisation_id, created_by_user_id, updated_at DESC);
 
 COMMENT ON TABLE catalogue_products IS
-  'Tenant-scoped ARFTECH catalogue. Images and brochures are external HTTPS URLs; binary media is not stored in the application database.';
+  'Tenant-scoped ARFTECH catalogue. Up to three images, one video, and brochures use external HTTPS URLs; binary media is not stored in the application database.';
 COMMENT ON COLUMN catalogue_products.image_urls IS
-  'Ordered external image URLs. API validation must allow HTTPS only and reject private/local hostnames.';
+  'Ordered external image URLs. Maximum three. API validation must allow HTTPS only and reject private/local hostnames.';
+COMMENT ON COLUMN catalogue_products.video_url IS
+  'Optional single external HTTPS video URL. API validation must allow HTTPS only and reject private/local hostnames.';
 COMMENT ON COLUMN catalogue_products.brochure_url IS
   'External HTTPS URL to a PDF brochure. The API stores only the link, not the file.';
 COMMENT ON COLUMN catalogue_products.payment_enabled IS
