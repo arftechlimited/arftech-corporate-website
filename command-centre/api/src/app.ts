@@ -35,7 +35,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   app.use(express.json({ limit: "100kb" }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
-  if (authenticationRouter) app.use(authenticationRouter);\n\n  // Public customer identity is isolated from staff OIDC/session authorization.\n  if (customerAccountRouter) app.use("/customer", customerAccountRouter);
+  if (authenticationRouter) app.use(authenticationRouter);\n\n  // Public customer identity is isolated from staff OIDC/session authorization.\n  if (customerAccountRouter) app.use("/customer", cors({\n    origin: "https://arftech.com.ng", credentials: true,\n    methods: ["GET", "POST", "OPTIONS"],\n    allowedHeaders: ["Accept", "Content-Type"], maxAge: 600,\n  }), customerAccountRouter);
 
   app.get("/healthz", (_req, res) => res.status(200).json({ status: "ok" }));
   
