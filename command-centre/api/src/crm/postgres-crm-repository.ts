@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
-import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity, UpdateCrmAccount, UpdateCrmContact, UpdateCrmActivity } from "./contracts.js";
+import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity, UpdateCrmAccount, UpdateCrmContact, UpdateCrmActivity, CreateSupportTicket, UpdateSupportTicket } from "./contracts.js";
 
 interface UserRow { id: string }
 interface EnquiryRow {
@@ -502,4 +502,65 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       return {id:x.id,divisionId:x.division_id,enquiryId:x.enquiry_id??null,accountId:x.account_id,contactId:x.contact_id,activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
     });
   }
+  async listSupportTickets(scope: CrmAccessScope) {
+    const result=await this.db.query<any>(
+      \`SELECT t.* FROM crm_support_tickets t
+       JOIN organisations o ON o.id=t.organisation_id AND o.status='active'
+       JOIN organisation_memberships m ON m.organisation_id=t.organisation_id AND m.membership_status='active'
+       JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+       WHERE t.organisation_id=$1::uuid AND u.identity_subject=$2
+         AND ($3::boolean=true OR t.division_id=ANY($4::text[]) OR t.assigned_to_user_id=u.id OR t.created_by_user_id=u.id)
+       ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
+         t.updated_at DESC LIMIT 200\`,
+      [scope.organisationId,scope.actorSubject,scope.organisationWide,scope.divisionIds]);
+    return result.rows.map((x:any)=>({id:x.id,ticketNumber:x.ticket_number,divisionId:x.division_id,category:x.category,
+      subject:x.subject,description:x.description,customerName:x.customer_name,customerEmail:x.customer_email,
+      customerPhone:x.customer_phone,priority:x.priority,status:x.status,assignedToUserId:x.assigned_to_user_id,
+      resolution:x.resolution,createdAt:new Date(x.created_at).toISOString(),updatedAt:new Date(x.updated_at).toISOString()}));
+  }
+  async createSupportTicket(scope: CrmAccessScope,input:CreateSupportTicket) {
+    if(input.divisionId&&!scope.organisationWide&&!scope.divisionIds.includes(input.divisionId))throw new Error("division_scope_denied");
+    return this.db.transaction(async tx=>{
+      const actorId=await activeActor(tx,scope);
+      if(input.assignedToUserId)await validateOwner(tx,scope.organisationId,input.assignedToUserId);
+      const id=this.uuid(),ticketNumber="ARF-SD-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+this.uuid().slice(0,6).toUpperCase();
+      const q=await tx.query<any>(\`INSERT INTO crm_support_tickets(id,organisation_id,division_id,ticket_number,category,subject,description,
+        customer_name,customer_email,customer_phone,priority,assigned_to_user_id,created_by_user_id)
+        VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::uuid,$13::uuid) RETURNING *\`,
+        [id,scope.organisationId,input.divisionId??null,ticketNumber,input.category,input.subject,input.description,input.customerName,
+         input.customerEmail??null,input.customerPhone??null,input.priority,input.assignedToUserId??null,actorId]);
+      await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_ticket.created','crm_support_ticket',$4,'success',$5,$6::jsonb)\`,
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({ticketNumber,category:input.category,priority:input.priority})]);
+      const x=q.rows[0];return {id:x.id,ticketNumber:x.ticket_number,divisionId:x.division_id,category:x.category,subject:x.subject,
+        description:x.description,customerName:x.customer_name,customerEmail:x.customer_email,customerPhone:x.customer_phone,
+        priority:x.priority,status:x.status,assignedToUserId:x.assigned_to_user_id,resolution:x.resolution,
+        createdAt:new Date(x.created_at).toISOString(),updatedAt:new Date(x.updated_at).toISOString()};
+    });
+  }
+  async updateSupportTicket(scope:CrmAccessScope,id:string,input:UpdateSupportTicket) {
+    return this.db.transaction(async tx=>{
+      const actorId=await activeActor(tx,scope);
+      const locked=await tx.query<any>(\`SELECT id FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid
+        AND ($3::boolean=true OR division_id=ANY($4::text[]) OR assigned_to_user_id=$5::uuid OR created_by_user_id=$5::uuid) FOR UPDATE\`,
+        [id,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+      if(!locked.rows[0])return null;
+      if(input.assignedToUserId)await validateOwner(tx,scope.organisationId,input.assignedToUserId);
+      if(input.status==="resolved"&&!(input.resolution||"").trim())throw new Error("support_ticket_resolution_required");
+      const sets:string[]=[],values:unknown[]=[];
+      for(const [key,col] of [["status","status"],["priority","priority"],["assignedToUserId","assigned_to_user_id"],["resolution","resolution"]] as const){
+        if((input as any)[key]!==undefined){values.push((input as any)[key]);sets.push(\`\${col}=$\${values.length}\${key==="assignedToUserId"?"::uuid":""}\`);}
+      }
+      sets.push("updated_at=now()");values.push(id,scope.organisationId);
+      const q=await tx.query<any>(\`UPDATE crm_support_tickets SET \${sets.join(",")} WHERE id=$\${values.length-1}::uuid AND organisation_id=$\${values.length}::uuid RETURNING *\`,values);
+      await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_ticket.updated','crm_support_ticket',$4,'success',$5,$6::jsonb)\`,
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({changedFields:Object.keys(input),status:input.status??null,priority:input.priority??null})]);
+      const x=q.rows[0];return {id:x.id,ticketNumber:x.ticket_number,divisionId:x.division_id,category:x.category,subject:x.subject,
+        description:x.description,customerName:x.customer_name,customerEmail:x.customer_email,customerPhone:x.customer_phone,
+        priority:x.priority,status:x.status,assignedToUserId:x.assigned_to_user_id,resolution:x.resolution,
+        createdAt:new Date(x.created_at).toISOString(),updatedAt:new Date(x.updated_at).toISOString()};
+    });
+  }
+
 }
