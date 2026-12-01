@@ -69,18 +69,6 @@ enquiryForm?.addEventListener("submit", (event) => {
 });
 
 
-// Add the compact Unique Store entry to the existing corporate navigation.
-const primaryNav = document.querySelector("#primary-navigation");
-if (primaryNav && !primaryNav.querySelector(".store-nav-link")) {
-  const storeLink = document.createElement("a");
-  storeLink.className = "store-nav-link";
-  storeLink.href = "store.html";
-  storeLink.textContent = "Unique Store";
-  const navCta = primaryNav.querySelector(".nav-cta");
-  primaryNav.insertBefore(storeLink, navCta || null);
-}
-
-
 // Load the small navigation treatment on every page that shares the corporate header.
 if (!document.querySelector('link[data-unique-store-styles]')) {
   const storeStyles = document.createElement("link");
