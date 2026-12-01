@@ -16,6 +16,7 @@ CREATE TABLE crm_orders (
   delivery_fee numeric(14,2) NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
   tax_amount numeric(14,2) NOT NULL DEFAULT 0 CHECK (tax_amount >= 0),
   total_amount numeric(14,2) NOT NULL CHECK (total_amount >= 0),
+  notes text,
   status varchar(24) NOT NULL DEFAULT 'pending_confirmation'
     CHECK (status IN ('pending_confirmation','confirmed','processing','fulfilled','cancelled')),
   created_by_user_id uuid NOT NULL,
