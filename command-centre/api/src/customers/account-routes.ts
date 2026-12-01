@@ -1,7 +1,8 @@
 import { randomBytes, createHash, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { z } from "zod";\nimport rateLimit from "express-rate-limit";
+import { z } from "zod";
+import rateLimit from "express-rate-limit";
 import type { PostgresDatabase } from "../database/postgres-database.js";
 
 const scrypt = promisify(scryptCallback);
