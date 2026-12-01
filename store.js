@@ -77,7 +77,7 @@ enquiryForm?.addEventListener("submit", (event) => {
     "Product or service: " + fields.get("item"),
     "Enquiry type: " + fields.get("request"), "",
     "Additional details:", fields.get("message") || "Not provided"
-  ].join("\\n");
+  ].join("\n");
   const mailto = "mailto:info@arftech.com.ng?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
   const note = document.querySelector("#store-form-note");
   if (note) note.textContent = "Your email application is opening with the enquiry addressed to info@arftech.com.ng. Review and send the message to complete your enquiry.";
