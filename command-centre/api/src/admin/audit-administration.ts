@@ -89,8 +89,8 @@ export function createAuditAdministrationRouter(repository: PostgresAuditAdminis
   const router = Router();
   router.get("/audit-summary", requireAnyRole("super_admin", "executive"), async (req: Request, res: Response) => {
     const parsed = z.object({
-      from: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
-      to: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+      from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     }).strict().superRefine((v, ctx) => {
       if (v.from && v.to && v.from > v.to) ctx.addIssue({ code: "custom", message: "invalid_date_range" });
     }).safeParse(req.query);
