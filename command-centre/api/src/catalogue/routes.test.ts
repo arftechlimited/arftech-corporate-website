@@ -61,6 +61,7 @@ test("public catalogue returns only the configured tenant's approved product pro
     assert.equal(firstProduct.paymentEnabled, true);
     assert.match(queryText, /workflow_status='approved'/);
     assert.match(queryText, /is_published=true/);
+    assert.match(queryText, /verified=true/);
     assert.deepEqual(queryValues, ["arftech-limited"]);
   } finally {
     server.close();
