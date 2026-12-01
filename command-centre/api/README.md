@@ -258,3 +258,17 @@ Super administrators can configure organisation-scoped category policies using `
 ## Sequential approval stages
 
 Approval policy updates may include an ordered `stages` array (maximum eight). Each stage defines allowed approver roles and may optionally bind the stage to a specific active organisation member. On submission, the policy stages are snapshotted onto the approval record. Only the earliest undecided stage can act. Approval advances to the next stage without closing the request; rejection closes it immediately; approval of the final stage completes the request. Policy changes do not rewrite stages on requests already in progress. Migration `0018_approval_stages.sql` adds the policy templates and per-request stage records.
+
+
+## Scheduled CRM and approval reminders
+
+The API includes an idempotent reminder runner:
+
+- Command: `npm run notifications:reminders` (from `command-centre/api`).
+- It creates in-app notifications for assigned staff with open CRM activities due within the next 24 hours, and escalates approval stages that have exceeded their configured escalation window.
+- Database uniqueness keys prevent duplicate reminder notifications on retries; the runner does not send email, SMS or push messages.
+- A GitHub Actions workflow at `.github/workflows/arftech-reminders.yml` schedules the runner daily at 08:00 UTC (09:00 West Africa Time) and also supports manual dispatch.
+- Before the workflow can run successfully, add the PostgreSQL connection string as the repository Actions secret `DATABASE_URL`. If the database requires SSL, set the repository Actions variable `PGSSL` to `true`; otherwise leave it unset.
+- Keep the database credential restricted to Actions secrets. Never put it in source code, workflow YAML, issue comments or logs.
+- This workflow runs the existing reminder CLI; it does not apply migrations. Apply reviewed migrations separately through the protected migration procedure.
+- Email and push delivery are not configured. The current job creates in-app notifications only.
