@@ -82,6 +82,43 @@ function setupMediaViewer() {
 }
 const mediaViewer = setupMediaViewer();
 
+const detailsDialog = (() => {
+  const dialog = document.createElement("dialog");
+  dialog.className = "store-details-dialog";
+  dialog.setAttribute("aria-label", "Full product details");
+  dialog.innerHTML = '<button class="store-details-close" type="button" aria-label="Close product details">×</button><div class="store-details-content"></div>';
+  document.body.append(dialog);
+  dialog.querySelector(".store-details-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  return dialog;
+})();
+function openProductDetails(item) {
+  if (!detailsDialog || !item) return;
+  const specs = item.specifications && typeof item.specifications === "object" ? item.specifications : {};
+  const section = (heading, value) => {
+    if (!value || (Array.isArray(value) && !value.length)) return "";
+    const content = Array.isArray(value)
+      ? '<ul>' + value.map(entry => '<li>' + escapeHTML(entry) + '</li>').join("") + '</ul>'
+      : '<p>' + escapeHTML(value).replace(/\n/g, "<br>") + '</p>';
+    return '<section class="store-detail-section"><h3>' + heading + '</h3>' + content + '</section>';
+  };
+  const availability = ({in_stock:"In stock",limited:"Limited availability",out_of_stock:"Currently unavailable",on_request:"Availability on request"})[item.availability] || "Contact us to confirm";
+  const content = detailsDialog.querySelector(".store-details-content");
+  content.innerHTML =
+    '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
+    '<div class="store-details-heading"><div><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div><div class="store-details-availability">' + escapeHTML(availability) + '</div></div>' +
+    section("Full product description", specs.fullDescription) +
+    section("Key features", specs.keyFeatures) +
+    section("Key benefits", specs.keyBenefits) +
+    section("Technical specifications", specs.technicalSpecifications) +
+    section("Application instructions", specs.applicationInstructions) +
+    section("Safety information", specs.safetyInformation) +
+    '<div class="store-details-footer"><span>' + (item.price && Number(item.price) > 0 ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</span><button class="store-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire about this product <b>↗</b></button></div>' +
+    (item.brochureUrl ? '<a class="store-details-brochure" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View product brochure ↗</a>' : "");
+  detailsDialog.showModal();
+}
+
+
 function openMediaViewer(type, source, title) {
   if (!mediaViewer || !source) return;
   const stage = mediaViewer.querySelector(".store-media-stage");
@@ -124,6 +161,7 @@ function renderStore(selectedCategory = "All categories") {
         <div class="store-product-copy">
           <h3>${escapeHTML(item.name)}</h3>
           <p>${escapeHTML(item.description || "")}</p>
+          <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}">View full product details <span>↗</span></button>
           <div class="store-product-bottom">
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
             <div class="store-product-actions">
@@ -151,6 +189,18 @@ categoryRoot?.addEventListener("click", (event) => {
 });
 
 productRoot?.addEventListener("click", (event) => {
+  const detailsButton = event.target.closest("[data-details-id]");
+  if (detailsButton) {
+    const item = storeItems.find(entry => entry.id === detailsButton.dataset.detailsId);
+    if (item) openProductDetails(item);
+    return;
+  }
+  const detailEnquire = event.target.closest("[data-detail-enquire]");
+  if (detailEnquire) {
+    const item = storeItems.find(entry => entry.id === detailEnquire.dataset.detailEnquire);
+    if (item) { detailsDialog.close(); openEnquiry(item); }
+    return;
+  }
   const videoButton = event.target.closest("[data-gallery-video]");
   if (videoButton) {
     videoButton.classList.add("active");
