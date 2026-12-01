@@ -25,7 +25,8 @@ import { PostgresContractRepository } from "./contracts/postgres-contract-reposi
 import { createCatalogueRouter, createPublicCatalogueRouter } from "./catalogue/routes.js";
 import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier.js";
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
-import { createOrderRouter } from "./orders/routes.js";\nimport { createCustomerAccountRouter } from "./customers/account-routes.js";
+import { createOrderRouter } from "./orders/routes.js";
+import { createCustomerAccountRouter } from "./customers/account-routes.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -89,7 +90,12 @@ const publicEnquiryNotifier = quotationEmailConfiguredCount === 2
   : undefined;
 const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
-const orderRouter = database ? createOrderRouter(database) : undefined;\nconst customerAccountRouter = createCustomerAccountRouter(database, {\n  resendApiKey: process.env.RESEND_API_KEY,\n  emailFrom: process.env.EMAIL_FROM,\n  publicBaseUrl: process.env.CUSTOMER_ACCOUNT_BASE_URL || "https://arftech.com.ng",\n});
+const orderRouter = database ? createOrderRouter(database) : undefined;
+const customerAccountRouter = createCustomerAccountRouter(database, {
+  resendApiKey: process.env.RESEND_API_KEY,
+  emailFrom: process.env.EMAIL_FROM,
+  publicBaseUrl: process.env.CUSTOMER_ACCOUNT_BASE_URL || "https://arftech.com.ng",
+});
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
