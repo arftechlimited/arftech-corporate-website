@@ -504,14 +504,14 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
   }
   async listSupportTickets(scope: CrmAccessScope) {
     const result=await this.db.query<any>(
-      \`SELECT t.* FROM crm_support_tickets t
+      `SELECT t.* FROM crm_support_tickets t
        JOIN organisations o ON o.id=t.organisation_id AND o.status='active'
        JOIN organisation_memberships m ON m.organisation_id=t.organisation_id AND m.membership_status='active'
        JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
        WHERE t.organisation_id=$1::uuid AND u.identity_subject=$2
          AND ($3::boolean=true OR t.division_id=ANY($4::text[]) OR t.assigned_to_user_id=u.id OR t.created_by_user_id=u.id)
        ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
-         t.updated_at DESC LIMIT 200\`,
+         t.updated_at DESC LIMIT 200`,
       [scope.organisationId,scope.actorSubject,scope.organisationWide,scope.divisionIds]);
     return result.rows.map((x:any)=>({id:x.id,ticketNumber:x.ticket_number,divisionId:x.division_id,category:x.category,
       subject:x.subject,description:x.description,customerName:x.customer_name,customerEmail:x.customer_email,
@@ -524,13 +524,13 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       const actorId=await activeActor(tx,scope);
       if(input.assignedToUserId)await validateOwner(tx,scope.organisationId,input.assignedToUserId);
       const id=this.uuid(),ticketNumber="ARF-SD-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+this.uuid().slice(0,6).toUpperCase();
-      const q=await tx.query<any>(\`INSERT INTO crm_support_tickets(id,organisation_id,division_id,ticket_number,category,subject,description,
+      const q=await tx.query<any>(`INSERT INTO crm_support_tickets(id,organisation_id,division_id,ticket_number,category,subject,description,
         customer_name,customer_email,customer_phone,priority,assigned_to_user_id,created_by_user_id)
-        VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::uuid,$13::uuid) RETURNING *\`,
+        VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::uuid,$13::uuid) RETURNING *`,
         [id,scope.organisationId,input.divisionId??null,ticketNumber,input.category,input.subject,input.description,input.customerName,
          input.customerEmail??null,input.customerPhone??null,input.priority,input.assignedToUserId??null,actorId]);
-      await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
-        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_ticket.created','crm_support_ticket',$4,'success',$5,$6::jsonb)\`,
+      await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_ticket.created','crm_support_ticket',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({ticketNumber,category:input.category,priority:input.priority})]);
       const x=q.rows[0];return {id:x.id,ticketNumber:x.ticket_number,divisionId:x.division_id,category:x.category,subject:x.subject,
         description:x.description,customerName:x.customer_name,customerEmail:x.customer_email,customerPhone:x.customer_phone,
@@ -541,8 +541,8 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
   async updateSupportTicket(scope:CrmAccessScope,id:string,input:UpdateSupportTicket) {
     return this.db.transaction(async tx=>{
       const actorId=await activeActor(tx,scope);
-      const locked=await tx.query<any>(\`SELECT id,status,resolution FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid
-        AND ($3::boolean=true OR division_id=ANY($4::text[]) OR assigned_to_user_id=$5::uuid OR created_by_user_id=$5::uuid) FOR UPDATE\`,
+      const locked=await tx.query<any>(`SELECT id,status,resolution FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid
+        AND ($3::boolean=true OR division_id=ANY($4::text[]) OR assigned_to_user_id=$5::uuid OR created_by_user_id=$5::uuid) FOR UPDATE`,
         [id,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
       if(!locked.rows[0])return null;
       if(locked.rows[0].status==="closed"&&input.status&&input.status!=="closed")throw new Error("support_ticket_closed");
@@ -550,12 +550,12 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       if(input.status==="resolved"&&!((input.resolution??locked.rows[0].resolution)||"").trim())throw new Error("support_ticket_resolution_required");
       const sets:string[]=[],values:unknown[]=[];
       for(const [key,col] of [["status","status"],["priority","priority"],["assignedToUserId","assigned_to_user_id"],["resolution","resolution"]] as const){
-        if((input as any)[key]!==undefined){values.push((input as any)[key]);sets.push(\`\${col}=$\${values.length}\${key==="assignedToUserId"?"::uuid":""}\`);}
+        if((input as any)[key]!==undefined){values.push((input as any)[key]);sets.push(`\${col}=$\${values.length}\${key==="assignedToUserId"?"::uuid":""}`);}
       }
       sets.push("updated_at=now()");values.push(id,scope.organisationId);
-      const q=await tx.query<any>(\`UPDATE crm_support_tickets SET \${sets.join(",")} WHERE id=$\${values.length-1}::uuid AND organisation_id=$\${values.length}::uuid RETURNING *\`,values);
-      await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
-        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_ticket.updated','crm_support_ticket',$4,'success',$5,$6::jsonb)\`,
+      const q=await tx.query<any>(`UPDATE crm_support_tickets SET \${sets.join(",")} WHERE id=$\${values.length-1}::uuid AND organisation_id=$\${values.length}::uuid RETURNING *`,values);
+      await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_ticket.updated','crm_support_ticket',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({changedFields:Object.keys(input),status:input.status??null,priority:input.priority??null})]);
       const x=q.rows[0];return {id:x.id,ticketNumber:x.ticket_number,divisionId:x.division_id,category:x.category,subject:x.subject,
         description:x.description,customerName:x.customer_name,customerEmail:x.customer_email,customerPhone:x.customer_phone,
@@ -566,14 +566,14 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
 
   async listSupportCommunications(scope:CrmAccessScope,ticketId:string) {
     const result=await this.db.query<any>(
-      \`SELECT c.* FROM crm_support_communications c
+      `SELECT c.* FROM crm_support_communications c
        JOIN crm_support_tickets t ON t.id=c.ticket_id AND t.organisation_id=c.organisation_id
        JOIN organisations o ON o.id=t.organisation_id AND o.status='active'
        JOIN organisation_memberships m ON m.organisation_id=t.organisation_id AND m.membership_status='active'
        JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
        WHERE c.ticket_id=$1::uuid AND c.organisation_id=$2::uuid AND u.identity_subject=$3
          AND ($4::boolean=true OR t.division_id=ANY($5::text[]) OR t.assigned_to_user_id=u.id OR t.created_by_user_id=u.id)
-       ORDER BY c.occurred_at DESC,c.created_at DESC LIMIT 200\`,
+       ORDER BY c.occurred_at DESC,c.created_at DESC LIMIT 200`,
       [ticketId,scope.organisationId,scope.actorSubject,scope.organisationWide,scope.divisionIds]);
     return result.rows.map((x:any)=>({id:x.id,ticketId:x.ticket_id,channel:x.channel,direction:x.direction,
       subject:x.subject,message:x.message,occurredAt:new Date(x.occurred_at).toISOString(),
@@ -584,19 +584,19 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
     return this.db.transaction(async tx=>{
       const actorId=await activeActor(tx,scope);
       const ticket=await tx.query<any>(
-        \`SELECT id FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid
+        `SELECT id FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid
          AND ($3::boolean=true OR division_id=ANY($4::text[]) OR assigned_to_user_id=$5::uuid OR created_by_user_id=$5::uuid)
-         FOR UPDATE\`,
+         FOR UPDATE`,
         [ticketId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
       if(!ticket.rows[0])return null;
       const id=this.uuid();
       const q=await tx.query<any>(
-        \`INSERT INTO crm_support_communications(id,organisation_id,ticket_id,channel,direction,subject,message,occurred_at,created_by_user_id)
-         VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,COALESCE($8::timestamptz,now()),$9::uuid) RETURNING *\`,
+        `INSERT INTO crm_support_communications(id,organisation_id,ticket_id,channel,direction,subject,message,occurred_at,created_by_user_id)
+         VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,COALESCE($8::timestamptz,now()),$9::uuid) RETURNING *`,
         [id,scope.organisationId,ticketId,input.channel,input.direction,input.subject??null,input.message,input.occurredAt??null,actorId]);
-      await tx.query(\`UPDATE crm_support_tickets SET updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid\`,[ticketId,scope.organisationId]);
-      await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
-        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_communication.logged','crm_support_ticket',$4,'success',$5,$6::jsonb)\`,
+      await tx.query(`UPDATE crm_support_tickets SET updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid`,[ticketId,scope.organisationId]);
+      await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+        VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_communication.logged','crm_support_ticket',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,ticketId,this.uuid(),JSON.stringify({channel:input.channel,direction:input.direction})]);
       const x=q.rows[0];return {id:x.id,ticketId:x.ticket_id,channel:x.channel,direction:x.direction,subject:x.subject,
         message:x.message,occurredAt:new Date(x.occurred_at).toISOString(),loggedAt:new Date(x.created_at).toISOString(),loggedByUserId:x.created_by_user_id};
