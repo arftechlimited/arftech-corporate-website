@@ -47,6 +47,7 @@ function setView(key){
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===key));
  const view=$("#viewContent");
  if(key==="overview"){ view.innerHTML=overview(); if(executiveOverviewData) renderExecutiveOverview(executiveOverviewData); }
+ else if(key==="notifications"){ view.innerHTML=notificationsView(); loadNotifications(false); }
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
@@ -314,7 +315,7 @@ async function api(path,options={}){
  return data;
 }
 function setAuthenticated(user){
- currentUser=user;$("#signInLink").hidden=!!user;$("#signOutButton").hidden=!user;
+ currentUser=user;$("#signInLink").hidden=!!user;$("#signOutButton").hidden=!user;$("#notificationTrigger").hidden=!user;
  $("#userAvatar").textContent=user?String(user.subject||"A").slice(0,1).toUpperCase():"—";
  document.querySelectorAll(".admin-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
  document.querySelectorAll(".audit-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
@@ -327,8 +328,10 @@ async function refreshIdentity(){
   $("#connectionText").textContent="Signed in. Access is determined by current organisation membership and server-side roles.";
   $("#connectionStatus").textContent="AUTHENTICATED";$("#connectionStatus").style.color="#a5d6a7";$(".connection-dot").style.background="#8fc99a";
   if(data.roles.includes("super_admin")||data.roles.includes("executive")) await loadExecutiveOverview();
+  await refreshNotificationCount();
  }catch(error){
   setAuthenticated(null);
+  $("#notificationBadge").hidden=true;
   executiveOverviewData = null;
   if(error.message==="identity_provider_not_configured"||error.message.includes("Failed to fetch")){
    $("#connectionTitle").textContent="Secure sign-in is not connected";
@@ -336,6 +339,44 @@ async function refreshIdentity(){
   }else{$("#connectionTitle").textContent="Sign-in required";$("#connectionText").textContent="Sign in through the configured identity provider to access authorised workspaces.";}
  }
 }
+
+let notificationUnreadCount=0;
+function notificationsView(){
+ return '<div class="notification-toolbar"><div><div class="eyebrow">PERSONAL INBOX</div><h2>Notifications</h2><p class="panel-sub">Private updates for your signed-in ARFTECH account.</p></div><div class="notification-controls"><button type="button" class="secondary-button" id="notificationAll" aria-pressed="true">All</button><button type="button" class="secondary-button" id="notificationUnread" aria-pressed="false">Unread</button><button type="button" class="secondary-button" id="notificationRefresh">Refresh</button></div></div><div class="notification-summary" id="notificationSummary" role="status">Loading your inbox…</div><section class="notification-list" id="notificationList"><div class="empty-state">Loading notifications…</div></section>';
+}
+async function refreshNotificationCount(){
+ if(!currentUser)return;
+ try{
+  const data=await api("/api/notifications/unread-count");
+  notificationUnreadCount=Number(data.unreadCount)||0;
+  const badge=$("#notificationBadge");
+  badge.textContent=notificationUnreadCount>99?"99+":String(notificationUnreadCount);
+  badge.hidden=notificationUnreadCount===0;
+  $("#notificationTrigger").setAttribute("aria-label",notificationUnreadCount?notificationUnreadCount+" unread notifications":"Notifications");
+ }catch{/* Keep the inbox badge quiet when notification storage is not configured. */}
+}
+let notificationUnreadOnly=false;
+async function loadNotifications(unreadOnly=notificationUnreadOnly){
+ notificationUnreadOnly=unreadOnly;
+ const target=$("#notificationList"),summary=$("#notificationSummary");
+ if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading notifications…</div>';
+ try{
+  const data=await api("/api/notifications"+(unreadOnly?"?unreadOnly=true":""));
+  const items=Array.isArray(data.notifications)?data.notifications:[];
+  summary.textContent=items.length+" notification"+(items.length===1?"":"s")+(unreadOnly?" · unread only":"");
+  $("#notificationAll")?.setAttribute("aria-pressed",String(!unreadOnly));
+  $("#notificationUnread")?.setAttribute("aria-pressed",String(unreadOnly));
+  if(!items.length){target.innerHTML='<div class="empty-state">'+(unreadOnly?"You are all caught up. No unread notifications.":"No notifications yet. Important updates will appear here.")+'</div>';await refreshNotificationCount();return;}
+  target.innerHTML=items.map(n=>{
+   const urgent=n.eventType==="approval_escalated"||n.eventType==="crm_follow_up_due";
+   const route=n.resourceType==="approval"||n.eventType.startsWith("approval_")?"approvals":n.resourceType==="crm_activity"||n.resourceType==="enquiry"||n.eventType.startsWith("crm_")?"crm":n.resourceType==="task"?"tasks":"";
+   return '<article class="notification-card '+(n.readAt?'is-read':'is-unread')+'" data-notification-id="'+esc(n.id)+'"><div class="notification-card-top"><span class="notification-type '+(urgent?'priority':'')+'">'+esc(n.eventType.replaceAll("_"," "))+'</span><time>'+esc(new Date(n.createdAt).toLocaleString())+'</time></div><h3>'+esc(n.title)+'</h3><p>'+esc(n.body)+'</p><div class="notification-actions">'+(route?'<button type="button" class="secondary-button" data-notification-open="'+esc(n.id)+'" data-notification-route="'+route+'">Open '+(route==="crm"?"CRM":route==="approvals"?"approvals":"tasks")+'</button>':'')+(!n.readAt?'<button type="button" class="secondary-button" data-notification-read="'+esc(n.id)+'">Mark as read</button>':'<span class="notification-read-label">Read</span>')+'</div></article>';
+  }).join("");
+  await refreshNotificationCount();
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'<br>Notifications are available after secure sign-in and database configuration.</div>';summary.textContent="Inbox unavailable";}
+}
+
 function renderExecutiveOverview(data){
  const metrics={activeProjects:data.organisation.activeProjects,projectsAtRisk:data.organisation.projectsAtRisk,openTasks:data.organisation.openTasks,pendingApprovals:data.organisation.pendingApprovals};
  Object.entries(metrics).forEach(([key,value])=>{
@@ -591,4 +632,23 @@ document.addEventListener("click",event=>{
  if(button.id==="refreshAudit"){loadAudit();return;}
  if(button.id==="auditPrevious"&&auditPage>1){auditPage--;loadAudit();return;}
  if(button.id==="auditNext"&&auditPage<auditPages){auditPage++;loadAudit();}
+});
+
+
+document.addEventListener("click",async event=>{
+ const trigger=event.target.closest("#notificationTrigger");
+ if(trigger){setView("notifications");return;}
+ if(event.target.closest("#notificationAll")){loadNotifications(false);return;}
+ if(event.target.closest("#notificationUnread")){loadNotifications(true);return;}
+ if(event.target.closest("#notificationRefresh")){loadNotifications(notificationUnreadOnly);return;}
+ const read=event.target.closest("[data-notification-read]");
+ const open=event.target.closest("[data-notification-open]");
+ if(!read&&!open)return;
+ const id=(read||open).dataset.notificationRead||(open&&open.dataset.notificationOpen);
+ try{
+  if(read||open){await api("/api/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH",body:JSON.stringify({read:true})});}
+  await refreshNotificationCount();
+  if(open){setView(open.dataset.notificationRoute);return;}
+  await loadNotifications(notificationUnreadOnly);
+ }catch(error){alert(error.message);}
 });
