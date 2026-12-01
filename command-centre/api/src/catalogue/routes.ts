@@ -232,3 +232,28 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
 
   return router;
 }
+
+
+export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisationSlug = process.env.PUBLIC_CATALOGUE_ORGANISATION_SLUG || "arftech-limited"): RequestHandler {
+  const router = Router();
+  router.get("/catalogue/products", async (_req, res) => {
+    if (!db) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    try {
+      const rows = await db.query<ProductRow>(
+        `SELECT ${productSelect.replace(",workflow_status,is_published", ",workflow_status,is_published")}
+         FROM catalogue_products p
+         JOIN organisations o ON o.id=p.organisation_id
+         WHERE o.slug=$1 AND o.status='active'
+           AND p.workflow_status='approved' AND p.is_published=true
+         ORDER BY p.category,p.published_at DESC,p.name ASC
+         LIMIT 100`,
+        [organisationSlug]);
+      res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.status(200).json({ products: rows.rows.map(present) });
+    } catch {
+      res.status(503).json({ error: "public_catalogue_temporarily_unavailable" });
+    }
+  });
+  return router;
+}
