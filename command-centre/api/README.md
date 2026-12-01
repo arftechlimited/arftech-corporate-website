@@ -330,6 +330,13 @@ The CRM quotation workflow is available under each customer enquiry:
 - Migration `0036_crm_order_fulfilment_checklist.sql` adds the JSONB checklist with a database shape constraint. Apply it after migrations `0030`–`0035` using the approved backup and migration procedure.
 
 
+## Dispatch and delivery record
+
+- Staff can record the dispatch date, delivery company/provider, driver or handler name and phone, proof-of-delivery reference, and delivered date.
+- The delivered date cannot be earlier than the dispatch date; a dispatch date is required before a delivered date can be saved.
+- \`PATCH /api/orders/:orderId/dispatch-details\` uses the same tenant/division/ownership/assignment access scope as order operations. Audit metadata records field-presence flags only, not driver contact details or proof references.
+- Migration \`0038_crm_order_dispatch.sql\` adds the dispatch and delivery fields. Apply after \`0037\` through the approved, backed-up migration procedure; it is not applied automatically.
+
 ## Order delivery details
 
 - Staff can record the delivery recipient's name, phone number and address, plus an optional delivery reference/tracking number and delivery instructions.
