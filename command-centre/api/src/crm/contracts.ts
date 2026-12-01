@@ -111,8 +111,8 @@ export type CreateCrmActivity = z.infer<typeof CreateCrmActivitySchema>;
 
 export const SupportPerformanceSchema=z.object({
  tickets:z.object({total:z.number().int().nonnegative(),open:z.number().int().nonnegative(),completed:z.number().int().nonnegative(),urgent:z.number().int().nonnegative(),averageAgeDays:z.number().nonnegative()}),
- satisfaction:z.object({responses:z.number().int().nonnegative(),averageRating:z.number().nullable(),fiveStar:z.number().int().nonnegative(),lowRatings:z.number().int().nonnegative()}),
- categories:z.array(z.object({category:z.string(),tickets:z.number().int().nonnegative(),averageRating:z.number().nullable()})).max(20),
+ satisfaction:z.object({responses:z.number().int().nonnegative(),averageRating:z.number().min(1).max(5).nullable(),fiveStar:z.number().int().nonnegative(),lowRatings:z.number().int().nonnegative()}),
+ categories:z.array(z.object({category:z.string(),tickets:z.number().int().nonnegative(),averageRating:z.number().min(1).max(5).nullable()})).max(20),
  monthly:z.array(z.object({month:z.string(),tickets:z.number().int().nonnegative(),completed:z.number().int().nonnegative()})).max(12),
 });
 export const SupportFeedbackRatingSchema=z.number().int().min(1).max(5);
