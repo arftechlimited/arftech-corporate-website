@@ -208,7 +208,7 @@ function moduleTable(headers,rows){
  return '<table class="user-table work-table"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 }
 function whatsappCustomerLink(phone, message){
- let digits=String(phone||"").replace(/\\D/g,"");
+ let digits=String(phone||"").replace(/\D/g,"");
  if(digits.startsWith("0"))digits="234"+digits.slice(1);
  else if(digits.length===10)digits="234"+digits;
  if(digits.length<10||digits.length>15)return "";
