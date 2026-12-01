@@ -101,6 +101,36 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
     } catch { return res.status(503).json({ error: "quotations_temporarily_unavailable" }); }
   });
 
+  router.get("/quotations/:quotationId/history", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async (req,res) => {
+    const p=req.principal!;
+    if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.quotationId);
+    if(!id.success)return res.status(400).json({error:"invalid_quotation_id"});
+    try {
+      const rows=await db.query<any>(`SELECT a.action,a.outcome,a.metadata,a.occurred_at,
+          u.display_name AS actor_name,u.email AS actor_email
+        FROM audit_events a
+        JOIN crm_quotations q ON q.id::text=a.resource_id AND q.organisation_id=a.organisation_id
+        JOIN organisation_memberships m ON m.organisation_id=q.organisation_id
+        JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+        WHERE q.id=$1::uuid AND q.organisation_id=$2::uuid AND u.identity_subject=$3
+          AND m.membership_status='active'
+          AND ($4::boolean=true OR EXISTS (SELECT 1 FROM enquiries e WHERE e.id=q.enquiry_id
+            AND (e.division_id=ANY($5::text[]) OR e.owner_user_id=u.id)))
+          AND a.resource_type='crm_quotation'
+          AND a.action IN ('crm.quotation.created','crm.quotation.updated','crm.quotation.approved',
+            'crm.quotation.rejected','crm.quotation.email_sent')
+        ORDER BY a.occurred_at DESC LIMIT 100`,
+        [id.data,p.organisationId,p.subject,scope(p).organisationWide,p.divisionIds]);
+      return res.json({history:rows.rows.map((r:any)=>({
+        action:r.action,outcome:r.outcome,metadata:r.metadata||{},
+        occurredAt:new Date(r.occurred_at).toISOString(),
+        actorName:r.actor_name||r.actor_email||"Authorised staff",
+        actorEmail:r.actor_email||null
+      }))});
+    } catch { return res.status(503).json({error:"quotation_history_unavailable"}); }
+  });
+
   router.post("/quotations", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async (req,res) => {
     const p=req.principal!;
     if(!db||!p.organisationId)return unavailable(res);
