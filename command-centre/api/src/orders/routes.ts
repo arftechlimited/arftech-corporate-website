@@ -16,7 +16,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(!db||!p.organisationId)return unavailable(res);
     try {
       const rows=await db.query<any>(`SELECT o.id,o.order_number,o.quotation_id,o.enquiry_id,o.customer_name,o.customer_email,
-        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.notes,o.status,o.assigned_to_user_id,o.created_at,o.updated_at,q.quote_number,assignee.display_name AS assignee_name
+        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.notes,o.status,o.assigned_to_user_id,o.fulfilment_checklist,o.created_at,o.updated_at,q.quote_number,assignee.display_name AS assignee_name
         FROM crm_orders o JOIN crm_quotations q ON q.id=o.quotation_id AND q.organisation_id=o.organisation_id LEFT JOIN platform_users assignee ON assignee.id=o.assigned_to_user_id
         JOIN organisation_memberships m ON m.organisation_id=o.organisation_id
         JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
@@ -28,7 +28,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         id:r.id,orderNumber:r.order_number,quotationId:r.quotation_id,enquiryId:r.enquiry_id,quoteNumber:r.quote_number,
         customerName:r.customer_name,customerEmail:r.customer_email,currency:r.currency,items:r.items,
         subtotal:Number(r.subtotal),discountAmount:Number(r.discount_amount),deliveryFee:Number(r.delivery_fee),
-        taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),notes:r.notes,status:r.status,assignedToUserId:r.assigned_to_user_id,assignedToName:r.assignee_name,
+        taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),notes:r.notes,status:r.status,assignedToUserId:r.assigned_to_user_id,assignedToName:r.assignee_name,fulfilmentChecklist:r.fulfilment_checklist,
         createdAt:new Date(r.created_at).toISOString(),updatedAt:new Date(r.updated_at).toISOString()
       }))});
     } catch { return res.status(503).json({error:"orders_temporarily_unavailable"}); }
@@ -174,6 +174,40 @@ export function createOrderRouter(db?: ApprovalDatabase) {
       if(!saved)return res.status(404).json({error:"order_not_found_or_forbidden"});
       return res.status(201).json({update:{id:saved.id,createdAt:new Date(saved.created_at).toISOString()}});
     }catch{return res.status(409).json({error:"order_update_failed"});}
+  });
+
+  router.patch("/orders/:orderId/checklist", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.orderId);
+    const checklistSchema=z.object({
+      preparation:z.boolean(),qualityCheck:z.boolean(),dispatch:z.boolean(),deliveryConfirmation:z.boolean()
+    }).strict();
+    const body=z.object({checklist:checklistSchema}).safeParse(req.body);
+    if(!id.success)return res.status(400).json({error:"invalid_order_id"});
+    if(!body.success)return res.status(400).json({error:"invalid_fulfilment_checklist"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const order=await tx.query<any>(`SELECT o.id,o.fulfilment_checklist,e.division_id,e.owner_user_id,o.assigned_to_user_id
+          FROM crm_orders o JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+          WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
+          AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)
+          FOR UPDATE OF o`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+        if(!order.rows[0])return null;
+        await tx.query(`UPDATE crm_orders SET fulfilment_checklist=$3::jsonb,updated_at=now()
+          WHERE id=$1::uuid AND organisation_id=$2::uuid`,
+          [id.data,p.organisationId,JSON.stringify(body.data.checklist)]);
+        await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.fulfilment_checklist_updated','crm_order',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({checklist:body.data.checklist})]);
+        return body.data.checklist;
+      });
+      if(!result)return res.status(404).json({error:"order_not_found_or_forbidden"});
+      return res.json({fulfilmentChecklist:result});
+    }catch{return res.status(409).json({error:"order_checklist_update_failed"});}
   });
 
   router.patch("/orders/:orderId/status", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
