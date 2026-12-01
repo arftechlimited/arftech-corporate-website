@@ -80,6 +80,16 @@ productRoot?.addEventListener("click", (event) => {
 
 enquiryForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const phoneField = enquiryForm.querySelector("#store-phone");
+  const emailField = enquiryForm.querySelector("#store-email");
+  phoneField?.setCustomValidity("");
+  emailField?.setCustomValidity("");
+  if (!phoneField?.value.trim() && !emailField?.value.trim()) {
+    phoneField?.setCustomValidity("Please provide a phone number or an email address.");
+    emailField?.setCustomValidity("Please provide a phone number or an email address.");
+    phoneField?.reportValidity();
+    return;
+  }
   if (!enquiryForm.reportValidity()) return;
   const fields = new FormData(enquiryForm);
   const requestType = String(fields.get("request") || "");
