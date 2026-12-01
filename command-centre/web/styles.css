@@ -242,3 +242,16 @@
 .action-centre-status.urgent{background:#49302a;color:#f2c5b6}
 .action-centre-footnote{margin-top:14px;color:var(--muted);font-size:10px;line-height:1.6}
 @media(max-width:760px){.action-centre-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.action-centre-metric{grid-column:1/-1}.action-centre-grid{grid-template-columns:1fr}}
+
+
+/* Executive reporting visualisation - client-side presentation of existing summary data */
+.report-cost-note{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:10px;line-height:1.6;background:var(--panel)}
+.report-performance{margin-top:16px;padding:18px}
+.division-performance{padding:14px 0;border-top:1px solid var(--line)}
+.division-performance>b{display:block;margin-bottom:10px;font-size:11px;color:#e4ece5}
+.division-performance-row{display:grid;grid-template-columns:130px minmax(60px,1fr) 34px;align-items:center;gap:10px;margin:8px 0}
+.division-performance-row span{font-size:10px;color:var(--muted)}
+.division-performance-row strong{font-size:10px;text-align:right;color:#e4ece5}
+.division-performance-track{height:7px;overflow:hidden;border-radius:99px;background:#26302a}
+.division-performance-track i{display:block;height:100%;border-radius:99px;background:#78977d}
+@media(max-width:520px){.division-performance-row{grid-template-columns:95px minmax(45px,1fr) 26px;gap:7px}}
