@@ -121,6 +121,37 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     });
 
 
+  router.patch("/catalogue/products/:productId", requireAnyRole(...roles), async (req, res) => {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId)) { res.status(400).json({ error: "invalid_product_id" }); return; }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    const parsed = ProductInputSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_product_input", details: parsed.error.flatten() }); return; }
+    try {
+      const product = await db.transaction(async tx => {
+        const actor = await tx.query<{ id: string }>(
+          `SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid JOIN organisations o ON o.id=m.organisation_id WHERE u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active' AND o.status='active' LIMIT 1 FOR SHARE OF u,m`,
+          [principal.organisationId, principal.subject]);
+        const actorId = actor.rows[0]?.id;
+        if (!actorId) throw new Error("active_organisation_membership_required");
+        const input = parsed.data;
+        const saved = await tx.query<ProductRow>(
+          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,availability=$11,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$12::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status IN ('draft','rejected') AND is_published=false RETURNING ${productSelect}`,
+          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify(input.specifications),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),input.availability,actorId]);
+        const row = saved.rows[0];
+        if (!row) throw new Error("catalogue_edit_not_allowed");
+        await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.product_updated','catalogue_product',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(),principal.organisationId,actorId,row.id,randomUUID(),JSON.stringify({category:input.category,imageCount:input.imageUrls.length,hasVideo:Boolean(input.videoUrl)})]);
+        return present(row);
+      });
+      res.setHeader("Cache-Control","no-store"); res.status(200).json({ product });
+    } catch (error) {
+      if (error instanceof Error && error.message === "active_organisation_membership_required") { res.status(403).json({ error: "active_organisation_membership_required" }); return; }
+      if (error instanceof Error && error.message === "catalogue_edit_not_allowed") { res.status(409).json({ error: "catalogue_edit_not_allowed" }); return; }
+      res.status(503).json({ error: "product_update_temporarily_unavailable" });
+    }
+  });
   const productIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const decisionRoles = ["super_admin"] as const;
 
