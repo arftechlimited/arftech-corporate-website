@@ -330,6 +330,13 @@ The CRM quotation workflow is available under each customer enquiry:
 - Migration `0036_crm_order_fulfilment_checklist.sql` adds the JSONB checklist with a database shape constraint. Apply it after migrations `0030`–`0035` using the approved backup and migration procedure.
 
 
+## Order completion and closure
+
+- Fulfilled is no longer available through the ordinary status-update endpoint. Staff must use the dedicated \`POST /api/orders/:orderId/close\` action.
+- Closure is permitted only for a processing order after all four checklist stages are complete and the delivered date, receiver name, customer confirmation date and time are recorded.
+- The closure action stores the closure timestamp, closing staff member and optional closure note, and writes an audit event. The closure note itself is not copied into audit metadata.
+- Migration \`0040_crm_order_closure.sql\` adds the closure fields. Apply after \`0039\` using the approved backup and migration procedure; it is not applied automatically.
+
 ## Customer delivery confirmation
 
 - The Order Register records the name of the person who physically received the order, their relationship to the customer, the confirmation date and time, and an optional note.
