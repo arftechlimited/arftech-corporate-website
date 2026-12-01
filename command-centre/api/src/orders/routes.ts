@@ -16,7 +16,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(!db||!p.organisationId)return unavailable(res);
     try {
       const rows=await db.query<any>(`SELECT o.id,o.order_number,o.quotation_id,o.enquiry_id,o.customer_name,o.customer_email,
-        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.notes,o.status,o.assigned_to_user_id,o.fulfilment_checklist,o.delivery_recipient_name,o.delivery_phone,o.delivery_address,o.delivery_reference,o.delivery_instructions,o.created_at,o.updated_at,q.quote_number,assignee.display_name AS assignee_name
+        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.notes,o.status,o.assigned_to_user_id,o.fulfilment_checklist,o.delivery_recipient_name,o.delivery_phone,o.delivery_address,o.delivery_reference,o.delivery_instructions,o.dispatch_date,o.delivery_provider,o.driver_name,o.driver_phone,o.proof_of_delivery_reference,o.delivered_date,o.created_at,o.updated_at,q.quote_number,assignee.display_name AS assignee_name
         FROM crm_orders o JOIN crm_quotations q ON q.id=o.quotation_id AND q.organisation_id=o.organisation_id LEFT JOIN platform_users assignee ON assignee.id=o.assigned_to_user_id
         JOIN organisation_memberships m ON m.organisation_id=o.organisation_id
         JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
@@ -28,7 +28,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         id:r.id,orderNumber:r.order_number,quotationId:r.quotation_id,enquiryId:r.enquiry_id,quoteNumber:r.quote_number,
         customerName:r.customer_name,customerEmail:r.customer_email,currency:r.currency,items:r.items,
         subtotal:Number(r.subtotal),discountAmount:Number(r.discount_amount),deliveryFee:Number(r.delivery_fee),
-        taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),notes:r.notes,status:r.status,assignedToUserId:r.assigned_to_user_id,assignedToName:r.assignee_name,fulfilmentChecklist:r.fulfilment_checklist,deliveryRecipientName:r.delivery_recipient_name,deliveryPhone:r.delivery_phone,deliveryAddress:r.delivery_address,deliveryReference:r.delivery_reference,deliveryInstructions:r.delivery_instructions,
+        taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),notes:r.notes,status:r.status,assignedToUserId:r.assigned_to_user_id,assignedToName:r.assignee_name,fulfilmentChecklist:r.fulfilment_checklist,deliveryRecipientName:r.delivery_recipient_name,deliveryPhone:r.delivery_phone,deliveryAddress:r.delivery_address,deliveryReference:r.delivery_reference,deliveryInstructions:r.delivery_instructions,dispatchDate:r.dispatch_date?new Date(r.dispatch_date).toISOString().slice(0,10):null,deliveryProvider:r.delivery_provider,driverName:r.driver_name,driverPhone:r.driver_phone,proofOfDeliveryReference:r.proof_of_delivery_reference,deliveredDate:r.delivered_date?new Date(r.delivered_date).toISOString().slice(0,10):null,
         createdAt:new Date(r.created_at).toISOString(),updatedAt:new Date(r.updated_at).toISOString()
       }))});
     } catch { return res.status(503).json({error:"orders_temporarily_unavailable"}); }
@@ -215,6 +215,46 @@ export function createOrderRouter(db?: ApprovalDatabase) {
       if(!result)return res.status(404).json({error:"order_not_found_or_forbidden"});
       return res.json({deliveryDetails:result});
     }catch{return res.status(409).json({error:"order_delivery_details_update_failed"});}
+  });
+
+  router.patch("/orders/:orderId/dispatch-details", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.orderId);
+    const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
+    const body=z.object({
+      dispatchDate:date,deliveryProvider:z.string().trim().max(160).nullable(),
+      driverName:z.string().trim().max(160).nullable(),driverPhone:z.string().trim().max(40).nullable(),
+      proofOfDeliveryReference:z.string().trim().max(160).nullable(),deliveredDate:date
+    }).strict().safeParse(req.body);
+    if(!id.success)return res.status(400).json({error:"invalid_order_id"});
+    if(!body.success)return res.status(400).json({error:"invalid_dispatch_details"});
+    if(body.data.driverPhone&&!/^[+0-9() .-]{7,40}$/.test(body.data.driverPhone))return res.status(400).json({error:"invalid_driver_phone"});
+    if(body.data.deliveredDate&&!body.data.dispatchDate)return res.status(400).json({error:"dispatch_date_required_before_delivery_date"});
+    if(body.data.deliveredDate&&body.data.dispatchDate&&body.data.deliveredDate<body.data.dispatchDate)return res.status(400).json({error:"delivery_date_before_dispatch_date"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const order=await tx.query<any>(\`SELECT o.id,e.division_id,e.owner_user_id,o.assigned_to_user_id FROM crm_orders o
+          JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+          WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
+          AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)
+          FOR UPDATE OF o\`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+        if(!order.rows[0])return null;
+        await tx.query(\`UPDATE crm_orders SET dispatch_date=$3::date,delivery_provider=$4,driver_name=$5,driver_phone=$6,
+          proof_of_delivery_reference=$7,delivered_date=$8::date,updated_at=now()
+          WHERE id=$1::uuid AND organisation_id=$2::uuid\`,
+          [id.data,p.organisationId,body.data.dispatchDate,body.data.deliveryProvider,body.data.driverName,body.data.driverPhone,body.data.proofOfDeliveryReference,body.data.deliveredDate]);
+        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.dispatch_details_updated','crm_order',$4,'success',$5,$6::jsonb)\`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({hasDispatchDate:!!body.data.dispatchDate,hasProvider:!!body.data.deliveryProvider,hasDriver:!!body.data.driverName,hasProofReference:!!body.data.proofOfDeliveryReference,hasDeliveredDate:!!body.data.deliveredDate})]);
+        return body.data;
+      });
+      if(!result)return res.status(404).json({error:"order_not_found_or_forbidden"});
+      return res.json({dispatchDetails:result});
+    }catch{return res.status(409).json({error:"order_dispatch_details_update_failed"});}
   });
 
   router.patch("/orders/:orderId/checklist", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
