@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101612">
+  <meta name="arftech-api-base" content="https://arftech-command-centre-shq5.onrender.com">
+  <meta name="description" content="View your ARFTECH customer wallet and transaction history.">
+  <title>My Wallet | ARFTECH LIMITED</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="customer-wallet.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html"><span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span></a>
+    <nav class="nav"><a href="store.html">Unique Store</a><a href="customer-account.html">My Account</a></nav>
+  </header>
+  <main class="wallet-page">
+    <div class="wallet-heading"><div class="section-kicker">ARFTECH / CUSTOMER WALLET</div><h1>My <em>Wallet</em></h1><p>Your shared balance for eligible ARFTECH purchases and services.</p></div>
+    <div id="wallet-message" class="wallet-message" role="status" aria-live="polite">Loading your secure wallet…</div>
+    <section id="wallet-content" hidden>
+      <article class="wallet-balance-card">
+        <div class="wallet-card-label">AVAILABLE BALANCE</div>
+        <div id="wallet-balance" class="wallet-balance">₦0.00</div>
+        <div class="wallet-currency">Nigerian Naira · NGN</div>
+        <div class="wallet-card-footer"><span>Wallet status</span><strong id="wallet-state">—</strong></div>
+      </article>
+      <div class="wallet-actions">
+        <form id="wallet-fund-form" class="wallet-fund-form"><label for="fund-amount">Amount to add (₦)</label><input id="fund-amount" name="amount" type="number" min="100" max="50000" step="1" value="1000" required><button type="submit" class="button button-primary">Continue to secure Paystack checkout</button></form><p>Test-mode funding only. Minimum ₦100; maximum ₦50,000 per attempt. Your wallet is credited only after server-side Paystack verification.</p>
+      </div>
+      <section class="wallet-history">
+        <div class="wallet-history-heading"><div><div class="section-kicker">ACCOUNT ACTIVITY</div><h2>Transaction history</h2></div><button id="refresh-wallet" type="button" class="wallet-refresh">Refresh</button></div>
+        <div id="wallet-transactions" class="wallet-transactions"><p>Loading transactions…</p></div>
+      </section>
+    </section>
+    <a class="wallet-back" href="customer-account.html">← Back to my account</a>
+  </main>
+  <footer class="footer"><p>ARFTECH LIMITED · Technology for what comes next.</p></footer>
+  <script src="customer-wallet.js"></script>
+</body>
+</html>

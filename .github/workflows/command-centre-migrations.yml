@@ -11,6 +11,7 @@ on:
       - "command-centre/api/src/approvals/**"
       - "command-centre/api/src/notifications/**"
       - "command-centre/api/src/security/**"
+      - "command-centre/api/src/customers/**"
       - "command-centre/api/tests/**"
       - "command-centre/api/package.json"
       - "command-centre/api/package-lock.json"
@@ -22,6 +23,7 @@ on:
       - "command-centre/api/src/crm/**"
       - "command-centre/api/src/quotations/**"
       - "command-centre/api/src/security/**"
+      - "command-centre/api/src/customers/**"
       - "command-centre/api/tests/**"
       - "command-centre/api/package.json"
       - "command-centre/api/package-lock.json"
@@ -75,7 +77,7 @@ jobs:
           set -euo pipefail
           output="$(npm run db:migrate)"
           echo "$output"
-          echo "$output" | grep -q "Applied: 0; already applied: 45."
+          echo "$output" | grep -q "Applied: 0; already applied: 46."
       - name: Verify migration history count and schema objects
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
@@ -85,7 +87,7 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           try {
             const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (history.rows[0].count !== 45) throw new Error(`Expected 45 migrations, got ${history.rows[0].count}`);
+            if (history.rows[0].count !== 46) throw new Error(`Expected 46 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
                 to_regclass('public.organisations') IS NOT NULL
@@ -112,6 +114,12 @@ jobs:
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='web_sessions' AND column_name='session_id' AND data_type='uuid')
                 AND to_regclass('public.oidc_login_transactions') IS NOT NULL
                 AND to_regclass('public.organisation_invitations') IS NOT NULL
+                AND to_regclass('public.customer_accounts') IS NOT NULL
+                AND to_regclass('public.customer_sessions') IS NOT NULL
+                AND to_regclass('public.customer_email_tokens') IS NOT NULL
+                AND to_regclass('public.customer_wallets') IS NOT NULL
+                AND to_regclass('public.customer_wallet_ledger') IS NOT NULL
+                AND to_regclass('public.customer_paystack_fundings') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='organisation_invitations' AND column_name='email_delivery_status')
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='organisation_invitations' AND column_name='invitation_token_hash')
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='oidc_login_transactions' AND column_name='invitation_token_hash')

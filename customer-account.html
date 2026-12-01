@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101612">
+  <meta name="arftech-api-base" content="https://arftech-command-centre-shq5.onrender.com">
+  <meta name="description" content="Sign in or create your ARFTECH customer account to access your customer wallet and purchases.">
+  <title>Customer Account | ARFTECH LIMITED</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="customer-account.css">
+</head>
+<body>
+  <div class="announcement"><span class="status-dot"></span> Building practical technology for a connected world</div>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="ARFTECH home">
+      <span class="brand-symbol"><svg class="brand-emblem" viewBox="0 0 64 64" role="img" aria-label="ARFTECH emblem"><path d="M32 4 55 17.5v29L32 60 9 46.5v-29L32 4Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><g fill="currentColor"><circle cx="32" cy="4" r="3.2"/><circle cx="55" cy="17.5" r="3.2"/><circle cx="55" cy="46.5" r="3.2"/><circle cx="32" cy="60" r="3.2"/><circle cx="9" cy="46.5" r="3.2"/><circle cx="9" cy="17.5" r="3.2"/></g><path d="M17 43 32 16l15 27h-7L32 27l-8 16Z" fill="currentColor"/><path d="M31 31c-4-2-7 1-8 4l-4 4 2 5 4 2 2 6 5 5 4-5 1-6 5-5-3-5-4-1-4-4Z" fill="#00A651"/></svg></span>
+      <span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span>
+    </a>
+    <nav class="nav"><a href="store.html">Unique Store</a><a href="services.html">Solutions</a><a class="nav-cta" href="contact.html">Let's talk <span>↗</span></a></nav>
+  </header>
+  <main class="customer-account-page">
+    <section class="customer-account-intro">
+      <div class="section-kicker">ARFTECH / CUSTOMER ACCESS</div>
+      <h1>Your account.<br><em>One connected experience.</em></h1>
+      <p>Create an account or sign in to access customer features. You can still browse Unique Store and send enquiries without signing in.</p>
+      <a href="store.html" class="customer-back-link">← Continue browsing Unique Store</a>
+    </section>
+    <section class="customer-account-panel" aria-labelledby="account-heading">
+      <div class="customer-panel-top"><div><div class="section-kicker">CUSTOMER ACCOUNT</div><h2 id="account-heading">Welcome to ARFTECH</h2></div><span class="customer-secure-label">Secure access</span></div>
+      <div id="account-status" class="account-status" role="status" aria-live="polite"></div>
+      <div id="account-session" class="account-session" hidden>
+        <p>You are signed in as <strong id="session-email"></strong>.</p>
+        <p>Manage your customer account and view your ARFTECH wallet.</p><a class="button button-primary" href="customer-wallet.html">Open my wallet ↗</a>
+        <button class="button button-primary" id="sign-out-button" type="button">Sign out</button>
+      </div>
+      <div id="account-forms">
+        <div class="account-tabs" role="tablist" aria-label="Account actions">
+          <button type="button" class="account-tab active" id="tab-login" role="tab" aria-selected="true" aria-controls="panel-login">Sign in</button>
+          <button type="button" class="account-tab" id="tab-register" role="tab" aria-selected="false" aria-controls="panel-register">Create account</button>
+        </div>
+        <section id="panel-login" class="account-form-panel" role="tabpanel" aria-labelledby="tab-login">
+          <form id="login-form">
+            <label for="login-email">Email address</label><input id="login-email" name="email" type="email" autocomplete="email" required>
+            <label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" required>
+            <button class="button button-primary" type="submit">Sign in <b>↗</b></button>
+            <button class="account-text-button" type="button" id="show-reset">Forgot password?</button>
+          </form>
+        </section>
+        <section id="panel-register" class="account-form-panel" role="tabpanel" aria-labelledby="tab-register" hidden>
+          <form id="register-form">
+            <label for="register-email">Email address</label><input id="register-email" name="email" type="email" autocomplete="email" required>
+            <label for="register-password">Create password</label><input id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required aria-describedby="password-hint">
+            <small id="password-hint">Use at least 12 characters. We will email you a verification link.</small>
+            <button class="button button-primary" type="submit">Create customer account <b>↗</b></button>
+          </form>
+        </section>
+        <section id="panel-reset" class="account-form-panel" hidden>
+          <h3>Reset your password</h3>
+          <form id="reset-request-form">
+            <label for="reset-email">Email address</label><input id="reset-email" name="email" type="email" autocomplete="email" required>
+            <button class="button button-primary" type="submit">Send reset link</button>
+            <button class="account-text-button" type="button" id="back-to-login">Back to sign in</button>
+          </form>
+        </section>
+        <section id="panel-reset-confirm" class="account-form-panel" hidden>
+          <h3>Choose a new password</h3>
+          <form id="reset-confirm-form">
+            <label for="new-password">New password</label><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+            <button class="button button-primary" type="submit">Update password</button>
+          </form>
+        </section>
+        <section id="panel-verify" class="account-form-panel" hidden>
+          <h3>Verify your email</h3><p>We are checking your one-time verification link.</p>
+        </section>
+      </div>
+      <p class="account-privacy-note">Your account is for ARFTECH customer services only. It does not provide access to ARFTECH staff systems. Public Store browsing and direct enquiries remain available without an account.</p>
+    </section>
+  </main>
+  <footer class="footer"><a class="brand footer-brand" href="index.html"><span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span></a><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH LIMITED. All rights reserved.</span><a href="privacy.html">Privacy</a></div></footer>
+  <script src="customer-account.js"></script>
+</body>
+</html>
