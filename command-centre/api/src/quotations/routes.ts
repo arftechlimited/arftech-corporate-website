@@ -207,6 +207,31 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
     }catch{return res.status(409).json({error:"quotation_approval_conflict"});}
   });
 
+  router.post("/quotations/:quotationId/reject", requireAnyRole("super_admin","executive"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.quotationId);
+    const note=z.string().trim().max(1000).nullable().optional().safeParse(req.body?.note);
+    if(!id.success)return res.status(400).json({error:"invalid_quotation_id"});
+    if(!note.success)return res.status(400).json({error:"invalid_decision_note"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active' FOR SHARE`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const q=await tx.query<any>(`UPDATE crm_quotations SET status='rejected',notes=CASE WHEN $3::text IS NULL THEN notes ELSE COALESCE(notes||E'\\n','')||'Management decision: '||$3 END,updated_at=now()
+          WHERE id=$1::uuid AND organisation_id=$2::uuid AND status='pending_approval'
+          RETURNING id,quote_number`,[id.data,p.organisationId, note.data??null]);
+        if(!q.rows[0])return null;
+        await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.quotation.rejected','crm_quotation',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({quoteNumber:q.rows[0].quote_number,decisionNote:note.data??null})]);
+        return q.rows[0];
+      });
+      if(!result)return res.status(404).json({error:"pending_quotation_not_found"});
+      return res.json({quotation:{id:result.id,quoteNumber:result.quote_number,status:"rejected"}});
+    }catch{return res.status(409).json({error:"quotation_rejection_conflict"});}
+  });
+
   router.post("/quotations/:quotationId/send", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
     const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
     if(!mailer)return res.status(503).json({error:"quotation_email_not_configured"});
