@@ -27,6 +27,7 @@ import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
 import { createCustomerAccountRouter } from "./customers/account-routes.js";
+import { createSmeapiCatalogueRouter } from "./services/smeapi-catalogue.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -98,6 +99,7 @@ const customerAccountRouter = createCustomerAccountRouter(database, {
   paystackSecretKey: process.env.PAYSTACK_SECRET_KEY,
   paystackTestMode: process.env.PAYSTACK_TEST_MODE === "true",
 });
+const serviceCatalogueRouter = createSmeapiCatalogueRouter(process.env.SMEAPI_API_KEY);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
@@ -143,7 +145,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, customerAccountRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, customerAccountRouter, serviceCatalogueRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
