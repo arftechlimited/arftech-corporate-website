@@ -651,14 +651,23 @@ async function loadProductionReadiness(){
 }
 document.addEventListener("click",event=>{if(event.target.closest("#refreshReadiness"))loadProductionReadiness();if(event.target.closest("#openEmailTest")){const panel=$("#emailTestPanel");if(panel){panel.hidden=!panel.hidden;if(!panel.hidden)panel.querySelector("input")?.focus();}}});
 function auditView(){
- return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><button class="primary-button" id="refreshAudit">Refresh events</button></div>'+
+ return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><div class="admin-actions"><button class="small-button" id="exportAudit" disabled>Export current page CSV</button><button class="primary-button" id="refreshAudit">Refresh events</button></div></div>'+
+ '<section class="audit-summary" aria-live="polite"><div><b id="auditPageTotal">—</b><span>Events on this page</span></div><div><b id="auditPageActors">—</b><span>Distinct actors on this page</span></div><div><b id="auditPageDenied">—</b><span>Denied events on this page</span></div><div><b id="auditPageFailures">—</b><span>Failed events on this page</span></div></section>'+
  '<section class="panel audit-filter-panel"><form id="auditFilterForm" class="audit-filters"><label>Search<input name="q" maxlength="160" placeholder="Action, resource, actor or request ID"></label>'+
  '<label>Outcome<select name="outcome"><option value="">All outcomes</option><option value="success">Success</option><option value="denied">Denied</option><option value="failure">Failure</option></select></label>'+
  '<label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label><button class="primary-button" type="submit">Apply filters</button></form></section>'+
  '<section class="panel audit-panel"><div class="directory-heading"><h3>Recorded events</h3><span id="auditCount">Loading…</span></div><div id="auditEvents" class="directory-wrap"><div class="empty-state">Loading audit records…</div></div><div class="audit-pagination"><button class="small-button" id="auditPrevious" disabled>Previous</button><span id="auditPageLabel">Page 1</span><button class="small-button" id="auditNext" disabled>Next</button></div></section>'+
  '<div class="note"><b>Audit integrity:</b> Records are read from the append-only audit event store and filtered by the authenticated organisation. This interface cannot edit or delete events.</div>';
 }
-let auditPage=1,auditPages=1;
+let auditPage=1,auditPages=1,auditCurrentEvents=[];
+function exportAuditCurrentPage(){
+ if(!auditCurrentEvents.length)return;
+ const columns=["occurred_at","actor_name","actor_email","action","resource_type","resource_id","outcome","request_id","ip_address"];
+ const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const csv=[columns.join(","),...auditCurrentEvents.map(event=>columns.map(key=>quote(event[key])).join(","))].join("\r\n");
+ const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+ link.href=url;link.download="arftech-audit-page-"+new Date().toISOString().slice(0,10)+".csv";link.click();URL.revokeObjectURL(url);
+}
 async function loadAudit(){
  const target=$("#auditEvents");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading audit records…</div>';
@@ -668,6 +677,11 @@ async function loadAudit(){
  try{
   const data=await api("/api/admin/audit-events?"+params.toString());
   const events=Array.isArray(data.events)?data.events:[];
+  auditCurrentEvents=events;
+  const actors=new Set(events.map(e=>e.actor_email||e.actor_name||"System / unresolved"));
+  $("#auditPageTotal").textContent=String(events.length);$("#auditPageActors").textContent=String(actors.size);
+  $("#auditPageDenied").textContent=String(events.filter(e=>e.outcome==="denied").length);$("#auditPageFailures").textContent=String(events.filter(e=>e.outcome==="failure").length);
+  $("#exportAudit").disabled=!events.length;
   auditPages=Math.max(1,data.pagination?.pages||1);
   $("#auditCount").textContent=(data.pagination?.total??events.length)+" events";
   $("#auditPageLabel").textContent="Page "+auditPage+" of "+auditPages;
@@ -677,6 +691,7 @@ async function loadAudit(){
    events.map(e=>'<tr><td>'+esc(new Date(e.occurred_at).toLocaleString())+'</td><td><b>'+esc(e.actor_name||"System / unresolved")+'</b><small>'+esc(e.actor_email||"")+'</small></td><td><code>'+esc(e.action)+'</code></td><td>'+esc(e.resource_type)+(e.resource_id?'<small>'+esc(e.resource_id)+'</small>':"")+'</td><td><span class="audit-outcome '+esc(e.outcome)+'">'+esc(e.outcome).toUpperCase()+'</span></td><td><code>'+esc(e.request_id||"—")+'</code></td></tr>').join("")+
    '</tbody></table>';
  }catch(error){
+  auditCurrentEvents=[];$("#exportAudit").disabled=true;$("#auditPageTotal").textContent="—";$("#auditPageActors").textContent="—";$("#auditPageDenied").textContent="—";$("#auditPageFailures").textContent="—";
   target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Audit data is available only to authorised executives or super administrators when PostgreSQL is configured.</div>';
   $("#auditCount").textContent="Unavailable";$("#auditPageLabel").textContent="Page "+auditPage;
   $("#auditPrevious").disabled=true;$("#auditNext").disabled=true;
@@ -689,6 +704,7 @@ document.addEventListener("submit",event=>{
 document.addEventListener("click",event=>{
  const button=event.target.closest("button");if(!button)return;
  if(button.id==="refreshAudit"){loadAudit();return;}
+ if(button.id==="exportAudit"){exportAuditCurrentPage();return;}
  if(button.id==="auditPrevious"&&auditPage>1){auditPage--;loadAudit();return;}
  if(button.id==="auditNext"&&auditPage<auditPages){auditPage++;loadAudit();}
 });
