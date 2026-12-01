@@ -240,7 +240,9 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
     if (!db) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
     try {
       const rows = await db.query<ProductRow>(
-        `SELECT ${productSelect.replace(",workflow_status,is_published", ",workflow_status,is_published")}
+        `SELECT p.id,p.category,p.name,p.description,p.specifications,p.image_urls,p.video_url,p.brochure_url,
+                p.price::text AS price,p.currency,p.availability,p.verified,p.payment_enabled,
+                p.workflow_status,p.is_published,p.created_at,p.updated_at
          FROM catalogue_products p
          JOIN organisations o ON o.id=p.organisation_id
          WHERE o.slug=$1 AND o.status='active'
