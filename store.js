@@ -7,6 +7,7 @@ const enquirySection = document.querySelector("#store-enquiry");
 const enquiryPanel = enquirySection?.querySelector(".store-form-panel");
 const enquiryForm = document.querySelector("#store-enquiry-form");
 const enquiryItem = document.querySelector("#store-item");
+const enquiryProductId = document.querySelector("#store-product-id");
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -30,6 +31,7 @@ const enquiryDialog = setupEnquiryDialog();
 function openEnquiry(item) {
   if (!enquiryDialog || !enquiryItem) return;
   enquiryItem.value = item.name;
+  if (enquiryProductId) enquiryProductId.value = item.id;
   const note = document.querySelector("#store-form-note");
   if (note) note.textContent = "";
   enquiryDialog.showModal();
@@ -76,24 +78,52 @@ productRoot?.addEventListener("click", (event) => {
   if (item) openEnquiry(item);
 });
 
-enquiryForm?.addEventListener("submit", (event) => {
+enquiryForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!enquiryForm.reportValidity()) return;
   const fields = new FormData(enquiryForm);
-  const subject = `Unique Store enquiry — ${fields.get("item")}`;
-  const body = [
-    "UNIQUE STORE ENQUIRY", "",
-    "Customer name: " + fields.get("name"),
-    "Phone number: " + fields.get("phone"),
-    "Email address: " + fields.get("email"),
-    "Product or service: " + fields.get("item"),
-    "Enquiry type: " + fields.get("request"), "",
-    "Additional details:", fields.get("message") || "Not provided"
-  ].join("\n");
-  const mailto = "mailto:info@arftech.com.ng?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  const requestType = String(fields.get("request") || "");
+  const purpose = requestType.toLowerCase().includes("booking") || requestType.toLowerCase().includes("demonstration")
+    ? "booking" : requestType.toLowerCase().includes("advice") || requestType.toLowerCase().includes("consultation")
+    ? "advice" : "discussion";
+  const payload = {
+    contactName: String(fields.get("name") || "").trim(),
+    contactPhone: String(fields.get("phone") || "").trim(),
+    contactEmail: String(fields.get("email") || "").trim(),
+    productId: String(fields.get("productId") || "").trim() || undefined,
+    productName: String(fields.get("item") || "").trim(),
+    message: String(fields.get("message") || "").trim(),
+    urgency: requestType.toLowerCase().includes("urgent") ? "urgent" : "normal",
+    purpose,
+    website: String(fields.get("website") || "")
+  };
   const note = document.querySelector("#store-form-note");
-  if (note) note.textContent = "Your email application is opening with the enquiry addressed to info@arftech.com.ng. Review and send the message to complete your enquiry.";
-  window.location.href = mailto;
+  const submit = enquiryForm.querySelector('button[type="submit"]');
+  const apiBase = document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "");
+  if (!apiBase) {
+    if (note) note.textContent = "The enquiry service is temporarily unavailable. Please email info@arftech.com.ng.";
+    return;
+  }
+  if (submit) { submit.disabled = true; submit.textContent = "Submitting…"; }
+  try {
+    const response = await fetch(apiBase + "/public/catalogue/enquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "submission_failed");
+    if (note) note.textContent = result.referenceCode
+      ? "Thank you. Your enquiry has been received. Reference: " + result.referenceCode
+      : "Thank you. Your enquiry has been received.";
+    enquiryForm.reset();
+    if (enquiryProductId) enquiryProductId.value = "";
+    if (enquiryDialog) setTimeout(() => enquiryDialog.close(), 1800);
+  } catch {
+    if (note) note.textContent = "We could not submit your enquiry just now. Please try again or email info@arftech.com.ng.";
+  } finally {
+    if (submit) { submit.disabled = false; submit.innerHTML = "Submit enquiry <b>↗</b>"; }
+  }
 });
 
 loadPublicCatalogue();
