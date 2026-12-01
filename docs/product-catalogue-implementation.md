@@ -1,11 +1,13 @@
 # Product catalogue — implementation contract
 
 ## Media and storage
-- Product images are stored as external HTTPS URLs in `catalogue_products.image_urls`.
+- Each product supports up to three external HTTPS image URLs in `catalogue_products.image_urls`.
+- Each product supports one optional external HTTPS video URL in `catalogue_products.video_url`.
 - Product brochures are stored as external HTTPS URLs in `catalogue_products.brochure_url`.
-- No image or PDF binaries are written to the website server or PostgreSQL.
-- The product editor should preview each URL, permit up to eight image links, and show a safe placeholder when a link fails.
-- Use approved stable image hosting. Cloudflare R2 can be added later for media that needs company-controlled hosting; it is not required for URL-only launch.
+- No image, video, or PDF binaries are written to the website server or PostgreSQL.
+- The product editor should preview all three image slots and the video, permit no more than three image links and one video link, and show a safe placeholder when a link fails.
+- Use approved stable image/video hosting. Cloudflare R2 can be added later for company-controlled media; it is not required for URL-first launch.
+- Video playback should be embedded only from supported trusted providers or safe direct video URLs; do not fetch arbitrary remote URLs server-side.
 
 ## Roles and workflow
 - `staff`, `division_lead`, `project_manager`, `executive`, and `super_admin` may create and edit catalogue drafts only when they have an active ARFTECH organisation membership.
@@ -21,6 +23,6 @@
 - This schema does not configure a payment processor or make checkout live.
 
 ## Database rollout
-- Migration `0026_product_catalog.sql` creates the catalogue table and constraints.
+- Migration `0026_product_catalog.sql` creates the catalogue table and constraints, including the three-image limit and optional video URL.
 - This migration is not applied to any database by this commit. Production rollout requires an approved database, verified backup, and the existing controlled migration procedure.
 - The public Unique Store remains a brochure/enquiry experience until the authenticated product manager, API and public read endpoint are integrated and tested.
