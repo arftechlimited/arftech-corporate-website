@@ -4,7 +4,13 @@ import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import type { PostgresDatabase } from "../database/postgres-database.js";
 
-const scrypt = (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number; maxmem: number }) =>\n  new Promise<Buffer>((resolve, reject) => {\n    scryptCallback(password, salt, keylen, options, (error, derivedKey) => {\n      if (error) reject(error);\n      else resolve(derivedKey as Buffer);\n    });\n  });
+const scrypt = (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number; maxmem: number }) =>
+  new Promise<Buffer>((resolve, reject) => {
+    scryptCallback(password, salt, keylen, options, (error, derivedKey) => {
+      if (error) reject(error);
+      else resolve(derivedKey as Buffer);
+    });
+  });
 const COOKIE = "__Host-arftech_customer_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const TOKEN_MINUTES = 30;
