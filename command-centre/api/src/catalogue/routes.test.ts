@@ -28,6 +28,7 @@ const product = {
 
 async function startServer(database: unknown, notifier?: PublicEnquiryNotifier) {
   const app = express();
+  app.use(express.json());
   app.use("/public", createPublicCatalogueRouter(database as never, "arftech-limited", notifier));
   const server = app.listen(0);
   await once(server, "listening");
