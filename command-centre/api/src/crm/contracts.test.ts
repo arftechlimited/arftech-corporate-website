@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, CreateSupportTicketSchema, UpdateSupportTicketSchema } from "./contracts.js";
+import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, CreateSupportTicketSchema, UpdateSupportTicketSchema, CreateSupportCommunicationSchema } from "./contracts.js";
 
 test("CRM enquiry validates references and contact details", () => {
   assert.equal(CreateEnquirySchema.safeParse({
@@ -49,4 +49,13 @@ test("support ticket updates accept only supported status and priority changes",
   assert.equal(UpdateSupportTicketSchema.safeParse({ priority: "urgent" }).success, true);
   assert.equal(UpdateSupportTicketSchema.safeParse({ status: "in_progress" }).success, false);
   assert.equal(UpdateSupportTicketSchema.safeParse({}).success, false);
+});
+
+
+test("support communication entries validate channel and direction", () => {
+  const base = { channel: "email", direction: "outbound", message: "Sent the customer an update." };
+  assert.equal(CreateSupportCommunicationSchema.safeParse(base).success, true);
+  assert.equal(CreateSupportCommunicationSchema.safeParse({ ...base, direction: "internal" }).success, false);
+  assert.equal(CreateSupportCommunicationSchema.safeParse({ ...base, channel: "internal_note", direction: "internal" }).success, true);
+  assert.equal(CreateSupportCommunicationSchema.safeParse({ ...base, channel: "whatsapp", direction: "inbound", message: "" }).success, false);
 });
