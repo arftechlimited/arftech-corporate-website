@@ -48,7 +48,7 @@
     const lines = String(description.value || "").split(/\\r?\\n/);
     const extracted = {};
     let active = null, overview = [];
-    for ( (const line of lines) ) {
+    for (const line of lines) {
       const match = line.trim().match(/^([A-Za-z][A-Za-z ]{1,35})\\s*:\\s*(.*)$/);
       const key = match && routes[match[1].trim().toLocaleLowerCase()];
       if (key) { active = key; if (!extracted[key]) extracted[key] = []; if (match[2]) extracted[key].push(match[2]); continue; }
