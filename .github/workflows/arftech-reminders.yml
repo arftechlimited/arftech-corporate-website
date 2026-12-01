@@ -1,0 +1,46 @@
+name: ARFTECH CRM and approval reminders
+
+on:
+  schedule:
+    # 09:00 West Africa Time (UTC+1), every day.
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arftech-reminder-job
+  cancel-in-progress: false
+
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check required database secret
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add DATABASE_URL in repository Actions secrets before enabling scheduled reminders."
+            exit 1
+          fi
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install API dependencies
+        working-directory: command-centre/api
+        run: npm install
+      - name: Build reminder runner
+        working-directory: command-centre/api
+        run: npm run build
+      - name: Generate idempotent in-app reminders
+        working-directory: command-centre/api
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGSSL: ${{ vars.PGSSL }}
+        run: npm run notifications:reminders
