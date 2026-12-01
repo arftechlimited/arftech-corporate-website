@@ -120,5 +120,115 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
       }
     });
 
+
+  const productIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const decisionRoles = ["super_admin"] as const;
+
+  async function transition(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], action: "submit" | "approve" | "reject" | "publish" | "unpublish") {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    if (!productIdPattern.test(productId)) { res.status(400).json({ error: "invalid_product_id" }); return; }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    const adminAction = action !== "submit";
+    if (adminAction && !principal.roles.some(role => decisionRoles.includes(role as typeof decisionRoles[number]))) {
+      res.status(403).json({ error: "catalogue_admin_required" }); return;
+    }
+    const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
+    if (action === "reject" && note.length < 3) { res.status(400).json({ error: "rejection_note_required" }); return; }
+    try {
+      const product = await db.transaction(async tx => {
+        const actor = await tx.query<{ id: string }>(
+          `SELECT u.id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+           JOIN organisations o ON o.id=m.organisation_id
+           WHERE u.identity_subject=$2 AND u.is_active=true
+             AND m.membership_status='active' AND o.status='active'
+             AND ($3::boolean=false OR EXISTS (
+               SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='super_admin'
+             ))
+           LIMIT 1 FOR SHARE OF u,m`,
+          [principal.organisationId, principal.subject, adminAction]);
+        const actorId = actor.rows[0]?.id;
+        if (!actorId) throw new Error("catalogue_permission_denied");
+
+        let sql = "";
+        let values: unknown[] = [];
+        if (action === "submit") {
+          sql = `UPDATE catalogue_products SET workflow_status='pending_review', rejection_note=NULL,
+                   payment_enabled=false, is_published=false, updated_by_user_id=$3::uuid, updated_at=now()
+                 WHERE id=$1::uuid AND organisation_id=$2::uuid
+                   AND workflow_status IN ('draft','rejected') AND is_published=false
+                 RETURNING ${productSelect}`;
+          values = [productId, principal.organisationId, actorId];
+        } else if (action === "approve") {
+          sql = `UPDATE catalogue_products SET workflow_status='approved', verified=true,
+                   approved_by_user_id=$3::uuid, approved_at=now(), rejection_note=NULL,
+                   payment_enabled=false, is_published=false, updated_by_user_id=$3::uuid, updated_at=now()
+                 WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status='pending_review'
+                 RETURNING ${productSelect}`;
+          values = [productId, principal.organisationId, actorId];
+        } else if (action === "reject") {
+          sql = `UPDATE catalogue_products SET workflow_status='rejected', verified=false,
+                   approved_by_user_id=NULL, approved_at=NULL, rejection_note=$4,
+                   payment_enabled=false, is_published=false, published_at=NULL,
+                   updated_by_user_id=$3::uuid, updated_at=now()
+                 WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status='pending_review'
+                 RETURNING ${productSelect}`;
+          values = [productId, principal.organisationId, actorId, note];
+        } else if (action === "publish") {
+          sql = `UPDATE catalogue_products SET is_published=true, published_at=now(),
+                   payment_enabled=(verified AND price IS NOT NULL),
+                   updated_by_user_id=$3::uuid, updated_at=now()
+                 WHERE id=$1::uuid AND organisation_id=$2::uuid
+                   AND workflow_status='approved' AND verified=true AND is_published=false
+                 RETURNING ${productSelect}`;
+          values = [productId, principal.organisationId, actorId];
+        } else {
+          sql = `UPDATE catalogue_products SET is_published=false, published_at=NULL,
+                   payment_enabled=false, updated_by_user_id=$3::uuid, updated_at=now()
+                 WHERE id=$1::uuid AND organisation_id=$2::uuid AND is_published=true
+                 RETURNING ${productSelect}`;
+          values = [productId, principal.organisationId, actorId];
+        }
+        const updated = await tx.query<ProductRow>(sql, values);
+        const row = updated.rows[0];
+        if (!row) throw new Error("catalogue_transition_not_allowed");
+        await tx.query(
+          `INSERT INTO audit_events
+           (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,$4,'catalogue_product',$5,'success',$6,$7::jsonb)`,
+          [randomUUID(), principal.organisationId, actorId, `catalogue.product_${action}`, row.id, randomUUID(),
+            JSON.stringify(action === "reject" ? { note } : {})]);
+        return present(row);
+      });
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ product });
+    } catch (error) {
+      if (error instanceof Error && error.message === "catalogue_permission_denied") {
+        res.status(403).json({ error: "catalogue_permission_denied" }); return;
+      }
+      if (error instanceof Error && error.message === "catalogue_transition_not_allowed") {
+        res.status(409).json({ error: "catalogue_transition_not_allowed" }); return;
+      }
+      res.status(503).json({ error: "catalogue_workflow_temporarily_unavailable" });
+    }
+  }
+
+  router.post("/catalogue/products/:productId/submit", requireAnyRole(...roles), (req, res) => {
+    void transition(req, res, "submit");
+  });
+  router.post("/catalogue/products/:productId/approve", requireAnyRole(...decisionRoles), (req, res) => {
+    void transition(req, res, "approve");
+  });
+  router.post("/catalogue/products/:productId/reject", requireAnyRole(...decisionRoles), (req, res) => {
+    void transition(req, res, "reject");
+  });
+  router.post("/catalogue/products/:productId/publish", requireAnyRole(...decisionRoles), (req, res) => {
+    void transition(req, res, "publish");
+  });
+  router.post("/catalogue/products/:productId/unpublish", requireAnyRole(...decisionRoles), (req, res) => {
+    void transition(req, res, "unpublish");
+  });
+
   return router;
 }
