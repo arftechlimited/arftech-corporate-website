@@ -120,3 +120,25 @@
 @media(max-width:760px){.task-filters{justify-content:flex-start}.task-filters label{align-items:flex-start;flex-direction:column}.task-update{min-width:145px}}
 
 #emailTestPanel .admin-form{grid-template-columns:minmax(0,1fr) auto}#emailTestPanel .form-feedback{grid-column:1/-1}@media(max-width:650px){#emailTestPanel .admin-form{grid-template-columns:1fr}}
+
+/* Product catalogue manager */
+.admin-form .wide-field{grid-column:1/-1}
+.admin-form textarea{width:100%;min-height:100px;resize:vertical;background:#101612;border:1px solid #3a473e;border-radius:6px;padding:10px;color:#e9f0ea;font:inherit;font-size:11px}
+.media-entry{grid-column:1/-1;border:1px solid #354238;border-radius:9px;padding:13px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.media-entry>b,.media-entry>p,.media-preview-grid,.media-entry>label:first-of-type{grid-column:1/-1}
+.media-entry>b{font-size:11px;color:#dce9de}
+.media-entry>p{font-size:10px;color:var(--muted);margin:0}
+.media-entry label{display:flex;flex-direction:column;gap:7px;color:#b9c5bc;font-size:10px}
+.media-entry input{width:100%;min-width:0;background:#101612;border:1px solid #3a473e;border-radius:6px;padding:10px;color:#e9f0ea;font:inherit;font-size:11px}
+.media-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.media-thumb{aspect-ratio:4/3;background:#101612;border:1px solid var(--line);border-radius:7px;overflow:hidden;display:grid;place-items:center;color:var(--muted);font-size:10px}
+.media-thumb img{width:100%;height:100%;object-fit:contain}
+.media-empty{font-size:10px;color:#87958b}
+.catalogue-records{display:grid;gap:9px}
+.catalogue-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:13px;border:1px solid var(--line);border-radius:8px;background:#141b16}
+.catalogue-row b,.catalogue-row small{display:block}
+.catalogue-row b{font-size:12px}
+.catalogue-row small{font-size:9px;color:#9eb1a2;margin-top:5px;text-transform:capitalize}
+.catalogue-row p{font-size:10px;color:var(--muted);margin:8px 0 0;line-height:1.5}
+.catalogue-media-count{font-size:9px;color:#a9c8ac;white-space:nowrap;line-height:1.8;text-align:right}
+@media(max-width:650px){.media-entry{grid-template-columns:1fr}.media-entry>b,.media-entry>p,.media-preview-grid,.media-entry>label:first-of-type{grid-column:1}.media-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.catalogue-row{flex-direction:column}.catalogue-media-count{text-align:left}}
