@@ -42,5 +42,39 @@
     }
   }
   document.getElementById("refresh-wallet").addEventListener("click",load);
-  if(apiBase) load(); else showMessage("The customer account service is not configured.",true);
+  document.getElementById("wallet-fund-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    const button=event.currentTarget.querySelector('button[type="submit"]');
+    const amount=Number(document.getElementById("fund-amount").value);
+    if(!Number.isSafeInteger(amount)||amount<100||amount>50000){showMessage("Enter an amount between ₦100 and ₦50,000.",true);return;}
+    button.disabled=true;button.textContent="Connecting to Paystack…";
+    try{
+      const response=await fetch(apiBase+"/customer/wallet/fund/initialize",{
+        method:"POST",credentials:"include",headers:{"Accept":"application/json","Content-Type":"application/json"},
+        body:JSON.stringify({amountKobo:amount*100})
+      });
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(response.status===401?"Please sign in again before funding.":body.error||"Could not start Paystack checkout.");
+      if(!body.authorizationUrl||!body.authorizationUrl.startsWith("https://checkout.paystack.com/"))throw new Error("Paystack returned an invalid checkout address.");
+      location.assign(body.authorizationUrl);
+    }catch(error){showMessage(error.message,true);button.disabled=false;button.textContent="Continue to secure Paystack checkout";}
+  });
+  async function verifyReturn(){
+    const params=new URLSearchParams(location.search);
+    const reference=params.get("reference")||params.get("trxref");
+    if(!reference)return;
+    try{
+      showMessage("Confirming your Paystack payment securely…");
+      const response=await fetch(apiBase+"/customer/wallet/fund/verify",{
+        method:"POST",credentials:"include",headers:{"Accept":"application/json","Content-Type":"application/json"},
+        body:JSON.stringify({reference})
+      });
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(body.error||"Payment is not yet confirmed. Your wallet will update when Paystack verification completes.");
+      history.replaceState({},"",location.pathname);
+      showMessage("Payment verified. Your wallet balance has been updated.");
+    }catch(error){showMessage(error.message,true);}
+    await load();
+  }
+  if(apiBase) load().then(verifyReturn); else showMessage("The customer account service is not configured.",true);
 })();
