@@ -91,7 +91,7 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
              AND (e.division_id=ANY($5::text[]) OR e.owner_user_id=u.id)))
          ORDER BY q.created_at DESC LIMIT 200`,
         [p.organisationId,p.subject,enquiryId,scope(p).organisationWide,p.divisionIds]);
-      return res.json({ emailDeliveryConfigured: Boolean(mailer), quotations: rows.map((r:any)=>({
+      return res.json({ emailDeliveryConfigured: Boolean(mailer), quotations: rows.rows.map((r:any)=>({
         id:r.id,enquiryId:r.enquiry_id,quoteNumber:r.quote_number,customerName:r.customer_name,customerEmail:r.customer_email,
         currency:r.currency,items:r.items,subtotal:Number(r.subtotal),discountAmount:Number(r.discount_amount),
         deliveryFee:Number(r.delivery_fee),taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),
