@@ -175,3 +175,26 @@
 .crm-activity-item small{display:block;color:var(--muted,#667085);margin-top:4px}
 .crm-activity-form{display:grid;gap:10px;margin-top:14px}
 @media(max-width:640px){.crm-followup-item{align-items:flex-start;flex-direction:column}}
+
+
+/* Personal notification inbox */
+.notification-trigger{position:relative;border:1px solid var(--line);background:#202a23;color:#dce8de;border-radius:7px;padding:8px 11px;font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
+.notification-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:5px;padding:0 4px;border-radius:99px;background:#b94736;color:#fff;font-size:9px;font-weight:800}
+.notification-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 16px}
+.notification-toolbar h2{margin:5px 0;font-size:19px}
+.notification-controls,.notification-actions{display:flex;flex-wrap:wrap;gap:8px}
+.notification-controls button,.notification-actions button{border:1px solid var(--line);background:#202a23;color:#dce8de;border-radius:7px;padding:8px 11px;font:inherit;font-size:10px;cursor:pointer}
+.notification-controls button[aria-pressed=true]{border-color:#78977d;background:#2a3b2e;color:#e5f1e6}
+.notification-summary{font-size:11px;color:var(--muted);margin:0 0 12px}
+.notification-list{display:grid;gap:10px}
+.notification-card{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:15px}
+.notification-card.is-unread{border-left:3px solid #83ad89;background:#19221c}
+.notification-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.notification-type{font-size:9px;letter-spacing:.7px;text-transform:uppercase;color:#a9c7ad;font-weight:700}
+.notification-type.priority{color:#e6b08b}
+.notification-card time,.notification-read-label{font-size:10px;color:var(--muted)}
+.notification-card h3{font-size:13px;margin:10px 0 5px}
+.notification-card p{font-size:11px;color:#b9c5bc;line-height:1.6;margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.notification-actions{align-items:center}
+.notification-read-label{padding:7px 2px}
+@media(max-width:650px){.notification-toolbar{align-items:stretch;flex-direction:column}.notification-controls button{flex:1}.top-actions .environment{display:none}.notification-trigger{padding:7px}}
