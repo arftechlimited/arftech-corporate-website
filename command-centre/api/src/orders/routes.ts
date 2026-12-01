@@ -16,7 +16,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(!db||!p.organisationId)return unavailable(res);
     try {
       const rows=await db.query<any>(`SELECT o.id,o.order_number,o.quotation_id,o.enquiry_id,o.customer_name,o.customer_email,
-        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.notes,o.status,o.assigned_to_user_id,o.fulfilment_checklist,o.delivery_recipient_name,o.delivery_phone,o.delivery_address,o.delivery_reference,o.delivery_instructions,o.dispatch_date,o.delivery_provider,o.driver_name,o.driver_phone,o.proof_of_delivery_reference,o.delivered_date,o.delivery_received_by,o.delivery_receiver_relationship,o.delivery_confirmation_note,o.delivery_confirmation_date,o.delivery_confirmation_time,o.created_at,o.updated_at,q.quote_number,assignee.display_name AS assignee_name
+        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.notes,o.status,o.closed_at,o.closed_by_user_id,o.closure_note,o.assigned_to_user_id,o.fulfilment_checklist,o.delivery_recipient_name,o.delivery_phone,o.delivery_address,o.delivery_reference,o.delivery_instructions,o.dispatch_date,o.delivery_provider,o.driver_name,o.driver_phone,o.proof_of_delivery_reference,o.delivered_date,o.delivery_received_by,o.delivery_receiver_relationship,o.delivery_confirmation_note,o.delivery_confirmation_date,o.delivery_confirmation_time,o.created_at,o.updated_at,q.quote_number,assignee.display_name AS assignee_name
         FROM crm_orders o JOIN crm_quotations q ON q.id=o.quotation_id AND q.organisation_id=o.organisation_id LEFT JOIN platform_users assignee ON assignee.id=o.assigned_to_user_id
         JOIN organisation_memberships m ON m.organisation_id=o.organisation_id
         JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
@@ -28,7 +28,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         id:r.id,orderNumber:r.order_number,quotationId:r.quotation_id,enquiryId:r.enquiry_id,quoteNumber:r.quote_number,
         customerName:r.customer_name,customerEmail:r.customer_email,currency:r.currency,items:r.items,
         subtotal:Number(r.subtotal),discountAmount:Number(r.discount_amount),deliveryFee:Number(r.delivery_fee),
-        taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),notes:r.notes,status:r.status,assignedToUserId:r.assigned_to_user_id,assignedToName:r.assignee_name,fulfilmentChecklist:r.fulfilment_checklist,deliveryRecipientName:r.delivery_recipient_name,deliveryPhone:r.delivery_phone,deliveryAddress:r.delivery_address,deliveryReference:r.delivery_reference,deliveryInstructions:r.delivery_instructions,dispatchDate:r.dispatch_date?new Date(r.dispatch_date).toISOString().slice(0,10):null,deliveryProvider:r.delivery_provider,driverName:r.driver_name,driverPhone:r.driver_phone,proofOfDeliveryReference:r.proof_of_delivery_reference,deliveredDate:r.delivered_date?new Date(r.delivered_date).toISOString().slice(0,10):null,deliveryReceivedBy:r.delivery_received_by,deliveryReceiverRelationship:r.delivery_receiver_relationship,deliveryConfirmationNote:r.delivery_confirmation_note,deliveryConfirmationDate:r.delivery_confirmation_date?new Date(r.delivery_confirmation_date).toISOString().slice(0,10):null,deliveryConfirmationTime:r.delivery_confirmation_time?String(r.delivery_confirmation_time).slice(0,5):null,
+        taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),notes:r.notes,status:r.status,closedAt:r.closed_at?new Date(r.closed_at).toISOString():null,closedByUserId:r.closed_by_user_id,closureNote:r.closure_note,assignedToUserId:r.assigned_to_user_id,assignedToName:r.assignee_name,fulfilmentChecklist:r.fulfilment_checklist,deliveryRecipientName:r.delivery_recipient_name,deliveryPhone:r.delivery_phone,deliveryAddress:r.delivery_address,deliveryReference:r.delivery_reference,deliveryInstructions:r.delivery_instructions,dispatchDate:r.dispatch_date?new Date(r.dispatch_date).toISOString().slice(0,10):null,deliveryProvider:r.delivery_provider,driverName:r.driver_name,driverPhone:r.driver_phone,proofOfDeliveryReference:r.proof_of_delivery_reference,deliveredDate:r.delivered_date?new Date(r.delivered_date).toISOString().slice(0,10):null,deliveryReceivedBy:r.delivery_received_by,deliveryReceiverRelationship:r.delivery_receiver_relationship,deliveryConfirmationNote:r.delivery_confirmation_note,deliveryConfirmationDate:r.delivery_confirmation_date?new Date(r.delivery_confirmation_date).toISOString().slice(0,10):null,deliveryConfirmationTime:r.delivery_confirmation_time?String(r.delivery_confirmation_time).slice(0,5):null,
         createdAt:new Date(r.created_at).toISOString(),updatedAt:new Date(r.updated_at).toISOString()
       }))});
     } catch { return res.status(503).json({error:"orders_temporarily_unavailable"}); }
@@ -332,6 +332,47 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     }catch{return res.status(409).json({error:"order_checklist_update_failed"});}
   });
 
+  router.post("/orders/:orderId/close", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.orderId);
+    const body=z.object({closureNote:z.string().trim().max(1000).nullable().optional()}).strict().safeParse(req.body);
+    if(!id.success)return res.status(400).json({error:"invalid_order_id"});
+    if(!body.success)return res.status(400).json({error:"invalid_closure_note"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const q=await tx.query<any>(\`SELECT o.id,o.status,o.order_number,o.fulfilment_checklist,o.delivered_date,
+          o.delivery_received_by,o.delivery_confirmation_date,o.delivery_confirmation_time
+          FROM crm_orders o JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+          WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
+          AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)
+          FOR UPDATE OF o\`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+        const order=q.rows[0];if(!order)return null;
+        if(order.status!=="processing")throw new Error("order_must_be_processing");
+        const c=order.fulfilment_checklist||{};
+        if(!c.preparation||!c.qualityCheck||!c.dispatch||!c.deliveryConfirmation)throw new Error("fulfilment_checklist_incomplete");
+        if(!order.delivered_date||!order.delivery_received_by||!order.delivery_confirmation_date||!order.delivery_confirmation_time)throw new Error("delivery_confirmation_incomplete");
+        const saved=await tx.query<any>(\`UPDATE crm_orders SET status='fulfilled',closed_at=now(),closed_by_user_id=$3::uuid,
+          closure_note=$4,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid
+          RETURNING id,order_number,status,closed_at\`,[id.data,p.organisationId,actor.rows[0].id,body.data.closureNote||null]);
+        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.closed','crm_order',$4,'success',$5,$6::jsonb)\`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({orderNumber:order.order_number,closureNoteProvided:!!body.data.closureNote})]);
+        return saved.rows[0];
+      });
+      if(!result)return res.status(404).json({error:"order_not_found_or_forbidden"});
+      return res.json({order:result});
+    }catch(error){
+      const code=error instanceof Error?error.message:"order_closure_failed";
+      const messages:Record<string,string>={order_must_be_processing:"Only processing orders can be closed.",fulfilment_checklist_incomplete:"Complete all four fulfilment checklist stages before closing this order.",delivery_confirmation_incomplete:"Record the delivered date and customer receiver, confirmation date and time before closing this order."};
+      if(messages[code])return res.status(409).json({error:code,message:messages[code]});
+      return res.status(409).json({error:"order_closure_failed"});
+    }
+  });
+
   router.patch("/orders/:orderId/status", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
     const p=req.principal!;
     if(!db||!p.organisationId)return unavailable(res);
@@ -344,13 +385,13 @@ export function createOrderRouter(db?: ApprovalDatabase) {
           JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
           AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
         if(!actor.rows[0])throw new Error("active_membership_required");
-        const current=await tx.query<any>(`SELECT o.id,o.status,o.order_number FROM crm_orders o WHERE o.id=$1::uuid
+        const current=await tx.query<any>(`SELECT o.id,o.status,o.order_number,o.fulfilment_checklist,o.delivered_date,o.delivery_received_by,o.delivery_confirmation_date,o.delivery_confirmation_time FROM crm_orders o WHERE o.id=$1::uuid
           AND o.organisation_id=$2::uuid AND EXISTS(SELECT 1 FROM enquiries e WHERE e.id=o.enquiry_id AND
             ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid)) FOR UPDATE`,
           [id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
         const order=current.rows[0];if(!order)return null;
         const allowed:Record<string,string[]>={pending_confirmation:["confirmed","cancelled"],confirmed:["processing","cancelled"],processing:["fulfilled","cancelled"]};
-        if(!allowed[order.status]?.includes(parsed.data.status))throw new Error("invalid_order_transition");
+        if(parsed.data.status==="fulfilled")throw new Error("use_order_closure_workflow");if(!allowed[order.status]?.includes(parsed.data.status))throw new Error("invalid_order_transition");
         const saved=await tx.query<any>(`UPDATE crm_orders SET status=$3,updated_at=now()
           WHERE id=$1::uuid AND organisation_id=$2::uuid RETURNING id,order_number,status`,[id.data,p.organisationId,parsed.data.status]);
         await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
