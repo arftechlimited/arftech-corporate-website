@@ -95,6 +95,8 @@ const customerAccountRouter = createCustomerAccountRouter(database, {
   resendApiKey: process.env.RESEND_API_KEY,
   emailFrom: process.env.EMAIL_FROM,
   publicBaseUrl: process.env.CUSTOMER_ACCOUNT_BASE_URL || "https://arftech.com.ng",
+  paystackSecretKey: process.env.PAYSTACK_SECRET_KEY,
+  paystackTestMode: process.env.PAYSTACK_TEST_MODE === "true",
 });
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
