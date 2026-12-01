@@ -197,3 +197,25 @@ Migration `command-centre/api/migrations/0045_customer_accounts_wallet.sql` adds
 - Database constraints and indexes for ownership, status, positive amounts, non-negative balances and token-hash sizes.
 
 This is schema work only. No customer registration routes, password hashing/session middleware, email sender, Paystack integration, migration execution, production database changes or deployment have been performed. The migration has not been applied to any database. The next development task is to implement and test the customer account repository and authentication routes against a disposable local/test PostgreSQL database, then add wallet transaction services with row locking and atomic ledger writes.
+
+### Phase 2 customer account API (development branch only)
+
+Added `command-centre/api/src/customers/account-routes.ts` and wired it into the existing API under the separate `/customer` namespace:
+- Email/password registration with normalized email addresses and scrypt password hashes.
+- A single customer wallet row is created with each new customer account.
+- Single-use, hashed email-verification tokens with a 30-minute expiry.
+- Customer sign-in with opaque random session tokens; only SHA-256 token hashes are stored.
+- Secure, HttpOnly, Secure, SameSite=None host-only session cookies for the cross-origin corporate website/API setup.
+- Customer session lookup and sign-out/revocation.
+- Password-reset request and confirmation, including revocation of existing sessions after a password change.
+- Per-IP rate limits on registration, verification, sign-in and password-reset actions.
+- Strict Origin validation for unsafe customer API requests; credentialed CORS is limited to https://arftech.com.ng.
+- Customer identity routes are mounted before and separately from staff OIDC/session middleware. They do not create staff users, roles or privileges.
+
+Configuration required before customer email flows can operate:
+- `RESEND_API_KEY`
+- `EMAIL_FROM`
+- Optional `CUSTOMER_ACCOUNT_BASE_URL` (defaults to https://arftech.com.ng)
+- Existing `DATABASE_URL`, with migration 0045 applied only to a disposable/test database for initial verification.
+
+Phase 2 is API scaffolding, not a launch-ready customer experience. The public website still needs the registration/sign-in/verification/password-reset pages and must call the API with credentials enabled. The email links currently target the website landing paths; those pages and end-to-end browser flow have not yet been implemented. No test database was connected, no migration was executed, and no typecheck/build or automated test run has been reported. Before staging, review CORS/cookie behaviour on the real API hostname, email delivery, password-reset enumeration/rate limits, and customer session lifecycle. No production or hosting configuration was changed.
