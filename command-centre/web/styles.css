@@ -144,3 +144,21 @@
 @media(max-width:650px){.media-entry{grid-template-columns:1fr}.media-entry>b,.media-entry>p,.media-preview-grid,.media-entry>label:first-of-type{grid-column:1}.media-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.catalogue-row{flex-direction:column}.catalogue-media-count{text-align:left}}
 
 .catalogue-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.catalogue-actions button{font:inherit;font-size:10px;padding:8px 11px;border-radius:7px;cursor:pointer}.catalogue-actions .secondary-button{background:#202a23;border:1px solid #465449;color:#dce8de}.catalogue-actions button:disabled{opacity:.55;cursor:wait}
+
+/* Website enquiry triage cards */
+.crm-enquiry-card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:17px;margin:0 0 11px}
+.crm-enquiry-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.crm-reference{font-size:9px;letter-spacing:1px;color:#a7c5aa;font-weight:700}
+.crm-enquiry-top h3{font-size:14px;margin:6px 0 4px}
+.crm-enquiry-top p{font-size:11px;color:var(--muted);margin:0;line-height:1.5}
+.crm-priority{font-size:9px;font-weight:700;letter-spacing:1px;padding:6px 8px;border-radius:5px;background:#29372e;color:#b8d9bd;white-space:nowrap}
+.crm-priority.urgent{background:#422923;color:#f0b29e}
+.crm-enquiry-contact{display:flex;flex-wrap:wrap;gap:8px 17px;margin:14px 0;color:#aab6ad;font-size:10px}
+.crm-customer-message{border-left:2px solid #54785a;background:#1c241f;padding:10px 12px;margin:10px 0 14px}
+.crm-customer-message b{font-size:10px;color:#c7d8ca}
+.crm-customer-message p{font-size:11px;line-height:1.6;color:#aebbb1;margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.crm-enquiry-update{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px;border-top:1px solid var(--line);padding-top:13px}
+.crm-enquiry-update label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:10px;min-width:150px}
+.crm-enquiry-update input,.crm-enquiry-update select{background:#101612;border:1px solid #3a473e;border-radius:6px;padding:9px;color:#e9f0ea;font:inherit;font-size:11px;min-height:35px}
+.crm-enquiry-update button{min-height:35px}
+@media(max-width:620px){.crm-enquiry-update{align-items:stretch}.crm-enquiry-update label{flex:1 1 100%}.crm-enquiry-update button{width:100%}}
