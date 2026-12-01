@@ -51,3 +51,36 @@ test("reports delivery failure without throwing", async () => {
   const result = await notifier.notify(enquiry);
   assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: false });
 });
+
+test("routes agriculture enquiries to the agriculture mailbox", async () => {
+  const recipients: string[][] = [];
+  const fetcher: typeof fetch = async (_input, init) => {
+    const payload = JSON.parse(String(init?.body || "{}")) as { to?: string[] };
+    recipients.push(payload.to || []);
+    return new Response(JSON.stringify({ id: "email_" + recipients.length }), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    });
+  };
+  const notifier = new ResendPublicEnquiryNotifier(
+    "test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher, "agro@arftech.com.ng",
+  );
+  await notifier.notify({ ...enquiry, category: "Agriculture" });
+  assert.ok(recipients.some(to => to[0] === "agro@arftech.com.ng"));
+  assert.ok(recipients.some(to => to[0] === "amina@example.com"));
+});
+
+test("routes non-agriculture enquiries to the general mailbox", async () => {
+  const recipients: string[][] = [];
+  const fetcher: typeof fetch = async (_input, init) => {
+    const payload = JSON.parse(String(init?.body || "{}")) as { to?: string[] };
+    recipients.push(payload.to || []);
+    return new Response(JSON.stringify({ id: "email_" + recipients.length }), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    });
+  };
+  const notifier = new ResendPublicEnquiryNotifier(
+    "test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher, "agro@arftech.com.ng",
+  );
+  await notifier.notify({ ...enquiry, category: "ICT infrastructure" });
+  assert.ok(recipients.some(to => to[0] === "info@arftech.com.ng"));
+});
