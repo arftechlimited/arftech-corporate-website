@@ -281,3 +281,19 @@
  .report-performance{margin-top:12px!important}
  a{color:#17211b!important;text-decoration:none!important}
 }
+
+
+/* ARFTECH branded executive report cover header */
+.executive-report-brand{margin:0 0 16px;padding:20px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(135deg,#1c2920,#141b17);color:#eef4ef}
+.executive-report-brandline{display:flex;align-items:center;gap:11px;padding-bottom:16px;border-bottom:1px solid #405044}
+.executive-report-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #8da993;border-radius:9px;color:#e6f0e7;font-size:21px;font-weight:800}
+.executive-report-brandline b,.executive-report-brandline small{display:block}
+.executive-report-brandline b{font-size:15px;letter-spacing:1.4px}
+.executive-report-brandline small{margin-top:4px;color:#b7c9ba;font-size:8px;letter-spacing:1.1px}
+.executive-report-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding-top:17px}
+.executive-report-heading h2{margin:6px 0;font-size:22px;color:#f1f5f1}
+.executive-report-heading p{margin:0;color:#bdc9bf;font-size:11px}
+.executive-report-heading dl{display:grid;grid-template-columns:auto auto;gap:5px 12px;margin:0;font-size:9px}
+.executive-report-heading dt{color:#aebdaf}.executive-report-heading dd{margin:0;color:#edf3ee;text-align:right;font-weight:700}
+@media(max-width:620px){.executive-report-heading{align-items:flex-start;flex-direction:column}.executive-report-heading dl{grid-template-columns:auto 1fr}.executive-report-heading dd{text-align:left}}
+@media print{.executive-report-brand{border:0;border-radius:0;background:#1c2920!important;padding:12px 14px!important;break-inside:avoid!important}.executive-report-heading h2{color:#fff!important}.executive-report-heading p,.executive-report-brandline small,.executive-report-heading dt{color:#e0e9e1!important}.executive-report-heading dd{color:#fff!important}}
