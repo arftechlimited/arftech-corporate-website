@@ -1,3 +1,6 @@
+(() => {
+"use strict";
+
 let storeItems = [];
 const categoryRoot = document.querySelector("#store-categories");
 const productRoot = document.querySelector("#store-products");
@@ -137,3 +140,5 @@ enquiryForm?.addEventListener("submit", async (event) => {
 });
 
 loadPublicCatalogue();
+
+})();
