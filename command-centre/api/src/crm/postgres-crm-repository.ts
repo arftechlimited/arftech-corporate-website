@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
-import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity, UpdateCrmAccount, UpdateCrmContact, UpdateCrmActivity, CreateSupportTicket, UpdateSupportTicket, CreateSupportCommunication } from "./contracts.js";
+import type { CrmAccessScope, CrmRepository, CrmMasterRepository, CreateEnquiry, UpdateEnquiry, CreateCrmAccount, CreateCrmContact, CreateCrmActivity, UpdateCrmAccount, UpdateCrmContact, UpdateCrmActivity, CreateSupportTicket, UpdateSupportTicket, CreateSupportCommunication, CreateSupportFeedback } from "./contracts.js";
 
 interface UserRow { id: string }
 interface EnquiryRow {
@@ -602,5 +602,20 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
         message:x.message,occurredAt:new Date(x.occurred_at).toISOString(),loggedAt:new Date(x.created_at).toISOString(),loggedByUserId:x.created_by_user_id};
     });
   }
-
+  async listSupportFeedback(scope:CrmAccessScope) {
+    const result=await this.db.query<any>(`SELECT f.*,t.ticket_number FROM crm_support_feedback f JOIN crm_support_tickets t ON t.id=f.ticket_id AND t.organisation_id=f.organisation_id JOIN organisations o ON o.id=f.organisation_id AND o.status='active' JOIN organisation_memberships m ON m.organisation_id=f.organisation_id AND m.membership_status='active' JOIN platform_users u ON u.id=m.user_id AND u.is_active=true WHERE f.organisation_id=$1::uuid AND u.identity_subject=$2 AND ($3::boolean=true OR t.division_id=ANY($4::text[]) OR t.assigned_to_user_id=u.id OR t.created_by_user_id=u.id) ORDER BY f.received_at DESC LIMIT 300`,[scope.organisationId,scope.actorSubject,scope.organisationWide,scope.divisionIds]);
+    return result.rows.map((x:any)=>({id:x.id,ticketId:x.ticket_id,ticketNumber:x.ticket_number,rating:x.rating,category:x.category,customerName:x.customer_name,comment:x.comment,receivedAt:new Date(x.received_at).toISOString(),recordedAt:new Date(x.created_at).toISOString(),recordedByUserId:x.created_by_user_id}));
+  }
+  async createSupportFeedback(scope:CrmAccessScope,ticketId:string,input:CreateSupportFeedback) {
+    return this.db.transaction(async tx=>{
+      const actorId=await activeActor(tx,scope);
+      const ticket=await tx.query<any>(`SELECT id,ticket_number,status FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid AND ($3::boolean=true OR division_id=ANY($4::text[]) OR assigned_to_user_id=$5::uuid OR created_by_user_id=$5::uuid) FOR UPDATE`,[ticketId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+      if(!ticket.rows[0])return null;
+      if(!['resolved','closed'].includes(ticket.rows[0].status))throw new Error('support_feedback_ticket_not_completed');
+      const id=this.uuid();
+      const q=await tx.query<any>(`INSERT INTO crm_support_feedback(id,organisation_id,ticket_id,rating,category,customer_name,comment,received_at,created_by_user_id) VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,COALESCE($8::timestamptz,now()),$9::uuid) RETURNING *`,[id,scope.organisationId,ticketId,input.rating,input.category,input.customerName,input.comment??null,input.receivedAt??null,actorId]);
+      await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES($1::uuid,$2::uuid,$3::uuid,'crm.support_feedback.recorded','crm_support_ticket',$4,'success',$5,$6::jsonb)`,[this.uuid(),scope.organisationId,actorId,ticketId,this.uuid(),JSON.stringify({rating:input.rating,category:input.category})]);
+      const x=q.rows[0];return {id:x.id,ticketId:x.ticket_id,ticketNumber:ticket.rows[0].ticket_number,rating:x.rating,category:x.category,customerName:x.customer_name,comment:x.comment,receivedAt:new Date(x.received_at).toISOString(),recordedAt:new Date(x.created_at).toISOString(),recordedByUserId:x.created_by_user_id};
+    });
+  }
 }
