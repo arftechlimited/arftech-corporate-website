@@ -31,7 +31,8 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   app.disable("x-powered-by");
   app.use(helmet());
-  app.use(cors({\n    origin: (origin, callback) => {\n      if (!origin || origin === "https://arftech.com.ng") callback(null, true);\n      else callback(null, false);\n    },\n    methods: ["GET", "HEAD"],\n    allowedHeaders: ["Accept"],\n    maxAge: 600,\n  }));
+  app.use(cors({
+    origin: (origin, callback) => {\n      if (!origin || origin === "https://arftech.com.ng") callback(null, true);\n      else callback(null, false);\n    },\n    methods: ["GET", "HEAD"],\n    allowedHeaders: ["Accept"],\n    maxAge: 600,\n  }));
   app.use(express.json({ limit: "100kb" }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
@@ -52,7 +53,10 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     }
   });
 
-  // Public storefront catalogue exposes approved and published products only.\n  if (publicCatalogueRouter) app.use("/public", publicCatalogueRouter);\n\n  // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
+  // Public storefront catalogue exposes approved and published products only.
+  if (publicCatalogueRouter) app.use("/public", publicCatalogueRouter);
+
+  // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
 
   // Until a real identity provider verifier is configured, protected routes fail closed.
