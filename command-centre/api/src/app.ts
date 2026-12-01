@@ -91,7 +91,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     res.status(200).json({ ...report, databaseConnectivity, checkedAt: new Date().toISOString() });
   });
 
-  if (catalogueRouter) app.use("/api", catalogueRouter);\n\n  app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
+  if (catalogueRouter) app.use("/api", catalogueRouter);
+
+  app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
   app.use("/api", createPartnershipRouter(partnershipRepository));
   app.use("/api", createContractRouter(contractRepository));
   app.use("/api", createNotificationRouter(notificationRepository));
