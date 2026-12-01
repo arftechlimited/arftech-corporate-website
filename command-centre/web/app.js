@@ -193,7 +193,28 @@ document.addEventListener("submit",async event=>{
  const imageUrls=[v.image1,v.image2,v.image3].map(x=>String(x||"").trim()).filter(Boolean);
  const payload={category:v.category,name:String(v.name).trim(),description:String(v.description).trim(),imageUrls,videoUrl:String(v.videoUrl||"").trim(),brochureUrl:String(v.brochureUrl||"").trim(),availability:v.availability};
  if(v.price)payload.price=String(v.price).trim();
- try{if(editingCatalogueProductId){await api("/api/catalogue/products/"+encodeURIComponent(editingCatalogueProductId),{method:"PATCH",body:JSON.stringify(payload)});feedback.textContent="Draft updated. It must be submitted for review again.";}else{await api("/api/catalogue/products",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Product draft saved. It is not public until reviewed and approved.";}form.reset();editingCatalogueProductId=null;$("#catalogueSaveButton").textContent="Save product draft";$("#cancelCatalogueEdit").hidden=true;$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";await loadCatalogue();}
+ try{
+  if(editingCatalogueProductId){
+   await api("/api/catalogue/products/"+encodeURIComponent(editingCatalogueProductId),{method:"PATCH",body:JSON.stringify(payload)});
+   feedback.textContent="Draft updated. Submit it for review when ready.";
+  }else{
+   const created=await api("/api/catalogue/products",{method:"POST",body:JSON.stringify(payload)});
+   const productId=created.product?.id;
+   if(currentUser?.roles?.includes("super_admin")&&productId){
+    try{
+     await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/submit",{method:"POST",body:JSON.stringify({})});
+     await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/approve",{method:"POST",body:JSON.stringify({})});
+     await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/publish",{method:"POST",body:JSON.stringify({})});
+     feedback.textContent="Product published successfully. It is now eligible to appear in the public store.";
+    }catch(workflowError){
+     feedback.textContent="Product draft saved, but the publishing steps did not all complete. Open Product records to continue: "+workflowError.message;
+    }
+   }else{
+    feedback.textContent="Product draft saved. Submit it for review when ready.";
+   }
+  }
+  form.reset();editingCatalogueProductId=null;$("#catalogueSaveButton").textContent="Save product draft";$("#cancelCatalogueEdit").hidden=true;$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";await loadCatalogue();
+ }
  catch(error){feedback.textContent=error.message;}
 });
 document.addEventListener("click",async event=>{
