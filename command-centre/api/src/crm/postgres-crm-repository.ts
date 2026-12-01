@@ -6,7 +6,7 @@ interface UserRow { id: string }
 interface EnquiryRow {
   id: string; reference_code: string; division_id: string | null;
   contact_name: string; contact_email: string | null; contact_phone: string | null;
-  subject: string; source: string | null; urgency: "urgent" | "normal"; purpose: "booking" | "discussion" | "demo" | "advice";
+  subject: string; source: string | null; customer_message: string; urgency: "urgent" | "normal"; purpose: "booking" | "discussion" | "demo" | "advice";
   status: "new" | "qualified" | "proposal" | "won" | "lost" | "closed";
   owner_user_id: string | null; next_action_at: Date | string | null;
 }
@@ -14,12 +14,12 @@ const mapEnquiry = (r: EnquiryRow) => ({
   id: r.id, referenceCode: r.reference_code, divisionId: r.division_id,
   contactName: r.contact_name, contactEmail: r.contact_email,
   contactPhone: r.contact_phone, subject: r.subject, source: r.source,
-  urgency: r.urgency, purpose: r.purpose,
+  customerMessage: r.customer_message, urgency: r.urgency, purpose: r.purpose,
   status: r.status, ownerUserId: r.owner_user_id,
   nextActionAt: r.next_action_at ? new Date(r.next_action_at).toISOString() : null,
 });
 const COLUMNS = `id, reference_code, division_id, contact_name, contact_email,
-  contact_phone, subject, source, urgency, purpose, status, owner_user_id, next_action_at`;
+  contact_phone, subject, source, customer_message, urgency, purpose, status, owner_user_id, next_action_at`;
 
 async function activeActor(tx: ApprovalTransaction, scope: CrmAccessScope) {
   const result = await tx.query<UserRow>(
