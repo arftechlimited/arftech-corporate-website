@@ -12,7 +12,8 @@ const pages={
  overview:["Executive overview","A consolidated view of delivery, people and business operations."],
  divisions:["Division workspaces","Eight operating divisions aligned to ARFTECH's approved business architecture."],
  projects:["Projects","Project portfolio, ownership, milestones and delivery health."],
- tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],\n catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
+ tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],
+ catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
  crm:["CRM & enquiries","Enquiry pipeline, prospective clients and relationship follow-up."],
  partnerships:["Partnerships","Partner directory, opportunities and proposal management."],
  contracts:["Contracts & delivery","Contract obligations, renewal windows and delivery milestones."],
@@ -98,7 +99,8 @@ document.addEventListener("submit",async event=>{
  catch(error){feedback.textContent=error.message;}
 });
 document.addEventListener("click",event=>{if(event.target.closest("#refreshCatalogue"))loadCatalogue();});
-\nfunction overview(){return `
+
+function overview(){return `
  <div class="section-head"><h2>Organisation snapshot</h2><span>LIVE DATABASE METRICS</span></div>
  <div class="metric-grid">
  ${[["Active projects","activeProjects"],["Projects at risk","projectsAtRisk"],["Open tasks","openTasks"],["Pending approvals","pendingApprovals"]].map(x=>`<article class="metric-card"><div class="metric-label">${x[0]}</div><div class="metric-value placeholder" data-overview-value="${x[1]}">—</div><div class="metric-note" data-overview-note="${x[1]}">Waiting for secure data…</div></article>`).join("")}
@@ -430,7 +432,8 @@ function approvalGovernanceView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">GOVERNANCE CONTROLS</div><h2>Approval authority register</h2><p class="panel-sub">Configure permitted approver roles, sequential stages and optional currency-specific financial ceilings.</p></div><button class="primary-button" id="refreshApprovalPolicies">Refresh policies</button></div>'+
  '<section class="panel admin-create"><h3>Create or update a category policy</h3><form id="approvalPolicyForm" class="admin-form">'+
  '<label>Approval category<input name="approvalType" required maxlength="80" placeholder="e.g. purchase"></label>'+
- '<label>Escalation window (hours)<input name="escalationHours" type="number" min="1" max="720" value="24" required></label><label>Sequential stages (one per line; comma-separated roles)<textarea name="stages" rows="3" placeholder="finance\nexecutive"></textarea><small>Leave blank to use the category default single-stage authority.</small></label>'+
+ '<label>Escalation window (hours)<input name="escalationHours" type="number" min="1" max="720" value="24" required></label><label>Sequential stages (one per line; comma-separated roles)<textarea name="stages" rows="3" placeholder="finance
+executive"></textarea><small>Leave blank to use the category default single-stage authority.</small></label>'+
  '<fieldset><legend>Authorised approver roles</legend><label><input type="checkbox" name="approverRoles" value="super_admin" checked> Super administrator</label><label><input type="checkbox" name="approverRoles" value="executive" checked> Executive</label><label><input type="checkbox" name="approverRoles" value="finance"> Finance</label><label><input type="checkbox" name="approverRoles" value="division_lead"> Division lead</label></fieldset>'+
  '<fieldset><legend>Tiered financial authority</legend><label>Currency<input name="limitCurrency" maxlength="3" value="NGN" pattern="[A-Z]{3}" required></label><label>Authority bands (one per line: ceiling:role,role)<textarea name="financialTiers" rows="4" placeholder="100000.00:finance&#10;1000000.00:finance,executive&#10;5000000.00:executive,super_admin"></textarea><small>Enter ceilings in strictly increasing order. Each request uses the first ceiling at or above its amount; amounts above the final ceiling are blocked. Every tier role must also be included in the authorised approver roles above.</small></label></fieldset>'+
  '<label><input type="checkbox" name="active" checked> Policy active</label><button class="primary-button" type="submit">Save authority policy</button><p class="form-feedback" id="approvalPolicyFeedback" role="status"></p></form></section>'+
@@ -452,7 +455,9 @@ document.addEventListener("submit",async event=>{
  event.preventDefault();const form=event.target,feedback=$("#approvalPolicyFeedback");
  const roles=[...form.querySelectorAll('input[name="approverRoles"]:checked')].map(x=>x.value);
  if(!roles.length){feedback.textContent="Select at least one authorised role.";return;}
- const rawStages=form.elements.stages.value.trim();const stages=rawStages?rawStages.split(/\r?\n/).map(line=>({approverRoles:line.split(",").map(role=>role.trim()).filter(Boolean)})):undefined;const rawTiers=form.elements.financialTiers.value.trim();const financialTiers=rawTiers?{currency:form.elements.limitCurrency.value.trim().toUpperCase(),tiers:rawTiers.split(/\r?\n/).map(line=>{const [maxAmount,rawRoles]=line.split(":");return {maxAmount:(maxAmount||"").trim(),requiredRoles:(rawRoles||"").split(",").map(role=>role.trim()).filter(Boolean)};})}:undefined;if(financialTiers&&!/^[A-Z]{3}$/.test(financialTiers.currency)){feedback.textContent="Enter a three-letter uppercase currency code.";return;}if(financialTiers&&financialTiers.tiers.some(t=>t.requiredRoles.some(role=>!roles.includes(role)))){feedback.textContent="Every tier authority role must also be selected in the authorised approver roles above.";return;}const payload={approvalType:form.elements.approvalType.value,approverRoles:roles,escalationHours:Number(form.elements.escalationHours.value),active:form.elements.active.checked,...(stages?{stages}:{}),...(financialTiers?{financialTiers}:{})};
+ const rawStages=form.elements.stages.value.trim();const stages=rawStages?rawStages.split(/\r?
+/).map(line=>({approverRoles:line.split(",").map(role=>role.trim()).filter(Boolean)})):undefined;const rawTiers=form.elements.financialTiers.value.trim();const financialTiers=rawTiers?{currency:form.elements.limitCurrency.value.trim().toUpperCase(),tiers:rawTiers.split(/\r?
+/).map(line=>{const [maxAmount,rawRoles]=line.split(":");return {maxAmount:(maxAmount||"").trim(),requiredRoles:(rawRoles||"").split(",").map(role=>role.trim()).filter(Boolean)};})}:undefined;if(financialTiers&&!/^[A-Z]{3}$/.test(financialTiers.currency)){feedback.textContent="Enter a three-letter uppercase currency code.";return;}if(financialTiers&&financialTiers.tiers.some(t=>t.requiredRoles.some(role=>!roles.includes(role)))){feedback.textContent="Every tier authority role must also be selected in the authorised approver roles above.";return;}const payload={approvalType:form.elements.approvalType.value,approverRoles:roles,escalationHours:Number(form.elements.escalationHours.value),active:form.elements.active.checked,...(stages?{stages}:{}),...(financialTiers?{financialTiers}:{})};
  try{await api("/api/approvals/policies",{method:"PUT",body:JSON.stringify(payload)});feedback.textContent="Policy saved and audited.";form.reset();form.elements.escalationHours.value="24";loadApprovalPolicies();}
  catch(error){feedback.textContent=error.message;}
 });
