@@ -260,6 +260,25 @@ categoryRoot?.addEventListener("click", (event) => {
   if (button) renderStore(button.dataset.category);
 });
 
+productRoot?.addEventListener("error", (event) => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement)) return;
+  if (image.classList.contains("store-product-main-image")) {
+    const button = image.closest(".store-main-media-button");
+    image.remove();
+    if (button) {
+      button.dataset.mainImage = "";
+      const placeholder = document.createElement("span");
+      placeholder.className = "store-product-image-placeholder";
+      placeholder.textContent = "ARFTECH";
+      button.prepend(placeholder);
+    }
+    return;
+  }
+  const thumbnailImage = image.closest(".store-product-thumb");
+  if (thumbnailImage) thumbnailImage.remove();
+}, true);
+
 productRoot?.addEventListener("click", (event) => {
   const detailsButton = event.target.closest("[data-details-id]");
   if (detailsButton) {
