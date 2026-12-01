@@ -294,7 +294,7 @@ The CRM quotation workflow is available under each customer enquiry:
 
 ## CRM orders from accepted quotations
 
-- Apply migrations `0030_crm_quotations.sql`, `0032_crm_quotation_revisions.sql`, and `0033_crm_orders.sql` in sequence (plus any earlier required migrations) before using quotation conversion.
+- Apply migrations `0030_crm_quotations.sql`, `0031_crm_quotation_customer_response.sql`, `0032_crm_quotation_revisions.sql`, and `0033_crm_orders.sql` in sequence (plus any earlier required migrations) before using quotation conversion.
 - `POST /api/quotations/:quotationId/convert-to-order` creates one tenant-scoped order only after staff have recorded the customer's acceptance, or the quotation is already in the accepted state.
 - Conversion copies the accepted quotation's customer details, line items, currency, totals and notes. The quotation remains unchanged. A unique organisation/quotation constraint and row lock prevent duplicate orders; repeat conversion returns the existing order.
 - `GET /api/orders` lists orders visible within the signed-in user's organisation and division/ownership scope.
