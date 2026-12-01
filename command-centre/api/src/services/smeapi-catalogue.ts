@@ -3,7 +3,10 @@ import rateLimit from "express-rate-limit";
 
 const BASE_URL = "https://smeapi.com.ng/api/";
 
-export function createSmeapiCatalogueRouter(apiKey?: string): RequestHandler {
+export function createSmeapiCatalogueRouter(
+  apiKey?: string,
+  fetcher: typeof fetch = fetch,
+): RequestHandler {
   const router = Router();
   const limiter = rateLimit({
     windowMs: 60_000, limit: 30, standardHeaders: "draft-8",
@@ -12,7 +15,7 @@ export function createSmeapiCatalogueRouter(apiKey?: string): RequestHandler {
 
   async function readProviderCatalogue(path: "catalog/" | "dataplans/") {
     if (!apiKey) throw new Error("provider_not_configured");
-    const response = await fetch(new URL(path, BASE_URL), {
+    const response = await fetcher(new URL(path, BASE_URL), {
       method: "GET",
       headers: {
         Authorization: `Token ${apiKey}`,
@@ -23,7 +26,9 @@ export function createSmeapiCatalogueRouter(apiKey?: string): RequestHandler {
     });
     if (!response.ok) throw new Error("provider_unavailable");
     const body: unknown = await response.json();
-    if (body === null || typeof body !== "object") throw new Error("provider_invalid_response");
+    if (body === null || typeof body !== "object" || Array.isArray(body)) {
+      throw new Error("provider_invalid_response");
+    }
     return body;
   }
 
