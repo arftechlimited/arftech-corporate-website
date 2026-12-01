@@ -26,6 +26,7 @@ const pages={
 };
 const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
+let editingCatalogueProductId = null;
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");
 if(inviteToken){
  history.replaceState(null,"",location.pathname+location.search);
@@ -72,7 +73,7 @@ function catalogueView(){
  <label>Image 1 URL<input name="image1" type="url" placeholder="https://…"></label><label>Image 2 URL<input name="image2" type="url" placeholder="https://…"></label><label>Image 3 URL<input name="image3" type="url" placeholder="https://…"></label><div class="media-preview-grid" id="catalogueImagePreviews"><span class="media-empty">Image previews will appear here.</span></div></div>
  <div class="media-entry"><b>Product video · optional, maximum 1</b><p>Paste a public HTTPS video link from a trusted host.</p><label>Video URL<input name="videoUrl" type="url" placeholder="https://…"></label><p id="catalogueVideoPreview" class="media-empty">Video link preview will appear here.</p></div>
  <label>Brochure PDF URL (optional)<input name="brochureUrl" type="url" placeholder="https://…"></label>
- <button class="primary-button" type="submit">Save product draft</button><p class="form-feedback" id="catalogueFeedback" role="status"></p>
+ <div class="form-actions"><button class="primary-button" type="submit" id="catalogueSaveButton">Save product draft</button><button class="secondary-button" type="button" id="cancelCatalogueEdit" hidden>Cancel edit</button></div><p class="form-feedback" id="catalogueFeedback" role="status"></p>
  </form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Product records</h3><span id="catalogueCount">Loading…</span></div><div id="catalogueRecords" class="catalogue-records"><div class="empty-state">Loading catalogue…</div></div></section>`;
 }
 async function loadCatalogue(){
@@ -83,7 +84,7 @@ async function loadCatalogue(){
  target.innerHTML=products.map(p=>{
   const status=p.workflowStatus;
   let actions="";
-  if(["draft","rejected"].includes(status))actions='<button class="secondary-button" data-catalogue-action="submit" data-product-id="'+esc(p.id)+'">Submit for review</button>';
+  if(["draft","rejected"].includes(status))actions='<button class="secondary-button" data-catalogue-edit="'+esc(p.id)+'">Edit draft</button><button class="secondary-button" data-catalogue-action="submit" data-product-id="'+esc(p.id)+'">Submit for review</button>';
   if(isAdmin&&status==="pending_review")actions='<button class="primary-button" data-catalogue-action="approve" data-product-id="'+esc(p.id)+'">Approve & verify</button><button class="secondary-button" data-catalogue-action="reject" data-product-id="'+esc(p.id)+'">Reject</button>';
   if(isAdmin&&status==="approved")actions='<button class="primary-button" data-catalogue-action="publish" data-product-id="'+esc(p.id)+'">Publish</button>';
   if(isAdmin&&p.isPublished)actions='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
@@ -105,10 +106,21 @@ document.addEventListener("submit",async event=>{
  const imageUrls=[v.image1,v.image2,v.image3].map(x=>String(x||"").trim()).filter(Boolean);
  const payload={category:v.category,name:String(v.name).trim(),description:String(v.description).trim(),imageUrls,videoUrl:String(v.videoUrl||"").trim(),brochureUrl:String(v.brochureUrl||"").trim(),availability:v.availability};
  if(v.price)payload.price=String(v.price).trim();
- try{await api("/api/catalogue/products",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Product draft saved. It is not public until reviewed and approved.";form.reset();$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";await loadCatalogue();}
+ try{if(editingCatalogueProductId){await api("/api/catalogue/products/"+encodeURIComponent(editingCatalogueProductId),{method:"PATCH",body:JSON.stringify(payload)});feedback.textContent="Draft updated. It must be submitted for review again.";}else{await api("/api/catalogue/products",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Product draft saved. It is not public until reviewed and approved.";}form.reset();editingCatalogueProductId=null;$("#catalogueSaveButton").textContent="Save product draft";$("#cancelCatalogueEdit").hidden=true;$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";await loadCatalogue();}
  catch(error){feedback.textContent=error.message;}
 });
 document.addEventListener("click",async event=>{
+ const cancel=event.target.closest("#cancelCatalogueEdit");
+ if(cancel){const form=$("#catalogueProductForm");form.reset();editingCatalogueProductId=null;$("#catalogueSaveButton").textContent="Save product draft";cancel.hidden=true;$("#catalogueFeedback").textContent="Editing cancelled.";$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";return;}
+ const edit=event.target.closest("[data-catalogue-edit]");
+ if(edit){
+  try{const data=await api("/api/catalogue/products");const product=(data.products||[]).find(item=>item.id===edit.dataset.catalogueEdit);if(!product)throw new Error("Product record not found. Refresh and try again.");
+   const form=$("#catalogueProductForm");editingCatalogueProductId=product.id;form.elements.category.value=product.category;form.elements.name.value=product.name;form.elements.description.value=product.description;form.elements.price.value=product.price||"";form.elements.availability.value=product.availability;
+   ["image1","image2","image3"].forEach((name,index)=>form.elements[name].value=product.imageUrls[index]||"");form.elements.videoUrl.value=product.videoUrl||"";form.elements.brochureUrl.value=product.brochureUrl||"";
+   $("#catalogueSaveButton").textContent="Update product draft";$("#cancelCatalogueEdit").hidden=false;$("#catalogueFeedback").textContent="Editing draft. Saving returns it to draft status.";
+   form.querySelectorAll("input[name^=image],input[name=videoUrl]").forEach(input=>input.dispatchEvent(new Event("change",{bubbles:true})));form.scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(error){alert(error.message);}return;
+ }
  if(event.target.closest("#refreshCatalogue")){loadCatalogue();return;}
  const button=event.target.closest("[data-catalogue-action]");if(!button)return;
  const action=button.dataset.catalogueAction,id=button.dataset.productId;if(!id)return;
