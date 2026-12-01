@@ -1,6 +1,7 @@
 import { createAuthClient } from "https://esm.sh/@neon/auth";
 
 const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
+const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
 const auth = createAuthClient(AUTH_URL);
 const note = document.querySelector("#account-note");
 const views = [...document.querySelectorAll(".account-view")];
@@ -23,13 +24,44 @@ function reportError(error) {
   const message = error?.message || error?.error?.message || "Something went wrong. Please try again.";
   showNote(message, "error");
 }
+async function syncCustomerIdentity() {
+  const message = document.querySelector("#signed-in-message");
+  let status = document.querySelector("#customer-api-status");
+  if (!status) {
+    status = document.createElement("p");
+    status.id = "customer-api-status";
+    status.className = "account-small";
+    message.insertAdjacentElement("afterend", status);
+  }
+  status.textContent = "Checking your customer identity…";
+  try {
+    const tokenResult = await auth.token();
+    if (tokenResult?.error) throw tokenResult.error;
+    const token = tokenResult?.data?.token;
+    if (typeof token !== "string" || !token) throw new Error("Customer token unavailable");
+    const response = await fetch(PLATFORM_API_URL + "/api/customer/me", {
+      method: "GET",
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error("Customer API unavailable");
+    const result = await response.json();
+    if (!result?.customer?.id) throw new Error("Customer identity not returned");
+    status.textContent = "Your customer identity is verified with ARFTECH Platform.";
+    status.dataset.state = "success";
+  } catch {
+    status.textContent = "You are signed in. Your customer profile connection is still being prepared.";
+    status.dataset.state = "pending";
+  }
+}
 async function refreshSession() {
   try {
     const result = await auth.getSession();
     const user = result?.data?.user;
     if (user) {
-      document.querySelector("#signed-in-message").textContent = "Signed in as " + user.email + ". Your customer account is active.";
+      document.querySelector("#signed-in-message").textContent = "Signed in as " + user.email + ".";
       showView("signed-in");
+      await syncCustomerIdentity();
     } else showView("signin");
   } catch { showView("signin"); }
 }
