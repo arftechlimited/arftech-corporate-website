@@ -118,6 +118,10 @@
 }
 
 
+/* Recently published product marker */
+.store-product-image{position:relative}
+.store-product-new-badge{position:absolute;top:12px;right:12px;z-index:2;display:inline-flex;align-items:center;justify-content:center;padding:6px 9px;background:#00A651;color:#fff;font:800 8px/1 var(--sans);letter-spacing:.14em;box-shadow:0 3px 10px rgba(0,0,0,.14)}
+
 /* Catalogue sorting toolbar */
 .store-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px;border-bottom:1px solid var(--darkline)}
 .store-toolbar .store-results-heading{flex:1;margin:0;border:0}
