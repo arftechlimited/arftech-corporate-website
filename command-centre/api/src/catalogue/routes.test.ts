@@ -4,6 +4,7 @@ import { once } from "node:events";
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { createPublicCatalogueRouter } from "./routes.js";
+import type { PublicEnquiryNotifier } from "./public-enquiry-notifier.js";
 
 const product = {
   id: "9b9b9b9b-1111-4111-8111-111111111111",
@@ -25,9 +26,10 @@ const product = {
   updated_at: "2026-11-30T11:00:00.000Z",
 };
 
-async function startServer(database: unknown) {
+async function startServer(database: unknown, notifier?: PublicEnquiryNotifier) {
   const app = express();
-  app.use("/public", createPublicCatalogueRouter(database as never));
+  app.use(express.json());
+  app.use("/public", createPublicCatalogueRouter(database as never, "arftech-limited", notifier));
   const server = app.listen(0);
   await once(server, "listening");
   const address = server.address() as AddressInfo;
@@ -88,6 +90,56 @@ test("public catalogue returns service unavailable when not configured", async (
     const response = await fetch(url + "/public/catalogue/products");
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: "catalogue_not_configured" });
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});
+
+test("public enquiry is persisted before customer and staff email notifications are attempted", async () => {
+  let inserted = false;
+  let notified: unknown;
+  const database = {
+    query: async (sql: string) => {
+      if (sql.includes("SELECT id FROM organisations")) {
+        return { rows: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
+      }
+      if (sql.includes("INSERT INTO enquiries")) {
+        inserted = true;
+        return { rows: [] };
+      }
+      throw new Error("unexpected query");
+    },
+    transaction: async () => { throw new Error("not used"); },
+  };
+  const notifier: PublicEnquiryNotifier = {
+    notify: async enquiry => {
+      assert.equal(inserted, true);
+      notified = enquiry;
+      return { customerAcknowledgementSent: true, staffNotificationSent: true };
+    },
+  };
+  const { server, url } = await startServer(database, notifier);
+  try {
+    const response = await fetch(url + "/public/catalogue/enquiries", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contactName: "Amina Customer",
+        contactEmail: "amina@example.com",
+        productName: "Network switch",
+        message: "Please send pricing.",
+      }),
+    });
+    assert.equal(response.status, 201);
+    const body = await response.json() as {
+      accepted: boolean; referenceCode: string;
+      emailDelivery: { customerAcknowledgementSent: boolean; staffNotificationSent: boolean };
+    };
+    assert.equal(body.accepted, true);
+    assert.match(body.referenceCode, /^WEB-[A-F0-9]{10}$/);
+    assert.deepEqual(body.emailDelivery, { customerAcknowledgementSent: true, staffNotificationSent: true });
+    assert.equal((notified as { contactName: string }).contactName, "Amina Customer");
   } finally {
     server.close();
     await once(server, "close");

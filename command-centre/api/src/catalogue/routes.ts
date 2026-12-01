@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 import type { RequestHandler } from "express";
 import { requireAnyRole, requireAuthenticated } from "../security/authorization.js";
 import type { ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
+import type { PublicEnquiryNotifier } from "./public-enquiry-notifier.js";
 
 interface CatalogueDatabase {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
@@ -276,7 +277,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
 }
 
 
-export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisationSlug = process.env.PUBLIC_CATALOGUE_ORGANISATION_SLUG || "arftech-limited"): RequestHandler {
+export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisationSlug = process.env.PUBLIC_CATALOGUE_ORGANISATION_SLUG || "arftech-limited", enquiryNotifier?: PublicEnquiryNotifier): RequestHandler {
   const router = Router();
   router.get("/catalogue/products", async (_req, res) => {
     if (!db) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
@@ -350,17 +351,28 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
 
       const referenceCode = `WEB-${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
       const subject = `Product enquiry: ${input.productName}`;
+      const enquiryId = randomUUID();
       await db.query(
         `INSERT INTO enquiries
          (id,organisation_id,reference_code,contact_name,contact_email,contact_phone,
           subject,source,urgency,purpose,catalogue_product_id,customer_message)
          VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,'website_product_catalogue',$8,$9,$10::uuid,$11)`,
-        [randomUUID(), organisationId, referenceCode, input.contactName,
+        [enquiryId, organisationId, referenceCode, input.contactName,
           input.contactEmail || null, input.contactPhone || null, subject,
           input.urgency, input.purpose, input.productId || null, input.message],
       );
+      let emailDelivery = { customerAcknowledgementSent: false, staffNotificationSent: false };
+      if (enquiryNotifier) {
+        try {
+          emailDelivery = await enquiryNotifier.notify({
+            referenceCode, contactName: input.contactName, contactEmail: input.contactEmail || "",
+            contactPhone: input.contactPhone || "", productName: input.productName,
+            message: input.message, urgency: input.urgency, purpose: input.purpose,
+          });
+        } catch { /* The enquiry is already recorded; email failure must not lose it. */ }
+      }
       res.setHeader("Cache-Control", "no-store");
-      res.status(201).json({ accepted: true, referenceCode });
+      res.status(201).json({ accepted: true, referenceCode, emailDelivery });
     } catch {
       res.status(503).json({ error: "enquiry_submission_temporarily_unavailable" });
     }
