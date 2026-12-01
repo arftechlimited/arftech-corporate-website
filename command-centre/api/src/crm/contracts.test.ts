@@ -40,7 +40,7 @@ test("support tickets require a customer, category and meaningful issue descript
   assert.equal(CreateSupportTicketSchema.safeParse({ ...valid, customerEmail: "invalid" }).success, false);
   assert.equal(CreateSupportTicketSchema.safeParse({ ...valid, category: "unknown" }).success, false);
   assert.equal(CreateSupportTicketSchema.safeParse({ ...valid, description: "no" }).success, false);
-  assert.equal(CreateSupportTicketSchema.safeParse({ ...valid, customerEmail: undefined }).success, true);
+  assert.equal(CreateSupportTicketSchema.safeParse({ ...valid, customerEmail: undefined, customerPhone: "07000000000" }).success, true);
   assert.equal(CreateSupportTicketSchema.safeParse({ ...valid, customerEmail: undefined, customerPhone: undefined }).success, false);
 });
 
