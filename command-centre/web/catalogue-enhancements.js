@@ -31,11 +31,44 @@
       return item;
     }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   }
+  // Move only explicitly labelled facts into their matching existing fields.
+  // Unlabelled text stays in the overview; no product claims are generated.
+  function distributeLabeledDetails(form) {
+    const description = form.elements.description;
+    if (!description) return;
+    const routes = {
+      overview: "fullDescription", "product overview": "fullDescription", description: "fullDescription",
+      features: "keyFeatures", "key features": "keyFeatures",
+      benefits: "keyBenefits", "key benefits": "keyBenefits",
+      specifications: "technicalSpecifications", "technical specifications": "technicalSpecifications",
+      application: "applicationInstructions", usage: "applicationInstructions", instructions: "applicationInstructions",
+      "application instructions": "applicationInstructions",
+      safety: "safetyInformation", precautions: "safetyInformation", "safety information": "safetyInformation"
+    };
+    const lines = String(description.value || "").split(/\\r?\\n/);
+    const extracted = {};
+    let active = null, overview = [];
+    for ( (const line of lines) ) {
+      const match = line.trim().match(/^([A-Za-z][A-Za-z ]{1,35})\\s*:\\s*(.*)$/);
+      const key = match && routes[match[1].trim().toLocaleLowerCase()];
+      if (key) { active = key; if (!extracted[key]) extracted[key] = []; if (match[2]) extracted[key].push(match[2]); continue; }
+      if (active) extracted[active].push(line);
+      else overview.push(line);
+    }
+    const fieldsByKey = { fullDescription: "rich_fullDescription", keyFeatures: "rich_keyFeatures", keyBenefits: "rich_keyBenefits", technicalSpecifications: "rich_technicalSpecifications", applicationInstructions: "rich_applicationInstructions", safetyInformation: "rich_safetyInformation" };
+    for (const [key, fieldName] of Object.entries(fieldsByKey)) {
+      const input = form.elements[fieldName];
+      const value = (extracted[key] || []).join("\\n").trim();
+      if (input && value && !input.value.trim()) input.value = value;
+    }
+    if (Object.keys(extracted).length) description.value = overview.join("\\n").trim();
+  }
   function prepareSmartProduct(form) {
     const name = form.elements.name, description = form.elements.description;
     const before = [name?.value, description?.value, ...fields.map(([key]) => form.elements["rich_" + key]?.value)].join("\u241f");
     if (name) name.value = cleanCopy(name.value, false);
     if (description) description.value = cleanCopy(description.value);
+    distributeLabeledDetails(form);
     for (const [key] of fields) {
       const input = form.elements["rich_" + key];
       if (!input) continue;
