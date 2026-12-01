@@ -79,7 +79,16 @@ async function loadCatalogue(){
  const target=$("#catalogueRecords");if(!target)return;
  try{const data=await api("/api/catalogue/products");const products=data.products||[];$("#catalogueCount").textContent=products.length+" records";
  if(!products.length){target.innerHTML='<div class="empty-state">No products have been added yet. Create the first product draft above.</div>';return;}
- target.innerHTML=products.map(p=>'<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(p.workflowStatus.replaceAll("_"," "))+'</small><p>'+esc(p.description)+'</p></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>').join("");
+ const isAdmin=currentUser&&currentUser.roles.includes("super_admin");
+ target.innerHTML=products.map(p=>{
+  const status=p.workflowStatus;
+  let actions="";
+  if(["draft","rejected"].includes(status))actions='<button class="secondary-button" data-catalogue-action="submit" data-product-id="'+esc(p.id)+'">Submit for review</button>';
+  if(isAdmin&&status==="pending_review")actions='<button class="primary-button" data-catalogue-action="approve" data-product-id="'+esc(p.id)+'">Approve & verify</button><button class="secondary-button" data-catalogue-action="reject" data-product-id="'+esc(p.id)+'">Reject</button>';
+  if(isAdmin&&status==="approved")actions='<button class="primary-button" data-catalogue-action="publish" data-product-id="'+esc(p.id)+'">Publish</button>';
+  if(isAdmin&&p.isPublished)actions='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
+  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+actions+'</div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
+ }).join("");
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#catalogueCount").textContent="Unavailable";}
 }
 document.addEventListener("change",event=>{
@@ -99,7 +108,17 @@ document.addEventListener("submit",async event=>{
  try{await api("/api/catalogue/products",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Product draft saved. It is not public until reviewed and approved.";form.reset();$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";await loadCatalogue();}
  catch(error){feedback.textContent=error.message;}
 });
-document.addEventListener("click",event=>{if(event.target.closest("#refreshCatalogue"))loadCatalogue();});
+document.addEventListener("click",async event=>{
+ if(event.target.closest("#refreshCatalogue")){loadCatalogue();return;}
+ const button=event.target.closest("[data-catalogue-action]");if(!button)return;
+ const action=button.dataset.catalogueAction,id=button.dataset.productId;if(!id)return;
+ let note="";
+ if(action==="reject"){note=prompt("Enter the reason for rejecting this product:")||"";if(note.trim().length<3)return;}
+ if(!confirm(action==="publish"?"Publish this approved product to the public catalogue?":action==="approve"?"Approve and verify this product?":action==="unpublish"?"Remove this product from the public catalogue?":action==="reject"?"Reject this product?":"Submit this product for administrator review?"))return;
+ button.disabled=true;
+ try{await api("/api/catalogue/products/"+encodeURIComponent(id)+"/"+action,{method:"POST",body:JSON.stringify(note?{note}:{})});await loadCatalogue();}
+ catch(error){alert(error.message);button.disabled=false;}
+});
 
 function overview(){return `
  <div class="section-head"><h2>Organisation snapshot</h2><span>LIVE DATABASE METRICS</span></div>
