@@ -391,7 +391,6 @@ document.addEventListener("submit",async event=>{
 });
 document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("form[data-module-form]"))return;event.preventDefault();
-  if(!form.matches("form[data-module-form]"))return;event.preventDefault();
  const v=Object.fromEntries(new FormData(form)),kind=form.dataset.moduleForm,feedback=form.querySelector("[data-module-feedback]");if(feedback)feedback.textContent="Saving…";
  const nullable=x=>x&&String(x).trim()?String(x).trim():null;
  try{
