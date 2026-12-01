@@ -274,3 +274,14 @@ The API includes an idempotent reminder runner:
 - Keep the database credential restricted to Actions secrets. Never put it in source code, workflow YAML, issue comments or logs.
 - This workflow runs the existing reminder CLI; it does not apply migrations. Apply reviewed migrations separately through the protected migration procedure.
 - Email and push delivery are not configured. The current job creates in-app notifications only.
+
+
+## CRM quotations and customer communication
+
+The CRM quotation workflow is available under each customer enquiry:
+- Staff can prepare and save an itemised quotation with quantity, unit price, discount, delivery fee, tax, notes and validity date.
+- Any quotation containing a discount enters `pending_approval`; only `super_admin` or `executive` can approve it.
+- Approved or undiscounted draft quotations can be sent to the enquiry's customer email address.
+- Email delivery uses the Resend API when configured. Set both `QUOTATION_RESEND_API_KEY` and `QUOTATION_EMAIL_FROM`; leave both unset to keep the quotation workflow available without outbound delivery.
+- Apply migration `0030_crm_quotations.sql` before using persistent quotations. Do not edit previously applied migration files.
+- WhatsApp communication is staff-initiated using a prepared `wa.me` message from the CRM enquiry. It does not use the WhatsApp Business API. SMS and payment processing are not included.
