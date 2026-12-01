@@ -47,7 +47,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         if(!actor.rows[0])throw new Error("active_membership_required");
         const quote=await tx.query<any>(`SELECT q.* FROM crm_quotations q WHERE q.id=$1::uuid AND q.organisation_id=$2::uuid
           AND EXISTS(SELECT 1 FROM enquiries e WHERE e.id=q.enquiry_id AND
-            ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid)) FOR UPDATE`,
+            ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)) FOR UPDATE`,
           [id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
         const q=quote.rows[0];
         if(!q)return {kind:"not_found" as const};
