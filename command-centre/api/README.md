@@ -330,6 +330,13 @@ The CRM quotation workflow is available under each customer enquiry:
 - Migration `0036_crm_order_fulfilment_checklist.sql` adds the JSONB checklist with a database shape constraint. Apply it after migrations `0030`–`0035` using the approved backup and migration procedure.
 
 
+## Order returns and complaints
+
+- Staff can record a return or complaint against an existing order with a reason and detailed description.
+- Case status can be tracked as open, under review, awaiting customer, resolved or rejected. A resolution is required when marking a case resolved.
+- Case creation and updates are restricted to authenticated, active organisation members with access to the linked order; both actions create audit events.
+- Migration \`0041_crm_order_cases.sql\` creates the case register and indexes. Apply after \`0040\` using the approved backup and migration procedure; it is not applied automatically.
+
 ## Order completion and closure
 
 - Fulfilled is no longer available through the ordinary status-update endpoint. Staff must use the dedicated \`POST /api/orders/:orderId/close\` action.
