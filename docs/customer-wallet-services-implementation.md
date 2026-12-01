@@ -86,6 +86,56 @@ The wallet is an internal ARFTECH customer balance, not a bank account or a prov
 - Keep ARFTECH's SMEAPI provider funding/balance separate from customer wallet balances.
 - Do not guess SMEAPI endpoint URLs, authentication headers, request fields, response codes or service identifiers. Implement the provider adapter only after the actual SMEAPI API reference and sample request/response payloads are available.
 
+### SMEAPI endpoint contract received
+
+Base URL: `https://smeapi.com.ng/api/`
+
+Authentication is server-to-server only:
+- Header: `Authorization: Token <SMEAPI_API_KEY>`
+- JSON requests use `Content-Type: application/json` and `Accept: application/json`.
+- Store the rotated API key only in a private Render environment variable such as `SMEAPI_API_KEY`. Never commit it or send it to the browser.
+- The API key included in the user's shared documentation message must be treated as compromised and reset in the SMEAPI dashboard before any integration testing.
+
+Documented endpoints:
+- `GET /catalog/` — live Cable TV providers/plans, electricity providers and Exam PIN providers with account-tier prices.
+- `GET /user/` — authenticated SMEAPI account details and provider wallet balance.
+- `GET /dataplans/` — live data plans and numeric plan IDs.
+- `POST /status/` — reconcile a transaction using the exact original `ref`.
+- `POST /data/` — `network`, `data_plan`, `phone`, optional `ported_number`, unique `ref`.
+- `POST /airtime/` — `network`, `phone`, `amount`, optional `airtime_type` and `ported_number`, unique `ref`.
+- `POST /cabletv/verify/` — `provider`, `iucnumber`.
+- `POST /cabletv/` — `provider`, `plan`, `iucnumber`, `phone`, optional `subtype`, unique `ref`.
+- `POST /electricity/verify/` — `provider`, `meternumber`, `metertype`.
+- `POST /electricity/` — `provider`, `meternumber`, `metertype`, `phone`, `amount` (documented minimum ₦1,000), unique `ref`.
+- `POST /exam/` — `provider`, `quantity` (1–20), unique `ref`.
+- `POST /datapin/` — `network`, `data_plan`, `quantity` (1–1,000), `businessname`, unique `ref`.
+- `POST /rechargepin/` — `network`, `amount`, `quantity` (1–1,000), `businessname` (or `name_on_card`), unique `ref`.
+- `POST /bulksms/` — `sender` (max 12 chars), `message` (max 1,000 chars), `phone` (or `numbers`), unique `ref`.
+- `POST /smile-data/` — `PhoneNumber`, optional `actype`, `BundleTypeCode`, unique `ref`.
+- `POST /alphatopup/` — configured `amount`, `phone` (or `number`), unique `ref`.
+- `POST /kirani/` — `plan_id` (or legacy `amount`), `number` (or `phone`), unique `ref`.
+- `POST /nin/` — `nin` (11 digits), optional `slip`, unique `ref`.
+- `POST /bvn/` — `bvn` (11 digits), optional `slip`, unique `ref`.
+- `POST /pnv/` — `phone` (11 digits), optional `slip`, unique `ref`.
+- `POST /tin/` — `tin` (TIN or CAC registration number), unique `ref`.
+- `POST /v1/tin/register/` — individual registration fields (`type`, `nin`, `firstName`, `lastName`, `dateOfBirth`) or corporate fields (`type`, `rc`, `cac_type_id`), unique `ref`.
+
+Provider response handling:
+- Treat HTTP 200 as successful according to the supplied documentation.
+- Treat HTTP 202 as processing/reconciliation: preserve the original reference and poll `POST /status/`; never resubmit the purchase with a new reference while the original is unresolved.
+- Treat HTTP 400/422 as invalid request and 401 as invalid API key.
+- Implement explicit handling for timeouts, unknown outcomes and provider reconciliation. Do not assume a network timeout means a failed purchase.
+- Network IDs documented in the supplied guide: MTN=1, GLO=2, 9MOBILE=3, AIRTEL=4. Retrieve data plan IDs from `GET /dataplans/`; retrieve provider/plan IDs and prices from `GET /catalog/`. Do not hard-code dynamic catalogue IDs or prices.
+- The documentation supplied does not include complete example response bodies for every endpoint. Before production, capture sanitized test responses for each service and implement response validation against the actual schemas.
+
+Important provider-wallet distinction:
+- `GET /user/` is a balance/account lookup, not a customer top-up endpoint.
+- The supplied API documentation does not specify an SMEAPI wallet-funding endpoint. ARFTECH must maintain its own prefunded SMEAPI vendor balance using the funding method shown in the SMEAPI vendor dashboard. Do not invent an API route or assume customer Paystack payments automatically fund the SMEAPI provider wallet.
+- ARFTECH's customer wallet ledger and ARFTECH's SMEAPI vendor balance are separate financial records.
+
+Sensitive identity services:
+- NIN, BVN, NIN-by-phone and TIN registration can process highly sensitive personal information. Do not launch these until consent wording, lawful purpose, vendor data handling, retention/deletion, access controls and applicable Nigerian regulatory obligations have been reviewed. Minimize request/response retention and never put identity data in application logs or analytics.
+
 ## Minimum database concepts
 
 Use the existing PostgreSQL database and migration runner. The implementation is expected to add customer accounts, customer sessions, email verification/password-reset tokens, wallet accounts, append-only wallet ledger entries, Paystack funding references, customer orders and service transaction records. Add appropriate unique constraints, foreign keys, status constraints and indexes.
