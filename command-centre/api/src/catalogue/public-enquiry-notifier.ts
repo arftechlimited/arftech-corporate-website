@@ -4,6 +4,7 @@ export type PublicEnquiryNotice = {
   contactEmail: string;
   contactPhone: string;
   productName: string;
+  category?: string;
   message: string;
   urgency: "urgent" | "normal";
   purpose: "booking" | "discussion" | "demo" | "advice";
@@ -31,9 +32,10 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
     private readonly from: string,
     private readonly staffRecipient = "info@arftech.com.ng",
     private readonly fetcher: typeof fetch = fetch,
+    private readonly agricultureRecipient = "agro@arftech.com.ng",
   ) {
     if (!apiKey || apiKey.trim() !== apiKey || !from || from.trim() !== from ||
-        !from.includes("@") || !staffRecipient.includes("@")) {
+        !from.includes("@") || !staffRecipient.includes("@") || !agricultureRecipient.includes("@")) {
       throw new Error("invalid_public_enquiry_email_configuration");
     }
   }
@@ -76,8 +78,11 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
       `ARFTECH LIMITED\nThank you, ${enquiry.contactName}. We have received your enquiry.\nReference: ${enquiry.referenceCode}\nProduct or service: ${enquiry.productName}\nOur team will review it and follow up.\nInnovating Africa. Empowering the World.`,
       "arftech-enquiry-ack-" + enquiry.referenceCode,
     );
+    const staffRecipient = enquiry.category?.trim().toLowerCase() === "agriculture"
+      ? this.agricultureRecipient
+      : this.staffRecipient;
     const staffNotification = this.send(
-      this.staffRecipient,
+      staffRecipient,
       "New website enquiry · " + enquiry.referenceCode,
       `<div style="font-family:Arial,sans-serif;max-width:720px;margin:auto;color:#202820"><p style="letter-spacing:2px">ARFTECH LIMITED · COMMAND CENTRE</p><h1>New customer enquiry</h1><p>Reference: <b>${reference}</b></p><p>Customer: <b>${name}</b></p><p>Email: ${escapeHtml(enquiry.contactEmail || "Not supplied")}</p><p>Phone: ${phone}</p><p>Product or service: <b>${product}</b></p><p>Enquiry type: ${purpose}</p><p>Priority: ${urgency}</p><h2>Customer details</h2><p>${message}</p><p>Open the Command Centre CRM to assign and manage this enquiry.</p></div>`,
       `ARFTECH LIMITED — NEW WEBSITE ENQUIRY\nReference: ${enquiry.referenceCode}\nCustomer: ${enquiry.contactName}\nEmail: ${enquiry.contactEmail || "Not supplied"}\nPhone: ${enquiry.contactPhone || "Not supplied"}\nProduct or service: ${enquiry.productName}\nEnquiry type: ${enquiry.purpose}\nPriority: ${enquiry.urgency}\nDetails: ${enquiry.message || "No additional details supplied."}\nOpen the Command Centre CRM to assign and manage this enquiry.`,

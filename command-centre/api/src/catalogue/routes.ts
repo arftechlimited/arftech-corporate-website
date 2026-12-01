@@ -339,14 +339,16 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
       const organisationId = organisation.rows[0]?.id;
       if (!organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
 
+      let productCategory: string | undefined;
       if (input.productId) {
-        const product = await db.query<{ id: string }>(
-          `SELECT id FROM catalogue_products
+        const product = await db.query<{ id: string; category: string }>(
+          `SELECT id, category FROM catalogue_products
            WHERE id=$1::uuid AND organisation_id=$2::uuid
              AND workflow_status='approved' AND is_published=true LIMIT 1`,
           [input.productId, organisationId],
         );
         if (!product.rows[0]) { res.status(404).json({ error: "product_not_available" }); return; }
+        productCategory = product.rows[0].category;
       }
 
       const referenceCode = `WEB-${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
@@ -367,7 +369,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
           emailDelivery = await enquiryNotifier.notify({
             referenceCode, contactName: input.contactName, contactEmail: input.contactEmail || "",
             contactPhone: input.contactPhone || "", productName: input.productName,
-            message: input.message, urgency: input.urgency, purpose: input.purpose,
+            category: productCategory, message: input.message, urgency: input.urgency, purpose: input.purpose,
           });
         } catch { /* The enquiry is already recorded; email failure must not lose it. */ }
       }

@@ -85,7 +85,7 @@ const quotationEmailSender = quotationEmailConfiguredCount === 2
   ? new ResendQuotationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
 const publicEnquiryNotifier = quotationEmailConfiguredCount === 2
-  ? new ResendPublicEnquiryNotifier(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!, process.env.ENQUIRY_NOTIFY_TO || "info@arftech.com.ng")
+  ? new ResendPublicEnquiryNotifier(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!, process.env.ENQUIRY_NOTIFY_TO || "info@arftech.com.ng", undefined, process.env.AGRICULTURE_ENQUIRY_NOTIFY_TO || "agro@arftech.com.ng")
   : undefined;
 const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
