@@ -289,7 +289,7 @@ The CRM quotation workflow is available under each customer enquiry:
 - Staff can create a revision copy from a sent, accepted or rejected quotation. The new draft retains the original line items and pricing as a starting point, links back to its parent quotation, receives a new quotation number, and must be edited/re-approved as applicable before it is sent. The original quotation remains unchanged. Migration `0032_crm_quotation_revisions.sql` adds the parent relationship.
 - When staff record a customer's acceptance, they can convert the quotation into an operational order. Conversion copies the customer, item and pricing snapshot, keeps the original quotation unchanged, and prevents duplicate orders for the same quotation.
 - The Order Register supports the controlled progression `pending_confirmation → confirmed → processing → fulfilled`, with cancellation permitted before fulfilment. Every conversion and status change is audit-recorded and tenant/division scoped.
-- Migration `0033_crm_orders.sql` creates the order register. `0034_crm_order_updates.sql` adds append-only fulfilment notes and status history. `0035_crm_order_assignment.sql` adds an optional responsible staff member. `0036_crm_order_fulfilment_checklist.sql` adds a four-step structured fulfilment checklist. `0037_crm_order_delivery_details.sql` adds recipient, phone, address, reference and delivery-instruction fields. `0038_crm_order_dispatch.sql` adds dispatch date, provider/driver details, proof-of-delivery reference and delivered date. `0039_crm_order_delivery_confirmation.sql` adds receiver identity, relationship, confirmation date/time and note. `0040_crm_order_closure.sql` adds closure timestamp, closing staff member and closure note. `0041_crm_order_cases.sql` creates the returns and complaints register. Apply migrations `0030` through `0041` in order using the approved backup and migration procedure before enabling this workflow. This is not a payment or checkout feature; no payment data or gateway is involved.
+- Migration `0033_crm_orders.sql` creates the order register. `0034_crm_order_updates.sql` adds append-only fulfilment notes and status history. `0035_crm_order_assignment.sql` adds an optional responsible staff member. `0036_crm_order_fulfilment_checklist.sql` adds a four-step structured fulfilment checklist. `0037_crm_order_delivery_details.sql` adds recipient, phone, address, reference and delivery-instruction fields. `0038_crm_order_dispatch.sql` adds dispatch date, provider/driver details, proof-of-delivery reference and delivered date. `0039_crm_order_delivery_confirmation.sql` adds receiver identity, relationship, confirmation date/time and note. `0040_crm_order_closure.sql` adds closure timestamp, closing staff member and closure note. `0041_crm_order_cases.sql` creates the returns and complaints register. Apply migrations `0030` through `0042` in order using the approved backup and migration procedure before enabling this workflow. This is not a payment or checkout feature; no payment data or gateway is involved.
 
 
 ## CRM orders from accepted quotations
@@ -329,6 +329,14 @@ The CRM quotation workflow is available under each customer enquiry:
 - `PATCH /api/orders/:orderId/checklist` accepts the four boolean fields and enforces organisation/division/ownership/assignment scope. Changes are audit-recorded.
 - Migration `0036_crm_order_fulfilment_checklist.sql` adds the JSONB checklist with a database shape constraint. Apply it after migrations `0030`–`0035` using the approved backup and migration procedure.
 
+
+## Customer support and service desk
+
+- Authenticated staff can create support tickets for general, product, service, technical, billing, delivery or other customer requests.
+- Tickets capture customer contact details, subject, request description, priority, status, optional assignee and resolution.
+- Statuses: new, open, pending customer, resolved and closed. A resolution note is required before marking a ticket resolved.
+- Ticket listing and updates are organisation-, division- and ownership-scoped; assignment targets must be active organisation members. Create/update actions are audited without copying customer contact details into audit metadata.
+- Migration \`0042_crm_support_tickets.sql\` creates the service desk queue and indexes. Apply after \`0041\` using the approved backup and migration procedure; it is not applied automatically.
 
 ## Order returns and complaints
 
