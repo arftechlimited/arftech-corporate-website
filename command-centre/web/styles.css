@@ -212,3 +212,13 @@
 .notification-switch[aria-checked=true]{background:#2a3b2e;border-color:#78977d;color:#e2f0e4}
 .notification-switch:disabled{opacity:.55;cursor:wait}
 @media(max-width:620px){.notification-preference-row{align-items:flex-start}.notification-switch{flex:0 0 62px}}
+
+
+/* Expandable notification context */
+.notification-detail{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:10px;background:rgba(8,14,10,.32)}
+.notification-detail[hidden]{display:none}
+.notification-detail dl{display:grid;grid-template-columns:minmax(100px,150px) 1fr;gap:8px 14px;margin:0}
+.notification-detail dt{font-size:10px;color:var(--muted)}
+.notification-detail dd{margin:0;font-size:10px;color:#dce6dd;overflow-wrap:anywhere}
+.notification-detail p{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:11px;line-height:1.6;color:#dce6dd}
+@media(max-width:480px){.notification-detail dl{grid-template-columns:1fr;gap:4px}.notification-detail dd{margin-bottom:7px}}
