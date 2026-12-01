@@ -70,7 +70,7 @@ COMMENT ON COLUMN catalogue_products.image_urls IS
   'Ordered external image URLs. Maximum three. API validation must allow HTTPS only and reject private/local hostnames.';
 COMMENT ON COLUMN catalogue_products.video_url IS
   'Optional single external HTTPS video URL. API validation must allow HTTPS only and reject private/local hostnames.';
-COMMENT ON COLUMN catalogue_products.brochure_url IS
+COMMENT ON COLUMN catalogue_products.video_url IS\n  'Optional single external HTTPS video URL. API validation must allow HTTPS only and reject private/local hostnames.';\nCOMMENT ON COLUMN catalogue_products.brochure_url IS
   'External HTTPS URL to a PDF brochure. The API stores only the link, not the file.';
 COMMENT ON COLUMN catalogue_products.payment_enabled IS
   'Payment remains disabled unless price, verification, approval and publication prerequisites are all satisfied.';
