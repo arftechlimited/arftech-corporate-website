@@ -1,13 +1,18 @@
+// Unique Store brochure catalogue.
+// Product names describe genuine product types; no brand, model, price or stock claims are made.
 const storeItems = [
-  {name:"Business Laptops",category:"Computers & Electronics",description:"Portable computers for business, productivity, education and professional work.",image:"https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=80"},
-  {name:"Desktop & Workstations",category:"Computers & Electronics",description:"Desktop computing options for offices, teams and specialist workloads.",image:"https://images.unsplash.com/photo-1587831990711-23ca6441447b?auto=format&fit=crop&w=900&q=80"},
-  {name:"Printers & Scanners",category:"Office Equipment",description:"Document printing and scanning equipment for everyday business operations.",image:"https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?auto=format&fit=crop&w=900&q=80"},
-  {name:"Office Technology",category:"Office Equipment",description:"Practical technology and equipment to support modern workspaces.",image:"https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=80"},
-  {name:"Network Equipment",category:"Networking & Connectivity",description:"Routers, switches, wireless access and structured connectivity solutions.",image:"https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80"},
-  {name:"Servers & Storage",category:"ICT Infrastructure",description:"Server, storage and infrastructure options for dependable IT environments.",image:"https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80"},
-  {name:"CCTV & Access Control",category:"Security Systems",description:"Security cameras and access-control solutions for homes and organisations.",image:"https://images.unsplash.com/photo-1558008258-3256797b43f3?auto=format&fit=crop&w=900&q=80"},
-  {name:"Software & Digital Solutions",category:"Software & Digital Solutions",description:"Websites, mobile applications, business platforms and tailored software services.",image:"https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=900&q=80"},
-  {name:"Cloud & IT Services",category:"Software & Digital Solutions",description:"Cloud applications, hosting, integration and technology support services.",image:"https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=80"}
+  {name:"Solar Water Pumping Systems",category:"Agriculture",description:"Solar-powered pumping options for farm irrigation and water supply. Ask us about capacity and installation requirements.",image:"https://images.unsplash.com/photo-1466611653911-95081537e5b7?auto=format&fit=crop&w=900&q=80"},
+  {name:"Knapsack Sprayers",category:"Agriculture",description:"Manual and motorised agricultural sprayers for crop care and farm operations.",image:"https://images.unsplash.com/photo-1499529112087-3cb3b737588?auto=format&fit=crop&w=900&q=80"},
+  {name:"Irrigation Equipment",category:"Agriculture",description:"Drip irrigation, hoses, fittings and water-distribution equipment for farms and gardens.",image:"https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=900&q=80"},
+  {name:"Digital Blood Pressure Monitors",category:"Health and wellness",description:"Digital blood pressure monitoring devices for home and professional wellness settings.",image:"https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=900&q=80"},
+  {name:"Digital Thermometers",category:"Health and wellness",description:"Digital temperature measurement devices for personal and care settings.",image:"https://images.unsplash.com/photo-1584362917165-526a968579e8?auto=format&fit=crop&w=900&q=80"},
+  {name:"Pulse Oximeters",category:"Health and wellness",description:"Compact fingertip devices for spot-checking blood oxygen saturation and pulse rate.",image:"https://images.unsplash.com/photo-1615486511484-92e172cc4fe0?auto=format&fit=crop&w=900&q=80"},
+  {name:"Smartphones",category:"Phones and accessories",description:"Android and other smartphone options across different sizes, storage capacities and budgets. Confirm available models with our team.",image:"https://images.unsplash.com/photo-151手机?auto=format&fit=crop&w=900&q=80"},
+  {name:"Power Banks",category:"Phones and accessories",description:"Portable charging options for smartphones and compatible mobile devices.",image:"https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?auto=format&fit=crop&w=900&q=80"},
+  {name:"Phone Chargers and Cables",category:"Phones and accessories",description:"Charging adapters, USB cables and compatible mobile-device accessories.",image:"https://images.unsplash.com/photo-1583394838336-acd977736f90?auto=format&fit=crop&w=900&q=80"},
+  {name:"Routers and Network Switches",category:"ICT infrastructure",description:"Wired and wireless networking equipment for homes, offices and enterprise environments.",image:"https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80"},
+  {name:"Servers and Storage",category:"ICT infrastructure",description:"Server, network-attached storage and data infrastructure options for organisations.",image:"https://images.unsplash.com/photo-1591405351990-4726e331f141?auto=format&fit=crop&w=900&q=80"},
+  {name:"Uninterruptible Power Supplies (UPS)",category:"ICT infrastructure",description:"Backup power and power-protection equipment for computers, networking and critical IT systems.",image:"https://images.unsplash.com/photo-1621905251918-48416bd8575a?auto=format&fit=crop&w=900&q=80"}
 ];
 
 const categoryRoot = document.querySelector("#store-categories");
@@ -71,7 +76,7 @@ storeForm?.addEventListener("submit", (event) => {
     "",
     "Additional details:",
     fields.get("message") || "Not provided"
-  ].join("\n");
+  ].join("\\n");
   const mailto = "mailto:info@arftech.com.ng?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
   const note = document.querySelector("#store-form-note");
   if (note) note.textContent = "Your email application is opening with the enquiry addressed to info@arftech.com.ng. Review and send the message to complete your enquiry.";
