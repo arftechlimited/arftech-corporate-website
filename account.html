@@ -6,7 +6,7 @@
 <title>Customer account | ARFTECH LIMITED</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="styles.css">
 <style>
-.account-wrap{max-width:680px;margin:72px auto;padding:0 22px 80px}.account-panel{background:#fff;color:#18201b;border:1px solid #e5e9e5;border-radius:18px;padding:clamp(22px,5vw,42px);box-shadow:0 18px 60px #0000000d}.account-panel h1{font-size:clamp(2rem,6vw,3.3rem);margin:12px 0}.account-panel p{color:#66716a;line-height:1.65}.account-tabs{display:flex;gap:8px;margin:26px 0 20px}.account-tabs button{border:1px solid #dce3dd;background:#f6f8f6;border-radius:9px;padding:11px 16px;cursor:pointer}.account-tabs button[aria-pressed=true]{background:#14231a;color:white;border-color:#14231a}.account-form{display:grid;gap:13px}.account-form[hidden],.account-view[hidden]{display:none}.account-form label{font-size:.9rem;font-weight:600}.account-form input{width:100%;padding:13px 14px;border:1px solid #d7ded8;border-radius:9px;font:inherit}.account-form button,.account-action{border:0;border-radius:9px;background:#14231a;color:white;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer}.account-form button:disabled{opacity:.6;cursor:wait}.account-note{min-height:28px;margin-top:14px;font-size:.92rem}.account-note[data-state=error]{color:#a32828}.account-note[data-state=success]{color:#17683b}.account-links{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px}.account-links button{border:0;background:none;color:#17683b;text-decoration:underline;cursor:pointer;padding:0}.account-back{display:inline-block;margin-bottom:18px;color:#fff}.account-small{font-size:.85rem}.account-legal{font-size:.82rem;margin-top:22px}
+.account-wrap{max-width:680px;margin:72px auto;padding:0 22px 80px}.account-panel{background:#fff;color:#18201b;border:1px solid #e5e9e5;border-radius:18px;padding:clamp(22px,5vw,42px);box-shadow:0 18px 60px #0000000d}.account-panel h1{font-size:clamp(2rem,6vw,3.3rem);margin:12px 0}.account-panel p{color:#66716a;line-height:1.65}.account-tabs{display:flex;gap:8px;margin:26px 0 20px}.account-tabs button{border:1px solid #dce3dd;background:#f6f8f6;border-radius:9px;padding:11px 16px;cursor:pointer}.account-tabs button[aria-pressed=true]{background:#14231a;color:white;border-color:#14231a}.account-form{display:grid;gap:13px}.account-form[hidden],.account-view[hidden]{display:none}.account-form label{font-size:.9rem;font-weight:600}.account-form input{width:100%;padding:13px 14px;border:1px solid #d7ded8;border-radius:9px;font:inherit}.account-form button,.account-action{border:0;border-radius:9px;background:#14231a;color:white;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer}.account-form button:disabled{opacity:.6;cursor:wait}.account-note{min-height:28px;margin-top:14px;font-size:.92rem}.account-note[data-state=error]{color:#a32828}.account-note[data-state=success]{color:#17683b}.account-links{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px}.account-links button{border:0;background:none;color:#17683b;text-decoration:underline;cursor:pointer;padding:0}.account-back{display:inline-block;margin-bottom:18px;color:#fff}.account-small{font-size:.85rem}.account-dashboard{border-top:1px solid #e5e9e5;margin-top:28px;padding-top:22px}.account-dashboard h2{font-size:1.35rem;margin:0 0 8px}.account-order{border:1px solid #e5e9e5;border-radius:12px;padding:14px;margin:12px 0}.account-order-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.account-order-items{padding-left:20px;color:#66716a}.account-legal{font-size:.82rem;margin-top:22px}
 </style>
 </head>
 <body>
@@ -47,7 +47,27 @@
 <label for="reset-password">New password</label><input id="reset-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
 <button type="submit">Reset password</button>
 </form>
-<div id="signed-in-view" class="account-view" hidden><p id="signed-in-message"></p><button id="signout-button" class="account-action" type="button">Sign out</button></div>
+<div id="signed-in-view" class="account-view" hidden>
+  <p id="signed-in-message"></p>
+  <section class="account-dashboard" aria-labelledby="profile-heading">
+    <h2 id="profile-heading">Your profile</h2>
+    <p class="account-small">Manage your customer contact and regional preferences.</p>
+    <form id="profile-form" class="account-form">
+      <label for="profile-phone">Phone number</label><input id="profile-phone" name="phone_number" type="tel" autocomplete="tel" maxlength="20">
+      <label for="profile-country">Country code</label><input id="profile-country" name="country_code" value="NG" maxlength="2" pattern="[A-Za-z]{2}" required>
+      <label for="profile-currency">Preferred currency</label><input id="profile-currency" name="preferred_currency" value="NGN" maxlength="3" pattern="[A-Za-z]{3}" required>
+      <button type="submit">Save profile</button>
+    </form>
+    <p id="profile-note" class="account-note" role="status" aria-live="polite"></p>
+  </section>
+  <section class="account-dashboard" aria-labelledby="orders-heading">
+    <h2 id="orders-heading">Your orders</h2>
+    <p class="account-small">Your Unique Store and Unique Services order history will appear here.</p>
+    <div id="customer-orders" aria-live="polite"><p class="account-small">Loading your orders…</p></div>
+    <button id="orders-more" class="account-action" type="button" hidden>Load more orders</button>
+  </section>
+  <button id="signout-button" class="account-action" type="button">Sign out</button>
+</div>
 <p id="account-note" class="account-note" role="status" aria-live="polite"></p>
 <p class="account-legal">Your customer identity is managed separately from ARFTECH staff administration. Never share your password or verification code.</p>
 </section>
