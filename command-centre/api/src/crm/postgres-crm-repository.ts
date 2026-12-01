@@ -312,7 +312,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
 
   async listFollowUps(scope: CrmAccessScope, divisionId?: string, ownerUserId?: string) {
     const r = await this.db.query<any>(
-      `SELECT x.id,x.division_id,x.account_id,x.contact_id,x.activity_type,x.subject,x.description,x.outcome,
+      `SELECT x.id,x.division_id,x.enquiry_id,x.account_id,x.contact_id,x.activity_type,x.subject,x.description,x.outcome,
               x.due_at,x.completed_at,x.owner_user_id,x.created_by_user_id,x.created_at
        FROM crm_activities x
        JOIN organisation_memberships m ON m.organisation_id=x.organisation_id
