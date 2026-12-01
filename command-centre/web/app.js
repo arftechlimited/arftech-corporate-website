@@ -652,6 +652,7 @@ async function loadProductionReadiness(){
 document.addEventListener("click",event=>{if(event.target.closest("#refreshReadiness"))loadProductionReadiness();if(event.target.closest("#openEmailTest")){const panel=$("#emailTestPanel");if(panel){panel.hidden=!panel.hidden;if(!panel.hidden)panel.querySelector("input")?.focus();}}});
 function auditView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><div class="admin-actions"><button class="small-button" id="exportAudit" disabled>Export current page CSV</button><button class="primary-button" id="refreshAudit">Refresh events</button></div></div>'+
+ '<section class="panel audit-org-summary"><div class="directory-heading"><div><h3>Organisation accountability</h3><p class="panel-sub">All matching organisation events, grouped by recorded staff identity.</p></div><button class="small-button" id="refreshAuditSummary">Refresh summary</button></div><div class="audit-summary" aria-live="polite"><div><b id="auditOrgTotal">—</b><span>Total events</span></div><div><b id="auditOrgActors">—</b><span>Distinct staff actors</span></div><div><b id="auditOrgDenied">—</b><span>Denied events</span></div><div><b id="auditOrgFailures">—</b><span>Failed events</span></div></div><div id="auditActorTable" class="directory-wrap"><div class="empty-state">Loading staff activity…</div></div></section>'+
  '<section class="audit-summary" aria-live="polite"><div><b id="auditPageTotal">—</b><span>Events on this page</span></div><div><b id="auditPageActors">—</b><span>Distinct actors on this page</span></div><div><b id="auditPageDenied">—</b><span>Denied events on this page</span></div><div><b id="auditPageFailures">—</b><span>Failed events on this page</span></div></section>'+
  '<section class="panel audit-filter-panel"><form id="auditFilterForm" class="audit-filters"><label>Search<input name="q" maxlength="160" placeholder="Action, resource, actor or request ID"></label>'+
  '<label>Outcome<select name="outcome"><option value="">All outcomes</option><option value="success">Success</option><option value="denied">Denied</option><option value="failure">Failure</option></select></label>'+
@@ -668,10 +669,31 @@ function exportAuditCurrentPage(){
  const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
  link.href=url;link.download="arftech-audit-page-"+new Date().toISOString().slice(0,10)+".csv";link.click();URL.revokeObjectURL(url);
 }
+async function loadAuditSummary(from="",to=""){
+ const target=$("#auditActorTable");if(!target)return;
+ const params=new URLSearchParams();if(from)params.set("from",String(from));if(to)params.set("to",String(to));
+ target.innerHTML='<div class="empty-state">Loading staff activity…</div>';
+ try{
+  const data=await api("/api/admin/audit-summary"+(params.size?"?"+params.toString():""));
+  const totals=data.totals||{};
+  $("#auditOrgTotal").textContent=String(totals.totalEvents??0);
+  $("#auditOrgActors").textContent=String(totals.distinctActors??0);
+  $("#auditOrgDenied").textContent=String(totals.deniedEvents??0);
+  $("#auditOrgFailures").textContent=String(totals.failureEvents??0);
+  const actors=Array.isArray(data.actors)?data.actors:[];
+  if(!actors.length){target.innerHTML='<div class="empty-state">No staff-attributed audit events in this date range.</div>';return;}
+  target.innerHTML='<table class="audit-table"><thead><tr><th>Staff member</th><th>Total events</th><th>Success</th><th>Denied</th><th>Failed</th><th>Last activity</th></tr></thead><tbody>'+
+   actors.map(a=>'<tr><td><b>'+esc(a.actor_name||"Unresolved staff")+'</b><small>'+esc(a.actor_email||"")+'</small></td><td>'+esc(a.total_events??"0")+'</td><td>'+esc(a.success_events??"0")+'</td><td>'+esc(a.denied_events??"0")+'</td><td>'+esc(a.failure_events??"0")+'</td><td>'+esc(a.last_activity_at?new Date(a.last_activity_at).toLocaleString():"—")+'</td></tr>').join("")+'</tbody></table>';
+ }catch(error){
+  $("#auditOrgTotal").textContent="—";$("#auditOrgActors").textContent="—";$("#auditOrgDenied").textContent="—";$("#auditOrgFailures").textContent="—";
+  target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Organisation summary is unavailable until the audit database is configured.</div>';
+ }
+}
 async function loadAudit(){
  const target=$("#auditEvents");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading audit records…</div>';
  const form=$("#auditFilterForm"),filters=form?Object.fromEntries(new FormData(form)):{};
+ loadAuditSummary(filters.from||"",filters.to||"");
  const params=new URLSearchParams({page:String(auditPage),limit:"25"});
  Object.entries(filters).forEach(([key,value])=>{if(value)params.set(key,String(value));});
  try{
@@ -704,6 +726,7 @@ document.addEventListener("submit",event=>{
 document.addEventListener("click",event=>{
  const button=event.target.closest("button");if(!button)return;
  if(button.id==="refreshAudit"){loadAudit();return;}
+ if(button.id==="refreshAuditSummary"){const form=$("#auditFilterForm"),filters=form?Object.fromEntries(new FormData(form)):{};loadAuditSummary(filters.from||"",filters.to||"");return;}
  if(button.id==="exportAudit"){exportAuditCurrentPage();return;}
  if(button.id==="auditPrevious"&&auditPage>1){auditPage--;loadAudit();return;}
  if(button.id==="auditNext"&&auditPage<auditPages){auditPage++;loadAudit();}
