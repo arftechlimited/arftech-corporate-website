@@ -232,15 +232,6 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
   async createContact(scope: CrmAccessScope, input: CreateCrmContact) {
     return this.db.transaction(async(tx)=>{
       const actorId=await activeActor(tx,scope);
-      let resolvedDivisionId=input.divisionId??null;
-      if(input.enquiryId){
-        const e=await tx.query<any>(`SELECT id,division_id FROM enquiries WHERE id=$1::uuid AND organisation_id=$2::uuid
-          AND ($3::boolean=true OR division_id=ANY($4::text[]) OR owner_user_id=$5::uuid) FOR SHARE`,
-          [input.enquiryId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
-        if(!e.rows[0]) throw new Error("crm_enquiry_not_found_or_forbidden");
-        if(input.divisionId && e.rows[0].division_id && input.divisionId!==e.rows[0].division_id) throw new Error("crm_enquiry_division_mismatch");
-        resolvedDivisionId=input.divisionId??e.rows[0].division_id??null;
-      }
       if(input.accountId){
         const a=await tx.query<any>(
           `SELECT id,division_id FROM crm_accounts WHERE id=$1::uuid AND organisation_id=$2::uuid
@@ -364,6 +355,15 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
     if(input.divisionId&&!scope.organisationWide&&!scope.divisionIds.includes(input.divisionId)) throw new Error("division_scope_denied");
     return this.db.transaction(async(tx)=>{
       const actorId=await activeActor(tx,scope);
+      let resolvedDivisionId=input.divisionId??null;
+      if(input.enquiryId){
+        const e=await tx.query<any>(`SELECT id,division_id FROM enquiries WHERE id=$1::uuid AND organisation_id=$2::uuid
+          AND ($3::boolean=true OR division_id=ANY($4::text[]) OR owner_user_id=$5::uuid) FOR SHARE`,
+          [input.enquiryId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+        if(!e.rows[0]) throw new Error("crm_enquiry_not_found_or_forbidden");
+        if(input.divisionId && e.rows[0].division_id && input.divisionId!==e.rows[0].division_id) throw new Error("crm_enquiry_division_mismatch");
+        resolvedDivisionId=input.divisionId??e.rows[0].division_id??null;
+      }
       if(input.accountId){
         const a=await tx.query<any>(
           `SELECT id FROM crm_accounts WHERE id=$1::uuid AND organisation_id=$2::uuid
