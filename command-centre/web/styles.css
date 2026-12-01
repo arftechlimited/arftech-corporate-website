@@ -198,3 +198,17 @@
 .notification-actions{align-items:center}
 .notification-read-label{padding:7px 2px}
 @media(max-width:650px){.notification-toolbar{align-items:stretch;flex-direction:column}.notification-controls button{flex:1}.top-actions .environment{display:none}.notification-trigger{padding:7px}}
+
+
+/* Personal notification preference controls */
+.notification-preferences{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.notification-preferences h3{font-size:15px;margin:8px 0}
+.notification-preference-list{display:grid;margin-top:12px}
+.notification-preference-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 0;border-top:1px solid var(--line)}
+.notification-preference-row b,.notification-preference-row small{display:block}
+.notification-preference-row b{font-size:11px;color:#e2ebe3}
+.notification-preference-row small{font-size:10px;line-height:1.5;color:var(--muted);margin-top:4px}
+.notification-switch{min-width:62px;border:1px solid #536457;border-radius:99px;padding:7px 12px;background:#202a23;color:#c4d2c6;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+.notification-switch[aria-checked=true]{background:#2a3b2e;border-color:#78977d;color:#e2f0e4}
+.notification-switch:disabled{opacity:.55;cursor:wait}
+@media(max-width:620px){.notification-preference-row{align-items:flex-start}.notification-switch{flex:0 0 62px}}
