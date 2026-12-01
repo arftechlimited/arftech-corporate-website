@@ -9,7 +9,13 @@
 - Use approved stable image/video hosting. Cloudflare R2 can be added later for company-controlled media; it is not required for URL-first launch.
 - Video playback should be embedded only from supported trusted providers or safe direct video URLs; do not fetch arbitrary remote URLs server-side.
 
-## Current implementation milestone\n- The Command Centre now has a Product catalogue workspace with a draft-entry form, three image URL slots, an optional video URL, image previews, and a product list.\n- Authenticated API endpoints support tenant-scoped product listing and draft creation. Creation checks for an active organisation membership and writes an audit event in the same database transaction.\n- The API validates public HTTPS media links and rejects common local/private network hosts. It does not fetch remote URLs.\n- Approval, editing, rejection, publishing, and the public storefront read endpoint remain to be implemented.\n\n## Roles and workflow
+## Current implementation milestone
+- The Command Centre now has a Product catalogue workspace with a draft-entry form, three image URL slots, an optional video URL, image previews, and a product list.
+- Authenticated API endpoints support tenant-scoped product listing and draft creation. Creation checks for an active organisation membership and writes an audit event in the same database transaction.
+- The API validates public HTTPS media links and rejects common local/private network hosts. It does not fetch remote URLs.
+- Approval, editing, rejection, publishing, and the public storefront read endpoint remain to be implemented.
+
+## Roles and workflow
 - `staff`, `division_lead`, `project_manager`, `executive`, and `super_admin` may create and edit catalogue drafts only when they have an active ARFTECH organisation membership.
 - Staff may submit drafts for review but cannot approve or publish them.
 - Only `executive` and `super_admin` may approve, reject, publish, or unpublish products.
