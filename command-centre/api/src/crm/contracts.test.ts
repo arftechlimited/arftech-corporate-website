@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, CreateSupportTicketSchema, UpdateSupportTicketSchema, CreateSupportCommunicationSchema, CreateSupportFeedbackSchema } from "./contracts.js";
+import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, CreateSupportTicketSchema, UpdateSupportTicketSchema, CreateSupportCommunicationSchema, CreateSupportFeedbackSchema, SupportPerformanceSchema } from "./contracts.js";
 
 test("CRM enquiry validates references and contact details", () => {
   assert.equal(CreateEnquirySchema.safeParse({
@@ -67,4 +67,14 @@ test("customer feedback requires a 1–5 rating and customer name", () => {
  assert.equal(CreateSupportFeedbackSchema.safeParse({...valid,rating:0}).success,false);
  assert.equal(CreateSupportFeedbackSchema.safeParse({...valid,customerName:" "}).success,false);
  assert.equal(CreateSupportFeedbackSchema.safeParse({...valid,category:"invalid"}).success,false);
+});
+
+test("support performance summary validates workload and satisfaction metrics", () => {
+ const valid={tickets:{total:10,open:4,completed:6,urgent:1,averageAgeDays:2.5},
+  satisfaction:{responses:3,averageRating:4.33,fiveStar:2,lowRatings:0},
+  categories:[{category:"technical",tickets:4,averageRating:4.5}],
+  monthly:[{month:"2026-12",tickets:5,completed:3}]};
+ assert.equal(SupportPerformanceSchema.safeParse(valid).success,true);
+ assert.equal(SupportPerformanceSchema.safeParse({...valid,tickets:{...valid.tickets,open:-1}}).success,false);
+ assert.equal(SupportPerformanceSchema.safeParse({...valid,satisfaction:{...valid.satisfaction,averageRating:6}}).success,false);
 });
