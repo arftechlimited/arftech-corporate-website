@@ -20,7 +20,7 @@ const CreateQuoteSchema = z.object({
   validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 });
 type QuoteItem = z.infer<typeof ItemSchema>;
-type QuoteMail = {
+export type QuoteMail = {
   to: string; quoteNumber: string; customerName: string; currency: string;
   items: Array<QuoteItem & { lineTotal: number }>;
   subtotal: number; discountAmount: number; deliveryFee: number; taxAmount: number;
@@ -139,7 +139,7 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
         return inserted.rows[0];
       });
       return res.status(201).json({quotation:{id:result.id,quoteNumber:result.quote_number,status:result.status,totalAmount:Number(result.total_amount)}});
-    }catch(error){return res.status(409).json({error:error instanceof Error&&error.message==="customer_email_required"?"customer_email_required":"quotation_creation_conflict_or_forbidden"});}
+    }catch(error){if(error instanceof Error&&error.message==="customer_email_required")return res.status(422).json({error:"customer_email_required"});if(error instanceof Error&&error.message==="enquiry_not_found_or_forbidden")return res.status(404).json({error:"enquiry_not_found_or_forbidden"});return res.status(503).json({error:"quotation_service_unavailable"});}
   });
 
   router.post("/quotations/:quotationId/approve", requireAnyRole("super_admin","executive"), async(req,res)=>{
