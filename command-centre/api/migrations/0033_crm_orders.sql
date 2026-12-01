@@ -24,6 +24,7 @@ CREATE TABLE crm_orders (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT crm_orders_number_unique UNIQUE (organisation_id, order_number),
   CONSTRAINT crm_orders_quote_unique UNIQUE (organisation_id, quotation_id),
+  CONSTRAINT crm_orders_id_organisation_unique UNIQUE (id, organisation_id),
   CONSTRAINT crm_orders_items_array CHECK (CASE WHEN jsonb_typeof(items)='array' THEN jsonb_array_length(items) BETWEEN 1 AND 50 ELSE false END),
   CONSTRAINT crm_orders_total_valid CHECK (total_amount = subtotal - discount_amount + delivery_fee + tax_amount),
   CONSTRAINT crm_orders_discount_within_subtotal CHECK (discount_amount <= subtotal),
