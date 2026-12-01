@@ -45,11 +45,11 @@
       "application instructions": "applicationInstructions",
       safety: "safetyInformation", precautions: "safetyInformation", "safety information": "safetyInformation"
     };
-    const lines = String(description.value || "").split(/\\r?\\n/);
+    const lines = String(description.value || "").split(/\r?\n/);
     const extracted = {};
     let active = null, overview = [];
     for (const line of lines) {
-      const match = line.trim().match(/^([A-Za-z][A-Za-z ]{1,35})\\s*:\\s*(.*)$/);
+      const match = line.trim().match(/^([A-Za-z][A-Za-z ]{1,35})\s*:\s*(.*)$/);
       const key = match && routes[match[1].trim().toLocaleLowerCase()];
       if (key) { active = key; if (!extracted[key]) extracted[key] = []; if (match[2]) extracted[key].push(match[2]); continue; }
       if (active) extracted[active].push(line);
@@ -58,10 +58,10 @@
     const fieldsByKey = { fullDescription: "rich_fullDescription", keyFeatures: "rich_keyFeatures", keyBenefits: "rich_keyBenefits", technicalSpecifications: "rich_technicalSpecifications", applicationInstructions: "rich_applicationInstructions", safetyInformation: "rich_safetyInformation" };
     for (const [key, fieldName] of Object.entries(fieldsByKey)) {
       const input = form.elements[fieldName];
-      const value = (extracted[key] || []).join("\\n").trim();
+      const value = (extracted[key] || []).join("\n").trim();
       if (input && value && !input.value.trim()) input.value = value;
     }
-    if (Object.keys(extracted).length) description.value = overview.join("\\n").trim();
+    if (Object.keys(extracted).length) description.value = overview.join("\n").trim();
   }
   function prepareSmartProduct(form) {
     const name = form.elements.name, description = form.elements.description;
