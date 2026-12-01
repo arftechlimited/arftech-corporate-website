@@ -267,7 +267,7 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
   const paystackRequest = async (path: string, body?: Record<string, unknown>) => {
     const response = await fetch("https://api.paystack.co" + path, {
       method: body ? "POST" : "GET",
-      headers: { Authorization: \`Bearer \${config.paystackSecretKey}\`, "Content-Type": "application/json", Accept: "application/json" },
+      headers: { Authorization: `Bearer ${config.paystackSecretKey}`, "Content-Type": "application/json", Accept: "application/json" },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(12_000), redirect: "error",
     });
@@ -308,10 +308,10 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
       const newBalance=(BigInt(wallet.balance_kobo)+BigInt(row.amount_kobo)).toString();
       await tx.query("UPDATE customer_wallets SET balance_kobo=$1,updated_at=now() WHERE id=$2 AND customer_id=$3",[newBalance,row.wallet_id,row.customer_id]);
       const ledger=await tx.query<{id:string}>(
-        \`INSERT INTO customer_wallet_ledger
+        `INSERT INTO customer_wallet_ledger
           (wallet_id,customer_id,entry_type,amount_kobo,balance_after_kobo,reference,idempotency_key,description,metadata)
          VALUES ($1,$2,'credit',$3,$4,$5,$6,'Paystack wallet funding',$7::jsonb)
-         ON CONFLICT (customer_id,idempotency_key) DO NOTHING RETURNING id\`,
+         ON CONFLICT (customer_id,idempotency_key) DO NOTHING RETURNING id`,
         [row.wallet_id,row.customer_id,row.amount_kobo,newBalance,"WALLET-"+reference,"paystack:"+reference,JSON.stringify({provider:"paystack",transactionId:String(verified.id)})],
       );
       if(!ledger.rows[0]) throw new Error("funding_ledger_already_exists");
@@ -338,7 +338,7 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
       await db.query("INSERT INTO customer_paystack_fundings (customer_id,wallet_id,reference,amount_kobo,status) VALUES ($1,$2,$3,$4,'initialized')",[customer.id,wallet.id,reference,String(parsed.data.amountKobo)]);
       const payment=await paystackRequest("/transaction/initialize",{
         email:customer.email,amount:String(parsed.data.amountKobo),currency:"NGN",reference,
-        callback_url:\`\${baseUrl || "https://arftech.com.ng"}/customer-wallet.html\`,
+        callback_url:`${baseUrl || "https://arftech.com.ng"}/customer-wallet.html`,
         metadata:{customerId:customer.id,purpose:"arftech_customer_wallet_funding"},
       });
       if(!payment.authorization_url || payment.reference!==reference) throw new Error("invalid_paystack_initialization_response");
@@ -368,8 +368,10 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
   router.post("/paystack/webhook", async (req,res) => {
     if(!db || !paystackEnabled || !config.paystackSecretKey){res.sendStatus(503);return;}
     const signature=req.get("x-paystack-signature");
-    if(!signature){res.sendStatus(401);return;}
-    const expected=createHmac("sha512",config.paystackSecretKey).update(JSON.stringify(req.body)).digest();
+    if(!signature || !/^[a-f0-9]{128}$/i.test(signature)){res.sendStatus(401);return;}
+    const rawBody=(req as Request & {rawBody?:Buffer}).rawBody;
+    if(!rawBody){res.sendStatus(400);return;}
+    const expected=createHmac("sha512",config.paystackSecretKey).update(rawBody).digest();
     const supplied=Buffer.from(signature,"hex");
     if(supplied.length!==expected.length || !timingSafeEqual(supplied,expected)){res.sendStatus(401);return;}
     const event=req.body as {event?:string;data?:{reference?:string}};
