@@ -326,7 +326,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
        LIMIT 100`,
       [scope.organisationId,scope.actorSubject,scope.organisationWide,scope.divisionIds,divisionId??null,ownerUserId??null],
     );
-    return r.rows.map(x=>({id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
+    return r.rows.map(x=>({id:x.id,divisionId:x.division_id,enquiryId:x.enquiry_id??null,accountId:x.account_id,contactId:x.contact_id,
       activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,
       dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:null,
       ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()}));
@@ -483,7 +483,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       if(input.completed!==undefined) sets.push(input.completed ? "completed_at=COALESCE(completed_at,now())" : "completed_at=NULL");
       values.push(id,scope.organisationId);
       const updated=await tx.query<any>(`UPDATE crm_activities SET ${sets.join(",")} WHERE id=$${values.length-1}::uuid AND organisation_id=$${values.length}::uuid
-        RETURNING id,division_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,completed_at,owner_user_id,created_by_user_id,created_at`,values);
+        RETURNING id,division_id,enquiry_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,completed_at,owner_user_id,created_by_user_id,created_at`,values);
       await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
         VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.activity.updated','crm_activity',$4,'success',$5,$6::jsonb)`,
         [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({changedFields:Object.keys(input),completed:input.completed??null})]);
@@ -497,7 +497,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
             id,`crm-assignment:${id}:${this.uuid()}`],
         );
       }
-      return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
+      return {id:x.id,divisionId:x.division_id,enquiryId:x.enquiry_id??null,accountId:x.account_id,contactId:x.contact_id,activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
     });
   }
 }
