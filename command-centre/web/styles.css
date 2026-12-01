@@ -308,3 +308,17 @@
 .audit-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}.audit-summary>div{background:var(--panel,#fff);border:1px solid var(--line,#e4e8ec);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:5px}.audit-summary b{font-size:1.35rem;font-variant-numeric:tabular-nums}.audit-summary span{font-size:.78rem;color:var(--muted,#667085)}.admin-actions{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:700px){.audit-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-actions{width:100%}}
 
 .audit-org-summary{margin-bottom:16px}.audit-org-summary .audit-summary{margin-top:12px}.audit-org-summary .directory-wrap{overflow-x:auto}.audit-org-summary .audit-table{min-width:720px}
+
+
+/* CRM quotations and customer communication */
+.crm-quote-builder{margin-top:14px;padding:12px 14px;border:1px solid var(--line,#dfe5df);border-radius:10px;background:var(--surface-soft,#f8faf8)}
+.crm-quote-builder summary{cursor:pointer;font-weight:700;color:var(--ink,#1c2a20)}
+.crm-quote-builder form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.crm-quote-builder form label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600}
+.crm-quote-builder form label:last-of-type{grid-column:1/-1}
+.crm-quote-builder form input,.crm-quote-builder form textarea{width:100%;min-width:0}
+.crm-quote-builder form button,.crm-quote-builder form .form-feedback{grid-column:1/-1}
+.crm-quote-record{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin-top:8px;border:1px solid var(--line,#dfe5df);border-radius:8px}
+.crm-quote-record>div{display:flex;flex-direction:column;gap:4px}
+.crm-quote-record small{color:var(--muted,#68746b)}
+@media(max-width:640px){.crm-quote-builder form{grid-template-columns:1fr}.crm-quote-builder form label:last-of-type{grid-column:auto}.crm-quote-record{align-items:flex-start;flex-wrap:wrap}}
