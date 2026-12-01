@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101512">
+<title>Customer account | ARFTECH LIMITED</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="styles.css">
+<style>
+.account-wrap{max-width:680px;margin:72px auto;padding:0 22px 80px}.account-panel{background:#fff;color:#18201b;border:1px solid #e5e9e5;border-radius:18px;padding:clamp(22px,5vw,42px);box-shadow:0 18px 60px #0000000d}.account-panel h1{font-size:clamp(2rem,6vw,3.3rem);margin:12px 0}.account-panel p{color:#66716a;line-height:1.65}.account-tabs{display:flex;gap:8px;margin:26px 0 20px}.account-tabs button{border:1px solid #dce3dd;background:#f6f8f6;border-radius:9px;padding:11px 16px;cursor:pointer}.account-tabs button[aria-pressed=true]{background:#14231a;color:white;border-color:#14231a}.account-form{display:grid;gap:13px}.account-form[hidden],.account-view[hidden]{display:none}.account-form label{font-size:.9rem;font-weight:600}.account-form input{width:100%;padding:13px 14px;border:1px solid #d7ded8;border-radius:9px;font:inherit}.account-form button,.account-action{border:0;border-radius:9px;background:#14231a;color:white;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer}.account-form button:disabled{opacity:.6;cursor:wait}.account-note{min-height:28px;margin-top:14px;font-size:.92rem}.account-note[data-state=error]{color:#a32828}.account-note[data-state=success]{color:#17683b}.account-links{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px}.account-links button{border:0;background:none;color:#17683b;text-decoration:underline;cursor:pointer;padding:0}.account-back{display:inline-block;margin-bottom:18px;color:#fff}.account-small{font-size:.85rem}.account-legal{font-size:.82rem;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="announcement"><span class="status-dot"></span> ARFTECH CUSTOMER PLATFORM</div>
+<header class="site-header"><a class="brand" href="index.html"><span class="brand-symbol">A.</span><span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span></a><nav class="nav"><a href="store.html">Unique Store</a><a href="unique-services.html">Unique Services</a><a class="nav-cta" href="index.html">Company website ↗</a></nav></header>
+<main class="account-wrap">
+<a class="account-back" href="store.html">← Back to Unique Store</a>
+<section class="account-panel">
+<div class="section-kicker">ARFTECH / CUSTOMER ACCESS</div>
+<h1>Your account.<br><em>Your connected services.</em></h1>
+<p>Sign in to manage your customer activity. You can still browse Unique Store without an account.</p>
+<div id="account-tabs" class="account-tabs"><button type="button" data-view="signin" aria-pressed="true">Sign in</button><button type="button" data-view="signup" aria-pressed="false">Create account</button></div>
+<form id="signin-form" class="account-form account-view">
+<label for="signin-email">Email address</label><input id="signin-email" name="email" type="email" autocomplete="email" required>
+<label for="signin-password">Password</label><input id="signin-password" name="password" type="password" autocomplete="current-password" minlength="8" required>
+<button type="submit">Sign in</button>
+<div class="account-links"><button type="button" id="show-forgot">Forgot password?</button></div>
+</form>
+<form id="signup-form" class="account-form account-view" hidden>
+<label for="signup-name">Full name</label><input id="signup-name" name="name" autocomplete="name" required>
+<label for="signup-email">Email address</label><input id="signup-email" name="email" type="email" autocomplete="email" required>
+<label for="signup-password">Create password</label><input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+<p class="account-small">Use at least 8 characters. Email verification is required before customer access is activated.</p>
+<button type="submit">Create account</button>
+</form>
+<form id="verify-form" class="account-form account-view" hidden>
+<label for="verify-email">Email address</label><input id="verify-email" name="email" type="email" required>
+<label for="verify-code">Verification code</label><input id="verify-code" name="otp" inputmode="numeric" autocomplete="one-time-code" required>
+<button type="submit">Verify email</button>
+</form>
+<form id="forgot-form" class="account-form account-view" hidden>
+<label for="forgot-email">Email address</label><input id="forgot-email" name="email" type="email" required>
+<button type="submit">Send password reset code</button>
+</form>
+<form id="reset-form" class="account-form account-view" hidden>
+<label for="reset-email">Email address</label><input id="reset-email" name="email" type="email" required>
+<label for="reset-code">Password reset code</label><input id="reset-code" name="otp" inputmode="numeric" required>
+<label for="reset-password">New password</label><input id="reset-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+<button type="submit">Reset password</button>
+</form>
+<div id="signed-in-view" class="account-view" hidden><p id="signed-in-message"></p><button id="signout-button" class="account-action" type="button">Sign out</button></div>
+<p id="account-note" class="account-note" role="status" aria-live="polite"></p>
+<p class="account-legal">Your customer identity is managed separately from ARFTECH staff administration. Never share your password or verification code.</p>
+</section>
+</main>
+<footer class="footer"><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH LIMITED. All rights reserved.</span><a href="index.html">ARFTECH.COM.NG</a></div></footer>
+<script>document.getElementById('year').textContent=new Date().getFullYear();</script>
+<script type="module" src="account.js"></script>
+</body></html>
