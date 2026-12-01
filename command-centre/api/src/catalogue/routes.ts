@@ -304,7 +304,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
     message: z.string().trim().max(2000).optional().default(""),
     urgency: z.enum(["urgent", "normal"]).default("normal"),
     purpose: z.enum(["booking", "discussion", "demo", "advice"]).default("discussion"),
-    website: z.string().max(0).optional().default(""),
+    website: z.string().max(500).optional().default(""),
   }).refine(value => Boolean(value.contactEmail || value.contactPhone), {
     message: "Provide an email address or phone number.",
     path: ["contactPhone"],
