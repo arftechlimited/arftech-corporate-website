@@ -120,7 +120,7 @@ export const CreateSupportTicketSchema = z.object({
   customerPhone:z.string().trim().max(40).nullable().optional(),
   priority:SupportTicketPrioritySchema.default("normal"),
   assignedToUserId:z.string().uuid().nullable().optional(),
-});
+}).refine(v=>!!v.customerEmail||!!v.customerPhone,{message:"customer_contact_required"});
 export const UpdateSupportTicketSchema = z.object({
   status:SupportTicketStatusSchema.optional(),
   priority:SupportTicketPrioritySchema.optional(),
