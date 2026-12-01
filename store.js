@@ -38,7 +38,7 @@ function openEnquiry(item) {
 
 function renderStore(selectedCategory = "All categories") {
  if (!categoryRoot || !productRoot) return;
- const categories=["All categories",...new Set(storeItems.map(x=>x.category))];
+ const categories=["All categories","Agriculture","Health and wellness","Phones and accessories","ICT infrastructure"];
  categoryRoot.innerHTML=categories.map(category=>{const count=category==="All categories"?storeItems.length:storeItems.filter(x=>x.category===category).length;return `<button class="store-category${category===selectedCategory?" active":""}" type="button" data-category="${escapeHTML(category)}" aria-pressed="${category===selectedCategory}">${escapeHTML(category)} <span class="store-category-count">${count}</span></button>`;}).join("");
  const visible=selectedCategory==="All categories"?storeItems:storeItems.filter(x=>x.category===selectedCategory);
  if(!visible.length){productRoot.innerHTML='<div class="store-empty-state"><h3>Our catalogue is being updated.</h3><p>There are no published products in this category yet. Contact our team if you need help sourcing a product.</p><a href="mailto:info@arftech.com.ng">Contact ARFTECH ↗</a></div>';}
