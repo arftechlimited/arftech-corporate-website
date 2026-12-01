@@ -58,7 +58,7 @@ categoryRoot?.addEventListener("click", (event) => {
 
 productRoot?.addEventListener("click", (event) => {
   if (event.target.closest("#store-retry")) { loadPublicCatalogue(); return; }
-  const button = event.target.closest("[data-item]");
+  const button = event.target.closest("[data-item-id]");
   if (!button) return;
   const item = storeItems.find((entry) => entry.id === button.dataset.itemId);
   if (item) openEnquiry(item);
