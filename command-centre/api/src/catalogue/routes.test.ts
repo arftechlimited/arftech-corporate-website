@@ -52,9 +52,11 @@ test("public catalogue returns only the configured tenant's approved product pro
     assert.match(response.headers.get("cache-control") || "", /max-age=60/);
     const body = await response.json() as { products: Array<Record<string, unknown>> };
     assert.equal(body.products.length, 1);
-    assert.equal(body.products[0].name, product.name);
-    assert.deepEqual(body.products[0].imageUrls, product.image_urls);
-    assert.equal(body.products[0].paymentEnabled, true);
+    const firstProduct = body.products[0];
+    assert.ok(firstProduct);
+    assert.equal(firstProduct.name, product.name);
+    assert.deepEqual(firstProduct.imageUrls, product.image_urls);
+    assert.equal(firstProduct.paymentEnabled, true);
     assert.match(queryText, /workflow_status='approved'/);
     assert.match(queryText, /is_published=true/);
     assert.deepEqual(queryValues, ["arftech-limited"]);
