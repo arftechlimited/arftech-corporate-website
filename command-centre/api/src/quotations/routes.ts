@@ -91,7 +91,7 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
              AND (e.division_id=ANY($5::text[]) OR e.owner_user_id=u.id)))
          ORDER BY q.created_at DESC LIMIT 200`,
         [p.organisationId,p.subject,enquiryId,scope(p).organisationWide,p.divisionIds]);
-      return res.json({ quotations: rows.map((r:any)=>({
+      return res.json({ emailDeliveryConfigured: Boolean(mailer), quotations: rows.map((r:any)=>({
         id:r.id,enquiryId:r.enquiry_id,quoteNumber:r.quote_number,customerName:r.customer_name,customerEmail:r.customer_email,
         currency:r.currency,items:r.items,subtotal:Number(r.subtotal),discountAmount:Number(r.discount_amount),
         deliveryFee:Number(r.delivery_fee),taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),
@@ -219,6 +219,7 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
         [id.data,p.organisationId,p.subject,scope(p).organisationWide,p.divisionIds]);
       const r=found.rows[0];if(!r)return res.status(404).json({error:"quotation_not_found"});
       if(!["approved","draft"].includes(r.status))return res.status(409).json({error:"quotation_not_ready_to_send"});
+      if(r.valid_until && new Date(String(r.valid_until)).getTime() < new Date().setHours(0,0,0,0))return res.status(409).json({error:"quotation_expired"});
       if(r.status==="draft"&&Number(r.discount_amount)>0)return res.status(409).json({error:"discount_approval_required"});
       const items=(r.items as Array<any>).map(i=>({...i,lineTotal:Number(i.lineTotal)}));
       const message:QuoteMail={to:r.customer_email,quoteNumber:r.quote_number,customerName:r.customer_name,currency:r.currency,
