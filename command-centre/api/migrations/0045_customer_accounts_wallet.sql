@@ -62,6 +62,7 @@ CREATE INDEX idx_customer_email_tokens_customer_purpose
 CREATE TABLE customer_wallets (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   customer_id uuid NOT NULL UNIQUE REFERENCES customer_accounts(id) ON DELETE RESTRICT,
+  CONSTRAINT uq_customer_wallets_id_customer UNIQUE (id, customer_id),
   currency char(3) NOT NULL DEFAULT 'NGN' CHECK (currency = 'NGN'),
   balance_kobo bigint NOT NULL DEFAULT 0 CHECK (balance_kobo >= 0),
   status text NOT NULL DEFAULT 'active'
