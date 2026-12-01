@@ -62,7 +62,7 @@ enquiryForm?.addEventListener("submit", (event) => {
     "Message:",
     fields.get("message")
   ].join("\n");
-  const mailto = "mailto:arftechlimited@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  const mailto = "mailto:info@arftech.com.ng?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
   const note = document.querySelector("#form-note");
   if (note) note.textContent = "Opening your email application. Review the message and send it to complete your enquiry.";
   window.location.href = mailto;
