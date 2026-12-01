@@ -31,15 +31,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   app.disable("x-powered-by");
   app.use(helmet());
-  app.use(cors({
-    origin: (origin, callback) => {
-      if (!origin || origin === "https://arftech.com.ng") callback(null, true);
-      else callback(null, false);
-    },
-    methods: ["GET", "HEAD"],
-    allowedHeaders: ["Accept"],
-    maxAge: 600,
-  }));
+  app.use(cors({ origin: false }));
   app.use(express.json({ limit: "100kb" }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
@@ -61,7 +53,15 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   });
 
   // Public storefront catalogue exposes approved and published products only.
-  if (publicCatalogueRouter) app.use("/public", publicCatalogueRouter);
+  if (publicCatalogueRouter) app.use("/public", cors({
+    origin: (origin, callback) => {
+      if (!origin || origin === "https://arftech.com.ng") callback(null, true);
+      else callback(null, false);
+    },
+    methods: ["GET", "HEAD"],
+    allowedHeaders: ["Accept"],
+    maxAge: 600,
+  }), publicCatalogueRouter);
 
   // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
