@@ -377,9 +377,20 @@ document.addEventListener("click",async event=>{
  try{await api("/api/quotations/"+encodeURIComponent(id)+"/"+action,{method:"POST",body:"{}"});await loadOperationalModule("crm");}
  catch(error){button.disabled=false;alert(error.message==="quotation_email_not_configured"?"Quotation email is not configured yet. Add RESEND_API_KEY and EMAIL_FROM to the Command Centre API environment.":error.message||"Quotation action failed.");}
 });
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-order-convert]");if(!button)return;
+ button.disabled=true;const original=button.textContent;button.textContent="Creating order…";
+ try{const result=await api("/api/quotations/"+encodeURIComponent(button.dataset.orderConvert)+"/convert-to-order",{method:"POST",body:"{}"});alert((result.created?"Order created: ":"This quotation already has an order: ")+result.order.orderNumber);await loadOperationalModule("crm");}
+ catch(error){alert(error.message==="customer_acceptance_required"?"Record the customer's acceptance before converting this quotation.":error.message||"Could not convert quotation to order.");button.disabled=false;button.textContent=original;}
+});
 document.addEventListener("submit",async event=>{
- const form=event.target;
- document.addEventListener("click",async event=>{
+ const form=event.target;if(!form.matches("form[data-order-status]"))return;event.preventDefault();
+ const button=form.querySelector('button[type="submit"]');button.disabled=true;
+ try{await api("/api/orders/"+encodeURIComponent(form.dataset.orderId)+"/status",{method:"PATCH",body:JSON.stringify({status:new FormData(form).get("status")})});await loadOperationalModule("crm");}
+ catch(error){alert(error.message||"Order status could not be updated.");button.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target;if(!form.matches("form[data-module-form]"))return;event.preventDefault();
   const button=event.target.closest("[data-order-convert]");if(!button)return;
   button.disabled=true;const original=button.textContent;button.textContent="Creating order…";
   try{const result=await api("/api/quotations/"+encodeURIComponent(button.dataset.orderConvert)+"/convert-to-order",{method:"POST",body:"{}"});alert((result.created?"Order created: ":"This quotation already has an order: ")+result.order.orderNumber);await loadOperationalModule("crm");}
