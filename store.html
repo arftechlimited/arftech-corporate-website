@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101612">
+  <meta name="description" content="Explore the ARFTECH Unique Store digital brochure. Browse technology products and solutions, then send a direct enquiry to our team.">
+  <meta property="og:title" content="Unique Store | ARFTECH LIMITED">
+  <meta property="og:description" content="A simple digital brochure for ARFTECH products, equipment and technology solutions.">
+  <link rel="canonical" href="https://arftech.com.ng/store.html">
+  <title>Unique Store | ARFTECH LIMITED</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="store.css">
+</head>
+<body>
+  <div class="announcement"><span class="status-dot"></span> Building practical technology for a connected world</div>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="ARFTECH home">
+      <span class="brand-symbol"><svg class="brand-emblem" viewBox="0 0 64 64" role="img" aria-label="ARFTECH emblem"><path d="M32 4 55 17.5v29L32 60 9 46.5v-29L32 4Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><g fill="currentColor"><circle cx="32" cy="4" r="3.2"/><circle cx="55" cy="17.5" r="3.2"/><circle cx="55" cy="46.5" r="3.2"/><circle cx="32" cy="60" r="3.2"/><circle cx="9" cy="46.5" r="3.2"/><circle cx="9" cy="17.5" r="3.2"/></g><path d="M17 43 32 16l15 27h-7L32 27l-8 16Z" fill="currentColor"/><path d="M31 31c-4-2-7 1-8 4l-4 4 2 5 4 2 2 6 5 5 4-5 1-6 5-5-3-5-4-1-4-4Z" fill="#00A651"/></svg></span>
+      <span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span>
+    </a>
+    <button class="menu-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="primary-navigation"><span></span><span></span></button>
+    <nav class="nav" id="primary-navigation">
+      <a href="index.html#about">About</a><a href="services.html">Solutions</a><a href="approach.html">Our approach</a><a href="index.html#sectors">Industries</a><a class="nav-cta" href="contact.html">Let's talk <span>↗</span></a>
+    </nav>
+  </header>
+  <main class="store-page">
+    <section class="store-hero">
+      <div class="store-hero-copy">
+        <div class="section-kicker">ARFTECH / DIGITAL BROCHURE</div>
+        <p class="store-overline">DISCOVER • EXPLORE • ENQUIRE</p>
+        <h1>Unique <em>Store.</em></h1>
+        <p class="store-lead">Explore selected technology products, equipment and solutions from ARFTECH. Find what you need and send our team a quick enquiry.</p>
+        <a class="store-scroll-link" href="#catalogue">Browse the brochure <span>↓</span></a>
+      </div>
+      <div class="store-hero-art" aria-hidden="true"><div class="store-art-ring"></div><div class="store-art-core">U<span>.</span></div><span class="store-art-caption">A SIMPLE WAY TO DISCOVER</span></div>
+    </section>
+    <section class="store-catalogue" id="catalogue">
+      <div class="store-section-heading"><div><div class="section-kicker">THE BROCHURE</div><h2>Explore by <em>category.</em></h2></div><p>Choose a category to see the products and solutions available for enquiry. Prices and availability are confirmed by our team.</p></div>
+      <div class="store-category-list" id="store-categories" aria-label="Product categories"></div>
+      <div class="store-results-heading"><strong id="store-result-title">All categories</strong><span id="store-result-count" aria-live="polite"></span></div>
+      <div class="store-product-grid" id="store-products"></div>
+      <p class="store-disclaimer">This is a product and solutions brochure. Product specifications, current availability and final quotations are confirmed individually by ARFTECH.</p>
+    </section>
+    <section class="store-enquiry-section" id="store-enquiry">
+      <div class="store-enquiry-intro"><div class="section-kicker">DIRECT ENQUIRY</div><h2>Interested in<br><em>something?</em></h2><p>Choose an item above or tell us what you are looking for. Our team will receive your enquiry at <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a>.</p></div>
+      <div class="store-form-panel">
+        <h3>Send an enquiry</h3>
+        <p class="store-form-hint">Complete the short form. Your email application will open with your enquiry ready to send.</p>
+        <form id="store-enquiry-form">
+          <label for="store-name">Full name</label><input id="store-name" name="name" autocomplete="name" required>
+          <div class="store-form-row"><div><label for="store-phone">Phone number</label><input id="store-phone" name="phone" type="tel" autocomplete="tel" required></div><div><label for="store-email">Email address</label><input id="store-email" name="email" type="email" autocomplete="email" required></div></div>
+          <label for="store-item">Product or service</label><input id="store-item" name="item" placeholder="Selected item or what you need" required>
+          <label for="store-request">How can we help?</label><select id="store-request" name="request" required><option value="">Select an enquiry type</option><option>Request a quotation</option><option>Check availability</option><option>Urgent request</option><option>Request advice or consultation</option><option>Discuss a business requirement</option></select>
+          <label for="store-message">Additional details <span>(optional)</span></label><textarea id="store-message" name="message" rows="3" placeholder="Add specifications or any helpful details"></textarea>
+          <button class="button button-primary" type="submit">Continue to email <b>↗</b></button>
+          <p class="form-note" id="store-form-note" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><a class="brand footer-brand" href="index.html"><span class="brand-symbol"><svg class="brand-emblem" viewBox="0 0 64 64" role="img" aria-label="ARFTECH emblem"><path d="M32 4 55 17.5v29L32 60 9 46.5v-29L32 4Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><g fill="currentColor"><circle cx="32" cy="4" r="3.2"/><circle cx="55" cy="17.5" r="3.2"/><circle cx="55" cy="46.5" r="3.2"/><circle cx="32" cy="60" r="3.2"/><circle cx="9" cy="46.5" r="3.2"/><circle cx="9" cy="17.5" r="3.2"/></g><path d="M17 43 32 16l15 27h-7L32 27l-8 16Z" fill="currentColor"/><path d="M31 31c-4-2-7 1-8 4l-4 4 2 5 4 2 2 6 5 5 4-5 1-6 5-5-3-5-4-1-4-4Z" fill="#00A651"/></svg></span><span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span></a><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH LIMITED. All rights reserved.</span><span>Unique Store · Digital brochure</span><a href="#top">BACK TO TOP ↑</a></div></footer>
+  <script src="script.js"></script>
+  <script src="store.js"></script>
+</body>
+</html>
