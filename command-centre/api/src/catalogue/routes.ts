@@ -289,7 +289,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
          FROM catalogue_products p
          JOIN organisations o ON o.id=p.organisation_id
          WHERE o.slug=$1 AND o.status='active'
-           AND p.workflow_status='approved' AND p.is_published=true
+           AND p.workflow_status='approved' AND p.is_published=true AND p.verified=true
          ORDER BY p.category,p.published_at DESC,p.name ASC
          LIMIT 100`,
         [organisationSlug]);
