@@ -79,7 +79,8 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
   resendApiKey?: string; emailFrom?: string; publicBaseUrl?: string;
 }) {
   const router = Router();
-  router.use(requireTrustedOrigin);\n  const accountActionLimit = rateLimit({ windowMs: 15 * 60_000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
+  router.use(requireTrustedOrigin);
+  const accountActionLimit = rateLimit({ windowMs: 15 * 60_000, limit: 8, standardHeaders: "draft-8", legacyHeaders: false });
   const configured = Boolean(db && config.resendApiKey && config.emailFrom && config.publicBaseUrl);
   const baseUrl = config.publicBaseUrl?.replace(/\/$/, "");
   const unavailable = (_req: Request, res: Response) => res.status(503).json({ error: "customer_accounts_not_configured" });
