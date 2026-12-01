@@ -6,6 +6,7 @@ const categoryRoot = document.querySelector("#store-categories");
 const productRoot = document.querySelector("#store-products");
 const resultTitle = document.querySelector("#store-result-title");
 const resultCount = document.querySelector("#store-result-count");
+const sortSelect = document.querySelector("#store-sort");
 const enquirySection = document.querySelector("#store-enquiry");
 const enquiryPanel = enquirySection?.querySelector(".store-form-panel");
 const enquiryForm = document.querySelector("#store-enquiry-form");
@@ -130,6 +131,60 @@ function openMediaViewer(type, source, title) {
   mediaViewer.showModal();
 }
 
+function productDate(item) {
+  const value = item.publishedAt || item.published_at || item.createdAt || item.created_at || item.updatedAt || item.updated_at;
+  const time = value ? new Date(value).getTime() : 0;
+  return Number.isFinite(time) ? time : 0;
+}
+
+function sortCatalogueItems(items) {
+  const mode = sortSelect?.value || "recommended";
+  const copy = [...items];
+  const byDateDesc = (a, b) => productDate(b) - productDate(a);
+  if (mode === "newest") return copy.sort(byDateDesc);
+  if (mode === "oldest") return copy.sort((a, b) => productDate(a) - productDate(b));
+  if (mode === "name") return copy.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
+  if (mode === "price-low" || mode === "price-high") {
+    return copy.sort((a, b) => {
+      const pa = Number(a.price), pb = Number(b.price);
+      const hasA = Number.isFinite(pa) && pa > 0, hasB = Number.isFinite(pb) && pb > 0;
+      if (hasA !== hasB) return hasA ? -1 : 1;
+      if (!hasA) return String(a.name || "").localeCompare(String(b.name || ""));
+      return mode === "price-low" ? pa - pb : pb - pa;
+    });
+  }
+
+  // Recommended: rotate across categories. Within each category, approved
+  // featured items lead, followed by the newest published items.
+  const preferred = ["Agriculture", "Health and wellness", "Phones and accessories", "ICT infrastructure", "General Products & Supplies"];
+  const buckets = new Map();
+  for (const item of copy) {
+    const key = String(item.category || "Other");
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(item);
+  }
+  const categoryNames = [
+    ...preferred.filter(name => buckets.has(name)),
+    ...[...buckets.keys()].filter(name => !preferred.includes(name)).sort((a, b) => a.localeCompare(b))
+  ];
+  for (const bucket of buckets.values()) {
+    bucket.sort((a, b) => Number(b.featured === true) - Number(a.featured === true) || byDateDesc(a, b));
+  }
+  const rotated = [];
+  let remaining = true;
+  while (remaining) {
+    remaining = false;
+    for (const category of categoryNames) {
+      const bucket = buckets.get(category);
+      if (bucket?.length) {
+        rotated.push(bucket.shift());
+        remaining = true;
+      }
+    }
+  }
+  return rotated;
+}
+
 function renderStore(selectedCategory = "All categories") {
   if (!categoryRoot || !productRoot) return;
   const categories = ["All categories", "Agriculture", "Health and wellness", "Phones and accessories", "ICT infrastructure", "General Products & Supplies"];
@@ -137,7 +192,8 @@ function renderStore(selectedCategory = "All categories") {
     const count = category === "All categories" ? storeItems.length : storeItems.filter(x => x.category === category).length;
     return `<button class="store-category${category === selectedCategory ? " active" : ""}" type="button" data-category="${escapeHTML(category)}" aria-pressed="${category === selectedCategory}">${escapeHTML(category)} <span class="store-category-count">${count}</span></button>`;
   }).join("");
-  const visible = selectedCategory === "All categories" ? storeItems : storeItems.filter(x => x.category === selectedCategory);
+  const filtered = selectedCategory === "All categories" ? storeItems : storeItems.filter(x => x.category === selectedCategory);
+  const visible = sortCatalogueItems(filtered);
   if (!visible.length) {
     productRoot.innerHTML = '<div class="store-empty-state"><h3>Our catalogue is being updated.</h3><p>There are no published products in this category yet. Contact our team if you need help sourcing a product.</p><a href="mailto:info@arftech.com.ng">Contact ARFTECH ↗</a></div>';
   } else {
@@ -176,6 +232,7 @@ function renderStore(selectedCategory = "All categories") {
   }
   if (resultTitle) resultTitle.textContent = selectedCategory;
   if (resultCount) resultCount.textContent = `${visible.length} ${visible.length === 1 ? "product" : "products"}`;
+  if (sortSelect) sortSelect.disabled = visible.length < 2;
 }
 async function loadPublicCatalogue(){
  const apiBase=document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/,"");
@@ -183,6 +240,11 @@ async function loadPublicCatalogue(){
  try{const response=await fetch(apiBase+"/public/catalogue/products",{headers:{Accept:"application/json"}});if(!response.ok)throw new Error("catalogue_request_failed");const data=await response.json();storeItems=Array.isArray(data.products)?data.products:[];renderStore();}
  catch{productRoot.innerHTML='<div class="store-empty-state"><h3>We could not load the catalogue.</h3><p>Please try again shortly or contact <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a>.</p><button class="store-enquire-button" type="button" id="store-retry">Try again</button></div>';}
 }
+sortSelect?.addEventListener("change", () => {
+  const active = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
+  renderStore(active);
+});
+
 categoryRoot?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-category]");
   if (button) renderStore(button.dataset.category);
