@@ -10,7 +10,8 @@ CREATE TABLE catalogue_products (
     'Agriculture',
     'Health and wellness',
     'Phones and accessories',
-    'ICT infrastructure'
+    'ICT infrastructure',
+    'General Products & Supplies'
   )),
   name text NOT NULL CHECK (length(trim(name)) BETWEEN 2 AND 180),
   description text NOT NULL CHECK (length(trim(description)) BETWEEN 10 AND 4000),
