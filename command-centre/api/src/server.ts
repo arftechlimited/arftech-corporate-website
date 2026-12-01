@@ -78,10 +78,10 @@ const contractRepository = database ? new PostgresContractRepository(database) :
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
 const catalogueRouter = createCatalogueRouter(database);
 const publicCatalogueRouter = createPublicCatalogueRouter(database);
-const quoteEmailConfiguredCount = [process.env.QUOTATION_RESEND_API_KEY, process.env.QUOTATION_EMAIL_FROM].filter(Boolean).length;
-if (quoteEmailConfiguredCount !== 0 && quoteEmailConfiguredCount !== 2) throw new Error("Quotation email requires QUOTATION_RESEND_API_KEY and QUOTATION_EMAIL_FROM together");
-const quotationEmailSender = quoteEmailConfiguredCount === 2
-  ? new ResendQuotationEmailSender(process.env.QUOTATION_RESEND_API_KEY!, process.env.QUOTATION_EMAIL_FROM!)
+const quotationEmailConfiguredCount = [process.env.RESEND_API_KEY, process.env.EMAIL_FROM].filter(Boolean).length;
+if (quotationEmailConfiguredCount !== 0 && quotationEmailConfiguredCount !== 2) throw new Error("Quotation email requires RESEND_API_KEY and EMAIL_FROM together");
+const quotationEmailSender = quotationEmailConfiguredCount === 2
+  ? new ResendQuotationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
