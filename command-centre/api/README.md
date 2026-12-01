@@ -289,15 +289,25 @@ The CRM quotation workflow is available under each customer enquiry:
 - Staff can create a revision copy from a sent, accepted or rejected quotation. The new draft retains the original line items and pricing as a starting point, links back to its parent quotation, receives a new quotation number, and must be edited/re-approved as applicable before it is sent. The original quotation remains unchanged. Migration `0032_crm_quotation_revisions.sql` adds the parent relationship.
 - When staff record a customer's acceptance, they can convert the quotation into an operational order. Conversion copies the customer, item and pricing snapshot, keeps the original quotation unchanged, and prevents duplicate orders for the same quotation.
 - The Order Register supports the controlled progression `pending_confirmation → confirmed → processing → fulfilled`, with cancellation permitted before fulfilment. Every conversion and status change is audit-recorded and tenant/division scoped.
-- Migration `0033_crm_orders.sql` creates the order register. Apply migrations `0030` through `0033` in order using the approved backup and migration procedure before enabling this workflow. This is not a payment or checkout feature; no payment data or gateway is involved.
+- Migration `0033_crm_orders.sql` creates the order register. `0034_crm_order_updates.sql` adds append-only fulfilment notes and status history. Apply migrations `0030` through `0034` in order using the approved backup and migration procedure before enabling this workflow. This is not a payment or checkout feature; no payment data or gateway is involved.
 
 
 ## CRM orders from accepted quotations
 
-- Apply migrations `0030_crm_quotations.sql`, `0031_crm_quotation_customer_response.sql`, `0032_crm_quotation_revisions.sql`, and `0033_crm_orders.sql` in sequence (plus any earlier required migrations) before using quotation conversion.
+- Apply migrations `0030_crm_quotations.sql`, `0031_crm_quotation_customer_response.sql`, `0032_crm_quotation_revisions.sql`, `0033_crm_orders.sql`, and `0034_crm_order_updates.sql` in sequence (plus any earlier required migrations) before using quotation conversion.
 - `POST /api/quotations/:quotationId/convert-to-order` creates one tenant-scoped order only after staff have recorded the customer's acceptance, or the quotation is already in the accepted state.
 - Conversion copies the accepted quotation's customer details, line items, currency, totals and notes. The quotation remains unchanged. A unique organisation/quotation constraint and row lock prevent duplicate orders; repeat conversion returns the existing order.
 - `GET /api/orders` lists orders visible within the signed-in user's organisation and division/ownership scope.
 - `PATCH /api/orders/:orderId/status` supports the operational path: pending confirmation → confirmed → processing → fulfilled, with cancellation permitted before fulfilment. Invalid transitions are rejected and status changes are audited.
 - Orders are operational records only. This workflow does not collect money, initiate checkout, or integrate a payment provider.
 - Migration files are not automatically applied by these routes. Follow the documented migration safety controls and take a verified backup before any production migration.
+
+
+## Order fulfilment notes and progress history
+
+- The Order Register lets authorised staff add timestamped fulfilment/customer-service notes to an order, such as stock checks, delivery arrangements, customer updates and blockers.
+- Staff can open the order progress history to review notes and status transitions, including the actor and timestamp.
+- `GET /api/orders/:orderId/updates` returns the latest 100 updates within the caller's organisation and division/ownership scope.
+- `POST /api/orders/:orderId/updates` adds a note (1–3,000 characters). Notes are append-only; they cannot be edited or deleted through this API.
+- Order status transitions are added to the same history in the status-update transaction. Migration `0034_crm_order_updates.sql` creates the history table and must be applied after `0033`.
+- This feature records operational notes; it does not send customer notifications or provide delivery-company tracking.
