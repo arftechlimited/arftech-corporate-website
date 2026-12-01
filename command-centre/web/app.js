@@ -47,7 +47,7 @@ function setView(key){
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===key));
  const view=$("#viewContent");
  if(key==="overview"){ view.innerHTML=overview(); if(executiveOverviewData) renderExecutiveOverview(executiveOverviewData); }
- else if(key==="notifications"){ view.innerHTML=notificationsView(); loadNotifications(false); }
+ else if(key==="notifications"){ view.innerHTML=notificationsView(); loadNotifications(false); loadNotificationPreferences(); }
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
@@ -340,9 +340,34 @@ async function refreshIdentity(){
  }
 }
 
+
+const notificationPreferenceLabels={
+ crm_follow_up_due:["CRM follow-up reminders","Activities assigned to you that are due soon."],
+ crm_assignment:["CRM assignments","New customer enquiries or CRM records assigned to you."],
+ task_assignment:["Task assignments","Tasks assigned to you."],
+ approval_requested:["Approval requests","Approvals waiting for your decision."],
+ approval_decided:["Approval decisions","Updates when an approval is decided."],
+ approval_escalated:["Escalated approvals","Approvals that have exceeded their review window."],
+ project_update:["Project updates","Relevant changes to projects you are assigned to."],
+ system_notice:["System notices","Important operational notices for your account."]
+};
+async function loadNotificationPreferences(){
+ const target=$("#notificationPreferences");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading preferences…</div>';
+ try{
+  const data=await api("/api/notifications/preferences");
+  const prefs=Array.isArray(data.preferences)?data.preferences:[];
+  const byType=new Map(prefs.map(p=>[p.eventType,p.inAppEnabled]));
+  target.innerHTML=Object.entries(notificationPreferenceLabels).map(([type,meta])=>{
+   const enabled=byType.has(type)?byType.get(type)!==false:true;
+   return '<div class="notification-preference-row"><div><b>'+esc(meta[0])+'</b><small>'+esc(meta[1])+'</small></div><button type="button" class="notification-switch" role="switch" aria-checked="'+String(enabled)+'" data-notification-preference="'+type+'" aria-label="'+esc(meta[0])+'">'+(enabled?"On":"Off")+'</button></div>';
+  }).join("");
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'<br>Preference settings require an active account and configured notification database.</div>';}
+}
+
 let notificationUnreadCount=0;
 function notificationsView(){
- return '<div class="notification-toolbar"><div><div class="eyebrow">PERSONAL INBOX</div><h2>Notifications</h2><p class="panel-sub">Private updates for your signed-in ARFTECH account.</p></div><div class="notification-controls"><button type="button" class="secondary-button" id="notificationAll" aria-pressed="true">All</button><button type="button" class="secondary-button" id="notificationUnread" aria-pressed="false">Unread</button><button type="button" class="secondary-button" id="notificationRefresh">Refresh</button></div></div><div class="notification-summary" id="notificationSummary" role="status">Loading your inbox…</div><section class="notification-list" id="notificationList"><div class="empty-state">Loading notifications…</div></section>';
+ return '<div class="notification-toolbar"><div><div class="eyebrow">PERSONAL INBOX</div><h2>Notifications</h2><p class="panel-sub">Private updates for your signed-in ARFTECH account.</p></div><div class="notification-controls"><button type="button" class="secondary-button" id="notificationAll" aria-pressed="true">All</button><button type="button" class="secondary-button" id="notificationUnread" aria-pressed="false">Unread</button><button type="button" class="secondary-button" id="notificationRefresh">Refresh</button></div></div><div class="notification-summary" id="notificationSummary" role="status">Loading your inbox…</div><section class="notification-list" id="notificationList"><div class="empty-state">Loading notifications…</div></section><section class="notification-preferences"><div class="eyebrow">PERSONAL SETTINGS</div><h3>Notification preferences</h3><p class="panel-sub">Choose which updates appear in your in-app inbox. Essential account and security controls are not affected.</p><div id="notificationPreferences" class="notification-preference-list"><div class="empty-state">Loading preferences…</div></div></section>';
 }
 async function refreshNotificationCount(){
  if(!currentUser)return;
@@ -651,4 +676,20 @@ document.addEventListener("click",async event=>{
   if(open){setView(open.dataset.notificationRoute);return;}
   await loadNotifications(notificationUnreadOnly);
  }catch(error){alert(error.message);}
+});
+
+
+document.addEventListener("click",async event=>{
+ const toggle=event.target.closest("[data-notification-preference]");
+ if(!toggle)return;
+ const type=toggle.dataset.notificationPreference;
+ const enabled=toggle.getAttribute("aria-checked")!=="true";
+ toggle.disabled=true;
+ try{
+  const data=await api("/api/notifications/preferences/"+encodeURIComponent(type),{method:"PUT",body:JSON.stringify({inAppEnabled:enabled})});
+  const saved=data.preference;
+  const actual=saved? saved.inAppEnabled===true:enabled;
+  toggle.setAttribute("aria-checked",String(actual));toggle.textContent=actual?"On":"Off";
+ }catch(error){alert(error.message);await loadNotificationPreferences();}
+ finally{toggle.disabled=false;}
 });
