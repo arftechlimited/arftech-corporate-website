@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ResendPublicEnquiryNotifier } from "./public-enquiry-notifier.js";
+
+const enquiry = {
+  referenceCode: "WEB-ABC1234567",
+  contactName: "Amina <Customer>",
+  contactEmail: "amina@example.com",
+  contactPhone: "+2348000000000",
+  productName: "Network switch",
+  message: "Please send details & pricing.",
+  urgency: "normal" as const,
+  purpose: "discussion" as const,
+};
+
+test("sends customer acknowledgement and internal staff alert independently", async () => {
+  const requests: Array<{ body: string; key: string }> = [];
+  const fetcher: typeof fetch = async (_input, init) => {
+    requests.push({
+      body: String(init?.body || ""),
+      key: new Headers(init?.headers).get("Idempotency-Key") || "",
+    });
+    return new Response(JSON.stringify({ id: "email_" + requests.length }), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    });
+  };
+  const notifier = new ResendPublicEnquiryNotifier("test-key", "ARFTECH <noreply@arftech.com.ng>", "info@arftech.com.ng", fetcher);
+  const result = await notifier.notify(enquiry);
+  assert.deepEqual(result, { customerAcknowledgementSent: true, staffNotificationSent: true });
+  assert.equal(requests.length, 2);
+  assert.ok(requests.some(request => request.key === "arftech-enquiry-ack-WEB-ABC1234567"));
+  assert.ok(requests.some(request => request.key === "arftech-enquiry-alert-WEB-ABC1234567"));
+  assert.ok(requests.every(request => request.body.includes("Amina &lt;Customer&gt;") || request.body.includes("Amina <Customer>")));
+});
+
+test("does not attempt customer acknowledgement when no email address is supplied", async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ id: "email_staff" }), { status: 200 });
+  };
+  const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+  const result = await notifier.notify({ ...enquiry, contactEmail: "" });
+  assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: true });
+  assert.equal(calls, 1);
+});
+
+test("reports delivery failure without throwing", async () => {
+  const fetcher: typeof fetch = async () => new Response("provider unavailable", { status: 503 });
+  const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+  const result = await notifier.notify(enquiry);
+  assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: false });
+});
