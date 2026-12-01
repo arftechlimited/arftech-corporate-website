@@ -114,7 +114,7 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
         return customerId;
       });
       if (!created) { res.status(202).json({ message: "If this address can be registered, a verification email will be sent." }); return; }
-      const url = new URL("/verify-email", baseUrl!);
+      const url = new URL("/customer-account.html", baseUrl!);
       url.searchParams.set("token", token);
       await sendMail(config.resendApiKey!, config.emailFrom!, email, "Verify your ARFTECH customer account", url.toString());
       res.status(201).json({ message: "Account created. Check your email to verify the address before signing in." });
@@ -195,7 +195,7 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
       if (found.rows[0]) {
         const token = opaqueToken();
         await db.query("INSERT INTO customer_email_tokens (customer_id,purpose,token_hash,expires_at) VALUES ($1,'reset_password',$2,now()+interval '30 minutes')", [found.rows[0].id, tokenHash(token)]);
-        const url = new URL("/reset-password", baseUrl!); url.searchParams.set("token", token);
+        const url = new URL("/customer-account.html", baseUrl!); url.searchParams.set("token", token); url.searchParams.set("action", "reset");
         await sendMail(config.resendApiKey!, config.emailFrom!, parsed.data, "Reset your ARFTECH account password", url.toString());
       }
       res.status(202).json({ message: "If the account exists, a reset email will be sent." });
