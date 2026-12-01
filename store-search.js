@@ -9,7 +9,7 @@
   if (!search || !productRoot) return;
 
   let activeCategory = "All categories";
-  const normalize = value => String(value || "").toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").trim();
+  const normalize = value => String(value || "").toLocaleLowerCase().normalize("NFKD").trim();
 
   function applySearch() {
     const query = normalize(search.value);
