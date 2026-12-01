@@ -219,7 +219,7 @@ function quotationRegisterView(rows){
  const counts={draft:0,pending_approval:0,approved:0,sent:0,rejected:0};
  rows.forEach(q=>{if(Object.prototype.hasOwnProperty.call(counts,q.status))counts[q.status]++;});
  const labels={draft:"Draft",pending_approval:"Awaiting approval",approved:"Approved",sent:"Sent by email",rejected:"Rejected"};
- const records=rows.map(q=>'<tr><td><b>'+esc(q.quoteNumber)+'</b><small>'+esc(q.customerName||"Customer")+'</small></td><td>'+esc(q.currency)+' '+Number(q.totalAmount||0).toLocaleString()+'</td><td><span class="crm-quote-status">'+esc(labels[q.status]||q.status)+'</span></td><td>'+esc(q.createdAt?new Date(q.createdAt).toLocaleDateString():"—")+'</td><td>'+esc(q.sentAt?new Date(q.sentAt).toLocaleDateString():"—")+'</td><td><button class="small-button" type="button" data-quotation-preview="'+encodeURIComponent(JSON.stringify(q))+'">Preview / Print</button></td></tr>').join("");
+ const records=rows.map(q=>'<tr><td><b>'+esc(q.quoteNumber)+'</b><small>'+esc(q.customerName||"Customer")+'</small></td><td>'+esc(q.currency)+' '+Number(q.totalAmount||0).toLocaleString()+'</td><td><span class="crm-quote-status">'+esc(labels[q.status]||q.status)+'</span></td><td>'+esc(q.createdAt?new Date(q.createdAt).toLocaleDateString():"—")+'</td><td>'+esc(q.sentAt?new Date(q.sentAt).toLocaleDateString():"—")+'</td><td><button class="small-button" type="button" data-quotation-preview="'+encodeURIComponent(JSON.stringify(q))+'">Preview / Print</button><button class="small-button" type="button" data-quotation-history="'+esc(q.id)+'">Activity history</button><div class="crm-quotation-history" id="quotation-history-'+esc(q.id)+'" hidden></div></td></tr>').join("");
  return '<section class="panel crm-quotation-register"><div class="directory-heading"><div><h3>Quotation register</h3><p class="panel-sub">Latest '+rows.length+' quotations in your authorised scope, including their current status and email-send date.</p></div><span>'+rows.length+' records</span></div><div class="crm-quote-status-summary">'+Object.keys(counts).map(k=>'<div><b>'+counts[k]+'</b><small>'+labels[k]+'</small></div>').join("")+'</div>'+(rows.length?'<div class="table-wrap"><table><thead><tr><th>Quotation / customer</th><th>Total</th><th>Status</th><th>Created</th><th>Email sent</th><th>Document</th></tr></thead><tbody>'+records+'</tbody></table></div>':'<div class="empty-state">No quotations have been created yet. Prepare the first quotation from a customer enquiry below.</div>')+'</section>';
 }
 async function loadOperationalModule(key){
@@ -315,6 +315,20 @@ document.addEventListener("submit",async event=>{
  finally{button.disabled=false;}
 });
 
+document.addEventListener("click",async event=>{
+ const historyButton=event.target.closest("[data-quotation-history]");
+ if(!historyButton)return;
+ const panel=document.getElementById("quotation-history-"+historyButton.dataset.quotationHistory);
+ if(!panel)return;
+ if(!panel.hidden){panel.hidden=true;historyButton.textContent="Activity history";return;}
+ panel.hidden=false;panel.innerHTML='<p class="empty-state">Loading quotation history…</p>';historyButton.textContent="Hide history";
+ try{
+  const result=await api("/api/quotations/"+encodeURIComponent(historyButton.dataset.quotationHistory)+"/history");
+  const labels={"crm.quotation.created":"Quotation created","crm.quotation.updated":"Quotation edited","crm.quotation.approved":"Discount approved","crm.quotation.rejected":"Quotation rejected","crm.quotation.email_sent":"Quotation emailed"};
+  const entries=result.history||[];
+  panel.innerHTML=entries.length?'<ol class="crm-quotation-history-list">'+entries.map(item=>'<li><b>'+esc(labels[item.action]||item.action)+'</b><small>'+esc(item.actorName||"Authorised staff")+' · '+esc(new Date(item.occurredAt).toLocaleString())+'</small>'+(item.metadata&&item.metadata.decisionNote?'<p>'+esc(item.metadata.decisionNote)+'</p>':'')+'</li>').join("")+'</ol>':'<p class="empty-state">No recorded activity is available for this quotation yet.</p>';
+ }catch(error){panel.innerHTML='<p class="form-feedback">'+esc(error.message||"Quotation history could not be loaded.")+'</p>';}
+});
 document.addEventListener("click",event=>{
  const button=event.target.closest("[data-quotation-preview]");if(!button)return;
  let q;try{q=JSON.parse(decodeURIComponent(button.dataset.quotationPreview));}catch{return alert("Quotation preview could not be opened.");}
