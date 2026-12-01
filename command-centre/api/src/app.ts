@@ -32,7 +32,14 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({
-    origin: (origin, callback) => {\n      if (!origin || origin === "https://arftech.com.ng") callback(null, true);\n      else callback(null, false);\n    },\n    methods: ["GET", "HEAD"],\n    allowedHeaders: ["Accept"],\n    maxAge: 600,\n  }));
+    origin: (origin, callback) => {
+      if (!origin || origin === "https://arftech.com.ng") callback(null, true);
+      else callback(null, false);
+    },
+    methods: ["GET", "HEAD"],
+    allowedHeaders: ["Accept"],
+    maxAge: 600,
+  }));
   app.use(express.json({ limit: "100kb" }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
