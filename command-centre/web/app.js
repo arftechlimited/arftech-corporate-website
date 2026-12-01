@@ -168,7 +168,7 @@ async function loadOperationalModule(key){
   if(["crm","partnerships","contracts","finance","people"].includes(key))await loadWorkspaceDivisions();
   if(key==="crm"){
    const d=await api("/api/crm/enquiries");const a=d.enquiries||[];$("#moduleRecordCount").textContent=a.length+" enquiries";
-   target.innerHTML=moduleTable(["Reference","Contact","Enquiry","Division","Status","Next action"],a.map(x=>[x.referenceCode,x.contactName,x.subject,divisionLabel(x.divisionId),x.status,x.nextActionAt?new Date(x.nextActionAt).toLocaleString():"—"]));
+   target.innerHTML=moduleTable(["Reference","Customer","Email","Phone","Enquiry / request","Source","Status","Next action"],a.map(x=>[x.referenceCode,x.contactName,x.contactEmail||"—",x.contactPhone||"—",x.subject,x.source||"—",x.status,x.nextActionAt?new Date(x.nextActionAt).toLocaleString():"Not scheduled"]));
   }else if(key==="partnerships"){
    const [p,o,v]=await Promise.all([api("/api/partnerships/partners"),api("/api/partnerships/opportunities"),api("/api/partnerships/proposals")]);
    const partners=p.partners||[],opps=o.opportunities||[],proposals=v.proposals||[];$("#moduleRecordCount").textContent=partners.length+" partners · "+opps.length+" opportunities · "+proposals.length+" proposals";
