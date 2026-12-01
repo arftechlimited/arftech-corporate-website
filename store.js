@@ -60,14 +60,84 @@ function openEnquiry(item) {
   enquiryItem.focus();
 }
 
+function setupMediaViewer() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "store-media-dialog";
+  dialog.setAttribute("aria-label", "Product media viewer");
+  dialog.innerHTML = '<button class="store-media-close" type="button" aria-label="Close media viewer">×</button><div class="store-media-stage"></div>';
+  document.body.append(dialog);
+  dialog.querySelector(".store-media-close").addEventListener("click", () => {
+    const frame = dialog.querySelector("iframe");
+    if (frame) frame.src = "about:blank";
+    dialog.close();
+  });
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) {
+      const frame = dialog.querySelector("iframe");
+      if (frame) frame.src = "about:blank";
+      dialog.close();
+    }
+  });
+  return dialog;
+}
+const mediaViewer = setupMediaViewer();
+
+function openMediaViewer(type, source, title) {
+  if (!mediaViewer || !source) return;
+  const stage = mediaViewer.querySelector(".store-media-stage");
+  if (type === "video") {
+    stage.innerHTML = '<iframe src="' + escapeHTML(source) + '" title="' + escapeHTML(title) + ' product video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  } else {
+    stage.innerHTML = '<img src="' + escapeHTML(source) + '" alt="' + escapeHTML(title) + '">';
+  }
+  mediaViewer.showModal();
+}
+
 function renderStore(selectedCategory = "All categories") {
- if (!categoryRoot || !productRoot) return;
- const categories=["All categories","Agriculture","Health and wellness","Phones and accessories","ICT infrastructure","General Products & Supplies"];
- categoryRoot.innerHTML=categories.map(category=>{const count=category==="All categories"?storeItems.length:storeItems.filter(x=>x.category===category).length;return `<button class="store-category${category===selectedCategory?" active":""}" type="button" data-category="${escapeHTML(category)}" aria-pressed="${category===selectedCategory}">${escapeHTML(category)} <span class="store-category-count">${count}</span></button>`;}).join("");
- const visible=selectedCategory==="All categories"?storeItems:storeItems.filter(x=>x.category===selectedCategory);
- if(!visible.length){productRoot.innerHTML='<div class="store-empty-state"><h3>Our catalogue is being updated.</h3><p>There are no published products in this category yet. Contact our team if you need help sourcing a product.</p><a href="mailto:info@arftech.com.ng">Contact ARFTECH ↗</a></div>';}
- else productRoot.innerHTML=visible.map(item=>{const hasPrice=Number.isFinite(Number(item.price))&&Number(item.price)>0;const checkoutReady=false;const canPay=item.verified===true&&item.paymentEnabled===true&&hasPrice&&checkoutReady;const images=Array.isArray(item.imageUrls)?item.imageUrls.slice(0,3).filter(url=>typeof url==="string"&&url.startsWith("https://")):[];const image=images[0]?displayImageUrl(images[0]):"";const gallery=images.length>1?`<div class="store-product-thumbnails" aria-label="More product images">${images.map((url,index)=>`<button class="store-product-thumb${index===0?" active":""}" type="button" data-gallery-image="${index}" data-gallery-src="${escapeHTML(displayImageUrl(url))}" aria-label="View image ${index+1}" aria-pressed="${index===0}"><img src="${escapeHTML(displayImageUrl(url))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div>`:"";return `<article class="store-product-card"><div class="store-product-image">${image?'<img class="store-product-main-image" src="'+escapeHTML(image)+'" alt="'+escapeHTML(item.name)+'" loading="lazy" referrerpolicy="no-referrer">':'<div class="store-product-image-placeholder">ARFTECH</div>'}<span class="store-product-category">${escapeHTML(item.category)}</span></div>${gallery}<div class="store-product-copy"><h3>${escapeHTML(item.name)}</h3><p>${escapeHTML(item.description)}</p><div class="store-product-bottom"><span class="store-product-price">${hasPrice?"₦"+Number(item.price).toLocaleString("en-NG"):"Price on request"}</span><div class="store-product-actions"><button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button><button class="store-pay-button" type="button" disabled title="${canPay?"Checkout will be available soon.":"Online checkout is not yet configured. Please enquire to order."}">Pay Now</button></div></div>${item.brochureUrl?'<a class="store-brochure-link" href="'+escapeHTML(item.brochureUrl)+'" target="_blank" rel="noopener noreferrer">View brochure ↗</a>':""}${item.videoUrl?(displayVideoUrl(item.videoUrl)?'<div class="store-product-video" style="position:relative;aspect-ratio:16/9;width:100%;margin-top:18px;overflow:hidden;border-radius:12px;background:#111"><iframe src="'+escapeHTML(displayVideoUrl(item.videoUrl))+'" title="'+escapeHTML(item.name)+' product video" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div><a class="store-brochure-link" href="'+escapeHTML(item.videoUrl)+'" target="_blank" rel="noopener noreferrer">Open video in Google Drive ↗</a>':'<a class="store-brochure-link" href="'+escapeHTML(item.videoUrl)+'" target="_blank" rel="noopener noreferrer">Watch product video ↗</a>'):""}</div></article>`;}).join("");
- if(resultTitle)resultTitle.textContent=selectedCategory;if(resultCount)resultCount.textContent=`${visible.length} ${visible.length===1?"product":"products"}`;
+  if (!categoryRoot || !productRoot) return;
+  const categories = ["All categories", "Agriculture", "Health and wellness", "Phones and accessories", "ICT infrastructure", "General Products & Supplies"];
+  categoryRoot.innerHTML = categories.map(category => {
+    const count = category === "All categories" ? storeItems.length : storeItems.filter(x => x.category === category).length;
+    return `<button class="store-category${category === selectedCategory ? " active" : ""}" type="button" data-category="${escapeHTML(category)}" aria-pressed="${category === selectedCategory}">${escapeHTML(category)} <span class="store-category-count">${count}</span></button>`;
+  }).join("");
+  const visible = selectedCategory === "All categories" ? storeItems : storeItems.filter(x => x.category === selectedCategory);
+  if (!visible.length) {
+    productRoot.innerHTML = '<div class="store-empty-state"><h3>Our catalogue is being updated.</h3><p>There are no published products in this category yet. Contact our team if you need help sourcing a product.</p><a href="mailto:info@arftech.com.ng">Contact ARFTECH ↗</a></div>';
+  } else {
+    productRoot.innerHTML = visible.map(item => {
+      const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
+      const canPay = item.verified === true && item.paymentEnabled === true && hasPrice && false;
+      const images = Array.isArray(item.imageUrls) ? item.imageUrls.slice(0, 3).filter(url => typeof url === "string" && url.startsWith("https://")) : [];
+      const image = images[0] ? displayImageUrl(images[0]) : "";
+      const video = typeof item.videoUrl === "string" ? displayVideoUrl(item.videoUrl) : "";
+      const mediaThumbs = [
+        ...images.map((url, index) => `<button class="store-product-thumb${index === 0 ? " active" : ""}" type="button" data-gallery-image="${index}" data-gallery-src="${escapeHTML(displayImageUrl(url))}" aria-label="View image ${index + 1}" aria-pressed="${index === 0}"><img src="${escapeHTML(displayImageUrl(url))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`),
+        ...(video ? [`<button class="store-product-thumb store-video-thumb" type="button" data-gallery-video="${escapeHTML(video)}" aria-label="Play product video"><span class="store-video-thumb-icon">▶</span><span class="store-video-thumb-label">VIDEO</span></button>`] : [])
+      ].join("");
+      const gallery = mediaThumbs ? `<div class="store-product-thumbnails" aria-label="Product images and video">${mediaThumbs}</div>` : "";
+      return `<article class="store-product-card">
+        <button class="store-product-image store-main-media-button" type="button" data-main-image="${escapeHTML(image)}" aria-label="Enlarge ${escapeHTML(item.name)} image">
+          ${image ? '<img class="store-product-main-image" src="' + escapeHTML(image) + '" alt="' + escapeHTML(item.name) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="store-product-image-placeholder">ARFTECH</span>'}
+          <span class="store-product-category">${escapeHTML(item.category)}</span>
+        </button>
+        ${gallery}
+        <div class="store-product-copy">
+          <h3>${escapeHTML(item.name)}</h3>
+          <p>${escapeHTML(item.description || "")}</p>
+          <div class="store-product-bottom">
+            <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
+            <div class="store-product-actions">
+              <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
+              <button class="store-pay-button" type="button" disabled title="${canPay ? "Checkout will be available soon." : "Online checkout is not yet configured. Please enquire to order."}">Pay Now</button>
+            </div>
+          </div>
+          ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}
+        </div>
+      </article>`;
+    }).join("");
+  }
+  if (resultTitle) resultTitle.textContent = selectedCategory;
+  if (resultCount) resultCount.textContent = `${visible.length} ${visible.length === 1 ? "product" : "products"}`;
 }
 async function loadPublicCatalogue(){
  const apiBase=document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/,"");
@@ -81,16 +151,32 @@ categoryRoot?.addEventListener("click", (event) => {
 });
 
 productRoot?.addEventListener("click", (event) => {
+  const videoButton = event.target.closest("[data-gallery-video]");
+  if (videoButton) {
+    videoButton.classList.add("active");
+    videoButton.closest(".store-product-card")?.querySelectorAll("[data-gallery-image]").forEach(button => button.classList.remove("active"));
+    const itemName = videoButton.closest(".store-product-card")?.querySelector("h3")?.textContent || "Product";
+    openMediaViewer("video", videoButton.dataset.galleryVideo, itemName);
+    return;
+  }
   const galleryButton = event.target.closest("[data-gallery-image]");
   if (galleryButton) {
     const card = galleryButton.closest(".store-product-card");
     const mainImage = card?.querySelector(".store-product-main-image");
+    const mainButton = card?.querySelector("[data-main-image]");
     if (mainImage) mainImage.src = galleryButton.dataset.gallerySrc;
-    card?.querySelectorAll("[data-gallery-image]").forEach(button => {
+    if (mainButton) mainButton.dataset.mainImage = galleryButton.dataset.gallerySrc;
+    card?.querySelectorAll("[data-gallery-image], [data-gallery-video]").forEach(button => {
       const active = button === galleryButton;
       button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", String(active));
+      if (button.hasAttribute("aria-pressed")) button.setAttribute("aria-pressed", String(active));
     });
+    return;
+  }
+  const mainImageButton = event.target.closest("[data-main-image]");
+  if (mainImageButton && mainImageButton.dataset.mainImage) {
+    const itemName = mainImageButton.closest(".store-product-card")?.querySelector("h3")?.textContent || "Product";
+    openMediaViewer("image", mainImageButton.dataset.mainImage, itemName);
     return;
   }
   if (event.target.closest("#store-retry")) { loadPublicCatalogue(); return; }
