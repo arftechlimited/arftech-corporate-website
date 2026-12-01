@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { CreateSupportTicketSchema, UpdateSupportTicketSchema, SupportTicketSchema } from "./contracts.js";
+import { CreateSupportTicketSchema, UpdateSupportTicketSchema, SupportTicketSchema, CreateSupportCommunicationSchema, SupportCommunicationSchema } from "./contracts.js";
 import { z } from "zod";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import {
@@ -36,6 +36,22 @@ export function createCrmMasterRouter(repository?: CrmMasterRepository) {
     try{const ticket=await repository.updateSupportTicket(scope(p),id.data,parsed.data);if(!ticket)return res.status(404).json({error:"support_ticket_not_found"});
       return res.json({ticket:SupportTicketSchema.parse(ticket)});}
     catch(error){const code=error instanceof Error?error.message:"";return res.status(409).json({error:code==="support_ticket_resolution_required"?"support_ticket_resolution_required":code==="support_ticket_closed"?"support_ticket_closed":"support_ticket_update_conflict"});}
+  });
+
+  router.get("/crm/support-tickets/:ticketId/communications",requireAuthenticated,async(req,res)=>{
+    const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);
+    const id=uuid.safeParse(req.params.ticketId);if(!id.success)return res.status(400).json({error:"invalid_ticket_id"});
+    try{return res.json({communications:z.array(SupportCommunicationSchema).max(200).parse(await repository.listSupportCommunications(scope(p),id.data))});}
+    catch{return res.status(503).json({error:"support_communications_unavailable"});}
+  });
+  router.post("/crm/support-tickets/:ticketId/communications",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);
+    const id=uuid.safeParse(req.params.ticketId),parsed=CreateSupportCommunicationSchema.safeParse(req.body);
+    if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_support_communication"});
+    try{const communication=await repository.createSupportCommunication(scope(p),id.data,parsed.data);
+      if(!communication)return res.status(404).json({error:"support_ticket_not_found"});
+      return res.status(201).json({communication:SupportCommunicationSchema.parse(communication)});
+    }catch{return res.status(409).json({error:"support_communication_creation_conflict"});}
   });
 
   router.get("/crm/accounts",requireAuthenticated,async(req,res)=>{
