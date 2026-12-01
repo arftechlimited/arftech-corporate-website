@@ -1,11 +1,10 @@
 import { randomBytes, createHash, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import type { PostgresDatabase } from "../database/postgres-database.js";
 
-const scrypt = promisify(scryptCallback);
+const scrypt = (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number; maxmem: number }) =>\n  new Promise<Buffer>((resolve, reject) => {\n    scryptCallback(password, salt, keylen, options, (error, derivedKey) => {\n      if (error) reject(error);\n      else resolve(derivedKey as Buffer);\n    });\n  });
 const COOKIE = "__Host-arftech_customer_session";
 const SESSION_SECONDS = 60 * 60 * 24 * 14;
 const TOKEN_MINUTES = 30;
