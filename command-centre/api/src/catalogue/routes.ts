@@ -26,7 +26,7 @@ function safeHttpsUrl(value: string): boolean {
   } catch { return false; }
 }
 const httpsUrl = z.string().trim().url().max(2048).refine(safeHttpsUrl, "Use a public HTTPS URL.");
-const wordCount = (value: string) => value.trim().split(/\\s+/u).filter(Boolean).length;
+const wordCount = (value: string) => value.trim().split(/\s+/u).filter(Boolean).length;
 const maxWords = (limit: number, label: string) => z.string().trim().max(limit * 40).refine(value => wordCount(value) <= limit, `${label} must not exceed ${limit} words.`);
 const SpecificationsSchema = z.object({
   fullDescription: maxWords(1000, "Full description").optional(),
