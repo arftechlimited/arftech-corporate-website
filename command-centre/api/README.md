@@ -330,6 +330,13 @@ The CRM quotation workflow is available under each customer enquiry:
 - Migration `0036_crm_order_fulfilment_checklist.sql` adds the JSONB checklist with a database shape constraint. Apply it after migrations `0030`–`0035` using the approved backup and migration procedure.
 
 
+## Customer delivery confirmation
+
+- The Order Register records the name of the person who physically received the order, their relationship to the customer, the confirmation date and time, and an optional note.
+- Receiver name, date and time must be entered together. The staff member making the entry is identified in the audit trail; the receiver's details and note are not copied into audit metadata.
+- \`PATCH /api/orders/:orderId/delivery-confirmation\` is restricted to authorised staff within the same organisation/division/ownership/assignment scope.
+- Migration \`0039_crm_order_delivery_confirmation.sql\` adds the confirmation fields. Apply after \`0038\` through the approved backup and migration procedure; it is not applied automatically.
+
 ## Dispatch and delivery record
 
 - Staff can record the dispatch date, delivery company/provider, driver or handler name and phone, proof-of-delivery reference, and delivered date.
