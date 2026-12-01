@@ -53,6 +53,7 @@ function setView(key){
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
+ else if(key==="catalogue"){ view.innerHTML=catalogueView(); loadCatalogue(); }
  else { view.innerHTML=moduleView(key); if(["crm","partnerships","contracts","finance","people","reports"].includes(key)) loadOperationalModule(key); }
  $("#sidebar").classList.remove("open");
 }
