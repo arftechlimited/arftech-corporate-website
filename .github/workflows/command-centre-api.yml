@@ -5,11 +5,13 @@ on:
     paths:
       - "command-centre/api/**"
       - "command-centre/web/**"
+      - "unique-services.js"
       - ".github/workflows/command-centre-api.yml"
   pull_request:
     paths:
       - "command-centre/api/**"
       - "command-centre/web/**"
+      - "unique-services.js"
       - ".github/workflows/command-centre-api.yml"
 
 permissions:
@@ -32,6 +34,8 @@ jobs:
         run: npm install
       - name: Check Command Centre browser JavaScript syntax
         run: node --check ../web/app.js
+      - name: Check Unique Services browser JavaScript syntax
+        run: node --check ../../unique-services.js
       - name: Type-check
         run: npm run typecheck
       - name: Run tests
