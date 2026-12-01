@@ -1,0 +1,89 @@
+export type PublicEnquiryNotice = {
+  referenceCode: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  productName: string;
+  message: string;
+  urgency: "urgent" | "normal";
+  purpose: "booking" | "discussion" | "demo" | "advice";
+};
+
+export type PublicEnquiryDelivery = {
+  customerAcknowledgementSent: boolean;
+  staffNotificationSent: boolean;
+};
+
+export interface PublicEnquiryNotifier {
+  notify(enquiry: PublicEnquiryNotice): Promise<PublicEnquiryDelivery>;
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character]!);
+}
+
+/** Sends independent, idempotent customer and internal enquiry emails through Resend. */
+export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
+  constructor(
+    private readonly apiKey: string,
+    private readonly from: string,
+    private readonly staffRecipient = "info@arftech.com.ng",
+    private readonly fetcher: typeof fetch = fetch,
+  ) {
+    if (!apiKey || apiKey.trim() !== apiKey || !from || from.trim() !== from ||
+        !from.includes("@") || !staffRecipient.includes("@")) {
+      throw new Error("invalid_public_enquiry_email_configuration");
+    }
+  }
+
+  private async send(to: string, subject: string, html: string, text: string, idempotencyKey: string): Promise<boolean> {
+    if (!to) return false;
+    try {
+      const response = await this.fetcher("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + this.apiKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: JSON.stringify({ from: this.from, to: [to], subject, html, text }),
+        signal: AbortSignal.timeout(10000),
+        redirect: "error",
+      });
+      if (!response.ok) return false;
+      const data = await response.json() as { id?: unknown };
+      return typeof data.id === "string" && data.id.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async notify(enquiry: PublicEnquiryNotice): Promise<PublicEnquiryDelivery> {
+    const name = escapeHtml(enquiry.contactName);
+    const product = escapeHtml(enquiry.productName);
+    const reference = escapeHtml(enquiry.referenceCode);
+    const message = escapeHtml(enquiry.message || "No additional details supplied.");
+    const urgency = escapeHtml(enquiry.urgency);
+    const purpose = escapeHtml(enquiry.purpose);
+    const phone = escapeHtml(enquiry.contactPhone || "Not supplied");
+    const acknowledgement = this.send(
+      enquiry.contactEmail,
+      "ARFTECH has received your enquiry · " + enquiry.referenceCode,
+      `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#202820"><p style="letter-spacing:2px">ARFTECH LIMITED</p><h1>Thank you for contacting ARFTECH.</h1><p>Hello ${name}, we have received your enquiry and our team will review it.</p><p>Reference: <b>${reference}</b></p><p>Product or service: <b>${product}</b></p><p>Please keep your reference number for follow-up.</p><p>Innovating Africa. Empowering the World.</p></div>`,
+      `ARFTECH LIMITED\nThank you, ${enquiry.contactName}. We have received your enquiry.\nReference: ${enquiry.referenceCode}\nProduct or service: ${enquiry.productName}\nOur team will review it and follow up.\nInnovating Africa. Empowering the World.`,
+      "arftech-enquiry-ack-" + enquiry.referenceCode,
+    );
+    const staffNotification = this.send(
+      this.staffRecipient,
+      "New website enquiry · " + enquiry.referenceCode,
+      `<div style="font-family:Arial,sans-serif;max-width:720px;margin:auto;color:#202820"><p style="letter-spacing:2px">ARFTECH LIMITED · COMMAND CENTRE</p><h1>New customer enquiry</h1><p>Reference: <b>${reference}</b></p><p>Customer: <b>${name}</b></p><p>Email: ${escapeHtml(enquiry.contactEmail || "Not supplied")}</p><p>Phone: ${phone}</p><p>Product or service: <b>${product}</b></p><p>Enquiry type: ${purpose}</p><p>Priority: ${urgency}</p><h2>Customer details</h2><p>${message}</p><p>Open the Command Centre CRM to assign and manage this enquiry.</p></div>`,
+      `ARFTECH LIMITED — NEW WEBSITE ENQUIRY\nReference: ${enquiry.referenceCode}\nCustomer: ${enquiry.contactName}\nEmail: ${enquiry.contactEmail || "Not supplied"}\nPhone: ${enquiry.contactPhone || "Not supplied"}\nProduct or service: ${enquiry.productName}\nEnquiry type: ${enquiry.purpose}\nPriority: ${enquiry.urgency}\nDetails: ${enquiry.message || "No additional details supplied."}\nOpen the Command Centre CRM to assign and manage this enquiry.`,
+      "arftech-enquiry-alert-" + enquiry.referenceCode,
+    );
+    const [customerAcknowledgementSent, staffNotificationSent] = await Promise.all([acknowledgement, staffNotification]);
+    return { customerAcknowledgementSent, staffNotificationSent };
+  }
+}
