@@ -541,12 +541,13 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
   async updateSupportTicket(scope:CrmAccessScope,id:string,input:UpdateSupportTicket) {
     return this.db.transaction(async tx=>{
       const actorId=await activeActor(tx,scope);
-      const locked=await tx.query<any>(\`SELECT id FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid
+      const locked=await tx.query<any>(\`SELECT id,status,resolution FROM crm_support_tickets WHERE id=$1::uuid AND organisation_id=$2::uuid
         AND ($3::boolean=true OR division_id=ANY($4::text[]) OR assigned_to_user_id=$5::uuid OR created_by_user_id=$5::uuid) FOR UPDATE\`,
         [id,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
       if(!locked.rows[0])return null;
+      if(locked.rows[0].status==="closed"&&input.status&&input.status!=="closed")throw new Error("support_ticket_closed");
       if(input.assignedToUserId)await validateOwner(tx,scope.organisationId,input.assignedToUserId);
-      if(input.status==="resolved"&&!(input.resolution||"").trim())throw new Error("support_ticket_resolution_required");
+      if(input.status==="resolved"&&!((input.resolution??locked.rows[0].resolution)||"").trim())throw new Error("support_ticket_resolution_required");
       const sets:string[]=[],values:unknown[]=[];
       for(const [key,col] of [["status","status"],["priority","priority"],["assignedToUserId","assigned_to_user_id"],["resolution","resolution"]] as const){
         if((input as any)[key]!==undefined){values.push((input as any)[key]);sets.push(\`\${col}=$\${values.length}\${key==="assignedToUserId"?"::uuid":""}\`);}
