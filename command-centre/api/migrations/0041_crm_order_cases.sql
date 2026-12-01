@@ -1,8 +1,5 @@
 BEGIN;
 
-ALTER TABLE crm_orders
-  ADD CONSTRAINT crm_orders_id_organisation_unique UNIQUE (id, organisation_id);
-
 CREATE TABLE crm_order_cases (
   id uuid PRIMARY KEY,
   organisation_id uuid NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
