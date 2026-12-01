@@ -146,3 +146,46 @@ test("public enquiry is persisted before customer and staff email notifications 
     await once(server, "close");
   }
 });
+
+test("public agriculture product enquiries carry the saved product category to the notifier", async () => {
+  const productId = "9b9b9b9b-1111-4111-8111-111111111111";
+  let notifiedCategory: string | undefined;
+  const database = {
+    query: async (sql: string) => {
+      if (sql.includes("SELECT id FROM organisations")) {
+        return { rows: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
+      }
+      if (sql.includes("SELECT id, category FROM catalogue_products")) {
+        return { rows: [{ id: productId, category: "Agriculture" }] };
+      }
+      if (sql.includes("INSERT INTO enquiries")) return { rows: [] };
+      throw new Error("unexpected query");
+    },
+    transaction: async () => { throw new Error("not used"); },
+  };
+  const notifier: PublicEnquiryNotifier = {
+    notify: async enquiry => {
+      notifiedCategory = enquiry.category;
+      return { customerAcknowledgementSent: true, staffNotificationSent: true };
+    },
+  };
+  const { server, url } = await startServer(database, notifier);
+  try {
+    const response = await fetch(url + "/public/catalogue/enquiries", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contactName: "Amina Customer",
+        contactEmail: "amina@example.com",
+        productId,
+        productName: "4Tree Booster",
+        message: "Please send application details.",
+      }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(notifiedCategory, "Agriculture");
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});
