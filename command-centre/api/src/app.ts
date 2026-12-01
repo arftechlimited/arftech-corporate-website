@@ -32,7 +32,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: false }));
-  app.use(express.json({ limit: "100kb" }));
+  app.use(express.json({ limit: "100kb", verify: (req, _res, buffer) => { (req as typeof req & { rawBody?: Buffer }).rawBody = Buffer.from(buffer); } }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
   if (authenticationRouter) app.use(authenticationRouter);
