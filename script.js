@@ -79,3 +79,13 @@ if (primaryNav && !primaryNav.querySelector(".store-nav-link")) {
   const navCta = primaryNav.querySelector(".nav-cta");
   primaryNav.insertBefore(storeLink, navCta || null);
 }
+
+
+// Load the small navigation treatment on every page that shares the corporate header.
+if (!document.querySelector('link[data-unique-store-styles]')) {
+  const storeStyles = document.createElement("link");
+  storeStyles.rel = "stylesheet";
+  storeStyles.href = "store.css";
+  storeStyles.dataset.uniqueStoreStyles = "true";
+  document.head.appendChild(storeStyles);
+}
