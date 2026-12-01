@@ -116,3 +116,13 @@
   .store-category-list{gap:6px}
   .store-category{padding:7px 8px;font-size:9px}
 }
+
+
+/* Catalogue sorting toolbar */
+.store-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px;border-bottom:1px solid var(--darkline)}
+.store-toolbar .store-results-heading{flex:1;margin:0;border:0}
+.store-sort-control{display:flex;align-items:center;gap:9px;padding-bottom:13px;color:#687369;font-size:10px;font-weight:700;white-space:nowrap}
+.store-sort-control select{max-width:190px;min-width:0;padding:9px 28px 9px 10px;border:1px solid #cbd3c8;border-radius:0;background:#fff;color:#17221a;font:600 10px var(--sans)}
+.store-sort-control select:focus{outline:2px solid rgba(0,166,81,.25);border-color:#00A651}
+.store-sort-control select:disabled{opacity:.55}
+@media(max-width:480px){.store-toolbar{align-items:flex-start;flex-direction:column;gap:8px;padding-bottom:12px}.store-toolbar .store-results-heading{width:100%;padding-bottom:0}.store-sort-control{width:100%;justify-content:space-between;padding:0}.store-sort-control select{flex:1;max-width:65%}}
