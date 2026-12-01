@@ -23,6 +23,7 @@ on:
       - "command-centre/api/src/crm/**"
       - "command-centre/api/src/quotations/**"
       - "command-centre/api/src/security/**"
+      - "command-centre/api/src/customers/**"
       - "command-centre/api/tests/**"
       - "command-centre/api/package.json"
       - "command-centre/api/package-lock.json"
@@ -112,7 +113,13 @@ jobs:
                 AND to_regclass('public.web_sessions') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='web_sessions' AND column_name='session_id' AND data_type='uuid')
                 AND to_regclass('public.oidc_login_transactions') IS NOT NULL
-                AND to_regclass('public.organisation_invitations') IS NOT NULL\n                AND to_regclass('public.customer_accounts') IS NOT NULL\n                AND to_regclass('public.customer_sessions') IS NOT NULL\n                AND to_regclass('public.customer_email_tokens') IS NOT NULL\n                AND to_regclass('public.customer_wallets') IS NOT NULL\n                AND to_regclass('public.customer_wallet_ledger') IS NOT NULL\n                AND to_regclass('public.customer_paystack_fundings') IS NOT NULL
+                AND to_regclass('public.organisation_invitations') IS NOT NULL
+                AND to_regclass('public.customer_accounts') IS NOT NULL
+                AND to_regclass('public.customer_sessions') IS NOT NULL
+                AND to_regclass('public.customer_email_tokens') IS NOT NULL
+                AND to_regclass('public.customer_wallets') IS NOT NULL
+                AND to_regclass('public.customer_wallet_ledger') IS NOT NULL
+                AND to_regclass('public.customer_paystack_fundings') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='organisation_invitations' AND column_name='email_delivery_status')
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='organisation_invitations' AND column_name='invitation_token_hash')
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='oidc_login_transactions' AND column_name='invitation_token_hash')
