@@ -42,7 +42,7 @@ function renderStore(selectedCategory = "All categories") {
  categoryRoot.innerHTML=categories.map(category=>{const count=category==="All categories"?storeItems.length:storeItems.filter(x=>x.category===category).length;return `<button class="store-category${category===selectedCategory?" active":""}" type="button" data-category="${escapeHTML(category)}" aria-pressed="${category===selectedCategory}">${escapeHTML(category)} <span class="store-category-count">${count}</span></button>`;}).join("");
  const visible=selectedCategory==="All categories"?storeItems:storeItems.filter(x=>x.category===selectedCategory);
  if(!visible.length){productRoot.innerHTML='<div class="store-empty-state"><h3>Our catalogue is being updated.</h3><p>There are no published products in this category yet. Contact our team if you need help sourcing a product.</p><a href="mailto:info@arftech.com.ng">Contact ARFTECH ↗</a></div>';}
- else productRoot.innerHTML=visible.map(item=>{const hasPrice=Number.isFinite(Number(item.price))&&Number(item.price)>0;const checkoutReady=false;const canPay=item.verified===true&&item.paymentEnabled===true&&hasPrice&&checkoutReady;const image=item.imageUrls?.[0]||"";return `<article class="store-product-card"><div class="store-product-image">${image?'<img src="'+escapeHTML(image)+'" alt="'+escapeHTML(item.name)+'" loading="lazy" referrerpolicy="no-referrer">':'<div class="store-product-image-placeholder">ARFTECH</div>'}<span class="store-product-category">${escapeHTML(item.category)}</span></div><div class="store-product-copy"><h3>${escapeHTML(item.name)}</h3><p>${escapeHTML(item.description)}</p><div class="store-product-bottom"><span class="store-product-price">${hasPrice?"₦"+Number(item.price).toLocaleString("en-NG"):"Price on request"}</span><div class="store-product-actions"><button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button><button class="store-pay-button" type="button" disabled title="${canPay?"Checkout will be available soon.":"Online checkout is not yet configured. Please enquire to order."}">Pay Now</button></div></div>${item.brochureUrl?'<a class="store-brochure-link" href="'+escapeHTML(item.brochureUrl)+'" target="_blank" rel="noopener noreferrer">View brochure ↗</a>':""}</div></article>`;}).join("");
+ else productRoot.innerHTML=visible.map(item=>{const hasPrice=Number.isFinite(Number(item.price))&&Number(item.price)>0;const checkoutReady=false;const canPay=item.verified===true&&item.paymentEnabled===true&&hasPrice&&checkoutReady;const images=Array.isArray(item.imageUrls)?item.imageUrls.slice(0,3).filter(url=>typeof url==="string"&&url.startsWith("https://")):[];const image=images[0]||"";const gallery=images.length>1?`<div class="store-product-thumbnails" aria-label="More product images">${images.map((url,index)=>`<button class="store-product-thumb${index===0?" active":""}" type="button" data-gallery-image="${index}" data-gallery-src="${escapeHTML(url)}" aria-label="View image ${index+1}" aria-pressed="${index===0}"><img src="${escapeHTML(url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join("")}</div>`:"";return `<article class="store-product-card"><div class="store-product-image">${image?'<img class="store-product-main-image" src="'+escapeHTML(image)+'" alt="'+escapeHTML(item.name)+'" loading="lazy" referrerpolicy="no-referrer">':'<div class="store-product-image-placeholder">ARFTECH</div>'}<span class="store-product-category">${escapeHTML(item.category)}</span></div>${gallery}<div class="store-product-copy"><h3>${escapeHTML(item.name)}</h3><p>${escapeHTML(item.description)}</p><div class="store-product-bottom"><span class="store-product-price">${hasPrice?"₦"+Number(item.price).toLocaleString("en-NG"):"Price on request"}</span><div class="store-product-actions"><button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button><button class="store-pay-button" type="button" disabled title="${canPay?"Checkout will be available soon.":"Online checkout is not yet configured. Please enquire to order."}">Pay Now</button></div></div>${item.brochureUrl?'<a class="store-brochure-link" href="'+escapeHTML(item.brochureUrl)+'" target="_blank" rel="noopener noreferrer">View brochure ↗</a>':""}${item.videoUrl?'<a class="store-brochure-link" href="'+escapeHTML(item.videoUrl)+'" target="_blank" rel="noopener noreferrer">Watch product video ↗</a>':""}</div></article>`;}).join("");
  if(resultTitle)resultTitle.textContent=selectedCategory;if(resultCount)resultCount.textContent=`${visible.length} ${visible.length===1?"product":"products"}`;
 }
 async function loadPublicCatalogue(){
@@ -57,6 +57,18 @@ categoryRoot?.addEventListener("click", (event) => {
 });
 
 productRoot?.addEventListener("click", (event) => {
+  const galleryButton = event.target.closest("[data-gallery-image]");
+  if (galleryButton) {
+    const card = galleryButton.closest(".store-product-card");
+    const mainImage = card?.querySelector(".store-product-main-image");
+    if (mainImage) mainImage.src = galleryButton.dataset.gallerySrc;
+    card?.querySelectorAll("[data-gallery-image]").forEach(button => {
+      const active = button === galleryButton;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    return;
+  }
   if (event.target.closest("#store-retry")) { loadPublicCatalogue(); return; }
   const button = event.target.closest("[data-item-id]");
   if (!button) return;
