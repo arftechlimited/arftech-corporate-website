@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
+import rateLimit from "express-rate-limit";
 import type { RequestHandler } from "express";
 import { requireAnyRole, requireAuthenticated } from "../security/authorization.js";
 import type { ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
@@ -286,6 +287,72 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
       res.status(200).json({ products: rows.rows.map(present) });
     } catch {
       res.status(503).json({ error: "public_catalogue_temporarily_unavailable" });
+    }
+  });
+
+  const publicEnquiryLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, limit: 5,
+    standardHeaders: "draft-8", legacyHeaders: false,
+    message: { error: "too_many_enquiries", message: "Please wait before submitting another enquiry." },
+  });
+  const PublicEnquirySchema = z.object({
+    contactName: z.string().trim().min(2).max(120),
+    contactEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
+    contactPhone: z.string().trim().min(7).max(30).optional().or(z.literal("")),
+    productId: z.string().uuid().optional(),
+    productName: z.string().trim().min(2).max(180),
+    message: z.string().trim().max(2000).optional().default(""),
+    urgency: z.enum(["urgent", "normal"]).default("normal"),
+    purpose: z.enum(["booking", "discussion", "demo", "advice"]).default("discussion"),
+    website: z.string().max(0).optional().default(""),
+  }).refine(value => Boolean(value.contactEmail || value.contactPhone), {
+    message: "Provide an email address or phone number.",
+    path: ["contactPhone"],
+  });
+
+  router.post("/catalogue/enquiries", publicEnquiryLimiter, async (req, res) => {
+    if (!db) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    const parsed = PublicEnquirySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_enquiry_input", details: parsed.error.flatten() });
+      return;
+    }
+    const input = parsed.data;
+    // Honeypot submissions receive a neutral acknowledgement and are not stored.
+    if (input.website) { res.status(202).json({ accepted: true }); return; }
+    try {
+      const organisation = await db.query<{ id: string }>(
+        "SELECT id FROM organisations WHERE slug=$1 AND status='active' LIMIT 1",
+        [organisationSlug],
+      );
+      const organisationId = organisation.rows[0]?.id;
+      if (!organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+
+      if (input.productId) {
+        const product = await db.query<{ id: string }>(
+          `SELECT id FROM catalogue_products
+           WHERE id=$1::uuid AND organisation_id=$2::uuid
+             AND workflow_status='approved' AND is_published=true LIMIT 1`,
+          [input.productId, organisationId],
+        );
+        if (!product.rows[0]) { res.status(404).json({ error: "product_not_available" }); return; }
+      }
+
+      const referenceCode = `WEB-${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
+      const subject = `Product enquiry: ${input.productName}`;
+      await db.query(
+        `INSERT INTO enquiries
+         (id,organisation_id,reference_code,contact_name,contact_email,contact_phone,
+          subject,source,urgency,purpose,catalogue_product_id)
+         VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,'website_product_catalogue',$8,$9,$10::uuid)`,
+        [randomUUID(), organisationId, referenceCode, input.contactName,
+          input.contactEmail || null, input.contactPhone || null, subject,
+          input.urgency, input.purpose, input.productId || null],
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(201).json({ accepted: true, referenceCode });
+    } catch {
+      res.status(503).json({ error: "enquiry_submission_temporarily_unavailable" });
     }
   });
   return router;
