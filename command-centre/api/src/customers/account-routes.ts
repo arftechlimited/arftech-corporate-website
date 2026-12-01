@@ -223,5 +223,43 @@ export function createCustomerAccountRouter(db: PostgresDatabase | undefined, co
     } catch { res.status(503).json({ error: "password_reset_temporarily_unavailable" }); }
   });
 
+
+  // Read-only customer wallet view. Mutations are deliberately not enabled in this release.
+  router.get("/wallet", async (req, res) => {
+    if (!db) { unavailable(req, res); return; }
+    try {
+      const customer = await currentCustomer(db, req);
+      if (!customer) { res.status(401).json({ error: "customer_session_required" }); return; }
+      const result = await db.query<{ balance_kobo: string; currency: string; status: string }>(
+        "SELECT balance_kobo::text, currency, status FROM customer_wallets WHERE customer_id=$1 LIMIT 1",
+        [customer.id],
+      );
+      const wallet = result.rows[0];
+      if (!wallet) { res.status(404).json({ error: "customer_wallet_not_found" }); return; }
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ wallet: { balanceKobo: wallet.balance_kobo, currency: wallet.currency, status: wallet.status } });
+    } catch { res.status(503).json({ error: "customer_wallet_temporarily_unavailable" }); }
+  });
+
+  router.get("/wallet/transactions", async (req, res) => {
+    if (!db) { unavailable(req, res); return; }
+    try {
+      const customer = await currentCustomer(db, req);
+      if (!customer) { res.status(401).json({ error: "customer_session_required" }); return; }
+      const limit = Math.min(50, Math.max(1, Number.parseInt(String(req.query.limit ?? "20"), 10) || 20));
+      const result = await db.query<{
+        entry_type: string; amount_kobo: string; balance_after_kobo: string;
+        reference: string; description: string; created_at: string;
+      }>(
+        `SELECT entry_type, amount_kobo::text, balance_after_kobo::text, reference, description, created_at
+           FROM customer_wallet_ledger
+          WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT $2`,
+        [customer.id, limit],
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ transactions: result.rows });
+    } catch { res.status(503).json({ error: "customer_wallet_history_temporarily_unavailable" }); }
+  });
+
   return router;
 }
