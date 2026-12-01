@@ -258,3 +258,26 @@
 
 .admin-toolbar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(max-width:520px){.admin-toolbar-actions{width:100%}.admin-toolbar-actions button{flex:1}}
+
+
+/* Print-ready executive report: browser-native Save as PDF, no server rendering */
+@media print{
+ @page{size:A4 portrait;margin:14mm}
+ body{background:#fff!important;color:#17211b!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .sidebar,.topbar,footer,.admin-toolbar-actions,#connectionBanner,.notification-trigger{display:none!important}
+ .app-shell,.main,.main-content,#viewContent{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important;color:#17211b!important;box-shadow:none!important}
+ .admin-toolbar{display:block!important;margin:0 0 14px!important;padding:0 0 10px!important;border-bottom:2px solid #263b2d!important}
+ .admin-toolbar h2{font-size:22pt!important;color:#17211b!important}
+ .admin-toolbar .eyebrow,.admin-toolbar .panel-sub{color:#536258!important}
+ .report-cost-note{background:#f3f6f3!important;color:#536258!important;border-color:#d8e0d9!important}
+ .metric-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+ .metric-card,.panel,.division-performance{break-inside:avoid!important;box-shadow:none!important;border:1px solid #d8e0d9!important;background:#fff!important;color:#17211b!important}
+ .metric-label,.metric-note,.division-performance-row span,.panel-sub{color:#536258!important}
+ .metric-value,.division-performance>b,.division-performance-row strong,.panel h3{color:#17211b!important}
+ .division-performance-track{background:#e5ebe6!important}
+ .division-performance-track i{background:#52765b!important}
+ .user-table{width:100%!important;border-collapse:collapse!important}
+ .user-table th,.user-table td{color:#17211b!important;border:1px solid #d8e0d9!important;padding:6px!important}
+ .report-performance{margin-top:12px!important}
+ a{color:#17211b!important;text-decoration:none!important}
+}
