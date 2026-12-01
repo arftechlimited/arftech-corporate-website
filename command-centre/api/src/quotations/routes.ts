@@ -71,7 +71,7 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
     organisationWide: p.roles.includes("super_admin") || p.roles.includes("executive"),
   });
 
-  router.get("/quotations", requireAuthenticated, async (req, res) => {
+  router.get("/quotations", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async (req, res) => {
     const p = req.principal!;
     if (!db || !p.organisationId) return unavailable(res);
     const enquiryId = typeof req.query.enquiryId === "string" ? req.query.enquiryId : null;
