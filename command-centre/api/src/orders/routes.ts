@@ -16,8 +16,8 @@ export function createOrderRouter(db?: ApprovalDatabase) {
     if(!db||!p.organisationId)return unavailable(res);
     try {
       const rows=await db.query<any>(`SELECT o.id,o.order_number,o.quotation_id,o.enquiry_id,o.customer_name,o.customer_email,
-        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.notes,o.status,o.created_at,o.updated_at,q.quote_number
-        FROM crm_orders o JOIN crm_quotations q ON q.id=o.quotation_id AND q.organisation_id=o.organisation_id
+        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.notes,o.status,o.assigned_to_user_id,o.created_at,o.updated_at,q.quote_number,assignee.display_name AS assignee_name
+        FROM crm_orders o JOIN crm_quotations q ON q.id=o.quotation_id AND q.organisation_id=o.organisation_id LEFT JOIN platform_users assignee ON assignee.id=o.assigned_to_user_id
         JOIN organisation_memberships m ON m.organisation_id=o.organisation_id
         JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
         WHERE o.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
@@ -28,7 +28,7 @@ export function createOrderRouter(db?: ApprovalDatabase) {
         id:r.id,orderNumber:r.order_number,quotationId:r.quotation_id,enquiryId:r.enquiry_id,quoteNumber:r.quote_number,
         customerName:r.customer_name,customerEmail:r.customer_email,currency:r.currency,items:r.items,
         subtotal:Number(r.subtotal),discountAmount:Number(r.discount_amount),deliveryFee:Number(r.delivery_fee),
-        taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),notes:r.notes,status:r.status,
+        taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),notes:r.notes,status:r.status,assignedToUserId:r.assigned_to_user_id,assignedToName:r.assignee_name,
         createdAt:new Date(r.created_at).toISOString(),updatedAt:new Date(r.updated_at).toISOString()
       }))});
     } catch { return res.status(503).json({error:"orders_temporarily_unavailable"}); }
@@ -73,6 +73,61 @@ export function createOrderRouter(db?: ApprovalDatabase) {
       return res.status(result.kind==="created"?201:200).json({created:result.kind==="created",
         order:{id:result.order.id,orderNumber:result.order.order_number,status:result.order.status,totalAmount:Number(result.order.total_amount)}});
     } catch { return res.status(409).json({error:"quotation_order_conversion_failed"}); }
+  });
+
+  router.get("/orders/assignees", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    try{
+      const rows=await db.query<any>(`SELECT DISTINCT pu.id::text AS id,pu.display_name,pu.email
+        FROM organisation_memberships m JOIN platform_users pu ON pu.id=m.user_id
+        JOIN user_roles ur ON ur.user_id=pu.id
+        WHERE m.organisation_id=$1::uuid AND m.membership_status='active' AND pu.is_active=true
+          AND ur.role IN ('super_admin','executive','division_lead','project_manager','staff')
+          AND (ur.role IN ('super_admin','executive') OR ur.division_id=ANY($2::text[]))
+        ORDER BY pu.display_name,pu.email LIMIT 250`,[p.organisationId,p.divisionIds]);
+      return res.json({assignees:rows.rows.map((r:any)=>({id:r.id,name:r.display_name,email:r.email}))});
+    }catch{return res.status(503).json({error:"order_assignees_temporarily_unavailable"});}
+  });
+
+  router.patch("/orders/:orderId/assignee", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.orderId),body=z.object({assigneeUserId:z.string().uuid().nullable()}).safeParse(req.body);
+    if(!id.success)return res.status(400).json({error:"invalid_order_id"});
+    if(!body.success)return res.status(400).json({error:"invalid_order_assignee"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const order=await tx.query<any>(`SELECT o.id,o.assigned_to_user_id,e.division_id FROM crm_orders o
+          JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+          WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
+          AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid) FOR UPDATE OF o`,
+          [id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+        if(!order.rows[0])return {kind:"not_found" as const};
+        const targetId=body.data.assigneeUserId;
+        if(targetId){
+          const target=await tx.query<any>(`SELECT pu.id FROM platform_users pu
+            JOIN organisation_memberships m ON m.user_id=pu.id AND m.organisation_id=$1::uuid AND m.membership_status='active'
+            JOIN user_roles ur ON ur.user_id=pu.id
+            WHERE pu.id=$2::uuid AND pu.is_active=true AND
+              (ur.role IN ('super_admin','executive') OR (ur.role IN ('division_lead','project_manager','staff') AND
+                (ur.division_id IS NULL OR ur.division_id=$3))) LIMIT 1`,
+            [p.organisationId,targetId,order.rows[0].division_id]);
+          if(!target.rows[0])return {kind:"invalid_assignee" as const};
+        }
+        await tx.query(`UPDATE crm_orders SET assigned_to_user_id=$3::uuid,updated_at=now()
+          WHERE id=$1::uuid AND organisation_id=$2::uuid`,[id.data,p.organisationId,targetId]);
+        await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.assignee_changed','crm_order',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({assignedToUserId:targetId})]);
+        return {kind:"saved" as const,assigneeUserId:targetId};
+      });
+      if(result.kind==="not_found")return res.status(404).json({error:"order_not_found_or_forbidden"});
+      if(result.kind==="invalid_assignee")return res.status(400).json({error:"assignee_not_active_or_in_order_division"});
+      return res.json({assigneeUserId:result.assigneeUserId});
+    }catch{return res.status(409).json({error:"order_assignee_update_failed"});}
   });
 
   router.get("/orders/:orderId/updates", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
