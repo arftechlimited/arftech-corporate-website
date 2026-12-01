@@ -11,6 +11,94 @@ export function createOrderRouter(db?: ApprovalDatabase) {
   const unavailable = (res: any) => res.status(503).json({ error: "order_data_source_not_configured" });
   const wide = (p: any) => p.roles.includes("super_admin") || p.roles.includes("executive");
 
+  const caseTypes=["return","complaint"] as const;
+  const caseStatuses=["open","under_review","awaiting_customer","resolved","rejected"] as const;
+
+  router.get("/orders/:orderId/cases", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.orderId);if(!id.success)return res.status(400).json({error:"invalid_order_id"});
+    try{
+      const rows=await db.query<any>(\`SELECT c.id,c.case_number,c.case_type,c.reason,c.description,c.status,c.resolution,c.created_at,c.updated_at,
+        pu.display_name AS created_by_name
+        FROM crm_order_cases c JOIN crm_orders o ON o.id=c.order_id AND o.organisation_id=c.organisation_id
+        JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+        LEFT JOIN platform_users pu ON pu.id=c.created_by_user_id
+        WHERE c.order_id=$1::uuid AND c.organisation_id=$2::uuid
+          AND EXISTS(SELECT 1 FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+            WHERE u.identity_subject=$3 AND u.id=$4::uuid AND u.is_active=true AND m.organisation_id=$2::uuid AND m.membership_status='active')
+          AND ($5::boolean=true OR e.division_id=ANY($6::text[]) OR e.owner_user_id=$4::uuid OR o.assigned_to_user_id=$4::uuid)
+        ORDER BY c.created_at DESC LIMIT 100\`,
+        [id.data,p.organisationId,p.subject,(await db.query<any>(\`SELECT id FROM platform_users WHERE identity_subject=$1 AND is_active=true LIMIT 1\`,[p.subject])).rows[0]?.id||"00000000-0000-0000-0000-000000000000",wide(p),p.divisionIds]);
+      return res.json({cases:rows.rows.map((x:any)=>({id:x.id,caseNumber:x.case_number,type:x.case_type,reason:x.reason,description:x.description,status:x.status,resolution:x.resolution,createdByName:x.created_by_name,createdAt:new Date(x.created_at).toISOString(),updatedAt:new Date(x.updated_at).toISOString()}))});
+    }catch{return res.status(503).json({error:"order_cases_temporarily_unavailable"});}
+  });
+
+  router.post("/orders/:orderId/cases", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.orderId);
+    const body=z.object({type:z.enum(caseTypes),reason:z.string().trim().min(2).max(160),description:z.string().trim().min(5).max(3000)}).strict().safeParse(req.body);
+    if(!id.success)return res.status(400).json({error:"invalid_order_id"});
+    if(!body.success)return res.status(400).json({error:"invalid_order_case"});
+    try{
+      const saved=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const order=await tx.query<any>(\`SELECT o.id,o.order_number FROM crm_orders o JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+          WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
+          AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid OR o.assigned_to_user_id=$5::uuid)
+          FOR UPDATE OF o\`,[id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+        if(!order.rows[0])return null;
+        const caseId=randomUUID(),caseNumber="ARF-CASE-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+randomUUID().slice(0,6).toUpperCase();
+        const row=await tx.query<any>(\`INSERT INTO crm_order_cases(id,organisation_id,order_id,case_number,case_type,reason,description,created_by_user_id)
+          VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::uuid)
+          RETURNING id,case_number,case_type,reason,description,status,created_at,updated_at\`,
+          [caseId,p.organisationId,id.data,caseNumber,body.data.type,body.data.reason,body.data.description,actor.rows[0].id]);
+        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.case_created','crm_order',$4,'success',$5,$6::jsonb)\`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({caseNumber,caseType:body.data.type,orderNumber:order.rows[0].order_number})]);
+        return row.rows[0];
+      });
+      if(!saved)return res.status(404).json({error:"order_not_found_or_forbidden"});
+      return res.status(201).json({case:{id:saved.id,caseNumber:saved.case_number,type:saved.case_type,reason:saved.reason,description:saved.description,status:saved.status,createdAt:new Date(saved.created_at).toISOString()}});
+    }catch{return res.status(409).json({error:"order_case_creation_failed"});}
+  });
+
+  router.patch("/orders/:orderId/cases/:caseId", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.orderId),caseId=z.string().uuid().safeParse(req.params.caseId);
+    const body=z.object({status:z.enum(caseStatuses),resolution:z.string().trim().max(3000).nullable().optional()}).strict().safeParse(req.body);
+    if(!id.success||!caseId.success)return res.status(400).json({error:"invalid_order_case_id"});
+    if(!body.success)return res.status(400).json({error:"invalid_order_case_update"});
+    if(body.data.status==="resolved"&&!(body.data.resolution||"").trim())return res.status(400).json({error:"resolution_required"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(\`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE\`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const current=await tx.query<any>(\`SELECT c.id,c.status,o.order_number FROM crm_order_cases c
+          JOIN crm_orders o ON o.id=c.order_id AND o.organisation_id=c.organisation_id
+          JOIN enquiries e ON e.id=o.enquiry_id AND e.organisation_id=o.organisation_id
+          WHERE c.id=$1::uuid AND c.order_id=$2::uuid AND c.organisation_id=$3::uuid
+          AND ($4::boolean=true OR e.division_id=ANY($5::text[]) OR e.owner_user_id=$6::uuid OR o.assigned_to_user_id=$6::uuid)
+          FOR UPDATE OF c\`,[caseId.data,id.data,p.organisationId,wide(p),p.divisionIds,actor.rows[0].id]);
+        if(!current.rows[0])return null;
+        const row=await tx.query<any>(\`UPDATE crm_order_cases SET status=$4,resolution=$5,updated_at=now()
+          WHERE id=$1::uuid AND order_id=$2::uuid AND organisation_id=$3::uuid
+          RETURNING id,case_number,status,resolution,updated_at\`,
+          [caseId.data,id.data,p.organisationId,body.data.status,body.data.resolution??null]);
+        await tx.query(\`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.case_updated','crm_order',$4,'success',$5,$6::jsonb)\`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({caseNumber:row.rows[0].case_number,status:body.data.status,resolutionProvided:!!body.data.resolution})]);
+        return row.rows[0];
+      });
+      if(!result)return res.status(404).json({error:"order_case_not_found_or_forbidden"});
+      return res.json({case:{id:result.id,caseNumber:result.case_number,status:result.status,resolution:result.resolution,updatedAt:new Date(result.updated_at).toISOString()}});
+    }catch{return res.status(409).json({error:"order_case_update_failed"});}
+  });
+
   router.get("/orders", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async (req,res) => {
     const p=req.principal!;
     if(!db||!p.organisationId)return unavailable(res);
