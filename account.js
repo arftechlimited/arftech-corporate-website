@@ -24,6 +24,83 @@ function reportError(error) {
   const message = error?.message || error?.error?.message || "Something went wrong. Please try again.";
   showNote(message, "error");
 }
+async function customerRequest(path, options = {}) {
+  const tokenResult = await auth.token();
+  if (tokenResult?.error) throw tokenResult.error;
+  const token = tokenResult?.data?.token;
+  if (typeof token !== "string" || !token) throw new Error("Your secure customer session could not be verified.");
+  const response = await fetch(PLATFORM_API_URL + path, {
+    ...options,
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+    },
+    cache: "no-store",
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Customer account service is temporarily unavailable.");
+  return result;
+}
+function showProfileNote(message, state = "") {
+  const element = document.querySelector("#profile-note");
+  element.textContent = message;
+  element.dataset.state = state;
+}
+function renderOrders(orders, append = false) {
+  const container = document.querySelector("#customer-orders");
+  if (!append) container.replaceChildren();
+  if (!orders.length && !append) {
+    const empty = document.createElement("p");
+    empty.className = "account-small";
+    empty.textContent = "You have no orders yet. Your confirmed purchases will appear here.";
+    container.append(empty);
+    return;
+  }
+  for (const order of orders) {
+    const card = document.createElement("article");
+    card.className = "account-order";
+    const head = document.createElement("div");
+    head.className = "account-order-head";
+    const number = document.createElement("strong");
+    number.textContent = order.order_number || "Order";
+    const status = document.createElement("span");
+    status.textContent = String(order.status || "pending").replaceAll("_", " ");
+    head.append(number, status);
+    const total = document.createElement("p");
+    total.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: order.currency || "NGN" }).format(Number(order.grand_total || 0));
+    const date = document.createElement("p");
+    date.className = "account-small";
+    date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
+    card.append(head, total, date);
+    if (Array.isArray(order.items) && order.items.length) {
+      const list = document.createElement("ul");
+      list.className = "account-order-items";
+      for (const item of order.items) {
+        const li = document.createElement("li");
+        li.textContent = (item.product_name || "Item") + " × " + Number(item.quantity || 0);
+        list.append(li);
+      }
+      card.append(list);
+    }
+    container.append(card);
+  }
+}
+let orderOffset = 0;
+async function loadCustomerDashboard() {
+  const [profileResult, ordersResult] = await Promise.all([
+    customerRequest("/api/customer/profile"),
+    customerRequest("/api/customer/orders?limit=10&offset=0"),
+  ]);
+  const profile = profileResult.profile || {};
+  document.querySelector("#profile-phone").value = profile.phone_number || "";
+  document.querySelector("#profile-country").value = profile.country_code || "NG";
+  document.querySelector("#profile-currency").value = profile.preferred_currency || "NGN";
+  renderOrders(ordersResult.orders || []);
+  orderOffset = (ordersResult.orders || []).length;
+  document.querySelector("#orders-more").hidden = orderOffset < 10;
+}
+
 async function syncCustomerIdentity() {
   const message = document.querySelector("#signed-in-message");
   let status = document.querySelector("#customer-api-status");
@@ -49,8 +126,9 @@ async function syncCustomerIdentity() {
     if (!result?.customer?.id) throw new Error("Customer identity not returned");
     status.textContent = "Your customer identity is verified with ARFTECH Platform.";
     status.dataset.state = "success";
+    await loadCustomerDashboard();
   } catch {
-    status.textContent = "You are signed in. Your customer profile connection is still being prepared.";
+    status.textContent = "Your session is active, but the customer profile service could not be reached. Please try refreshing.";
     status.dataset.state = "pending";
   }
 }
@@ -130,6 +208,42 @@ document.querySelector("#reset-form").addEventListener("submit", async (event) =
   } catch (error) { reportError(error); }
   finally { submit.disabled = false; }
 });
+
+document.querySelector("#profile-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  showProfileNote("Saving your profile…");
+  try {
+    const data = formData(form);
+    await customerRequest("/api/customer/profile", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    showProfileNote("Your profile has been saved.", "success");
+  } catch (error) {
+    showProfileNote(error.message || "Unable to save your profile.", "error");
+  } finally {
+    submit.disabled = false;
+  }
+});
+document.querySelector("#orders-more").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const result = await customerRequest("/api/customer/orders?limit=10&offset=" + orderOffset);
+    const orders = result.orders || [];
+    renderOrders(orders, true);
+    orderOffset += orders.length;
+    button.hidden = orders.length < 10;
+  } catch (error) {
+    showNote(error.message || "Unable to load more orders.", "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.querySelector("#signout-button").addEventListener("click", async () => {
   try { const result = await auth.signOut(); if (result.error) throw result.error; showView("signin"); showNote("You have signed out.", "success"); }
   catch (error) { reportError(error); }
