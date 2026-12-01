@@ -391,18 +391,7 @@ document.addEventListener("submit",async event=>{
 });
 document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("form[data-module-form]"))return;event.preventDefault();
-  const button=event.target.closest("[data-order-convert]");if(!button)return;
-  button.disabled=true;const original=button.textContent;button.textContent="Creating order…";
-  try{const result=await api("/api/quotations/"+encodeURIComponent(button.dataset.orderConvert)+"/convert-to-order",{method:"POST",body:"{}"});alert((result.created?"Order created: ":"This quotation already has an order: ")+result.order.orderNumber);await loadOperationalModule("crm");}
-  catch(error){alert(error.message==="customer_acceptance_required"?"Record the customer's acceptance before converting this quotation.":error.message||"Could not convert quotation to order.");button.disabled=false;button.textContent=original;}
- });
- document.addEventListener("submit",async event=>{
-  const form=event.target;if(!form.matches("form[data-order-status]"))return;event.preventDefault();
-  const button=form.querySelector('button[type="submit"]');button.disabled=true;
-  try{await api("/api/orders/"+encodeURIComponent(form.dataset.orderId)+"/status",{method:"PATCH",body:JSON.stringify({status:new FormData(form).get("status")})});await loadOperationalModule("crm");}
-  catch(error){alert(error.message||"Order status could not be updated.");button.disabled=false;}
- });
-if(!form.matches("form[data-module-form]"))return;event.preventDefault();
+  if(!form.matches("form[data-module-form]"))return;event.preventDefault();
  const v=Object.fromEntries(new FormData(form)),kind=form.dataset.moduleForm,feedback=form.querySelector("[data-module-feedback]");if(feedback)feedback.textContent="Saving…";
  const nullable=x=>x&&String(x).trim()?String(x).trim():null;
  try{
