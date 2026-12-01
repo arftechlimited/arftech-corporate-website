@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, CreateSupportTicketSchema, UpdateSupportTicketSchema, CreateSupportCommunicationSchema } from "./contracts.js";
+import { CreateEnquirySchema, UpdateEnquirySchema, EnquiryListSchema, CreateSupportTicketSchema, UpdateSupportTicketSchema, CreateSupportCommunicationSchema, CreateSupportFeedbackSchema } from "./contracts.js";
 
 test("CRM enquiry validates references and contact details", () => {
   assert.equal(CreateEnquirySchema.safeParse({
@@ -58,4 +58,13 @@ test("support communication entries validate channel and direction", () => {
   assert.equal(CreateSupportCommunicationSchema.safeParse({ ...base, direction: "internal" }).success, false);
   assert.equal(CreateSupportCommunicationSchema.safeParse({ ...base, channel: "internal_note", direction: "internal" }).success, true);
   assert.equal(CreateSupportCommunicationSchema.safeParse({ ...base, channel: "whatsapp", direction: "inbound", message: "" }).success, false);
+});
+
+test("customer feedback requires a 1–5 rating and customer name", () => {
+ const valid={rating:5,category:"overall",customerName:"Example Customer",comment:"Excellent service."};
+ assert.equal(CreateSupportFeedbackSchema.safeParse(valid).success,true);
+ assert.equal(CreateSupportFeedbackSchema.safeParse({...valid,rating:6}).success,false);
+ assert.equal(CreateSupportFeedbackSchema.safeParse({...valid,rating:0}).success,false);
+ assert.equal(CreateSupportFeedbackSchema.safeParse({...valid,customerName:" "}).success,false);
+ assert.equal(CreateSupportFeedbackSchema.safeParse({...valid,category:"invalid"}).success,false);
 });
