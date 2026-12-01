@@ -289,7 +289,7 @@ The CRM quotation workflow is available under each customer enquiry:
 - Staff can create a revision copy from a sent, accepted or rejected quotation. The new draft retains the original line items and pricing as a starting point, links back to its parent quotation, receives a new quotation number, and must be edited/re-approved as applicable before it is sent. The original quotation remains unchanged. Migration `0032_crm_quotation_revisions.sql` adds the parent relationship.
 - When staff record a customer's acceptance, they can convert the quotation into an operational order. Conversion copies the customer, item and pricing snapshot, keeps the original quotation unchanged, and prevents duplicate orders for the same quotation.
 - The Order Register supports the controlled progression `pending_confirmation → confirmed → processing → fulfilled`, with cancellation permitted before fulfilment. Every conversion and status change is audit-recorded and tenant/division scoped.
-- Migration `0033_crm_orders.sql` creates the order register. `0034_crm_order_updates.sql` adds append-only fulfilment notes and status history. `0035_crm_order_assignment.sql` adds an optional responsible staff member. `0036_crm_order_fulfilment_checklist.sql` adds a four-step structured fulfilment checklist. `0037_crm_order_delivery_details.sql` adds recipient, phone, address, reference and delivery-instruction fields. `0038_crm_order_dispatch.sql` adds dispatch date, provider/driver details, proof-of-delivery reference and delivered date. `0039_crm_order_delivery_confirmation.sql` adds receiver identity, relationship, confirmation date/time and note. `0040_crm_order_closure.sql` adds closure timestamp, closing staff member and closure note. `0041_crm_order_cases.sql` creates the returns and complaints register. Apply migrations `0030` through `0042` in order using the approved backup and migration procedure before enabling this workflow. This is not a payment or checkout feature; no payment data or gateway is involved.
+- Migration `0033_crm_orders.sql` creates the order register. `0034_crm_order_updates.sql` adds append-only fulfilment notes and status history. `0035_crm_order_assignment.sql` adds an optional responsible staff member. `0036_crm_order_fulfilment_checklist.sql` adds a four-step structured fulfilment checklist. `0037_crm_order_delivery_details.sql` adds recipient, phone, address, reference and delivery-instruction fields. `0038_crm_order_dispatch.sql` adds dispatch date, provider/driver details, proof-of-delivery reference and delivered date. `0039_crm_order_delivery_confirmation.sql` adds receiver identity, relationship, confirmation date/time and note. `0040_crm_order_closure.sql` adds closure timestamp, closing staff member and closure note. `0041_crm_order_cases.sql` creates the returns and complaints register. Apply migrations `0030` through `0043` in order using the approved backup and migration procedure before enabling this workflow. This is not a payment or checkout feature; no payment data or gateway is involved.
 
 
 ## CRM orders from accepted quotations
@@ -329,6 +329,14 @@ The CRM quotation workflow is available under each customer enquiry:
 - `PATCH /api/orders/:orderId/checklist` accepts the four boolean fields and enforces organisation/division/ownership/assignment scope. Changes are audit-recorded.
 - Migration `0036_crm_order_fulfilment_checklist.sql` adds the JSONB checklist with a database shape constraint. Apply it after migrations `0030`–`0035` using the approved backup and migration procedure.
 
+
+## Customer support communication history
+
+- Staff can record incoming and outgoing email, phone and WhatsApp conversations, plus internal notes, against an existing support ticket.
+- This is a manual activity log only: it does not send email, SMS or WhatsApp messages and does not connect to paid messaging gateways.
+- Each entry records its channel, direction, optional subject, conversation summary, occurrence time and staff author.
+- Communication history is organisation-, division- and ticket-access-scoped. Entries are append-only; staff add a correction as a new note rather than overwriting an earlier record.
+- Migration \`0043_crm_support_communications.sql\` creates the append-only communication history table and tenant-matched ticket foreign key. Apply after \`0042\` through the approved backup and migration process; it has not been applied automatically.
 
 ## Customer support and service desk
 
