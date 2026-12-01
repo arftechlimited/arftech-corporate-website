@@ -24,6 +24,7 @@ import { PostgresPartnershipRepository } from "./partnerships/postgres-partnersh
 import { PostgresContractRepository } from "./contracts/postgres-contract-repository.js";
 import { createCatalogueRouter, createPublicCatalogueRouter } from "./catalogue/routes.js";
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
+import { createOrderRouter } from "./orders/routes.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -84,6 +85,7 @@ const quotationEmailSender = quotationEmailConfiguredCount === 2
   ? new ResendQuotationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
+const orderRouter = database ? createOrderRouter(database) : undefined;
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
@@ -129,7 +131,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
