@@ -10,7 +10,7 @@ interface CatalogueDatabase {
   transaction<T>(work: (tx: ApprovalTransaction) => Promise<T>): Promise<T>;
 }
 const roles = ["super_admin", "executive", "division_lead", "project_manager", "staff"] as const;
-const categories = ["Agriculture", "Health and wellness", "Phones and accessories", "ICT infrastructure"] as const;
+const categories = ["Agriculture", "Health and wellness", "Phones and accessories", "ICT infrastructure", "General Products & Supplies"] as const;
 
 function safeHttpsUrl(value: string): boolean {
   try {
