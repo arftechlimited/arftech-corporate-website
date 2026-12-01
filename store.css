@@ -22,3 +22,11 @@
 @media(max-width:640px){.store-product-actions{gap:8px}.store-enquire-button{font-size:9px}.store-pay-button{padding:8px}.store-enquiry-dialog{padding:17px}.store-enquiry-dialog .store-form-panel{padding:17px}}
 
 .store-empty-state{grid-column:1/-1;padding:42px 28px;border:1px solid rgba(255,255,255,.12);border-radius:16px;background:rgba(255,255,255,.025);text-align:center}.store-empty-state h3{margin:0 0 10px;font-family:Manrope,sans-serif}.store-empty-state p{max-width:520px;margin:0 auto 18px;color:var(--muted,#a7b0a9);line-height:1.7}.store-empty-state a,.store-brochure-link{color:var(--accent,#00a651);font-weight:700;text-decoration:none}.store-product-image-placeholder{display:grid;place-items:center;min-height:210px;background:#18231c;color:#8da395;font-weight:800;letter-spacing:.18em}.store-brochure-link{display:inline-block;margin-top:12px;font-size:.82rem}
+
+
+/* Product media gallery: up to three external image links per listing. */
+.store-product-thumbnails{display:flex;gap:8px;padding:10px 16px 0;}
+.store-product-thumb{width:54px;height:46px;padding:3px;border:1px solid var(--line,rgba(0,0,0,.12));border-radius:8px;background:transparent;cursor:pointer;overflow:hidden;}
+.store-product-thumb img{display:block;width:100%;height:100%;object-fit:cover;border-radius:5px;}
+.store-product-thumb.active{border-color:var(--accent,#00a651);box-shadow:0 0 0 1px var(--accent,#00a651);}
+.store-product-thumb:focus-visible{outline:2px solid var(--accent,#00a651);outline-offset:2px;}
