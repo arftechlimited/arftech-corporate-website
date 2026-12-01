@@ -78,7 +78,7 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
     if (enquiryId && !z.string().uuid().safeParse(enquiryId).success) return res.status(400).json({ error: "invalid_enquiry_id" });
     try {
       const rows = await db.query<any>(
-        `SELECT q.id,q.enquiry_id,q.quote_number,q.customer_name,q.customer_email,q.currency,q.items,
+        `SELECT q.id,q.enquiry_id,q.parent_quotation_id,q.quote_number,q.customer_name,q.customer_email,q.currency,q.items,
           q.subtotal,q.discount_amount,q.delivery_fee,q.tax_amount,q.total_amount,q.notes,q.valid_until,
           q.status,q.customer_response_status,q.customer_response_note,q.customer_responded_at,q.created_at,q.updated_at,q.sent_at
          FROM crm_quotations q
@@ -92,7 +92,7 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
          ORDER BY q.created_at DESC LIMIT 200`,
         [p.organisationId,p.subject,enquiryId,scope(p).organisationWide,p.divisionIds]);
       return res.json({ emailDeliveryConfigured: Boolean(mailer), quotations: rows.rows.map((r:any)=>({
-        id:r.id,enquiryId:r.enquiry_id,quoteNumber:r.quote_number,customerName:r.customer_name,customerEmail:r.customer_email,
+        id:r.id,enquiryId:r.enquiry_id,parentQuotationId:r.parent_quotation_id,quoteNumber:r.quote_number,customerName:r.customer_name,customerEmail:r.customer_email,
         currency:r.currency,items:r.items,subtotal:Number(r.subtotal),discountAmount:Number(r.discount_amount),
         deliveryFee:Number(r.delivery_fee),taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),
         notes:r.notes,validUntil:r.valid_until,status:r.status,customerResponseStatus:r.customer_response_status,customerResponseNote:r.customer_response_note,customerRespondedAt:r.customer_responded_at?new Date(r.customer_responded_at).toISOString():null,createdAt:new Date(r.created_at).toISOString(),
@@ -260,6 +260,42 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
       if(!result)return res.status(404).json({error:"pending_quotation_not_found"});
       return res.json({quotation:{id:result.id,quoteNumber:result.quote_number,status:"rejected"}});
     }catch{return res.status(409).json({error:"quotation_rejection_conflict"});}
+  });
+
+  router.post("/quotations/:quotationId/revisions", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.quotationId);
+    if(!id.success)return res.status(400).json({error:"invalid_quotation_id"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const original=await tx.query<any>(`SELECT q.* FROM crm_quotations q
+          WHERE q.id=$1::uuid AND q.organisation_id=$2::uuid
+          AND EXISTS(SELECT 1 FROM enquiries e WHERE e.id=q.enquiry_id AND
+            ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid))
+          FOR SHARE`,[id.data,p.organisationId,scope(p).organisationWide,p.divisionIds,actor.rows[0].id]);
+        const q=original.rows[0];if(!q)return null;
+        if(!["sent","accepted","rejected"].includes(q.status))throw new Error("quotation_not_eligible_for_revision");
+        const newId=randomUUID(),quoteNumber="ARF-Q-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+randomUUID().slice(0,6).toUpperCase();
+        const discount=Number(q.discount_amount),status=discount>0?"pending_approval":"draft";
+        const inserted=await tx.query<any>(`INSERT INTO crm_quotations
+          (id,organisation_id,enquiry_id,parent_quotation_id,quote_number,customer_name,customer_email,currency,items,subtotal,
+           discount_amount,delivery_fee,tax_amount,total_amount,notes,valid_until,status,created_by_user_id)
+          VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14,$15,$16::date,$17,$18::uuid)
+          RETURNING id,quote_number,status,total_amount`,
+          [newId,p.organisationId,q.enquiry_id,q.id,quoteNumber,q.customer_name,q.customer_email,q.currency,q.items,
+           q.subtotal,q.discount_amount,q.delivery_fee,q.tax_amount,q.total_amount,q.notes,q.valid_until,status,actor.rows[0].id]);
+        await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.quotation.revision_created','crm_quotation',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,newId,randomUUID(),JSON.stringify({quoteNumber,parentQuotationId:q.id,parentQuoteNumber:q.quote_number})]);
+        return inserted.rows[0];
+      });
+      if(!result)return res.status(404).json({error:"quotation_not_found_or_forbidden"});
+      return res.status(201).json({quotation:{id:result.id,quoteNumber:result.quote_number,status:result.status,totalAmount:Number(result.total_amount),parentQuotationId:id.data}});
+    }catch(error){if(error instanceof Error&&error.message==="quotation_not_eligible_for_revision")return res.status(409).json({error:"quotation_not_eligible_for_revision"});return res.status(409).json({error:"quotation_revision_creation_failed"});}
   });
 
   router.post("/quotations/:quotationId/customer-response", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
