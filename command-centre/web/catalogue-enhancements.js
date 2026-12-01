@@ -16,7 +16,9 @@
     [/\bavailble\b/gi, "available"], [/\baplication\b/gi, "application"],
     [/\bspecifcations?\b/gi, "specifications"], [/\bequipement\b/gi, "equipment"],
     [/\bagricuture\b/gi, "agriculture"], [/\bwich\b/gi, "which"],
-    [/\bthier\b/gi, "their"], [/\bwiht\b/gi, "with"]
+    [/\bthier\b/gi, "their"], [/\bwiht\b/gi, "with"],
+    [/\bis good product\b/gi, "is a good product"],
+    [/\bfor farmer\b/gi, "for farmers"], [/\bon crop\b/gi, "on crops"]
   ];
   function cleanCopy(value, sentence = true) {
     return String(value || "").replace(/\r\n?/g, "\n").split("\n").map(line => {
