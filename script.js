@@ -67,3 +67,15 @@ enquiryForm?.addEventListener("submit", (event) => {
   if (note) note.textContent = "Opening your email application. Review the message and send it to complete your enquiry.";
   window.location.href = mailto;
 });
+
+
+// Add the compact Unique Store entry to the existing corporate navigation.
+const primaryNav = document.querySelector("#primary-navigation");
+if (primaryNav && !primaryNav.querySelector(".store-nav-link")) {
+  const storeLink = document.createElement("a");
+  storeLink.className = "store-nav-link";
+  storeLink.href = "store.html";
+  storeLink.textContent = "Unique Store";
+  const navCta = primaryNav.querySelector(".nav-cta");
+  primaryNav.insertBefore(storeLink, navCta || null);
+}
