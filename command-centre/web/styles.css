@@ -297,3 +297,10 @@
 .executive-report-heading dt{color:#aebdaf}.executive-report-heading dd{margin:0;color:#edf3ee;text-align:right;font-weight:700}
 @media(max-width:620px){.executive-report-heading{align-items:flex-start;flex-direction:column}.executive-report-heading dl{grid-template-columns:auto 1fr}.executive-report-heading dd{text-align:left}}
 @media print{.executive-report-brand{border:0;border-radius:0;background:#1c2920!important;padding:12px 14px!important;break-inside:avoid!important}.executive-report-heading h2{color:#fff!important}.executive-report-heading p,.executive-report-brandline small,.executive-report-heading dt{color:#e0e9e1!important}.executive-report-heading dd{color:#fff!important}}
+
+
+/* Report provenance and confidentiality footer */
+.executive-report-footer{margin-top:18px;padding:13px 2px 0;border-top:1px solid var(--line);color:var(--muted);font-size:9px;line-height:1.55}
+.executive-report-footer>span{display:block;font-weight:700;letter-spacing:.55px}
+.executive-report-footer p{margin:7px 0 0;max-width:900px}
+@media print{.executive-report-footer{break-inside:avoid!important;border-color:#cbd5cd!important;color:#46544a!important}.executive-report-footer>span{color:#24342a!important}.executive-report-footer p{color:#536258!important}}
