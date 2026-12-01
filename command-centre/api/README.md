@@ -290,3 +290,14 @@ The CRM quotation workflow is available under each customer enquiry:
 - When staff record a customer's acceptance, they can convert the quotation into an operational order. Conversion copies the customer, item and pricing snapshot, keeps the original quotation unchanged, and prevents duplicate orders for the same quotation.
 - The Order Register supports the controlled progression `pending_confirmation → confirmed → processing → fulfilled`, with cancellation permitted before fulfilment. Every conversion and status change is audit-recorded and tenant/division scoped.
 - Migration `0033_crm_orders.sql` creates the order register. Apply migrations `0030` through `0033` in order using the approved backup and migration procedure before enabling this workflow. This is not a payment or checkout feature; no payment data or gateway is involved.
+
+
+## CRM orders from accepted quotations
+
+- Apply migrations `0030_crm_quotations.sql`, `0032_crm_quotation_revisions.sql`, and `0033_crm_orders.sql` in sequence (plus any earlier required migrations) before using quotation conversion.
+- `POST /api/quotations/:quotationId/convert-to-order` creates one tenant-scoped order only after staff have recorded the customer's acceptance, or the quotation is already in the accepted state.
+- Conversion copies the accepted quotation's customer details, line items, currency, totals and notes. The quotation remains unchanged. A unique organisation/quotation constraint and row lock prevent duplicate orders; repeat conversion returns the existing order.
+- `GET /api/orders` lists orders visible within the signed-in user's organisation and division/ownership scope.
+- `PATCH /api/orders/:orderId/status` supports the operational path: pending confirmation → confirmed → processing → fulfilled, with cancellation permitted before fulfilment. Invalid transitions are rejected and status changes are audited.
+- Orders are operational records only. This workflow does not collect money, initiate checkout, or integrate a payment provider.
+- Migration files are not automatically applied by these routes. Follow the documented migration safety controls and take a verified backup before any production migration.
