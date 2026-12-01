@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { CreateSupportTicketSchema, UpdateSupportTicketSchema, SupportTicketSchema } from "./contracts.js";
 import { z } from "zod";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import {
@@ -16,6 +17,27 @@ export function createCrmMasterRouter(repository?: CrmMasterRepository) {
     organisationWide:p.roles.includes("super_admin")||p.roles.includes("executive"),
   });
   const uuid=z.string().uuid();
+  router.get("/crm/support-tickets",requireAuthenticated,async(req,res)=>{
+    const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);
+    try{return res.json({tickets:z.array(SupportTicketSchema).max(200).parse(await repository.listSupportTickets(scope(p)))});}
+    catch{return res.status(503).json({error:"support_tickets_unavailable"});}
+  });
+  router.post("/crm/support-tickets",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);
+    const parsed=CreateSupportTicketSchema.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:"invalid_support_ticket"});
+    if(parsed.data.divisionId&&!p.roles.some(r=>r==="super_admin"||r==="executive")&&!p.divisionIds.includes(parsed.data.divisionId))return res.status(403).json({error:"division_scope_denied"});
+    try{return res.status(201).json({ticket:SupportTicketSchema.parse(await repository.createSupportTicket(scope(p),parsed.data))});}
+    catch(error){return res.status(409).json({error:error instanceof Error&&error.message==="division_scope_denied"?"division_scope_denied":"support_ticket_creation_conflict"});}
+  });
+  router.patch("/crm/support-tickets/:ticketId",requireAnyRole("super_admin","executive","division_lead","project_manager","staff"),async(req,res)=>{
+    const p=req.principal!;if(!repository||!p.organisationId)return unavailable(res);
+    const id=uuid.safeParse(req.params.ticketId),parsed=UpdateSupportTicketSchema.safeParse(req.body);
+    if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_support_ticket_update"});
+    try{const ticket=await repository.updateSupportTicket(scope(p),id.data,parsed.data);if(!ticket)return res.status(404).json({error:"support_ticket_not_found"});
+      return res.json({ticket:SupportTicketSchema.parse(ticket)});}
+    catch(error){return res.status(409).json({error:error instanceof Error&&error.message==="support_ticket_resolution_required"?"support_ticket_resolution_required":"support_ticket_update_conflict"});}
+  });
+
   router.get("/crm/accounts",requireAuthenticated,async(req,res)=>{
     const p=req.principal!;
     if(!repository||!p.organisationId)return unavailable(res);
