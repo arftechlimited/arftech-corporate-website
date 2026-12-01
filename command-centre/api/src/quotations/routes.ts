@@ -101,6 +101,107 @@ export function createQuotationRouter(db?: ApprovalDatabase, mailer?: QuotationE
     } catch { return res.status(503).json({ error: "quotations_temporarily_unavailable" }); }
   });
 
+
+  router.get("/orders", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    try{
+      const rows=await db.query<any>(`SELECT o.id,o.order_number,o.quotation_id,o.enquiry_id,o.customer_name,o.customer_email,
+        o.currency,o.items,o.subtotal,o.discount_amount,o.delivery_fee,o.tax_amount,o.total_amount,o.status,o.created_at,o.updated_at,
+        q.quote_number FROM crm_orders o JOIN crm_quotations q ON q.id=o.quotation_id AND q.organisation_id=o.organisation_id
+        JOIN organisation_memberships m ON m.organisation_id=o.organisation_id
+        JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
+        WHERE o.organisation_id=$1::uuid AND u.identity_subject=$2 AND m.membership_status='active'
+          AND ($3::boolean=true OR EXISTS(SELECT 1 FROM enquiries e WHERE e.id=o.enquiry_id
+            AND (e.division_id=ANY($4::text[]) OR e.owner_user_id=u.id)))
+        ORDER BY o.created_at DESC LIMIT 200`,
+        [p.organisationId,p.subject,scope(p).organisationWide,p.divisionIds]);
+      return res.json({orders:rows.rows.map((r:any)=>({id:r.id,orderNumber:r.order_number,quotationId:r.quotation_id,
+        quoteNumber:r.quote_number,enquiryId:r.enquiry_id,customerName:r.customer_name,customerEmail:r.customer_email,
+        currency:r.currency,items:r.items,subtotal:Number(r.subtotal),discountAmount:Number(r.discount_amount),
+        deliveryFee:Number(r.delivery_fee),taxAmount:Number(r.tax_amount),totalAmount:Number(r.total_amount),
+        status:r.status,createdAt:new Date(r.created_at).toISOString(),updatedAt:new Date(r.updated_at).toISOString()}))});
+    }catch{return res.status(503).json({error:"orders_temporarily_unavailable"});}
+  });
+
+  router.post("/quotations/:quotationId/convert-to-order", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.quotationId);
+    if(!id.success)return res.status(400).json({error:"invalid_quotation_id"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          JOIN organisations o ON o.id=m.organisation_id WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+          AND u.is_active=true AND m.membership_status='active' AND o.status='active' FOR SHARE`,[p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const found=await tx.query<any>(`SELECT q.* FROM crm_quotations q WHERE q.id=$1::uuid AND q.organisation_id=$2::uuid
+          AND EXISTS(SELECT 1 FROM enquiries e WHERE e.id=q.enquiry_id
+            AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid))
+          FOR UPDATE`,[id.data,p.organisationId,scope(p).organisationWide,p.divisionIds,actor.rows[0].id]);
+        const quote=found.rows[0];if(!quote)return {kind:"not_found" as const};
+        if(!(quote.status==="accepted"||quote.customer_response_status==="accepted"))return {kind:"not_accepted" as const};
+        const existing=await tx.query<any>(`SELECT id,order_number,status FROM crm_orders
+          WHERE organisation_id=$1::uuid AND quotation_id=$2::uuid FOR UPDATE`,[p.organisationId,id.data]);
+        if(existing.rows[0])return {kind:"existing" as const,order:existing.rows[0]};
+        const orderId=randomUUID(),orderNumber="ARF-ORD-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+randomUUID().slice(0,6).toUpperCase();
+        const inserted=await tx.query<any>(`INSERT INTO crm_orders
+          (id,organisation_id,quotation_id,enquiry_id,order_number,customer_name,customer_email,currency,items,
+           subtotal,discount_amount,delivery_fee,tax_amount,total_amount,status,created_by_user_id)
+          VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14,'pending_confirmation',$15::uuid)
+          ON CONFLICT(organisation_id,quotation_id) DO NOTHING
+          RETURNING id,order_number,status`,
+          [orderId,p.organisationId,quote.id,quote.enquiry_id,orderNumber,quote.customer_name,quote.customer_email,quote.currency,
+           JSON.stringify(quote.items),quote.subtotal,quote.discount_amount,quote.delivery_fee,quote.tax_amount,quote.total_amount,actor.rows[0].id]);
+        let order=inserted.rows[0];
+        if(!order){
+          const raced=await tx.query<any>(`SELECT id,order_number,status FROM crm_orders WHERE organisation_id=$1::uuid AND quotation_id=$2::uuid`,[p.organisationId,id.data]);
+          order=raced.rows[0];
+        }
+        if(inserted.rows[0]){
+          await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+            VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.created','crm_order',$4,'success',$5,$6::jsonb)`,
+            [randomUUID(),p.organisationId,actor.rows[0].id,order.id,randomUUID(),JSON.stringify({orderNumber,quotationId:quote.id,quoteNumber:quote.quote_number,totalAmount:Number(quote.total_amount)})]);
+        }
+        return {kind:inserted.rows[0]?"created" as const:"existing" as const,order};
+      });
+      if(result.kind==="not_found")return res.status(404).json({error:"quotation_not_found_or_forbidden"});
+      if(result.kind==="not_accepted")return res.status(409).json({error:"customer_acceptance_required"});
+      return res.status(result.kind==="created"?201:200).json({created:result.kind==="created",order:{id:result.order.id,orderNumber:result.order.order_number,status:result.order.status}});
+    }catch{return res.status(409).json({error:"order_conversion_conflict"});}
+  });
+
+  router.patch("/orders/:orderId/status", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async(req,res)=>{
+    const p=req.principal!;if(!db||!p.organisationId)return unavailable(res);
+    const id=z.string().uuid().safeParse(req.params.orderId);
+    const parsed=z.object({status:z.enum(["confirmed","processing","fulfilled","cancelled"])}).safeParse(req.body);
+    if(!id.success)return res.status(400).json({error:"invalid_order_id"});
+    if(!parsed.success)return res.status(400).json({error:"invalid_order_status"});
+    try{
+      const result=await db.transaction(async tx=>{
+        const actor=await tx.query<any>(`SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id
+          WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active' FOR SHARE`,
+          [p.organisationId,p.subject]);
+        if(!actor.rows[0])throw new Error("active_membership_required");
+        const current=await tx.query<any>(`SELECT o.id,o.order_number,o.status FROM crm_orders o
+          WHERE o.id=$1::uuid AND o.organisation_id=$2::uuid
+          AND EXISTS(SELECT 1 FROM enquiries e WHERE e.id=o.enquiry_id
+            AND ($3::boolean=true OR e.division_id=ANY($4::text[]) OR e.owner_user_id=$5::uuid)) FOR UPDATE`,
+          [id.data,p.organisationId,scope(p).organisationWide,p.divisionIds,actor.rows[0].id]);
+        const order=current.rows[0];if(!order)return {kind:"not_found" as const};
+        const allowed:Record<string,string[]>={pending_confirmation:["confirmed","cancelled"],confirmed:["processing","cancelled"],processing:["fulfilled","cancelled"]};
+        if(!allowed[order.status]?.includes(parsed.data.status))return {kind:"invalid_transition" as const};
+        await tx.query(`UPDATE crm_orders SET status=$3,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid`,
+          [id.data,p.organisationId,parsed.data.status]);
+        await tx.query(`INSERT INTO audit_events(id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+          VALUES($1::uuid,$2::uuid,$3::uuid,'crm.order.status_changed','crm_order',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(),p.organisationId,actor.rows[0].id,id.data,randomUUID(),JSON.stringify({orderNumber:order.order_number,from:order.status,to:parsed.data.status})]);
+        return {kind:"updated" as const};
+      });
+      if(result.kind==="not_found")return res.status(404).json({error:"order_not_found_or_forbidden"});
+      if(result.kind==="invalid_transition")return res.status(409).json({error:"invalid_order_status_transition"});
+      return res.json({updated:true,status:parsed.data.status});
+    }catch{return res.status(409).json({error:"order_status_update_failed"});}
+  });
+
   router.get("/quotations/:quotationId/history", requireAnyRole("super_admin","executive","division_lead","project_manager","staff"), async (req,res) => {
     const p=req.principal!;
     if(!db||!p.organisationId)return unavailable(res);
