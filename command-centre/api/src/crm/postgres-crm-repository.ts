@@ -232,6 +232,13 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
   async createContact(scope: CrmAccessScope, input: CreateCrmContact) {
     return this.db.transaction(async(tx)=>{
       const actorId=await activeActor(tx,scope);
+      if(input.enquiryId){
+        const e=await tx.query<any>(`SELECT id,division_id FROM enquiries WHERE id=$1::uuid AND organisation_id=$2::uuid
+          AND ($3::boolean=true OR division_id=ANY($4::text[]) OR owner_user_id=$5::uuid) FOR SHARE`,
+          [input.enquiryId,scope.organisationId,scope.organisationWide,scope.divisionIds,actorId]);
+        if(!e.rows[0]) throw new Error("crm_enquiry_not_found_or_forbidden");
+        if(input.divisionId && e.rows[0].division_id && input.divisionId!==e.rows[0].division_id) throw new Error("crm_enquiry_division_mismatch");
+      }
       if(input.accountId){
         const a=await tx.query<any>(
           `SELECT id,division_id FROM crm_accounts WHERE id=$1::uuid AND organisation_id=$2::uuid
@@ -277,9 +284,9 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       email:c.email,phone:c.phone,matchType:c.match_type}));
   }
 
-  async listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string, filters: { ownerUserId?: string; overdue?: boolean; divisionId?: string } = {}) {
+  async listActivities(scope: CrmAccessScope, accountId?: string, contactId?: string, filters: { ownerUserId?: string; overdue?: boolean; divisionId?: string; enquiryId?: string } = {}) {
     const r=await this.db.query<any>(
-      `SELECT x.id,x.division_id,x.account_id,x.contact_id,x.activity_type,x.subject,x.description,x.outcome,
+      `SELECT x.id,x.division_id,x.enquiry_id,x.account_id,x.contact_id,x.activity_type,x.subject,x.description,x.outcome,
               x.due_at,x.completed_at,x.owner_user_id,x.created_by_user_id,x.created_at
        FROM crm_activities x JOIN organisation_memberships m ON m.organisation_id=x.organisation_id
        JOIN platform_users u ON u.id=m.user_id AND u.is_active=true
@@ -291,10 +298,11 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
          AND ($7::uuid IS NULL OR x.owner_user_id=$7::uuid)
          AND ($8::boolean IS NULL OR ($8=true AND x.due_at<now() AND x.completed_at IS NULL) OR ($8=false))
          AND ($9::text IS NULL OR x.division_id=$9::text)
+         AND ($10::uuid IS NULL OR x.enquiry_id=$10::uuid)
        ORDER BY x.created_at DESC LIMIT 200`,
       [scope.organisationId,scope.actorSubject,accountId??null,contactId??null,scope.organisationWide,scope.divisionIds,
-       filters.ownerUserId??null,filters.overdue??null,filters.divisionId??null]);
-    return r.rows.map(x=>({id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
+       filters.ownerUserId??null,filters.overdue??null,filters.divisionId??null,filters.enquiryId??null]);
+    return r.rows.map(x=>({id:x.id,divisionId:x.division_id,enquiryId:x.enquiry_id,accountId:x.account_id,contactId:x.contact_id,
       activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,
       dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:x.completed_at?new Date(x.completed_at).toISOString():null,
       ownerUserId:x.owner_user_id,createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()}));
@@ -350,7 +358,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
   }
 
   async createActivity(scope: CrmAccessScope, input: CreateCrmActivity) {
-    if(!input.accountId&&!input.contactId) throw new Error("crm_activity_target_required");
+    if(!input.accountId&&!input.contactId&&!input.enquiryId) throw new Error("crm_activity_target_required");
     if(input.divisionId&&!scope.organisationWide&&!scope.divisionIds.includes(input.divisionId)) throw new Error("division_scope_denied");
     return this.db.transaction(async(tx)=>{
       const actorId=await activeActor(tx,scope);
@@ -373,15 +381,15 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
       await validateOwner(tx,scope.organisationId,input.ownerUserId);
       const id=this.uuid();
       const r=await tx.query<any>(
-        `INSERT INTO crm_activities (id,organisation_id,division_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,owner_user_id,created_by_user_id)
-         VALUES ($1::uuid,$2::uuid,$3,$4::uuid,$5::uuid,$6,$7,$8,$9,$10::timestamptz,$11::uuid,$12::uuid)
-         RETURNING id,division_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,completed_at,owner_user_id,created_by_user_id,created_at`,
-        [id,scope.organisationId,input.divisionId??null,input.accountId??null,input.contactId??null,input.activityType,
+        `INSERT INTO crm_activities (id,organisation_id,division_id,enquiry_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,owner_user_id,created_by_user_id)
+         VALUES ($1::uuid,$2::uuid,$3,$4::uuid,$5::uuid,$6::uuid,$7,$8,$9,$10,$11::timestamptz,$12::uuid,$13::uuid)
+         RETURNING id,division_id,enquiry_id,account_id,contact_id,activity_type,subject,description,outcome,due_at,completed_at,owner_user_id,created_by_user_id,created_at`,
+        [id,scope.organisationId,input.divisionId??null,input.enquiryId??null,input.accountId??null,input.contactId??null,input.activityType,
          input.subject,input.description??null,input.outcome??null,input.dueAt??null,input.ownerUserId??actorId,actorId]);
       await tx.query(
         `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
          VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.activity.created','crm_activity',$4,'success',$5,$6::jsonb)`,
-        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({activityType:input.activityType,accountId:input.accountId??null,contactId:input.contactId??null})]);
+        [this.uuid(),scope.organisationId,actorId,id,this.uuid(),JSON.stringify({activityType:input.activityType,enquiryId:input.enquiryId??null,accountId:input.accountId??null,contactId:input.contactId??null})]);
       const x=r.rows[0];
       if (x.owner_user_id && x.owner_user_id !== actorId) {
         await tx.query(
@@ -392,7 +400,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
             id,`crm-assignment:${id}:${this.uuid()}`],
         );
       }
-      return {id:x.id,divisionId:x.division_id,accountId:x.account_id,contactId:x.contact_id,
+      return {id:x.id,divisionId:x.division_id,enquiryId:x.enquiry_id,accountId:x.account_id,contactId:x.contact_id,
         activityType:x.activity_type,subject:x.subject,description:x.description,outcome:x.outcome,
         dueAt:x.due_at?new Date(x.due_at).toISOString():null,completedAt:null,ownerUserId:x.owner_user_id,
         createdByUserId:x.created_by_user_id,createdAt:new Date(x.created_at).toISOString()};
