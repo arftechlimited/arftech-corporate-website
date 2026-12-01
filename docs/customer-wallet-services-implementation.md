@@ -182,3 +182,18 @@ A migration must be reviewed and applied through the existing controlled migrati
 - Provider credentials are never sent to the browser.
 - SMEAPI failures and ambiguous responses do not cause an untracked permanent customer debit.
 - No paid hosting upgrade or production migration occurs without explicit approval.
+
+
+## Implementation progress
+
+### Phase 1 database schema (development branch only)
+
+Migration `command-centre/api/migrations/0045_customer_accounts_wallet.sql` adds:
+- Isolated public customer accounts, independent of staff `platform_users` and Command Centre roles.
+- Hashed customer session tokens and single-use email verification/password-reset token records.
+- One NGN customer wallet per customer, with balances stored as integer kobo.
+- Append-only wallet ledger entries with customer-scoped idempotency and unique references.
+- Paystack funding-attempt records that require a verified successful transaction and a linked wallet credit.
+- Database constraints and indexes for ownership, status, positive amounts, non-negative balances and token-hash sizes.
+
+This is schema work only. No customer registration routes, password hashing/session middleware, email sender, Paystack integration, migration execution, production database changes or deployment have been performed. The migration has not been applied to any database. The next development task is to implement and test the customer account repository and authentication routes against a disposable local/test PostgreSQL database, then add wallet transaction services with row locking and atomic ledger writes.
