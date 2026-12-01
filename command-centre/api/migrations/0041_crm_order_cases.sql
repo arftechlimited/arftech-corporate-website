@@ -14,8 +14,8 @@ CREATE TABLE crm_order_cases (
   created_by_user_id uuid NOT NULL REFERENCES platform_users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT fk_crm_order_cases_order FOREIGN KEY (order_id, organisation_id)
-    REFERENCES crm_orders(id, organisation_id) ON DELETE CASCADE,
+  CONSTRAINT fk_crm_order_cases_order FOREIGN KEY (order_id)
+    REFERENCES crm_orders(id) ON DELETE CASCADE,
   CONSTRAINT uq_crm_order_cases_number UNIQUE (organisation_id, case_number)
 );
 
