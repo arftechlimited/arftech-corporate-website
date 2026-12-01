@@ -108,6 +108,22 @@ export const CrmActivitySchema = z.object({
 export type CreateCrmAccount = z.infer<typeof CreateCrmAccountSchema>;
 export type CreateCrmContact = z.infer<typeof CreateCrmContactSchema>;
 export type CreateCrmActivity = z.infer<typeof CreateCrmActivitySchema>;
+
+export const SupportCommunicationChannelSchema=z.enum(["email","phone","whatsapp","internal_note"]);
+export const SupportCommunicationDirectionSchema=z.enum(["inbound","outbound","internal"]);
+export const CreateSupportCommunicationSchema=z.object({
+  channel:SupportCommunicationChannelSchema,
+  direction:SupportCommunicationDirectionSchema,
+  subject:z.string().trim().max(200).nullable().optional(),
+  message:z.string().trim().min(1).max(5000),
+  occurredAt:z.string().datetime().nullable().optional(),
+}).refine(v=>(v.channel==="internal_note"&&v.direction==="internal")||(v.channel!=="internal_note"&&v.direction!=="internal"),{message:"communication_direction_mismatch"});
+export const SupportCommunicationSchema=z.object({
+  id:z.string().uuid(),ticketId:z.string().uuid(),channel:SupportCommunicationChannelSchema,
+  direction:SupportCommunicationDirectionSchema,subject:z.string().nullable(),message:z.string(),
+  occurredAt:z.string().datetime(),loggedAt:z.string().datetime(),loggedByUserId:z.string().uuid(),
+});
+export type CreateSupportCommunication=z.infer<typeof CreateSupportCommunicationSchema>;
 export const SupportTicketStatusSchema = z.enum(["new","open","pending_customer","resolved","closed"]);
 export const SupportTicketPrioritySchema = z.enum(["low","normal","high","urgent"]);
 export const CreateSupportTicketSchema = z.object({
@@ -141,6 +157,8 @@ export interface CrmMasterRepository {
   listSupportTickets(scope: CrmAccessScope): Promise<unknown>;
   createSupportTicket(scope: CrmAccessScope, input: CreateSupportTicket): Promise<unknown>;
   updateSupportTicket(scope: CrmAccessScope, id: string, input: UpdateSupportTicket): Promise<unknown>;
+  listSupportCommunications(scope: CrmAccessScope, ticketId: string): Promise<unknown>;
+  createSupportCommunication(scope: CrmAccessScope, ticketId: string, input: CreateSupportCommunication): Promise<unknown>;
   listAccounts(scope: CrmAccessScope, divisionId?: string): Promise<unknown>;
   createAccount(scope: CrmAccessScope, input: CreateCrmAccount): Promise<unknown>;
   updateAccount(scope: CrmAccessScope, id: string, input: UpdateCrmAccount): Promise<unknown>;
