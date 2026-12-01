@@ -58,8 +58,8 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       if (!origin || origin === "https://arftech.com.ng") callback(null, true);
       else callback(null, false);
     },
-    methods: ["GET", "HEAD"],
-    allowedHeaders: ["Accept"],
+    methods: ["GET", "HEAD", "POST", "OPTIONS"],
+    allowedHeaders: ["Accept", "Content-Type"],
     maxAge: 600,
   }), publicCatalogueRouter);
 
