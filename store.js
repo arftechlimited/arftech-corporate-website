@@ -137,6 +137,15 @@ function productDate(item) {
   return Number.isFinite(time) ? time : 0;
 }
 
+function isNewProduct(item) {
+  // Only publication/creation dates qualify; editing an old listing must not make it new.
+  const value = item.publishedAt || item.published_at || item.createdAt || item.created_at;
+  const time = value ? new Date(value).getTime() : 0;
+  if (!Number.isFinite(time) || time <= 0) return false;
+  const age = Date.now() - time;
+  return age >= 0 && age <= 14 * 24 * 60 * 60 * 1000;
+}
+
 function sortCatalogueItems(items) {
   const mode = sortSelect?.value || "recommended";
   const copy = [...items];
@@ -212,6 +221,7 @@ function renderStore(selectedCategory = "All categories") {
         <button class="store-product-image store-main-media-button" type="button" data-main-image="${escapeHTML(image)}" aria-label="Enlarge ${escapeHTML(item.name)} image">
           ${image ? '<img class="store-product-main-image" src="' + escapeHTML(image) + '" alt="' + escapeHTML(item.name) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="store-product-image-placeholder">ARFTECH</span>'}
           <span class="store-product-category">${escapeHTML(item.category)}</span>
+          ${isNewProduct(item) ? '<span class="store-product-new-badge">NEW</span>' : ""}
         </button>
         ${gallery}
         <div class="store-product-copy">
