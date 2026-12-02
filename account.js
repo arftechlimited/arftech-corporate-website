@@ -360,4 +360,40 @@ document.querySelector("#signout-button").addEventListener("click", async () => 
     showNote("You have signed out.", "success");
   } catch (error) { reportError(error); }
 });
+
+// Keep the in-page customer navigation in sync with the visible dashboard section.
+function initialiseDashboardNavigation() {
+  const navLinks = [...document.querySelectorAll('.dash-nav a[href^="#"]')];
+  const sections = navLinks
+    .map(link => document.querySelector(link.getAttribute("href")))
+    .filter(Boolean);
+  function setActive(sectionId) {
+    for (const link of navLinks) {
+      const active = link.getAttribute("href") === "#" + sectionId;
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+      if (active && window.matchMedia("(max-width: 760px)").matches) {
+        link.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    }
+  }
+  for (const link of navLinks) {
+    link.addEventListener("click", () => {
+      const target = link.getAttribute("href").slice(1);
+      setActive(target);
+    });
+  }
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries
+        .filter(entry => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+      if (visible[0]) setActive(visible[0].target.id);
+    }, { rootMargin: "-18% 0px -62% 0px", threshold: [0, 0.1, 0.25, 0.5] });
+    for (const section of sections) observer.observe(section);
+  }
+  setActive("overview");
+}
+
+initialiseDashboardNavigation();
 refreshSession();
