@@ -103,6 +103,55 @@ async function loadCustomerOrders() {
   orderOffset = orders.length;
   document.querySelector("#orders-more").hidden = orderOffset < 10;
 }
+async function loadCustomerWallet() {
+  const balance = document.querySelector("#customer-wallet-balance");
+  const state = document.querySelector("#customer-wallet-state");
+  const history = document.querySelector("#customer-wallet-transactions");
+  balance.textContent = "Loading…";
+  state.textContent = "Checking your wallet ledger.";
+  try {
+    const result = await customerRequest("/api/customer/wallet");
+    const kobo = result?.wallet?.balance_kobo;
+    if (!/^\d+$/.test(String(kobo ?? ""))) {
+      throw new Error("The wallet balance response is incomplete.");
+    }
+    balance.textContent = new Intl.NumberFormat("en-NG", {
+      style: "currency", currency: result.wallet.currency || "NGN",
+      minimumFractionDigits: 2
+    }).format(Number(kobo) / 100);
+    state.textContent = "Balance from your posted wallet transactions.";
+    state.dataset.state = "success";
+    history.replaceChildren();
+    const transactions = Array.isArray(result.transactions) ? result.transactions : [];
+    if (!transactions.length) {
+      const empty = document.createElement("p");
+      empty.className = "account-small";
+      empty.textContent = "Your wallet transactions will appear here.";
+      history.append(empty);
+    } else {
+      for (const transaction of transactions) {
+        const item = document.createElement("div");
+        item.className = "wallet-transaction";
+        const label = document.createElement("span");
+        label.textContent = transaction.description || transaction.transaction_type || "Wallet transaction";
+        const amount = document.createElement("strong");
+        const value = Number(transaction.amount_kobo || 0) / 100;
+        amount.textContent = (transaction.direction === "debit" ? "−" : "+") +
+          new Intl.NumberFormat("en-NG", { style: "currency", currency: transaction.currency || "NGN" }).format(value);
+        const meta = document.createElement("small");
+        meta.textContent = String(transaction.status || "pending").replaceAll("_", " ") +
+          (transaction.created_at ? " · " + new Date(transaction.created_at).toLocaleString() : "");
+        item.append(label, amount, meta);
+        history.append(item);
+      }
+    }
+  } catch (error) {
+    balance.textContent = "Unavailable";
+    state.textContent = error.message || "Wallet service is not ready yet.";
+    state.dataset.state = "error";
+    history.replaceChildren();
+  }
+}
 async function syncCustomerIdentity(user) {
   const status = document.querySelector("#customer-api-status") || document.createElement("p");
   status.id = "customer-api-status";
@@ -114,7 +163,7 @@ async function syncCustomerIdentity(user) {
     if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
     status.textContent = "Your customer account is ready.";
     status.dataset.state = "success";
-    await loadCustomerOrders();
+    await Promise.all([loadCustomerOrders(), loadCustomerWallet()]);
   } catch (error) {
     status.textContent = error?.message || "Customer services are temporarily unavailable.";
     status.dataset.state = "error";
