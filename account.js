@@ -15,37 +15,30 @@ function showNote(message, state = "") {
 }
 function showView(name) {
   document.querySelector("#signed-in-view").hidden = name !== "signed-in";
-  document.querySelector("#google-signin-button").hidden = name === "signed-in";
+  document.querySelector("#signin-view").hidden = name === "signed-in";
   showNote("");
 }
 function reportError(error) {
   showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
 }
 async function getCustomerAccessToken() {
-  // The browser SDK's token() method may return its cached session shape
-  // instead of a JWT. Ask Neon Auth's token endpoint with the session cookie.
   const tokenResponse = await fetch(AUTH_URL + "/token", {
-    method: "GET",
-    credentials: "include",
-    headers: { Accept: "application/json" },
-    cache: "no-store",
+    method: "GET", credentials: "include",
+    headers: { Accept: "application/json" }, cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
   const tokenPayload = await tokenResponse.json().catch(() => ({}));
   const token = tokenPayload?.data?.token || tokenPayload?.token || null;
   if (!tokenResponse.ok || typeof token !== "string" || !token.length) {
-    if (tokenResponse.status === 401 || tokenResponse.status === 403) {
-      throw new Error("Your Google sign-in session has expired. Please sign in again.");
-    }
-    throw new Error("Google sign-in is active, but Neon could not issue a customer access token. Please sign out and sign in again.");
+    if (tokenResponse.status === 401 || tokenResponse.status === 403) throw new Error("Your Google sign-in session has expired. Please sign in again.");
+    throw new Error("Google sign-in is active, but a customer access token could not be issued. Please sign out and sign in again.");
   }
   return token;
 }
 async function customerRequest(path) {
   const token = await getCustomerAccessToken();
   const response = await fetch(PLATFORM_API_URL + path, {
-    headers: { Authorization: "Bearer " + token },
-    cache: "no-store",
+    headers: { Authorization: "Bearer " + token }, cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -56,13 +49,33 @@ async function customerRequest(path) {
   }
   return result;
 }
+function setText(selector, value) {
+  const element = document.querySelector(selector);
+  if (element) element.textContent = value ?? "";
+}
+function showAvatar(user) {
+  const src = user.image || user.picture || "";
+  for (const selector of ["#customer-avatar", "#profile-avatar"]) {
+    const img = document.querySelector(selector);
+    if (!img) continue;
+    if (src) { img.src = src; img.hidden = false; }
+    else { img.hidden = true; img.removeAttribute("src"); }
+  }
+}
 function renderOrders(orders, append = false) {
   const container = document.querySelector("#customer-orders");
   if (!append) container.replaceChildren();
   if (!orders.length && !append) {
-    const empty = document.createElement("p");
-    empty.className = "account-small";
-    empty.textContent = "You have no orders yet. Your confirmed purchases will appear here.";
+    const empty = document.createElement("div");
+    empty.className = "dash-empty";
+    const heading = document.createElement("strong");
+    heading.textContent = "No orders yet";
+    const copy = document.createElement("p");
+    copy.textContent = "When you make a confirmed purchase or service booking, it will appear here.";
+    const link = document.createElement("a");
+    link.href = "store.html";
+    link.textContent = "Explore Unique Store";
+    empty.append(heading, copy, link);
     container.append(empty);
     return;
   }
@@ -74,12 +87,13 @@ function renderOrders(orders, append = false) {
     const number = document.createElement("strong");
     number.textContent = order.order_number || "Order";
     const status = document.createElement("span");
-    status.textContent = String(order.status || "pending").replaceAll("_", " ");
+    status.className = "order-status";
+    const rawStatus = String(order.status || "pending").replaceAll("_", " ");
+    status.textContent = rawStatus;
     head.append(number, status);
     const total = document.createElement("p");
     total.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: order.currency || "NGN" }).format(Number(order.grand_total || 0));
     const date = document.createElement("p");
-    date.className = "account-small";
     date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
     card.append(head, total, date);
     if (Array.isArray(order.items) && order.items.length) {
@@ -96,29 +110,39 @@ function renderOrders(orders, append = false) {
   }
 }
 let orderOffset = 0;
+let totalOrdersLoaded = 0;
 async function loadCustomerOrders() {
   const result = await customerRequest("/api/customer/orders?limit=10&offset=0");
   const orders = result.orders || [];
   renderOrders(orders);
   orderOffset = orders.length;
-  document.querySelector("#orders-more").hidden = orderOffset < 10;
+  totalOrdersLoaded = orders.length;
+  setText("#orders-count", String(orders.length));
+  const active = orders.filter(order => !["completed", "cancelled", "refunded", "delivered"].includes(String(order.status || "").toLowerCase())).length;
+  setText("#active-orders-count", String(active));
+  document.querySelector("#orders-more").hidden = orders.length < 10;
 }
 async function syncCustomerIdentity(user) {
-  const status = document.querySelector("#customer-api-status") || document.createElement("p");
-  status.id = "customer-api-status";
-  status.className = "account-small";
-  document.querySelector("#signed-in-message").insertAdjacentElement("afterend", status);
-  status.textContent = "Verifying your secure customer access…";
+  setText("#account-status", "Verifying");
   try {
     const result = await customerRequest("/api/customer/me");
     if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
-    status.textContent = "Your customer account is ready.";
-    status.dataset.state = "success";
+    setText("#account-status", "Active");
     await loadCustomerOrders();
   } catch (error) {
-    status.textContent = error?.message || "Customer services are temporarily unavailable.";
-    status.dataset.state = "error";
-    document.querySelector("#customer-orders").innerHTML = '<p class="account-small">Your orders will appear here once secure customer access is available.</p>';
+    setText("#account-status", "Unavailable");
+    const container = document.querySelector("#customer-orders");
+    container.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "dash-empty";
+    const heading = document.createElement("strong");
+    heading.textContent = "Order information is temporarily unavailable";
+    const copy = document.createElement("p");
+    copy.textContent = error?.message || "Please try again in a moment.";
+    empty.append(heading, copy);
+    container.append(empty);
+    setText("#orders-count", "—");
+    setText("#active-orders-count", "—");
   }
 }
 async function refreshSession() {
@@ -127,16 +151,12 @@ async function refreshSession() {
     const result = await auth.getSession();
     const user = result?.data?.user || result?.data?.session?.user || null;
     if (!user) { showView("signin"); return; }
-    document.querySelector("#customer-name").textContent = user.name || user.email?.split("@")[0] || "Welcome";
-    document.querySelector("#signed-in-message").textContent = user.email || "";
-    const avatar = document.querySelector("#customer-avatar");
-    if (user.image || user.picture) {
-      avatar.src = user.image || user.picture;
-      avatar.hidden = false;
-    } else {
-      avatar.hidden = true;
-      avatar.removeAttribute("src");
-    }
+    const displayName = user.name || user.email?.split("@")[0] || "Customer";
+    setText("#customer-name", displayName);
+    setText("#profile-name", displayName);
+    setText("#signed-in-message", user.email || "");
+    setText("#dash-user-email", user.email || "");
+    showAvatar(user);
     showView("signed-in");
     await syncCustomerIdentity(user);
   } catch (error) { showView("signin"); reportError(error); }
@@ -163,12 +183,12 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
     const orders = result.orders || [];
     renderOrders(orders, true);
     orderOffset += orders.length;
+    totalOrdersLoaded += orders.length;
+    setText("#orders-count", String(totalOrdersLoaded));
     button.hidden = orders.length < 10;
   } catch (error) {
     showNote(error.message || "Unable to load more orders.", "error");
-  } finally {
-    button.disabled = false;
-  }
+  } finally { button.disabled = false; }
 });
 document.querySelector("#signout-button").addEventListener("click", async () => {
   try {
