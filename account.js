@@ -29,10 +29,16 @@ async function getCustomerAccessToken() {
   }
   return token;
 }
-async function customerRequest(path) {
+async function customerRequest(path, options = {}) {
   const token = await getCustomerAccessToken();
   const response = await fetch(PLATFORM_API_URL + path, {
-    headers: { Authorization: "Bearer " + token }, cache: "no-store",
+    method: options.method || "GET",
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -125,6 +131,75 @@ async function loadCustomerProfile() {
     showSectionNote("#profile-note", "Profile details could not be loaded yet. " + (error.message || ""), "error");
   }
 }
+function walletAccountPanel() {
+  let panel = document.querySelector("#wallet-account-panel");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.id = "wallet-account-panel";
+    panel.className = "dash-stat";
+    panel.style.cssText = "margin:18px 0;padding:18px;border:1px solid var(--dash-line);border-radius:14px";
+    const walletSection = document.querySelector("#wallet");
+    const transactionHeading = walletSection?.querySelector(".dash-section-head h3")?.parentElement;
+    walletSection?.insertBefore(panel, transactionHeading || document.querySelector("#wallet-transactions"));
+  }
+  return panel;
+}
+function renderWalletAccount(account) {
+  const panel = walletAccountPanel();
+  panel.replaceChildren();
+  const heading = document.createElement("strong");
+  heading.textContent = "Your dedicated bank account";
+  panel.append(heading);
+  if (account?.status === "active" && account.account_number) {
+    const details = [
+      ["Bank", account.bank_name || "Partner bank"],
+      ["Account name", account.account_name || "ARFTECH customer"],
+      ["Account number", account.account_number],
+      ["Currency", account.currency || "NGN"],
+    ];
+    for (const [label, value] of details) {
+      const line = document.createElement("p");
+      line.style.margin = "8px 0";
+      const strong = document.createElement("strong");
+      strong.textContent = label + ": ";
+      line.append(strong, document.createTextNode(String(value)));
+      panel.append(line);
+    }
+    const instruction = document.createElement("p");
+    instruction.textContent = "Transfer to this account to fund your ARFTECH Wallet. Your balance updates after Paystack confirms the transfer.";
+    panel.append(instruction);
+    return;
+  }
+  const message = document.createElement("p");
+  message.textContent = account?.status === "pending"
+    ? "Your dedicated bank account request is being processed. Refresh your wallet shortly."
+    : account?.status === "failed"
+      ? "The previous bank account request was not completed. You can try again after checking your profile details."
+      : "Request a dedicated bank account for bank-transfer wallet funding.";
+  panel.append(message);
+  if (!account || account.status === "failed") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "signout";
+    button.textContent = "Request bank account";
+    button.addEventListener("click", async () => {
+      if (!window.confirm("Do you consent to ARFTECH sending your name, email and saved phone number to Paystack to request a dedicated Nigerian bank account?")) return;
+      button.disabled = true;
+      button.textContent = "Submitting request…";
+      showSectionNote("#wallet-note", "Submitting your bank account request…");
+      try {
+        const result = await customerRequest("/api/customer/wallet", { method: "POST", body: { consent: true } });
+        showSectionNote("#wallet-note", result.message || "Your request has been submitted.", "success");
+        await loadCustomerWallet();
+      } catch (error) {
+        showSectionNote("#wallet-note", error.message || "Your bank account request could not be submitted.", "error");
+        button.disabled = false;
+        button.textContent = "Try again";
+      }
+    });
+    panel.append(button);
+  }
+}
 async function loadCustomerWallet() {
   const balance = document.querySelector("#wallet-balance");
   const status = document.querySelector("#wallet-status");
@@ -132,10 +207,13 @@ async function loadCustomerWallet() {
   const list = document.querySelector("#wallet-transactions");
   try {
     const result = await customerRequest("/api/customer/wallet");
+    renderWalletAccount(result.account || null);
     const wallet = result.wallet || {};
     balance.textContent = money(wallet.balance, wallet.currency || "NGN");
     count.textContent = String(wallet.posted_transactions ?? 0);
     status.textContent = "Wallet service connected";
+    const legal = document.querySelector("#wallet .account-legal");
+    if (legal) legal.textContent = "Wallet funds are credited only after Paystack confirms a bank transfer. ARFTECH cannot manually add funds to your balance.";
     list.replaceChildren();
     const transactions = Array.isArray(result.transactions) ? result.transactions : [];
     if (!transactions.length) {
@@ -168,7 +246,8 @@ async function loadCustomerWallet() {
   } catch (error) {
     balance.textContent = "Unavailable";
     count.textContent = "—";
-    status.textContent = "Secure wallet service is not available on the current API deployment.";
+    status.textContent = "Secure wallet service is temporarily unavailable.";
+    showSectionNote("#wallet-note", error.message || "Wallet details could not be loaded.", "error");
     list.replaceChildren();
     const empty = document.createElement("div");
     empty.className = "dash-empty";
