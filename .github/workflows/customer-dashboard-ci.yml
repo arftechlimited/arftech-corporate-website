@@ -1,0 +1,50 @@
+name: Customer dashboard checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "account.js"
+      - "account.html"
+      - ".github/workflows/customer-dashboard-ci.yml"
+  push:
+    branches: [feature/customer-wallet-production-mainline]
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check customer dashboard JavaScript syntax
+        run: node --check account.js
+      - name: Check dashboard HTML IDs and JavaScript selectors
+        run: |
+          python - <<'PY'
+          import re
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class IdParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key == "id" and value:
+                          self.ids.append(value)
+
+          html = Path("account.html").read_text()
+          js = Path("account.js").read_text()
+          parser = IdParser()
+          parser.feed(html)
+          duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
+          if duplicates:
+              raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
+          missing = sorted(set(re.findall(r'''querySelector\(["']#([A-Za-z0-9_-]+)["']\)''', js)) - set(parser.ids))
+          if missing:
+              raise SystemExit("JavaScript selectors missing from account.html: " + ", ".join(missing))
+          print(f"Dashboard HTML checks passed ({len(parser.ids)} unique IDs).")
+          PY
