@@ -1,0 +1,28 @@
+name: Unique Store checkout UI validation
+
+on:
+  pull_request:
+    paths:
+      - "store.js"
+      - "store.css"
+      - ".github/workflows/store-checkout-validation.yml"
+  push:
+    branches:
+      - "feature/store-wallet-checkout-ui"
+    paths:
+      - "store.js"
+      - "store.css"
+      - ".github/workflows/store-checkout-validation.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate Store JavaScript syntax
+        run: node --check store.js
