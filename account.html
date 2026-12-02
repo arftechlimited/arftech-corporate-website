@@ -11,7 +11,23 @@
 @media(max-width:760px){.dashboard-layout{grid-template-columns:1fr}.dash-sidebar{border-right:0;border-bottom:1px solid var(--dash-line);padding:13px 14px}.dash-brand{display:none}.dash-nav{display:flex;overflow-x:auto;gap:5px}.dash-nav a{white-space:nowrap;padding:10px 11px;font-size:.82rem}.dash-nav .nav-icon{display:none}.dash-help{display:none}.dash-stats{gap:9px}.dash-stat{padding:13px}.dash-stat strong{font-size:1.4rem}.dash-actions{grid-template-columns:1fr}.dash-main{padding:23px 18px}}
 @media(max-width:380px){.dash-stats{grid-template-columns:1fr}.dash-stat{display:flex;justify-content:space-between;align-items:center}.dash-stat span{margin:0}.dash-stat small{display:none}}
 </style>
-</head>
+<style>
+.profile-panel{border:1px solid var(--dash-line);border-radius:15px;padding:clamp(16px,3vw,22px);background:#fff}
+.profile-panel-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}
+.profile-panel-head strong{font-size:1rem}.profile-panel-head p{color:var(--dash-muted);font-size:.84rem;margin:5px 0 0}
+.profile-edit-button,.profile-save-button{border:0;border-radius:9px;padding:11px 16px;background:#176b43;color:#fff;font:inherit;font-size:.84rem;font-weight:750;cursor:pointer}
+.profile-edit-button{background:#eaf3ed;color:#145b38;border:1px solid #d8e8dc}
+.profile-form{margin:0}.profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.profile-field{display:grid;gap:8px}.profile-field label{font-size:.82rem;font-weight:700;color:#4e5d53}
+.profile-field input,.profile-field select{width:100%;min-width:0;box-sizing:border-box;padding:13px 12px;border:1px solid var(--dash-line);border-radius:9px;background:#f8faf8;color:var(--dash-ink);font:inherit}
+.profile-field input:disabled,.profile-field select:disabled{opacity:1;color:#536158;background:#f6f8f6;border-color:#edf1ed}
+.profile-field input:not(:disabled),.profile-field select:not(:disabled){background:#fff;border-color:#8eb89b;box-shadow:0 0 0 3px #176b4310}
+.profile-security-note{color:#78847c;font-size:.78rem;line-height:1.55;margin:18px 0 8px}
+.profile-form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
+.profile-form-actions[hidden]{display:none}
+.profile-save-button:disabled,.profile-edit-button:disabled{opacity:.55;cursor:wait}
+@media(max-width:560px){.profile-fields{grid-template-columns:1fr}.profile-panel-head{align-items:flex-start}.profile-edit-button{white-space:nowrap}}
+</style></head>
 <body>
 <div class="announcement"><span class="status-dot"></span> ARFTECH CUSTOMER PLATFORM</div>
 <header class="site-header"><a class="brand" href="index.html"><span class="brand-symbol">A.</span><span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span></a><nav class="nav"><a href="store.html">Unique Store</a><a href="unique-services.html">Unique Services</a><a class="nav-cta" href="index.html">Company website ↗</a></nav></header>
@@ -77,15 +93,19 @@
 <section class="dash-section" id="profile">
 <div class="dash-section-head"><h2>Your profile</h2></div>
 <div class="profile-card"><img id="profile-avatar" alt="" hidden><div><strong id="profile-name">Customer</strong><p id="signed-in-message"></p><p>Signed in securely with Google</p></div></div>
-<form id="customer-profile-form" class="dash-section" style="border:1px solid var(--dash-line);border-radius:14px;padding:18px">
-<div style="display:grid;gap:12px">
-<label for="profile-phone">Phone number</label><input id="profile-phone" name="phone_number" type="tel" autocomplete="tel" maxlength="20" placeholder="e.g. 08012345678" style="padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
-<label for="profile-country">Country code</label><input id="profile-country" name="country_code" value="NG" maxlength="2" pattern="[A-Za-z]{2}" style="padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
-<label for="profile-currency">Preferred currency</label><select id="profile-currency" name="preferred_currency" style="padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit"><option value="NGN">NGN — Nigerian Naira</option><option value="USD">USD — US Dollar</option><option value="GBP">GBP — British Pound</option><option value="EUR">EUR — Euro</option></select>
-<button class="signout" id="profile-save" type="submit">Save profile</button>
-<p id="profile-note" class="account-note" role="status" aria-live="polite"></p>
+<div class="profile-panel">
+<div class="profile-panel-head"><div><strong>Personal information</strong><p>Your contact details and regional preferences.</p></div><button class="profile-edit-button" id="profile-edit" type="button">Edit profile</button></div>
+<form id="customer-profile-form" class="profile-form">
+<div class="profile-fields">
+<div class="profile-field"><label for="profile-phone">Phone number</label><input id="profile-phone" name="phone_number" type="tel" autocomplete="tel" maxlength="20" placeholder="e.g. 08012345678" disabled></div>
+<div class="profile-field"><label for="profile-country">Country code</label><input id="profile-country" name="country_code" value="NG" maxlength="2" pattern="[A-Za-z]{2}" disabled></div>
+<div class="profile-field"><label for="profile-currency">Preferred currency</label><select id="profile-currency" name="preferred_currency" disabled><option value="NGN">NGN — Nigerian Naira</option><option value="USD">USD — US Dollar</option><option value="GBP">GBP — British Pound</option><option value="EUR">EUR — Euro</option></select></div>
 </div>
+<p class="profile-security-note">Your Google sign-in email is managed by your secure sign-in provider. Changing your phone number here does not verify ownership of that number.</p>
+<div class="profile-form-actions" id="profile-form-actions" hidden><button class="signout" id="profile-cancel" type="button">Cancel</button><button class="profile-save-button" id="profile-save" type="submit">Save changes</button></div>
+<p id="profile-note" class="account-note" role="status" aria-live="polite"></p>
 </form>
+</div>
 </section>
 <div class="dash-bottom"><p class="account-legal">Your customer identity is separate from ARFTECH staff administration.</p><button id="signout-button" class="signout" type="button">Sign out</button></div>
 </div>
