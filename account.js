@@ -2,7 +2,7 @@ const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aw
 const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
 let auth;
 const note = document.querySelector("#account-note");
-const authReady = import("https://esm.sh/@neondatabase/auth@latest?bundle")
+const authReady = import("https://esm.sh/@neon/auth@latest?bundle")
   .then(({ createAuthClient }) => {
     if (typeof createAuthClient !== "function") throw new Error("Neon Auth SDK did not load correctly.");
     auth = createAuthClient(AUTH_URL);
@@ -22,16 +22,12 @@ function reportError(error) {
   showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
 }
 async function getCustomerAccessToken() {
-  const tokenResponse = await fetch(AUTH_URL + "/token", {
-    method: "GET", credentials: "include",
-    headers: { Accept: "application/json" }, cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
-  const tokenPayload = await tokenResponse.json().catch(() => ({}));
-  const token = tokenPayload?.data?.token || tokenPayload?.token || null;
-  if (!tokenResponse.ok || typeof token !== "string" || !token.length) {
-    if (tokenResponse.status === 401 || tokenResponse.status === 403) throw new Error("Your Google sign-in session has expired. Please sign in again.");
-    throw new Error("Google sign-in is active, but a customer access token could not be issued. Please sign out and sign in again.");
+  await authReady;
+  const result = await auth.token();
+  if (result?.error) throw result.error;
+  const token = result?.data?.token || null;
+  if (typeof token !== "string" || !token.length) {
+    throw new Error("Your customer access token could not be issued. Please sign in again.");
   }
   return token;
 }
