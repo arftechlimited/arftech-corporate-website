@@ -72,6 +72,19 @@
 .order-item-qty{white-space:nowrap;color:#7a877e}
 .order-details-note{margin:12px 0 0;color:var(--dash-muted);font-size:.8rem}
 @media(max-width:440px){.account-order{padding:14px}.account-order-head{align-items:flex-start}.account-order-total strong{font-size:.94rem}}
+</style><style>
+/* Customer help and support */
+.support-intro{max-width:720px;color:var(--dash-muted);font-size:.9rem;line-height:1.65;margin:0 0 15px}
+.support-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.support-card{display:flex;align-items:flex-start;gap:11px;min-width:0;padding:16px;border:1px solid var(--dash-line);border-radius:13px;text-decoration:none;color:var(--dash-ink);background:#fff;transition:border-color .15s,background .15s}
+.support-card:hover{border-color:#b8d3c1;background:#fbfdfb}
+.support-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:#eaf3ed;color:var(--dash-green);font-size:1.1rem}
+.support-card strong{display:block;font-size:.87rem;margin:1px 0 5px}
+.support-card small{display:block;color:var(--dash-muted);font-size:.77rem;line-height:1.5}
+.support-arrow{margin-left:auto;color:var(--dash-green);font-weight:800}
+.support-contact{font-size:.84rem;color:var(--dash-muted);margin:15px 0 0}
+.support-contact a{color:var(--dash-green);font-weight:750;text-decoration:none}
+@media(max-width:900px){.support-grid{grid-template-columns:1fr}}
 </style></head>
 <body>
 <div class="announcement"><span class="status-dot"></span> ARFTECH CUSTOMER PLATFORM</div>
@@ -98,6 +111,7 @@
 <a href="unique-services.html"><span class="nav-icon">◇</span>Unique Services</a>
 <a href="#wallet"><span class="nav-icon">₦</span>ARFTECH Wallet</a>
 <a href="#profile"><span class="nav-icon">◎</span>My profile</a>
+<a href="#support"><span class="nav-icon">?</span>Help &amp; support</a>
 </nav>
 <div class="dash-help">Need help with an order or service? Contact our team at <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a>.</div>
 </aside>
@@ -151,6 +165,23 @@
 <p id="profile-note" class="account-note" role="status" aria-live="polite"></p>
 </form>
 </div>
+</section>
+<section class="dash-section" id="support">
+<div class="dash-section-head"><h2>Help &amp; support</h2><a href="mailto:info@arftech.com.ng?subject=ARFTECH%20Customer%20Support">Email our team ↗</a></div>
+<p class="support-intro">Need assistance? Choose the topic that best matches your question. Your email app will open with a prepared subject; review your message and add any relevant details before sending.</p>
+<div class="support-grid">
+<a class="support-card" href="mailto:info@arftech.com.ng?subject=ARFTECH%20Customer%20Support%20-%20Order%20Enquiry&amp;body=Hello%20ARFTECH%20Support%2C%0A%0AI%20need%20help%20with%20an%20order.%0AOrder%20reference%20(if%20available)%3A%0A%0AMy%20question%3A%0A">
+<span class="support-icon" aria-hidden="true">▤</span><span><strong>Order assistance</strong><small>Ask about an order, its status or an item you purchased.</small></span><span class="support-arrow" aria-hidden="true">↗</span>
+</a>
+<a class="support-card" href="mailto:info@arftech.com.ng?subject=ARFTECH%20Customer%20Support%20-%20Services%20Enquiry&amp;body=Hello%20ARFTECH%20Support%2C%0A%0AI%20have%20a%20question%20about%20Unique%20Services.%0AService%20name%20(if%20known)%3A%0A%0AMy%20question%3A%0A">
+<span class="support-icon" aria-hidden="true">◇</span><span><strong>Services assistance</strong><small>Ask about service availability, requirements or enquiries.</small></span><span class="support-arrow" aria-hidden="true">↗</span>
+</a>
+<a class="support-card" href="mailto:info@arftech.com.ng?subject=ARFTECH%20Customer%20Support%20-%20Account%20Help&amp;body=Hello%20ARFTECH%20Support%2C%0A%0AI%20need%20help%20with%20my%20customer%20account.%0A%0ADescription%20of%20the%20issue%3A%0A">
+<span class="support-icon" aria-hidden="true">◎</span><span><strong>Account &amp; technical help</strong><small>Report sign-in, profile or dashboard difficulties.</small></span><span class="support-arrow" aria-hidden="true">↗</span>
+</a>
+</div>
+<p class="support-contact">Support email: <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a></p>
+<p class="account-legal">For your security, never email your password, one-time verification codes, full card details or transaction PIN.</p>
 </section>
 <div class="dash-bottom"><p class="account-legal">Your customer identity is separate from ARFTECH staff administration.</p><button id="signout-button" class="signout" type="button">Sign out</button></div>
 </div>
