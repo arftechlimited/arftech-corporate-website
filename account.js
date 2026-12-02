@@ -1,4 +1,4 @@
-import { createAuthClient } from "https://esm.sh/@neon/auth";
+import { createAuthClient } from "https://esm.sh/@neondatabase/auth";
 
 const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
 const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
