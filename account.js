@@ -23,9 +23,7 @@ function reportError(error) {
 }
 async function getCustomerAccessToken() {
   await authReady;
-  const result = await auth.token();
-  if (result?.error) throw result.error;
-  const token = result?.data?.token || null;
+  const token = await auth.getJWTToken();
   if (typeof token !== "string" || !token.length) {
     throw new Error("Your customer access token could not be issued. Please sign in again.");
   }
