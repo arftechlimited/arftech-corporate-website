@@ -103,6 +103,27 @@ async function loadCustomerOrders() {
   orderOffset = orders.length;
   document.querySelector("#orders-more").hidden = orderOffset < 10;
 }
+async function loadCustomerWallet() {
+  const balance = document.querySelector("#customer-wallet-balance");
+  const state = document.querySelector("#customer-wallet-state");
+  balance.textContent = "Loading…";
+  state.textContent = "Retrieving your verified wallet ledger.";
+  try {
+    const result = await customerRequest("/api/customer/wallet");
+    if (!result?.wallet || !/^\\d+$/.test(String(result.wallet.balance_kobo))) {
+      throw new Error("The wallet balance response is incomplete.");
+    }
+    balance.textContent = new Intl.NumberFormat("en-NG", {
+      style: "currency", currency: "NGN", minimumFractionDigits: 2
+    }).format(Number(result.wallet.balance_kobo) / 100);
+    state.textContent = "Verified wallet balance";
+    state.dataset.state = "success";
+  } catch (error) {
+    balance.textContent = "Unavailable";
+    state.textContent = error.message || "Wallet service is not ready yet.";
+    state.dataset.state = "error";
+  }
+}
 async function syncCustomerIdentity(user) {
   const status = document.querySelector("#customer-api-status") || document.createElement("p");
   status.id = "customer-api-status";
@@ -114,7 +135,7 @@ async function syncCustomerIdentity(user) {
     if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
     status.textContent = "Your customer account is ready.";
     status.dataset.state = "success";
-    await loadCustomerOrders();
+    await Promise.all([loadCustomerWallet(), loadCustomerOrders()]);
   } catch (error) {
     status.textContent = error?.message || "Customer services are temporarily unavailable.";
     status.dataset.state = "error";
