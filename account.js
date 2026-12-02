@@ -62,6 +62,28 @@ function showAvatar(user) {
     else { img.hidden = true; img.removeAttribute("src"); }
   }
 }
+function formatOrderDate(value) {
+  if (!value) return "Date unavailable";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" });
+}
+function formatOrderTotal(value, currency) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "Amount unavailable";
+  try {
+    return new Intl.NumberFormat("en-NG", { style: "currency", currency: currency || "NGN" }).format(amount);
+  } catch {
+    return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(amount);
+  }
+}
+function orderStatusPresentation(value) {
+  const raw = String(value || "pending").trim().toLowerCase().replaceAll("_", " ");
+  const label = raw.replace(/\b\w/g, letter => letter.toUpperCase());
+  if (["completed", "delivered", "fulfilled", "successful"].includes(raw)) return { label, className: "status-success" };
+  if (["processing", "confirmed", "in progress", "shipped", "pending"].includes(raw)) return { label, className: "status-progress" };
+  if (["cancelled", "canceled", "failed", "refunded", "rejected"].includes(raw)) return { label, className: "status-attention" };
+  return { label, className: "status-neutral" };
+}
 function renderOrders(orders, append = false) {
   const container = document.querySelector("#customer-orders");
   if (!append) container.replaceChildren();
@@ -84,28 +106,55 @@ function renderOrders(orders, append = false) {
     card.className = "account-order";
     const head = document.createElement("div");
     head.className = "account-order-head";
+    const identity = document.createElement("div");
+    identity.className = "account-order-identity";
     const number = document.createElement("strong");
-    number.textContent = order.order_number || "Order";
+    number.className = "account-order-number";
+    number.textContent = order.order_number || "Order reference unavailable";
+    const date = document.createElement("span");
+    date.className = "account-order-date";
+    date.textContent = "Placed " + formatOrderDate(order.created_at);
+    identity.append(number, date);
     const status = document.createElement("span");
-    status.className = "order-status";
-    const rawStatus = String(order.status || "pending").replaceAll("_", " ");
-    status.textContent = rawStatus;
-    head.append(number, status);
-    const total = document.createElement("p");
-    total.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: order.currency || "NGN" }).format(Number(order.grand_total || 0));
-    const date = document.createElement("p");
-    date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
-    card.append(head, total, date);
+    const presentation = orderStatusPresentation(order.status);
+    status.className = "order-status " + presentation.className;
+    status.textContent = presentation.label;
+    status.setAttribute("aria-label", "Order status: " + presentation.label);
+    head.append(identity, status);
+    const total = document.createElement("div");
+    total.className = "account-order-total";
+    const totalLabel = document.createElement("span");
+    totalLabel.textContent = "Order total";
+    const totalValue = document.createElement("strong");
+    totalValue.textContent = formatOrderTotal(order.grand_total, order.currency || "NGN");
+    total.append(totalLabel, totalValue);
+    card.append(head, total);
+    const details = document.createElement("details");
+    details.className = "order-details";
+    const summary = document.createElement("summary");
+    summary.textContent = "View order details";
+    details.append(summary);
     if (Array.isArray(order.items) && order.items.length) {
       const list = document.createElement("ul");
       list.className = "account-order-items";
       for (const item of order.items) {
         const li = document.createElement("li");
-        li.textContent = (item.product_name || "Item") + " × " + Number(item.quantity || 0);
+        const name = document.createElement("span");
+        name.textContent = item.product_name || item.name || "Item";
+        const quantity = document.createElement("span");
+        quantity.className = "order-item-qty";
+        quantity.textContent = "Qty: " + Math.max(0, Number(item.quantity) || 0);
+        li.append(name, quantity);
         list.append(li);
       }
-      card.append(list);
+      details.append(list);
+    } else {
+      const note = document.createElement("p");
+      note.className = "order-details-note";
+      note.textContent = "Item-level details are not available for this order.";
+      details.append(note);
     }
+    card.append(details);
     container.append(card);
   }
 }
@@ -119,15 +168,40 @@ function showSectionNote(selector, message, state = "") {
   el.textContent = message || "";
   el.dataset.state = state;
 }
+function setProfileEditing(editing) {
+  for (const selector of ["#profile-phone", "#profile-country", "#profile-currency"]) {
+    document.querySelector(selector).disabled = !editing;
+  }
+  document.querySelector("#profile-edit").hidden = editing;
+  document.querySelector("#profile-form-actions").hidden = !editing;
+}
+function profileSnapshot() {
+  return {
+    phone_number: document.querySelector("#profile-phone").value,
+    country_code: document.querySelector("#profile-country").value,
+    preferred_currency: document.querySelector("#profile-currency").value,
+  };
+}
+function restoreProfileSnapshot(snapshot) {
+  document.querySelector("#profile-phone").value = snapshot.phone_number || "";
+  document.querySelector("#profile-country").value = snapshot.country_code || "NG";
+  document.querySelector("#profile-currency").value = snapshot.preferred_currency || "NGN";
+}
+let savedProfile = { phone_number: "", country_code: "NG", preferred_currency: "NGN" };
 async function loadCustomerProfile() {
   try {
     const result = await customerRequest("/api/customer/profile");
     const profile = result.profile || {};
-    document.querySelector("#profile-phone").value = profile.phone_number || "";
-    document.querySelector("#profile-country").value = profile.country_code || "NG";
-    document.querySelector("#profile-currency").value = profile.preferred_currency || "NGN";
+    savedProfile = {
+      phone_number: profile.phone_number || "",
+      country_code: profile.country_code || "NG",
+      preferred_currency: profile.preferred_currency || "NGN",
+    };
+    restoreProfileSnapshot(savedProfile);
+    setProfileEditing(false);
     showSectionNote("#profile-note", "");
   } catch (error) {
+    setProfileEditing(false);
     showSectionNote("#profile-note", "Profile details could not be loaded yet. " + (error.message || ""), "error");
   }
 }
@@ -186,11 +260,36 @@ async function loadCustomerWallet() {
     list.append(empty);
   }
 }
+document.querySelector("#profile-edit").addEventListener("click", () => {
+  restoreProfileSnapshot(savedProfile);
+  setProfileEditing(true);
+  showSectionNote("#profile-note", "");
+  document.querySelector("#profile-phone").focus();
+});
+document.querySelector("#profile-cancel").addEventListener("click", () => {
+  restoreProfileSnapshot(savedProfile);
+  setProfileEditing(false);
+  showSectionNote("#profile-note", "No changes were made.");
+});
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
+  const phone = document.querySelector("#profile-phone").value.trim();
+  const country = document.querySelector("#profile-country").value.trim().toUpperCase();
+  const phoneDigits = phone.replace(/\\D/g, "");
+  if (phone && (phoneDigits.length < 7 || phoneDigits.length > 15)) {
+    showSectionNote("#profile-note", "Enter a valid phone number with 7 to 15 digits.", "error");
+    document.querySelector("#profile-phone").focus();
+    return;
+  }
+  if (!/^[A-Z]{2}$/.test(country)) {
+    showSectionNote("#profile-note", "Enter a valid two-letter country code.", "error");
+    document.querySelector("#profile-country").focus();
+    return;
+  }
   button.disabled = true;
-  showSectionNote("#profile-note", "Saving your profile…");
+  button.textContent = "Saving…";
+  showSectionNote("#profile-note", "Saving your changes…");
   try {
     const response = await fetch(PLATFORM_API_URL + "/api/customer/profile", {
       method: "PUT",
@@ -200,18 +299,22 @@ document.querySelector("#customer-profile-form").addEventListener("submit", asyn
       },
       cache: "no-store",
       body: JSON.stringify({
-        phone_number: document.querySelector("#profile-phone").value.trim(),
-        country_code: document.querySelector("#profile-country").value.trim().toUpperCase(),
+        phone_number: phone,
+        country_code: country,
         preferred_currency: document.querySelector("#profile-currency").value,
       }),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Profile could not be saved.");
-    showSectionNote("#profile-note", "Your profile has been saved.", "success");
+    savedProfile = { phone_number: phone, country_code: country, preferred_currency: document.querySelector("#profile-currency").value };
+    restoreProfileSnapshot(savedProfile);
+    setProfileEditing(false);
+    showSectionNote("#profile-note", "Your profile changes have been saved.", "success");
   } catch (error) {
     showSectionNote("#profile-note", error.message || "Profile could not be saved.", "error");
   } finally {
     button.disabled = false;
+    button.textContent = "Save changes";
   }
 });
 
@@ -306,4 +409,40 @@ document.querySelector("#signout-button").addEventListener("click", async () => 
     showNote("You have signed out.", "success");
   } catch (error) { reportError(error); }
 });
+
+// Keep the in-page customer navigation in sync with the visible dashboard section.
+function initialiseDashboardNavigation() {
+  const navLinks = [...document.querySelectorAll('.dash-nav a[href^="#"]')];
+  const sections = navLinks
+    .map(link => document.querySelector(link.getAttribute("href")))
+    .filter(Boolean);
+  function setActive(sectionId) {
+    for (const link of navLinks) {
+      const active = link.getAttribute("href") === "#" + sectionId;
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+      if (active && window.matchMedia("(max-width: 760px)").matches) {
+        link.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    }
+  }
+  for (const link of navLinks) {
+    link.addEventListener("click", () => {
+      const target = link.getAttribute("href").slice(1);
+      setActive(target);
+    });
+  }
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries
+        .filter(entry => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+      if (visible[0]) setActive(visible[0].target.id);
+    }, { rootMargin: "-18% 0px -62% 0px", threshold: [0, 0.1, 0.25, 0.5] });
+    for (const section of sections) observer.observe(section);
+  }
+  setActive("overview");
+}
+
+initialiseDashboardNavigation();
 refreshSession();
