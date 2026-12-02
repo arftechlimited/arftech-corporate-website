@@ -168,7 +168,7 @@ async function refreshSession() {
   } catch { showView("signin"); }
 }
 
-tabs.addEventListener("click", (event) => {
+document.querySelector("#google-signin-button").addEventListener("click", async (event) => {\n  const button = event.currentTarget;\n  button.disabled = true;\n  showNote("Connecting to Google…");\n  try {\n    const result = await auth.signIn.social({\n      provider: "google",\n      callbackURL: window.location.origin + "/account.html",\n    });\n    if (result?.error) throw result.error;\n  } catch (error) {\n    reportError(error);\n    button.disabled = false;\n  }\n});\n\ntabs.addEventListener("click", (event) => {
   const button = event.target.closest("[data-view]");
   if (button) showView(button.dataset.view);
 });
