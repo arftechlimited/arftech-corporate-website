@@ -1,5 +1,5 @@
 const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
-const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
+const PLATFORM_API_URL = "https://arftech-wallet-api-test.onrender.com";
 let auth;
 const note = document.querySelector("#account-note");
 const authReady = import("https://esm.sh/@neondatabase/auth@latest?bundle")
@@ -35,10 +35,16 @@ async function getCustomerAccessToken() {
   }
   return token;
 }
-async function customerRequest(path) {
+async function customerRequest(path, options = {}) {
   const token = await getCustomerAccessToken();
   const response = await fetch(PLATFORM_API_URL + path, {
-    headers: { Authorization: "Bearer " + token }, cache: "no-store",
+    method: options.method || "GET",
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -131,6 +137,32 @@ async function loadCustomerProfile() {
     showSectionNote("#profile-note", "Profile details could not be loaded yet. " + (error.message || ""), "error");
   }
 }
+
+async function verifyWalletFundingReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const reference = params.get("reference") || params.get("trxref");
+  if (!reference) return;
+  showSectionNote("#wallet-note", "Confirming your Paystack payment securely…");
+  try {
+    const result = await customerRequest("/api/customer/wallet/fund/verify", {
+      method: "POST", body: { reference },
+    });
+    showSectionNote("#wallet-note",
+      result.already_posted ? "This payment was already added to your wallet." : "Payment verified. Your wallet has been credited.",
+      "success");
+    params.delete("reference");
+    params.delete("trxref");
+    const query = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+    await loadCustomerWallet();
+  } catch (error) {
+    showSectionNote("#wallet-note",
+      "Payment verification is not complete yet. Your wallet has not been credited unless Paystack verification succeeds. " +
+      (error.message || "Please refresh this page to retry."),
+      "error");
+  }
+}
+
 async function loadCustomerWallet() {
   const balance = document.querySelector("#wallet-balance");
   const status = document.querySelector("#wallet-status");
@@ -186,6 +218,31 @@ async function loadCustomerWallet() {
     list.append(empty);
   }
 }
+
+document.querySelector("#wallet-fund-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = document.querySelector("#wallet-fund-submit");
+  const amountInput = document.querySelector("#wallet-fund-amount");
+  const amountNaira = Number(amountInput.value);
+  const amountKobo = Math.round(amountNaira * 100);
+  if (!Number.isFinite(amountNaira) || amountKobo < 10000 || amountKobo > 100000000 || Math.abs(amountNaira * 100 - amountKobo) > 0.000001) {
+    showSectionNote("#wallet-note", "Enter an amount from ₦100 to ₦1,000,000, with no more than two decimal places.", "error");
+    return;
+  }
+  button.disabled = true;
+  showSectionNote("#wallet-note", "Preparing secure Paystack checkout…");
+  try {
+    const result = await customerRequest("/api/customer/wallet/fund/initialize", {
+      method: "POST", body: { amount_kobo: amountKobo },
+    });
+    if (!result.authorization_url || !result.reference) throw new Error("The payment provider did not return a checkout link.");
+    window.location.assign(result.authorization_url);
+  } catch (error) {
+    showSectionNote("#wallet-note", error.message || "Unable to start wallet funding.", "error");
+    button.disabled = false;
+  }
+});
+
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
@@ -236,6 +293,7 @@ async function syncCustomerIdentity(user) {
     setText("#account-status", "Active");
     await loadCustomerOrders();
     await Promise.all([loadCustomerProfile(), loadCustomerWallet()]);
+    await verifyWalletFundingReturn();
   } catch (error) {
     setText("#account-status", "Unavailable");
     const container = document.querySelector("#customer-orders");
