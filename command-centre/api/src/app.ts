@@ -55,7 +55,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   // Public storefront catalogue exposes approved and published products only.
   if (publicCatalogueRouter) app.use("/public", cors({
     origin: (origin, callback) => {
-      if (!origin || origin === "https://arftech.com.ng") callback(null, true);
+      if (!origin || ["https://arftech.com.ng", "https://www.arftech.com.ng", "https://arftech-customer-preview.onrender.com"].includes(origin)) callback(null, true);
       else callback(null, false);
     },
     methods: ["GET", "HEAD", "POST", "OPTIONS"],
