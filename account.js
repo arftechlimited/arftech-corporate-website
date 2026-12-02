@@ -13,7 +13,7 @@ function showNote(message, state = "") {
   note.dataset.state = state;
 }
 function showView(name) {
-  views.forEach((view) => { view.hidden = view.id !== name + "-form" && view.id !== "signed-in-view"; });
+  views.forEach((view) => { view.hidden = view.id === "signed-in-view" ? name !== "signed-in" : view.id !== name + "-form"; });
   if (name === "signed-in") document.querySelector("#signed-in-view").hidden = false;
   tabs.hidden = !["signin", "signup"].includes(name);
   tabs.querySelectorAll("button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.view === name)));
