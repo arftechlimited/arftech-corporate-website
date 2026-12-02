@@ -24,7 +24,7 @@ function reportError(error) {
 async function getCustomerAccessToken() {
   // The browser SDK's token() method may return its cached session shape
   // instead of a JWT. Ask Neon Auth's token endpoint with the session cookie.
-  const tokenResponse = await fetch(AUTH_URL.replace(/\\/$/, "") + "/token", {
+  const tokenResponse = await fetch(AUTH_URL + "/token", {
     method: "GET",
     credentials: "include",
     headers: { Accept: "application/json" },
