@@ -33,7 +33,7 @@ async function getStoreCustomerToken() {
 function isStorePayable(item) {
   return !!item && item.verified === true && item.paymentEnabled === true && item.isPublished === true &&
     item.workflowStatus === "approved" && String(item.currency || "").toUpperCase() === "NGN" &&
-    ["in_stock", "limited"].includes(String(item.availability || "").toLowerCase().replace(/[ -]/g, "_")) &&
+    String(item.availability || "").toLowerCase().replace(/[ -]/g, "_") === "in_stock" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(item.id || "")) &&
     Number.isFinite(Number(item.price)) && Number(item.price) > 0;
 }
