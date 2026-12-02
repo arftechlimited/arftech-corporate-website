@@ -1,6 +1,8 @@
 const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
 const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
 let auth;
+let pendingVerificationEmail = "";
+let pendingResetEmail = "";
 const note = document.querySelector("#account-note");
 const authReady = import("https://esm.sh/@neon/auth?bundle")
   .then(({ createAuthClient }) => {
@@ -338,15 +340,25 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     showNote("Enter your full name to create an account.", "error");
     return;
   }
+  if (!button) return;
   button.disabled = true;
   showNote(mode === "signup" ? "Creating your ARFTECH customer account…" : "Signing in…");
   try {
     await authReady;
     const result = mode === "signup"
-      ? await auth.signUp.email({ name, email, password, callbackURL: window.location.origin + "/account.html" })
-      : await auth.signIn.email({ email, password, callbackURL: window.location.origin + "/account.html" });
+      ? await auth.signUp.email({ name, email, password })
+      : await auth.signIn.email({ email, password });
     if (result?.error) throw result.error;
-    showNote(mode === "signup" ? "Account created. Check your email if verification is required." : "Signed in successfully.", "success");
+    if (mode === "signup") {
+      pendingVerificationEmail = email;
+      setText("#verification-email-label", email);
+      form.hidden = true;
+      document.querySelector("#email-verification-form").hidden = false;
+      document.querySelector("#account-links").hidden = true;
+      showNote("Your account was created. Enter the verification code sent to your email.", "success");
+      return;
+    }
+    showNote("Signed in successfully.", "success");
     await refreshSession();
   } catch (error) {
     reportError(error);
@@ -354,22 +366,106 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     button.disabled = false;
   }
 });
+
+document.querySelector("#email-verification-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  const otp = document.querySelector("#email-verification-code").value.trim();
+  if (!pendingVerificationEmail || !/^\\d{6,8}$/.test(otp)) {
+    showNote("Enter the verification code sent to your email.", "error");
+    return;
+  }
+  button.disabled = true;
+  try {
+    await authReady;
+    const result = await auth.emailOtp.verifyEmail({ email: pendingVerificationEmail, otp });
+    if (result?.error) throw result.error;
+    document.querySelector("#email-verification-form").hidden = true;
+    document.querySelector("#customer-auth-form").hidden = false;
+    document.querySelector("#account-links").hidden = false;
+    pendingVerificationEmail = "";
+    showNote("Email verified. Signing you in…", "success");
+    await refreshSession();
+  } catch (error) {
+    reportError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#resend-verification-code").addEventListener("click", async () => {
+  if (!pendingVerificationEmail) return;
+  const button = document.querySelector("#resend-verification-code");
+  button.disabled = true;
+  try {
+    await authReady;
+    const result = await auth.emailOtp.sendVerificationOtp({
+      email: pendingVerificationEmail,
+      type: "email-verification",
+    });
+    if (result?.error) throw result.error;
+    showNote("A new verification code has been sent.", "success");
+  } catch (error) {
+    reportError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.querySelector("#forgot-password-button").addEventListener("click", async () => {
   const email = document.querySelector("#customer-email").value.trim();
   if (!email) {
     showNote("Enter your email address first.", "error");
     return;
   }
+  const button = document.querySelector("#forgot-password-button");
+  button.disabled = true;
   try {
     await authReady;
-    const result = await auth.requestPasswordReset({
-      email,
-      redirectTo: window.location.origin + "/account.html",
-    });
+    const result = await auth.emailOtp.requestPasswordReset({ email });
     if (result?.error) throw result.error;
-    showNote("If an account exists for that email, password-reset instructions will be sent.", "success");
+    pendingResetEmail = email;
+    setText("#reset-email-label", email);
+    document.querySelector("#customer-auth-form").hidden = true;
+    document.querySelector("#account-links").hidden = true;
+    document.querySelector("#password-reset-form").hidden = false;
+    showNote("If an account exists for that email, a password-reset code will be sent.", "success");
   } catch (error) {
     reportError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#password-reset-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const otp = form.querySelector("#password-reset-code").value.trim();
+  const password = form.querySelector("#password-reset-new").value;
+  if (!pendingResetEmail || !/^\\d{6,8}$/.test(otp) || password.length < 8) {
+    showNote("Enter the code and a new password of at least 8 characters.", "error");
+    return;
+  }
+  button.disabled = true;
+  try {
+    await authReady;
+    const result = await auth.emailOtp.resetPassword({
+      email: pendingResetEmail,
+      otp,
+      password,
+    });
+    if (result?.error) throw result.error;
+    pendingResetEmail = "";
+    form.hidden = true;
+    document.querySelector("#customer-auth-form").hidden = false;
+    document.querySelector("#account-links").hidden = false;
+    form.reset();
+    showNote("Your password has been reset. Sign in with your new password.", "success");
+  } catch (error) {
+    reportError(error);
+  } finally {
+    button.disabled = false;
   }
 });
 
