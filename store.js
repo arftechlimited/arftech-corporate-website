@@ -196,7 +196,11 @@ function sortCatalogueItems(items) {
 
 function renderStore(selectedCategory = "All categories") {
   if (!categoryRoot || !productRoot) return;
-  const categories = ["All categories", "Agriculture", "Health and wellness", "Phones and accessories", "ICT infrastructure", "General Products & Supplies"];
+  const standardCategories = ["Agriculture", "Health and wellness", "Phones and accessories", "ICT infrastructure", "General Products & Supplies"];
+  const discoveredCategories = [...new Set(storeItems.map(item => String(item.category || "").trim()).filter(Boolean))]
+    .filter(category => !standardCategories.includes(category))
+    .sort((a, b) => a.localeCompare(b));
+  const categories = ["All categories", ...standardCategories, ...discoveredCategories];
   categoryRoot.innerHTML = categories.map(category => {
     const count = category === "All categories" ? storeItems.length : storeItems.filter(x => x.category === category).length;
     return `<button class="store-category${category === selectedCategory ? " active" : ""}" type="button" data-category="${escapeHTML(category)}" aria-pressed="${category === selectedCategory}">${escapeHTML(category)} <span class="store-category-count">${count}</span></button>`;
