@@ -33,10 +33,15 @@ async function getCustomerAccessToken() {
   }
   return token;
 }
-async function customerRequest(path) {
+async function customerRequest(path, options = {}) {
   const token = await getCustomerAccessToken();
   const response = await fetch(PLATFORM_API_URL + path, {
-    headers: { Authorization: "Bearer " + token },
+    ...options,
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {}),
+    },
     cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
@@ -88,11 +93,76 @@ function renderOrders(orders, append = false) {
   }
 }
 let orderOffset = 0;
+function mountWalletFunding() {
+  if (document.querySelector("#wallet-funding-form")) return;
+  const balance = document.querySelector("#wallet-balance");
+  if (!balance) return;
+  const section = document.createElement("section");
+  section.className = "account-dashboard";
+  section.innerHTML = `
+    <h2>Add money to your wallet</h2>
+    <p class="account-small">Fund your ARFTECH Wallet securely with Paystack. Your balance updates only after payment is verified.</p>
+    <form id="wallet-funding-form" class="account-form">
+      <label for="wallet-funding-amount">Amount (NGN)</label>
+      <input id="wallet-funding-amount" name="amount" type="number" inputmode="decimal" min="100" max="1000000" step="1" required placeholder="e.g. 1000">
+      <button id="wallet-funding-submit" type="submit">Continue to secure payment</button>
+    </form>
+    <p id="wallet-funding-note" class="account-note" role="status" aria-live="polite"></p>`;
+  balance.closest(".account-dashboard")?.append(section);
+  section.querySelector("#wallet-funding-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = section.querySelector("#wallet-funding-submit");
+    const status = section.querySelector("#wallet-funding-note");
+    const amount = Number(form.elements.amount.value);
+    const amountKobo = Math.round(amount * 100);
+    if (!Number.isSafeInteger(amountKobo) || amountKobo < 10000 || amountKobo > 100000000) {
+      status.textContent = "Enter an amount between ₦100 and ₦1,000,000.";
+      status.dataset.state = "error";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Preparing your secure payment…";
+    status.dataset.state = "";
+    try {
+      const result = await customerRequest("/api/customer/wallet/fund/initialize", {
+        method: "POST",
+        body: JSON.stringify({ amount_kobo: amountKobo }),
+      });
+      if (!result.authorization_url || !result.reference) throw new Error("The payment provider did not return a checkout link.");
+      status.textContent = "Opening Paystack secure checkout…";
+      window.location.assign(result.authorization_url);
+    } catch (error) {
+      status.textContent = error.message || "Unable to start wallet funding. Please try again.";
+      status.dataset.state = "error";
+      button.disabled = false;
+    }
+  });
+}
+
+async function verifyWalletFundingReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const reference = params.get("reference") || params.get("trxref");
+  if (!reference) return;
+  showNote("Confirming your wallet payment securely…");
+  try {
+    const result = await customerRequest("/api/customer/wallet/fund/verify", {
+      method: "POST",
+      body: JSON.stringify({ reference }),
+    });
+    showNote(result.already_posted ? "This payment was already added to your wallet." : "Payment confirmed. Your wallet has been funded.", "success");
+    window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+  } catch (error) {
+    showNote(error.message || "Payment confirmation is pending. Your wallet will update after provider verification.", "error");
+  }
+}
+
 async function loadCustomerWallet() {
   const result = await customerRequest("/api/customer/wallet");
   const wallet = result.wallet || {};
   const balance = Number(wallet.balance_kobo || 0) / 100;
   document.querySelector("#wallet-balance").textContent = new Intl.NumberFormat("en-NG", {style:"currency",currency:"NGN"}).format(balance);
+  mountWalletFunding();
   const list = document.querySelector("#wallet-transactions"); list.replaceChildren();
   for (const tx of (result.transactions || [])) {
     const item = document.createElement("p"); item.className = "account-small";
@@ -139,6 +209,7 @@ async function refreshSession() {
     if (user.image || user.picture) { avatar.src = user.image || user.picture; avatar.hidden = false; }
     else { avatar.hidden = true; avatar.removeAttribute("src"); }
     showPanel("signed-in-view");
+    await verifyWalletFundingReturn();
     await syncCustomerIdentity();
   } catch (error) { showPanel("signin-panel"); reportError(error); }
 }
