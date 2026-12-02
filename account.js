@@ -1,9 +1,13 @@
-import { createAuthClient } from "https://esm.sh/@neondatabase/auth";
-
 const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
 const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
-const auth = createAuthClient(AUTH_URL);
+let auth;
 const note = document.querySelector("#account-note");
+const authReady = import("https://esm.sh/@neondatabase/auth@latest?bundle")
+  .then(({ createAuthClient }) => {
+    if (typeof createAuthClient !== "function") throw new Error("Neon Auth SDK did not load correctly.");
+    auth = createAuthClient(AUTH_URL);
+    return auth;
+  });
 
 function showNote(message, state = "") {
   note.textContent = message || "";
@@ -119,6 +123,7 @@ async function syncCustomerIdentity(user) {
 }
 async function refreshSession() {
   try {
+    await authReady;
     const result = await auth.getSession();
     const user = result?.data?.user || result?.data?.session?.user || null;
     if (!user) { showView("signin"); return; }
@@ -134,7 +139,7 @@ async function refreshSession() {
     }
     showView("signed-in");
     await syncCustomerIdentity(user);
-  } catch { showView("signin"); }
+  } catch (error) { showView("signin"); reportError(error); }
 }
 
 document.querySelector("#google-signin-button").addEventListener("click", async (event) => {
@@ -142,6 +147,7 @@ document.querySelector("#google-signin-button").addEventListener("click", async 
   button.disabled = true;
   showNote("Connecting to Google…");
   try {
+    await authReady;
     const result = await auth.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
     if (result?.error) throw result.error;
   } catch (error) {
@@ -166,6 +172,7 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
 });
 document.querySelector("#signout-button").addEventListener("click", async () => {
   try {
+    await authReady;
     const result = await auth.signOut();
     if (result?.error) throw result.error;
     showView("signin");
