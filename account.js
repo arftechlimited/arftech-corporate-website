@@ -22,16 +22,11 @@ function reportError(error) {
   showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
 }
 async function getCustomerAccessToken() {
-  const tokenResponse = await fetch(AUTH_URL + "/token", {
-    method: "GET", credentials: "include",
-    headers: { Accept: "application/json" }, cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
-  const tokenPayload = await tokenResponse.json().catch(() => ({}));
-  const token = tokenPayload?.data?.token || tokenPayload?.token || null;
-  if (!tokenResponse.ok || typeof token !== "string" || !token.length) {
-    if (tokenResponse.status === 401 || tokenResponse.status === 403) throw new Error("Your customer sign-in session has expired. Please sign in again.");
-    throw new Error("Your customer session is active, but an access token could not be issued. Please sign out and sign in again.");
+  await authReady;
+  const tokenResult = await auth.token();
+  const token = tokenResult?.data?.token || null;
+  if (tokenResult?.error || typeof token !== "string" || !token.length) {
+    throw new Error(tokenResult?.error?.message || "Your customer session has expired or could not issue an access token. Please sign in again.");
   }
   return token;
 }
@@ -201,6 +196,18 @@ document.querySelector("#wallet-account-form").addEventListener("submit", async 
   const bankCode = form.querySelector("#wallet-bank-code").value.trim();
   const note = document.querySelector("#wallet-request-note");
   if (!phone) { note.textContent = "Enter your phone number first."; note.dataset.state = "error"; return; }
+  if (bvn && !/^\\d{11}$/.test(bvn)) {
+    note.textContent = "BVN must contain exactly 11 digits.";
+    note.dataset.state = "error";
+    return;
+  }
+  if ((accountNumber && !/^\\d{10}$/.test(accountNumber)) ||
+      (bankCode && !/^\\d{3}$/.test(bankCode)) ||
+      (Boolean(accountNumber) !== Boolean(bankCode))) {
+    note.textContent = "Enter a valid 10-digit bank account number together with its 3-digit bank code.";
+    note.dataset.state = "error";
+    return;
+  }
   if (!bvn && !(accountNumber && bankCode)) {
     note.textContent = "If Paystack requests identity verification, provide your BVN or your bank account number and bank code.";
   } else {
