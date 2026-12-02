@@ -236,7 +236,6 @@ document.querySelector("#wallet-account-form").addEventListener("submit", async 
 });
 document.querySelector("#wallet-refresh").addEventListener("click", loadCustomerWallet);
 
-async function syncCustomerIdentity
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
