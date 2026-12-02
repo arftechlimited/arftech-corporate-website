@@ -313,7 +313,7 @@ document.querySelector("#email-verification-form").addEventListener("submit", as
   const form = event.currentTarget;
   const button = form.querySelector("button[type=submit]");
   const otp = document.querySelector("#email-verification-code").value.trim();
-  if (!pendingVerificationEmail || !/^\\d{6,8}$/.test(otp)) {
+  if (!pendingVerificationEmail || !/^\d{6,8}$/.test(otp)) {
     showNote("Enter the verification code sent to your email.", "error");
     return;
   }
@@ -382,7 +382,7 @@ document.querySelector("#password-reset-form").addEventListener("submit", async 
   const button = form.querySelector("button[type=submit]");
   const otp = document.querySelector("#password-reset-code").value.trim();
   const password = document.querySelector("#password-reset-new").value;
-  if (!pendingResetEmail || !/^\\d{6,8}$/.test(otp) || password.length < 8) {
+  if (!pendingResetEmail || !/^\d{6,8}$/.test(otp) || password.length < 8) {
     showNote("Enter the code and a new password of at least 8 characters.", "error");
     return;
   }
