@@ -16,6 +16,8 @@ function showNote(message, state = "") {
 function showView(name) {
   document.querySelector("#signed-in-view").hidden = name !== "signed-in";
   document.querySelector("#google-signin-button").hidden = name === "signed-in";
+  const signInPanel = document.querySelector("#signin-panel");
+  if (signInPanel) signInPanel.hidden = name === "signed-in";
   showNote("");
 }
 function reportError(error) {
@@ -247,7 +249,54 @@ async function refreshSession() {
   } catch (error) { showView("signin"); reportError(error); }
 }
 
-document.querySelector("#google-signin-button").addEventListener("click", async (event) => {
+
+document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = event.submitter;
+  const email = form.elements.email.value.trim();
+  const password = form.elements.password.value;
+  const name = form.elements.name.value.trim();
+  const mode = button?.dataset.mode || "signin";
+  if (mode === "signup" && !name) {
+    showNote("Enter your full name to create an account.", "error");
+    return;
+  }
+  button.disabled = true;
+  showNote(mode === "signup" ? "Creating your ARFTECH customer account…" : "Signing in…");
+  try {
+    await authReady;
+    const result = mode === "signup"
+      ? await auth.signUp.email({ name, email, password, callbackURL: window.location.origin + "/account.html" })
+      : await auth.signIn.email({ email, password, callbackURL: window.location.origin + "/account.html" });
+    if (result?.error) throw result.error;
+    showNote(mode === "signup" ? "Account created. Check your email if verification is required." : "Signed in successfully.", "success");
+    await refreshSession();
+  } catch (error) {
+    reportError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+document.querySelector("#forgot-password-button").addEventListener("click", async () => {
+  const email = document.querySelector("#customer-email").value.trim();
+  if (!email) {
+    showNote("Enter your email address first.", "error");
+    return;
+  }
+  try {
+    await authReady;
+    const result = await auth.requestPasswordReset({
+      email,
+      redirectTo: window.location.origin + "/account.html",
+    });
+    if (result?.error) throw result.error;
+    showNote("If an account exists for that email, password-reset instructions will be sent.", "success");
+  } catch (error) {
+    reportError(error);
+  }
+});
+\ndocument.querySelector("#google-signin-button").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
   showNote("Connecting to Google…");
