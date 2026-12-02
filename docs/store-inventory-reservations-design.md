@@ -1,141 +1,131 @@
-# ARFTECH Unique Store inventory and reservation design
+# ARFTECH Unique Store inventory and wallet checkout design
 
-**Status:** design proposal only — not implemented or approved for production  
-**Scope:** prevent overselling when customers pay with the ARFTECH Wallet  
-**Related work:** platform API draft PR #7 and storefront draft PR #30
+**Status:** architecture update — Option A confirmed; implementation not yet approved for production  
+**Scope:** prevent overselling and ensure stock is deducted only when an ARFTECH wallet payment succeeds  
+**Related work:** corporate website/storefront draft PR #30; backend source repository `Ahmxashehu/unique-one`
 
-## 1. Current verified state
+## 1. Verified system boundaries
 
-The Command Centre catalogue migration `0026_product_catalog.sql` defines `catalogue_products.availability` as one of `in_stock`, `limited`, `out_of_stock`, or `on_request`. It does not define a stock quantity, reserved quantity, inventory movement ledger, or reservation table. The catalogue editor submits the availability label only.
+The current production-oriented backend code is in `Ahmxashehu/unique-one`, using Firebase Admin and Cloud Firestore. The separate `arftechlimited/arftech-platform` repository is currently a frontend foundation and does not contain the wallet checkout backend. The corporate website repository contains the Store catalogue and storefront.
 
-The Store checkout draft therefore permits only `in_stock`. `limited`, `out_of_stock`, and `on_request` remain enquiry-only. Even `in_stock` is currently a manually maintained label, not proof of a quantity available at checkout.
+The backend already has:
+- `products/{productId}.quantity` as the sellable stock count;
+- `inventory_movements` as an append-only inventory history;
+- `storeCheckoutIdempotency` for checkout retries;
+- `storePaymentIdempotency` for wallet payment retries;
+- `orders`, `wallets`, `transactions`, and `ledgerEntries` collections;
+- a shared Firestore transaction boundary in the backend.
 
-## 2. Required business behaviour
+**Important correction:** this is not a PostgreSQL implementation. The inventory, orders, wallet balances, and financial ledger are already stored in the same Firestore database in the UniquePlatform backend. A single Firestore transaction can therefore atomically update them, subject to Firestore transaction limits and read-before-write rules.
 
-- Authorised ARFTECH staff record a physical stock count and adjust stock with a reason.
-- A customer can purchase only when sufficient available quantity exists.
-- Concurrent checkouts cannot reserve the same units.
-- Every stock adjustment, reservation, release, expiry, and fulfilment is auditable.
-- A customer retry must not create a second reservation or wallet debit.
-- A failed wallet debit must release the reservation.
-- A successful wallet debit must never have its stock reservation silently expire.
-- Customers see truthful states: available, low stock, sold out, or enquire.
-- No inventory quantity is inferred from the current availability label.
+## 2. Confirmed business rule — Option A
 
-## 3. Architecture decision required
+The owner confirmed **immediate stock deduction after successful wallet payment**.
 
-The critical constraint is that the checkout API and Command Centre catalogue are separate services. A reservation stored only in the Command Centre database and a wallet debit stored in the customer-platform database cannot be committed in one ordinary PostgreSQL transaction.
+- Creating a pending order must not deduct sellable stock.
+- The payment transaction must revalidate the product and available quantity.
+- Only the transaction that successfully posts the wallet debit may decrement stock.
+- The payment, stock decrement, inventory movement, order paid/confirmed state, seller credit, financial transaction/ledger entries, and payment idempotency result must commit together.
+- If any validation fails, including insufficient wallet balance or insufficient stock, the entire transaction must roll back.
+- Duplicate payment requests must return the original result and never debit or decrement stock twice.
+- A paid order's stock must never be restored by unpaid-order cancellation or expiry jobs.
 
-**Preferred direction:** keep the authoritative sellable quantity and reservation records in the same database transaction boundary as the customer order and wallet debit. This permits one atomic checkout transaction: lock inventory rows, verify quantity, decrement available stock (or increment reserved stock), create order/items, and post the wallet debit together. The Command Centre remains the product-content and publishing system, while staff inventory actions are securely routed to the platform's inventory administration API.
+## 3. Existing implementation gap (verified)
 
-Before implementation, confirm that the platform database is the intended source of truth for orders and wallet ledger, that staff identities can be securely authorised for inventory administration, and how physical stock adjustments will be reconciled. Do not maintain independently editable stock counts in both databases.
+The current backend has two separate steps:
 
-**Alternative:** if inventory must live in the Command Centre database, implement a durable reservation saga with idempotent reserve/commit/release operations, a transactional outbox, retries, reconciliation, and a non-expiring committed state. This is more complex and must not be approximated with a simple HTTP call followed by a wallet debit.
+1. `POST /api/store/checkout` creates pending orders and currently decrements `products.quantity` while writing a `checkout_reservation` movement.
+2. `POST /api/store/pay` later validates pending orders and performs the wallet debit, seller credits, financial ledger writes, and paid/confirmed order updates in a different Firestore transaction.
 
-## 4. Proposed data model (logical, not migration SQL)
+This means stock is currently reduced before wallet payment succeeds. The separate transactions do not satisfy the confirmed Option A rule.
 
-### Inventory balance
-One row per catalogue product and organisation:
-- `product_id` (catalogue UUID, unique within organisation)
-- `organisation_id`
-- `on_hand_quantity` (non-negative integer)
-- `reserved_quantity` (non-negative integer, never greater than on-hand)
-- `version` (monotonic optimistic-concurrency version)
-- `updated_by`, `updated_at`
+The current unpaid cancellation route and reservation-expiry script restore stock for pending orders. Once stock deduction is moved into the payment transaction, those restoration writes must be removed or they will over-credit inventory.
 
-Available quantity is `on_hand_quantity - reserved_quantity`. Quantities are whole units for the initial release. Do not add fractional quantities unless product categories require them.
+The corporate storefront draft PR #30 currently calls `/api/customer/store-checkout` with a direct product/quantity payload. The inspected backend instead exposes `/api/store/checkout` followed by `/api/store/pay`, with cart/order IDs and a transaction PIN. This API contract mismatch must be resolved before end-to-end checkout can work. Do not treat the storefront draft as payment-enabled until the API contract is aligned and tested.
 
-### Inventory movements
-Append-only audit ledger:
-- product and organisation IDs
-- movement type: opening balance, receipt, adjustment, reservation, release, fulfilment, return, damage/write-off
-- signed quantity delta and resulting balance
-- reason/reference, actor, timestamp
-- associated order/reservation ID when applicable
+The corporate website PR #7 is a Resend test-email change, not the wallet checkout API. Do not use it as the backend checkout dependency.
 
-Corrections are new compensating movements; never rewrite history.
+## 4. Required implementation approach
 
-### Reservations
-- unique reservation ID and idempotency key
-- customer ID and order reference
-- status: held, committed, released, expired
-- expiry timestamp for held reservations only
-- reservation lines: product ID and positive quantity
-- created/updated timestamps
+Keep the current Firestore inventory and wallet source of truth in `Ahmxashehu/unique-one`; do not create a second stock database in the corporate website or platform frontend repository.
 
-Enforce unique idempotency keys and valid status transitions in the database/service layer.
+### Pending order creation — `POST /api/store/checkout`
 
-## 5. Atomic checkout flow
+- Continue validating customer, cart, seller, business/branch, product publication, currency, price and requested quantity.
+- Read stock to reject obviously unavailable quantities, but do not write `products.quantity` and do not create a checkout inventory movement.
+- Create pending unpaid order documents and the checkout idempotency record atomically.
+- A pending unpaid order is not a stock reservation and must not block other customers from buying the remaining stock.
 
-Within the same PostgreSQL transaction as the wallet debit and order creation:
+### Wallet payment — `POST /api/store/pay`
 
-1. Validate customer identity, product publication/payment eligibility, currency, price, quantity, and idempotency key.
-2. Lock the required inventory rows in stable product-ID order (`SELECT ... FOR UPDATE`) to avoid deadlocks.
-3. Confirm every requested quantity is available.
-4. If any item is unavailable, roll back with no order, reservation, or debit.
-5. Create the order and order lines using server-sourced catalogue prices.
-6. Record inventory reservation/fulfilment movements and update balances.
-7. Insert the posted wallet debit.
-8. Commit all changes together.
+Inside its existing Firestore transaction:
 
-The first implementation is single-product checkout, but the locking algorithm should safely handle multiple products and deterministic ordering.
+1. Read and validate the payment idempotency record.
+2. Read every order and its order items; verify ownership, pending/unpaid state, amount, seller, product, and branch relationships.
+3. Read all affected product documents and customer/seller wallet documents before any writes.
+4. Aggregate requested quantities per product and validate current sellable quantity for every product.
+5. Recalculate and verify the exact payable amount from trusted product/order data; do not trust client-supplied totals.
+6. Validate wallet statuses and sufficient customer balance.
+7. Only after all reads and checks pass, write all changes: decrement product quantities; create one deterministic inventory movement per product/payment; post customer debit and seller credits; create financial transactions and ledger entries; mark orders paid/confirmed; create the payment idempotency result and audit event.
+8. Commit once. Any error must leave stock, wallet balances, orders and ledgers unchanged.
 
-**Decision to confirm:** if a wallet debit immediately represents a paid order, inventory can be deducted from on-hand in the same transaction and the movement marked as sale/fulfilment. If fulfilment happens later, reserve quantity at checkout and convert the reservation to fulfilled only when fulfilment is confirmed. This choice affects cancellation and returns.
+Sort product IDs and other document references deterministically when building read/write sets. Respect Firestore's requirement that all transaction reads occur before writes. Keep a strict upper bound on order count, product count, and transaction writes to stay within Firestore limits.
 
-## 6. Failure, retry, cancellation
+### Cancellation and expiry
 
-- A repeated idempotency key returns the original order/result and never debits again.
-- Insufficient stock returns a conflict with the unavailable product(s); no wallet debit occurs.
-- Insufficient wallet balance rolls back the entire transaction, including inventory changes.
-- A database or connection failure rolls back all writes.
-- Cancellation/refund must be a separately authorised, idempotent workflow that posts a compensating wallet credit and a stock return only when the goods are actually restockable.
-- Damaged, consumed, or non-returnable items must not automatically increase sellable stock.
-- Expiry applies only to temporary holds that have not been paid/committed. A paid order must not lose its stock because a background expiry job ran.
+- Unpaid pending orders may be cancelled or expired without changing stock because no stock was deducted at order creation.
+- Remove stock-restoration writes and inventory release movements from unpaid cancellation and expiry.
+- Paid orders cannot use the unpaid cancellation/expiry path. Refunds and returns remain separate authorised, idempotent workflows.
+- Returned items enter quarantine; only an authorised inspection may return resalable units to sellable stock. Damaged or non-resalable items must not increase sellable stock.
 
-## 7. Staff controls
+## 5. Inventory movement ledger
 
-- Inventory permissions must be separate from customer access.
-- Only explicitly authorised inventory roles may record opening balances, receipts, adjustments, and write-offs.
-- Every adjustment requires a reason and is written to the movement ledger.
-- Require confirmation for material negative adjustments and prevent negative available stock.
-- Display on-hand, reserved, available, and low-stock threshold separately.
-- Keep the public catalogue response minimal; never expose internal movement records or customer reservation details.
+Continue using `inventory_movements` as an append-only audit ledger. The successful payment movement should identify:
+- product ID and business/branch;
+- movement type representing a completed sale/paid checkout (not a temporary reservation);
+- quantity and signed delta;
+- previous and resulting quantity;
+- source module and stable source/payment reference;
+- customer/payment actor, order ID, transaction ID and timestamp.
 
-## 8. Product availability mapping
+Use a deterministic movement document ID derived from the payment idempotency identity and product ID so a retry cannot create a second movement. Corrections must be compensating movements; never rewrite history.
 
-The current four-state availability label should become a derived presentation value once quantity tracking is active:
-- `out_of_stock`: available quantity is zero
-- `limited`: available quantity is positive but at/below a staff-configured low-stock threshold
-- `in_stock`: available quantity is above that threshold
-- `on_request`: product is not sold through immediate stock checkout
+Existing movement types and scripts must be reviewed for compatibility before changing the meaning of `checkout_reservation`.
 
-Until quantities exist, retain the current safe rule: only the manually confirmed `in_stock` state can proceed to wallet checkout; all other states are enquiry-only. This temporary rule does not guarantee the label is accurate.
+## 6. Staff inventory controls
 
-## 9. Rollout and acceptance tests
+- Only authorised ARFTECH inventory roles may set opening stock, record receipts, adjustments and write-offs.
+- Every adjustment requires a reason, actor and audit movement.
+- Prevent negative quantities and validate tenant/business/branch ownership.
+- Keep internal movement history and customer-specific order data private from public catalogue responses.
+- Derive public availability from the authoritative stock quantity, with a staff-configured low-stock threshold; retain enquiry-only handling for products explicitly marked `on_request`.
 
-Do not apply a migration to production as part of this design stage. First implement against a clean isolated test database with synthetic products, customers, and ledger entries.
+## 7. Required tests
 
-Required tests:
-- two concurrent attempts for the final unit: exactly one succeeds
-- multi-line checkout with one unavailable item: no partial stock/order/debit writes
-- insufficient wallet balance: no stock or ledger mutation
-- duplicate idempotency key: one order and one debit
-- retry after simulated connection failure: no duplicate debit
-- cancellation/refund and restock: correct compensating entries
-- damaged/non-restockable return: no increase to sellable quantity
-- tenant isolation and staff permission enforcement
-- audit ledger completeness and non-negative quantity invariants
-- migration up/down or documented forward-only recovery procedure
+Run against an isolated Firestore emulator/test project with synthetic users, products and wallet funds:
 
-## 10. Release gates
+- two concurrent payments for the final unit: exactly one payment succeeds;
+- order creation alone does not change stock;
+- insufficient wallet balance leaves stock and all financial records unchanged;
+- insufficient stock leaves wallet balances, orders and ledgers unchanged;
+- duplicate payment idempotency key creates one debit, one seller credit and one stock movement;
+- same key with a different order/amount is rejected;
+- a retry after a simulated transaction failure does not double-charge or double-deduct;
+- unpaid cancellation and expiry do not change stock;
+- paid orders are excluded from unpaid cancellation/expiry;
+- resalable returns restore stock only after inspection;
+- damaged/non-resalable returns never restore sellable stock;
+- branch/tenant isolation and staff permission enforcement;
+- Firestore transaction read/write limits are respected;
+- inventory reconciliation confirms the product quantity matches the movement ledger.
 
-1. Confirm the inventory source-of-truth and immediate-sale versus reserve-until-fulfilment business rule.
-2. Approve the data model and staff permissions.
-3. Build schema and API on an isolated development database.
-4. Add concurrency and transaction tests.
-5. Integrate the Command Centre staff interface.
-6. Complete end-to-end checkout tests using synthetic funds and test credentials.
-7. Review backups, migration, rollback/recovery, and operational monitoring.
-8. Obtain explicit production rollout approval.
+## 8. Release gates
 
-**No production schema, stock quantities, wallet balances, or customer records are changed by this proposal.**
+1. Implement only on a separate feature branch in `Ahmxashehu/unique-one`.
+2. Add/update emulator tests and inventory reconciliation tests.
+3. Align the corporate storefront API contract with the actual backend checkout/payment flow.
+4. Review security, idempotency, transaction limits, cancellation and expiry paths.
+5. Complete end-to-end tests with synthetic funds and test credentials.
+6. Keep all draft PRs unmerged and all production services/databases untouched until explicit production rollout approval.
+
+**No production stock, wallet balances, orders, customer records, or deployed services are changed by this architecture update.**
