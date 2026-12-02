@@ -166,7 +166,12 @@ checkoutDialog.querySelector(".store-checkout-confirm").addEventListener("click"
       throw new Error(result.error === "catalogue_temporarily_unavailable" ? "Product verification is temporarily unavailable. Please try again shortly." : "We could not complete checkout. Please retry safely.");
     }
     const order = result.order || {};
-    status.textContent = (result.already_processed ? "This purchase was already processed. " : "Purchase confirmed. ") + "Order: " + (order.order_number || order.id || "created") + ". View it in My Account.";
+    const confirmedTotal = Number(order.grand_total);
+    const totalText = Number.isFinite(confirmedTotal) && confirmedTotal >= 0
+      ? " Total charged: " + formatStoreNaira(confirmedTotal) + "."
+      : "";
+    status.textContent = (result.already_processed ? "This purchase was already processed. " : "Purchase confirmed. ") +
+      "Order: " + (order.order_number || order.id || "created") + "." + totalText + " View it in My Account.";
     button.textContent = "Purchase confirmed";
     clearCheckoutKey(checkoutSelection.item, quantity);
     const signIn = checkoutDialog.querySelector(".store-checkout-signin"); signIn.textContent = "View my orders"; signIn.href = "customer-dashboard-live.html#orders";
