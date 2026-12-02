@@ -286,7 +286,7 @@ async function loadCustomerWallet() {
     const title = document.createElement("strong");
     title.textContent = "Wallet is not connected yet";
     const copy = document.createElement("p");
-    copy.textContent = "The wallet API must be deployed and its database tables verified before balances or transactions can be shown.";
+    copy.textContent = error?.message || "Wallet details could not be loaded. Please try again.";
     empty.append(title, copy);
     list.append(empty);
   }
