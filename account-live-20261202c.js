@@ -1,13 +1,16 @@
-console.info('[ARFTECH] customer dashboard build: 2026-12-02-live-diagnostic6');
+console.info('[ARFTECH] customer dashboard build: 2026-12-02-live-jwt-fix1');
 const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
 const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
 let auth;
+let authClient;
 const note = document.querySelector("#account-note");
 const authReady = import("https://esm.sh/@neondatabase/auth@latest?bundle")
-  .then(({ createAuthClient }) => {
-    if (typeof createAuthClient !== "function") throw new Error("Neon Auth SDK did not load correctly.");
-    auth = createAuthClient(AUTH_URL);
-    return auth;
+  .then(({ createInternalNeonAuth }) => {
+    if (typeof createInternalNeonAuth !== "function") throw new Error("Neon Auth JWT client did not load correctly.");
+    auth = createInternalNeonAuth(AUTH_URL);
+    authClient = auth.adapter;
+    if (typeof auth.getJWTToken !== "function") throw new Error("Neon Auth JWT method is unavailable.");
+    return authClient;
   });
 
 function showNote(message, state = "") {
@@ -369,7 +372,7 @@ async function syncCustomerIdentity(user) {
 async function refreshSession() {
   try {
     await authReady;
-    const result = await auth.getSession();
+    const result = await authClient.getSession();
     const user = result?.data?.user || result?.data?.session?.user || null;
     if (!user) { showView("signin"); return; }
     const displayName = user.name || user.email?.split("@")[0] || "Customer";
@@ -405,8 +408,8 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
   try {
     await authReady;
     const result = mode === "signup"
-      ? await auth.signUp.email({ name, email, password })
-      : await auth.signIn.email({ email, password });
+      ? await authClient.signUp.email({ name, email, password })
+      : await authClient.signIn.email({ email, password });
     if (result?.error) throw result.error;
     if (mode === "signup") {
       pendingVerificationEmail = email;
@@ -438,7 +441,7 @@ document.querySelector("#email-verification-form").addEventListener("submit", as
   button.disabled = true;
   try {
     await authReady;
-    const result = await auth.emailOtp.verifyEmail({ email: pendingVerificationEmail, otp });
+    const result = await authClient.emailOtp.verifyEmail({ email: pendingVerificationEmail, otp });
     if (result?.error) throw result.error;
     form.hidden = true;
     document.querySelector("#customer-auth-form").hidden = false;
@@ -459,7 +462,7 @@ document.querySelector("#resend-verification-code").addEventListener("click", as
   button.disabled = true;
   try {
     await authReady;
-    const result = await auth.emailOtp.sendVerificationOtp({ email: pendingVerificationEmail, type: "email-verification" });
+    const result = await authClient.emailOtp.sendVerificationOtp({ email: pendingVerificationEmail, type: "email-verification" });
     if (result?.error) throw result.error;
     showNote("A new verification code has been sent.", "success");
   } catch (error) {
@@ -479,7 +482,7 @@ document.querySelector("#forgot-password-button").addEventListener("click", asyn
   button.disabled = true;
   try {
     await authReady;
-    const result = await auth.emailOtp.requestPasswordReset({ email });
+    const result = await authClient.emailOtp.requestPasswordReset({ email });
     if (result?.error) throw result.error;
     pendingResetEmail = email;
     setText("#reset-email-label", email);
@@ -507,7 +510,7 @@ document.querySelector("#password-reset-form").addEventListener("submit", async 
   button.disabled = true;
   try {
     await authReady;
-    const result = await auth.emailOtp.resetPassword({ email: pendingResetEmail, otp, password });
+    const result = await authClient.emailOtp.resetPassword({ email: pendingResetEmail, otp, password });
     if (result?.error) throw result.error;
     pendingResetEmail = "";
     form.hidden = true;
@@ -528,7 +531,7 @@ document.querySelector("#google-signin-button").addEventListener("click", async 
   showNote("Connecting to Google…");
   try {
     await authReady;
-    const result = await auth.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
+    const result = await authClient.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
     if (result?.error) throw result.error;
   } catch (error) {
     reportError(error);
@@ -553,7 +556,7 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
 document.querySelector("#signout-button").addEventListener("click", async () => {
   try {
     await authReady;
-    const result = await auth.signOut();
+    const result = await authClient.signOut();
     if (result?.error) throw result.error;
     showView("signin");
     showNote("You have signed out.", "success");
