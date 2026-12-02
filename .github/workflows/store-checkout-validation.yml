@@ -26,3 +26,6 @@ jobs:
           node-version: 22
       - name: Validate Store JavaScript syntax
         run: node --check store.js
+      - name: Ensure wallet checkout remains safely gated
+        run: |
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import assert from "node:assert/strict"; const source = readFileSync("store.js", "utf8"); assert.match(source, /const STORE_WALLET_CHECKOUT_ENABLED = false;/, "wallet checkout must remain disabled until API alignment and end-to-end tests pass"); assert.match(source, /const canPay = STORE_WALLET_CHECKOUT_ENABLED && isStorePayable\(item\);/, "all product payment controls must respect the global safety gate"); console.log("PASS Store wallet checkout safety gate");'
