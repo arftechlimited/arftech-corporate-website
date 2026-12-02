@@ -18,20 +18,22 @@ function reportError(error) {
   showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
 }
 async function getCustomerAccessToken() {
-  const tokenResult = typeof auth.token === "function" ? await auth.token() : null;
-  if (tokenResult?.error) throw tokenResult.error;
-  let token = tokenResult?.data?.token || tokenResult?.token || tokenResult?.data?.accessToken || null;
-  if (typeof token === "string" && token.length) return token;
-
-  const sessionResult = await auth.getSession({ forceFetch: true });
-  if (sessionResult?.error) throw sessionResult.error;
-  const session = sessionResult?.data?.session || sessionResult?.session || null;
-  const user = sessionResult?.data?.user || session?.user || null;
-  if (!user) throw new Error("Your Google sign-in session has expired. Please sign in again.");
-
-  token = session?.access_token || session?.accessToken || sessionResult?.data?.token || null;
-  if (typeof token !== "string" || !token.length) {
-    throw new Error("Google sign-in succeeded, but the secure ARFTECH customer access token is unavailable. Please sign out and sign in again.");
+  // The browser SDK's token() method may return its cached session shape
+  // instead of a JWT. Ask Neon Auth's token endpoint with the session cookie.
+  const tokenResponse = await fetch(AUTH_URL.replace(/\\/$/, "") + "/token", {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  const tokenPayload = await tokenResponse.json().catch(() => ({}));
+  const token = tokenPayload?.data?.token || tokenPayload?.token || null;
+  if (!tokenResponse.ok || typeof token !== "string" || !token.length) {
+    if (tokenResponse.status === 401 || tokenResponse.status === 403) {
+      throw new Error("Your Google sign-in session has expired. Please sign in again.");
+    }
+    throw new Error("Google sign-in is active, but Neon could not issue a customer access token. Please sign out and sign in again.");
   }
   return token;
 }
