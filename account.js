@@ -5,7 +5,6 @@ const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
 const auth = createAuthClient(AUTH_URL);
 const note = document.querySelector("#account-note");
 
-
 function showNote(message, state = "") {
   note.textContent = message || "";
   note.dataset.state = state;
@@ -15,63 +14,41 @@ function showView(name) {
   document.querySelector("#google-signin-button").hidden = name === "signed-in";
   showNote("");
 }
-function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
 function reportError(error) {
-  const message = error?.message || error?.error?.message || "Something went wrong. Please try again.";
-  showNote(message, "error");
+  showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
 }
 async function getCustomerAccessToken() {
-  // Neon Auth's browser session includes a short-lived JWT access token.
-  // Prefer the documented token endpoint, then fall back to the JWT already
-  // attached to the refreshed session when the endpoint response is empty.
-  let tokenResult = typeof auth.token === "function" ? await auth.token() : null;
+  const tokenResult = typeof auth.token === "function" ? await auth.token() : null;
   if (tokenResult?.error) throw tokenResult.error;
-  let token = tokenResult?.data?.token;
-  if (typeof token === "string" && token.length > 0) return token;
+  let token = tokenResult?.data?.token || tokenResult?.token || tokenResult?.data?.accessToken || null;
+  if (typeof token === "string" && token.length) return token;
 
   const sessionResult = await auth.getSession({ forceFetch: true });
   if (sessionResult?.error) throw sessionResult.error;
-  const session = sessionResult?.data?.session;
-  if (!sessionResult?.data?.user && !session?.user) {
-    throw new Error("Your sign-in session is no longer available. Please sign in again.");
-  }
+  const session = sessionResult?.data?.session || sessionResult?.session || null;
+  const user = sessionResult?.data?.user || session?.user || null;
+  if (!user) throw new Error("Your Google sign-in session has expired. Please sign in again.");
 
-  token = session?.access_token || session?.accessToken || null;
-  if (typeof token !== "string" || token.length === 0) {
-    tokenResult = typeof auth.token === "function" ? await auth.token() : null;
-    if (tokenResult?.error) throw tokenResult.error;
-    token = tokenResult?.data?.token;
-  }
-  if (typeof token !== "string" || token.length === 0) {
-    throw new Error("Google sign-in is active, but Neon did not return a customer JWT. Please sign out and sign in again.");
+  token = session?.access_token || session?.accessToken || sessionResult?.data?.token || null;
+  if (typeof token !== "string" || !token.length) {
+    throw new Error("Google sign-in succeeded, but the secure ARFTECH customer access token is unavailable. Please sign out and sign in again.");
   }
   return token;
 }
-
-async function customerRequest(path, options = {}) {
+async function customerRequest(path) {
   const token = await getCustomerAccessToken();
   const response = await fetch(PLATFORM_API_URL + path, {
-    ...options,
-    headers: {
-      ...(options.headers || {}),
-      Authorization: "Bearer " + token,
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-    },
+    headers: { Authorization: "Bearer " + token },
     cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = result.error === "unauthorized"
-      ? "ARFTECH Platform rejected the customer token. The API authentication configuration needs checking."
+      ? "Your Google session is active, but the customer API could not verify its access token."
       : result.error || "Customer account service is temporarily unavailable.";
     throw new Error(message);
   }
   return result;
-}
-function showProfileNote(message, state = "") {
-  const element = document.querySelector("#profile-note");
-  element.textContent = message;
-  element.dataset.state = state;
 }
 function renderOrders(orders, append = false) {
   const container = document.querySelector("#customer-orders");
@@ -113,58 +90,48 @@ function renderOrders(orders, append = false) {
   }
 }
 let orderOffset = 0;
-async function loadCustomerDashboard() {
-  const [profileResult, ordersResult] = await Promise.all([
-    customerRequest("/api/customer/profile"),
-    customerRequest("/api/customer/orders?limit=10&offset=0"),
-  ]);
-  const profile = profileResult.profile || {};
-  document.querySelector("#profile-phone").value = profile.phone_number || "";
-  document.querySelector("#profile-country").value = profile.country_code || "NG";
-  document.querySelector("#profile-currency").value = profile.preferred_currency || "NGN";
-  renderOrders(ordersResult.orders || []);
-  orderOffset = (ordersResult.orders || []).length;
+async function loadCustomerOrders() {
+  const result = await customerRequest("/api/customer/orders?limit=10&offset=0");
+  const orders = result.orders || [];
+  renderOrders(orders);
+  orderOffset = orders.length;
   document.querySelector("#orders-more").hidden = orderOffset < 10;
 }
-
-async function syncCustomerIdentity() {
-  const message = document.querySelector("#signed-in-message");
-  let status = document.querySelector("#customer-api-status");
-  if (!status) {
-    status = document.createElement("p");
-    status.id = "customer-api-status";
-    status.className = "account-small";
-    message.insertAdjacentElement("afterend", status);
-  }
-  status.textContent = "Checking your customer identity…";
+async function syncCustomerIdentity(user) {
+  const status = document.querySelector("#customer-api-status") || document.createElement("p");
+  status.id = "customer-api-status";
+  status.className = "account-small";
+  document.querySelector("#signed-in-message").insertAdjacentElement("afterend", status);
+  status.textContent = "Verifying your secure customer access…";
   try {
-    const token = await getCustomerAccessToken();
-    const response = await fetch(PLATFORM_API_URL + "/api/customer/me", {
-      method: "GET",
-      headers: { Authorization: "Bearer " + token },
-      cache: "no-store",
-    });
-    if (!response.ok) throw new Error("Customer API unavailable");
-    const result = await response.json();
-    if (!result?.customer?.id) throw new Error("Customer identity not returned");
-    status.textContent = "Your customer identity is verified with ARFTECH Platform.";
+    const result = await customerRequest("/api/customer/me");
+    if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
+    status.textContent = "Your customer account is ready.";
     status.dataset.state = "success";
-    await loadCustomerDashboard();
+    await loadCustomerOrders();
   } catch (error) {
-    const detail = error?.message || "Customer identity verification failed.";
-    status.textContent = detail;
-    status.dataset.state = "pending";
+    status.textContent = error?.message || "Customer services are temporarily unavailable.";
+    status.dataset.state = "error";
+    document.querySelector("#customer-orders").innerHTML = '<p class="account-small">Your orders will appear here once secure customer access is available.</p>';
   }
 }
 async function refreshSession() {
   try {
     const result = await auth.getSession();
-    const user = result?.data?.user;
-    if (user) {
-      document.querySelector("#signed-in-message").textContent = "Signed in as " + user.email + ".";
-      showView("signed-in");
-      await syncCustomerIdentity();
-    } else showView("signin");
+    const user = result?.data?.user || result?.data?.session?.user || null;
+    if (!user) { showView("signin"); return; }
+    document.querySelector("#customer-name").textContent = user.name || user.email?.split("@")[0] || "Welcome";
+    document.querySelector("#signed-in-message").textContent = user.email || "";
+    const avatar = document.querySelector("#customer-avatar");
+    if (user.image || user.picture) {
+      avatar.src = user.image || user.picture;
+      avatar.hidden = false;
+    } else {
+      avatar.hidden = true;
+      avatar.removeAttribute("src");
+    }
+    showView("signed-in");
+    await syncCustomerIdentity(user);
   } catch { showView("signin"); }
 }
 
@@ -173,34 +140,11 @@ document.querySelector("#google-signin-button").addEventListener("click", async 
   button.disabled = true;
   showNote("Connecting to Google…");
   try {
-    const result = await auth.signIn.social({
-      provider: "google",
-      callbackURL: window.location.origin + "/account.html",
-    });
+    const result = await auth.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
     if (result?.error) throw result.error;
   } catch (error) {
     reportError(error);
     button.disabled = false;
-  }
-});
-
-document.querySelector("#profile-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const submit = form.querySelector("button[type=submit]");
-  submit.disabled = true;
-  showProfileNote("Saving your profile…");
-  try {
-    const data = formData(form);
-    await customerRequest("/api/customer/profile", {
-      method: "PUT",
-      body: JSON.stringify(data),
-    });
-    showProfileNote("Your profile has been saved.", "success");
-  } catch (error) {
-    showProfileNote(error.message || "Unable to save your profile.", "error");
-  } finally {
-    submit.disabled = false;
   }
 });
 document.querySelector("#orders-more").addEventListener("click", async (event) => {
@@ -218,9 +162,12 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
     button.disabled = false;
   }
 });
-
 document.querySelector("#signout-button").addEventListener("click", async () => {
-  try { const result = await auth.signOut(); if (result.error) throw result.error; showView("signin"); showNote("You have signed out.", "success"); }
-  catch (error) { reportError(error); }
+  try {
+    const result = await auth.signOut();
+    if (result?.error) throw result.error;
+    showView("signin");
+    showNote("You have signed out.", "success");
+  } catch (error) { reportError(error); }
 });
 refreshSession();
