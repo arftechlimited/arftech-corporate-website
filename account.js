@@ -62,6 +62,28 @@ function showAvatar(user) {
     else { img.hidden = true; img.removeAttribute("src"); }
   }
 }
+function formatOrderDate(value) {
+  if (!value) return "Date unavailable";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" });
+}
+function formatOrderTotal(value, currency) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "Amount unavailable";
+  try {
+    return new Intl.NumberFormat("en-NG", { style: "currency", currency: currency || "NGN" }).format(amount);
+  } catch {
+    return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(amount);
+  }
+}
+function orderStatusPresentation(value) {
+  const raw = String(value || "pending").trim().toLowerCase().replaceAll("_", " ");
+  const label = raw.replace(/\\b\\w/g, letter => letter.toUpperCase());
+  if (["completed", "delivered", "fulfilled", "successful"].includes(raw)) return { label, className: "status-success" };
+  if (["processing", "confirmed", "in progress", "shipped", "pending"].includes(raw)) return { label, className: "status-progress" };
+  if (["cancelled", "canceled", "failed", "refunded", "rejected"].includes(raw)) return { label, className: "status-attention" };
+  return { label, className: "status-neutral" };
+}
 function renderOrders(orders, append = false) {
   const container = document.querySelector("#customer-orders");
   if (!append) container.replaceChildren();
@@ -84,28 +106,55 @@ function renderOrders(orders, append = false) {
     card.className = "account-order";
     const head = document.createElement("div");
     head.className = "account-order-head";
+    const identity = document.createElement("div");
+    identity.className = "account-order-identity";
     const number = document.createElement("strong");
-    number.textContent = order.order_number || "Order";
+    number.className = "account-order-number";
+    number.textContent = order.order_number || "Order reference unavailable";
+    const date = document.createElement("span");
+    date.className = "account-order-date";
+    date.textContent = "Placed " + formatOrderDate(order.created_at);
+    identity.append(number, date);
     const status = document.createElement("span");
-    status.className = "order-status";
-    const rawStatus = String(order.status || "pending").replaceAll("_", " ");
-    status.textContent = rawStatus;
-    head.append(number, status);
-    const total = document.createElement("p");
-    total.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: order.currency || "NGN" }).format(Number(order.grand_total || 0));
-    const date = document.createElement("p");
-    date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
-    card.append(head, total, date);
+    const presentation = orderStatusPresentation(order.status);
+    status.className = "order-status " + presentation.className;
+    status.textContent = presentation.label;
+    status.setAttribute("aria-label", "Order status: " + presentation.label);
+    head.append(identity, status);
+    const total = document.createElement("div");
+    total.className = "account-order-total";
+    const totalLabel = document.createElement("span");
+    totalLabel.textContent = "Order total";
+    const totalValue = document.createElement("strong");
+    totalValue.textContent = formatOrderTotal(order.grand_total, order.currency || "NGN");
+    total.append(totalLabel, totalValue);
+    card.append(head, total);
+    const details = document.createElement("details");
+    details.className = "order-details";
+    const summary = document.createElement("summary");
+    summary.textContent = "View order details";
+    details.append(summary);
     if (Array.isArray(order.items) && order.items.length) {
       const list = document.createElement("ul");
       list.className = "account-order-items";
       for (const item of order.items) {
         const li = document.createElement("li");
-        li.textContent = (item.product_name || "Item") + " × " + Number(item.quantity || 0);
+        const name = document.createElement("span");
+        name.textContent = item.product_name || item.name || "Item";
+        const quantity = document.createElement("span");
+        quantity.className = "order-item-qty";
+        quantity.textContent = "Qty: " + Math.max(0, Number(item.quantity) || 0);
+        li.append(name, quantity);
         list.append(li);
       }
-      card.append(list);
+      details.append(list);
+    } else {
+      const note = document.createElement("p");
+      note.className = "order-details-note";
+      note.textContent = "Item-level details are not available for this order.";
+      details.append(note);
     }
+    card.append(details);
     container.append(card);
   }
 }
