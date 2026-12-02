@@ -307,10 +307,26 @@ async function syncCustomerIdentity(user) {
     const result = await customerRequest("/api/customer/me");
     if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
     setText("#account-status", "Active");
-    await loadCustomerOrders();
-    await Promise.all([loadCustomerProfile(), loadCustomerWallet()]);
   } catch (error) {
     setText("#account-status", "Unavailable");
+    const container = document.querySelector("#customer-orders");
+    container.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "dash-empty";
+    const heading = document.createElement("strong");
+    heading.textContent = "Customer account could not be verified";
+    const copy = document.createElement("p");
+    copy.textContent = error?.message || "Please try again in a moment.";
+    empty.append(heading, copy);
+    container.append(empty);
+    setText("#orders-count", "—");
+    setText("#active-orders-count", "—");
+    return;
+  }
+
+  // Orders, profile and wallet are independent services. A missing or
+  // unavailable orders endpoint must never prevent the wallet from loading.
+  const orderTask = loadCustomerOrders().catch((error) => {
     const container = document.querySelector("#customer-orders");
     container.replaceChildren();
     const empty = document.createElement("div");
@@ -323,7 +339,8 @@ async function syncCustomerIdentity(user) {
     container.append(empty);
     setText("#orders-count", "—");
     setText("#active-orders-count", "—");
-  }
+  });
+  await Promise.allSettled([orderTask, loadCustomerProfile(), loadCustomerWallet()]);
 }
 async function refreshSession() {
   try {
