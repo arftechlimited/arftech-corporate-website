@@ -70,9 +70,15 @@
 <div class="dash-stat"><span>Available balance</span><strong id="wallet-balance">₦—</strong><small id="wallet-status">Checking secure wallet service…</small></div>
 <div class="dash-stat"><span>Wallet activity</span><strong id="wallet-transaction-count">—</strong><small>Posted transactions</small><p id="wallet-note" class="account-note" role="status" aria-live="polite"></p></div>
 </div>
+<form id="wallet-fund-form" class="dash-stat" style="margin:16px 0;display:grid;gap:12px">
+<label for="wallet-fund-amount">Add funds to your wallet (NGN)</label>
+<input id="wallet-fund-amount" name="amount" type="number" min="100" max="1000000" step="0.01" value="5000" required inputmode="decimal" style="width:100%;padding:13px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
+<button id="wallet-fund-submit" class="signout" type="submit">Continue to secure Paystack checkout</button>
+<p id="wallet-note" class="account-note" role="status" aria-live="polite">Test checkout only. Your wallet is credited only after server-side payment verification.</p>
+</form>
 <div class="dash-section-head"><h3 style="font-size:1rem;margin:8px 0">Recent transactions</h3></div>
 <div id="wallet-transactions" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading wallet activity…</p></div></div>
-<p class="account-legal">Wallet funding and payments will only be enabled after the payment and ledger checks are completed. No payment can be initiated from this dashboard yet.</p>
+<p class="account-legal">Funding is being tested through the separate ARFTECH wallet test API. A wallet credit is recorded only after Paystack independently confirms the payment.</p>
 </section>
 <section class="dash-section" id="profile">
 <div class="dash-section-head"><h2>Your profile</h2></div>
