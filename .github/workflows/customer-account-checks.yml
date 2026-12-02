@@ -35,10 +35,10 @@ jobs:
           const fs = require('node:fs');
           const html = fs.readFileSync('account.html', 'utf8');
           const js = fs.readFileSync('account.js', 'utf8');
-          const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+          const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
           const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
           const idSet = new Set(ids);
-          const selectors = [...new Set([...js.matchAll(/querySelector\\(["']#([^"']+)["']\\)/g)].map(match => match[1]))];
+          const selectors = [...new Set([...js.matchAll(/querySelector\(["']#([^"']+)["']\)/g)].map(match => match[1]))];
           const missing = selectors.filter(id => !idSet.has(id) && id !== 'profile-avatar');
           if (duplicates.length) {
             console.error('Duplicate HTML IDs:', duplicates.join(', '));
