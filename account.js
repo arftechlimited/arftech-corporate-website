@@ -109,6 +109,112 @@ function renderOrders(orders, append = false) {
     container.append(card);
   }
 }
+
+function money(value, currency = "NGN") {
+  return new Intl.NumberFormat("en-NG", { style: "currency", currency }).format(Number(value || 0));
+}
+function showSectionNote(selector, message, state = "") {
+  const el = document.querySelector(selector);
+  if (!el) return;
+  el.textContent = message || "";
+  el.dataset.state = state;
+}
+async function loadCustomerProfile() {
+  try {
+    const result = await customerRequest("/api/customer/profile");
+    const profile = result.profile || {};
+    document.querySelector("#profile-phone").value = profile.phone_number || "";
+    document.querySelector("#profile-country").value = profile.country_code || "NG";
+    document.querySelector("#profile-currency").value = profile.preferred_currency || "NGN";
+    showSectionNote("#profile-note", "");
+  } catch (error) {
+    showSectionNote("#profile-note", "Profile details could not be loaded yet. " + (error.message || ""), "error");
+  }
+}
+async function loadCustomerWallet() {
+  const balance = document.querySelector("#wallet-balance");
+  const status = document.querySelector("#wallet-status");
+  const count = document.querySelector("#wallet-transaction-count");
+  const list = document.querySelector("#wallet-transactions");
+  try {
+    const result = await customerRequest("/api/customer/wallet");
+    const wallet = result.wallet || {};
+    balance.textContent = money(wallet.balance, wallet.currency || "NGN");
+    count.textContent = String(wallet.posted_transactions ?? 0);
+    status.textContent = "Wallet service connected";
+    list.replaceChildren();
+    const transactions = Array.isArray(result.transactions) ? result.transactions : [];
+    if (!transactions.length) {
+      const empty = document.createElement("div");
+      empty.className = "dash-empty";
+      const title = document.createElement("strong");
+      title.textContent = "No wallet transactions yet";
+      const copy = document.createElement("p");
+      copy.textContent = "Your posted wallet activity will appear here.";
+      empty.append(title, copy);
+      list.append(empty);
+      return;
+    }
+    for (const tx of transactions) {
+      const card = document.createElement("article");
+      card.className = "account-order";
+      const head = document.createElement("div");
+      head.className = "account-order-head";
+      const title = document.createElement("strong");
+      title.textContent = String(tx.description || tx.transaction_type || "Wallet transaction");
+      const amount = document.createElement("strong");
+      const sign = tx.direction === "credit" ? "+" : "−";
+      amount.textContent = sign + money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
+      head.append(title, amount);
+      const meta = document.createElement("p");
+      meta.textContent = [String(tx.status || "pending").replaceAll("_", " "), tx.created_at ? new Date(tx.created_at).toLocaleString() : ""].filter(Boolean).join(" · ");
+      card.append(head, meta);
+      list.append(card);
+    }
+  } catch (error) {
+    balance.textContent = "Unavailable";
+    count.textContent = "—";
+    status.textContent = "Secure wallet service is not available on the current API deployment.";
+    list.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "dash-empty";
+    const title = document.createElement("strong");
+    title.textContent = "Wallet is not connected yet";
+    const copy = document.createElement("p");
+    copy.textContent = "The wallet API must be deployed and its database tables verified before balances or transactions can be shown.";
+    empty.append(title, copy);
+    list.append(empty);
+  }
+}
+document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = document.querySelector("#profile-save");
+  button.disabled = true;
+  showSectionNote("#profile-note", "Saving your profile…");
+  try {
+    const response = await fetch(PLATFORM_API_URL + "/api/customer/profile", {
+      method: "PUT",
+      headers: {
+        Authorization: "Bearer " + await getCustomerAccessToken(),
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+      body: JSON.stringify({
+        phone_number: document.querySelector("#profile-phone").value.trim(),
+        country_code: document.querySelector("#profile-country").value.trim().toUpperCase(),
+        preferred_currency: document.querySelector("#profile-currency").value,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "Profile could not be saved.");
+    showSectionNote("#profile-note", "Your profile has been saved.", "success");
+  } catch (error) {
+    showSectionNote("#profile-note", error.message || "Profile could not be saved.", "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
 let orderOffset = 0;
 let totalOrdersLoaded = 0;
 async function loadCustomerOrders() {
@@ -129,6 +235,7 @@ async function syncCustomerIdentity(user) {
     if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
     setText("#account-status", "Active");
     await loadCustomerOrders();
+    await Promise.all([loadCustomerProfile(), loadCustomerWallet()]);
   } catch (error) {
     setText("#account-status", "Unavailable");
     const container = document.querySelector("#customer-orders");
