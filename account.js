@@ -119,15 +119,40 @@ function showSectionNote(selector, message, state = "") {
   el.textContent = message || "";
   el.dataset.state = state;
 }
+function setProfileEditing(editing) {
+  for (const selector of ["#profile-phone", "#profile-country", "#profile-currency"]) {
+    document.querySelector(selector).disabled = !editing;
+  }
+  document.querySelector("#profile-edit").hidden = editing;
+  document.querySelector("#profile-form-actions").hidden = !editing;
+}
+function profileSnapshot() {
+  return {
+    phone_number: document.querySelector("#profile-phone").value,
+    country_code: document.querySelector("#profile-country").value,
+    preferred_currency: document.querySelector("#profile-currency").value,
+  };
+}
+function restoreProfileSnapshot(snapshot) {
+  document.querySelector("#profile-phone").value = snapshot.phone_number || "";
+  document.querySelector("#profile-country").value = snapshot.country_code || "NG";
+  document.querySelector("#profile-currency").value = snapshot.preferred_currency || "NGN";
+}
+let savedProfile = { phone_number: "", country_code: "NG", preferred_currency: "NGN" };
 async function loadCustomerProfile() {
   try {
     const result = await customerRequest("/api/customer/profile");
     const profile = result.profile || {};
-    document.querySelector("#profile-phone").value = profile.phone_number || "";
-    document.querySelector("#profile-country").value = profile.country_code || "NG";
-    document.querySelector("#profile-currency").value = profile.preferred_currency || "NGN";
+    savedProfile = {
+      phone_number: profile.phone_number || "",
+      country_code: profile.country_code || "NG",
+      preferred_currency: profile.preferred_currency || "NGN",
+    };
+    restoreProfileSnapshot(savedProfile);
+    setProfileEditing(false);
     showSectionNote("#profile-note", "");
   } catch (error) {
+    setProfileEditing(false);
     showSectionNote("#profile-note", "Profile details could not be loaded yet. " + (error.message || ""), "error");
   }
 }
@@ -186,11 +211,36 @@ async function loadCustomerWallet() {
     list.append(empty);
   }
 }
+document.querySelector("#profile-edit").addEventListener("click", () => {
+  restoreProfileSnapshot(savedProfile);
+  setProfileEditing(true);
+  showSectionNote("#profile-note", "");
+  document.querySelector("#profile-phone").focus();
+});
+document.querySelector("#profile-cancel").addEventListener("click", () => {
+  restoreProfileSnapshot(savedProfile);
+  setProfileEditing(false);
+  showSectionNote("#profile-note", "No changes were made.");
+});
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
+  const phone = document.querySelector("#profile-phone").value.trim();
+  const country = document.querySelector("#profile-country").value.trim().toUpperCase();
+  const phoneDigits = phone.replace(/\\D/g, "");
+  if (phone && (phoneDigits.length < 7 || phoneDigits.length > 15)) {
+    showSectionNote("#profile-note", "Enter a valid phone number with 7 to 15 digits.", "error");
+    document.querySelector("#profile-phone").focus();
+    return;
+  }
+  if (!/^[A-Z]{2}$/.test(country)) {
+    showSectionNote("#profile-note", "Enter a valid two-letter country code.", "error");
+    document.querySelector("#profile-country").focus();
+    return;
+  }
   button.disabled = true;
-  showSectionNote("#profile-note", "Saving your profile…");
+  button.textContent = "Saving…";
+  showSectionNote("#profile-note", "Saving your changes…");
   try {
     const response = await fetch(PLATFORM_API_URL + "/api/customer/profile", {
       method: "PUT",
@@ -200,18 +250,22 @@ document.querySelector("#customer-profile-form").addEventListener("submit", asyn
       },
       cache: "no-store",
       body: JSON.stringify({
-        phone_number: document.querySelector("#profile-phone").value.trim(),
-        country_code: document.querySelector("#profile-country").value.trim().toUpperCase(),
+        phone_number: phone,
+        country_code: country,
         preferred_currency: document.querySelector("#profile-currency").value,
       }),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Profile could not be saved.");
-    showSectionNote("#profile-note", "Your profile has been saved.", "success");
+    savedProfile = { phone_number: phone, country_code: country, preferred_currency: document.querySelector("#profile-currency").value };
+    restoreProfileSnapshot(savedProfile);
+    setProfileEditing(false);
+    showSectionNote("#profile-note", "Your profile changes have been saved.", "success");
   } catch (error) {
     showSectionNote("#profile-note", error.message || "Profile could not be saved.", "error");
   } finally {
     button.disabled = false;
+    button.textContent = "Save changes";
   }
 });
 
