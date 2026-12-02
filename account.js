@@ -28,7 +28,7 @@ async function getCustomerAccessToken() {
   await authReady;
   // Neon Auth issues the API JWT from its /token endpoint using the
   // authenticated, HttpOnly session cookie. Do not use the opaque session ID.
-  const response = await fetch(AUTH_URL.replace(/\\/$/, "") + "/token", {
+  const response = await fetch(AUTH_URL + "/token", {
     method: "GET",
     credentials: "include",
     headers: { Accept: "application/json" },
