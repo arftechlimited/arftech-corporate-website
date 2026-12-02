@@ -26,10 +26,22 @@ function reportError(error) {
 }
 async function getCustomerAccessToken() {
   await authReady;
-  const result = await auth.token();
-  const token = result?.data?.token;
-  if (result?.error || typeof token !== "string" || !token.length) {
-    throw new Error("Neon could not issue a customer access token. Please sign in again.");
+  // Neon Auth issues the API JWT from its /token endpoint using the
+  // authenticated, HttpOnly session cookie. Do not use the opaque session ID.
+  const response = await fetch(AUTH_URL.replace(/\\/$/, "") + "/token", {
+    method: "GET",
+    credentials: "include",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  const result = await response.json().catch(() => ({}));
+  const token = result?.token || result?.data?.token;
+  if (!response.ok || typeof token !== "string" || !token.length) {
+    throw new Error(
+      result?.message ||
+      result?.error?.message ||
+      "Neon could not issue a customer access token. Please sign in again."
+    );
   }
   return token;
 }
