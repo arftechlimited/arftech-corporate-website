@@ -112,7 +112,7 @@ async function loadCustomerWallet() {
   try {
     const result = await customerRequest("/api/customer/wallet");
     const kobo = result?.wallet?.balance_kobo;
-    if (!/^\\d+$/.test(String(kobo ?? ""))) {
+    if (!/^\d+$/.test(String(kobo ?? ""))) {
       throw new Error("The wallet balance response is incomplete.");
     }
     balance.textContent = new Intl.NumberFormat("en-NG", {
