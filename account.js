@@ -24,22 +24,48 @@ function reportError(error) {
   const message = error?.message || error?.error?.message || "Something went wrong. Please try again.";
   showNote(message, "error");
 }
-async function customerRequest(path, options = {}) {
-  const tokenResult = await auth.token();
+async function getCustomerAccessToken() {
+  // Neon Managed Auth exposes JWTs through token().data.token.
+  // If token creation races session restoration, re-check the existing
+  // session and retry once; never sign the customer out or create a new account.
+  let tokenResult = await auth.token();
   if (tokenResult?.error) throw tokenResult.error;
-  const token = tokenResult?.data?.token;
-  if (typeof token !== "string" || !token) throw new Error("Your secure customer session could not be verified.");
+  let token = tokenResult?.data?.token;
+  if (typeof token === "string" && token.length > 0) return token;
+
+  const sessionResult = await auth.getSession();
+  if (sessionResult?.error) throw sessionResult.error;
+  if (!sessionResult?.data?.user) {
+    throw new Error("Your sign-in session is no longer available. Please sign in again.");
+  }
+
+  tokenResult = await auth.token();
+  if (tokenResult?.error) throw tokenResult.error;
+  token = tokenResult?.data?.token;
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("Neon Auth has an active session but did not issue a customer access token. Refresh the page and try again.");
+  }
+  return token;
+}
+
+async function customerRequest(path, options = {}) {
+  const token = await getCustomerAccessToken();
   const response = await fetch(PLATFORM_API_URL + path, {
     ...options,
     headers: {
+      ...(options.headers || {}),
       Authorization: "Bearer " + token,
       ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
     },
     cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || "Customer account service is temporarily unavailable.");
+  if (!response.ok) {
+    const message = result.error === "unauthorized"
+      ? "ARFTECH Platform rejected the customer token. The API authentication configuration needs checking."
+      : result.error || "Customer account service is temporarily unavailable.";
+    throw new Error(message);
+  }
   return result;
 }
 function showProfileNote(message, state = "") {
@@ -112,10 +138,7 @@ async function syncCustomerIdentity() {
   }
   status.textContent = "Checking your customer identity…";
   try {
-    const tokenResult = await auth.token();
-    if (tokenResult?.error) throw tokenResult.error;
-    const token = tokenResult?.data?.token;
-    if (typeof token !== "string" || !token) throw new Error("Customer token unavailable");
+    const token = await getCustomerAccessToken();
     const response = await fetch(PLATFORM_API_URL + "/api/customer/me", {
       method: "GET",
       headers: { Authorization: "Bearer " + token },
@@ -127,8 +150,9 @@ async function syncCustomerIdentity() {
     status.textContent = "Your customer identity is verified with ARFTECH Platform.";
     status.dataset.state = "success";
     await loadCustomerDashboard();
-  } catch {
-    status.textContent = "Your session is active, but the customer profile service could not be reached. Please try refreshing.";
+  } catch (error) {
+    const detail = error?.message || "Customer identity verification failed.";
+    status.textContent = detail;
     status.dataset.state = "pending";
   }
 }
