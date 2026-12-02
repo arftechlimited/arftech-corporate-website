@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101512">
-<title>Customer account | ARFTECH LIMITED</title>
+<title>My dashboard | ARFTECH LIMITED</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="styles.css">
 <style>
-.account-wrap{max-width:680px;margin:72px auto;padding:0 22px 80px}.account-panel{background:#fff;color:#18201b;border:1px solid #e5e9e5;border-radius:18px;padding:clamp(22px,5vw,42px);box-shadow:0 18px 60px #0000000d}.account-panel h1{font-size:clamp(2rem,6vw,3.3rem);margin:12px 0}.account-panel p{color:#66716a;line-height:1.65}.google-signin{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;margin:24px 0 14px;padding:14px 18px;border:1px solid #d7ded8;border-radius:10px;background:#fff;color:#18201b;font:inherit;font-weight:700;cursor:pointer}.google-signin:hover{background:#f7f9f7}.google-signin:disabled{opacity:.6;cursor:wait}.google-mark{width:19px;height:19px;flex:0 0 19px}.account-divider{display:flex;align-items:center;gap:12px;margin:0 0 20px;color:#87918a;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em}.account-divider:before,.account-divider:after{content:'';height:1px;background:#e5e9e5;flex:1}.account-tabs{display:flex;gap:8px;margin:0 0 20px}.account-tabs button{border:1px solid #dce3dd;background:#f6f8f6;border-radius:9px;padding:11px 16px;cursor:pointer}.account-tabs button[aria-pressed=true]{background:#14231a;color:white;border-color:#14231a}.account-form{display:grid;gap:13px}.account-form[hidden],.account-view[hidden]{display:none}.account-form label{font-size:.9rem;font-weight:600}.account-form input{width:100%;padding:13px 14px;border:1px solid #d7ded8;border-radius:9px;font:inherit}.account-form button,.account-action{border:0;border-radius:9px;background:#14231a;color:white;padding:14px 18px;font:inherit;font-weight:700;cursor:pointer}.account-form button:disabled{opacity:.6;cursor:wait}.account-note{min-height:28px;margin-top:14px;font-size:.92rem}.account-note[data-state=error]{color:#a32828}.account-note[data-state=success]{color:#17683b}.account-links{display:flex;flex-wrap:wrap;gap:14px;margin-top:18px}.account-links button{border:0;background:none;color:#17683b;text-decoration:underline;cursor:pointer;padding:0}.account-back{display:inline-block;margin-bottom:18px;color:#fff}.account-small{font-size:.85rem}.account-dashboard{border-top:1px solid #e5e9e5;margin-top:28px;padding-top:22px}.account-dashboard h2{font-size:1.35rem;margin:0 0 8px}.customer-welcome{display:flex;align-items:center;gap:16px;margin:24px 0}.customer-welcome img{border-radius:50%;object-fit:cover}.customer-welcome h2{font-size:1.4rem;margin:2px 0}.account-order{border:1px solid #e5e9e5;border-radius:12px;padding:14px;margin:12px 0}.account-order-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.account-order-items{padding-left:20px;color:#66716a}.account-legal{font-size:.82rem;margin-top:22px}
+:root{--dash-ink:#17221b;--dash-muted:#718078;--dash-line:#e6ece7;--dash-green:#176b43;--dash-soft:#f4f8f5}
+.account-wrap{max-width:1120px;margin:42px auto 76px;padding:0 22px}.account-back{display:inline-block;margin-bottom:20px;color:#fff}.account-shell{background:#fff;color:var(--dash-ink);border:1px solid var(--dash-line);border-radius:22px;overflow:hidden;box-shadow:0 20px 70px #00000012}.signin-panel{max-width:560px;margin:0 auto;padding:clamp(25px,5vw,48px)}.signin-panel h1{font-size:clamp(2rem,6vw,3rem);line-height:1.08;margin:14px 0}.signin-panel p{color:var(--dash-muted);line-height:1.65}.google-signin{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;margin:26px 0 14px;padding:15px 18px;border:1px solid #d7ded8;border-radius:11px;background:#fff;color:#18201b;font:inherit;font-weight:700;cursor:pointer}.google-signin:hover{background:#f7f9f7}.google-signin:disabled{opacity:.6;cursor:wait}.google-mark{width:19px;height:19px}.account-view[hidden]{display:none}.dashboard-layout{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:650px}.dash-sidebar{background:#f7faf7;border-right:1px solid var(--dash-line);padding:28px 18px}.dash-brand{font-size:.78rem;font-weight:800;letter-spacing:.13em;color:var(--dash-green);margin:0 10px 28px}.dash-nav{display:grid;gap:7px}.dash-nav a{display:flex;align-items:center;gap:12px;text-decoration:none;color:#536158;padding:12px 13px;border-radius:10px;font-size:.93rem;font-weight:650}.dash-nav a:hover,.dash-nav a.active{background:#e8f2eb;color:#145b38}.dash-nav .nav-icon{width:22px;text-align:center;font-size:1.1rem}.dash-help{margin:32px 8px 0;padding:15px;background:#edf4ef;border-radius:12px;font-size:.82rem;color:#5d6d62;line-height:1.5}.dash-main{padding:clamp(22px,4vw,42px);min-width:0}.dash-topline{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}.dash-eyebrow{font-size:.73rem;font-weight:800;letter-spacing:.14em;color:var(--dash-green)}.dash-user{display:flex;align-items:center;gap:10px;color:#5d6c62;font-size:.84rem}.dash-user img{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#e8eee9}.dash-title{font-size:clamp(1.8rem,4vw,2.55rem);line-height:1.15;margin:24px 0 7px}.dash-subtitle{color:var(--dash-muted);margin:0 0 28px;line-height:1.6}.dash-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 28px}.dash-stat{border:1px solid var(--dash-line);border-radius:14px;padding:18px;background:#fff}.dash-stat span{display:block;color:var(--dash-muted);font-size:.8rem;margin-bottom:9px}.dash-stat strong{font-size:1.7rem;letter-spacing:-.04em}.dash-stat small{display:block;color:#7d8981;font-size:.75rem;margin-top:5px}.dash-section{margin:28px 0}.dash-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.dash-section h2{font-size:1.15rem;margin:0}.dash-section-head a,.dash-link{color:var(--dash-green);font-weight:700;text-decoration:none;font-size:.86rem}.dash-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.dash-action{display:flex;gap:15px;align-items:flex-start;padding:18px;border:1px solid var(--dash-line);border-radius:14px;text-decoration:none;color:var(--dash-ink);transition:.15s}.dash-action:hover{border-color:#b8d3c1;background:#fbfdfb;transform:translateY(-1px)}.dash-action-icon{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:#eaf3ed;color:#176b43;font-size:1.25rem}.dash-action strong{display:block;margin:1px 0 5px}.dash-action small{display:block;color:var(--dash-muted);line-height:1.45}.orders-list{display:grid;gap:10px}.account-order{border:1px solid var(--dash-line);border-radius:13px;padding:15px}.account-order-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.account-order-head strong{font-size:.93rem}.order-status{font-size:.74rem;font-weight:750;text-transform:capitalize;color:#176b43;background:#eaf4ed;padding:5px 9px;border-radius:99px}.account-order p{margin:8px 0 0;color:var(--dash-muted);font-size:.84rem}.account-order-items{padding-left:20px;color:#66716a;font-size:.85rem}.dash-empty{border:1px dashed #d8e2da;border-radius:13px;padding:22px;text-align:center;background:#fbfdfb}.dash-empty strong{display:block;margin-bottom:6px}.dash-empty p{color:var(--dash-muted);font-size:.87rem;margin:0 0 14px}.dash-empty a{display:inline-block;padding:10px 15px;border-radius:9px;background:#173c29;color:#fff;text-decoration:none;font-size:.84rem;font-weight:700}.profile-card{display:flex;align-items:center;gap:15px;border:1px solid var(--dash-line);border-radius:14px;padding:17px}.profile-card img{width:54px;height:54px;border-radius:50%;object-fit:cover;background:#e8eee9}.profile-card strong{display:block}.profile-card p{color:var(--dash-muted);font-size:.85rem;margin:5px 0 0}.dash-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--dash-line);padding-top:20px;margin-top:30px}.signout{border:1px solid #dbe3dc;background:white;color:#445249;border-radius:9px;padding:10px 15px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}.account-note{min-height:20px;color:#176b43;font-size:.88rem;margin-top:12px}.account-note[data-state=error]{color:#a32828}.account-legal{color:#7c8980;font-size:.77rem;line-height:1.5;margin:14px 0 0}.account-view[hidden],#google-signin-button[hidden]{display:none!important}
+@media(max-width:760px){.dashboard-layout{grid-template-columns:1fr}.dash-sidebar{border-right:0;border-bottom:1px solid var(--dash-line);padding:13px 14px}.dash-brand{display:none}.dash-nav{display:flex;overflow-x:auto;gap:5px}.dash-nav a{white-space:nowrap;padding:10px 11px;font-size:.82rem}.dash-nav .nav-icon{display:none}.dash-help{display:none}.dash-stats{gap:9px}.dash-stat{padding:13px}.dash-stat strong{font-size:1.4rem}.dash-actions{grid-template-columns:1fr}.dash-main{padding:23px 18px}}
+@media(max-width:380px){.dash-stats{grid-template-columns:1fr}.dash-stat{display:flex;justify-content:space-between;align-items:center}.dash-stat span{margin:0}.dash-stat small{display:none}}
 </style>
 </head>
 <body>
@@ -14,26 +17,60 @@
 <header class="site-header"><a class="brand" href="index.html"><span class="brand-symbol">A.</span><span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span></a><nav class="nav"><a href="store.html">Unique Store</a><a href="unique-services.html">Unique Services</a><a class="nav-cta" href="index.html">Company website ↗</a></nav></header>
 <main class="account-wrap">
 <a class="account-back" href="store.html">← Back to Unique Store</a>
-<section class="account-panel">
-<div class="section-kicker">ARFTECH / CUSTOMER ACCESS</div>
+<section class="account-shell">
+<div id="signin-view" class="signin-panel">
+<div class="dash-eyebrow">ARFTECH / CUSTOMER ACCESS</div>
 <h1>Your account.<br><em>Your connected services.</em></h1>
-<p>Sign in to manage your customer activity. You can still browse Unique Store without an account.</p>
+<p>Sign in with Google to open your personal ARFTECH customer dashboard. You can browse the Store and Services without signing in.</p>
 <button id="google-signin-button" class="google-signin" type="button"><svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 38.05 46.98 31.93 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.55 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.45-4.88 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
-<div id="signed-in-view" class="account-view" hidden>
-  <div class="customer-welcome">
-    <img id="customer-avatar" alt="" width="52" height="52" hidden>
-    <div><p class="account-small">SIGNED IN WITH GOOGLE</p><h2 id="customer-name">Welcome</h2><p id="signed-in-message" class="account-small"></p></div>
-  </div>
-  <section class="account-dashboard" aria-labelledby="orders-heading">
-    <h2 id="orders-heading">Your orders</h2>
-    <p class="account-small">Your Unique Store and Unique Services order history will appear here.</p>
-    <div id="customer-orders" aria-live="polite"><p class="account-small">Loading your orders…</p></div>
-    <button id="orders-more" class="account-action" type="button" hidden>Load more orders</button>
-  </section>
-  <button id="signout-button" class="account-action" type="button">Sign out</button>
-</div>
 <p id="account-note" class="account-note" role="status" aria-live="polite"></p>
-<p class="account-legal">Your customer identity is managed separately from ARFTECH staff administration. Your customer identity is protected by Google sign-in.</p>
+<p class="account-legal">Google sign-in only. Your customer identity is separate from ARFTECH staff administration.</p>
+</div>
+<div id="signed-in-view" class="account-view" hidden>
+<div class="dashboard-layout">
+<aside class="dash-sidebar">
+<div class="dash-brand">ARFTECH CUSTOMER</div>
+<nav class="dash-nav" aria-label="Customer dashboard">
+<a class="active" href="#overview"><span class="nav-icon">⌂</span>Overview</a>
+<a href="#orders"><span class="nav-icon">▤</span>My orders</a>
+<a href="store.html"><span class="nav-icon">▣</span>Unique Store</a>
+<a href="unique-services.html"><span class="nav-icon">◇</span>Unique Services</a>
+<a href="#profile"><span class="nav-icon">◎</span>My profile</a>
+</nav>
+<div class="dash-help">Need help with an order or service? Contact our team at <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a>.</div>
+</aside>
+<div class="dash-main" id="overview">
+<div class="dash-topline">
+<div class="dash-eyebrow">CUSTOMER DASHBOARD / OVERVIEW</div>
+<div class="dash-user"><img id="customer-avatar" alt="" hidden><span id="dash-user-email"></span></div>
+</div>
+<h1 class="dash-title">Welcome back, <span id="customer-name">Customer</span>.</h1>
+<p class="dash-subtitle">Your ARFTECH activity, purchases and connected services in one place.</p>
+<div class="dash-stats">
+<div class="dash-stat"><span>Total orders</span><strong id="orders-count">—</strong><small>Unique Store &amp; Services</small></div>
+<div class="dash-stat"><span>Active orders</span><strong id="active-orders-count">—</strong><small>Currently being processed</small></div>
+<div class="dash-stat"><span>Account status</span><strong id="account-status">Checking</strong><small>Google customer account</small></div>
+</div>
+<section class="dash-section">
+<div class="dash-section-head"><h2>Quick access</h2></div>
+<div class="dash-actions">
+<a class="dash-action" href="store.html"><span class="dash-action-icon">▣</span><span><strong>Explore Unique Store</strong><small>Shop products and discover available offers.</small></span></a>
+<a class="dash-action" href="unique-services.html"><span class="dash-action-icon">◇</span><span><strong>Explore Unique Services</strong><small>Browse services and find what you need.</small></span></a>
+</div>
+</section>
+<section class="dash-section" id="orders">
+<div class="dash-section-head"><h2>Recent orders</h2><a href="store.html">Continue shopping →</a></div>
+<div id="customer-orders" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading your order history…</p></div></div>
+<button id="orders-more" class="signout" type="button" hidden>Load more orders</button>
+</section>
+<section class="dash-section" id="profile">
+<div class="dash-section-head"><h2>Your profile</h2></div>
+<div class="profile-card"><img id="profile-avatar" alt="" hidden><div><strong id="profile-name">Customer</strong><p id="signed-in-message"></p><p>Signed in securely with Google</p></div></div>
+</section>
+<div class="dash-bottom"><p class="account-legal">Your customer identity is separate from ARFTECH staff administration.</p><button id="signout-button" class="signout" type="button">Sign out</button></div>
+</div>
+</div>
+</div>
 </section>
 </main>
 <footer class="footer"><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH LIMITED. All rights reserved.</span><a href="index.html">ARFTECH.COM.NG</a></div></footer>
