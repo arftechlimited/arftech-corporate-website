@@ -1,0 +1,54 @@
+name: Customer account checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "account.html"
+      - "account.js"
+      - ".github/workflows/customer-account-checks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "account.html"
+      - "account.js"
+      - ".github/workflows/customer-account-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-customer-account:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check customer JavaScript syntax
+        run: node --check account.js
+      - name: Check dashboard IDs and JavaScript selectors
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('account.html', 'utf8');
+          const js = fs.readFileSync('account.js', 'utf8');
+          const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+          const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+          const idSet = new Set(ids);
+          const selectors = [...new Set([...js.matchAll(/querySelector\\(["']#([^"']+)["']\\)/g)].map(match => match[1]))];
+          const missing = selectors.filter(id => !idSet.has(id) && id !== 'profile-avatar');
+          if (duplicates.length) {
+            console.error('Duplicate HTML IDs:', duplicates.join(', '));
+            process.exitCode = 1;
+          }
+          if (missing.length) {
+            console.error('JavaScript selectors without HTML elements:', missing.join(', '));
+            process.exitCode = 1;
+          }
+          if (!duplicates.length && !missing.length) {
+            console.log(`Validated ${ids.length} HTML IDs and ${selectors.length} JavaScript selectors.`);
+          }
+          NODE
