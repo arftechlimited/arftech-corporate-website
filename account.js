@@ -1,4 +1,4 @@
-import { createAuthClient } from "https://esm.sh/@neon/auth";
+import { createAuthClient } from "https://esm.sh/@neondatabase/auth";
 
 const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
 const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
@@ -21,25 +21,29 @@ function reportError(error) {
   showNote(message, "error");
 }
 async function getCustomerAccessToken() {
-  // Neon Managed Auth exposes JWTs through token().data.token.
-  // If token creation races session restoration, re-check the existing
-  // session and retry once; never sign the customer out or create a new account.
-  let tokenResult = await auth.token();
+  // Neon Auth's browser session includes a short-lived JWT access token.
+  // Prefer the documented token endpoint, then fall back to the JWT already
+  // attached to the refreshed session when the endpoint response is empty.
+  let tokenResult = typeof auth.token === "function" ? await auth.token() : null;
   if (tokenResult?.error) throw tokenResult.error;
   let token = tokenResult?.data?.token;
   if (typeof token === "string" && token.length > 0) return token;
 
-  const sessionResult = await auth.getSession();
+  const sessionResult = await auth.getSession({ forceFetch: true });
   if (sessionResult?.error) throw sessionResult.error;
-  if (!sessionResult?.data?.user) {
+  const session = sessionResult?.data?.session;
+  if (!sessionResult?.data?.user && !session?.user) {
     throw new Error("Your sign-in session is no longer available. Please sign in again.");
   }
 
-  tokenResult = await auth.token();
-  if (tokenResult?.error) throw tokenResult.error;
-  token = tokenResult?.data?.token;
+  token = session?.access_token || session?.accessToken || null;
   if (typeof token !== "string" || token.length === 0) {
-    throw new Error("Neon Auth has an active session but did not issue a customer access token. Refresh the page and try again.");
+    tokenResult = typeof auth.token === "function" ? await auth.token() : null;
+    if (tokenResult?.error) throw tokenResult.error;
+    token = tokenResult?.data?.token;
+  }
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("Google sign-in is active, but Neon did not return a customer JWT. Please sign out and sign in again.");
   }
   return token;
 }
