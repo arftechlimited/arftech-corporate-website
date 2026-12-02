@@ -27,6 +27,25 @@
 .profile-form-actions[hidden]{display:none}
 .profile-save-button:disabled,.profile-edit-button:disabled{opacity:.55;cursor:wait}
 @media(max-width:560px){.profile-fields{grid-template-columns:1fr}.profile-panel-head{align-items:flex-start}.profile-edit-button{white-space:nowrap}}
+</style><style>
+/* Customer dashboard navigation refinements */
+@media(min-width:761px){
+  .dash-sidebar{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow-y:auto}
+  .dash-nav a{transition:background .16s ease,color .16s ease}
+}
+.dash-nav a[aria-current="location"]{background:#e8f2eb;color:#145b38}
+.dash-nav a:focus-visible,.dash-action:focus-visible,.signout:focus-visible,.profile-edit-button:focus-visible,.profile-save-button:focus-visible{outline:3px solid #79b68e;outline-offset:3px}
+#overview,#orders,#wallet,#profile{scroll-margin-top:92px}
+@media(max-width:760px){
+  .dash-sidebar{position:sticky;top:0;z-index:20;background:#f7faf7;box-shadow:0 5px 14px #14251a0a}
+  .dash-nav{scrollbar-width:none;overscroll-behavior-x:contain;padding:2px 0}
+  .dash-nav::-webkit-scrollbar{display:none}
+  .dash-nav a{flex:0 0 auto;min-height:42px}
+  .dash-main{scroll-margin-top:76px}
+}
+@media(prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+}
 </style></head>
 <body>
 <div class="announcement"><span class="status-dot"></span> ARFTECH CUSTOMER PLATFORM</div>
