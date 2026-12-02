@@ -129,7 +129,7 @@ function updateCheckoutTotal() {
   checkoutDialog.querySelector("#store-checkout-total").textContent = formatStoreNaira(Number(checkoutSelection.item.price) * quantity);
 }
 function openStoreCheckout(item) {
-  if (!isStorePayable(item)) return;
+  if (!STORE_WALLET_CHECKOUT_ENABLED || !isStorePayable(item)) return;
   checkoutSelection = { item, idempotencyKey: "" };
   const product = checkoutDialog.querySelector(".store-checkout-product");
   product.replaceChildren();
@@ -149,6 +149,10 @@ function openStoreCheckout(item) {
   checkoutDialog.showModal();
 }
 checkoutDialog.querySelector(".store-checkout-confirm").addEventListener("click", async () => {
+  if (!STORE_WALLET_CHECKOUT_ENABLED) {
+    checkoutDialog.querySelector(".store-checkout-status").textContent = "Wallet checkout is temporarily unavailable while secure account integration is completed.";
+    return;
+  }
   if (!checkoutSelection) return;
   const button = checkoutDialog.querySelector(".store-checkout-confirm");
   const status = checkoutDialog.querySelector(".store-checkout-status");
