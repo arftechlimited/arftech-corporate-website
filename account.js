@@ -2,7 +2,7 @@ const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aw
 const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
 let auth;
 const note = document.querySelector("#account-note");
-const authReady = import("https://esm.sh/@neondatabase/auth@latest?bundle")
+const authReady = import("https://esm.sh/@neon/auth?bundle")
   .then(({ createAuthClient }) => {
     if (typeof createAuthClient !== "function") throw new Error("Neon Auth SDK did not load correctly.");
     auth = createAuthClient(AUTH_URL);
