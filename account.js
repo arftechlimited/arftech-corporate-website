@@ -41,17 +41,21 @@ async function getCustomerAccessToken() {
   }
   return token;
 }
-async function customerRequest(path) {
+async function customerRequest(path, options = {}) {
   const token = await getCustomerAccessToken();
+  const headers = { Authorization: "Bearer " + token };
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(PLATFORM_API_URL + path, {
-    headers: { Authorization: "Bearer " + token },
+    method: options.method || "GET",
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
     cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = result.error === "unauthorized"
+    const message = result.message || (result.error === "unauthorized"
       ? "Your Google session is active, but the customer API could not verify its access token."
-      : result.error || "Customer account service is temporarily unavailable.";
+      : result.error || "Customer account service is temporarily unavailable.");
     throw new Error(message);
   }
   return result;
@@ -103,6 +107,106 @@ async function loadCustomerOrders() {
   orderOffset = orders.length;
   document.querySelector("#orders-more").hidden = orderOffset < 10;
 }
+function walletMoney(value) {
+  return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(Number(value || 0));
+}
+async function loadCustomerWallet() {
+  const status = document.querySelector("#wallet-account-status");
+  const details = document.querySelector("#wallet-account-details");
+  const form = document.querySelector("#wallet-account-form");
+  try {
+    const result = await customerRequest("/api/customer/wallet");
+    const wallet = result.wallet || {};
+    const account = result.account || null;
+    document.querySelector("#wallet-balance").textContent = walletMoney(wallet.balance);
+    document.querySelector("#wallet-transaction-count").textContent = String(wallet.posted_transactions ?? 0);
+    document.querySelector("#wallet-account-name").textContent = account?.account_name || "Not assigned yet";
+    document.querySelector("#wallet-account-number").textContent = account?.account_number || "—";
+    document.querySelector("#wallet-bank-name").textContent = account?.bank_name || "Awaiting assignment";
+    status.textContent = account?.status === "active" ? "Ready to receive bank transfers" :
+      account?.status === "pending" ? "Account assignment is processing. Refresh shortly." :
+      account?.status === "failed" ? "Account assignment needs attention. You can try again." :
+      "Request your personal bank account number below.";
+    details.hidden = !account?.account_number;
+    form.querySelector("button[type=submit]").disabled = account?.status === "active" || account?.status === "pending";
+    const list = document.querySelector("#wallet-transactions");
+    list.replaceChildren();
+    const txs = Array.isArray(result.transactions) ? result.transactions : [];
+    if (!txs.length) {
+      const empty = document.createElement("p");
+      empty.className = "account-small";
+      empty.textContent = "No wallet funding activity yet.";
+      list.append(empty);
+    } else {
+      for (const tx of txs) {
+        const row = document.createElement("article");
+        row.className = "account-order";
+        const head = document.createElement("div");
+        head.className = "account-order-head";
+        const label = document.createElement("strong");
+        label.textContent = tx.description || "Wallet transaction";
+        const amount = document.createElement("strong");
+        amount.textContent = (tx.direction === "credit" ? "+" : "−") + walletMoney(Number(tx.amount_kobo || 0) / 100);
+        head.append(label, amount);
+        const meta = document.createElement("p");
+        meta.className = "account-small";
+        meta.textContent = [tx.status, tx.created_at ? new Date(tx.created_at).toLocaleString() : ""].filter(Boolean).join(" · ");
+        row.append(head, meta);
+        list.append(row);
+      }
+    }
+  } catch (error) {
+    document.querySelector("#wallet-balance").textContent = "Unavailable";
+    status.textContent = error.message || "Wallet service is not available yet.";
+    details.hidden = true;
+    form.querySelector("button[type=submit]").disabled = false;
+  }
+}
+document.querySelector("#wallet-account-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const phone = form.querySelector("#wallet-phone").value.trim();
+  const bvn = form.querySelector("#wallet-bvn").value.trim();
+  const accountNumber = form.querySelector("#wallet-bank-account").value.trim();
+  const bankCode = form.querySelector("#wallet-bank-code").value.trim();
+  const note = document.querySelector("#wallet-request-note");
+  if (!phone) { note.textContent = "Enter your phone number first."; note.dataset.state = "error"; return; }
+  if (!bvn && !(accountNumber && bankCode)) {
+    note.textContent = "If Paystack requests identity verification, provide your BVN or your bank account number and bank code.";
+  } else {
+    note.textContent = "Your verification details will be sent securely to Paystack and will not be stored by ARFTECH.";
+  }
+  note.dataset.state = "";
+  button.disabled = true;
+  try {
+    await customerRequest("/api/customer/profile", {
+      method: "PUT",
+      body: { phone_number: phone, country_code: "NG", preferred_currency: "NGN" },
+    });
+    const result = await customerRequest("/api/customer/wallet", {
+      method: "POST",
+      body: {
+        consent: document.querySelector("#wallet-dva-consent").checked,
+        preferred_bank: "titan-paystack",
+        ...(bvn ? { bvn } : {}),
+        ...(accountNumber && bankCode ? { account_number: accountNumber, bank_code: bankCode } : {}),
+      },
+    });
+    note.textContent = result.message || "Your bank account assignment has been requested.";
+    note.dataset.state = "success";
+    form.querySelector("#wallet-bvn").value = "";
+    form.querySelector("#wallet-bank-account").value = "";
+    form.querySelector("#wallet-bank-code").value = "";
+    await loadCustomerWallet();
+  } catch (error) {
+    note.textContent = error.message || "We could not request your bank account. Please try again.";
+    note.dataset.state = "error";
+    button.disabled = false;
+  }
+});
+document.querySelector("#wallet-refresh").addEventListener("click", loadCustomerWallet);
+
 async function syncCustomerIdentity(user) {
   const status = document.querySelector("#customer-api-status") || document.createElement("p");
   status.id = "customer-api-status";
@@ -115,6 +219,7 @@ async function syncCustomerIdentity(user) {
     status.textContent = "Your customer account is ready.";
     status.dataset.state = "success";
     await loadCustomerOrders();
+    await loadCustomerWallet();
   } catch (error) {
     status.textContent = error?.message || "Customer services are temporarily unavailable.";
     status.dataset.state = "error";
