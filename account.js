@@ -1,5 +1,5 @@
-const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
-const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
+const AUTH_URL = "https://ep-curly-morning-bgp3nb8z.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth";
+const PLATFORM_API_URL = "https://arftech-wallet-api-test.onrender.com";
 let auth;
 const note = document.querySelector("#account-note");
 const authReady = import("https://esm.sh/@neondatabase/auth@latest?bundle")
@@ -15,7 +15,7 @@ function showNote(message, state = "") {
 }
 function showView(name) {
   document.querySelector("#signed-in-view").hidden = name !== "signed-in";
-  document.querySelector("#google-signin-button").hidden = name === "signed-in";
+  document.querySelector("#signin-panel").hidden = name === "signed-in";
   showNote("");
 }
 function reportError(error) {
@@ -35,9 +35,9 @@ async function getCustomerAccessToken() {
   const token = tokenPayload?.data?.token || tokenPayload?.token || null;
   if (!tokenResponse.ok || typeof token !== "string" || !token.length) {
     if (tokenResponse.status === 401 || tokenResponse.status === 403) {
-      throw new Error("Your Google sign-in session has expired. Please sign in again.");
+      throw new Error("Your session has expired. Please sign in again.");
     }
-    throw new Error("Google sign-in is active, but Neon could not issue a customer access token. Please sign out and sign in again.");
+    throw new Error("Neon could not issue a customer access token. Please sign in again.");
   }
   return token;
 }
@@ -50,7 +50,7 @@ async function customerRequest(path) {
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = result.error === "unauthorized"
-      ? "Your Google session is active, but the customer API could not verify its access token."
+      ? "Your customer session could not be verified by the test API."
       : result.error || "Customer account service is temporarily unavailable.";
     throw new Error(message);
   }
@@ -96,6 +96,20 @@ function renderOrders(orders, append = false) {
   }
 }
 let orderOffset = 0;
+async function loadCustomerWallet() {
+  const result = await customerRequest("/api/customer/wallet");
+  const wallet = result.wallet || result;
+  const balance = Number(wallet.balance_kobo || 0) / 100;
+  document.querySelector("#wallet-balance").textContent = new Intl.NumberFormat("en-NG", {style:"currency",currency:"NGN"}).format(balance);
+  const list = document.querySelector("#wallet-transactions"); list.replaceChildren();
+  for (const tx of (wallet.transactions || [])) {
+    const item = document.createElement("p"); item.className = "account-small";
+    const amount = Number(tx.amount_kobo || 0) / 100;
+    item.textContent = (tx.description || tx.type || "Wallet transaction") + " · " + (tx.direction === "credit" ? "+" : "−") + new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(amount) + " · " + (tx.status || "posted");
+    list.append(item);
+  }
+  if (!list.children.length) { const empty = document.createElement("p"); empty.className = "account-small"; empty.textContent = "No wallet transactions yet."; list.append(empty); }
+}
 async function loadCustomerOrders() {
   const result = await customerRequest("/api/customer/orders?limit=10&offset=0");
   const orders = result.orders || [];
@@ -114,7 +128,7 @@ async function syncCustomerIdentity(user) {
     if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
     status.textContent = "Your customer account is ready.";
     status.dataset.state = "success";
-    await loadCustomerOrders();
+    await Promise.all([loadCustomerOrders(), loadCustomerWallet()]);
   } catch (error) {
     status.textContent = error?.message || "Customer services are temporarily unavailable.";
     status.dataset.state = "error";
@@ -142,18 +156,24 @@ async function refreshSession() {
   } catch (error) { showView("signin"); reportError(error); }
 }
 
-document.querySelector("#google-signin-button").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  showNote("Connecting to Google…");
+document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault(); const form = event.currentTarget; const button = event.submitter;
+  const email = form.elements.email.value.trim(), password = form.elements.password.value, name = form.elements.name.value.trim();
+  const mode = button && button.dataset.mode || "signin"; button.disabled = true;
+  showNote(mode === "signup" ? "Creating your test customer account…" : "Signing in…");
   try {
     await authReady;
-    const result = await auth.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
-    if (result?.error) throw result.error;
-  } catch (error) {
-    reportError(error);
-    button.disabled = false;
-  }
+    const result = mode === "signup" ? await auth.signUp.email({name,email,password,callbackURL:window.location.origin+"/account.html"}) : await auth.signIn.email({email,password,callbackURL:window.location.origin+"/account.html"});
+    if (result && result.error) throw result.error;
+    showNote(mode === "signup" ? "Account created. Your test account is ready." : "Signed in successfully.", "success");
+    await refreshSession();
+  } catch (error) { reportError(error); } finally { button.disabled = false; }
+});
+document.querySelector("#forgot-password-button").addEventListener("click", async () => {
+  const email = document.querySelector("#customer-email").value.trim();
+  if (!email) { showNote("Enter your email address first.", "error"); return; }
+  try { await authReady; const result = await auth.requestPasswordReset({email,redirectTo:window.location.origin+"/account.html"}); if (result && result.error) throw result.error; showNote("If an account exists for that email, password-reset instructions will be sent.", "success"); }
+  catch (error) { reportError(error); }
 });
 document.querySelector("#orders-more").addEventListener("click", async (event) => {
   const button = event.currentTarget;
