@@ -98,14 +98,14 @@ function renderOrders(orders, append = false) {
 let orderOffset = 0;
 async function loadCustomerWallet() {
   const result = await customerRequest("/api/customer/wallet");
-  const wallet = result.wallet || result;
+  const wallet = result.wallet || {};
   const balance = Number(wallet.balance_kobo || 0) / 100;
   document.querySelector("#wallet-balance").textContent = new Intl.NumberFormat("en-NG", {style:"currency",currency:"NGN"}).format(balance);
   const list = document.querySelector("#wallet-transactions"); list.replaceChildren();
-  for (const tx of (wallet.transactions || [])) {
+  for (const tx of (result.transactions || [])) {
     const item = document.createElement("p"); item.className = "account-small";
     const amount = Number(tx.amount_kobo || 0) / 100;
-    item.textContent = (tx.description || tx.type || "Wallet transaction") + " · " + (tx.direction === "credit" ? "+" : "−") + new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(amount) + " · " + (tx.status || "posted");
+    item.textContent = (tx.description || tx.transaction_type || "Wallet transaction") + " · " + (tx.direction === "credit" ? "+" : "−") + new Intl.NumberFormat("en-NG",{style:"currency",currency:tx.currency || "NGN"}).format(amount) + " · " + (tx.status || "pending");
     list.append(item);
   }
   if (!list.children.length) { const empty = document.createElement("p"); empty.className = "account-small"; empty.textContent = "No wallet transactions yet."; list.append(empty); }
@@ -159,7 +159,7 @@ async function refreshSession() {
 document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
   event.preventDefault(); const form = event.currentTarget; const button = event.submitter;
   const email = form.elements.email.value.trim(), password = form.elements.password.value, name = form.elements.name.value.trim();
-  const mode = button && button.dataset.mode || "signin"; button.disabled = true;
+  const mode = button && button.dataset.mode || "signin"; if (mode === "signup" && !name) { showNote("Enter your full name to create an account.", "error"); return; } button.disabled = true;
   showNote(mode === "signup" ? "Creating your test customer account…" : "Signing in…");
   try {
     await authReady;
