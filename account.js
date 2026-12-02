@@ -1,4 +1,4 @@
-const AUTH_URL = "https://ep-cool-dew-bglgflzv.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
+const AUTH_URL = "https://ep-curly-morning-bgp3nb8z.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth";
 const PLATFORM_API_URL = "https://arftech-wallet-api-test.onrender.com";
 let auth;
 let pendingEmail = "";
