@@ -12,6 +12,8 @@ const enquiryPanel = enquirySection?.querySelector(".store-form-panel");
 const enquiryForm = document.querySelector("#store-enquiry-form");
 const enquiryItem = document.querySelector("#store-item");
 const enquiryProductId = document.querySelector("#store-product-id");
+// Keep Store wallet payments disabled until the customer identity and checkout APIs are aligned and end-to-end tested.
+const STORE_WALLET_CHECKOUT_ENABLED = false;
 const STORE_AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
 const STORE_PLATFORM_API = "https://arftech-platform-api-mc83.onrender.com";
 let storeAuth;
@@ -332,7 +334,7 @@ function renderStore(selectedCategory = "All categories") {
   } else {
     productRoot.innerHTML = visible.map(item => {
       const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
-      const canPay = isStorePayable(item);
+      const canPay = STORE_WALLET_CHECKOUT_ENABLED && isStorePayable(item);
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.slice(0, 3).filter(url => typeof url === "string" && url.startsWith("https://")) : [];
       const image = images[0] ? displayImageUrl(images[0]) : "";
       const video = typeof item.videoUrl === "string" ? displayVideoUrl(item.videoUrl) : "";
