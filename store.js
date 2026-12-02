@@ -12,6 +12,32 @@ const enquiryPanel = enquirySection?.querySelector(".store-form-panel");
 const enquiryForm = document.querySelector("#store-enquiry-form");
 const enquiryItem = document.querySelector("#store-item");
 const enquiryProductId = document.querySelector("#store-product-id");
+const STORE_AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
+const STORE_PLATFORM_API = "https://arftech-platform-api-mc83.onrender.com";
+let storeAuth;
+let storeAuthReady;
+async function getStoreCustomerToken() {
+  if (!storeAuthReady) {
+    storeAuthReady = import("https://esm.sh/@neondatabase/auth@latest?bundle").then(({ createInternalNeonAuth }) => {
+      if (typeof createInternalNeonAuth !== "function") throw new Error("Customer sign-in is temporarily unavailable.");
+      storeAuth = createInternalNeonAuth(STORE_AUTH_URL);
+      if (typeof storeAuth.getJWTToken !== "function") throw new Error("Secure customer session is unavailable.");
+      return storeAuth;
+    });
+  }
+  await storeAuthReady;
+  const token = await storeAuth.getJWTToken();
+  if (typeof token !== "string" || !token) throw new Error("Please sign in to your ARFTECH account before purchasing.");
+  return token;
+}
+function isStorePayable(item) {
+  return !!item && item.verified === true && item.paymentEnabled === true && item.isPublished === true &&
+    item.workflowStatus === "approved" && String(item.currency || "").toUpperCase() === "NGN" &&
+    String(item.availability || "").toLowerCase().replace(/[ -]/g, "_") !== "out_of_stock" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(item.id || "")) &&
+    Number.isFinite(Number(item.price)) && Number(item.price) > 0;
+}
+
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
@@ -60,6 +86,74 @@ function openEnquiry(item) {
   enquiryDialog.showModal();
   enquiryItem.focus();
 }
+
+
+function setupCheckoutDialog() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "store-checkout-dialog";
+  dialog.setAttribute("aria-labelledby", "store-checkout-title");
+  dialog.innerHTML = '<div class="store-checkout-head"><div><div class="section-kicker">ARFTECH / SECURE CHECKOUT</div><h2 id="store-checkout-title">Buy with your <em>ARFTECH Wallet.</em></h2><p>Review your order. Your wallet is only charged after you confirm.</p></div><button class="store-checkout-close" type="button" aria-label="Close checkout">×</button></div><div class="store-checkout-product"></div><label for="store-checkout-quantity">Quantity</label><select id="store-checkout-quantity"></select><div class="store-checkout-total"><span>Total to pay</span><strong id="store-checkout-total">₦0.00</strong></div><p class="store-checkout-status" role="status" aria-live="polite"></p><div class="store-checkout-actions"><a class="store-checkout-signin" href="account.html">Sign in / Create account</a><button class="store-checkout-confirm" type="button">Confirm purchase</button></div><p class="store-checkout-footnote">Prices are revalidated by ARFTECH before payment. Orders appear in your customer dashboard.</p>';
+  document.body.append(dialog);
+  dialog.querySelector(".store-checkout-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  return dialog;
+}
+const checkoutDialog = setupCheckoutDialog();
+let checkoutSelection = null;
+function formatStoreNaira(value) { return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(value); }
+function updateCheckoutTotal() {
+  if (!checkoutSelection) return;
+  const quantity = Number(checkoutDialog.querySelector("#store-checkout-quantity").value || 1);
+  checkoutDialog.querySelector("#store-checkout-total").textContent = formatStoreNaira(Number(checkoutSelection.item.price) * quantity);
+}
+function openStoreCheckout(item) {
+  if (!isStorePayable(item)) return;
+  checkoutSelection = { item, idempotencyKey: crypto.randomUUID() };
+  const product = checkoutDialog.querySelector(".store-checkout-product");
+  product.replaceChildren();
+  const name = document.createElement("strong"); name.textContent = item.name;
+  const price = document.createElement("span"); price.textContent = formatStoreNaira(Number(item.price)) + " each";
+  product.append(name, price);
+  const quantity = checkoutDialog.querySelector("#store-checkout-quantity");
+  quantity.replaceChildren(...Array.from({ length: 20 }, (_, index) => { const option = document.createElement("option"); option.value = String(index + 1); option.textContent = String(index + 1); return option; }));
+  quantity.value = "1";
+  quantity.onchange = updateCheckoutTotal;
+  checkoutDialog.querySelector(".store-checkout-status").textContent = "";
+  checkoutDialog.querySelector(".store-checkout-confirm").disabled = false;
+  checkoutDialog.querySelector(".store-checkout-confirm").textContent = "Confirm purchase";
+  checkoutDialog.querySelector(".store-checkout-signin").textContent = "Sign in / Create account";
+  checkoutDialog.querySelector(".store-checkout-signin").href = "account.html";
+  updateCheckoutTotal();
+  checkoutDialog.showModal();
+}
+checkoutDialog.querySelector(".store-checkout-confirm").addEventListener("click", async () => {
+  if (!checkoutSelection) return;
+  const button = checkoutDialog.querySelector(".store-checkout-confirm");
+  const status = checkoutDialog.querySelector(".store-checkout-status");
+  const quantity = Number(checkoutDialog.querySelector("#store-checkout-quantity").value || 1);
+  button.disabled = true; button.textContent = "Processing securely…"; status.textContent = "Verifying your account and wallet. Please wait.";
+  try {
+    const token = await getStoreCustomerToken();
+    const response = await fetch(STORE_PLATFORM_API + "/api/customer/store-checkout", {
+      method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: "Bearer " + token },
+      cache: "no-store", body: JSON.stringify({ idempotency_key: checkoutSelection.idempotencyKey, items: [{ product_id: checkoutSelection.item.id, quantity }] })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (result.error === "insufficient_wallet_balance") throw new Error("Insufficient wallet balance. Required: " + formatStoreNaira(Number(result.required || 0)) + "; available: " + formatStoreNaira(Number(result.available || 0)) + ". Fund your wallet and retry.");
+      if (response.status === 401 || result.error === "unauthorized") throw new Error("Please sign in to your ARFTECH account, then return to the Store to complete checkout.");
+      if (result.error === "product_not_available_for_payment") throw new Error("This product is no longer available for online payment. Please make an enquiry.");
+      throw new Error(result.error === "catalogue_temporarily_unavailable" ? "Product verification is temporarily unavailable. Please try again shortly." : "We could not complete checkout. Please retry safely.");
+    }
+    const order = result.order || {};
+    status.textContent = (result.already_processed ? "This purchase was already processed. " : "Purchase confirmed. ") + "Order: " + (order.order_number || order.id || "created") + ". View it in My Account.";
+    button.textContent = "Purchase confirmed";
+    const signIn = checkoutDialog.querySelector(".store-checkout-signin"); signIn.textContent = "View my orders"; signIn.href = "customer-dashboard-live.html#orders";
+  } catch (error) {
+    status.textContent = error.message || "Checkout could not be completed. Please try again.";
+    button.disabled = false; button.textContent = "Retry securely";
+  }
+});
 
 function setupMediaViewer() {
   const dialog = document.createElement("dialog");
@@ -212,7 +306,7 @@ function renderStore(selectedCategory = "All categories") {
   } else {
     productRoot.innerHTML = visible.map(item => {
       const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
-      const canPay = item.verified === true && item.paymentEnabled === true && hasPrice && false;
+      const canPay = isStorePayable(item);
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.slice(0, 3).filter(url => typeof url === "string" && url.startsWith("https://")) : [];
       const image = images[0] ? displayImageUrl(images[0]) : "";
       const video = typeof item.videoUrl === "string" ? displayVideoUrl(item.videoUrl) : "";
@@ -236,7 +330,7 @@ function renderStore(selectedCategory = "All categories") {
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
             <div class="store-product-actions">
               <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
-              <button class="store-pay-button" type="button" disabled title="${canPay ? "Checkout will be available soon." : "Online checkout is not yet configured. Please enquire to order."}">Pay Now</button>
+              ${canPay ? '<button class="store-pay-button store-pay-ready" type="button" data-checkout-id="' + escapeHTML(item.id) + '">Buy with wallet</button>' : '<button class="store-pay-button" type="button" disabled title="Online checkout is not available for this product. Please enquire to order.">Pay Now</button>'}
             </div>
           </div>
           ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}
@@ -284,6 +378,8 @@ productRoot?.addEventListener("error", (event) => {
 }, true);
 
 productRoot?.addEventListener("click", (event) => {
+  const checkoutButton = event.target.closest("[data-checkout-id]");
+  if (checkoutButton) { const item = storeItems.find(entry => entry.id === checkoutButton.dataset.checkoutId); if (item) openStoreCheckout(item); return; }
   const detailsButton = event.target.closest("[data-details-id]");
   if (detailsButton) {
     const item = storeItems.find(entry => entry.id === detailsButton.dataset.detailsId);
