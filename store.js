@@ -103,8 +103,21 @@ let checkoutSelection = null;
 const checkoutKeys = new Map();
 function checkoutKeyFor(item, quantity) {
   const key = String(item.id) + ":" + String(quantity);
-  if (!checkoutKeys.has(key)) checkoutKeys.set(key, crypto.randomUUID());
-  return checkoutKeys.get(key);
+  if (checkoutKeys.has(key)) return checkoutKeys.get(key);
+  const storageKey = "arftech-store-checkout:" + key;
+  let idempotencyKey = "";
+  try { idempotencyKey = sessionStorage.getItem(storageKey) || ""; } catch {}
+  if (!idempotencyKey) {
+    idempotencyKey = crypto.randomUUID();
+    try { sessionStorage.setItem(storageKey, idempotencyKey); } catch {}
+  }
+  checkoutKeys.set(key, idempotencyKey);
+  return idempotencyKey;
+}
+function clearCheckoutKey(item, quantity) {
+  const key = String(item.id) + ":" + String(quantity);
+  checkoutKeys.delete(key);
+  try { sessionStorage.removeItem("arftech-store-checkout:" + key); } catch {}
 }
 function formatStoreNaira(value) { return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(value); }
 function updateCheckoutTotal() {
@@ -155,7 +168,7 @@ checkoutDialog.querySelector(".store-checkout-confirm").addEventListener("click"
     const order = result.order || {};
     status.textContent = (result.already_processed ? "This purchase was already processed. " : "Purchase confirmed. ") + "Order: " + (order.order_number || order.id || "created") + ". View it in My Account.";
     button.textContent = "Purchase confirmed";
-    checkoutKeys.delete(String(checkoutSelection.item.id) + ":" + String(quantity));
+    clearCheckoutKey(checkoutSelection.item, quantity);
     const signIn = checkoutDialog.querySelector(".store-checkout-signin"); signIn.textContent = "View my orders"; signIn.href = "customer-dashboard-live.html#orders";
   } catch (error) {
     status.textContent = error.message || "Checkout could not be completed. Please try again.";
