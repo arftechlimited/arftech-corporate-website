@@ -18,20 +18,76 @@
 <div class="section-kicker">ARFTECH / CUSTOMER ACCESS</div>
 <h1>Your account.<br><em>Your connected services.</em></h1>
 <p>Sign in to manage your customer activity. You can still browse Unique Store without an account.</p>
+
 <div id="signin-panel">
-<form id="customer-auth-form" class="account-form">
-<label for="customer-name-input">Full name (for new accounts)</label><input id="customer-name-input" name="name" autocomplete="name" placeholder="Your name">
-<label for="customer-email">Email address</label><input id="customer-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
-<label for="customer-password">Password</label><input id="customer-password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters">
-<div class="account-tabs"><button type="submit" data-mode="signin">Sign in</button><button type="submit" data-mode="signup">Create account</button></div>
-</form><div class="account-links"><button id="forgot-password-button" type="button">Forgot password?</button></div>
+  <form id="customer-auth-form" class="account-form">
+    <label for="customer-name-input">Full name (for new accounts)</label>
+    <input id="customer-name-input" name="name" autocomplete="name" placeholder="Your name">
+    <label for="customer-email">Email address</label>
+    <input id="customer-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+    <label for="customer-password">Password</label>
+    <input id="customer-password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters">
+    <div class="account-tabs">
+      <button type="submit" data-mode="signin">Sign in</button>
+      <button type="submit" data-mode="signup">Create account</button>
+    </div>
+  </form>
+  <div class="account-links"><button id="forgot-password-button" type="button">Forgot password?</button></div>
 </div>
+
+<button id="google-signin-button" class="google-signin" type="button"><svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 38.05 46.98 31.93 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.55 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.45-4.88 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
 <div id="signed-in-view" class="account-view" hidden>
   <div class="customer-welcome">
     <img id="customer-avatar" alt="" width="52" height="52" hidden>
-    <div><p class="account-small">ARFTECH CUSTOMER ACCOUNT</p><h2 id="customer-name">Welcome</h2><p id="signed-in-message" class="account-small"></p></div>
+    <div><p class="account-small">SIGNED IN WITH GOOGLE</p><h2 id="customer-name">Welcome</h2><p id="signed-in-message" class="account-small"></p></div>
   </div>
-  <section class="account-dashboard" aria-labelledby="wallet-heading"><h2 id="wallet-heading">ARFTECH Wallet</h2><p class="account-small">Available balance</p><h2 id="wallet-balance">Loading…</h2><div id="wallet-transactions" aria-live="polite"><p class="account-small">Loading wallet activity…</p></div></section>
+  <section class="account-dashboard" aria-labelledby="wallet-heading">
+    <h2 id="wallet-heading">ARFTECH Wallet</h2>
+    <p class="account-small">Fund your wallet by transferring money from any Nigerian bank to your personal account number.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0">
+      <div style="padding:16px;border:1px solid #e5e9e5;border-radius:12px">
+        <span class="account-small">Available balance</span>
+        <strong id="wallet-balance" style="display:block;font-size:1.6rem;margin-top:6px">₦0.00</strong>
+        <span class="account-small">Posted wallet funds</span>
+      </div>
+      <div style="padding:16px;border:1px solid #e5e9e5;border-radius:12px">
+        <span class="account-small">Posted transactions</span>
+        <strong id="wallet-transaction-count" style="display:block;font-size:1.6rem;margin-top:6px">0</strong>
+        <span class="account-small">Wallet activity</span>
+      </div>
+    </div>
+    <p id="wallet-account-status" class="account-small" role="status" aria-live="polite">Checking your wallet account…</p>
+    <div id="wallet-account-details" hidden style="border:1px solid #cfe2d4;background:#f5faf6;border-radius:12px;padding:18px;margin:14px 0">
+      <p class="account-small">YOUR PERSONAL TRANSFER ACCOUNT</p>
+      <div style="margin:10px 0"><span class="account-small">Bank</span><strong id="wallet-bank-name" style="display:block">—</strong></div>
+      <div style="margin:10px 0"><span class="account-small">Account name</span><strong id="wallet-account-name" style="display:block">—</strong></div>
+      <div style="margin:10px 0"><span class="account-small">Account number</span><strong id="wallet-account-number" style="display:block;font-size:1.5rem;letter-spacing:.06em">—</strong></div>
+      <p class="account-small">Transfer to this account to fund your ARFTECH Wallet. Your balance updates after Paystack confirms the transfer.</p>
+    </div>
+    <form id="wallet-account-form" class="account-form" style="margin:16px 0;padding:16px;border:1px solid #e5e9e5;border-radius:12px">
+      <h3 style="margin:0">Get your bank account number</h3>
+      <label for="wallet-phone">Mobile phone number</label>
+      <input id="wallet-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 08012345678" required>
+      <p class="account-small">If Paystack requires identity validation for this business category, provide either your BVN or your bank account details below. These details are sent to Paystack for validation and are not saved by ARFTECH.</p>
+      <label for="wallet-bvn">BVN (optional)</label>
+      <input id="wallet-bvn" type="password" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="11-digit BVN">
+      <label for="wallet-bank-account">Or bank account number (optional)</label>
+      <input id="wallet-bank-account" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10-digit account number">
+      <label for="wallet-bank-code">Bank code (required with account number)</label>
+      <input id="wallet-bank-code" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="3-digit bank code">
+      <label style="display:flex;align-items:flex-start;gap:10px;font-weight:500;line-height:1.5">
+        <input id="wallet-dva-consent" type="checkbox" required style="width:auto;margin-top:4px">
+        <span>I consent to ARFTECH sharing the necessary customer details with Paystack to assign my dedicated bank account and process wallet funding.</span>
+      </label>
+      <button class="account-action" type="submit">Request my account number</button>
+      <p id="wallet-request-note" class="account-note" role="status" aria-live="polite"></p>
+    </form>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 8px">
+      <h3 style="font-size:1rem;margin:0">Recent wallet transactions</h3>
+      <button id="wallet-refresh" class="account-action" type="button" style="padding:9px 12px">Refresh</button>
+    </div>
+    <div id="wallet-transactions" aria-live="polite"><p class="account-small">Loading wallet activity…</p></div>
+  </section>
   <section class="account-dashboard" aria-labelledby="orders-heading">
     <h2 id="orders-heading">Your orders</h2>
     <p class="account-small">Your Unique Store and Unique Services order history will appear here.</p>
@@ -41,7 +97,7 @@
   <button id="signout-button" class="account-action" type="button">Sign out</button>
 </div>
 <p id="account-note" class="account-note" role="status" aria-live="polite"></p>
-<p class="account-legal">Your customer identity is managed separately from ARFTECH staff administration. Your customer identity is protected by ARFTECH test authentication.</p>
+<p class="account-legal">Your customer identity is managed separately from ARFTECH staff administration. Your customer identity is protected by ARFTECH customer authentication.</p>
 </section>
 </main>
 <footer class="footer"><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH LIMITED. All rights reserved.</span><a href="index.html">ARFTECH.COM.NG</a></div></footer>
