@@ -30,21 +30,26 @@ async function getCustomerAccessToken() {
   const tokenPayload = await tokenResponse.json().catch(() => ({}));
   const token = tokenPayload?.data?.token || tokenPayload?.token || null;
   if (!tokenResponse.ok || typeof token !== "string" || !token.length) {
-    if (tokenResponse.status === 401 || tokenResponse.status === 403) throw new Error("Your Google sign-in session has expired. Please sign in again.");
-    throw new Error("Google sign-in is active, but a customer access token could not be issued. Please sign out and sign in again.");
+    if (tokenResponse.status === 401 || tokenResponse.status === 403) throw new Error("Your customer sign-in session has expired. Please sign in again.");
+    throw new Error("Your customer session is active, but an access token could not be issued. Please sign out and sign in again.");
   }
   return token;
 }
-async function customerRequest(path) {
+async function customerRequest(path, options = {}) {
   const token = await getCustomerAccessToken();
+  const headers = { Authorization: "Bearer " + token };
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(PLATFORM_API_URL + path, {
-    headers: { Authorization: "Bearer " + token }, cache: "no-store",
+    method: options.method || "GET",
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = result.error === "unauthorized"
-      ? "Your Google session is active, but the customer API could not verify its access token."
-      : result.error || "Customer account service is temporarily unavailable.";
+    const message = result.message || (result.error === "unauthorized"
+      ? "Your customer session could not be verified by the customer API."
+      : result.error || "Customer account service is temporarily unavailable.");
     throw new Error(message);
   }
   return result;
@@ -131,61 +136,107 @@ async function loadCustomerProfile() {
     showSectionNote("#profile-note", "Profile details could not be loaded yet. " + (error.message || ""), "error");
   }
 }
+function walletMoney(value) {
+  return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(Number(value || 0));
+}
 async function loadCustomerWallet() {
-  const balance = document.querySelector("#wallet-balance");
-  const status = document.querySelector("#wallet-status");
-  const count = document.querySelector("#wallet-transaction-count");
-  const list = document.querySelector("#wallet-transactions");
+  const status = document.querySelector("#wallet-account-status");
+  const details = document.querySelector("#wallet-account-details");
+  const form = document.querySelector("#wallet-account-form");
   try {
     const result = await customerRequest("/api/customer/wallet");
     const wallet = result.wallet || {};
-    balance.textContent = money(wallet.balance, wallet.currency || "NGN");
-    count.textContent = String(wallet.posted_transactions ?? 0);
-    status.textContent = "Wallet service connected";
+    const account = result.account || null;
+    document.querySelector("#wallet-balance").textContent = walletMoney(wallet.balance);
+    document.querySelector("#wallet-transaction-count").textContent = String(wallet.posted_transactions ?? 0);
+    document.querySelector("#wallet-account-name").textContent = account?.account_name || "Not assigned yet";
+    document.querySelector("#wallet-account-number").textContent = account?.account_number || "—";
+    document.querySelector("#wallet-bank-name").textContent = account?.bank_name || "Awaiting assignment";
+    status.textContent = account?.status === "active" ? "Ready to receive bank transfers" :
+      account?.status === "pending" ? "Account assignment is processing. Refresh shortly." :
+      account?.status === "failed" ? "Account assignment needs attention. You can try again." :
+      "Request your personal bank account number below.";
+    details.hidden = !account?.account_number;
+    form.querySelector("button[type=submit]").disabled = account?.status === "active" || account?.status === "pending";
+    const list = document.querySelector("#wallet-transactions");
     list.replaceChildren();
-    const transactions = Array.isArray(result.transactions) ? result.transactions : [];
-    if (!transactions.length) {
-      const empty = document.createElement("div");
-      empty.className = "dash-empty";
-      const title = document.createElement("strong");
-      title.textContent = "No wallet transactions yet";
-      const copy = document.createElement("p");
-      copy.textContent = "Your posted wallet activity will appear here.";
-      empty.append(title, copy);
+    const txs = Array.isArray(result.transactions) ? result.transactions : [];
+    if (!txs.length) {
+      const empty = document.createElement("p");
+      empty.className = "account-small";
+      empty.textContent = "No wallet funding activity yet.";
       list.append(empty);
-      return;
-    }
-    for (const tx of transactions) {
-      const card = document.createElement("article");
-      card.className = "account-order";
-      const head = document.createElement("div");
-      head.className = "account-order-head";
-      const title = document.createElement("strong");
-      title.textContent = String(tx.description || tx.transaction_type || "Wallet transaction");
-      const amount = document.createElement("strong");
-      const sign = tx.direction === "credit" ? "+" : "−";
-      amount.textContent = sign + money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
-      head.append(title, amount);
-      const meta = document.createElement("p");
-      meta.textContent = [String(tx.status || "pending").replaceAll("_", " "), tx.created_at ? new Date(tx.created_at).toLocaleString() : ""].filter(Boolean).join(" · ");
-      card.append(head, meta);
-      list.append(card);
+    } else {
+      for (const tx of txs) {
+        const row = document.createElement("article");
+        row.className = "account-order";
+        const head = document.createElement("div");
+        head.className = "account-order-head";
+        const label = document.createElement("strong");
+        label.textContent = tx.description || "Wallet transaction";
+        const amount = document.createElement("strong");
+        amount.textContent = (tx.direction === "credit" ? "+" : "−") + walletMoney(Number(tx.amount_kobo || 0) / 100);
+        head.append(label, amount);
+        const meta = document.createElement("p");
+        meta.className = "account-small";
+        meta.textContent = [tx.status, tx.created_at ? new Date(tx.created_at).toLocaleString() : ""].filter(Boolean).join(" · ");
+        row.append(head, meta);
+        list.append(row);
+      }
     }
   } catch (error) {
-    balance.textContent = "Unavailable";
-    count.textContent = "—";
-    status.textContent = "Secure wallet service is not available on the current API deployment.";
-    list.replaceChildren();
-    const empty = document.createElement("div");
-    empty.className = "dash-empty";
-    const title = document.createElement("strong");
-    title.textContent = "Wallet is not connected yet";
-    const copy = document.createElement("p");
-    copy.textContent = "The wallet API must be deployed and its database tables verified before balances or transactions can be shown.";
-    empty.append(title, copy);
-    list.append(empty);
+    document.querySelector("#wallet-balance").textContent = "Unavailable";
+    status.textContent = error.message || "Wallet service is not available yet.";
+    details.hidden = true;
+    form.querySelector("button[type=submit]").disabled = false;
   }
 }
+document.querySelector("#wallet-account-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button[type=submit]");
+  const phone = form.querySelector("#wallet-phone").value.trim();
+  const bvn = form.querySelector("#wallet-bvn").value.trim();
+  const accountNumber = form.querySelector("#wallet-bank-account").value.trim();
+  const bankCode = form.querySelector("#wallet-bank-code").value.trim();
+  const note = document.querySelector("#wallet-request-note");
+  if (!phone) { note.textContent = "Enter your phone number first."; note.dataset.state = "error"; return; }
+  if (!bvn && !(accountNumber && bankCode)) {
+    note.textContent = "If Paystack requests identity verification, provide your BVN or your bank account number and bank code.";
+  } else {
+    note.textContent = "Your verification details will be sent securely to Paystack and will not be stored by ARFTECH.";
+  }
+  note.dataset.state = "";
+  button.disabled = true;
+  try {
+    await customerRequest("/api/customer/profile", {
+      method: "PUT",
+      body: { phone_number: phone, country_code: "NG", preferred_currency: "NGN" },
+    });
+    const result = await customerRequest("/api/customer/wallet", {
+      method: "POST",
+      body: {
+        consent: document.querySelector("#wallet-dva-consent").checked,
+        preferred_bank: "titan-paystack",
+        ...(bvn ? { bvn } : {}),
+        ...(accountNumber && bankCode ? { account_number: accountNumber, bank_code: bankCode } : {}),
+      },
+    });
+    note.textContent = result.message || "Your bank account assignment has been requested.";
+    note.dataset.state = "success";
+    form.querySelector("#wallet-bvn").value = "";
+    form.querySelector("#wallet-bank-account").value = "";
+    form.querySelector("#wallet-bank-code").value = "";
+    await loadCustomerWallet();
+  } catch (error) {
+    note.textContent = error.message || "We could not request your bank account. Please try again.";
+    note.dataset.state = "error";
+    button.disabled = false;
+  }
+});
+document.querySelector("#wallet-refresh").addEventListener("click", loadCustomerWallet);
+
+async function syncCustomerIdentity
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
@@ -268,6 +319,54 @@ async function refreshSession() {
     await syncCustomerIdentity(user);
   } catch (error) { showView("signin"); reportError(error); }
 }
+
+document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = event.submitter;
+  const email = form.elements.email.value.trim();
+  const password = form.elements.password.value;
+  const name = form.elements.name.value.trim();
+  const mode = button?.dataset.mode || "signin";
+  if (mode === "signup" && !name) {
+    showNote("Enter your full name to create an account.", "error");
+    return;
+  }
+  button.disabled = true;
+  showNote(mode === "signup" ? "Creating your ARFTECH customer account…" : "Signing in…");
+  try {
+    await authReady;
+    const result = mode === "signup"
+      ? await auth.signUp.email({ name, email, password, callbackURL: window.location.origin + "/account.html" })
+      : await auth.signIn.email({ email, password, callbackURL: window.location.origin + "/account.html" });
+    if (result?.error) throw result.error;
+    showNote(mode === "signup" ? "Account created. Check your email if verification is required." : "Signed in successfully.", "success");
+    await refreshSession();
+  } catch (error) {
+    reportError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+document.querySelector("#forgot-password-button").addEventListener("click", async () => {
+  const email = document.querySelector("#customer-email").value.trim();
+  if (!email) {
+    showNote("Enter your email address first.", "error");
+    return;
+  }
+  try {
+    await authReady;
+    const result = await auth.requestPasswordReset({
+      email,
+      redirectTo: window.location.origin + "/account.html",
+    });
+    if (result?.error) throw result.error;
+    showNote("If an account exists for that email, password-reset instructions will be sent.", "success");
+  } catch (error) {
+    reportError(error);
+  }
+});
+
 
 document.querySelector("#google-signin-button").addEventListener("click", async (event) => {
   const button = event.currentTarget;
