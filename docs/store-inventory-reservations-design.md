@@ -2,21 +2,15 @@
 
 **Status:** architecture update — Option A confirmed; implementation not yet approved for production  
 **Scope:** prevent overselling and ensure stock is deducted only when an ARFTECH wallet payment succeeds  
-**Related work:** corporate website/storefront draft PR #30; backend source repository `Ahmxashehu/unique-one`
+**Related work:** corporate website/storefront draft PR #30; deployed customer API repository `arftechlimited/arftech-platform`.
 
 ## 1. Verified system boundaries
 
-The current production-oriented backend code is in `Ahmxashehu/unique-one`, using Firebase Admin and Cloud Firestore. The separate `arftechlimited/arftech-platform` repository is currently a frontend foundation and does not contain the wallet checkout backend. The corporate website repository contains the Store catalogue and storefront.
+**Architecture correction (3 December 2026):** the deployed ARFTECH customer dashboard API is `arftechlimited/arftech-platform`, deployed as the ARFTECH Platform API. It uses Neon Auth and PostgreSQL. The earlier Firestore/Firebase design notes below describe a separate legacy `Ahmxashehu/unique-one` codebase and must not be treated as the live ARFTECH customer wallet or Store backend.
 
-The backend already has:
-- `products/{productId}.quantity` as the sellable stock count;
-- `inventory_movements` as an append-only inventory history;
-- `storeCheckoutIdempotency` for checkout retries;
-- `storePaymentIdempotency` for wallet payment retries;
-- `orders`, `wallets`, `transactions`, and `ledgerEntries` collections;
-- a shared Firestore transaction boundary in the backend.
+The corporate website repository owns the Command Centre catalogue workflow and Storefront. The deployed customer API currently owns the customer wallet ledger and Paystack DVA funding, but does not yet implement Store checkout, wallet debit, Store order settlement, or numeric inventory. The Command Centre catalogue database is separate or at least not proven to be shared with the customer-wallet database. Do not assume a cross-database atomic transaction or duplicate database credentials.
 
-**Important correction:** this is not a PostgreSQL implementation. The inventory, orders, wallet balances, and financial ledger are already stored in the same Firestore database in the UniquePlatform backend. A single Firestore transaction can therefore atomically update them, subject to Firestore transaction limits and read-before-write rules.
+The legacy Firestore backend has previously contained product quantities, inventory movements, checkout/payment idempotency, orders, wallets and ledger entries. Those details are historical reference only. Do not implement against them for the deployed ARFTECH customer API unless the owner explicitly selects that architecture again.
 
 ## 2. Confirmed business rule — Option A
 
@@ -47,7 +41,7 @@ The corporate website PR #7 is a Resend test-email change, not the wallet checko
 
 ## 4. Required implementation approach
 
-Keep the current Firestore inventory and wallet source of truth in `Ahmxashehu/unique-one`; do not create a second stock database in the corporate website or platform frontend repository.
+For the deployed ARFTECH customer experience, implement wallet/order settlement in `arftechlimited/arftech-platform` using PostgreSQL and Neon Auth. Keep the Command Centre catalogue as the staff-controlled product source. Before checkout implementation, define a secure server-to-server catalogue/stock contract or an explicitly approved shared-database ownership model. If the databases remain separate, use an idempotent reservation/saga with compensating actions; do not claim atomic cross-database settlement. The confirmed business rule remains: stock is deducted only after successful wallet payment.
 
 ### Pending order creation — `POST /api/store/checkout`
 
