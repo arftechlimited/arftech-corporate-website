@@ -76,7 +76,7 @@ async function customerRequest(path, options = {}) {
     const detail = result.message || result.error || "No error details were returned.";
     const message = result.error === "unauthorized"
       ? "Your Google session is active, but the customer API could not verify its access token."
-      : "Wallet API returned HTTP " + response.status + " from " + response.url + " (" + detail + ").";
+      : "Customer API returned HTTP " + response.status + " from " + response.url + " (" + detail + ").";
     throw new Error(message);
   }
   return result;
