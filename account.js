@@ -78,7 +78,7 @@ function formatOrderTotal(value, currency) {
 }
 function orderStatusPresentation(value) {
   const raw = String(value || "pending").trim().toLowerCase().replaceAll("_", " ");
-  const label = raw.replace(/\\b\\w/g, letter => letter.toUpperCase());
+  const label = raw.replace(/\b\w/g, letter => letter.toUpperCase());
   if (["completed", "delivered", "fulfilled", "successful"].includes(raw)) return { label, className: "status-success" };
   if (["processing", "confirmed", "in progress", "shipped", "pending"].includes(raw)) return { label, className: "status-progress" };
   if (["cancelled", "canceled", "failed", "refunded", "rejected"].includes(raw)) return { label, className: "status-attention" };
