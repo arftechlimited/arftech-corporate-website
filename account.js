@@ -110,7 +110,7 @@ async function loadCustomerWallet() {
   state.textContent = "Retrieving your verified wallet ledger.";
   try {
     const result = await customerRequest("/api/customer/wallet");
-    if (!result?.wallet || !/^\\d+$/.test(String(result.wallet.balance_kobo))) {
+    if (!result?.wallet || !/^\d+$/.test(String(result.wallet.balance_kobo))) {
       throw new Error("The wallet balance response is incomplete.");
     }
     balance.textContent = new Intl.NumberFormat("en-NG", {
