@@ -21,9 +21,26 @@ function showView(name) {
 function reportError(error) {
   showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
 }
+async function withCustomerTimeout(promise, milliseconds, message) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), milliseconds);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function getCustomerAccessToken() {
   await authReady;
-  const token = await auth.getJWTToken();
+  const token = await withCustomerTimeout(
+    auth.getJWTToken(),
+    12000,
+    "Your secure customer session took too long to respond. Please refresh the dashboard.",
+  );
   if (typeof token !== "string" || !token.length) {
     throw new Error("Your customer access token could not be issued. Please sign in again.");
   }
@@ -31,20 +48,33 @@ async function getCustomerAccessToken() {
 }
 async function customerRequest(path, options = {}) {
   const token = await getCustomerAccessToken();
-  const response = await fetch(PLATFORM_API_URL + path, {
-    method: options.method || "GET",
-    headers: {
-      Authorization: "Bearer " + token,
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-    cache: "no-store",
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  let response;
+  try {
+    response = await fetch(PLATFORM_API_URL + path, {
+      method: options.method || "GET",
+      headers: {
+        Authorization: "Bearer " + token,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new Error("The secure customer service did not respond in time. Please try refreshing.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = result.error === "unauthorized"
       ? "Your Google session is active, but the customer API could not verify its access token."
-      : result.error || "Customer account service is temporarily unavailable.";
+      : result.message || result.error || "Customer account service is temporarily unavailable.";
     throw new Error(message);
   }
   return result;
@@ -303,29 +333,9 @@ async function loadCustomerOrders() {
 }
 async function syncCustomerIdentity(user) {
   setText("#account-status", "Verifying");
-  try {
-    const result = await customerRequest("/api/customer/me");
-    if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
-    setText("#account-status", "Active");
-  } catch (error) {
-    setText("#account-status", "Unavailable");
-    const container = document.querySelector("#customer-orders");
-    container.replaceChildren();
-    const empty = document.createElement("div");
-    empty.className = "dash-empty";
-    const heading = document.createElement("strong");
-    heading.textContent = "Customer account could not be verified";
-    const copy = document.createElement("p");
-    copy.textContent = error?.message || "Please try again in a moment.";
-    empty.append(heading, copy);
-    container.append(empty);
-    setText("#orders-count", "—");
-    setText("#active-orders-count", "—");
-    return;
-  }
 
-  // Orders, profile and wallet are independent services. A missing or
-  // unavailable orders endpoint must never prevent the wallet from loading.
+  // Start each customer area independently. A slow identity check or missing
+  // orders endpoint must not hold the wallet or profile in a loading state.
   const orderTask = loadCustomerOrders().catch((error) => {
     const container = document.querySelector("#customer-orders");
     container.replaceChildren();
@@ -340,7 +350,19 @@ async function syncCustomerIdentity(user) {
     setText("#orders-count", "—");
     setText("#active-orders-count", "—");
   });
-  await Promise.allSettled([orderTask, loadCustomerProfile(), loadCustomerWallet()]);
+  const profileTask = loadCustomerProfile();
+  const walletTask = loadCustomerWallet();
+
+  try {
+    const result = await customerRequest("/api/customer/me");
+    if (!result?.customer?.id) throw new Error("Your customer identity could not be verified.");
+    setText("#account-status", "Active");
+  } catch (error) {
+    setText("#account-status", "Unavailable");
+    showSectionNote("#profile-note", "Customer identity could not be verified: " + (error?.message || "Please refresh and try again."), "error");
+  }
+
+  await Promise.allSettled([orderTask, profileTask, walletTask]);
 }
 async function refreshSession() {
   try {
