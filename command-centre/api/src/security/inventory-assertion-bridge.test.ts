@@ -36,7 +36,7 @@ async function withServer(run: (base: string) => Promise<void>) {
   app.use("/api", createSessionAuthenticationMiddleware({
     store: {
       resolve: async () => ({ identityProvider: "arftech-oidc", identitySubject: principal.subject, expiresAt: new Date(Date.now() + 60_000).toISOString() }),
-      verifyCsrf: async (_sessionToken, csrfToken) => csrfToken === "valid-csrf-token",
+      verifyCsrf: async (_sessionToken: string, csrfToken: string) => csrfToken === "valid-csrf-token",
     } as never,
     principalResolver: { resolve: async () => principal },
   }));
