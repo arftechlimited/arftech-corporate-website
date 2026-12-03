@@ -26,7 +26,7 @@ async function withServer(run: (base: string) => Promise<void>) {
   const bridge = createInventoryAssertionBridge(config, async (input, init) => {
     captured = { url: String(input), init: init ?? {} };
     return new Response(JSON.stringify({ status: "inventory_adjusted" }), {
-      status: 200, headers: { "content-type": "application/json" },
+      status: 200, headers: { "content-type": "application/json", cookie: `__Host-arftech_session=${"A".repeat(43)}` },
     });
   });
   const app = express();
@@ -93,13 +93,15 @@ test("signs a short-lived assertion and proxies only allow-listed stock fields",
   });
 });
 
-test("denies non-super-admin and rejects malformed product IDs before upstream calls", async () => {
+test("requires a browser session cookie, denies non-super-admin and rejects malformed product IDs", async () => {
   await withServer(async base => {
-    principal = { ...admin, roles: ["staff"] };
-    let response = await fetch(base + "/api/internal/inventory/reconciliation");
+    let noSession = await fetch(base + "/api/internal/inventory/reconciliation");
+    assert.equal(noSession.status, 401);
+    principal = { ...admin, roles: ["staff"] } as AuthenticatedPrincipal;
+    let response = await fetch(base + "/api/internal/inventory/reconciliation", { headers: { cookie: `__Host-arftech_session=${"A".repeat(43)}` } });
     assert.equal(response.status, 403);
     principal = admin;
-    response = await fetch(base + "/api/internal/inventory/not-a-uuid/movements");
+    response = await fetch(base + "/api/internal/inventory/not-a-uuid/movements", { headers: { cookie: `__Host-arftech_session=${"A".repeat(43)}` } });
     assert.equal(response.status, 400);
     assert.equal(captured, undefined);
   });
