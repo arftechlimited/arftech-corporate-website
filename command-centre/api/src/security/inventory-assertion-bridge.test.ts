@@ -26,7 +26,7 @@ async function withServer(run: (base: string) => Promise<void>) {
   const bridge = createInventoryAssertionBridge(config, async (input, init) => {
     captured = { url: String(input), init: init ?? {} };
     return new Response(JSON.stringify({ status: "inventory_adjusted" }), {
-      status: 200, headers: { "content-type": "application/json", cookie: `__Host-arftech_session=${"A".repeat(43)}` },
+      status: 200, headers: { "content-type": "application/json" },
     });
   });
   const app = express();
@@ -65,7 +65,7 @@ test("signs a short-lived assertion and proxies only allow-listed stock fields",
   captured = undefined;
   await withServer(async base => {
     const response = await fetch(base + "/api/internal/inventory/adjustments", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", cookie: `__Host-arftech_session=${"A".repeat(43)}` },
       body: JSON.stringify({
         product_id: "b2a2d9e0-1c1e-4d6f-a6aa-7b5fbe2e41c2",
         quantity_delta: 8, reference: "restock-2026-001",
