@@ -3,6 +3,7 @@ import { Router, type RequestHandler } from "express";
 import { SignJWT, type JWK } from "jose";
 import { requireAnyRole } from "./authorization.js";
 import type { AuthenticatedPrincipal } from "./principal.js";
+import { readSessionCookie } from "./session-cookies.js";
 
 export interface InventoryAssertionConfig {
   issuer: string;
@@ -60,6 +61,10 @@ export function createInventoryAssertionBridge(config: InventoryAssertionConfig,
   }
 
   async function proxy(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], path: string, method: "GET" | "POST") {
+    if (!readSessionCookie(req.headers.cookie)) {
+      res.status(401).json({ error: "cookie_session_required" });
+      return;
+    }
     const principal = req.principal;
     if (!principal?.roles.includes("super_admin")) {
       res.status(principal ? 403 : 401).json({ error: principal ? "insufficient_permission" : "authentication_required" });
