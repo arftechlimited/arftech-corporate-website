@@ -5,6 +5,7 @@ import express from "express";
 import type { AddressInfo } from "node:net";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { createInventoryAssertionBridge } from "./inventory-assertion-bridge.js";
+import { createSessionAuthenticationMiddleware } from "./session-authentication.js";
 import type { AuthenticatedPrincipal } from "./principal.js";
 
 const issuer = "https://command.arftech.com.ng/identity/inventory";
@@ -31,8 +32,14 @@ async function withServer(run: (base: string) => Promise<void>) {
   });
   const app = express();
   app.use(express.json());
-  app.use((req, _res, next) => { req.principal = principal; next(); });
   app.use(bridge.jwksRouter);
+  app.use("/api", createSessionAuthenticationMiddleware({
+    store: {
+      resolve: async () => ({ identityProvider: "arftech-oidc", identitySubject: principal.subject, expiresAt: new Date(Date.now() + 60_000).toISOString() }),
+      verifyCsrf: async (_sessionToken, csrfToken) => csrfToken === "valid-csrf-token",
+    } as never,
+    principalResolver: { resolve: async () => principal },
+  }));
   app.use("/api", bridge.apiRouter);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>(resolve => server.once("listening", resolve));
@@ -65,7 +72,7 @@ test("signs a short-lived assertion and proxies only allow-listed stock fields",
   captured = undefined;
   await withServer(async base => {
     const response = await fetch(base + "/api/internal/inventory/adjustments", {
-      method: "POST", headers: { "content-type": "application/json", cookie: `__Host-arftech_session=${"A".repeat(43)}` },
+      method: "POST", headers: { "content-type": "application/json", cookie: `__Host-arftech_session=${"A".repeat(43)}`, "x-csrf-token": "valid-csrf-token" },
       body: JSON.stringify({
         product_id: "b2a2d9e0-1c1e-4d6f-a6aa-7b5fbe2e41c2",
         quantity_delta: 8, reference: "restock-2026-001",
@@ -101,6 +108,10 @@ test("requires a browser session cookie, denies non-super-admin and rejects malf
   await withServer(async base => {
     let noSession = await fetch(base + "/api/internal/inventory/reconciliation");
     assert.equal(noSession.status, 401);
+    const noCsrf = await fetch(base + "/api/internal/inventory/adjustments", {
+      method: "POST", headers: { cookie: `__Host-arftech_session=${"A".repeat(43)}`, "content-type": "application/json" }, body: JSON.stringify({}),
+    });
+    assert.equal(noCsrf.status, 403);
     principal = { ...admin, roles: ["staff"] } as AuthenticatedPrincipal;
     let response = await fetch(base + "/api/internal/inventory/reconciliation", { headers: { cookie: `__Host-arftech_session=${"A".repeat(43)}` } });
     assert.equal(response.status, 403);
