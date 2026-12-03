@@ -436,7 +436,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   const network = document.querySelector("#airtime-network").value;
   const mobileno = document.querySelector("#airtime-mobile").value.trim();
   const amount = Number(document.querySelector("#airtime-amount").value);
-  if (!/^0[789]\\d{9}$/.test(mobileno) || !Number.isSafeInteger(amount) || amount < 50 || amount > 5000) {
+  if (!/^0[789]\d{9}$/.test(mobileno) || !Number.isSafeInteger(amount) || amount < 50 || amount > 5000) {
     showSectionNote("#airtime-purchase-note", "Enter a valid 11-digit Nigerian number and an amount from ₦50 to ₦5,000.", "error");
     return;
   }
