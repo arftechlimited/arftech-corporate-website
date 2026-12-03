@@ -80,11 +80,12 @@ const inventoryAssertionBridge = inventoryBridgeConfiguredCount === inventoryBri
       issuer: process.env.INVENTORY_ASSERTION_ISSUER!,
       audience: process.env.INVENTORY_ASSERTION_AUDIENCE!,
       keyId: process.env.INVENTORY_ASSERTION_KEY_ID!,
-      privateKeyPem: process.env.INVENTORY_ASSERTION_PRIVATE_KEY!.replace(/\\n/gu, "\\n"),
+      privateKeyPem: process.env.INVENTORY_ASSERTION_PRIVATE_KEY!.replace(/\\n/gu, "\n"),
       apiBaseUrl: process.env.INVENTORY_API_BASE_URL!,
     })
   : undefined;
-\nconst database = createDatabaseFromEnvironment();
+
+const database = createDatabaseFromEnvironment();
 if (loginConfiguredCount === loginEnvironment.length && !database) {
   throw new Error("OIDC login requires DATABASE_URL for transaction and session storage");
 }
