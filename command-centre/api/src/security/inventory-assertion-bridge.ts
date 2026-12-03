@@ -61,7 +61,7 @@ export function createInventoryAssertionBridge(config: InventoryAssertionConfig,
   }
 
   async function proxy(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], path: string, method: "GET" | "POST") {
-    if (!readSessionCookie(req.headers.cookie)) {
+    if (!req.sessionAuthenticated || !readSessionCookie(req.headers.cookie)) {
       res.status(401).json({ error: "cookie_session_required" });
       return;
     }
