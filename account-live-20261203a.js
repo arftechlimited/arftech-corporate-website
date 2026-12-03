@@ -426,6 +426,59 @@ async function loadCustomerWallet() {
     list.append(empty);
   }
 }
+
+const AIRTIME_REQUEST_STORAGE_KEY = "arftech:pending-airtime-request";
+
+document.querySelector("#airtime-purchase-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = document.querySelector("#airtime-purchase-submit");
+  const network = document.querySelector("#airtime-network").value;
+  const mobileno = document.querySelector("#airtime-mobile").value.trim();
+  const amount = Number(document.querySelector("#airtime-amount").value);
+  if (!/^0[789]\\d{9}$/.test(mobileno) || !Number.isSafeInteger(amount) || amount < 50 || amount > 5000) {
+    showSectionNote("#airtime-purchase-note", "Enter a valid 11-digit Nigerian number and an amount from ₦50 to ₦5,000.", "error");
+    return;
+  }
+  const networkName = ({ "100": "Airtel", "101": "MTN", "102": "Glo", "103": "9mobile" })[network];
+  if (!window.confirm("Confirm ₦" + amount.toLocaleString("en-NG") + " " + networkName + " airtime for " + mobileno + "? This will use your ARFTECH Wallet balance.")) return;
+
+  let requestId = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
+  if (!requestId) {
+    requestId = "ARFTECH-" + crypto.randomUUID().replaceAll("-", "");
+    sessionStorage.setItem(AIRTIME_REQUEST_STORAGE_KEY, requestId);
+  }
+  button.disabled = true;
+  button.textContent = "Processing airtime…";
+  showSectionNote("#airtime-purchase-note", "Submitting your request to Arewa Smart. Please do not close this page.");
+  try {
+    const result = await customerRequest("/api/customer/airtime/purchase", {
+      method: "POST",
+      body: { network, mobileno, amount, request_id: requestId },
+    });
+    const order = result.order || {};
+    if (order.status === "success") {
+      sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
+      showSectionNote("#airtime-purchase-note", "Airtime purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
+      form.reset();
+      await loadCustomerWallet();
+    } else {
+      showSectionNote("#airtime-purchase-note", result.message || "Your airtime request is still being confirmed. Do not submit another purchase.", "error");
+      await loadCustomerWallet();
+    }
+  } catch (error) {
+    const message = error.message || "Airtime purchase could not be completed.";
+    if (/insufficient_wallet_balance|An earlier airtime request|reservation was released|invalid_network|invalid_mobile_number|invalid_airtime_amount|invalid_request_id/i.test(message)) {
+      sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
+    }
+    showSectionNote("#airtime-purchase-note", message + (sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+    await loadCustomerWallet();
+  } finally {
+    button.disabled = false;
+    button.textContent = "Review airtime purchase";
+  }
+});
+
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
