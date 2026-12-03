@@ -149,15 +149,21 @@ if (airtimeForm) {
           airtimeMessage("Airtime checkout is not live yet. Your wallet has NOT been charged. Please try again after ARFTECH completes supplier and payment verification.", "error");
           return;
         }
-        throw new Error(result.message || result.error || "Airtime checkout is temporarily unavailable. Your wallet has not been charged.");
+        if (response.status >= 500) {
+          airtimeMessage("We could not confirm the purchase result. Do not submit another request yet. Check your customer order history or contact ARFTECH support. Your request reference has been retained.", "error");
+          return;
+        }
+        throw new Error(result.message || result.error || "Airtime checkout could not be accepted. Please review the details and try again.");
       }
-      airtimeMessage("Your airtime order has been received. Check your customer account for its status.", "success");
+      airtimeMessage("Your airtime request was accepted by ARFTECH. Check your customer order history for the latest fulfilment status; acceptance does not mean airtime has been delivered.", "success");
       // A confirmed accepted order completes this idempotency attempt. A
       // later intentional purchase with identical details must get a new key.
       airtimeRequestFingerprint = "";
       airtimeIdempotencyKey = "";
     } catch (error) {
-      airtimeMessage(error.message || "Unable to start airtime checkout. Your wallet has not been charged.", "error");
+      // A network failure can occur after the API has received the request.
+      // Preserve the idempotency key and avoid falsely claiming no debit.
+      airtimeMessage("We could not confirm the purchase result. Do not submit another request yet. Check your customer order history or contact ARFTECH support. Your request reference has been retained.", "error");
     } finally {
       airtimeButton.disabled = false;
     }
