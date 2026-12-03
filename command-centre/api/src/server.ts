@@ -26,6 +26,7 @@ import { createCatalogueRouter, createPublicCatalogueRouter } from "./catalogue/
 import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier.js";
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
+import { createInventoryAssertionBridge } from "./security/inventory-assertion-bridge.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -62,7 +63,28 @@ const invitationEmailSender = emailConfiguredCount === 2
   ? new ResendInvitationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
 
-const database = createDatabaseFromEnvironment();
+
+const inventoryBridgeValues = [
+  process.env.INVENTORY_ASSERTION_ISSUER,
+  process.env.INVENTORY_ASSERTION_AUDIENCE,
+  process.env.INVENTORY_ASSERTION_KEY_ID,
+  process.env.INVENTORY_ASSERTION_PRIVATE_KEY,
+  process.env.INVENTORY_API_BASE_URL,
+];
+const inventoryBridgeConfiguredCount = inventoryBridgeValues.filter(Boolean).length;
+if (inventoryBridgeConfiguredCount !== 0 && inventoryBridgeConfiguredCount !== inventoryBridgeValues.length) {
+  throw new Error("Inventory assertion bridge requires issuer, audience, key ID, private key and API URL together");
+}
+const inventoryAssertionBridge = inventoryBridgeConfiguredCount === inventoryBridgeValues.length
+  ? createInventoryAssertionBridge({
+      issuer: process.env.INVENTORY_ASSERTION_ISSUER!,
+      audience: process.env.INVENTORY_ASSERTION_AUDIENCE!,
+      keyId: process.env.INVENTORY_ASSERTION_KEY_ID!,
+      privateKeyPem: process.env.INVENTORY_ASSERTION_PRIVATE_KEY!.replace(/\\n/gu, "\\n"),
+      apiBaseUrl: process.env.INVENTORY_API_BASE_URL!,
+    })
+  : undefined;
+\nconst database = createDatabaseFromEnvironment();
 if (loginConfiguredCount === loginEnvironment.length && !database) {
   throw new Error("OIDC login requires DATABASE_URL for transaction and session storage");
 }
@@ -135,7 +157,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, inventoryAssertionBridge?.jwksRouter, inventoryAssertionBridge?.apiRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
