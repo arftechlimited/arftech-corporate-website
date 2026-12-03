@@ -51,11 +51,13 @@ test("publishes only the public RSA signing key", async () => {
     assert.equal(response.headers.get("cache-control"), "public, max-age=300");
     const body = await response.json() as { keys: Array<Record<string, unknown>> };
     assert.equal(body.keys.length, 1);
-    assert.equal(body.keys[0].kid, config.keyId);
-    assert.equal(body.keys[0].alg, "RS256");
-    assert.equal(body.keys[0].use, "sig");
-    assert.equal("d" in body.keys[0], false);
-    assert.equal("p" in body.keys[0], false);
+    const signingKey = body.keys[0];
+    assert.ok(signingKey);
+    assert.equal(signingKey.kid, config.keyId);
+    assert.equal(signingKey.alg, "RS256");
+    assert.equal(signingKey.use, "sig");
+    assert.equal("d" in signingKey, false);
+    assert.equal("p" in signingKey, false);
   });
 });
 
@@ -73,7 +75,9 @@ test("signs a short-lived assertion and proxies only allow-listed stock fields",
     assert.equal(response.status, 200);
     assert.equal(captured?.url, "https://platform-api.example.com/internal/inventory/adjustments");
     const headers = captured?.init.headers as Record<string, string>;
-    const token = headers.authorization.replace(/^Bearer /u, "");
+    const authorization = headers.authorization;
+    assert.ok(authorization);
+    const token = authorization.replace(/^Bearer /u, "");
     const jwksResponse = await fetch(base + "/.well-known/arftech-inventory-jwks.json");
     const jwks = await jwksResponse.json() as { keys: Parameters<typeof createLocalJWKSet>[0]["keys"] };
     const { payload, protectedHeader } = await jwtVerify(token, createLocalJWKSet(jwks), {
