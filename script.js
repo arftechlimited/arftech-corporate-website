@@ -77,3 +77,72 @@ if (!document.querySelector('link[data-unique-store-styles]')) {
   storeStyles.dataset.uniqueStoreStyles = "true";
   document.head.appendChild(storeStyles);
 }
+
+
+// Unique Services airtime checkout: authenticate the customer and call the
+// fail-closed purchase API. No client-side wallet balance or provider secrets.
+const airtimeForm = document.querySelector("#airtime-purchase-form");
+if (airtimeForm) {
+  const airtimeNote = document.querySelector("#airtime-purchase-note");
+  const airtimeButton = airtimeForm.querySelector("button[type=submit]");
+  const airtimeAuthUrl = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
+  const airtimeApiUrl = "https://arftech-platform-api-mc83.onrender.com";
+  let airtimeAuthPromise;
+  function airtimeMessage(message, state = "") {
+    airtimeNote.textContent = message;
+    airtimeNote.dataset.state = state;
+  }
+  async function getAirtimeCustomerToken() {
+    if (!airtimeAuthPromise) {
+      airtimeAuthPromise = import("https://esm.sh/@neondatabase/auth@latest?bundle")
+        .then(({ createAuthClient }) => {
+          if (typeof createAuthClient !== "function") throw new Error("Customer sign-in service is unavailable.");
+          return createAuthClient(airtimeAuthUrl);
+        });
+    }
+    const client = await airtimeAuthPromise;
+    const token = await client.getJWTToken();
+    if (typeof token !== "string" || !token) throw new Error("Please sign in to your ARFTECH customer account before purchasing airtime.");
+    return token;
+  }
+  airtimeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!airtimeForm.reportValidity()) return;
+    const fields = new FormData(airtimeForm);
+    const amount = Number(fields.get("amount"));
+    if (!Number.isSafeInteger(amount) || amount < 50 || amount > 1000000) {
+      airtimeMessage("Enter an amount between ₦50 and ₦1,000,000.", "error");
+      return;
+    }
+    airtimeButton.disabled = true;
+    airtimeMessage("Checking your secure customer session…");
+    try {
+      const token = await getAirtimeCustomerToken();
+      airtimeMessage("Checking purchase availability. Your wallet will not be charged unless checkout is enabled and confirmed.");
+      const response = await fetch(airtimeApiUrl + "/api/customer/airtime/purchase", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          network: String(fields.get("network")),
+          phoneNumber: String(fields.get("phone")).trim(),
+          amountKobo: amount * 100,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (result.error === "airtime_purchases_not_enabled") {
+          airtimeMessage("Airtime checkout is not live yet. Your wallet has NOT been charged. Please try again after ARFTECH completes supplier and payment verification.", "error");
+          return;
+        }
+        throw new Error(result.message || result.error || "Airtime checkout is temporarily unavailable. Your wallet has not been charged.");
+      }
+      airtimeMessage("Your airtime order has been received. Check your customer account for its status.", "success");
+    } catch (error) {
+      airtimeMessage(error.message || "Unable to start airtime checkout. Your wallet has not been charged.", "error");
+    } finally {
+      airtimeButton.disabled = false;
+    }
+  });
+}
