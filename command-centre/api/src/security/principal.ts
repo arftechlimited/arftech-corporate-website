@@ -23,6 +23,7 @@ declare global {
   namespace Express {
     interface Request {
       principal?: AuthenticatedPrincipal;
+      sessionAuthenticated?: boolean;
     }
   }
 }
