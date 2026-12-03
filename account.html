@@ -116,9 +116,26 @@
 <p id="airtime-purchase-note" class="account-note" role="status" aria-live="polite"></p>
 </form>
 </section>
+
+<section class="dash-section" id="data-purchase">
+<div class="dash-section-head"><h3 style="font-size:1rem;margin:8px 0">Buy mobile data</h3><span class="dash-link">Arewa Smart · Live plans</span></div>
+<p class="account-legal" style="margin:0 0 14px">Choose a live data bundle for MTN, Airtel, Glo or 9mobile. The current provider price is checked again before your ARFTECH Wallet is reserved.</p>
+<form id="data-purchase-form" class="account-form" style="border:1px solid var(--dash-line);border-radius:14px;padding:18px">
+<label for="data-network">Network</label>
+<select id="data-network" required style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
+<option value="mtn-data">MTN</option><option value="airtel-data">Airtel</option><option value="glo-data">Glo</option><option value="etisalat-data">9mobile</option>
+</select>
+<label for="data-mobile">Recipient phone number</label>
+<input id="data-mobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" pattern="0[789][0-9]{9}" placeholder="08012345678" required>
+<label for="data-bundle">Available data plan</label>
+<select id="data-bundle" required disabled style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit"><option value="">Loading live plans…</option></select>
+<button id="data-purchase-submit" class="account-action" type="submit" disabled>Review data purchase</button>
+<p id="data-purchase-note" class="account-note" role="status" aria-live="polite">Fetching live data plans from Arewa Smart…</p>
+</form>
+</section>
 <div class="dash-section-head"><h3 style="font-size:1rem;margin:8px 0">Recent transactions</h3></div>
 <div id="wallet-transactions" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading wallet activity…</p></div></div>
-<p class="account-legal">Wallet credits are posted only after payment is verified. Airtime purchases debit your available balance; an uncertain supplier result keeps the amount reserved until it is resolved.</p>
+<p class="account-legal">Wallet credits are posted only after payment is verified. Airtime and data purchases debit your available balance; an uncertain supplier result keeps the amount reserved until it is resolved.</p>
 </section>
 <section class="dash-section" id="profile">
 <div class="dash-section-head"><h2>Your profile</h2></div>
