@@ -105,6 +105,7 @@ test("signs a short-lived assertion and proxies only allow-listed stock fields",
 });
 
 test("requires a browser session cookie, denies non-super-admin and rejects malformed product IDs", async () => {
+  captured = undefined;
   await withServer(async base => {
     let noSession = await fetch(base + "/api/internal/inventory/reconciliation");
     assert.equal(noSession.status, 401);
