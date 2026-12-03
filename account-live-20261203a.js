@@ -175,7 +175,12 @@ function walletFundingPanel() {
     panel.className = "dash-stat";
     panel.style.cssText = "margin:18px 0;padding:18px;border:1px solid var(--dash-line);border-radius:14px";
     const walletSection = document.querySelector("#wallet");
-    walletSection?.insertBefore(panel, document.querySelector("#wallet-account-panel") || document.querySelector("#wallet-transactions"));
+    const anchor = document.querySelector("#wallet-transactions");
+    if (walletSection && anchor?.parentElement === walletSection) {
+      walletSection.insertBefore(panel, anchor);
+    } else {
+      walletSection?.append(panel);
+    }
   }
   return panel;
 }
@@ -306,8 +311,12 @@ function walletAccountPanel() {
     panel.className = "dash-stat";
     panel.style.cssText = "margin:18px 0;padding:18px;border:1px solid var(--dash-line);border-radius:14px";
     const walletSection = document.querySelector("#wallet");
-    const transactionHeading = walletSection?.querySelector(".dash-section-head h3")?.parentElement;
-    walletSection?.insertBefore(panel, transactionHeading || document.querySelector("#wallet-transactions"));
+    const anchor = document.querySelector("#wallet-transactions");
+    if (walletSection && anchor?.parentElement === walletSection) {
+      walletSection.insertBefore(panel, anchor);
+    } else {
+      walletSection?.append(panel);
+    }
   }
   return panel;
 }
