@@ -1,0 +1,24 @@
+name: Customer wallet UI checks
+
+on:
+  pull_request:
+    paths:
+      - "account-live-20261203a.js"
+      - "account.html"
+      - "customer-dashboard-live.html"
+      - ".github/workflows/customer-wallet-ui-check.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check customer dashboard JavaScript syntax
+        run: node --check account-live-20261203a.js
+      - name: Confirm both customer entry points load the updated script
+        run: |
+          grep -q 'account-live-20261203a.js' account.html
+          grep -q 'account-live-20261203a.js' customer-dashboard-live.html
