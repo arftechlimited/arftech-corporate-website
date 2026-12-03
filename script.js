@@ -152,6 +152,10 @@ if (airtimeForm) {
         throw new Error(result.message || result.error || "Airtime checkout is temporarily unavailable. Your wallet has not been charged.");
       }
       airtimeMessage("Your airtime order has been received. Check your customer account for its status.", "success");
+      // A confirmed accepted order completes this idempotency attempt. A
+      // later intentional purchase with identical details must get a new key.
+      airtimeRequestFingerprint = "";
+      airtimeIdempotencyKey = "";
     } catch (error) {
       airtimeMessage(error.message || "Unable to start airtime checkout. Your wallet has not been charged.", "error");
     } finally {
