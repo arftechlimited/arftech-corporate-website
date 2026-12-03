@@ -1,6 +1,6 @@
 import { createPrivateKey, createPublicKey, randomUUID } from "node:crypto";
 import { Router, type RequestHandler } from "express";
-import { SignJWT, exportJWK, type JWK } from "jose";
+import { SignJWT, type JWK } from "jose";
 import { requireAnyRole } from "./authorization.js";
 import type { AuthenticatedPrincipal } from "./principal.js";
 
