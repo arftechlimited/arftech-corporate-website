@@ -88,6 +88,8 @@ if (airtimeForm) {
   const airtimeAuthUrl = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
   const airtimeApiUrl = "https://arftech-platform-api-mc83.onrender.com";
   let airtimeAuthPromise;
+  let airtimeRequestFingerprint = "";
+  let airtimeIdempotencyKey = "";
   function airtimeMessage(message, state = "") {
     airtimeNote.textContent = message;
     airtimeNote.dataset.state = state;
@@ -114,6 +116,17 @@ if (airtimeForm) {
       airtimeMessage("Enter an amount between ₦50 and ₦1,000,000.", "error");
       return;
     }
+    // Reuse the same key for retries of the same request. A timeout or
+    // ambiguous network error must not become a second paid order on retry.
+    const requestFingerprint = JSON.stringify([
+      String(fields.get("network")),
+      String(fields.get("phone")).trim(),
+      amount,
+    ]);
+    if (requestFingerprint !== airtimeRequestFingerprint) {
+      airtimeRequestFingerprint = requestFingerprint;
+      airtimeIdempotencyKey = crypto.randomUUID();
+    }
     airtimeButton.disabled = true;
     airtimeMessage("Checking your secure customer session…");
     try {
@@ -127,7 +140,7 @@ if (airtimeForm) {
           network: String(fields.get("network")),
           phoneNumber: String(fields.get("phone")).trim(),
           amountKobo: amount * 100,
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: airtimeIdempotencyKey,
         }),
       });
       const result = await response.json().catch(() => ({}));
