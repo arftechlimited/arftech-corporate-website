@@ -488,6 +488,109 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   }
 });
 
+
+const DATA_REQUEST_STORAGE_KEY = "arftech:pending-data-request";
+let dataCatalogueRequest = 0;
+
+async function loadDataPlans() {
+  const network = document.querySelector("#data-network")?.value;
+  const select = document.querySelector("#data-bundle");
+  const button = document.querySelector("#data-purchase-submit");
+  if (!network || !select || !button) return;
+  const requestNumber = ++dataCatalogueRequest;
+  select.disabled = true;
+  button.disabled = true;
+  select.replaceChildren(new Option("Loading live plans…", ""));
+  showSectionNote("#data-purchase-note", "Fetching current " + network.replace("-data", "") + " data plans from Arewa Smart…");
+  try {
+    const result = await customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(network));
+    if (requestNumber !== dataCatalogueRequest) return;
+    const plans = Array.isArray(result.plans) ? result.plans : [];
+    select.replaceChildren();
+    for (const plan of plans) {
+      if (!plan || !plan.code || !Number.isSafeInteger(plan.amount_kobo) || plan.amount_kobo < 1) continue;
+      const option = new Option(
+        plan.name + " — ₦" + Number(plan.amount).toLocaleString("en-NG", { maximumFractionDigits: 2 }),
+        plan.code,
+      );
+      option.dataset.amountKobo = String(plan.amount_kobo);
+      option.dataset.planName = plan.name;
+      select.add(option);
+    }
+    if (!select.options.length) {
+      select.add(new Option("No live plans available", ""));
+      showSectionNote("#data-purchase-note", "Arewa Smart returned no currently priced plans for this network. Please try again later.", "error");
+      return;
+    }
+    select.disabled = false;
+    button.disabled = false;
+    showSectionNote("#data-purchase-note", plans.length + " live plan option(s) loaded. The selected price will be verified again before checkout.");
+  } catch (error) {
+    if (requestNumber !== dataCatalogueRequest) return;
+    select.replaceChildren(new Option("Plans temporarily unavailable", ""));
+    showSectionNote("#data-purchase-note", error.message || "Live data plans could not be loaded.", "error");
+  }
+}
+
+document.querySelector("#data-network")?.addEventListener("change", loadDataPlans);
+if (document.querySelector("#data-purchase-form")) loadDataPlans();
+
+document.querySelector("#data-purchase-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = document.querySelector("#data-purchase-submit");
+  const network = document.querySelector("#data-network").value;
+  const mobileno = document.querySelector("#data-mobile").value.trim();
+  const select = document.querySelector("#data-bundle");
+  const bundle = select.value;
+  const selected = select.options[select.selectedIndex];
+  const amountKobo = Number(selected?.dataset.amountKobo || 0);
+  const planName = selected?.dataset.planName || selected?.textContent || bundle;
+  if (!/^0[789]\d{9}$/.test(mobileno) || !bundle || !Number.isSafeInteger(amountKobo) || amountKobo < 1) {
+    showSectionNote("#data-purchase-note", "Enter a valid 11-digit Nigerian phone number and choose an available data plan.", "error");
+    return;
+  }
+  const amount = amountKobo / 100;
+  if (!window.confirm("Confirm " + planName + " for " + mobileno + " at ₦" + amount.toLocaleString("en-NG", { maximumFractionDigits: 2 }) + "? This will use your ARFTECH Wallet balance.")) return;
+
+  let requestId = sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY);
+  if (!requestId) {
+    requestId = "ARFTECH-DATA-" + crypto.randomUUID().replaceAll("-", "");
+    sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, requestId);
+  }
+  button.disabled = true;
+  button.textContent = "Processing data…";
+  showSectionNote("#data-purchase-note", "Submitting your data request to Arewa Smart. Please do not close this page.");
+  try {
+    const result = await customerRequest("/api/customer/data/purchase?network=" + encodeURIComponent(network), {
+      method: "POST",
+      body: { mobileno, bundle, request_id: requestId },
+    });
+    const order = result.order || {};
+    if (order.status === "success") {
+      sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+      showSectionNote("#data-purchase-note", "Data purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
+      form.reset();
+      await loadCustomerWallet();
+      await loadDataPlans();
+    } else {
+      showSectionNote("#data-purchase-note", result.message || "Your data request is still being confirmed. Do not submit another purchase.", "error");
+      await loadCustomerWallet();
+    }
+  } catch (error) {
+    const message = error.message || "Data purchase could not be completed.";
+    if (/insufficient_wallet_balance|data_plan_unavailable|invalid_network|invalid_mobile_number|invalid_request_id|invalid_data_bundle|Arewa rejected the data purchase/i.test(message)) {
+      sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+    }
+    showSectionNote("#data-purchase-note", message + (sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+    await loadCustomerWallet();
+    await loadDataPlans();
+  } finally {
+    button.disabled = false;
+    button.textContent = "Review data purchase";
+  }
+});
+
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
