@@ -62,7 +62,9 @@ jobs:
           assert.match(source, /catalogue\.customer_prices/);
           assert.match(source, /priceConfirmed/);
           assert.match(source, /Identity submission, provider processing and wallet deductions are still disabled/);
-          assert.match(source, /identity service provider disclosed before submission/);
+          assert.match(source, /This is not an active consent or authorization/);
+          assert.match(source, /Preview acknowledged — not consent/);
+          assert.doesNotMatch(source, /Confirm consent/);
           assert.doesNotMatch(source, /authorise ARFTECH to send only the information required to Arewa Smart/);
           assert.doesNotMatch(source, /arftechSubmitIdentity|arftechCreateIdentityOrder/);
           console.log("Identity preview safety checks passed.");
