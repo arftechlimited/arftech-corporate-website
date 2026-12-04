@@ -1,5 +1,4 @@
 -- Versioned, approval-controlled pricing for customer-facing digital services.
-BEGIN;
 
 CREATE TABLE digital_service_price_versions (
   id uuid PRIMARY KEY,
@@ -23,5 +22,3 @@ CREATE INDEX digital_service_price_versions_current_idx
 
 COMMENT ON TABLE digital_service_price_versions IS
   'Append-only versions of NIN/BVN supplier costs and customer selling prices; only approved versions are shared with customer API.';
-
-COMMIT;
