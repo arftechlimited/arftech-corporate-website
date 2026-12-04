@@ -89,7 +89,15 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     }
   });
 
-  router.get("/internal/service-pricing", async (req, res) => {
+
+
+  return router;
+}
+
+
+export function createInternalServicePricingRouter(db?: PricingDatabase, syncSecret?: string) {
+  const router = Router();
+  router.get("/", async (req, res) => {
     if (!syncSecret || !secretMatches(syncSecret, req.header("x-arftech-pricing-key"))) {
       return res.status(401).json({ error: "invalid_service_pricing_credentials" });
     }
@@ -116,6 +124,5 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
       return res.status(503).json({ error: "pricing_temporarily_unavailable" });
     }
   });
-
   return router;
 }
