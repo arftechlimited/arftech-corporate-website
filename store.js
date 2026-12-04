@@ -212,7 +212,7 @@ function renderStore(selectedCategory = "All categories") {
   } else {
     productRoot.innerHTML = visible.map(item => {
       const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
-      const canPay = item.verified === true && item.paymentEnabled === true && hasPrice && false;
+      const stockLabel = ({in_stock:"In stock",limited:"Limited availability",out_of_stock:"Out of stock",on_request:"Availability on request"})[item.availability] || "Check availability";
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.slice(0, 3).filter(url => typeof url === "string" && url.startsWith("https://")) : [];
       const image = images[0] ? displayImageUrl(images[0]) : "";
       const video = typeof item.videoUrl === "string" ? displayVideoUrl(item.videoUrl) : "";
@@ -230,13 +230,14 @@ function renderStore(selectedCategory = "All categories") {
         ${gallery}
         <div class="store-product-copy">
           <h3>${escapeHTML(item.name)}</h3>
-          <p>${escapeHTML(item.description || "")}</p>
+          <div class="store-card-stock" data-stock-status="${escapeHTML(item.availability || "unknown")}">${escapeHTML(stockLabel)}</div>
+          <p class="store-card-description">${escapeHTML(item.description || "")}</p>
           <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}">View full product details <span>↗</span></button>
           <div class="store-product-bottom">
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
             <div class="store-product-actions">
               <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
-              <button class="store-pay-button" type="button" disabled title="${canPay ? "Checkout will be available soon." : "Online checkout is not yet configured. Please enquire to order."}">Pay Now</button>
+              <button class="store-pay-button" type="button" disabled title="Product checkout is not connected yet. Please enquire to order.">Checkout unavailable</button>
             </div>
           </div>
           ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}
