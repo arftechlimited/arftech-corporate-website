@@ -214,7 +214,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
   const productIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const decisionRoles = ["super_admin"] as const;
 
-  async function transition(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], action: "submit" | "approve" | "reject" | "publish" | "unpublish") {
+  async function transition(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], action: "submit" | "approve" | "reject" | "publish" | "unpublish" | "archive") {
     const principal = req.principal!;
     const productId = typeof req.params.productId === "string" ? req.params.productId : "";
     if (!productIdPattern.test(productId)) { res.status(400).json({ error: "invalid_product_id" }); return; }
@@ -273,10 +273,18 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
                    AND workflow_status='approved' AND verified=true AND is_published=false
                  RETURNING ${productSelect}`;
           values = [productId, principal.organisationId, actorId];
-        } else {
+        } else if (action === "unpublish") {
           sql = `UPDATE catalogue_products SET is_published=false, published_at=NULL,
                    payment_enabled=false, updated_by_user_id=$3::uuid, updated_at=now()
                  WHERE id=$1::uuid AND organisation_id=$2::uuid AND is_published=true
+                 RETURNING ${productSelect}`;
+          values = [productId, principal.organisationId, actorId];
+        } else {
+          sql = `UPDATE catalogue_products SET workflow_status='archived', verified=false,
+                   payment_enabled=false, is_published=false, published_at=NULL,
+                   approved_by_user_id=NULL, approved_at=NULL,
+                   updated_by_user_id=$3::uuid, updated_at=now()
+                 WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived'
                  RETURNING ${productSelect}`;
           values = [productId, principal.organisationId, actorId];
         }
@@ -318,6 +326,9 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
   });
   router.post("/catalogue/products/:productId/unpublish", requireAnyRole(...decisionRoles), (req, res) => {
     void transition(req, res, "unpublish");
+  });
+  router.post("/catalogue/products/:productId/archive", requireAnyRole(...decisionRoles), (req, res) => {
+    void transition(req, res, "archive");
   });
 
   return router;
