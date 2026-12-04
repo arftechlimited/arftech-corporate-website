@@ -67,21 +67,26 @@
       const priceRows=Object.values(catalogue.prices||{}).flat();
       const slipRows=Array.isArray(catalogue.slips)?catalogue.slips:[];
       const allRows=[...priceRows,...slipRows];
+      const customerPrices=catalogue.customer_prices||{};
       prices.forEach(item=>{
         const output=item.querySelector(".identity-service-price");
         if(!output)return;
         const codes=(item.dataset.priceCodes||"").split(",").filter(Boolean);
         const matches=allRows.filter(row=>codes.includes(String(row.code||""))&&row.active!==false);
-        if(matches.length){
-          const values=[...new Set(matches.map(row=>"₦"+Number(row.price).toLocaleString("en-NG")))];
-          output.textContent="Provider catalogue price (not final charge): "+values.join(" – ");
-          item.dataset.providerPrice=matches.length===1&&Number.isFinite(Number(matches[0].price))?String(Number(matches[0].price)):"";
-          item.dataset.priceConfirmed=String(matches.length===1&&Number.isFinite(Number(matches[0].price)));
-        }else if(item.querySelector("strong")?.textContent.toLowerCase().includes("modification")){
-          const mods=(catalogue.prices?.modifications||[]).filter(row=>row.active===true);
-          output.textContent=mods.length?"Live options: "+mods.length+" available; fees vary by bank and request.":"Live modification options not confirmed for this account.";
+        const title=item.querySelector("strong")?.textContent.toLowerCase()||"";
+        const priceKey=key==="nin"&&codes.includes("610")?"nin_verification":
+          key==="bvn"&&codes.includes("600")?"bvn_verification":"";
+        const sellingPriceKobo=priceKey?Number(customerPrices[priceKey]):NaN;
+        if(matches.length===1&&Number.isSafeInteger(sellingPriceKobo)&&sellingPriceKobo>0){
+          output.textContent="ARFTECH customer price: ₦"+(sellingPriceKobo/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+          item.dataset.customerPriceKobo=String(sellingPriceKobo);
+          item.dataset.priceConfirmed="true";
+        }else if(title.includes("modification")){
+          output.textContent="Live options and an approved ARFTECH price are not yet confirmed.";
+          item.dataset.priceConfirmed="false";
         }else{
-          output.textContent="Price or account eligibility not confirmed yet.";
+          output.textContent="ARFTECH price is not configured yet. This service cannot be purchased.";
+          item.dataset.priceConfirmed="false";
         }
       });
       const state=make("p",{class:"identity-catalogue-status","role":"status"},"Live Arewa Smart pricing checked. No identity details were submitted and no wallet charge was made.");
