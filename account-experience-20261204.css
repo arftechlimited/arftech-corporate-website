@@ -179,3 +179,13 @@
  .dash-hero-note{white-space:normal!important;overflow:visible!important;text-overflow:unset!important;overflow-wrap:anywhere;max-width:100%;font-size:clamp(11px,3.1vw,13px)!important;letter-spacing:.015em!important;line-height:1.5;text-align:center}
 }
 @media(max-width:380px){.dash-hero-note{font-size:11px!important;letter-spacing:0!important}}
+
+/* Final narrow-screen overflow safeguards for wallet and dashboard controls. */
+@media(max-width:600px){
+ .wallet-history-tools,.data-smart-tools{grid-template-columns:minmax(0,1fr)!important}
+ .wallet-history-tools>* ,.data-smart-tools>*{min-width:0;max-width:100%}
+ #wallet-funding-panel .account-action,#wallet-account-panel .account-action{width:100%;max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .wallet-account-details{grid-template-columns:minmax(0,1fr)}
+ .wallet-account-details>*{min-width:0;overflow-wrap:anywhere}
+ .account-order-head strong{overflow-wrap:anywhere}
+}
