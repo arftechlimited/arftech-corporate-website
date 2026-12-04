@@ -58,8 +58,8 @@ jobs:
           import { readFileSync } from "node:fs";
           import assert from "node:assert/strict";
           const source = readFileSync("customer-service-centre-20261204.js", "utf8");
-          assert.match(source, /catalogue\\.consent_version/);
-          assert.match(source, /catalogue\\.customer_prices/);
+          assert.match(source, /catalogue\.consent_version/);
+          assert.match(source, /catalogue\.customer_prices/);
           assert.match(source, /priceConfirmed/);
           assert.match(source, /Identity submission, provider processing and wallet deductions are still disabled/);
           assert.match(source, /identity service provider disclosed before submission/);
