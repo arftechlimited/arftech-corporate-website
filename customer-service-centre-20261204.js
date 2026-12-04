@@ -18,6 +18,8 @@
     const hero=$(".dash-hero"),panel=$("#wallet-account-panel");
     if(!hero||!panel)return;
     panel.dataset.unavailable=String(!panel.querySelector('[data-account-number="true"]'));
+    const balanceCard=$(".customer-wallet-strip .dash-stat");
+    if(balanceCard&&!panel.contains(balanceCard))panel.insertBefore(balanceCard,panel.firstChild);
     if(panel.previousElementSibling!==hero)hero.insertAdjacentElement("afterend",panel);
     // Keep the account, activity entry and balance in one stable first-screen sequence.
     const activity=$("#open-my-activity");
