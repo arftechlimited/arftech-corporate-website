@@ -134,3 +134,14 @@
  #wallet-account-panel>p{font-size:.8rem;line-height:1.55;overflow-wrap:anywhere}
  .data-plan-price{font-size:.8rem;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 }
+
+/* Prevent long provider and service labels from widening the mobile viewport. */
+@media(max-width:600px){
+ .customer-service-actions>*{min-width:0;max-width:100%}
+ .customer-service-launch{overflow-wrap:anywhere}
+ .data-network-tabs{padding-bottom:4px;scroll-snap-type:x proximity}
+ .data-network-tab{scroll-snap-align:start}
+ .identity-service-item>*{min-width:0}
+ .identity-service-item small,.identity-service-note{overflow-wrap:anywhere}
+ .customer-service-dialog button,.customer-service-dialog a{max-width:100%;overflow-wrap:anywhere}
+}
