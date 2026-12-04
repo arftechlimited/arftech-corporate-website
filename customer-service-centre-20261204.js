@@ -132,9 +132,9 @@
               const consentId="identity-consent-"+key+"-"+codes.join("-").replace(/[^a-z0-9-]/gi,"");
               const consent=make("input",{type:"checkbox",id:consentId});
               const consentVersionNote=make("small",{class:"identity-consent-version"},"Checking current consent terms version…");
-              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to send only the information required to the identity service provider disclosed before submission.");
+              const consentLabel=make("label",{for:consentId},"I have reviewed this draft consent preview. This is not an active consent or authorization, and it does not permit identity processing.");
               const fee=make("p",{class:"identity-service-fee"},"Fee confirmation will appear after the live provider price is confirmed.");
-              const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},"Confirm consent");
+              const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},"Acknowledge preview");
               const note=make("p",{class:"identity-service-note","aria-live":"polite",hidden:""});
               review.append(consentVersionNote,consentLabel,fee,confirm);
               consent.addEventListener("change",()=>{confirm.disabled=!consent.checked||item.dataset.priceConfirmed!=="true";});
@@ -142,7 +142,7 @@
                 review.hidden=!review.hidden;
                 if(!review.hidden){
                   const price=Number(item.dataset.customerPrice);
-                  consentVersionNote.textContent=item.dataset.consentVersion?"Consent terms version: "+item.dataset.consentVersion+". Please read and accept this current version.":"Current consent terms version unavailable. You cannot proceed.";
+                  consentVersionNote.textContent=item.dataset.consentVersion?"Draft consent reference: "+item.dataset.consentVersion+". This reference is not an approved active consent version.":"Current consent terms version unavailable. You cannot proceed.";
                   fee.textContent=item.dataset.priceConfirmed==="true"?"ARFTECH customer price: ₦"+price.toLocaleString("en-NG")+". Final charge remains subject to provider confirmation and transaction safeguards. No charge will be made at this stage.":"ARFTECH customer price is not configured. You cannot proceed yet.";
                   consent.checked=false;confirm.disabled=true;
                   note.hidden=true;
@@ -150,10 +150,10 @@
               });
               confirm.addEventListener("click",()=>{
                 if(!consent.checked||item.dataset.priceConfirmed!=="true")return;
-                note.textContent="Consent preview confirmed for version "+(item.dataset.consentVersion||"unavailable")+". It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.";
+                note.textContent="Draft consent preview acknowledged (reference "+(item.dataset.consentVersion||"unavailable")+"). This is not legal consent and has not been submitted or stored. Identity submission, provider processing and wallet deductions remain disabled; no identity details were collected and no charge was made.";
                 note.hidden=false;
                 confirm.disabled=true;
-                confirm.textContent="Preview confirmed — activation disabled";
+                confirm.textContent="Preview acknowledged — not consent";
               });
               item.append(copy,proceed,review,note);item.dataset.priceCodes=codes.join(",");list.append(item);
             });
