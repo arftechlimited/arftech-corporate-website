@@ -57,6 +57,7 @@ export function createSessionAuthenticationMiddleware(
       }
 
       req.principal = principal;
+      req.sessionAuthenticated = true;
       next();
     } catch {
       res.status(503).json({ error: "session_authentication_temporarily_unavailable" });
