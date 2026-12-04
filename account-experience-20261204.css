@@ -124,3 +124,8 @@
 /* Keep the ARFTECH brand pillars fully visible on narrow mobile screens */
 .dash-hero-note{box-sizing:border-box;width:100%;text-align:center;font-size:clamp(7px,2.55vw,11px)!important;letter-spacing:.012em!important;word-spacing:0!important;white-space:nowrap;overflow:visible;text-overflow:clip}
 @media(max-width:380px){.dash-hero-note{font-size:clamp(6.8px,2.45vw,9.3px)!important;letter-spacing:0!important}}
+
+
+/* Centre and balance the customer welcome message */
+.dash-hero .dash-subtitle{max-width:720px;margin-left:auto!important;margin-right:auto!important;text-align:center;text-wrap:pretty}
+@media(max-width:600px){.dash-hero .dash-subtitle{max-width:34rem;padding-inline:4px;font-size:clamp(.78rem,3.45vw,.88rem);line-height:1.5;text-align:center}}
