@@ -8,6 +8,83 @@
   const LIMITS = { fullDescription: 1000, applicationInstructions: 500, safetyInformation: 500 };
   const countWords = value => String(value || "").trim().split(/\s+/u).filter(Boolean).length;
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  // SPW-001: deterministic offline copy cleanup; never invents product claims.
+  const spellingFixes = [
+    [/\bteh\b/gi, "the"], [/\brecieve\b/gi, "receive"],
+    [/\bmanufaturer\b/gi, "manufacturer"], [/\binstrutions\b/gi, "instructions"],
+    [/\bprodcut\b/gi, "product"], [/\bbenifits?\b/gi, "benefits"],
+    [/\bavailble\b/gi, "available"], [/\baplication\b/gi, "application"],
+    [/\bspecifcations?\b/gi, "specifications"], [/\bequipement\b/gi, "equipment"],
+    [/\bagricuture\b/gi, "agriculture"], [/\bwich\b/gi, "which"],
+    [/\bthier\b/gi, "their"], [/\bwiht\b/gi, "with"],
+    [/\bis good product\b/gi, "is a good product"],
+    [/\bfor farmer\b/gi, "for farmers"], [/\bon crop\b/gi, "on crops"]
+  ];
+  function cleanCopy(value, sentence = true) {
+    return String(value || "").replace(/\r\n?/g, "\n").split("\n").map(line => {
+      let item = line.replace(/[\t ]+/g, " ").trim();
+      for (const [pattern, replacement] of spellingFixes) item = item.replace(pattern, replacement);
+      item = item.replace(/\bi\b/g, "I").replace(/\s+([,.;!?])/g, "$1").replace(/([,;])(?=\S)/g, "$1 ");
+      item = item.replace(/([.!?]){2,}/g, "$1");
+      if (sentence && item && !/[-:;.!?]$/.test(item)) item += ".";
+      if (sentence && item) item = item.charAt(0).toLocaleUpperCase() + item.slice(1);
+      return item;
+    }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  // Move only explicitly labelled facts into their matching existing fields.
+  // Unlabelled text stays in the overview; no product claims are generated.
+  function distributeLabeledDetails(form) {
+    const description = form.elements.description;
+    if (!description) return;
+    const routes = {
+      overview: "fullDescription", "product overview": "fullDescription", description: "fullDescription",
+      features: "keyFeatures", "key features": "keyFeatures",
+      benefits: "keyBenefits", "key benefits": "keyBenefits",
+      specifications: "technicalSpecifications", "technical specifications": "technicalSpecifications",
+      application: "applicationInstructions", usage: "applicationInstructions", instructions: "applicationInstructions",
+      "application instructions": "applicationInstructions",
+      safety: "safetyInformation", precautions: "safetyInformation", "safety information": "safetyInformation"
+    };
+    const lines = String(description.value || "").split(/\r?\n/);
+    const extracted = {};
+    let active = null, overview = [];
+    for (const line of lines) {
+      const match = line.trim().match(/^([A-Za-z][A-Za-z ]{1,35})\s*:\s*(.*)$/);
+      const key = match && routes[match[1].trim().toLocaleLowerCase()];
+      if (key) { active = key; if (!extracted[key]) extracted[key] = []; if (match[2]) extracted[key].push(match[2]); continue; }
+      if (active) extracted[active].push(line);
+      else overview.push(line);
+    }
+    const fieldsByKey = { fullDescription: "rich_fullDescription", keyFeatures: "rich_keyFeatures", keyBenefits: "rich_keyBenefits", technicalSpecifications: "rich_technicalSpecifications", applicationInstructions: "rich_applicationInstructions", safetyInformation: "rich_safetyInformation" };
+    for (const [key, fieldName] of Object.entries(fieldsByKey)) {
+      const input = form.elements[fieldName];
+      const value = (extracted[key] || []).join("\n").trim();
+      if (input && value && !input.value.trim()) input.value = value;
+    }
+    if (Object.keys(extracted).length) description.value = overview.join("\n").trim();
+  }
+  function prepareSmartProduct(form) {
+    const name = form.elements.name, description = form.elements.description;
+    const before = [name?.value, description?.value, ...fields.map(([key]) => form.elements["rich_" + key]?.value)].join("\u241f");
+    if (name) name.value = cleanCopy(name.value, false);
+    if (description) description.value = cleanCopy(description.value);
+    distributeLabeledDetails(form);
+    for (const [key] of fields) {
+      const input = form.elements["rich_" + key];
+      if (!input) continue;
+      const isList = key === "keyFeatures" || key === "keyBenefits";
+      input.value = isList
+        ? input.value.split("\n").map(line => cleanCopy(line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, ""), false)).filter(Boolean).join("\n")
+        : cleanCopy(input.value);
+      updateCounter(input);
+    }
+    if (description && form.elements.rich_fullDescription && !form.elements.rich_fullDescription.value.trim()) {
+      form.elements.rich_fullDescription.value = description.value;
+      updateCounter(form.elements.rich_fullDescription);
+    }
+    const after = [name?.value, description?.value, ...fields.map(([key]) => form.elements["rich_" + key]?.value)].join("\u241f");
+    return before !== after;
+  }
   const fields = [
     ["fullDescription", "Full product description", "Explain the product, its purpose, composition and intended use.", 1000],
     ["keyFeatures", "Key features", "Enter one feature per line (maximum 15).", 0],
@@ -78,6 +155,15 @@
   async function saveForm(form) {
     const feedback = document.querySelector("#catalogueFeedback"), button = document.querySelector("#catalogueSaveButton");
     if (!validate(form)) return;
+    if (form.dataset.spwReviewPending !== "true") {
+      prepareSmartProduct(form);
+      form.dataset.spwReviewPending = "true";
+      if (button) button.textContent = "Confirm & save product draft";
+      if (feedback) feedback.textContent = "SPW-001 checked spelling, punctuation and formatting. Review the updated fields, make any edits, then select Confirm & save.";
+      form.querySelector(".catalogue-details-section")?.setAttribute("open", "");
+      return;
+    }
+    form.dataset.spwReviewPending = "false";
     const v = Object.fromEntries(new FormData(form));
     const payload = {
       category: v.category, name: String(v.name).trim(), description: String(v.description).trim(),
@@ -105,7 +191,7 @@
           } catch (error) { if (feedback) feedback.textContent = "Draft saved, but review or publishing remains incomplete: " + error.message; }
         } else if (feedback) feedback.textContent = "Product draft saved. Submit it for review when ready.";
       }
-      form.reset(); form.dataset.richProductId = ""; form._catalogueExistingSpecifications = {};
+      form.reset(); form.dataset.richProductId = ""; form.dataset.spwReviewPending = "false"; form._catalogueExistingSpecifications = {};
       form.querySelectorAll("textarea[name^='rich_'], textarea[name='description']").forEach(updateCounter);
       document.querySelector("#catalogueSaveButton").textContent = "Save product draft";
       document.querySelector("#cancelCatalogueEdit").hidden = true;
@@ -135,7 +221,7 @@
     if (edit) setTimeout(() => loadExtendedFields(edit), 250);
     if (event.target.closest("#cancelCatalogueEdit")) {
       const form = document.querySelector("#catalogueProductForm");
-      if (form) { form.dataset.richProductId = ""; form._catalogueExistingSpecifications = {}; form.querySelectorAll("textarea[name^='rich_']").forEach(input => { input.value = ""; updateCounter(input); }); }
+      if (form) { form.dataset.richProductId = ""; form.dataset.spwReviewPending = "false"; form._catalogueExistingSpecifications = {}; form.querySelectorAll("textarea[name^='rich_']").forEach(input => { input.value = ""; updateCounter(input); }); const save = document.querySelector("#catalogueSaveButton"); if (save) save.textContent = "Save product draft"; }
     }
   }, true);
   document.addEventListener("submit", event => {
