@@ -118,7 +118,7 @@
   }
   function init(){
     // The overview is intentionally kept concise; detailed records have one home.
-    $("#welcome-report")?.remove();
+    $(".welcome-report")?.remove();
     const activity=$("#wallet-transaction-count")?.closest(".dash-stat");
     activity?.remove();
     enhanceWalletHistory();enhanceDataCatalogue();enhanceProfile();enhanceWalletAccount();
