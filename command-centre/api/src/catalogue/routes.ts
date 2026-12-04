@@ -231,11 +231,18 @@ async function handleInternalStockReservation(
   }
 }
 
-export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
+export function createInternalStockReservationRouter(db?: CatalogueDatabase): RequestHandler {
   const router = Router();
-  router.post("/internal/stock/reservations", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-8", legacyHeaders: false }), (req, res) => {
+  router.post("/internal/stock/reservations", rateLimit({
+    windowMs: 60_000, limit: 60, standardHeaders: "draft-8", legacyHeaders: false,
+  }), (req, res) => {
     void handleInternalStockReservation(db, req, res);
   });
+  return router;
+}
+
+export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
+  const router = Router();
   router.get("/catalogue/products", requireAuthenticated, async (req, res) => {
     const principal = req.principal!;
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
