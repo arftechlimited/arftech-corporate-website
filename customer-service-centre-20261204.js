@@ -85,6 +85,9 @@
         }else{
           output.textContent="Request-based service. Pricing and availability will be confirmed before any submission.";
         }
+        const consent=item.querySelector('input[type="checkbox"]');
+        const confirm=item.querySelector(".identity-service-confirm");
+        if(confirm)confirm.disabled=!valid||!consent?.checked||!codes.includes(verificationCode);
       });
     }catch(error){
       items.forEach(item=>{
@@ -173,6 +176,7 @@
                     identityInput.value="";
                     if(status==="success")delete item.dataset.requestId;
                   }catch(error){
+                    identityInput.value="";
                     note.textContent=error.message||"Verification could not be confirmed. Do not submit a second request until the status is checked.";
                     note.hidden=false;
                     confirm.textContent="Request status needs checking";
