@@ -382,63 +382,113 @@ async function loadCustomerWallet() {
   const list = document.querySelector("#wallet-transactions");
   try {
     const result = await customerRequest("/api/customer/wallet");
-    renderWalletFundingPanel();
-    renderWalletAccount(result.account || null);
-    const wallet = result.wallet || {};
-    balance.textContent = money(wallet.balance, wallet.currency || "NGN");
-    const welcomeBalance=document.querySelector("#welcome-wallet-balance");
-    const welcomeState=document.querySelector("#welcome-wallet-state");
-    if(welcomeBalance) welcomeBalance.textContent=money(wallet.balance,wallet.currency||"NGN");
-    if(welcomeState) welcomeState.textContent="Wallet service connected";
+    const wallet = result?.wallet;
+    const walletBalance = Number(wallet?.balance);
+    if (!wallet || !Number.isFinite(walletBalance) || walletBalance < 0) {
+      throw new Error("The wallet service returned an invalid balance response. Please refresh or contact support.");
+    }
+
+    // Apply the authoritative wallet summary before rendering optional panels.
+    // A funding/account/history UI error must never turn a successful balance
+    // response into an "Unavailable" wallet.
+    balance.textContent = money(walletBalance, wallet.currency || "NGN");
+    const welcomeBalance = document.querySelector("#welcome-wallet-balance");
+    const welcomeState = document.querySelector("#welcome-wallet-state");
+    if (welcomeBalance) welcomeBalance.textContent = money(walletBalance, wallet.currency || "NGN");
+    if (welcomeState) welcomeState.textContent = "Wallet service connected";
 
     count.textContent = String(wallet.posted_transactions ?? 0);
     status.textContent = "Wallet service connected";
     const legal = document.querySelector("#wallet .account-legal");
     if (legal) legal.textContent = "Wallet top-ups are credited only after Paystack confirms the payment. ARFTECH cannot manually add funds to your balance.";
-    list.replaceChildren();
-    const transactions = Array.isArray(result.transactions) ? result.transactions : [];
-    const creditKobo=transactions.filter(tx=>tx.direction==="credit"&&String(tx.status||"").toLowerCase()==="posted").reduce((sum,tx)=>sum+Number(tx.amount_kobo||0),0);
-    const debitKobo=transactions.filter(tx=>tx.direction!=="credit"&&String(tx.status||"").toLowerCase()==="posted").reduce((sum,tx)=>sum+Number(tx.amount_kobo||0),0);
-    const moneyIn=document.querySelector("#welcome-money-in"),moneyOut=document.querySelector("#welcome-money-out"),txCount=document.querySelector("#welcome-transactions-count");
-    if(moneyIn) moneyIn.textContent=money(creditKobo/100,wallet.currency||"NGN");
-    if(moneyOut) moneyOut.textContent=money(debitKobo/100,wallet.currency||"NGN");
-    if(txCount) txCount.textContent=String(wallet.posted_transactions??0);
 
-    if (!transactions.length) {
+    const moneyIn = document.querySelector("#welcome-money-in");
+    const moneyOut = document.querySelector("#welcome-money-out");
+    const txCount = document.querySelector("#welcome-transactions-count");
+    if (txCount) txCount.textContent = String(wallet.posted_transactions ?? 0);
+
+    // These panels are independent enhancements, not prerequisites for balance.
+    try {
+      renderWalletFundingPanel();
+    } catch (error) {
+      console.warn("[ARFTECH] Wallet funding panel could not be rendered.", error?.name || "Error");
+    }
+    try {
+      renderWalletAccount(result.account || null);
+    } catch (error) {
+      console.warn("[ARFTECH] Dedicated account panel could not be rendered.", error?.name || "Error");
+    }
+
+    // Transaction history and its summaries are isolated from the balance.
+    try {
+      const transactions = Array.isArray(result.transactions) ? result.transactions : [];
+      const creditKobo = transactions
+        .filter(tx => tx.direction === "credit" && String(tx.status || "").toLowerCase() === "posted")
+        .reduce((sum, tx) => sum + Number(tx.amount_kobo || 0), 0);
+      const debitKobo = transactions
+        .filter(tx => tx.direction !== "credit" && String(tx.status || "").toLowerCase() === "posted")
+        .reduce((sum, tx) => sum + Number(tx.amount_kobo || 0), 0);
+      if (moneyIn) moneyIn.textContent = money(creditKobo / 100, wallet.currency || "NGN");
+      if (moneyOut) moneyOut.textContent = money(debitKobo / 100, wallet.currency || "NGN");
+
+      list.replaceChildren();
+      if (!transactions.length) {
+        const empty = document.createElement("div");
+        empty.className = "dash-empty";
+        const title = document.createElement("strong");
+        title.textContent = "No wallet transactions yet";
+        const copy = document.createElement("p");
+        copy.textContent = "Your posted wallet activity will appear here.";
+        empty.append(title, copy);
+        list.append(empty);
+      } else {
+        for (const tx of transactions) {
+          const card = document.createElement("article");
+          card.className = "account-order";
+          const head = document.createElement("div");
+          head.className = "account-order-head";
+          const title = document.createElement("strong");
+          title.textContent = String(tx.description || tx.transaction_type || "Wallet transaction");
+          const amount = document.createElement("strong");
+          const sign = tx.direction === "credit" ? "+" : "−";
+          amount.textContent = sign + money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
+          head.append(title, amount);
+          const meta = document.createElement("p");
+          meta.textContent = [
+            String(tx.status || "pending").replaceAll("_", " "),
+            tx.created_at ? new Date(tx.created_at).toLocaleString() : ""
+          ].filter(Boolean).join(" · ");
+          card.append(head, meta);
+          list.append(card);
+        }
+      }
+      showSectionNote("#wallet-note", "");
+    } catch (error) {
+      if (moneyIn) moneyIn.textContent = "—";
+      if (moneyOut) moneyOut.textContent = "—";
+      list.replaceChildren();
       const empty = document.createElement("div");
       empty.className = "dash-empty";
       const title = document.createElement("strong");
-      title.textContent = "No wallet transactions yet";
+      title.textContent = "Transaction history is temporarily unavailable";
       const copy = document.createElement("p");
-      copy.textContent = "Your posted wallet activity will appear here.";
+      copy.textContent = "Your wallet balance is connected. Please refresh to try loading activity again.";
       empty.append(title, copy);
       list.append(empty);
-      return;
-    }
-    for (const tx of transactions) {
-      const card = document.createElement("article");
-      card.className = "account-order";
-      const head = document.createElement("div");
-      head.className = "account-order-head";
-      const title = document.createElement("strong");
-      title.textContent = String(tx.description || tx.transaction_type || "Wallet transaction");
-      const amount = document.createElement("strong");
-      const sign = tx.direction === "credit" ? "+" : "−";
-      amount.textContent = sign + money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
-      head.append(title, amount);
-      const meta = document.createElement("p");
-      meta.textContent = [String(tx.status || "pending").replaceAll("_", " "), tx.created_at ? new Date(tx.created_at).toLocaleString() : ""].filter(Boolean).join(" · ");
-      card.append(head, meta);
-      list.append(card);
+      console.warn("[ARFTECH] Wallet transaction history could not be rendered.", error?.name || "Error");
     }
   } catch (error) {
     balance.textContent = "Unavailable";
-    const welcomeBalance=document.querySelector("#welcome-wallet-balance"),welcomeState=document.querySelector("#welcome-wallet-state");
-    if(welcomeBalance) welcomeBalance.textContent="Unavailable";
-    if(welcomeState) welcomeState.textContent="Wallet data could not be loaded";
-    const moneyIn=document.querySelector("#welcome-money-in"),moneyOut=document.querySelector("#welcome-money-out"),txCount=document.querySelector("#welcome-transactions-count");
-    if(moneyIn) moneyIn.textContent="—"; if(moneyOut) moneyOut.textContent="—"; if(txCount) txCount.textContent="—";
-
+    const welcomeBalance = document.querySelector("#welcome-wallet-balance");
+    const welcomeState = document.querySelector("#welcome-wallet-state");
+    if (welcomeBalance) welcomeBalance.textContent = "Unavailable";
+    if (welcomeState) welcomeState.textContent = "Wallet data could not be loaded";
+    const moneyIn = document.querySelector("#welcome-money-in");
+    const moneyOut = document.querySelector("#welcome-money-out");
+    const txCount = document.querySelector("#welcome-transactions-count");
+    if (moneyIn) moneyIn.textContent = "—";
+    if (moneyOut) moneyOut.textContent = "—";
+    if (txCount) txCount.textContent = "—";
     count.textContent = "—";
     status.textContent = "Secure wallet service is temporarily unavailable.";
     showSectionNote("#wallet-note", error.message || "Wallet details could not be loaded.", "error");
