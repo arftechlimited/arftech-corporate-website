@@ -495,6 +495,16 @@ const DATA_NETWORKS = [
   { key: "etisalat-data", label: "9mobile" },
 ];
 
+function formatDataPlanName(value) {
+  const label = String(value || "");
+  // Arewa plan labels occasionally embed naira values as "N,6500".
+  // Normalize that display text only; keep supplier IDs and amount_kobo untouched.
+  return label.replace(/\bN,\s*(\d[\d,]*)\b/g, (_match, rawAmount) => {
+    const amount = Number(rawAmount.replaceAll(",", ""));
+    return Number.isFinite(amount) ? "₦" + amount.toLocaleString("en-NG") : _match;
+  });
+}
+
 function renderDataNetworkCard(network, plans, error) {
   const card = document.createElement("section");
   card.className = "account-order";
@@ -520,7 +530,7 @@ function renderDataNetworkCard(network, plans, error) {
       item.style.cssText = "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--dash-line)";
       const name = document.createElement("span");
       name.style.cssText = "font-size:.84rem;line-height:1.4;overflow-wrap:anywhere";
-      name.textContent = String(plan.name || plan.code);
+      name.textContent = formatDataPlanName(plan.name || plan.code);
       const price = document.createElement("strong");
       price.style.cssText = "font-size:.84rem;white-space:nowrap";
       price.textContent = money(Number(plan.amount_kobo) / 100);
