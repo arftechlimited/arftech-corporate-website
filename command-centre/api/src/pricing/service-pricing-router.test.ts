@@ -12,7 +12,7 @@ const ordinary = { subject: "staff-user", roles: ["division_lead"], divisionIds:
 async function withServer(router: express.Router, principal?: typeof creator | typeof ordinary, run?: (url: string) => Promise<void>) {
   const app = express();
   app.use(express.json());
-  if (principal) app.use((req, _res, next) => { req.principal = principal; next(); });
+  if (principal) app.use((req, _res, next) => { req.principal = principal as never; next(); });
   app.use(router);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
