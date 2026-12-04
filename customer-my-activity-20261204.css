@@ -30,3 +30,26 @@
 .transaction-detail-list dd{margin:0;text-align:right;font-size:.84rem;font-weight:750;overflow-wrap:anywhere}
 .transaction-detail-footnote{margin:14px 0 0;padding-top:12px;border-top:1px solid #edf1ed;color:#718078;font-size:.74rem;line-height:1.5}
 @media(max-width:600px){.my-activity-head{padding:20px 15px 14px}.my-activity-body{padding:14px 12px 24px}#my-activity-dialog #wallet-history-tools{gap:7px}#my-activity-dialog #wallet-history-tools input,#my-activity-dialog #wallet-history-tools select{font-size:.78rem;padding:9px}}
+
+
+/* Activity drawer and transaction detail fit narrow mobile viewports */
+@media(max-width:600px){
+ .my-activity-dialog{inset:0;width:100%;height:100dvh;max-height:100dvh;border-left:0}
+ .my-activity-head{align-items:flex-start;gap:10px;padding:17px 13px 13px}
+ .my-activity-head h2{font-size:1.18rem}
+ .my-activity-body{padding:12px 10px 22px}
+ #my-activity-dialog #wallet-history-tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #my-activity-dialog #wallet-history-tools input{grid-column:1/-1}
+ #my-activity-dialog #wallet-transactions .account-order{min-width:0;padding:12px}
+ #my-activity-dialog #wallet-transactions .account-order-head{gap:7px}
+ #my-activity-dialog #wallet-transactions .account-order-head strong:last-child{white-space:normal;overflow-wrap:anywhere}
+ .customer-transaction-detail{width:calc(100% - 20px);max-width:none;max-height:calc(100dvh - 20px);overflow:auto;padding:16px}
+ .transaction-detail-list{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+ .transaction-detail-list dd{overflow-wrap:anywhere}
+}
+@media(max-width:360px){
+ #my-activity-dialog #wallet-history-tools{grid-template-columns:minmax(0,1fr)}
+ #my-activity-dialog #wallet-history-tools input{grid-column:auto}
+ .transaction-detail-list{grid-template-columns:minmax(0,1fr)}
+ .transaction-detail-list dd{text-align:left}
+}
