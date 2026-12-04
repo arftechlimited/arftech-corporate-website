@@ -176,3 +176,27 @@
  .store-product-copy{padding:13px}
  .store-form-panel{padding:16px 12px}
 }
+
+
+/* Mobile readability pass: product copy, labels and controls */
+@media(max-width:640px){
+ .store-overline{font-size:10px;letter-spacing:.12em}
+ .store-art-caption{font-size:10px}
+ .store-category,.store-sort-control,.store-sort-control select{font-size:12px;line-height:1.4}
+ .store-category-count{font-size:10px}
+ .store-product-category{font-size:10px;letter-spacing:.06em}
+ .store-product-copy p,.store-lead,.store-section-heading>p,.store-enquiry-intro>p{font-size:12px;line-height:1.65}
+ .store-product-price,.store-enquire-button,.store-pay-button{font-size:12px}
+ .store-enquiry-intro .store-form-hint,.store-form-hint{font-size:12px;line-height:1.65}
+ .store-form-panel label{font-size:12px}
+ .store-form-panel .form-note,.store-disclaimer{font-size:11px;line-height:1.6}
+ .store-details-kicker,.store-details-category,.store-details-availability{font-size:10px}
+ .store-details-heading p,.store-detail-section p,.store-detail-section ul{font-size:12px;line-height:1.65}
+ .store-details-brochure{font-size:12px}
+ .store-video-thumb-label{font-size:10px}
+}
+@media(max-width:360px){
+ .store-category{font-size:11px;padding:8px 7px}
+ .store-sort-control,.store-sort-control select{font-size:11px}
+ .store-product-copy p,.store-details-heading p,.store-detail-section p,.store-detail-section ul{font-size:11px}
+}
