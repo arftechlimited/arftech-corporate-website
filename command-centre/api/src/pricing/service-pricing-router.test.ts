@@ -4,12 +4,13 @@ import express from "express";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { createInternalServicePricingRouter, createServicePricingRouter } from "./service-pricing-router.js";
+import type { AuthenticatedPrincipal } from "../security/principal.js";
 
-const creator = { subject: "price-maker", roles: ["super_admin"], divisionIds: [], projectIds: [], organisationId: "arftech" };
-const approver = { subject: "independent-approver", roles: ["super_admin"], divisionIds: [], projectIds: [], organisationId: "arftech" };
-const ordinary = { subject: "staff-user", roles: ["division_lead"], divisionIds: [], projectIds: [], organisationId: "arftech" };
+const creator: AuthenticatedPrincipal = { subject: "price-maker", roles: ["super_admin"], divisionIds: [], projectIds: [], organisationId: "arftech" };
+const approver: AuthenticatedPrincipal = { subject: "independent-approver", roles: ["super_admin"], divisionIds: [], projectIds: [], organisationId: "arftech" };
+const ordinary: AuthenticatedPrincipal = { subject: "staff-user", roles: ["division_lead"], divisionIds: [], projectIds: [], organisationId: "arftech" };
 
-async function withServer(router: express.Router, principal?: typeof creator | typeof ordinary, run?: (url: string) => Promise<void>) {
+async function withServer(router: express.Router, principal?: AuthenticatedPrincipal, run?: (url: string) => Promise<void>) {
   const app = express();
   app.use(express.json());
   if (principal) app.use((req, _res, next) => { req.principal = principal as never; next(); });
