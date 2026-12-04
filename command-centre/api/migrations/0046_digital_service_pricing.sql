@@ -7,6 +7,7 @@ CREATE TABLE digital_service_price_versions (
   currency char(3) NOT NULL DEFAULT 'NGN' CHECK (currency = 'NGN'),
   provider_cost_kobo bigint NOT NULL CHECK (provider_cost_kobo > 0),
   customer_price_kobo bigint NOT NULL CHECK (customer_price_kobo > 0),
+  CHECK (customer_price_kobo >= provider_cost_kobo),
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'superseded')),
   created_by text NOT NULL,
   approved_by text,
