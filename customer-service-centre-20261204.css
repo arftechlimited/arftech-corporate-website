@@ -62,3 +62,19 @@
  #wallet-funding-panel .account-action{width:100%}
  .dash-hero .dash-title{font-size:clamp(1.35rem,6vw,1.8rem);line-height:1.2}
 }
+
+/* Four independent digital service launchers and identity-service pop-ups */
+.customer-service-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.identity-service-group{margin:18px 0 0}
+.identity-service-group h3{margin:0 0 10px;color:#176b43;font-size:.9rem}
+.identity-service-list{display:grid;gap:9px}
+.identity-service-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:13px;border:1px solid #e2eae4;border-radius:12px;background:#fbfdfb}
+.identity-service-item strong,.identity-service-item small{display:block}
+.identity-service-item strong{font-size:.85rem}
+.identity-service-item small{margin-top:4px;color:#718078;font-size:.73rem;line-height:1.4}
+.identity-service-proceed{min-width:82px;min-height:38px;padding:8px 12px;border:0;border-radius:9px;background:#176b43;color:#fff;font:inherit;font-size:.77rem;font-weight:750;cursor:pointer}
+.identity-service-proceed:hover{background:#105735}
+.identity-service-note{grid-column:1/-1;margin:0;padding:10px;border-radius:9px;background:#fff8e8;color:#76551a;font-size:.75rem;line-height:1.45}
+.identity-service-note[hidden]{display:none}
+.customer-service-launch:focus-visible,.identity-service-proceed:focus-visible{outline:3px solid #72b78b;outline-offset:3px}
+@media(max-width:600px){.identity-service-item{padding:11px;gap:8px}.identity-service-proceed{min-width:74px}}
