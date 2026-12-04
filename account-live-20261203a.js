@@ -90,11 +90,23 @@ function setText(selector, value) {
 }
 function showAvatar(user) {
   const src = user.image || user.picture || "";
-  for (const selector of ["#customer-avatar", "#profile-avatar"]) {
-    const img = document.querySelector(selector);
-    if (!img) continue;
-    if (src) { img.src = src; img.hidden = false; }
-    else { img.hidden = true; img.removeAttribute("src"); }
+  const fallback = document.querySelector("#customer-avatar-fallback");
+  const avatar = document.querySelector("#customer-avatar");
+  if (avatar) {
+    if (src) {
+      avatar.src = src;
+      avatar.hidden = false;
+      if (fallback) fallback.hidden = true;
+    } else {
+      avatar.hidden = true;
+      avatar.removeAttribute("src");
+      if (fallback) fallback.hidden = false;
+    }
+  }
+  const profileAvatar = document.querySelector("#profile-avatar");
+  if (profileAvatar) {
+    if (src) { profileAvatar.src = src; profileAvatar.hidden = false; }
+    else { profileAvatar.hidden = true; profileAvatar.removeAttribute("src"); }
   }
 }
 function renderOrders(orders, append = false) {
@@ -416,16 +428,10 @@ function renderWalletAccount(account) {
 
   const heading = document.createElement("div");
   heading.className = "wallet-account-heading";
-  const eyebrow = document.createElement("span");
-  eyebrow.className = "wallet-account-eyebrow";
-  eyebrow.textContent = "BANK TRANSFER";
   const title = document.createElement("strong");
   title.className = "wallet-account-title";
   title.textContent = "Dedicated bank account";
-  const subtitle = document.createElement("span");
-  subtitle.className = "wallet-account-subtitle";
-  subtitle.textContent = "A simple way to fund your ARFTECH Wallet by bank transfer.";
-  heading.append(eyebrow, title, subtitle);
+  heading.append(title);
   panel.append(heading);
 
   if (account?.status === "active" && account.account_number) {
@@ -459,10 +465,10 @@ function renderWalletAccount(account) {
     return;
   }
 
-  const message = document.createElement("p");
-  message.className = "wallet-account-message";
-  message.textContent = "Dedicated bank-account funding is not currently available. Use Add Money above to fund your wallet through Paystack Checkout.";
-  panel.append(message);
+  const status = document.createElement("span");
+  status.className = "wallet-account-status";
+  status.textContent = "Not available";
+  heading.append(status);
 }
 async function verifyWalletFundingReturn() {
   const currentUrl = new URL(window.location.href);
