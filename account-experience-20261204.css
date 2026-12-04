@@ -172,3 +172,10 @@
  .wallet-account-item{grid-template-columns:minmax(0,1fr);gap:4px}
  .wallet-account-item>strong{text-align:left}
 }
+
+
+/* Mobile readability: keep the brand pillars visible without shrinking or clipping */
+@media(max-width:600px){
+ .dash-hero-note{white-space:normal!important;overflow:visible!important;text-overflow:unset!important;overflow-wrap:anywhere;max-width:100%;font-size:clamp(11px,3.1vw,13px)!important;letter-spacing:.015em!important;line-height:1.5;text-align:center}
+}
+@media(max-width:380px){.dash-hero-note{font-size:11px!important;letter-spacing:0!important}}
