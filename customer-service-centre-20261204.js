@@ -74,7 +74,7 @@
         const matches=allRows.filter(row=>codes.includes(String(row.code||""))&&row.active!==false);
         if(matches.length){
           const values=[...new Set(matches.map(row=>"₦"+Number(row.price).toLocaleString("en-NG")))];
-          output.textContent="Provider price: "+values.join(" – ");
+          output.textContent="Provider catalogue price (not final charge): "+values.join(" – ");
           item.dataset.providerPrice=matches.length===1&&Number.isFinite(Number(matches[0].price))?String(Number(matches[0].price)):"";
           item.dataset.priceConfirmed=String(matches.length===1&&Number.isFinite(Number(matches[0].price)));
         }else if(item.querySelector("strong")?.textContent.toLowerCase().includes("modification")){
@@ -137,7 +137,7 @@
                 review.hidden=!review.hidden;
                 if(!review.hidden){
                   const price=Number(item.dataset.providerPrice);
-                  fee.textContent=item.dataset.priceConfirmed==="true"?"Provider fee to review: ₦"+price.toLocaleString("en-NG")+". No charge will be made at this stage.":"A single confirmed provider price is not available. You cannot proceed yet.";
+                  fee.textContent=item.dataset.priceConfirmed==="true"?"Provider catalogue price: ₦"+price.toLocaleString("en-NG")+". This is not a guaranteed final charge. Provider charge confirmation and transaction safeguards are required before activation. No charge will be made at this stage.":"A single provider catalogue price is not available. You cannot proceed yet.";
                   consent.checked=false;confirm.disabled=true;
                   note.hidden=true;
                 }
@@ -147,7 +147,7 @@
                 note.textContent="Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.";
                 note.hidden=false;
                 confirm.disabled=true;
-                confirm.textContent="Service activation pending";
+                confirm.textContent="Preview confirmed — activation disabled";
               });
               item.append(copy,proceed,review,note);item.dataset.priceCodes=codes.join(",");list.append(item);
             });
