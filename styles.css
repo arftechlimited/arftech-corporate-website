@@ -279,3 +279,30 @@
   .eyebrow { font-size: 9px; letter-spacing: .06em; }
   .hero-footnote, .hero-scroll { font-size: 9px; }
 }
+
+/* Mobile navigation: comfortable touch targets and clear focus states. */
+@media (max-width: 1050px) {
+  .menu-toggle {
+    min-width: 48px;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .nav > a {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .nav.open {
+    box-shadow: 0 18px 32px rgba(0,0,0,.24);
+  }
+  .nav > a:focus-visible {
+    outline: 2px solid var(--green2);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+}
