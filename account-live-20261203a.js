@@ -488,6 +488,54 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   }
 });
 
+async function loadCustomerDataPlans() {
+  const network = document.querySelector("#data-network")?.value;
+  const select = document.querySelector("#data-plan");
+  const price = document.querySelector("#data-plan-price");
+  const refresh = document.querySelector("#data-plans-refresh");
+  if (!network || !select) return;
+  select.disabled = true;
+  select.replaceChildren(new Option("Loading available plans…", ""));
+  price.textContent = "Plan price will appear here.";
+  showSectionNote("#data-catalogue-note", "Retrieving current plans from Arewa Smart…");
+  if (refresh) refresh.disabled = true;
+  try {
+    const result = await customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(network));
+    const plans = Array.isArray(result.plans) ? result.plans.filter(plan =>
+      plan && plan.active !== false && typeof plan.code === "string" &&
+      Number.isSafeInteger(Number(plan.amount_kobo)) && Number(plan.amount_kobo) > 0
+    ) : [];
+    if (!plans.length) throw new Error("No active priced plans were returned for this network.");
+    select.replaceChildren(new Option("Choose a data bundle", ""));
+    for (const plan of plans) {
+      const amount = Number(plan.amount_kobo) / 100;
+      const option = new Option(
+        String(plan.name || plan.code) + " — " + money(amount),
+        String(plan.code)
+      );
+      option.dataset.amountKobo = String(Number(plan.amount_kobo));
+      option.dataset.planName = String(plan.name || plan.code);
+      select.add(option);
+    }
+    select.disabled = false;
+    showSectionNote("#data-catalogue-note", plans.length + " current data plans loaded from Arewa Smart. Checkout is still disabled.", "success");
+  } catch (error) {
+    select.replaceChildren(new Option("Plans unavailable — refresh to retry", ""));
+    showSectionNote("#data-catalogue-note", error.message || "Live data plans could not be loaded. No wallet funds were used.", "error");
+  } finally {
+    if (refresh) refresh.disabled = false;
+  }
+}
+document.querySelector("#data-network")?.addEventListener("change", loadCustomerDataPlans);
+document.querySelector("#data-plans-refresh")?.addEventListener("click", loadCustomerDataPlans);
+document.querySelector("#data-plan")?.addEventListener("change", (event) => {
+  const option = event.currentTarget.selectedOptions[0];
+  const amountKobo = Number(option?.dataset?.amountKobo || 0);
+  document.querySelector("#data-plan-price").textContent = amountKobo > 0
+    ? "Selected price: " + money(amountKobo / 100) + " (NGN)"
+    : "Plan price will appear here.";
+});
+
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
@@ -551,6 +599,7 @@ async function syncCustomerIdentity(user) {
   });
   const profileTask = loadCustomerProfile();
   const walletTask = loadCustomerWallet();
+  const dataCatalogueTask = loadCustomerDataPlans();
 
   try {
     const result = await customerRequest("/api/customer/me");
