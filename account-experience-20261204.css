@@ -189,3 +189,44 @@
  .wallet-account-details>*{min-width:0;overflow-wrap:anywhere}
  .account-order-head strong{overflow-wrap:anywhere}
 }
+
+
+/* Customer workspace — final mobile hierarchy, navigation and form sizing. */
+@media(max-width:760px){
+ .dash-sidebar{position:relative;top:auto;min-height:0;height:auto}
+ .dash-brand{margin-bottom:10px;font-size:.78rem}
+ .dash-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .dash-nav a{min-height:46px;box-sizing:border-box;align-items:center;padding:10px 9px;font-size:.84rem;line-height:1.35;overflow-wrap:anywhere}
+ .dash-nav a:focus-visible,.dash-launch:focus-visible,.account-action:focus-visible,.signout:focus-visible{outline:3px solid #72b78b;outline-offset:2px}
+ .dash-main{padding:clamp(14px,4vw,22px)}
+ .dash-hero{padding:20px 16px;margin:12px 0 18px;border-radius:16px}
+ .dash-hero .dash-topline{gap:10px}
+ .dash-hero .dash-eyebrow{font-size:.72rem;line-height:1.45;letter-spacing:.1em}
+ .dash-hero .dash-user{font-size:.78rem;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+ .dash-hero .dash-title{font-size:clamp(1.55rem,7vw,2rem);line-height:1.12;margin:13px 0 9px}
+ .dash-hero .dash-subtitle{font-size:.9rem;line-height:1.55}
+ .dash-hero-note{font-size:11px!important;line-height:1.5;letter-spacing:.02em!important}
+ .dash-launchpad{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:22px}
+ .dash-launch{min-height:68px;padding:11px 10px;gap:9px;align-items:flex-start}
+ .dash-launch strong{font-size:.86rem;line-height:1.35;overflow-wrap:anywhere}
+ .dash-launch small{font-size:.78rem;line-height:1.45;overflow-wrap:anywhere}
+ .dash-stat span{font-size:.82rem;line-height:1.4}
+ .dash-stat strong{font-size:1.35rem;line-height:1.2;overflow-wrap:anywhere}
+ .dash-stat small{font-size:.78rem;line-height:1.45}
+ .dash-section-head h2,.dash-section h2{font-size:1.08rem;line-height:1.3}
+ .dash-section-head a,.dash-link{font-size:.82rem;line-height:1.4}
+ .dash-action{min-height:64px;align-items:center}
+ .dash-action strong{font-size:.9rem;line-height:1.35}
+ .dash-action small,.account-legal,.account-note{font-size:.82rem;line-height:1.55}
+ .account-form label,.field-label{font-size:.88rem;line-height:1.45}
+ .account-form input,.account-form select,#airtime-purchase-form input,#data-catalogue-panel input,#customer-profile-form input,#customer-profile-form select{min-height:46px;font-size:16px}
+ .account-action,.signout{min-height:46px;white-space:normal;line-height:1.35}
+}
+@media(max-width:380px){
+ .dash-nav{grid-template-columns:minmax(0,1fr)}
+ .dash-nav a{min-height:44px}
+ .dash-launchpad{grid-template-columns:minmax(0,1fr)}
+ .dash-launch{min-height:58px;align-items:center}
+ .dash-hero .dash-topline{flex-direction:column;align-items:flex-start}
+ .dash-main{padding:14px 11px}
+}
