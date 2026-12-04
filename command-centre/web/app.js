@@ -644,7 +644,7 @@ async function api(path,options={}){
  const response=await fetch(path,{...options,headers,credentials:"same-origin",cache:"no-store"});
  if(response.status===204)return null;
  const data=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");
+ if(!response.ok){const fieldErrors=data.details?.fieldErrors;const detailText=fieldErrors&&typeof fieldErrors==="object"?Object.entries(fieldErrors).flatMap(([field,issues])=>(Array.isArray(issues)?issues:[]).map(issue=>field+": "+String(issue))).join("; "):"";throw new Error(detailText?(data.error||"Request failed")+": "+detailText:(data.error||"Request failed ("+response.status+")"));}
  return data;
 }
 function setAuthenticated(user){
