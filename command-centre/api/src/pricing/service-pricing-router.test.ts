@@ -50,6 +50,22 @@ test("pricing proposal records supplier cost privately and remains pending", asy
   });
 });
 
+test("pricing proposal rejects a customer price below supplier cost", async () => {
+  let inserted = false;
+  const db = {
+    query: async () => { inserted = true; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 10000, customerPriceKobo: 9000 }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(inserted, false);
+  });
+});
+
 test("creator cannot approve their own proposed price", async () => {
   const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const db = {
@@ -76,7 +92,7 @@ test("a different super-admin can approve a pending price", async () => {
     const response = await fetch(url + `/admin/service-pricing/${id}/approve`, { method: "POST" });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { id, status: "approved" });
-    assert.equal(statements.length, 3);
+    assert.equal(statements.length, 4);
   });
 });
 
