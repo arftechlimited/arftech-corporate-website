@@ -117,8 +117,8 @@ async function loadCatalogue(){
  const isAdmin=currentUser&&currentUser.roles.includes("super_admin");
  target.innerHTML=products.map(p=>{
   const status=p.workflowStatus;
-  let actions="";
-  if(["draft","rejected"].includes(status))actions='<button class="secondary-button" data-catalogue-edit="'+esc(p.id)+'">Edit draft</button><button class="secondary-button" data-catalogue-action="submit" data-product-id="'+esc(p.id)+'">Submit for review</button>';
+  let actions='<button class="secondary-button" data-catalogue-edit="'+esc(p.id)+'">Edit product</button>';
+  if(["draft","rejected"].includes(status))actions+='<button class="secondary-button" data-catalogue-action="submit" data-product-id="'+esc(p.id)+'">Submit for review</button>';
   if(isAdmin&&status==="pending_review")actions='<button class="primary-button" data-catalogue-action="approve" data-product-id="'+esc(p.id)+'">Approve & verify</button><button class="secondary-button" data-catalogue-action="reject" data-product-id="'+esc(p.id)+'">Reject</button>';
   if(isAdmin&&status==="approved")actions='<button class="primary-button" data-catalogue-action="publish" data-product-id="'+esc(p.id)+'">Publish</button>';
   if(isAdmin&&p.isPublished)actions='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
@@ -220,13 +220,13 @@ document.addEventListener("submit",async event=>{
 });
 document.addEventListener("click",async event=>{
  const cancel=event.target.closest("#cancelCatalogueEdit");
- if(cancel){const form=$("#catalogueProductForm");form.reset();editingCatalogueProductId=null;$("#catalogueSaveButton").textContent="Save product draft";cancel.hidden=true;$("#catalogueFeedback").textContent="Editing cancelled.";$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";return;}
+ if(cancel){const form=$("#catalogueProductForm");form.reset();form.elements.stockQuantity.disabled=false;delete form.dataset.richStockQuantity;editingCatalogueProductId=null;$("#catalogueSaveButton").textContent="Save product draft";cancel.hidden=true;$("#catalogueFeedback").textContent="Editing cancelled.";$("#catalogueImagePreviews").innerHTML='<span class="media-empty">Image previews will appear here.</span>';$("#catalogueVideoPreview").textContent="Video link preview will appear here.";return;}
  const edit=event.target.closest("[data-catalogue-edit]");
  if(edit){
   try{const data=await api("/api/catalogue/products");const product=(data.products||[]).find(item=>item.id===edit.dataset.catalogueEdit);if(!product)throw new Error("Product record not found. Refresh and try again.");
-   const form=$("#catalogueProductForm");editingCatalogueProductId=product.id;form.elements.category.value=product.category;form.elements.name.value=product.name;form.elements.description.value=product.description;form.elements.price.value=product.price||"";form.elements.stockQuantity.value=String(product.stockQuantity??0);
+   const form=$("#catalogueProductForm");editingCatalogueProductId=product.id;form.dataset.richStockQuantity=String(product.stockQuantity??0);form.elements.category.value=product.category;form.elements.name.value=product.name;form.elements.description.value=product.description;form.elements.price.value=product.price||"";form.elements.stockQuantity.value=String(product.stockQuantity??0);form.elements.stockQuantity.disabled=true;
    ["image1","image2","image3"].forEach((name,index)=>form.elements[name].value=product.imageUrls[index]||"");form.elements.videoUrl.value=product.videoUrl||"";form.elements.brochureUrl.value=product.brochureUrl||"";
-   $("#catalogueSaveButton").textContent="Update product draft";$("#cancelCatalogueEdit").hidden=false;$("#catalogueFeedback").textContent="Editing draft. Saving returns it to draft status.";
+   $("#catalogueSaveButton").textContent="Save product changes";$("#cancelCatalogueEdit").hidden=false;$("#catalogueFeedback").textContent="Editing product details. Saving returns it to draft for review; stock quantity is preserved. Use Update stock to change quantity.";
    form.querySelectorAll("input[name^=image],input[name=videoUrl]").forEach(input=>input.dispatchEvent(new Event("change",{bubbles:true})));form.scrollIntoView({behavior:"smooth",block:"start"});
   }catch(error){alert(error.message);}return;
  }
