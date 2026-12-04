@@ -1024,7 +1024,8 @@ async function refreshSession() {
     const user = result?.data?.user || result?.data?.session?.user || null;
     if (!user) { showView("signin"); return; }
     const displayName = user.name || user.email?.split("@")[0] || "Customer";
-    setText("#customer-name", displayName);
+    const firstName = displayName.trim().split(/\s+/)[0] || "Customer";
+    setText("#customer-name", firstName);
     setText("#profile-name", displayName);
     setText("#signed-in-message", user.email || "");
     setText("#dash-user-email", user.email || "");
