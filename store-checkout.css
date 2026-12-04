@@ -58,3 +58,6 @@
  .store-checkout-review-panel dl{grid-template-columns:95px minmax(0,1fr);gap:8px}
  .store-checkout-steps span{font-size:9px;padding:9px 3px}
 }
+.store-checkout-wallet-login{display:inline-flex;margin-top:9px;color:#087b42;font-size:12px;font-weight:700;text-decoration:none}
+.store-checkout-wallet-login:hover{text-decoration:underline}
+.store-checkout-wallet-login[hidden]{display:none}
