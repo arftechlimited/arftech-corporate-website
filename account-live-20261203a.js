@@ -438,6 +438,12 @@ async function loadCustomerWallet() {
 
 const AIRTIME_REQUEST_STORAGE_KEY = "arftech:pending-airtime-request";
 
+document.querySelectorAll('input[name="airtime-network-choice"]').forEach((choice) => {
+  choice.addEventListener("change", () => {
+    if (choice.checked) document.querySelector("#airtime-network").value = choice.value;
+  });
+});
+
 document.querySelector("#airtime-purchase-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
