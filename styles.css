@@ -205,3 +205,62 @@
   .nav .nav-feature{min-height:48px;flex:0 0 auto}
   .nav .nav-cta{flex:0 0 auto}
 }
+
+
+
+/* SITE-WIDE MOBILE STANDARD — corporate pages, store, services and customer entry */
+@media (max-width: 760px) {
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { width: 100%; max-width: 100%; overflow-x: clip; }
+  body { font-size: 14px; }
+  img, video, iframe, svg { max-width: 100%; }
+  main, section, article, header, footer, nav, form, fieldset { min-width: 0; }
+  h1, h2, h3, h4 { max-width: 100%; overflow-wrap: anywhere; }
+  p, li, label, small, address, blockquote { overflow-wrap: anywhere; }
+  input, select, textarea, button { max-width: 100%; font: inherit; }
+  input, select, textarea { min-height: 44px; }
+  textarea { width: 100%; }
+  button, [role="button"], .button { touch-action: manipulation; }
+  .container, .page-container, .content-wrap, .page-content { width: 100%; max-width: 100%; }
+  .detail-grid, .about-values, .contact-page, .page-principles,
+  .solution-grid, .service-centre-grid, .dash-actions,
+  .us-category-grid, .store-grid, .product-grid, .catalog-grid,
+  .products-grid, .category-grid, .industry-grid, .feature-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .detail-card, .solution-card, .service-centre-option, .dash-action,
+  .us-category, .product-card, .store-card { min-width: 0; }
+  .service-centre-dialog, .customer-profile-dialog {
+    width: calc(100% - 24px);
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    border-radius: 16px;
+  }
+  .service-centre-head { gap: 12px; }
+  .service-centre-head h2 { font-size: clamp(1.15rem, 5vw, 1.4rem); line-height: 1.2; }
+  .service-centre-head p { font-size: .82rem; line-height: 1.55; }
+  .service-centre-option { align-items: center; }
+  .account-wrap { width: 100%; max-width: 100%; }
+  .account-shell { min-width: 0; }
+  .dash-main { min-width: 0; }
+  .account-form, .account-form input, .account-form button { min-width: 0; }
+  .account-order, .profile-card, .dash-empty { min-width: 0; overflow-wrap: anywhere; }
+  .dash-bottom { align-items: flex-start; }
+  .dash-bottom > * { max-width: 100%; }
+  .nav { overscroll-behavior: contain; }
+  .footer a, .nav a { overflow-wrap: anywhere; }
+}
+@media (max-width: 420px) {
+  .account-wrap { padding-left: 10px; padding-right: 10px; }
+  .account-shell { border-radius: 14px; }
+  .dash-main { padding-left: 12px; padding-right: 12px; }
+  .service-centre-dialog, .customer-profile-dialog { padding: 16px; }
+  .service-centre-head h2 { font-size: 1.15rem; }
+  .service-centre-option { gap: 9px; padding: 11px; }
+  .service-option-icon { width: 34px; height: 34px; flex-basis: 34px; }
+  .account-tabs { gap: 7px; }
+  .account-tabs button, .account-action { min-height: 44px; padding: 10px; }
+  .commandbar-actions { align-items: stretch; }
+  .commandbar-actions > * { max-width: 100%; }
+}
