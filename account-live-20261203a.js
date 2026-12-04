@@ -413,9 +413,21 @@ function walletAccountPanel() {
 function renderWalletAccount(account) {
   const panel = walletAccountPanel();
   panel.replaceChildren();
-  const heading = document.createElement("strong");
-  heading.textContent = "Dedicated bank account";
+
+  const heading = document.createElement("div");
+  heading.className = "wallet-account-heading";
+  const eyebrow = document.createElement("span");
+  eyebrow.className = "wallet-account-eyebrow";
+  eyebrow.textContent = "BANK TRANSFER";
+  const title = document.createElement("strong");
+  title.className = "wallet-account-title";
+  title.textContent = "Dedicated bank account";
+  const subtitle = document.createElement("span");
+  subtitle.className = "wallet-account-subtitle";
+  subtitle.textContent = "A simple way to fund your ARFTECH Wallet by bank transfer.";
+  heading.append(eyebrow, title, subtitle);
   panel.append(heading);
+
   if (account?.status === "active" && account.account_number) {
     const details = [
       ["Bank", account.bank_name || "Partner bank"],
@@ -423,22 +435,33 @@ function renderWalletAccount(account) {
       ["Account number", account.account_number],
       ["Currency", account.currency || "NGN"],
     ];
+    const grid = document.createElement("div");
+    grid.className = "wallet-account-details";
     for (const [label, value] of details) {
-      const line = document.createElement("p");
-      line.style.margin = "8px 0";
-      const strong = document.createElement("strong");
-      strong.textContent = label + ": ";
-      line.append(strong, document.createTextNode(String(value)));
-      panel.append(line);
+      const item = document.createElement("div");
+      item.className = "wallet-account-item";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const content = document.createElement("strong");
+      content.textContent = String(value);
+      if (label === "Account number") {
+        item.dataset.accountNumber = "true";
+        content.className = "wallet-account-number";
+      }
+      item.append(name, content);
+      grid.append(item);
     }
+    panel.append(grid);
     const instruction = document.createElement("p");
-    instruction.textContent = "You can also use Add Money for Paystack Checkout funding.";
+    instruction.className = "wallet-account-instruction";
+    instruction.textContent = "Transfer to this account to fund your ARFTECH Wallet. Your balance updates after Paystack confirms the payment.";
     panel.append(instruction);
     return;
   }
+
   const message = document.createElement("p");
+  message.className = "wallet-account-message";
   message.textContent = "Dedicated bank-account funding is not currently available. Use Add Money above to fund your wallet through Paystack Checkout.";
-  message.style.cssText = "margin:8px 0 0;color:var(--dash-muted);line-height:1.5";
   panel.append(message);
 }
 async function verifyWalletFundingReturn() {
