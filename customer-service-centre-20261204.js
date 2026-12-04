@@ -52,18 +52,20 @@
     const wallet=$("#wallet"),transactions=$("#wallet-transactions");
     if(!wallet||!transactions)return;
     let actions=$("#customer-service-actions");
-    if(!actions)actions=make("div",{id:"customer-service-actions",class:"customer-service-actions","aria-label":"Quick purchase actions"});
-    const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Data","Browse data bundles","⌁"]];
-    definitions.forEach(([key,label,detail,icon])=>{
-      const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
-      button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
-      const copy=make("span");copy.append(make("strong",{},label),make("small",{},detail));button.append(copy);
-      const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":"Buy mobile data",key==="airtime"?"Select a network and enter the recipient and amount.":"Choose a network, find a bundle and review the purchase.");
-      const section=$("#"+(key==="airtime"?"airtime-purchase":"data-purchase"));
-      if(section)d.append(section);
-      button.addEventListener("click",()=>d.showModal());
-      actions.append(button);
-    });
+    if(!actions){
+      actions=make("div",{id:"customer-service-actions",class:"customer-service-actions","aria-label":"Quick purchase actions"});
+      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Data","Browse data bundles","⌁"]];
+      definitions.forEach(([key,label,detail,icon])=>{
+        const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
+        button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
+        const copy=make("span");copy.append(make("strong",{},label),make("small",{},detail));button.append(copy);
+        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":"Buy mobile data",key==="airtime"?"Select a network and enter the recipient and amount.":"Choose a network, find a bundle and review the purchase.");
+        const section=$("#"+(key==="airtime"?"airtime-purchase":"data-purchase"));
+        if(section)d.append(section);
+        button.addEventListener("click",()=>d.showModal());
+        actions.append(button);
+      });
+    }
     const balanceStrip=$(".customer-wallet-strip");
     if(balanceStrip&&balanceStrip.nextElementSibling!==actions)balanceStrip.insertAdjacentElement("afterend",actions);
     else if(!balanceStrip&&transactions.nextElementSibling!==actions)transactions.insertAdjacentElement("afterend",actions);
