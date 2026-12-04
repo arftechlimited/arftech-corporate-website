@@ -64,24 +64,28 @@
     try{
       if(typeof window.arftechGetIdentityCatalogue!=="function")throw new Error("Secure customer session is still loading. Please reopen this service.");
       const catalogue=await window.arftechGetIdentityCatalogue();
-      const priceRows=Object.values(catalogue.prices||{}).flat();
-      const slipRows=Array.isArray(catalogue.slips)?catalogue.slips:[];
-      const allRows=[...priceRows,...slipRows];
+      const consentVersion=typeof catalogue.consent_version==="string"?catalogue.consent_version.trim():"";
+      if(!consentVersion)throw new Error("The current identity consent version is unavailable. No request or charge was made.");
       prices.forEach(item=>{
+        item.dataset.consentVersion=consentVersion;
         const output=item.querySelector(".identity-service-price");
         if(!output)return;
         const codes=(item.dataset.priceCodes||"").split(",").filter(Boolean);
-        const matches=allRows.filter(row=>codes.includes(String(row.code||""))&&row.active!==false);
-        if(matches.length){
-          const values=[...new Set(matches.map(row=>"₦"+Number(row.price).toLocaleString("en-NG")))];
-          output.textContent="Provider catalogue price (not final charge): "+values.join(" – ");
-          item.dataset.providerPrice=matches.length===1&&Number.isFinite(Number(matches[0].price))?String(Number(matches[0].price)):"";
-          item.dataset.priceConfirmed=String(matches.length===1&&Number.isFinite(Number(matches[0].price)));
+        const serviceKey=key==="nin"?"nin_verification":"bvn_verification";
+        const customerPriceKobo=Number(catalogue.customer_prices?.[serviceKey]);
+        const isVerification=codes.includes(key==="nin"?"610":"600");
+        if(isVerification&&Number.isSafeInteger(customerPriceKobo)&&customerPriceKobo>0){
+          const customerPrice=customerPriceKobo/100;
+          output.textContent="ARFTECH approved customer price: ₦"+customerPrice.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+          item.dataset.providerPrice=String(customerPrice);
+          item.dataset.priceConfirmed="true";
         }else if(item.querySelector("strong")?.textContent.toLowerCase().includes("modification")){
           const mods=(catalogue.prices?.modifications||[]).filter(row=>row.active===true);
-          output.textContent=mods.length?"Live options: "+mods.length+" available; fees vary by bank and request.":"Live modification options not confirmed for this account.";
+          output.textContent=mods.length?"Live options: "+mods.length+" available; customer fee not configured.":"Live modification options not confirmed for this account.";
+          item.dataset.priceConfirmed="false";
         }else{
-          output.textContent="Price or account eligibility not confirmed yet.";
+          output.textContent="ARFTECH customer price is not configured. You cannot proceed yet.";
+          item.dataset.priceConfirmed="false";
         }
       });
       const state=make("p",{class:"identity-catalogue-status","role":"status"},"Live Arewa Smart pricing checked. No identity details were submitted and no wallet charge was made.");
@@ -127,24 +131,26 @@
               const review=make("div",{class:"identity-service-review",hidden:""});
               const consentId="identity-consent-"+key+"-"+codes.join("-").replace(/[^a-z0-9-]/gi,"");
               const consent=make("input",{type:"checkbox",id:consentId});
+              const consentVersionNote=make("small",{class:"identity-consent-version"},"Checking current consent terms version…");
               const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to send only the information required to Arewa Smart for this service.");
               const fee=make("p",{class:"identity-service-fee"},"Fee confirmation will appear after the live provider price is confirmed.");
               const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},"Confirm consent");
               const note=make("p",{class:"identity-service-note","aria-live":"polite",hidden:""});
-              review.append(consentLabel,fee,confirm);
+              review.append(consentVersionNote,consentLabel,fee,confirm);
               consent.addEventListener("change",()=>{confirm.disabled=!consent.checked||item.dataset.priceConfirmed!=="true";});
               proceed.addEventListener("click",()=>{
                 review.hidden=!review.hidden;
                 if(!review.hidden){
                   const price=Number(item.dataset.providerPrice);
-                  fee.textContent=item.dataset.priceConfirmed==="true"?"Provider catalogue price: ₦"+price.toLocaleString("en-NG")+". This is not a guaranteed final charge. Provider charge confirmation and transaction safeguards are required before activation. No charge will be made at this stage.":"A single provider catalogue price is not available. You cannot proceed yet.";
+                  consentVersionNote.textContent=item.dataset.consentVersion?"Consent terms version: "+item.dataset.consentVersion+". Please read and accept this current version.":"Current consent terms version unavailable. You cannot proceed.";
+                  fee.textContent=item.dataset.priceConfirmed==="true"?"ARFTECH customer price: ₦"+price.toLocaleString("en-NG")+". Final charge remains subject to provider confirmation and transaction safeguards. No charge will be made at this stage.":"ARFTECH customer price is not configured. You cannot proceed yet.";
                   consent.checked=false;confirm.disabled=true;
                   note.hidden=true;
                 }
               });
               confirm.addEventListener("click",()=>{
                 if(!consent.checked||item.dataset.priceConfirmed!=="true")return;
-                note.textContent="Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.";
+                note.textContent="Consent preview confirmed for version "+(item.dataset.consentVersion||"unavailable")+". It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.";
                 note.hidden=false;
                 confirm.disabled=true;
                 confirm.textContent="Preview confirmed — activation disabled";
