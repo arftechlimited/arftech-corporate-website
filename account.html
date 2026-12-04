@@ -216,31 +216,13 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
   <div class="welcome-report-links"><a href="#wallet-transactions">Wallet statement &amp; transaction records</a><a href="#orders">Orders &amp; service request records</a><a href="#wallet">Wallet summary</a></div>
   <p class="welcome-report-footnote">Figures update from your authenticated ARFTECH account. Money in/out reflects the transaction records loaded for this view, not an all-time accounting statement.</p>
 </section>
-<section class="customer-commandbar" aria-label="Customer service centre">
-  <div><span class="dash-eyebrow">YOUR NEXT ACTION</span><h2>What would you like to do?</h2><p>Choose a service or find an account record in one place.</p></div>
-  <div class="commandbar-actions"><a class="commandbar-secondary" href="#orders">View my activity <span aria-hidden="true">→</span></a></div>
-</section>
-<dialog class="service-centre-dialog" id="service-centre-dialog" aria-labelledby="service-centre-title">
-  <div class="service-centre-head"><div><span class="dash-eyebrow">ARFTECH SERVICE CENTRE</span><h2 id="service-centre-title">Choose a category</h2><p>Find the service you need. You will review details before any purchase.</p></div><button type="button" class="dialog-close" id="close-service-centre" aria-label="Close service centre">×</button></div>
-  <label class="service-centre-search-label" for="service-centre-search">Search services</label>
-  <input id="service-centre-search" class="service-centre-search" type="search" placeholder="Try airtime, data, wallet or store" autocomplete="off">
-  <div class="service-centre-grid" id="service-centre-options">
-    <a class="service-centre-option" data-search="airtime recharge mobile phone mtn airtel glo 9mobile" href="#airtime-purchase"><span class="service-option-icon">↗</span><span><strong>Airtime</strong><small>Recharge a mobile line</small></span><span class="service-option-arrow">→</span></a>
-    <a class="service-centre-option" data-search="data internet bundle mtn airtel glo 9mobile" href="#data-purchase"><span class="service-option-icon">⌁</span><span><strong>Data bundles</strong><small>Compare available plans</small></span><span class="service-option-arrow">→</span></a>
-    <a class="service-centre-option" data-search="wallet balance funding transaction statement money" href="#wallet"><span class="service-option-icon">₦</span><span><strong>ARFTECH Wallet</strong><small>Balance and transactions</small></span><span class="service-option-arrow">→</span></a>
-    <a class="service-centre-option" data-search="orders purchases requests tracking history" href="#orders"><span class="service-option-icon">▤</span><span><strong>Orders &amp; activity</strong><small>Track requests and records</small></span><span class="service-option-arrow">→</span></a>
-    <a class="service-centre-option" data-search="shop products supplies catalogue" href="store.html"><span class="service-option-icon">▣</span><span><strong>Unique Store</strong><small>Explore products and supplies</small></span><span class="service-option-arrow">→</span></a>
-    <a class="service-centre-option" data-search="services electricity cable tv exam pin tin cac" href="unique-services.html"><span class="service-option-icon">◇</span><span><strong>Unique Services</strong><small>Explore available services</small></span><span class="service-option-arrow">→</span></a>
-  </div>
-  <p class="service-centre-empty" id="service-centre-empty" hidden>No matching category. Try another search.</p>
-</dialog>
 <section class="dash-section" id="orders">
 <div class="dash-section-head"><h2>Recent orders</h2><a href="store.html">Continue shopping →</a></div>
 <div id="customer-orders" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading your order history…</p></div></div>
 <button id="orders-more" class="signout" type="button" hidden>Load more orders</button>
 </section>
 <section class="dash-section" id="wallet">
-<div class="dash-section-head"><h2>ARFTECH Wallet</h2><span class="dash-link">Customer wallet</span></div>
+
 <div class="dash-stats" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
 <div class="dash-stat"><span>Available balance</span><strong id="wallet-balance">₦—</strong><small id="wallet-status">Checking secure wallet service…</small></div>
 <div class="dash-stat"><span>Wallet activity</span><strong id="wallet-transaction-count">—</strong><small>Posted transactions</small><p id="wallet-note" class="account-note" role="status" aria-live="polite"></p></div>
@@ -282,9 +264,9 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 </div>
 <p class="account-legal">Choose a network to browse its current plans. Select a plan to purchase securely with your ARFTECH Wallet. The provider price is checked again before checkout.</p>
 </section>
-<div class="dash-section-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h3 style="font-size:1rem;margin:8px 0">Recent transactions</h3><button type="button" id="wallet-activity-refresh" class="account-action">Refresh activity</button></div>
+
 <div id="wallet-transactions" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading wallet activity…</p></div></div>
-<p class="account-legal">Wallet credits are posted only after payment is verified. Airtime purchases debit your available balance; an uncertain supplier result keeps the amount reserved until it is resolved.</p>
+
 </section>
 <dialog class="customer-service-dialog customer-profile-dialog" id="customer-profile-dialog" aria-labelledby="customer-profile-title">
 <div class="customer-dialog-head"><div><span class="dash-eyebrow">ARFTECH CUSTOMER ACCOUNT</span><h2 id="customer-profile-title">Your profile</h2><p>Review your account details or sign out securely.</p></div><button type="button" class="customer-dialog-close" id="close-customer-profile" aria-label="Close profile">×</button></div>
