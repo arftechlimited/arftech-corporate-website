@@ -121,3 +121,16 @@
  .identity-service-item{grid-template-columns:minmax(0,1fr)}
  .identity-service-proceed{width:100%}
 }
+
+
+/* Mobile service directory readability and safe text wrapping */
+@media(max-width:600px){
+ .customer-service-launch strong{font-size:.86rem;line-height:1.35}
+ .customer-service-launch small,.identity-service-item small{font-size:.78rem;line-height:1.5}
+ .customer-dialog-head p,.identity-service-note,.identity-service-review label,.identity-service-fee{font-size:.8rem;line-height:1.55}
+ .identity-service-proceed,.identity-service-confirm{font-size:.8rem;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .customer-wallet-strip .dash-stat span,.customer-wallet-strip .dash-stat small{font-size:.78rem;line-height:1.45}
+ .customer-wallet-strip .account-action{max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:.8rem}
+ #wallet-account-panel>p{font-size:.8rem;line-height:1.55;overflow-wrap:anywhere}
+ .data-plan-price{font-size:.8rem;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
