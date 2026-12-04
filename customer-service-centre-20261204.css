@@ -78,3 +78,12 @@
 .identity-service-note[hidden]{display:none}
 .customer-service-launch:focus-visible,.identity-service-proceed:focus-visible{outline:3px solid #72b78b;outline-offset:3px}
 @media(max-width:600px){.identity-service-item{padding:11px;gap:8px}.identity-service-proceed{min-width:74px}}
+
+/* Identity service consent and fee review stage */
+.identity-service-review{grid-column:1/-1;display:grid;gap:11px;margin-top:8px;padding:13px;border:1px solid #cfe0d3;border-radius:11px;background:#f4f9f5}
+.identity-service-review[hidden]{display:none!important}
+.identity-service-review label{display:flex;align-items:flex-start;gap:9px;color:#31463a;font-size:.78rem;line-height:1.5}
+.identity-service-review input{width:17px;height:17px;flex:0 0 17px;margin:1px 0 0;accent-color:#176b43}
+.identity-service-fee{margin:0;color:#43564a;font-size:.78rem;line-height:1.5}
+.identity-service-confirm{justify-self:start;min-height:38px;padding:8px 13px;border:1px solid #176b43;border-radius:9px;background:#176b43;color:#fff;font:inherit;font-size:.77rem;font-weight:750}
+.identity-service-confirm:disabled{border-color:#cbd5ce;background:#e6ebe7;color:#7a857e;cursor:not-allowed}
