@@ -488,53 +488,91 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   }
 });
 
-async function loadCustomerDataPlans() {
-  const network = document.querySelector("#data-network")?.value;
-  const select = document.querySelector("#data-plan");
-  const price = document.querySelector("#data-plan-price");
-  const refresh = document.querySelector("#data-plans-refresh");
-  if (!network || !select) return;
-  select.disabled = true;
-  select.replaceChildren(new Option("Loading available plans…", ""));
-  price.textContent = "Plan price will appear here.";
-  showSectionNote("#data-catalogue-note", "Retrieving current plans from Arewa Smart…");
-  if (refresh) refresh.disabled = true;
-  try {
-    const result = await customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(network));
-    const plans = Array.isArray(result.plans) ? result.plans.filter(plan =>
-      plan && plan.active !== false && typeof plan.code === "string" &&
-      Number.isSafeInteger(Number(plan.amount_kobo)) && Number(plan.amount_kobo) > 0
-    ) : [];
-    if (!plans.length) throw new Error("No active priced plans were returned for this network.");
-    select.replaceChildren(new Option("Choose a data bundle", ""));
+const DATA_NETWORKS = [
+  { key: "mtn-data", label: "MTN" },
+  { key: "airtel-data", label: "Airtel" },
+  { key: "glo-data", label: "Glo" },
+  { key: "etisalat-data", label: "9mobile" },
+];
+
+function renderDataNetworkCard(network, plans, error) {
+  const card = document.createElement("section");
+  card.className = "account-order";
+  card.style.minWidth = "0";
+  const heading = document.createElement("div");
+  heading.className = "account-order-head";
+  const title = document.createElement("strong");
+  title.textContent = network.label;
+  const count = document.createElement("span");
+  count.className = "order-status";
+  count.textContent = error ? "Unavailable" : plans.length + " plans";
+  heading.append(title, count);
+  card.append(heading);
+  if (error) {
+    const message = document.createElement("p");
+    message.textContent = error;
+    card.append(message);
+  } else {
+    const list = document.createElement("div");
+    list.style.cssText = "display:grid;gap:8px;margin-top:12px;max-height:360px;overflow:auto";
     for (const plan of plans) {
-      const amount = Number(plan.amount_kobo) / 100;
-      const option = new Option(
-        String(plan.name || plan.code) + " — " + money(amount),
-        String(plan.code)
-      );
-      option.dataset.amountKobo = String(Number(plan.amount_kobo));
-      option.dataset.planName = String(plan.name || plan.code);
-      select.add(option);
+      const item = document.createElement("div");
+      item.style.cssText = "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--dash-line)";
+      const name = document.createElement("span");
+      name.style.cssText = "font-size:.84rem;line-height:1.4;overflow-wrap:anywhere";
+      name.textContent = String(plan.name || plan.code);
+      const price = document.createElement("strong");
+      price.style.cssText = "font-size:.84rem;white-space:nowrap";
+      price.textContent = money(Number(plan.amount_kobo) / 100);
+      item.append(name, price);
+      list.append(item);
     }
-    select.disabled = false;
-    showSectionNote("#data-catalogue-note", plans.length + " current data plans loaded from Arewa Smart. Checkout is still disabled.", "success");
-  } catch (error) {
-    select.replaceChildren(new Option("Plans unavailable — refresh to retry", ""));
-    showSectionNote("#data-catalogue-note", error.message || "Live data plans could not be loaded. No wallet funds were used.", "error");
+    card.append(list);
+  }
+  return card;
+}
+
+async function loadCustomerDataPlans() {
+  const grid = document.querySelector("#data-network-catalogues");
+  const refresh = document.querySelector("#data-plans-refresh");
+  if (!grid) return;
+  grid.replaceChildren();
+  const loading = document.createElement("div");
+  loading.className = "dash-empty";
+  loading.style.gridColumn = "1 / -1";
+  loading.textContent = "Retrieving all four live catalogues from Arewa Smart…";
+  grid.append(loading);
+  if (refresh) refresh.disabled = true;
+  showSectionNote("#data-catalogue-note", "Loading MTN, Airtel, Glo and 9mobile plans. No wallet funds are used.");
+  try {
+    const results = await Promise.all(DATA_NETWORKS.map(async (network) => {
+      try {
+        const result = await customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(network.key));
+        const plans = Array.isArray(result.plans) ? result.plans.filter(plan =>
+          plan && plan.active !== false && typeof plan.code === "string" &&
+          Number.isSafeInteger(Number(plan.amount_kobo)) && Number(plan.amount_kobo) > 0
+        ) : [];
+        if (!plans.length) throw new Error("No active priced plans returned.");
+        return { network, plans, error: "" };
+      } catch (error) {
+        return { network, plans: [], error: error?.message || "Catalogue unavailable. Refresh to retry." };
+      }
+    }));
+    grid.replaceChildren();
+    for (const result of results) {
+      grid.append(renderDataNetworkCard(result.network, result.plans, result.error));
+    }
+    const total = results.reduce((sum, result) => sum + result.plans.length, 0);
+    const failed = results.filter(result => result.error).map(result => result.network.label);
+    const summary = failed.length
+      ? total + " plans loaded. Unavailable: " + failed.join(", ") + ". Refresh to retry."
+      : total + " current plans loaded across all four networks. View-only; checkout remains disabled.";
+    showSectionNote("#data-catalogue-note", summary, failed.length ? "error" : "success");
   } finally {
     if (refresh) refresh.disabled = false;
   }
 }
-document.querySelector("#data-network")?.addEventListener("change", loadCustomerDataPlans);
 document.querySelector("#data-plans-refresh")?.addEventListener("click", loadCustomerDataPlans);
-document.querySelector("#data-plan")?.addEventListener("change", (event) => {
-  const option = event.currentTarget.selectedOptions[0];
-  const amountKobo = Number(option?.dataset?.amountKobo || 0);
-  document.querySelector("#data-plan-price").textContent = amountKobo > 0
-    ? "Selected price: " + money(amountKobo / 100) + " (NGN)"
-    : "Plan price will appear here.";
-});
 
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
