@@ -53,3 +53,12 @@
  .transaction-detail-list{grid-template-columns:minmax(0,1fr)}
  .transaction-detail-list dd{text-align:left}
 }
+
+
+/* Mobile activity text should remain readable and wrap within the drawer */
+@media(max-width:600px){
+ .my-activity-copy small,.transaction-detail-footnote{font-size:.8rem;line-height:1.55}
+ #my-activity-dialog .account-order-head{align-items:flex-start;flex-wrap:wrap;gap:8px}
+ #my-activity-dialog .account-order-head strong{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ #my-activity-dialog #wallet-transactions .account-order-head strong:last-child{white-space:normal;overflow-wrap:anywhere}
+}
