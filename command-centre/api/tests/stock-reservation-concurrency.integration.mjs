@@ -129,3 +129,51 @@ test("expiry racing with release restores the reserved quantity exactly once", a
     assert.ok(["expired", "released"].includes(state.rows[0].status));
   });
 });
+
+async function commitUsingProductionLockOrder(db, reservationId) {
+  return db.transaction(async tx => {
+    const locked = await tx.query(
+      "SELECT id,product_id,organisation_id,quantity,status,expires_at FROM catalogue_stock_reservations WHERE id=$1::uuid FOR UPDATE",
+      [reservationId],
+    );
+    const row = locked.rows[0];
+    if (!row) return "missing";
+    if (row.status === "committed") return "committed";
+    if (row.status !== "reserved") return row.status;
+    if (new Date(row.expires_at).getTime() <= Date.now()) {
+      await tx.query(
+        `UPDATE catalogue_products
+         SET stock_quantity=stock_quantity+$2::integer,
+             availability=CASE WHEN stock_quantity+$2::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,
+             updated_at=now()
+         WHERE id=$1::uuid AND organisation_id=$3::uuid`,
+        [row.product_id, row.quantity, row.organisation_id],
+      );
+      await tx.query(
+        "UPDATE catalogue_stock_reservations SET status='expired',released_at=now(),updated_at=now() WHERE id=$1::uuid AND status='reserved'",
+        [reservationId],
+      );
+      return "expired";
+    }
+    await tx.query(
+      "UPDATE catalogue_stock_reservations SET status='committed',committed_at=now(),updated_at=now() WHERE id=$1::uuid AND status='reserved'",
+      [reservationId],
+    );
+    return "committed";
+  });
+}
+
+test("expiry racing with commit of an expired hold restores stock exactly once", async () => {
+  await withCatalogueFixture(async ({ db, product, createExpiredHold }) => {
+    const reservationId = await createExpiredHold(3);
+    const results = await Promise.all([
+      expireStockReservations(db, 50),
+      commitUsingProductionLockOrder(db, reservationId),
+    ]);
+    assert.ok(results[0].expired + (results[1] === "expired" ? 1 : 0) <= 1);
+    const stock = await db.query("SELECT stock_quantity FROM catalogue_products WHERE id=$1::uuid", [product]);
+    const state = await db.query("SELECT status FROM catalogue_stock_reservations WHERE id=$1::uuid", [reservationId]);
+    assert.equal(stock.rows[0].stock_quantity, 10);
+    assert.equal(state.rows[0].status, "expired");
+  });
+});
