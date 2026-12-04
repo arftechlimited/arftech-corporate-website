@@ -228,6 +228,7 @@ function renderWalletFundingPanel() {
   limits.style.cssText = "display:block;margin-top:10px;color:var(--dash-muted)";
   panel.append(heading, copy, actions, limits);
 
+  document.querySelector("#wallet-funding-dialog")?.remove();
   const dialog = document.createElement("dialog");
   dialog.id = "wallet-funding-dialog";
   dialog.style.cssText = "width:min(92vw,480px);max-width:480px;border:1px solid var(--dash-line);border-radius:18px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.28)";
@@ -274,7 +275,7 @@ function renderWalletFundingPanel() {
 
   const verifyForm = document.createElement("form");
   verifyForm.hidden = true;
-  verifyForm.style.cssText = "display:grid;gap:12px";
+  verifyForm.style.cssText = "display:none;gap:12px";
   const referenceLabel = document.createElement("label");
   referenceLabel.textContent = "ARFTECH payment reference";
   referenceLabel.style.cssText = "display:grid;gap:7px;font-size:.9rem;font-weight:700";
@@ -301,7 +302,9 @@ function renderWalletFundingPanel() {
 
   addButton.addEventListener("click", () => {
     fundingForm.hidden = false;
+    fundingForm.style.display = "grid";
     verifyForm.hidden = true;
+    verifyForm.style.display = "none";
     status.textContent = "Enter the amount you want to add. You will review and pay securely on Paystack.";
     amountInput.value = "";
     if (!dialog.open) dialog.showModal();
@@ -309,7 +312,9 @@ function renderWalletFundingPanel() {
   });
   verifyButton.addEventListener("click", () => {
     fundingForm.hidden = true;
+    fundingForm.style.display = "none";
     verifyForm.hidden = false;
+    verifyForm.style.display = "grid";
     status.textContent = "Enter the reference from your Paystack receipt. Verification checks the payment directly; it does not charge you again.";
     if (!dialog.open) dialog.showModal();
     referenceInput.focus();
@@ -357,8 +362,8 @@ function renderWalletFundingPanel() {
         method: "POST",
         body: { reference },
       });
-      await loadCustomerWallet();
       dialog.close();
+      await loadCustomerWallet();
       showWalletPaymentResult(
         result?.status === "posted" ? "Payment confirmed" : "Payment not yet confirmed",
         result?.status === "posted"
