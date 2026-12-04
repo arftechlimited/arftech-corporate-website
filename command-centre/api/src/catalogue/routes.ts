@@ -46,7 +46,7 @@ const ProductInputSchema = z.object({
   videoUrl: httpsUrl.optional().or(z.literal("")),
   brochureUrl: httpsUrl.optional().or(z.literal("")),
   price: z.union([z.number().positive().finite(), z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/)]).optional(),
-  availability: z.enum(["in_stock", "limited", "out_of_stock", "on_request"]).default("on_request"),
+  stockQuantity: z.number().int().min(0).max(100000000).default(0),
 });
 type ProductInput = z.infer<typeof ProductInputSchema>;
 
@@ -54,16 +54,16 @@ interface ProductRow {
   id: string; category: string; name: string; description: string;
   specifications: Record<string, unknown>; image_urls: string[];
   video_url: string | null; brochure_url: string | null; price: string | null;
-  currency: string; availability: string; verified: boolean; payment_enabled: boolean;
+  currency: string; availability: string; stock_quantity: number; verified: boolean; payment_enabled: boolean;
   workflow_status: string; is_published: boolean; created_at: Date | string; updated_at: Date | string;
 }
 const productSelect = `id,category,name,description,specifications,image_urls,video_url,brochure_url,
-  price::text AS price,currency,availability,verified,payment_enabled,workflow_status,is_published,created_at,updated_at`;
+  price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,created_at,updated_at`;
 function present(row: ProductRow) {
   return { id: row.id, category: row.category, name: row.name, description: row.description,
     specifications: row.specifications, imageUrls: row.image_urls, videoUrl: row.video_url,
     brochureUrl: row.brochure_url, price: row.price, currency: row.currency,
-    availability: row.availability, verified: row.verified, paymentEnabled: row.payment_enabled,
+    stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock", verified: row.verified, paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status, isPublished: row.is_published,
     createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString() };
 }
@@ -106,13 +106,13 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
           const saved = await tx.query<ProductRow>(
             `INSERT INTO catalogue_products
              (id,organisation_id,category,name,description,specifications,image_urls,video_url,brochure_url,
-              price,availability,created_by_user_id,updated_by_user_id)
-             VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb,$7::text[],$8,$9,$10::numeric,$11,$12::uuid,$12::uuid)
+              price,availability,stock_quantity,created_by_user_id,updated_by_user_id)
+             VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb,$7::text[],$8,$9,$10::numeric,CASE WHEN $11::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,$11::integer,$12::uuid,$12::uuid)
              RETURNING ${productSelect}`,
             [randomUUID(), principal.organisationId, input.category, input.name, input.description,
               JSON.stringify(input.specifications), input.imageUrls, input.videoUrl || null,
               input.brochureUrl || null, input.price === undefined ? null : String(input.price),
-              input.availability, actorId]);
+              input.stockQuantity, actorId]);
           const row = saved.rows[0];
           if (!row) throw new Error("catalogue_insert_failed");
           await tx.query(
@@ -149,8 +149,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
         if (!actorId) throw new Error("active_organisation_membership_required");
         const input = parsed.data;
         const saved = await tx.query<ProductRow>(
-          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,availability=$11,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$12::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status IN ('draft','rejected') AND is_published=false RETURNING ${productSelect}`,
-          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify(input.specifications),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),input.availability,actorId]);
+          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,availability=CASE WHEN $11::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,stock_quantity=$11::integer,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$12::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status IN ('draft','rejected') AND is_published=false RETURNING ${productSelect}`,
+          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify(input.specifications),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),input.stockQuantity,actorId]);
         const row = saved.rows[0];
         if (!row) throw new Error("catalogue_edit_not_allowed");
         await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.product_updated','catalogue_product',$4,'success',$5,$6::jsonb)`,
@@ -284,7 +284,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
     try {
       const rows = await db.query<ProductRow>(
         `SELECT p.id,p.category,p.name,p.description,p.specifications,p.image_urls,p.video_url,p.brochure_url,
-                p.price::text AS price,p.currency,p.availability,p.verified,p.payment_enabled,
+                p.price::text AS price,p.currency,p.availability,p.stock_quantity,p.verified,p.payment_enabled,
                 p.workflow_status,p.is_published,p.created_at,p.updated_at
          FROM catalogue_products p
          JOIN organisations o ON o.id=p.organisation_id

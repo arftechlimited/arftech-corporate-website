@@ -97,12 +97,12 @@ function catalogueView(){
  const allowed=currentUser&&currentUser.roles.some(r=>["super_admin","executive","division_lead","project_manager","staff"].includes(r));
  if(!allowed)return '<section class="panel"><h3>Product catalogue</h3><div class="empty-state">You do not have permission to manage catalogue records.</div></section>';
  return `<div class="admin-toolbar"><div><div class="eyebrow">PRODUCT OPERATIONS</div><h2>Product manager</h2><p class="panel-sub">Start with the essentials. You can add photos, video and a brochure later. Customers can browse and enquire without creating an account.</p></div><button class="primary-button" id="refreshCatalogue" type="button">Refresh catalogue</button></div>
- <section class="panel admin-create"><h3>Add a product</h3><p class="panel-sub">Only three details are needed to create a draft: category, product name and a short description. Price and media are optional.</p><form class="admin-form" id="catalogueProductForm">
+ <section class="panel admin-create"><h3>Add a product</h3><p class="panel-sub">Enter the product details and the exact quantity available. Stock status is calculated automatically. Price and media are optional.</p><form class="admin-form" id="catalogueProductForm">
  <label>Category<select name="category" required><option value="Agriculture">Agriculture</option><option value="Health and wellness">Health and wellness</option><option value="Phones and accessories">Phones and accessories</option><option value="ICT infrastructure">ICT infrastructure</option><option value="General Products &amp; Supplies">General Products &amp; Supplies</option></select></label>
  <label>Product name<input name="name" required minlength="2" maxlength="180" placeholder="e.g. HP Laptop 15"></label>
  <label class="wide-field">Short description<textarea name="description" required minlength="10" maxlength="4000" placeholder="What is it? Add a few useful details for customers." rows="3"></textarea></label>
  <label>Price in NGN (optional)<input name="price" inputmode="decimal" pattern="\\d+(\\.\\d{1,2})?" placeholder="Leave blank for price on request"></label>
- <label>Availability<select name="availability"><option value="on_request">On request</option><option value="in_stock">In stock</option><option value="limited">Limited</option><option value="out_of_stock">Out of stock</option></select></label>
+ <label>Stock quantity available<input name="stockQuantity" type="number" min="0" max="100000000" step="1" value="0" required inputmode="numeric" placeholder="Enter available units"></label>
  <details class="media-entry"><summary>Optional product media (add now or later)</summary><p>Use public HTTPS links. No image or video files are uploaded to ARFTECH hosting.</p>
  <label>Image 1 URL<input name="image1" type="url" placeholder="https://…"></label><label>Image 2 URL<input name="image2" type="url" placeholder="https://…"></label><label>Image 3 URL<input name="image3" type="url" placeholder="https://…"></label><div class="media-preview-grid" id="catalogueImagePreviews"><span class="media-empty">Image previews will appear here.</span></div>
  <label>Product video URL (optional)<input name="videoUrl" type="url" placeholder="https://…"></label><p id="catalogueVideoPreview" class="media-empty">Video link preview will appear here.</p>
@@ -122,7 +122,7 @@ async function loadCatalogue(){
   if(isAdmin&&status==="pending_review")actions='<button class="primary-button" data-catalogue-action="approve" data-product-id="'+esc(p.id)+'">Approve & verify</button><button class="secondary-button" data-catalogue-action="reject" data-product-id="'+esc(p.id)+'">Reject</button>';
   if(isAdmin&&status==="approved")actions='<button class="primary-button" data-catalogue-action="publish" data-product-id="'+esc(p.id)+'">Publish</button>';
   if(isAdmin&&p.isPublished)actions='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
-  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+actions+'</div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
+  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+' · '+Number(p.stockQuantity||0)+' available · '+(Number(p.stockQuantity||0)>0?'In stock':'Out of stock')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+actions+'</div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
  }).join("");
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#catalogueCount").textContent="Unavailable";}
 }
@@ -191,7 +191,7 @@ document.addEventListener("submit",async event=>{
  const feedback=$("#catalogueFeedback");feedback.textContent="Saving product draft…";
  const v=Object.fromEntries(new FormData(form));
  const imageUrls=[v.image1,v.image2,v.image3].map(x=>String(x||"").trim()).filter(Boolean);
- const payload={category:v.category,name:String(v.name).trim(),description:String(v.description).trim(),imageUrls,videoUrl:String(v.videoUrl||"").trim(),brochureUrl:String(v.brochureUrl||"").trim(),availability:v.availability};
+ const payload={category:v.category,name:String(v.name).trim(),description:String(v.description).trim(),imageUrls,videoUrl:String(v.videoUrl||"").trim(),brochureUrl:String(v.brochureUrl||"").trim(),stockQuantity:Number(v.stockQuantity)};
  if(v.price)payload.price=String(v.price).trim();
  try{
   if(editingCatalogueProductId){
@@ -223,7 +223,7 @@ document.addEventListener("click",async event=>{
  const edit=event.target.closest("[data-catalogue-edit]");
  if(edit){
   try{const data=await api("/api/catalogue/products");const product=(data.products||[]).find(item=>item.id===edit.dataset.catalogueEdit);if(!product)throw new Error("Product record not found. Refresh and try again.");
-   const form=$("#catalogueProductForm");editingCatalogueProductId=product.id;form.elements.category.value=product.category;form.elements.name.value=product.name;form.elements.description.value=product.description;form.elements.price.value=product.price||"";form.elements.availability.value=product.availability;
+   const form=$("#catalogueProductForm");editingCatalogueProductId=product.id;form.elements.category.value=product.category;form.elements.name.value=product.name;form.elements.description.value=product.description;form.elements.price.value=product.price||"";form.elements.stockQuantity.value=String(product.stockQuantity??0);
    ["image1","image2","image3"].forEach((name,index)=>form.elements[name].value=product.imageUrls[index]||"");form.elements.videoUrl.value=product.videoUrl||"";form.elements.brochureUrl.value=product.brochureUrl||"";
    $("#catalogueSaveButton").textContent="Update product draft";$("#cancelCatalogueEdit").hidden=false;$("#catalogueFeedback").textContent="Editing draft. Saving returns it to draft status.";
    form.querySelectorAll("input[name^=image],input[name=videoUrl]").forEach(input=>input.dispatchEvent(new Event("change",{bubbles:true})));form.scrollIntoView({behavior:"smooth",block:"start"});

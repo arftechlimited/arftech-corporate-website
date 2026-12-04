@@ -18,6 +18,7 @@ const product = {
   price: "250000.00",
   currency: "NGN",
   availability: "in_stock",
+  stock_quantity: 12,
   verified: true,
   payment_enabled: true,
   workflow_status: "approved",
@@ -59,6 +60,8 @@ test("public catalogue returns only the configured tenant's approved product pro
     assert.equal(firstProduct.name, product.name);
     assert.deepEqual(firstProduct.imageUrls, product.image_urls);
     assert.equal(firstProduct.paymentEnabled, true);
+    assert.equal(firstProduct.stockQuantity, 12);
+    assert.equal(firstProduct.availability, "in_stock");
     assert.match(queryText, /workflow_status='approved'/);
     assert.match(queryText, /is_published=true/);
     assert.match(queryText, /verified=true/);

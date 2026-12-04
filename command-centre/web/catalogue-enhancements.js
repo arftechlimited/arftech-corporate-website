@@ -83,7 +83,7 @@
       category: v.category, name: String(v.name).trim(), description: String(v.description).trim(),
       specifications: collectSpecifications(form, form._catalogueExistingSpecifications),
       imageUrls: [v.image1, v.image2, v.image3].map(x => String(x || "").trim()).filter(Boolean),
-      videoUrl: String(v.videoUrl || "").trim(), brochureUrl: String(v.brochureUrl || "").trim(), availability: v.availability
+      videoUrl: String(v.videoUrl || "").trim(), brochureUrl: String(v.brochureUrl || "").trim(), stockQuantity: Number(v.stockQuantity)
     };
     if (v.price) payload.price = String(v.price).trim();
     if (feedback) feedback.textContent = "Saving product information…";
