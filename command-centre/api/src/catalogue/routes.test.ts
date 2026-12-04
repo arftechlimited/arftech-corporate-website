@@ -74,10 +74,17 @@ test("public catalogue returns only the configured tenant's approved product pro
     assert.equal(firstProduct.name, product.name);
     assert.deepEqual(firstProduct.imageUrls, product.image_urls);
     assert.equal(firstProduct.paymentEnabled, true);
+    assert.equal(firstProduct.price, product.price);
+    assert.equal("provider_cost_minor" in firstProduct, false);
+    assert.equal("selling_price_minor" in firstProduct, false);
     assert.equal(firstProduct.stockQuantity, 12);
     assert.equal(firstProduct.availability, "in_stock");
     assert.match(queryText, /workflow_status='approved'/);
     assert.match(queryText, /is_published=true/);
+    assert.match(queryText, /LEFT JOIN commercial_pricing cp/);
+    assert.match(queryText, /cp\.selling_price_minor/);
+    assert.match(queryText, /cp\.item_key=p\.id::text/);
+    assert.doesNotMatch(queryText, /cp\.provider_cost_minor/);
     assert.match(queryText, /verified=true/);
     assert.deepEqual(queryValues, ["arftech-limited"]);
   } finally {

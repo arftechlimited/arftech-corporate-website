@@ -60,6 +60,7 @@ function setView(key){
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
  else if(key==="catalogue"){ view.innerHTML=catalogueView(); loadCatalogue(); }
+ else if(key==="pricing"){ view.innerHTML=pricingView(); loadPricing(); }
  else { view.innerHTML=moduleView(key); if(["crm","partnerships","contracts","finance","people","reports"].includes(key)) loadOperationalModule(key); }
  $("#sidebar").classList.remove("open");
 }
@@ -262,6 +263,57 @@ function overview(){return `
  <div class="overview-grid"><section class="panel"><h3>Delivery overview</h3><p class="panel-sub">Projects and tasks across authorised divisions</p><div class="empty-state" id="deliveryOverview">Live delivery metrics will load after secure sign-in.</div></section>
  <section class="panel"><h3>Executive actions</h3><p class="panel-sub">Items requiring leadership attention</p><div class="empty-state" id="executiveActions">Checking pending approvals…</div></section></div>
  <div class="section-head"><h2>Eight operating divisions</h2><span>APPROVED BUSINESS STRUCTURE</span></div><div class="division-grid">${divisionCards()}</div>`;}
+
+function pricingView(){
+ if(!(currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))))return '<section class="panel"><h3>Restricted pricing access</h3><div class="empty-state">Only super administrators and executives can view supplier costs and change markup rules.</div></section>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">COMMERCIAL CONTROLS</div><h2>Pricing & markup manager</h2><p class="panel-sub">Set supplier costs, fixed or percentage markups, and final customer prices for API services and Store products.</p></div><button class="primary-button" id="refreshPricing" type="button">Refresh pricing</button></div>'+
+ '<section class="panel admin-create"><h3>Set a price or markup</h3><form class="admin-form" id="pricingRuleForm">'+
+ '<label>Item type<select name="itemType"><option value="service">Digital / API service</option><option value="product">Unique Store product</option></select></label>'+
+ '<label>Item key<input name="itemKey" required maxlength="180" placeholder="Service code or exact product UUID"></label>'+
+ '<label>Customer-facing name<input name="name" required maxlength="180" placeholder="e.g. BVN Verification"></label>'+
+ '<label>Provider / supplier cost (₦)<input name="cost" type="number" min="0" step="0.01" required></label>'+
+ '<label>Markup method<select name="markupType"><option value="fixed">Fixed amount (₦)</option><option value="percentage">Percentage (%)</option><option value="manual">Enter final selling price</option></select></label>'+
+ '<label>Markup / final price<input name="markupValue" type="number" min="0" step="0.01" required></label>'+
+ '<label class="pricing-active"><input name="isActive" type="checkbox" checked> Active for pricing</label>'+
+ '<button class="primary-button" type="submit">Save pricing rule</button><p class="form-feedback" id="pricingFeedback" role="status"></p></form>'+
+ '<p class="panel-sub">For Store products, use the exact product UUID shown in the catalogue. For API services, use the stable service code. Percentage markup accepts 10 for 10%; manual mode sets the final customer price. Selling prices cannot be below provider cost.</p></section>'+
+ '<section class="panel admin-create"><h3>Default markup policy</h3><form class="admin-form" id="pricingDefaultForm">'+
+ '<label>Apply to<select name="itemType"><option value="service">Digital / API services</option><option value="product">Unique Store products</option></select></label>'+
+ '<label>Default method<select name="markupType"><option value="fixed">Fixed amount (₦)</option><option value="percentage">Percentage (%)</option></select></label>'+
+ '<label>Default markup<input name="markupValue" type="number" min="0" step="0.01" required></label>'+
+ '<button class="primary-button" type="submit">Save default markup</button><p class="form-feedback" id="pricingDefaultFeedback" role="status"></p></form><p class="panel-sub">Defaults are saved as organisation policy. They do not automatically change existing prices or apply to new items until an item-specific pricing rule is created.</p></section>'+
+ '<section class="panel"><div class="directory-heading"><h3>Configured prices</h3><span id="pricingCount">Loading…</span></div><div id="pricingRecords" class="directory-wrap"><div class="empty-state">Loading pricing records…</div></div></section>';
+}
+function naira(minor){return '₦'+(Number(minor||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
+async function loadPricing(){
+ const target=$("#pricingRecords");if(target)target.innerHTML='<div class="empty-state">Loading authorised pricing records…</div>';
+ try{
+  const data=await api("/api/admin/pricing");
+  const rows=data.pricing||[],defaults=data.defaults||[];
+  if($("#pricingCount"))$("#pricingCount").textContent=rows.length+" pricing rules · "+defaults.length+" defaults";
+  if(target)target.innerHTML=rows.length?'<table class="user-table work-table"><thead><tr><th>Type</th><th>Item</th><th>Supplier cost</th><th>Markup</th><th>Customer price</th><th>Status</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.item_type)+'</td><td>'+esc(r.item_name)+'<small>'+esc(r.item_key)+'</small></td><td>'+naira(r.provider_cost_minor)+'</td><td>'+esc(r.markup_type==='percentage'?(Number(r.markup_value)/100)+'%':r.markup_type==='manual'?'Manual':naira(r.markup_value))+'</td><td><b>'+naira(r.selling_price_minor)+'</b></td><td>'+ (r.is_active?'Active':'Inactive')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty-state">No individual pricing rules have been configured yet.</div>';
+ }catch(error){if(target)target.innerHTML='<div class="empty-state">Pricing records unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target;
+ if(form.id==="pricingRuleForm"){
+  event.preventDefault();const d=new FormData(form),feedback=$("#pricingFeedback"),mode=String(d.get("markupType")),cost=Math.round(Number(d.get("cost"))*100),raw=Number(d.get("markupValue"));
+  const markup=mode==="percentage"?Math.round(raw*100):Math.round(raw*100);
+  const body={name:String(d.get("name")),providerCostMinor:cost,markupType:mode,markupValue:markup,isActive:d.get("isActive")==="on"};
+  if(mode==="manual")body.sellingPriceMinor=Math.round(raw*100);
+  const key=String(d.get("itemKey")).trim(),type=String(d.get("itemType"));feedback.textContent="Saving pricing rule…";
+  try{await api("/api/admin/pricing/"+encodeURIComponent(type)+"/"+encodeURIComponent(key),{method:"PUT",body:JSON.stringify(body)});feedback.textContent="Pricing rule saved.";form.reset();await loadPricing();}
+  catch(error){feedback.textContent=error.message;}
+ }
+ if(form.id==="pricingDefaultForm"){
+  event.preventDefault();const d=new FormData(form),feedback=$("#pricingDefaultFeedback"),mode=String(d.get("markupType")),amount=Math.round(Number(d.get("markupValue"))*100);
+  feedback.textContent="Saving default markup…";
+  try{await api("/api/admin/pricing-defaults",{method:"PUT",body:JSON.stringify({itemType:String(d.get("itemType")),markupType:mode,markupValue:mode==="percentage"?amount:amount})});feedback.textContent="Default markup saved.";await loadPricing();}
+  catch(error){feedback.textContent=error.message;}
+ }
+});
+document.addEventListener("click",event=>{if(event.target.closest("#refreshPricing"))loadPricing();});
+
 function divisionCards(){return divisions.map(d=>`<article class="division-card"><div class="division-number">${d[0]}</div><div><h3>${d[1]}</h3><p>${d[2]}</p></div></article>`).join("");}
 function divisionView(){return `<div class="section-head"><h2>Division directory</h2><span>8 DIVISIONS</span></div><div class="division-grid">${divisionCards()}</div><div class="note">Division data visibility will be filtered by the signed-in user's assigned permissions. Executive access and division-level access are enforced by the API, not by this interface.</div>`;}
 const moduleInfo={
