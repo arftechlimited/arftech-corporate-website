@@ -81,6 +81,30 @@
  .us-bottom{padding:19px;margin-bottom:30px}
 }
 @media(prefers-reduced-motion:reduce){.us-category,.us-cat-arrow{transition:none}.us-cat-panel{animation:none}}
+
+/* Final mobile readability and tap-target refinement for the service directory. */
+@media(max-width:600px){
+ .us-kicker{font-size:11px;line-height:1.5;letter-spacing:.1em;flex-wrap:wrap}
+ .us-hero-meta span{font-size:11px;line-height:1.4}
+ .us-directory-head p{font-size:13px;line-height:1.6}
+ .us-category summary{min-height:82px}
+ .us-cat-copy small,.us-cat-tags span,.us-cat-status{font-size:11px;line-height:1.45}
+ .us-cat-copy strong{font-size:15px;line-height:1.3}
+ .us-cat-copy span{font-size:12px;line-height:1.5}
+ .us-cat-arrow{width:30px;height:30px}
+ .us-cat-panel p{font-size:13px;line-height:1.65}
+ .us-directory-note{padding:13px;gap:10px}
+ .us-directory-note strong{font-size:12px;line-height:1.45}
+ .us-directory-note p{font-size:12px;line-height:1.6}
+ .us-bottom p{font-size:13px;line-height:1.65}
+ .us-bottom-links a{min-height:42px;display:inline-flex;align-items:center;font-size:12px}
+}
+@media(max-width:360px){
+ .us-cat-panel{padding-left:13px}
+ .us-category summary{grid-template-columns:36px minmax(0,1fr) 28px;gap:8px;padding:11px}
+ .us-cat-copy strong{font-size:14px}
+}
+
 </style>
 </head>
 <body id="top">
