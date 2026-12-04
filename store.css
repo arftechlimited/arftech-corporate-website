@@ -227,3 +227,23 @@
 }
 .store-form-panel input:focus-visible,.store-form-panel select:focus-visible,.store-form-panel textarea:focus-visible{outline:3px solid rgba(0,166,81,.42);outline-offset:2px;border-color:#008f46}
 @media(max-width:360px){.store-form-panel{padding:18px 12px}}
+
+
+/* Mobile readability pass: catalogue labels, descriptions and sorting controls. */
+@media(max-width:640px){
+ .store-overline{font-size:10px;line-height:1.5;letter-spacing:.1em}
+ .store-lead,.store-section-heading>p,.store-enquiry-intro>p{font-size:13px;line-height:1.65}
+ .store-category{font-size:11px;line-height:1.4;min-height:46px;padding:9px 10px}
+ .store-category-count{font-size:10px;min-width:20px;height:20px}
+ .store-product-copy p{font-size:13px;line-height:1.65}
+ .store-product-actions{flex-wrap:wrap}
+ .store-enquire-button,.store-pay-button{font-size:12px;min-height:44px;padding:10px 12px}
+ .store-sort-control{font-size:12px;line-height:1.4}
+ .store-sort-control select{font-size:16px;min-height:44px}
+ .store-form-panel input,.store-form-panel select,.store-form-panel textarea{font-size:16px;min-height:48px}
+ .store-form-panel button{min-height:48px}
+}
+@media(max-width:360px){
+ .store-category{font-size:11px;padding:8px}
+ .store-product-copy{overflow-wrap:anywhere}
+}
