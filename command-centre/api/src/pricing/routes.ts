@@ -24,7 +24,7 @@ const DefaultInput = z.object({
   markupValue: z.number().finite().min(0).max(100000000),
 });
 
-function calculateSellingPrice(cost: number, mode: "fixed" | "percentage" | "manual", value: number, manual?: number): number {
+export function calculateSellingPrice(cost: number, mode: "fixed" | "percentage" | "manual", value: number, manual?: number): number {
   if (mode === "manual") {
     if (!Number.isSafeInteger(manual)) throw new Error("manual_selling_price_required");
     return manual!;
