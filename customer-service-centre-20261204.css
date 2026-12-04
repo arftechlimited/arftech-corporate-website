@@ -145,3 +145,32 @@
  .identity-service-item small,.identity-service-note{overflow-wrap:anywhere}
  .customer-service-dialog button,.customer-service-dialog a{max-width:100%;overflow-wrap:anywhere}
 }
+
+
+/* Mobile dialog ergonomics: safe-area spacing, readable headers and reachable actions. */
+.service-centre-dialog,.customer-service-dialog{
+ box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);
+ overscroll-behavior:contain;overflow:auto;
+}
+.service-centre-dialog::backdrop,.customer-service-dialog::backdrop{background:#07170dcc;backdrop-filter:blur(2px)}
+@media(max-width:600px){
+ .service-centre-dialog,.customer-service-dialog{
+  width:calc(100vw - 16px);max-width:calc(100vw - 16px);
+  max-height:calc(100dvh - 16px);margin:auto;
+  padding:14px;overflow:auto;overscroll-behavior:contain;
+  border-radius:16px;
+ }
+ .service-centre-head,.customer-dialog-head{position:sticky;top:-14px;z-index:3;align-items:flex-start;gap:10px;padding:0 0 12px;background:#fff}
+ .service-centre-head>div,.customer-dialog-head>div{min-width:0;flex:1}
+ .service-centre-head h2,.customer-dialog-head h2{font-size:1.12rem;line-height:1.25;overflow-wrap:anywhere}
+ .service-centre-head p,.customer-dialog-head p{font-size:.82rem;line-height:1.55}
+ .dialog-close,.customer-dialog-close{width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 44px}
+ .service-centre-search,.customer-service-dialog input:not([type=checkbox]){box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:46px;font-size:16px}
+ .service-centre-option{min-width:0;min-height:58px}
+ .service-centre-option strong,.service-centre-option small{overflow-wrap:anywhere}
+ .customer-profile-dialog .profile-card{gap:11px}
+ .customer-profile-dialog form{margin:14px 0;padding:14px!important}
+ .customer-profile-dialog form label{font-size:.86rem;line-height:1.4}
+ .customer-profile-dialog form button,.customer-profile-footer button{width:100%;min-height:46px}
+ .customer-profile-footer{display:grid;gap:10px}
+}
