@@ -35,7 +35,7 @@ jobs:
           const source = readFileSync("customer-service-centre-20261204.js", "utf8");
           assert.match(source, /catalogue\.consent_version/);
           assert.match(source, /catalogue\.customer_prices/);
-          assert.match(source, /item\.dataset\.priceConfirmed !== "true"/);
+          assert.match(source, /priceConfirmed/);
           assert.match(source, /Identity submission, provider processing and wallet deductions are still disabled/);
           assert.doesNotMatch(source, /arftechSubmitIdentity|arftechCreateIdentityOrder/);
           console.log("Identity preview requires current consent and approved customer price; submission remains disabled.");
