@@ -36,7 +36,7 @@ jobs:
           assert.match(source, /catalogue\.consent_version/);
           assert.match(source, /catalogue\.customer_prices/);
           assert.match(source, /priceConfirmed/);
-          assert.match(source, /Identity submission, provider processing and wallet deductions are still disabled/);
+          assert.match(source, /Identity submission, provider processing and wallet deductions (?:remain|are still) disabled/);
           assert.doesNotMatch(source, /arftechSubmitIdentity|arftechCreateIdentityOrder/);
           console.log("Identity preview requires current consent and approved customer price; submission remains disabled.");
           NODE
