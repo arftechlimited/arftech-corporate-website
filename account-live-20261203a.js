@@ -628,7 +628,7 @@ function ensureDataCheckoutControls() {
       }
     } catch (error) {
       const message = error.message || "Data purchase could not be completed.";
-      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable/i.test(message)) {
+      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable|arewa rejected the data purchase|data purchase was rejected|wallet reservation has been released/i.test(message)) {
         sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
       }
       showSectionNote("#data-purchase-note", message + (sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
