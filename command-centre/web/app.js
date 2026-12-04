@@ -117,11 +117,12 @@ async function loadCatalogue(){
  const isAdmin=currentUser&&currentUser.roles.includes("super_admin");
  target.innerHTML=products.map(p=>{
   const status=p.workflowStatus;
-  let actions='<button class="secondary-button" data-catalogue-edit="'+esc(p.id)+'">Edit product</button>';
+  let actions=status==="archived"?"":'<button class="secondary-button" data-catalogue-edit="'+esc(p.id)+'">Edit product</button>';
   if(["draft","rejected"].includes(status))actions+='<button class="secondary-button" data-catalogue-action="submit" data-product-id="'+esc(p.id)+'">Submit for review</button>';
-  if(isAdmin&&status==="pending_review")actions='<button class="primary-button" data-catalogue-action="approve" data-product-id="'+esc(p.id)+'">Approve & verify</button><button class="secondary-button" data-catalogue-action="reject" data-product-id="'+esc(p.id)+'">Reject</button>';
-  if(isAdmin&&status==="approved")actions='<button class="primary-button" data-catalogue-action="publish" data-product-id="'+esc(p.id)+'">Publish</button>';
-  if(isAdmin&&p.isPublished)actions='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
+  if(isAdmin&&status==="pending_review")actions+='<button class="primary-button" data-catalogue-action="approve" data-product-id="'+esc(p.id)+'">Approve & verify</button><button class="secondary-button" data-catalogue-action="reject" data-product-id="'+esc(p.id)+'">Reject</button>';
+  if(isAdmin&&status==="approved")actions+='<button class="primary-button" data-catalogue-action="publish" data-product-id="'+esc(p.id)+'">Publish</button>';
+  if(isAdmin&&p.isPublished)actions+='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
+  if(isAdmin&&status!=="archived")actions+='<button class="secondary-button" data-catalogue-action="archive" data-product-id="'+esc(p.id)+'">Archive</button>';
   const stockQuantity=Number(p.stockQuantity||0);const stockAction='<button class="secondary-button" data-catalogue-stock="'+esc(p.id)+'" data-stock-quantity="'+stockQuantity+'">Update stock</button>';
   return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+' · '+stockQuantity+' available · '+(stockQuantity>0?'In stock':'Out of stock')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+stockAction+actions+'</div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
  }).join("");
@@ -246,7 +247,7 @@ document.addEventListener("click",async event=>{
  const action=button.dataset.catalogueAction,id=button.dataset.productId;if(!id)return;
  let note="";
  if(action==="reject"){note=prompt("Enter the reason for rejecting this product:")||"";if(note.trim().length<3)return;}
- if(!confirm(action==="publish"?"Publish this approved product to the public catalogue?":action==="approve"?"Approve and verify this product?":action==="unpublish"?"Remove this product from the public catalogue?":action==="reject"?"Reject this product?":"Submit this product for administrator review?"))return;
+ if(!confirm(action==="publish"?"Publish this approved product to the public catalogue?":action==="approve"?"Approve and verify this product?":action==="unpublish"?"Remove this product from the public catalogue?":action==="archive"?"Archive this product? It will be removed from the public catalogue. Existing order and audit history will be retained.":action==="reject"?"Reject this product?":"Submit this product for administrator review?"))return;
  button.disabled=true;
  try{await api("/api/catalogue/products/"+encodeURIComponent(id)+"/"+action,{method:"POST",body:JSON.stringify(note?{note}:{})});await loadCatalogue();}
  catch(error){alert(error.message);button.disabled=false;}
