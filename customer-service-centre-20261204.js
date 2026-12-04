@@ -147,7 +147,7 @@
                 if(!consent.checked)return;
                 if(verificationService){
                   const identityNumber=identityInput.value.trim();
-                  if(!/^\\d{11}$/.test(identityNumber)){
+                  if(!/^\d{11}$/.test(identityNumber)){
                     note.textContent="Enter a valid 11-digit "+(key==="nin"?"NIN":"BVN")+".";
                     note.hidden=false;return;
                   }
