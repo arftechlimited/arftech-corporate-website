@@ -210,3 +210,20 @@
  .store-enquiry-dialog,.store-details-dialog,.store-media-dialog{box-sizing:border-box;max-width:calc(100vw - 16px)}
  .store-form-panel input,.store-form-panel select,.store-form-panel textarea{width:100%;min-width:0;max-width:100%}
 }
+
+
+/* Mobile enquiry form: readable fields, stable grid and accessible feedback */
+@media(max-width:640px){
+ .store-form-panel{padding:22px 16px;border-radius:8px}
+ .store-form-panel form{gap:11px}
+ .store-form-panel label{font-size:12px;line-height:1.45;margin-top:5px}
+ .store-form-panel input,.store-form-panel select,.store-form-panel textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:48px;padding:13px 12px;font-size:16px;line-height:1.4;border-radius:4px}
+ .store-form-panel textarea{min-height:112px}
+ .store-form-row{grid-template-columns:minmax(0,1fr);gap:9px}
+ .store-form-row>div{min-width:0}
+ .store-form-panel button{width:100%;max-width:100%;min-height:48px;justify-self:stretch;justify-content:space-between;white-space:normal}
+ .store-form-panel .form-note,.store-form-hint{font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+ .store-search input{min-width:0;max-width:100%;font-size:16px}
+}
+.store-form-panel input:focus-visible,.store-form-panel select:focus-visible,.store-form-panel textarea:focus-visible{outline:3px solid rgba(0,166,81,.42);outline-offset:2px;border-color:#008f46}
+@media(max-width:360px){.store-form-panel{padding:18px 12px}}
