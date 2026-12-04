@@ -516,12 +516,12 @@ function formatDataPlanName(value) {
 
 function renderDataNetworkCard(network, plans, error) {
   const card = document.createElement("section");
-  card.className = "account-order";
+  card.className = "data-network-card";
   card.style.minWidth = "0";
   const heading = document.createElement("div");
   heading.className = "account-order-head";
   const title = document.createElement("strong");
-  title.textContent = network.label;
+  title.textContent = network.label + " data plans";
   const count = document.createElement("span");
   count.className = "order-status";
   count.textContent = error ? "Unavailable" : plans.length + " plans";
@@ -533,15 +533,15 @@ function renderDataNetworkCard(network, plans, error) {
     card.append(message);
   } else {
     const list = document.createElement("div");
-    list.style.cssText = "display:grid;gap:8px;margin-top:12px;max-height:360px;overflow:auto";
+    list.className = "data-plan-list";
     for (const plan of plans) {
       const item = document.createElement("div");
-      item.style.cssText = "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--dash-line)";
+      item.className = "data-plan-item";
       const name = document.createElement("span");
-      name.style.cssText = "font-size:.84rem;line-height:1.4;overflow-wrap:anywhere";
+      name.className = "data-plan-name";
       name.textContent = formatDataPlanName(plan.name || plan.code);
       const price = document.createElement("strong");
-      price.style.cssText = "font-size:.84rem;white-space:nowrap";
+      price.className = "data-plan-price";
       price.textContent = money(Number(plan.amount_kobo) / 100);
       item.append(name, price);
       list.append(item);
@@ -705,9 +705,27 @@ async function loadCustomerDataPlans() {
     }));
     grid.replaceChildren();
     populateDataPlanOptions(results);
-    for (const result of results) {
-      grid.append(renderDataNetworkCard(result.network, result.plans, result.error));
-    }
+    const tabs = document.createElement("div");
+    tabs.className = "data-network-tabs";
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", "Choose data network");
+    const cards = results.map((result, index) => {
+      const card = renderDataNetworkCard(result.network, result.plans, result.error);
+      card.hidden = index !== 0;
+      grid.append(card);
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "data-network-tab";
+      tab.textContent = result.network.label + " · " + (result.error ? "—" : result.plans.length);
+      tab.setAttribute("aria-pressed", index === 0 ? "true" : "false");
+      tab.addEventListener("click", () => {
+        cards.forEach((item, cardIndex) => { item.hidden = cardIndex !== index; });
+        tabs.querySelectorAll("button").forEach((button, tabIndex) => button.setAttribute("aria-pressed", tabIndex === index ? "true" : "false"));
+      });
+      tabs.append(tab);
+      return card;
+    });
+    grid.prepend(tabs);
     const total = results.reduce((sum, result) => sum + result.plans.length, 0);
     const failed = results.filter(result => result.error).map(result => result.network.label);
     const summary = failed.length
