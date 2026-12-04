@@ -103,7 +103,8 @@ function openProductDetails(item) {
       : '<p>' + escapeHTML(value).replace(/\n/g, "<br>") + '</p>';
     return '<section class="store-detail-section"><h3>' + heading + '</h3>' + content + '</section>';
   };
-  const availability = ({in_stock:"In stock",limited:"Limited availability",out_of_stock:"Currently unavailable",on_request:"Availability on request"})[item.availability] || "Contact us to confirm";
+  const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
+  const availability = stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
   const content = detailsDialog.querySelector(".store-details-content");
   content.innerHTML =
     '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
@@ -212,7 +213,8 @@ function renderStore(selectedCategory = "All categories") {
   } else {
     productRoot.innerHTML = visible.map(item => {
       const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
-      const stockLabel = ({in_stock:"In stock",limited:"Limited availability",out_of_stock:"Out of stock",on_request:"Availability on request"})[item.availability] || "Check availability";
+      const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
+      const stockLabel = stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.slice(0, 3).filter(url => typeof url === "string" && url.startsWith("https://")) : [];
       const image = images[0] ? displayImageUrl(images[0]) : "";
       const video = typeof item.videoUrl === "string" ? displayVideoUrl(item.videoUrl) : "";
