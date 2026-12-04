@@ -113,7 +113,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
   router.post("/admin/service-item-pricing/:itemKey/proposals", requireAnyRole("super_admin"), async (req, res) => {
-    const itemKey = z.string().min(1).max(180).regex(/^[a-z0-9][a-z0-9._:-]*$/).safeParse(String(req.params.itemKey ?? ""));
+    const itemKey = z.string().min(1).max(180).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/).safeParse(String(req.params.itemKey ?? ""));
     const input = PriceInput.safeParse(req.body);
     if (!itemKey.success || !input.success) return res.status(400).json({ error: "invalid_service_item_price" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
