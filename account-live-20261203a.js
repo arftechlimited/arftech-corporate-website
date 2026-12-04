@@ -588,7 +588,7 @@ function ensureDataCheckoutControls() {
     event.preventDefault();
     const selected = DATA_PLAN_LOOKUP.get(select.value);
     const mobileno = mobile.value.trim();
-    if (!selected || !/^0[789]\\d{9}$/.test(mobileno)) {
+    if (!selected || !/^0[789]\d{9}$/.test(mobileno)) {
       showSectionNote("#data-purchase-note", "Enter a valid 11-digit Nigerian phone number and select an available data plan.", "error");
       return;
     }
