@@ -129,9 +129,10 @@ test("item pricing proposal is private, pending, and keyed to a validated catalo
       body: JSON.stringify({ providerCostKobo: 50000, customerPriceKobo: 60000 }),
     });
     assert.equal(response.status, 201);
-    assert.deepEqual(await response.json(), {
-      id: (await Promise.resolve(saved[0])) ? (response as never) : undefined,
-    }).catch?.(() => undefined);
+    const body = await response.json() as { id: string; itemKey: string; status: string };
+    assert.equal(body.itemKey, "airtel-data-2gb");
+    assert.equal(body.status, "pending");
+    assert.equal(typeof body.id, "string");
     assert.equal(saved[1], "airtel-data-2gb");
     assert.equal(saved[2], 50000);
     assert.equal(saved[3], 60000);
