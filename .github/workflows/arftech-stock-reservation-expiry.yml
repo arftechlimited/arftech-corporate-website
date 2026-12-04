@@ -1,0 +1,46 @@
+name: ARFTECH catalogue stock reservation expiry
+
+on:
+  schedule:
+    # Reservations expire after 20 minutes; run recovery every 5 minutes.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arftech-stock-reservation-expiry
+  cancel-in-progress: false
+
+jobs:
+  expire-reservations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check required database secret
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL is not configured in repository Actions secrets."
+            exit 1
+          fi
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install API dependencies
+        working-directory: command-centre/api
+        run: npm install
+      - name: Build API
+        working-directory: command-centre/api
+        run: npm run build
+      - name: Restore stock for expired reservations
+        working-directory: command-centre/api
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PGSSL: ${{ vars.PGSSL }}
+        run: npm run catalogue:expire-reservations

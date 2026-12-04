@@ -3,9 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Private API foundation for the ARFTECH Command Centre",
-  "engines": {
-    "node": ">=20"
-  },
+  "engines": { "node": ">=20" },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
@@ -13,7 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsx --test src/*.test.ts src/**/*.test.ts",
     "db:migrate": "node dist/database/migrate-cli.js",
-    "notifications:reminders": "node dist/notifications/reminder-cli.js"
+    "notifications:reminders": "node dist/notifications/reminder-cli.js",
+    "catalogue:expire-reservations": "node dist/catalogue/stock-reservation-expiry-cli.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
