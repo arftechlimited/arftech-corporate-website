@@ -1,0 +1,59 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, "development/**"]
+    paths:
+      - "backend/**"
+      - "admin/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "admin/**"
+      - ".github/workflows/backend-ci.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: arftech_test
+          POSTGRES_USER: arftech_test
+          POSTGRES_PASSWORD: ci_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arftech_test -d arftech_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://arftech_test:ci_only_password@localhost:5432/arftech_test
+      DATABASE_SSL: "false"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Unit tests
+        run: npm test
+      - name: Verify PostgreSQL migrations
+        run: npx tsx scripts/check-migrations.ts
+      - name: Type-check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: API integration checks
+        run: npx tsx scripts/check-api.ts
+      - name: Validate admin dashboard JavaScript
+        run: node --check ../admin/dashboard.js && node --check ../admin/config.js

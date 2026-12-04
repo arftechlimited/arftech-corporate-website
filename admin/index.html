@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101612">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="ARFTECH internal operations dashboard. Staff authentication required.">
+  <title>Operations Console | ARFTECH</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="dashboard.css">
+  <script defer src="config.js"></script>
+  <script defer src="dashboard.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="ARFTECH operations home">
+        <span class="brand-mark">A<span>.</span></span>
+        <span><strong>ARFTECH</strong><small>OPERATIONS</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Dashboard navigation">
+        <a class="active" href="#overview" data-view="overview"><span>◫</span> Overview</a>
+        <a href="#enquiries" data-view="enquiries"><span>▤</span> Enquiries</a>
+        <a href="#projects" data-view="projects"><span>▦</span> Projects</a>
+        <a href="#organisations" data-view="organisations"><span>▣</span> Organisations</a>
+        <a href="#staff" data-view="staff"><span>♙</span> Staff access</a>
+        <a href="#audit" data-view="audit"><span>≋</span> Audit log</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="secure-note"><span class="secure-dot"></span><div><strong>Protected workspace</strong><small>Authorised staff only</small></div></div>
+        <div class="sidebar-foot">DIGITAL • INTELLIGENCE • INFRASTRUCTURE</div>
+      </div>
+    </aside>
+    <main class="main-area">
+      <header class="topbar">
+        <div><div class="eyebrow">ARFTECH LIMITED / INTERNAL</div><h1 id="page-title">Operations overview</h1></div>
+        <div class="top-actions"><span id="connection-state" class="connection"><i></i> Not connected</span><button id="sign-in" class="button button-dark" type="button">Staff sign in <span>↗</span></button><button id="sign-out" class="button button-light hidden" type="button">Sign out</button></div>
+      </header>
+      <section id="setup-notice" class="notice" role="status">
+        <div class="notice-icon">!</div><div><strong>Secure access is not configured yet</strong><p>This dashboard is an interface shell. Connect an approved identity provider and the deployed ARFTECH API before staff can sign in or view operational records. No customer data is available from this page at present.</p></div>
+      </section>
+      <section id="overview-view" class="view">
+        <div class="section-heading"><div><span class="eyebrow">LIVE OPERATIONS</span><h2>Company activity</h2></div><button class="button button-light" id="refresh-overview" type="button">↻ Refresh</button></div>
+        <div class="metric-grid">
+          <article class="metric-card"><span>Total enquiries</span><strong id="metric-enquiries">—</strong><small>All recorded enquiries</small></article>
+          <article class="metric-card"><span>New enquiries</span><strong id="metric-new">—</strong><small>Awaiting first review</small></article>
+          <article class="metric-card"><span>Active projects</span><strong id="metric-projects">—</strong><small>In the project pipeline</small></article>
+          <article class="metric-card"><span>In delivery</span><strong id="metric-delivery">—</strong><small>Currently being delivered</small></article>
+        </div>
+        <div class="panel-grid">
+          <section class="panel"><div class="panel-heading"><div><span class="eyebrow">CUSTOMER RELATIONSHIPS</span><h3>Enquiry workflow</h3></div><a href="#enquiries" data-view="enquiries">Open inbox ↗</a></div><p class="panel-copy">Review incoming requests, assign the next action and keep communication organised.</p><div class="workflow"><span>New</span><b>→</b><span>Assigned</span><b>→</b><span>In progress</span><b>→</b><span>Resolved</span></div></section>
+          <section class="panel"><div class="panel-heading"><div><span class="eyebrow">DELIVERY MANAGEMENT</span><h3>Project lifecycle</h3></div><a href="#projects" data-view="projects">Open projects ↗</a></div><p class="panel-copy">Track opportunities from initial review through proposal, delivery and completion.</p><div class="workflow"><span>Review</span><b>→</b><span>Proposal</span><b>→</b><span>Delivery</span><b>→</b><span>Complete</span></div></section>
+        </div>
+      </section>
+      <section id="enquiries-view" class="view hidden">
+        <div class="section-heading"><div><span class="eyebrow">CUSTOMER RELATIONSHIPS</span><h2>Enquiry inbox</h2></div><div class="filters"><label for="enquiry-filter">Status</label><select id="enquiry-filter"><option value="">All enquiries</option><option value="new">New</option><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option><option value="spam">Spam</option></select><button class="button button-light" id="refresh-enquiries" type="button">↻ Refresh</button></div></div>
+        <section class="panel organisation-link-panel"><div class="panel-heading"><div><span class="eyebrow">RECORD MANAGEMENT</span><h3>Link an enquiry to an organisation</h3></div></div><form id="enquiry-organisation-form" class="form-grid"><label>Enquiry ID<input name="enquiryId" required placeholder="Paste enquiry UUID"></label><label>Organisation<select name="organisationId" id="enquiry-organisation-select" required><option value="">Load organisations after sign-in</option></select></label><button class="button button-dark" type="submit">Link organisation</button></form></section>
+        <div class="table-panel"><div class="table-scroll"><table><thead><tr><th>CONTACT</th><th>ENQUIRY</th><th>CATEGORY</th><th>RECEIVED</th><th>STATUS</th><th>UPDATE</th></tr></thead><tbody id="enquiry-rows"><tr><td colspan="6" class="empty-cell">Sign in to load authorised records.</td></tr></tbody></table></div></div>
+      </section>
+      <section id="projects-view" class="view hidden">
+        <div class="section-heading"><div><span class="eyebrow">DELIVERY MANAGEMENT</span><h2>Project pipeline</h2></div><div class="filters"><label for="project-filter">Stage</label><select id="project-filter"><option value="">All projects</option><option value="received">Received</option><option value="reviewing">Reviewing</option><option value="proposal_preparation">Preparing proposal</option><option value="proposal_sent">Proposal sent</option><option value="approved">Approved</option><option value="in_delivery">In delivery</option><option value="completed">Completed</option><option value="declined">Declined</option><option value="cancelled">Cancelled</option></select><button class="button button-light" id="refresh-projects" type="button">↻ Refresh</button></div></div>
+        <section class="panel project-create-panel"><div class="panel-heading"><div><span class="eyebrow">PROJECT INTAKE</span><h3>Create a project from an enquiry</h3></div></div><form id="project-create-form" class="form-grid"><label>Enquiry ID<input name="enquiryId" required placeholder="Paste enquiry UUID"></label><label>Service area<input name="serviceArea" required minlength="2" maxlength="120" placeholder="e.g. Software development"></label><label>Estimated budget range (optional)<input name="estimatedBudgetRange" maxlength="80" placeholder="e.g. ₦2m–₦5m"></label><label>Target start date (optional)<input name="targetStartDate" type="date"></label><label class="form-wide">Project summary<textarea name="projectSummary" required minlength="20" maxlength="12000" rows="3" placeholder="Describe the intended scope and outcome"></textarea></label><button class="button button-dark" type="submit">Create project record</button></form><p class="subtext">Use the enquiry UUID from the authorised enquiry record. A project can only be created once per enquiry.</p></section>
+        <div class="table-panel"><div class="table-scroll"><table><thead><tr><th>CLIENT</th><th>PROJECT / SERVICE</th><th>BUDGET RANGE</th><th>START DATE</th><th>STAGE</th><th>UPDATE</th></tr></thead><tbody id="project-rows"><tr><td colspan="6" class="empty-cell">Sign in to load authorised records.</td></tr></tbody></table></div></div>
+        <section class="panel activity-panel"><div class="panel-heading"><div><span class="eyebrow">PROJECT HISTORY</span><h3>Recent activity</h3></div></div><div id="project-activity" class="activity-list">Select a project to review its activity.</div></section>
+      </section>
+      <section id="organisations-view" class="view hidden">
+        <div class="section-heading"><div><span class="eyebrow">CUSTOMER RELATIONSHIPS</span><h2>Organisation directory</h2></div><div class="filters"><input id="organisation-search" type="search" placeholder="Search organisations" aria-label="Search organisations"><button class="button button-light" id="refresh-organisations" type="button">↻ Refresh</button></div></div>
+        <section class="panel organisation-form"><div class="panel-heading"><div><span class="eyebrow">NEW RECORD</span><h3>Add an organisation</h3></div></div><form id="organisation-form" class="form-grid"><label>Organisation name<input name="name" required minlength="2" maxlength="200" placeholder="Company or institution name"></label><label>Type<select name="organisationType" required><option value="business">Business</option><option value="government">Government</option><option value="nonprofit">Nonprofit</option><option value="institution">Institution</option><option value="individual">Individual</option><option value="other">Other</option></select></label><label>Website (optional)<input name="website" type="url" placeholder="https://example.com"></label><button class="button button-dark" type="submit">Create organisation</button></form></section>
+        <div class="table-panel organisation-table"><div class="table-scroll"><table><thead><tr><th>ORGANISATION</th><th>TYPE</th><th>WEBSITE</th><th>ENQUIRIES</th><th>CREATED</th></tr></thead><tbody id="organisation-rows"><tr><td colspan="5" class="empty-cell">Sign in to load authorised records.</td></tr></tbody></table></div></div>
+      </section>
+      <section id="staff-view" class="view hidden">
+        <div class="section-heading"><div><span class="eyebrow">ACCESS GOVERNANCE</span><h2>Staff access management</h2><p class="subtext">Administrator-only directory. Changes are recorded in the audit trail.</p></div><div class="filters"><input id="staff-search" type="search" placeholder="Search staff email" aria-label="Search staff email"><button class="button button-light" id="refresh-staff" type="button">↻ Refresh</button></div></div>
+        <div class="table-panel"><div class="table-scroll"><table><thead><tr><th>STAFF ACCOUNT</th><th>ROLE</th><th>ACCESS</th><th>CREATED</th><th>UPDATE</th></tr></thead><tbody id="staff-rows"><tr><td colspan="5" class="empty-cell">Sign in with an administrator account to manage staff.</td></tr></tbody></table></div></div>
+        <p class="subtext staff-safety-note">Safety controls: you cannot deactivate or demote your own administrator account, and at least one active administrator must always remain.</p>
+      </section>
+      <section id="audit-view" class="view hidden">
+        <div class="section-heading"><div><span class="eyebrow">SECURITY & ACCOUNTABILITY</span><h2>Audit log</h2><p class="subtext">Administrator-only record of operational changes and staff access events.</p></div><div class="filters"><label for="audit-event-filter">Event</label><select id="audit-event-filter"><option value="">All events</option><option value="organisation.created">Organisation created</option><option value="staff.access_updated">Staff access updated</option><option value="enquiry.status_updated">Enquiry status updated</option><option value="enquiry.organisation_linked">Enquiry organisation linked</option><option value="project.created">Project created</option><option value="project.status_updated">Project status updated</option></select><button class="button button-light" id="refresh-audit" type="button">↻ Refresh</button></div></div>
+        <div class="table-panel"><div class="table-scroll"><table><thead><tr><th>EVENT</th><th>ACTOR</th><th>RESOURCE</th><th>DETAILS</th><th>TIME</th></tr></thead><tbody id="audit-rows"><tr><td colspan="5" class="empty-cell">Sign in with an administrator account to review audit events.</td></tr></tbody></table></div></div>
+      </section>
+      <footer class="footer"><span>ARFTECH LIMITED</span><span>INTERNAL OPERATIONS • ACCESS CONTROLLED</span></footer>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+</body>
+</html>
