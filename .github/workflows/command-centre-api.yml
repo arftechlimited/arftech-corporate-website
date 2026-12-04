@@ -61,7 +61,7 @@ jobs:
           assert.match(source, /catalogue\.consent_version/);
           assert.match(source, /catalogue\.customer_prices/);
           assert.match(source, /priceConfirmed/);
-          assert.match(source, /Identity submission, provider processing and wallet deductions are still disabled/);
+          assert.match(source, /Identity submission, provider processing and wallet deductions remain disabled/);
           assert.match(source, /This is not an active consent or authorization/);
           assert.match(source, /Preview acknowledged — not consent/);
           assert.doesNotMatch(source, /Confirm consent/);
