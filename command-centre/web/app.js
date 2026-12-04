@@ -269,19 +269,19 @@ function pricingView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">COMMERCIAL CONTROLS</div><h2>Pricing & markup manager</h2><p class="panel-sub">Set supplier costs, fixed or percentage markups, and final customer prices for API services and Store products.</p></div><button class="primary-button" id="refreshPricing" type="button">Refresh pricing</button></div>'+
  '<section class="panel admin-create"><h3>Set a price or markup</h3><form class="admin-form" id="pricingRuleForm">'+
  '<label>Item type<select name="itemType"><option value="service">Digital / API service</option><option value="product">Unique Store product</option></select></label>'+
- '<label>Item key<input name="itemKey" required maxlength="180" placeholder="e.g. bvn-verification or product UUID"></label>'+
+ '<label>Item key<input name="itemKey" required maxlength="180" placeholder="Service code or exact product UUID"></label>'+
  '<label>Customer-facing name<input name="name" required maxlength="180" placeholder="e.g. BVN Verification"></label>'+
  '<label>Provider / supplier cost (₦)<input name="cost" type="number" min="0" step="0.01" required></label>'+
  '<label>Markup method<select name="markupType"><option value="fixed">Fixed amount (₦)</option><option value="percentage">Percentage (%)</option><option value="manual">Enter final selling price</option></select></label>'+
  '<label>Markup / final price<input name="markupValue" type="number" min="0" step="0.01" required></label>'+
  '<label class="pricing-active"><input name="isActive" type="checkbox" checked> Active for pricing</label>'+
  '<button class="primary-button" type="submit">Save pricing rule</button><p class="form-feedback" id="pricingFeedback" role="status"></p></form>'+
- '<p class="panel-sub">For percentage markup, enter a percentage such as 10 for 10%. For manual mode, enter the final customer price. Selling prices cannot be below provider cost.</p></section>'+
- '<section class="panel admin-create"><h3>Default markup for new items</h3><form class="admin-form" id="pricingDefaultForm">'+
+ '<p class="panel-sub">For Store products, use the exact product UUID shown in the catalogue. For API services, use the stable service code. Percentage markup accepts 10 for 10%; manual mode sets the final customer price. Selling prices cannot be below provider cost.</p></section>'+
+ '<section class="panel admin-create"><h3>Default markup policy</h3><form class="admin-form" id="pricingDefaultForm">'+
  '<label>Apply to<select name="itemType"><option value="service">Digital / API services</option><option value="product">Unique Store products</option></select></label>'+
  '<label>Default method<select name="markupType"><option value="fixed">Fixed amount (₦)</option><option value="percentage">Percentage (%)</option></select></label>'+
  '<label>Default markup<input name="markupValue" type="number" min="0" step="0.01" required></label>'+
- '<button class="primary-button" type="submit">Save default markup</button><p class="form-feedback" id="pricingDefaultFeedback" role="status"></p></form></section>'+
+ '<button class="primary-button" type="submit">Save default markup</button><p class="form-feedback" id="pricingDefaultFeedback" role="status"></p></form><p class="panel-sub">Defaults are saved as organisation policy. They do not automatically change existing prices or apply to new items until an item-specific pricing rule is created.</p></section>'+
  '<section class="panel"><div class="directory-heading"><h3>Configured prices</h3><span id="pricingCount">Loading…</span></div><div id="pricingRecords" class="directory-wrap"><div class="empty-state">Loading pricing records…</div></div></section>';
 }
 function naira(minor){return '₦'+(Number(minor||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});}
