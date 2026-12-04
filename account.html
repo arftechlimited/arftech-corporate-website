@@ -22,6 +22,71 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 @media(max-width:760px){.dashboard-layout{grid-template-columns:1fr}.dash-sidebar{border-right:0;border-bottom:1px solid var(--dash-line);padding:13px 14px}.dash-brand{display:none}.dash-nav{display:flex;overflow-x:auto;gap:5px}.dash-nav a{white-space:nowrap;padding:10px 11px;font-size:.82rem}.dash-nav .nav-icon{display:none}.dash-help{display:none}.dash-stats{gap:9px}.dash-stat{padding:13px}.dash-stat strong{font-size:1.4rem}.dash-actions{grid-template-columns:1fr}.dash-main{padding:23px 18px}}
 @media(max-width:680px){.data-network-grid{grid-template-columns:1fr!important}}
 @media(max-width:520px){.airtime-network-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.airtime-network-option{justify-content:flex-start}.account-wrap{margin:22px auto 44px;padding:0 12px}.account-shell{border-radius:16px}.dash-main{padding:20px 14px}.dash-title{font-size:1.8rem}.dash-subtitle{font-size:.92rem}.dash-stats{grid-template-columns:1fr;gap:9px}.dash-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 12px;padding:13px 14px}.dash-stat span{margin:0}.dash-stat strong{font-size:1.25rem}.dash-stat small{grid-column:1/-1;margin-top:0}.dash-nav{padding-bottom:3px}.dash-nav a{flex:0 0 auto}.dash-action{padding:15px}.profile-card{align-items:flex-start;min-width:0}.profile-card>div{min-width:0;overflow-wrap:anywhere}}
+
+/* Standard dashboard spacing and responsive layout refinement */
+.account-wrap{max-width:1280px;margin:34px auto 64px;padding:0 24px}
+.account-shell{border-radius:20px}
+.dashboard-layout{grid-template-columns:248px minmax(0,1fr)}
+.dash-sidebar{padding:30px 18px}
+.dash-main{padding:clamp(26px,3.2vw,44px);min-width:0}
+.dash-section{margin:34px 0}
+.dash-section-head{margin-bottom:16px}
+.dash-stat,.dash-action,.account-order,.profile-card{border-radius:14px}
+#data-catalogue-panel{padding:22px!important}
+#data-network-catalogues{display:block!important;margin-top:14px!important}
+.data-network-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:18px 0 12px}
+.data-network-tab{min-width:0;border:1px solid var(--dash-line);border-radius:10px;background:#f8faf8;color:#445249;padding:12px 10px;font:inherit;font-size:.9rem;font-weight:750;cursor:pointer}
+.data-network-tab[aria-pressed=true]{background:#e8f3eb;border-color:var(--dash-green);color:#145b38;box-shadow:inset 0 0 0 1px var(--dash-green)}
+.data-network-card{background:#fff;border:1px solid var(--dash-line);border-radius:14px;padding:18px}
+.data-network-card .data-plan-list{display:grid;gap:0;margin-top:14px;max-height:420px;overflow-y:auto;overscroll-behavior:contain;padding-right:5px}
+.data-network-card .data-plan-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:13px 4px;border-top:1px solid #edf1ed}
+.data-network-card .data-plan-name{font-size:.9rem;line-height:1.45;overflow-wrap:anywhere}
+.data-network-card .data-plan-price{font-size:.9rem;white-space:nowrap;color:#145b38}
+#data-checkout-form{padding:18px!important;background:#f8faf8}
+#airtime-purchase-form{padding:22px!important}
+#airtime-amount,#airtime-mobile,#data-mobile,#data-plan-select{min-height:48px}
+.account-action,.signout{min-height:46px}
+@media(max-width:900px){
+ .account-wrap{max-width:760px;margin:24px auto 48px;padding:0 18px}
+ .dashboard-layout{grid-template-columns:minmax(0,1fr)}
+ .dash-sidebar{padding:15px 18px;border-right:0;border-bottom:1px solid var(--dash-line)}
+ .dash-brand{margin:0 0 12px}
+ .dash-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .dash-nav a{justify-content:flex-start;min-width:0;padding:11px 10px;font-size:.84rem}
+ .dash-nav .nav-icon{display:inline-block;flex:0 0 20px}
+ .dash-main{padding:28px 24px}
+}
+@media(max-width:600px){
+ .account-wrap{padding:0 10px;margin:14px auto 34px}
+ .account-shell{border-radius:15px}
+ .dash-sidebar{padding:13px 12px}
+ .dash-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .dash-nav a{padding:11px 9px;font-size:.8rem;gap:7px;white-space:normal}
+ .dash-nav .nav-icon{width:18px;flex-basis:18px;font-size:1rem}
+ .dash-main{padding:22px 15px}
+ .dash-topline{align-items:flex-start}
+ .dash-user{max-width:100%;overflow-wrap:anywhere;font-size:.78rem}
+ .dash-title{font-size:1.75rem;margin-top:18px}
+ .dash-subtitle{margin-bottom:22px}
+ .dash-stats{grid-template-columns:1fr;gap:9px}
+ .dash-stat{padding:14px}
+ .dash-actions{grid-template-columns:1fr}
+ .dash-section{margin:27px 0}
+ .dash-section-head{align-items:flex-start}
+ #wallet>.dash-stats{grid-template-columns:1fr!important}
+ #airtime-purchase-form,#data-catalogue-panel{padding:15px!important}
+ .airtime-network-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .data-network-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .data-network-tab{padding:12px 8px}
+ .data-network-card{padding:14px}
+ .data-network-card .data-plan-item{gap:8px;padding:12px 2px}
+ .data-network-card .data-plan-name{font-size:.84rem}
+ .data-network-card .data-plan-price{font-size:.84rem}
+ #data-checkout-form{padding:14px!important}
+ .profile-card{padding:14px}
+ .dash-bottom{align-items:flex-start}
+}
+
 </style>
 </head>
 <body>
@@ -147,7 +212,7 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <button id="data-plans-refresh" class="signout" type="button" style="margin-top:16px">Refresh all networks</button>
 <p id="data-catalogue-note" class="account-note" role="status" aria-live="polite">Loading live data catalogues…</p>
 </div>
-<p class="account-legal">All four network catalogues are displayed together. Select a current plan above to purchase securely with your ARFTECH Wallet. The provider price is checked again before checkout.</p>
+<p class="account-legal">Choose a network to browse its current plans. Select a plan to purchase securely with your ARFTECH Wallet. The provider price is checked again before checkout.</p>
 </section>
 <div class="dash-section-head"><h3 style="font-size:1rem;margin:8px 0">Recent transactions</h3></div>
 <div id="wallet-transactions" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading wallet activity…</p></div></div>
