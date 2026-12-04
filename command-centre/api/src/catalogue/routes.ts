@@ -161,8 +161,10 @@ async function handleInternalStockReservation(
           [randomUUID(), row.organisation_id, input.productId, input.customerId,
             input.orderReference, input.idempotencyKey, input.quantity, row.price],
         );
-        return { reservationReference: saved.rows[0].id, status: "reserved", unitPrice: row.price,
-          expiresAt: new Date(saved.rows[0].expires_at).toISOString(), reused: false };
+        const reservation = saved.rows[0];
+        if (!reservation) throw new Error("reservation_persistence_failed");
+        return { reservationReference: reservation.id, status: "reserved", unitPrice: row.price,
+          expiresAt: new Date(reservation.expires_at).toISOString(), reused: false };
       }
 
       const locked = await tx.query<{
