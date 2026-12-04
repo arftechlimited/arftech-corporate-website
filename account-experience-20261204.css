@@ -119,3 +119,8 @@
 .dash-hero-note{display:block;width:100%;max-width:100%;margin:15px 0 0!important;white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:clamp(.58rem,1.35vw,.78rem)!important;letter-spacing:clamp(.045em,.25vw,.12em)!important;line-height:1.4}
 .dash-hero-note span{padding:0 .22em;color:#a9dabb}
 @media(max-width:600px){.dash-hero .dash-title{margin:5px 0 9px!important}.dash-hero .dash-subtitle{font-size:.88rem;line-height:1.55}.dash-hero-note{font-size:clamp(.52rem,2.15vw,.68rem)!important;letter-spacing:.045em!important;margin-top:13px!important}}
+
+
+/* Keep the ARFTECH brand pillars fully visible on narrow mobile screens */
+.dash-hero-note{box-sizing:border-box;width:100%;text-align:center;font-size:clamp(7px,2.55vw,11px)!important;letter-spacing:.012em!important;word-spacing:0!important;white-space:nowrap;overflow:visible;text-overflow:clip}
+@media(max-width:380px){.dash-hero-note{font-size:clamp(6.8px,2.45vw,9.3px)!important;letter-spacing:0!important}}
