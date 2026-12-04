@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           output="$(npm run db:migrate)"
           echo "$output"
-          echo "$output" | grep -q "Applied: 0; already applied: 46."
+          echo "$output" | grep -q "Applied: 0; already applied: 47."
       - name: Verify migration history count and schema objects
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
@@ -85,7 +85,7 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           try {
             const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (history.rows[0].count !== 46) throw new Error(`Expected 46 migrations, got ${history.rows[0].count}`);
+            if (history.rows[0].count !== 47) throw new Error(`Expected 47 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
                 to_regclass('public.organisations') IS NOT NULL
@@ -100,6 +100,8 @@ jobs:
                 AND to_regclass('public.crm_activities') IS NOT NULL
                 AND to_regclass('public.crm_quotations') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_products' AND column_name='stock_quantity' AND data_type='integer')
+                AND to_regclass('public.catalogue_stock_reservations') IS NOT NULL
+                AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_stock_reservations' AND column_name='checkout_idempotency_key')
                 AND to_regclass('public.user_notifications') IS NOT NULL
                 AND to_regclass('public.notification_delivery_attempts') IS NOT NULL
                 AND to_regclass('public.notification_preferences') IS NOT NULL
