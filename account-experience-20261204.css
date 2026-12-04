@@ -90,3 +90,23 @@
   .wallet-account-item>strong{text-align:right}
   .wallet-account-item .wallet-account-number{font-size:1rem}
 }
+
+
+/* Compact wallet account status and customer email avatar */
+.dash-user{gap:8px}
+.dash-user .customer-avatar-fallback,.dash-user #customer-avatar{
+  display:inline-grid;place-items:center;width:27px;height:27px;flex:0 0 27px;
+  border-radius:50%;object-fit:cover;background:#e4f1e8;color:#176b43;
+  font-size:.78rem;font-weight:800;border:1px solid #cfe2d4
+}
+.dash-user #customer-avatar[hidden],.dash-user .customer-avatar-fallback[hidden]{display:none!important}
+.wallet-account-heading{display:flex!important;align-items:center;justify-content:space-between;gap:12px}
+.wallet-account-title{font-size:.94rem!important}
+.wallet-account-status{flex:0 0 auto;padding:5px 9px;border-radius:99px;background:#f0f3f0;color:#66736a;font-size:.7rem;font-weight:750}
+#wallet-account-panel{gap:10px!important;padding:13px 16px!important}
+@media(max-width:520px){
+ .wallet-account-heading{gap:8px}
+ .wallet-account-title{font-size:.88rem!important}
+ .wallet-account-status{font-size:.66rem;padding:4px 7px}
+ .dash-user #customer-avatar,.dash-user .customer-avatar-fallback{width:25px;height:25px;flex-basis:25px}
+}
