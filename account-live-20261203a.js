@@ -890,7 +890,35 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
       return;
     }
     showNote("Signed in successfully.", "success");
-    await refreshSession();
+    await 
+// Focused, searchable service centre. This only navigates; it never submits a purchase.
+const serviceDialog = document.querySelector("#service-centre-dialog");
+const serviceSearch = document.querySelector("#service-centre-search");
+const serviceOptions = [...document.querySelectorAll(".service-centre-option")];
+function closeServiceCentre() { if (serviceDialog?.open) serviceDialog.close(); }
+document.querySelector("#open-service-centre")?.addEventListener("click", () => {
+  if (!serviceDialog) return;
+  serviceDialog.showModal();
+  serviceSearch.value = "";
+  serviceOptions.forEach(option => { option.hidden = false; });
+  document.querySelector("#service-centre-empty").hidden = true;
+  serviceSearch.focus();
+});
+document.querySelector("#close-service-centre")?.addEventListener("click", closeServiceCentre);
+serviceDialog?.addEventListener("click", event => { if (event.target === serviceDialog) closeServiceCentre(); });
+serviceSearch?.addEventListener("input", () => {
+  const query = serviceSearch.value.trim().toLowerCase();
+  let visible = 0;
+  serviceOptions.forEach(option => {
+    const match = !query || (option.dataset.search || "").includes(query) || option.textContent.toLowerCase().includes(query);
+    option.hidden = !match;
+    if (match) visible++;
+  });
+  document.querySelector("#service-centre-empty").hidden = visible > 0;
+});
+serviceOptions.forEach(option => option.addEventListener("click", closeServiceCentre));
+
+refreshSession();
   } catch (error) {
     reportError(error);
   } finally {

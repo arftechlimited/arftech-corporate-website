@@ -133,6 +133,14 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 .welcome-report-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}.welcome-report-head h2{font-size:1.15rem;margin:7px 0 4px;letter-spacing:-.02em}.welcome-report-head p{margin:0;color:var(--dash-muted);font-size:.84rem}.welcome-report-head>a,.welcome-report-links a{color:var(--dash-green);font-size:.8rem;font-weight:750;text-decoration:none}
 .welcome-finance-grid{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px}.welcome-finance-card,.welcome-record-card{display:flex;flex-direction:column;gap:6px;min-width:0;padding:15px;border:1px solid var(--dash-line);border-radius:12px;background:#fff;color:var(--dash-ink);text-decoration:none}.welcome-finance-card>span,.welcome-record-card>span{color:var(--dash-muted);font-size:.77rem;font-weight:700}.welcome-finance-card strong{font-size:1.35rem;letter-spacing:-.035em;overflow-wrap:anywhere}.welcome-finance-card small,.welcome-record-card small{color:var(--dash-muted);font-size:.7rem;line-height:1.35}.welcome-balance-card{background:#eff7f1;border-color:#cfe2d4}.welcome-record-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.welcome-record-card{gap:5px}.welcome-record-card strong{font-size:1.25rem}.welcome-record-card:hover,.welcome-finance-card[href]:hover{border-color:#a9cdb4}.welcome-report-links{display:flex;flex-wrap:wrap;gap:9px 18px;margin-top:15px}.welcome-report-footnote{margin:12px 0 0;color:#7a887f;font-size:.69rem;line-height:1.45}
 @media(max-width:600px){.welcome-report{padding:15px;margin-bottom:20px}.welcome-report-head{display:block}.welcome-report-head>a{display:inline-block;margin-top:10px}.welcome-finance-grid{grid-template-columns:1fr 1fr}.welcome-balance-card{grid-column:1/-1}.welcome-record-grid{grid-template-columns:1fr 1fr}.welcome-record-card:last-child{grid-column:1/-1}.welcome-report-links{display:grid;gap:9px}}
+
+/* Stage 1: focused command centre and contextual service chooser */
+.customer-commandbar{display:flex;align-items:center;justify-content:space-between;gap:22px;margin:0 0 28px;padding:22px 24px;border:1px solid #e0e9e2;border-radius:16px;background:#f7faf7}
+.customer-commandbar h2{margin:7px 0 5px;font-size:1.15rem;letter-spacing:-.02em}.customer-commandbar p{margin:0;color:var(--dash-muted);font-size:.84rem;line-height:1.5}.commandbar-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.commandbar-primary{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0 17px;border:0;border-radius:10px;background:#145b38;color:#fff;font:inherit;font-size:.86rem;font-weight:750;cursor:pointer}.commandbar-primary:hover{background:#10482d}.commandbar-primary span{font-size:1.2rem}.commandbar-secondary{color:#145b38;text-decoration:none;font-size:.84rem;font-weight:750;white-space:nowrap}
+.account-status-pill{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid #d9e8dd;border-radius:99px;background:#f0f7f2;color:#145b38;font-size:.7rem;font-weight:800;white-space:nowrap}
+.service-centre-dialog{width:min(680px,calc(100% - 28px));max-width:680px;max-height:min(82vh,760px);padding:clamp(18px,4vw,28px);border:1px solid #dce7df;border-radius:20px;background:#fff;color:#17221b;box-shadow:0 24px 80px #06180e38}.service-centre-dialog::backdrop{background:#07170dcc;backdrop-filter:blur(3px)}.service-centre-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}.service-centre-head h2{margin:7px 0 5px;font-size:1.4rem;letter-spacing:-.03em}.service-centre-head p{margin:0;color:#68786e;font-size:.84rem;line-height:1.5}.dialog-close{width:36px;height:36px;flex:0 0 36px;border:1px solid #e1e9e3;border-radius:10px;background:#fff;color:#405347;font-size:1.4rem;cursor:pointer}.service-centre-search-label{display:block;margin:22px 0 7px;color:#445249;font-size:.78rem;font-weight:750}.service-centre-search{width:100%;min-height:48px;box-sizing:border-box;padding:12px 14px;border:1px solid #dce6de;border-radius:10px;font:inherit}.service-centre-search:focus{outline:3px solid #176b4320;border-color:#39875d}.service-centre-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}.service-centre-option{display:flex;align-items:center;gap:11px;min-width:0;padding:14px;border:1px solid #e3ebe5;border-radius:12px;color:#17221b;text-decoration:none;transition:border-color .15s,background .15s}.service-centre-option:hover,.service-centre-option:focus-visible{border-color:#a9cdb4;background:#f7fbf8;outline:none}.service-option-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:#eaf4ed;color:#176b43;font-size:1.1rem;font-weight:800}.service-centre-option strong,.service-centre-option small{display:block}.service-centre-option strong{font-size:.85rem}.service-centre-option small{margin-top:3px;color:#718078;font-size:.72rem;line-height:1.35}.service-option-arrow{margin-left:auto;color:#176b43;font-weight:800}.service-centre-empty{margin:18px 0 0;padding:15px;border-radius:10px;background:#f7faf7;color:#68786e;font-size:.85rem;text-align:center}
+@media(max-width:700px){.customer-commandbar{display:block;padding:17px;margin-bottom:22px}.commandbar-actions{margin-top:15px;gap:12px}.service-centre-grid{grid-template-columns:1fr}.service-centre-option{padding:12px}.dash-user{flex-wrap:wrap}.account-status-pill{font-size:.65rem}}
+@media(prefers-reduced-motion:reduce){.service-centre-option{transition:none}}
 </style>
 </head>
 <body>
@@ -197,7 +205,7 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <div class="dash-hero">
 <div class="dash-topline">
 <div class="dash-eyebrow">ARFTECH DIGITAL SERVICES / CUSTOMER SPACE</div>
-<div class="dash-user"><img id="customer-avatar" alt="" hidden><span id="dash-user-email"></span></div>
+<div class="dash-user"><span class="account-status-pill" id="account-status">Checking account…</span><img id="customer-avatar" alt="" hidden><span id="dash-user-email"></span></div>
 </div>
 <h1 class="dash-title">Welcome back, <span id="customer-name">Customer</span>.</h1>
 <p class="dash-subtitle">Your connected services, wallet and account activity — organised in one secure place.</p>
@@ -218,24 +226,24 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
   <div class="welcome-report-links"><a href="#wallet-transactions">Wallet statement &amp; transaction records</a><a href="#orders">Orders &amp; service request records</a><a href="#wallet">Wallet summary</a></div>
   <p class="welcome-report-footnote">Figures update from your authenticated ARFTECH account. Money in/out reflects the transaction records loaded for this view, not an all-time accounting statement.</p>
 </section>
-<nav class="dash-launchpad" aria-label="Popular customer tasks">
-<a class="dash-launch" href="#airtime-purchase"><span class="dash-launch-icon">↗</span><span><strong>Buy airtime</strong><small>Top up a mobile line</small></span></a>
-<a class="dash-launch" href="#data-purchase"><span class="dash-launch-icon">▤</span><span><strong>Buy data</strong><small>Browse live bundles</small></span></a>
-<a class="dash-launch" href="#wallet"><span class="dash-launch-icon">₦</span><span><strong>Wallet</strong><small>Balance &amp; activity</small></span></a>
-<a class="dash-launch" href="#orders"><span class="dash-launch-icon">⌑</span><span><strong>Track orders</strong><small>View recent requests</small></span></a>
-</nav>
-<div class="dash-stats">
-<div class="dash-stat"><span>Total orders</span><strong id="orders-count">—</strong><small>Unique Store &amp; Services</small></div>
-<div class="dash-stat"><span>Active orders</span><strong id="active-orders-count">—</strong><small>Currently being processed</small></div>
-<div class="dash-stat"><span>Account status</span><strong id="account-status">Checking</strong><small>Google customer account</small></div>
-</div>
-<section class="dash-section">
-<div class="dash-section-head"><h2>Quick access</h2></div>
-<div class="dash-actions">
-<a class="dash-action" href="store.html"><span class="dash-action-icon">▣</span><span><strong>Explore Unique Store</strong><small>Shop products and discover available offers.</small></span></a>
-<a class="dash-action" href="unique-services.html"><span class="dash-action-icon">◇</span><span><strong>Explore Unique Services</strong><small>Browse services and find what you need.</small></span></a>
-</div>
+<section class="customer-commandbar" aria-label="Customer service centre">
+  <div><span class="dash-eyebrow">YOUR NEXT ACTION</span><h2>What would you like to do?</h2><p>Choose a service or find an account record in one place.</p></div>
+  <div class="commandbar-actions"><button class="commandbar-primary" id="open-service-centre" type="button"><span aria-hidden="true">＋</span> Open service centre</button><a class="commandbar-secondary" href="#orders">View my activity <span aria-hidden="true">→</span></a></div>
 </section>
+<dialog class="service-centre-dialog" id="service-centre-dialog" aria-labelledby="service-centre-title">
+  <div class="service-centre-head"><div><span class="dash-eyebrow">ARFTECH SERVICE CENTRE</span><h2 id="service-centre-title">Choose a category</h2><p>Find the service you need. You will review details before any purchase.</p></div><button type="button" class="dialog-close" id="close-service-centre" aria-label="Close service centre">×</button></div>
+  <label class="service-centre-search-label" for="service-centre-search">Search services</label>
+  <input id="service-centre-search" class="service-centre-search" type="search" placeholder="Try airtime, data, wallet or store" autocomplete="off">
+  <div class="service-centre-grid" id="service-centre-options">
+    <a class="service-centre-option" data-search="airtime recharge mobile phone mtn airtel glo 9mobile" href="#airtime-purchase"><span class="service-option-icon">↗</span><span><strong>Airtime</strong><small>Recharge a mobile line</small></span><span class="service-option-arrow">→</span></a>
+    <a class="service-centre-option" data-search="data internet bundle mtn airtel glo 9mobile" href="#data-purchase"><span class="service-option-icon">⌁</span><span><strong>Data bundles</strong><small>Compare available plans</small></span><span class="service-option-arrow">→</span></a>
+    <a class="service-centre-option" data-search="wallet balance funding transaction statement money" href="#wallet"><span class="service-option-icon">₦</span><span><strong>ARFTECH Wallet</strong><small>Balance and transactions</small></span><span class="service-option-arrow">→</span></a>
+    <a class="service-centre-option" data-search="orders purchases requests tracking history" href="#orders"><span class="service-option-icon">▤</span><span><strong>Orders &amp; activity</strong><small>Track requests and records</small></span><span class="service-option-arrow">→</span></a>
+    <a class="service-centre-option" data-search="shop products supplies catalogue" href="store.html"><span class="service-option-icon">▣</span><span><strong>Unique Store</strong><small>Explore products and supplies</small></span><span class="service-option-arrow">→</span></a>
+    <a class="service-centre-option" data-search="services electricity cable tv exam pin tin cac" href="unique-services.html"><span class="service-option-icon">◇</span><span><strong>Unique Services</strong><small>Explore available services</small></span><span class="service-option-arrow">→</span></a>
+  </div>
+  <p class="service-centre-empty" id="service-centre-empty" hidden>No matching category. Try another search.</p>
+</dialog>
 <section class="dash-section" id="orders">
 <div class="dash-section-head"><h2>Recent orders</h2><a href="store.html">Continue shopping →</a></div>
 <div id="customer-orders" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading your order history…</p></div></div>
