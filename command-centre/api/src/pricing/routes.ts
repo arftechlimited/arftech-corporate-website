@@ -49,7 +49,7 @@ export function createPricingRouter(db?: PricingDatabase): Router {
   router.get("/internal/pricing/services", async (req, res) => {
     const configuredToken = process.env.PRICING_SYNC_TOKEN || "";
     const configuredOrganisation = process.env.PRICING_SYNC_ORGANISATION_ID || "";
-    const supplied = req.header("authorization")?.match(/^Bearer ([^\\s]+)$/i)?.[1] || "";
+    const supplied = req.header("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1] || "";
     const expectedBytes = Buffer.from(configuredToken);
     const suppliedBytes = Buffer.from(supplied);
     const tokenValid = expectedBytes.length >= 32 &&
