@@ -200,3 +200,13 @@
  .store-sort-control,.store-sort-control select{font-size:11px}
  .store-product-copy p,.store-details-heading p,.store-detail-section p,.store-detail-section ul{font-size:11px}
 }
+
+/* Store header and controls must wrap rather than force horizontal scrolling. */
+@media(max-width:640px){
+ .store-nav-link{white-space:normal!important;text-align:center;line-height:1.35;max-width:100%}
+ .store-toolbar,.store-toolbar>*{min-width:0;max-width:100%}
+ .store-category-list>*{min-width:0;overflow-wrap:anywhere}
+ .store-product-actions>*{min-width:0;max-width:100%;white-space:normal}
+ .store-enquiry-dialog,.store-details-dialog,.store-media-dialog{box-sizing:border-box;max-width:calc(100vw - 16px)}
+ .store-form-panel input,.store-form-panel select,.store-form-panel textarea{width:100%;min-width:0;max-width:100%}
+}
