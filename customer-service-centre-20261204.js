@@ -19,8 +19,12 @@
     if(!hero||!panel)return;
     panel.dataset.unavailable=String(!panel.querySelector('[data-account-number="true"]'));
     if(panel.previousElementSibling!==hero)hero.insertAdjacentElement("afterend",panel);
+    // Keep the account, activity entry and balance in one stable first-screen sequence.
+    const activity=$("#open-my-activity");
+    if(activity&&panel.nextElementSibling!==activity)panel.insertAdjacentElement("afterend",activity);
     const strip=$(".customer-wallet-strip");
-    if(strip&&panel.nextElementSibling!==strip)panel.insertAdjacentElement("afterend",strip);
+    const stripAnchor=activity||panel;
+    if(strip&&stripAnchor.nextElementSibling!==strip)stripAnchor.insertAdjacentElement("afterend",strip);
   }
   function setupWallet(){
     const hero=$(".dash-hero"),stats=$("#wallet>.dash-stats"),balance=stats?.querySelector(".dash-stat");
