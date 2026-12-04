@@ -294,3 +294,41 @@
  .store-category{padding:7px 9px;font-size:10px}
  .store-sort-control select{max-width:135px;font-size:11px}
 }
+
+
+/* Compact product cards: keep descriptions from pushing key actions below the fold. */
+.store-card-description{
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:3;
+  overflow:hidden;
+  min-height:0;
+  max-height:5.1em;
+  line-height:1.7;
+  margin-bottom:10px!important;
+}
+.store-card-stock{
+  display:inline-flex;
+  align-items:center;
+  align-self:flex-start;
+  width:max-content;
+  max-width:100%;
+  margin:0 0 9px;
+  padding:5px 8px;
+  border-radius:3px;
+  background:#eaf4ec;
+  color:#176b39;
+  font:700 9px/1.3 var(--sans);
+}
+.store-card-stock[data-stock-status="limited"]{background:#fff4df;color:#855600}
+.store-card-stock[data-stock-status="out_of_stock"]{background:#fbeaea;color:#a12c2c}
+.store-card-stock[data-stock-status="on_request"],.store-card-stock[data-stock-status="unknown"]{background:#eef1ed;color:#59665b}
+.store-product-copy{padding:15px}
+.store-product-actions{flex-wrap:wrap;justify-content:flex-end}
+.store-pay-button{max-width:100%;font-size:9px}
+@media(max-width:640px){
+ .store-card-description{-webkit-line-clamp:3;max-height:5.1em;font-size:11px}
+ .store-product-copy{padding:14px}
+ .store-product-actions{gap:7px}
+ .store-pay-button{padding:8px 9px}
+}
