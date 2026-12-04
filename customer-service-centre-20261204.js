@@ -59,7 +59,7 @@
     if(!prices.length)return;
     prices.forEach(item=>{
       const output=item.querySelector(".identity-service-price");
-      if(output)output.textContent="Checking current provider pricing…";
+      if(output)output.textContent="Checking ARFTECH approved customer pricing…";
     });
     try{
       if(typeof window.arftechGetIdentityCatalogue!=="function")throw new Error("Secure customer session is still loading. Please reopen this service.");
@@ -77,7 +77,7 @@
         if(isVerification&&Number.isSafeInteger(customerPriceKobo)&&customerPriceKobo>0){
           const customerPrice=customerPriceKobo/100;
           output.textContent="ARFTECH approved customer price: ₦"+customerPrice.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
-          item.dataset.providerPrice=String(customerPrice);
+          item.dataset.customerPrice=String(customerPrice);
           item.dataset.priceConfirmed="true";
         }else if(item.querySelector("strong")?.textContent.toLowerCase().includes("modification")){
           const mods=(catalogue.prices?.modifications||[]).filter(row=>row.active===true);
@@ -88,7 +88,7 @@
           item.dataset.priceConfirmed="false";
         }
       });
-      const state=make("p",{class:"identity-catalogue-status","role":"status"},"Live Arewa Smart pricing checked. No identity details were submitted and no wallet charge was made.");
+      const state=make("p",{class:"identity-catalogue-status","role":"status"},"ARFTECH approved customer pricing and the current consent version were checked. No identity details were submitted and no wallet charge was made.");
       const prior=dialogElement.querySelector(".identity-catalogue-status");prior?.remove();
       dialogElement.append(state);
     }catch(error){
@@ -141,7 +141,7 @@
               proceed.addEventListener("click",()=>{
                 review.hidden=!review.hidden;
                 if(!review.hidden){
-                  const price=Number(item.dataset.providerPrice);
+                  const price=Number(item.dataset.customerPrice);
                   consentVersionNote.textContent=item.dataset.consentVersion?"Consent terms version: "+item.dataset.consentVersion+". Please read and accept this current version.":"Current consent terms version unavailable. You cannot proceed.";
                   fee.textContent=item.dataset.priceConfirmed==="true"?"ARFTECH customer price: ₦"+price.toLocaleString("en-NG")+". Final charge remains subject to provider confirmation and transaction safeguards. No charge will be made at this stage.":"ARFTECH customer price is not configured. You cannot proceed yet.";
                   consent.checked=false;confirm.disabled=true;
