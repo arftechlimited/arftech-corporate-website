@@ -178,8 +178,21 @@ async function handleInternalStockReservation(
       if (!reservation) throw new Error("reservation_not_found");
       if (input.action === "commit") {
         if (reservation.status === "committed") return { reservationReference: reservation.id, status: "committed", reused: true };
-        if (reservation.status !== "reserved" || new Date(reservation.expires_at).getTime() <= Date.now()) {
-          throw new Error("reservation_not_active");
+        if (reservation.status !== "reserved") throw new Error("reservation_not_active");
+        if (new Date(reservation.expires_at).getTime() <= Date.now()) {
+          await tx.query(
+            `UPDATE catalogue_products
+             SET stock_quantity=stock_quantity+$2::integer,
+                 availability=CASE WHEN stock_quantity+$2::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,
+                 updated_at=now()
+             WHERE id=$1::uuid AND organisation_id=$3::uuid`,
+            [reservation.product_id, reservation.quantity, reservation.organisation_id],
+          );
+          await tx.query(
+            `UPDATE catalogue_stock_reservations SET status='expired',released_at=now(),updated_at=now()
+             WHERE id=$1::uuid AND status='reserved'`, [reservation.id],
+          );
+          return { reservationReference: reservation.id, status: "expired", reused: false };
         }
         await tx.query(
           `UPDATE catalogue_stock_reservations SET status='committed',committed_at=now(),updated_at=now()
