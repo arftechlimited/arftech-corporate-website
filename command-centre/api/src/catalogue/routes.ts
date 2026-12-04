@@ -396,8 +396,11 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
           if (prior.rows[0]) {
             const existing = prior.rows[0];
             if (Number(existing.quantity) !== item.quantity) throw new Error("reservation_quantity_conflict");
-            if (input.action === "reserve" && existing.status !== "reserved") throw new Error("reservation_not_reusable");
-            if (input.action === "consume" && existing.status === "released") throw new Error("reservation_not_active");
+            if (input.action === "reserve" &&
+                (existing.status !== "reserved" || new Date(existing.expires_at).getTime() <= Date.now())) {
+              throw new Error("reservation_not_reusable");
+            }
+            if (input.action === "consume" && existing.status !== "reserved") throw new Error("reservation_not_active");
             rows.push({ productId: item.productId, quantity: Number(existing.quantity), status: existing.status, expiresAt: new Date(existing.expires_at).toISOString() });
             continue;
           }
