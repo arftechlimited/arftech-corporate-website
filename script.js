@@ -1,18 +1,42 @@
 const menuButton = document.querySelector(".menu-toggle");
 const nav = document.querySelector(".nav");
+let previousBodyOverflow = "";
+
+function setNavigationOpen(open, returnFocus = false) {
+  if (!menuButton || !nav) return;
+  nav.classList.toggle("open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
+  menuButton.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+  if (open) {
+    previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    nav.querySelector("a")?.focus();
+  } else {
+    document.body.style.overflow = previousBodyOverflow;
+    if (returnFocus) menuButton.focus();
+  }
+}
 
 menuButton?.addEventListener("click", () => {
-  const isOpen = nav.classList.toggle("open");
-  menuButton.setAttribute("aria-expanded", String(isOpen));
-  menuButton.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+  setNavigationOpen(!nav?.classList.contains("open"));
 });
 
 nav?.querySelectorAll("a").forEach((link) => {
-  link.addEventListener("click", () => {
-    nav.classList.remove("open");
-    menuButton?.setAttribute("aria-expanded", "false");
-    menuButton?.setAttribute("aria-label", "Open navigation");
-  });
+  link.addEventListener("click", () => setNavigationOpen(false));
+});
+
+// Close the drawer when a tap or click lands outside it.
+document.addEventListener("pointerdown", (event) => {
+  if (!nav?.classList.contains("open")) return;
+  if (nav.contains(event.target) || menuButton?.contains(event.target)) return;
+  setNavigationOpen(false);
+});
+
+// Keep the page usable if the viewport changes while the drawer is open.
+window.addEventListener("resize", () => {
+  if (window.matchMedia("(min-width: 1051px)").matches && nav?.classList.contains("open")) {
+    setNavigationOpen(false);
+  }
 });
 
 const yearElement = document.querySelector("#year");
@@ -38,13 +62,10 @@ if ("IntersectionObserver" in window) {
 }
 
 
-// Allow keyboard users to dismiss the mobile navigation.
+// Allow keyboard users to dismiss the mobile navigation and return to its toggle.
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && nav?.classList.contains("open")) {
-    nav.classList.remove("open");
-    menuButton?.setAttribute("aria-expanded", "false");
-    menuButton?.setAttribute("aria-label", "Open navigation");
-    menuButton?.focus();
+    setNavigationOpen(false, true);
   }
 });
 
