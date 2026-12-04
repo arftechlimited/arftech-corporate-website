@@ -545,10 +545,136 @@ function renderDataNetworkCard(network, plans, error) {
   return card;
 }
 
+
+const DATA_REQUEST_STORAGE_KEY = "arftech:pending-data-request";
+const DATA_PLAN_LOOKUP = new Map();
+
+function ensureDataCheckoutControls() {
+  const panel = document.querySelector("#data-catalogue-panel");
+  const mobile = document.querySelector("#data-mobile");
+  if (!panel || !mobile || document.querySelector("#data-checkout-form")) return;
+  const label = panel.querySelector('label[for="data-mobile"]');
+  if (label) label.textContent = "Recipient phone number";
+  mobile.required = true;
+  const form = document.createElement("form");
+  form.id = "data-checkout-form";
+  form.style.cssText = "display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid var(--dash-line);border-radius:12px";
+  const planLabel = document.createElement("label");
+  planLabel.htmlFor = "data-plan-select";
+  planLabel.textContent = "Choose a data plan";
+  planLabel.style.fontWeight = "700";
+  const select = document.createElement("select");
+  select.id = "data-plan-select";
+  select.required = true;
+  select.style.cssText = "width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit";
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Select a network plan";
+  select.append(placeholder);
+  const button = document.createElement("button");
+  button.id = "data-purchase-submit";
+  button.type = "submit";
+  button.className = "account-action";
+  button.textContent = "Review data purchase";
+  const note = document.createElement("p");
+  note.id = "data-purchase-note";
+  note.className = "account-note";
+  note.setAttribute("role", "status");
+  note.setAttribute("aria-live", "polite");
+  form.append(planLabel, select, button, note);
+  const catalogue = document.querySelector("#data-network-catalogues");
+  panel.insertBefore(form, catalogue || null);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const selected = DATA_PLAN_LOOKUP.get(select.value);
+    const mobileno = mobile.value.trim();
+    if (!selected || !/^0[789]\d{9}$/.test(mobileno)) {
+      showSectionNote("#data-purchase-note", "Enter a valid 11-digit Nigerian phone number and select an available data plan.", "error");
+      return;
+    }
+    const description = selected.network.label + " " + selected.plan.name + " for " + mobileno;
+    if (!window.confirm("Confirm " + description + " for " + money(Number(selected.plan.amount_kobo) / 100) + "? This will use your ARFTECH Wallet balance.")) return;
+    let pending;
+    try { pending = JSON.parse(sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) || "null"); } catch {}
+    const fingerprint = [selected.network.key, selected.plan.code, mobileno].join("|");
+    if (pending && pending.fingerprint !== fingerprint) {
+      showSectionNote("#data-purchase-note", "An earlier data request is still being retained safely. Complete or resolve that request before starting a different one.", "error");
+      return;
+    }
+    if (!pending) {
+      pending = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint };
+      sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, JSON.stringify(pending));
+    }
+    button.disabled = true;
+    button.textContent = "Processing data…";
+    showSectionNote("#data-purchase-note", "Submitting your data request to Arewa Smart. Please do not submit it again.");
+    try {
+      const result = await customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(selected.network.key), {
+        method: "POST",
+        body: { network: selected.network.key, mobileno, bundle: selected.plan.code, request_id: pending.request_id },
+      });
+      const order = result.order || {};
+      if (order.status === "success") {
+        sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+        showSectionNote("#data-purchase-note", "Data purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
+        await loadCustomerWallet();
+      } else if (order.status === "failed") {
+        sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+        showSectionNote("#data-purchase-note", result.message || "Arewa rejected the data purchase. Your wallet reservation was released.", "error");
+        await loadCustomerWallet();
+      } else {
+        showSectionNote("#data-purchase-note", result.message || "Your data request is still being confirmed. Do not submit another purchase.", "error");
+        await loadCustomerWallet();
+      }
+    } catch (error) {
+      const message = error.message || "Data purchase could not be completed.";
+      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable|arewa rejected the data purchase|data purchase was rejected|wallet reservation has been released/i.test(message)) {
+        sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+      }
+      showSectionNote("#data-purchase-note", message + (sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+      await loadCustomerWallet();
+    } finally {
+      button.disabled = false;
+      button.textContent = "Review data purchase";
+    }
+  });
+}
+
+function populateDataPlanOptions(results) {
+  ensureDataCheckoutControls();
+  const select = document.querySelector("#data-plan-select");
+  if (!select) return;
+  const selectedValue = select.value;
+  select.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Select a network plan";
+  select.append(placeholder);
+  DATA_PLAN_LOOKUP.clear();
+  for (const result of results) {
+    if (result.error) continue;
+    const group = document.createElement("optgroup");
+    group.label = result.network.label;
+    for (const plan of result.plans) {
+      const key = result.network.key + "::" + plan.code;
+      DATA_PLAN_LOOKUP.set(key, { network: result.network, plan });
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + money(Number(plan.amount_kobo) / 100);
+      group.append(option);
+    }
+    if (group.children.length) select.append(group);
+  }
+  if (DATA_PLAN_LOOKUP.has(selectedValue)) select.value = selectedValue;
+  const button = document.querySelector("#data-purchase-submit");
+  if (button) button.disabled = DATA_PLAN_LOOKUP.size === 0;
+}
+
 async function loadCustomerDataPlans() {
   const grid = document.querySelector("#data-network-catalogues");
   const refresh = document.querySelector("#data-plans-refresh");
   if (!grid) return;
+  ensureDataCheckoutControls();
   grid.replaceChildren();
   const loading = document.createElement("div");
   loading.className = "dash-empty";
@@ -572,6 +698,7 @@ async function loadCustomerDataPlans() {
       }
     }));
     grid.replaceChildren();
+    populateDataPlanOptions(results);
     for (const result of results) {
       grid.append(renderDataNetworkCard(result.network, result.plans, result.error));
     }
@@ -579,7 +706,7 @@ async function loadCustomerDataPlans() {
     const failed = results.filter(result => result.error).map(result => result.network.label);
     const summary = failed.length
       ? total + " plans loaded. Unavailable: " + failed.join(", ") + ". Refresh to retry."
-      : total + " current plans loaded across all four networks. View-only; checkout remains disabled.";
+      : total + " current plans loaded across all four networks. Select a plan above to buy with your ARFTECH Wallet.";
     showSectionNote("#data-catalogue-note", summary, failed.length ? "error" : "success");
   } finally {
     if (refresh) refresh.disabled = false;
