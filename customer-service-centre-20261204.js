@@ -54,6 +54,47 @@
       const note=$("#wallet-note");if(note)note.insertAdjacentElement("afterend",retry);
     }
   }
+  async function loadIdentityPrices(dialogElement,key){
+    const prices=[...dialogElement.querySelectorAll(".identity-service-item")];
+    if(!prices.length)return;
+    prices.forEach(item=>{
+      const output=item.querySelector(".identity-service-price");
+      if(output)output.textContent="Checking current provider pricing…";
+    });
+    try{
+      if(typeof window.arftechGetIdentityCatalogue!=="function")throw new Error("Secure customer session is still loading. Please reopen this service.");
+      const catalogue=await window.arftechGetIdentityCatalogue();
+      const priceRows=Object.values(catalogue.prices||{}).flat();
+      const slipRows=Array.isArray(catalogue.slips)?catalogue.slips:[];
+      const allRows=[...priceRows,...slipRows];
+      prices.forEach(item=>{
+        const output=item.querySelector(".identity-service-price");
+        if(!output)return;
+        const codes=(item.dataset.priceCodes||"").split(",").filter(Boolean);
+        const matches=allRows.filter(row=>codes.includes(String(row.code||""))&&row.active!==false);
+        if(matches.length){
+          const values=[...new Set(matches.map(row=>"₦"+Number(row.price).toLocaleString("en-NG")))];
+          output.textContent="Provider price: "+values.join(" – ");
+        }else if(item.querySelector("strong")?.textContent.toLowerCase().includes("modification")){
+          const mods=(catalogue.prices?.modifications||[]).filter(row=>row.active===true);
+          output.textContent=mods.length?"Live options: "+mods.length+" available; fees vary by bank and request.":"Live modification options not confirmed for this account.";
+        }else{
+          output.textContent="Price or account eligibility not confirmed yet.";
+        }
+      });
+      const state=make("p",{class:"identity-catalogue-status","role":"status"},"Live Arewa Smart pricing checked. No identity details were submitted and no wallet charge was made.");
+      const prior=dialogElement.querySelector(".identity-catalogue-status");prior?.remove();
+      dialogElement.append(state);
+    }catch(error){
+      prices.forEach(item=>{
+        const output=item.querySelector(".identity-service-price");
+        if(output)output.textContent="Live pricing unavailable. No request or charge was made.";
+      });
+      const state=make("p",{class:"identity-catalogue-status","role":"status"},error.message||"Could not load provider pricing.");
+      const prior=dialogElement.querySelector(".identity-catalogue-status");prior?.remove();
+      dialogElement.append(state);
+    }
+  }
   function setupServiceDialogs(){
     const wallet=$("#wallet"),transactions=$("#wallet-transactions");
     if(!wallet||!transactions)return;
@@ -74,24 +115,40 @@
             const section=make("section",{class:"identity-service-group"});
             section.append(make("h3",{},heading));
             const list=make("div",{class:"identity-service-list"});
-            items.forEach(([name,description])=>{
+            items.forEach(([name,description,codes=[]])=>{
               const item=make("article",{class:"identity-service-item"});
-              const copy=make("div");copy.append(make("strong",{},name),make("small",{},description));
+              const copy=make("div");
+              copy.append(make("strong",{},name),make("small",{},description));
+              const price=make("small",{class:"identity-service-price","aria-live":"polite"},"Checking live provider price…");
+              copy.append(price);
               const proceed=make("button",{type:"button",class:"identity-service-proceed"},request?"Request":"Proceed");
               const note=make("p",{class:"identity-service-note","aria-live":"polite"});
               proceed.addEventListener("click",()=>{
-                note.textContent="This service is not yet enabled for customer transactions. ARFTECH is confirming provider access, pricing and secure processing before accepting identity details or requests.";
+                note.textContent="The live provider catalogue is being checked. Customer identity submissions and wallet charges remain disabled until ARFTECH completes authorisation, consent, secure processing and transaction safeguards.";
                 note.hidden=false;
               });
-              item.append(copy,proceed,note);list.append(item);
+              item.append(copy,proceed,note);item.dataset.priceCodes=codes.join(",");list.append(item);
             });
             section.append(list);d.append(section);
           };
-          group("Self-service",key==="nin"?[["NIN verification","Verify your NIN details with your consent."],["NIN slip / printout","Request an eligible NIN verification slip."]]:[["BVN verification","Verify your BVN details with your consent."],["BVN slip / printout","Request an eligible BVN verification slip."]]);
-          group("Request-based services",key==="nin"?[["NIN personalisation request","Submit an eligible NIN personalisation request for processing."]]:[["BVN modification request","Request an eligible BVN modification service."]],true);
+          group("Self-service",key==="nin"?[
+            ["NIN verification","Verify your NIN details with your explicit consent.",["610"]],
+            ["NIN slip / printout","Choose an eligible NIN slip format after successful verification.",["S701","S702","S703","S704"]]
+          ]:[
+            ["BVN verification","Verify your BVN details with your explicit consent.",["600"]],
+            ["BVN slip / printout","Choose an eligible BVN slip format after successful verification.",["S705","S706","S707","S708"]]
+          ]);
+          group("Request-based services",key==="nin"?[
+            ["NIN personalisation request","Requires your NIMC enrolment tracking ID.",["005"]]
+          ]:[
+            ["BVN modification request","Available options and fees depend on the supported banking pipeline.",[]]
+          ],true);
           d.addEventListener("click",e=>{if(e.target===d)d.close();});
         }
-        button.addEventListener("click",()=>d.showModal());
+        button.addEventListener("click",()=>{
+          d.showModal();
+          if(key==="nin"||key==="bvn")loadIdentityPrices(d,key);
+        });
         actions.append(button);
       });
     }
