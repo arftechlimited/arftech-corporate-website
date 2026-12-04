@@ -60,14 +60,37 @@
     let actions=$("#customer-service-actions");
     if(!actions){
       actions=make("div",{id:"customer-service-actions",class:"customer-service-actions","aria-label":"Quick purchase actions"});
-      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Data","Browse data bundles","⌁"]];
+      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Data","Browse data bundles","⌁"],["nin","NIN","Verification and related requests","ID"],["bvn","BVN","Verification and related requests","ID"]];
       definitions.forEach(([key,label,detail,icon])=>{
         const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
         const copy=make("span");copy.append(make("strong",{},label),make("small",{},detail));button.append(copy);
-        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":"Buy mobile data",key==="airtime"?"Select a network and enter the recipient and amount.":"Choose a network, find a bundle and review the purchase.");
-        const section=$("#"+(key==="airtime"?"airtime-purchase":"data-purchase"));
-        if(section)d.append(section);
+        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"Buy mobile data":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose a network, find a bundle and review the purchase.":"Choose a self-service option or submit a request for an assisted identity service.");
+        if(key==="airtime"||key==="data"){
+          const section=$("#"+(key==="airtime"?"airtime-purchase":"data-purchase"));
+          if(section)d.append(section);
+        }else{
+          const group=(heading,items,request=false)=>{
+            const section=make("section",{class:"identity-service-group"});
+            section.append(make("h3",{},heading));
+            const list=make("div",{class:"identity-service-list"});
+            items.forEach(([name,description])=>{
+              const item=make("article",{class:"identity-service-item"});
+              const copy=make("div");copy.append(make("strong",{},name),make("small",{},description));
+              const proceed=make("button",{type:"button",class:"identity-service-proceed"},request?"Request":"Proceed");
+              const note=make("p",{class:"identity-service-note","aria-live":"polite"});
+              proceed.addEventListener("click",()=>{
+                note.textContent="This service is not yet enabled for customer transactions. ARFTECH is confirming provider access, pricing and secure processing before accepting identity details or requests.";
+                note.hidden=false;
+              });
+              item.append(copy,proceed,note);list.append(item);
+            });
+            section.append(list);d.append(section);
+          };
+          group("Self-service",key==="nin"?[["NIN verification","Verify your NIN details with your consent."],["NIN slip / printout","Request an eligible NIN verification slip."]]:[["BVN verification","Verify your BVN details with your consent."],["BVN slip / printout","Request an eligible BVN verification slip."]]);
+          group("Request-based services",key==="nin"?[["NIN personalisation request","Submit an eligible NIN personalisation request for processing."]]:[["BVN modification request","Request an eligible BVN modification service."]],true);
+          d.addEventListener("click",e=>{if(e.target===d)d.close();});
+        }
         button.addEventListener("click",()=>d.showModal());
         actions.append(button);
       });
