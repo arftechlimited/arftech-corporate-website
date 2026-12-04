@@ -22,7 +22,7 @@ import { PostgresFinanceRepository } from "./finance/postgres-finance-repository
 import { PostgresHrRepository } from "./hr/postgres-hr-repository.js";
 import { PostgresPartnershipRepository } from "./partnerships/postgres-partnership-repository.js";
 import { PostgresContractRepository } from "./contracts/postgres-contract-repository.js";
-import { createCatalogueRouter, createPublicCatalogueRouter } from "./catalogue/routes.js";
+import { createCatalogueRouter, createPublicCatalogueRouter, createInternalStockReservationRouter } from "./catalogue/routes.js";
 import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier.js";
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
@@ -79,6 +79,7 @@ const partnershipRepository = database ? new PostgresPartnershipRepository(datab
 const contractRepository = database ? new PostgresContractRepository(database) : undefined;
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
 const catalogueRouter = createCatalogueRouter(database);
+const internalStockRouter = createInternalStockReservationRouter(database);
 const quotationEmailConfiguredCount = [process.env.RESEND_API_KEY, process.env.EMAIL_FROM].filter(Boolean).length;
 if (quotationEmailConfiguredCount !== 0 && quotationEmailConfiguredCount !== 2) throw new Error("Quotation email requires RESEND_API_KEY and EMAIL_FROM together");
 const quotationEmailSender = quotationEmailConfiguredCount === 2
@@ -135,7 +136,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, internalStockRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
