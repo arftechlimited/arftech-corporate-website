@@ -353,3 +353,24 @@ html body .hero-actions,
 html body .contact-action {
   align-items: flex-start;
 }
+
+
+/* Responsive text fit: wrap at word boundaries instead of clipping or splitting words. */
+html, body { max-width:100%; }
+body, body * { min-width:0; }
+body :is(h1,h2,h3,h4,h5,h6,p,li,label,small,strong,em,a,button,span,summary,figcaption,blockquote,address,dd,dt) {
+  max-width:100%;
+  white-space:normal;
+  word-break:normal;
+  overflow-wrap:break-word;
+  hyphens:auto;
+}
+body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0; }
+@media (max-width:760px) {
+  body { overflow-wrap:break-word; }
+  body :is(h1,h2,h3,h4,h5,h6) { line-height:1.15; }
+  body :is(p,li,label,small) { line-height:1.6; }
+  body :is(.hero-content,.page-hero,.page-intro,.section-heading,.contact-layout,.contact-info,.contact-form-panel,.dash-main,.dash-section,.store-section,.us-directory) { width:100%; max-width:100%; }
+  body :is(.button,button,[role="button"]) { white-space:normal; }
+  body :is(input,select,textarea) { width:100%; max-width:100%; }
+}
