@@ -132,7 +132,7 @@
               const consentId="identity-consent-"+key+"-"+codes.join("-").replace(/[^a-z0-9-]/gi,"");
               const consent=make("input",{type:"checkbox",id:consentId});
               const consentVersionNote=make("small",{class:"identity-consent-version"},"Checking current consent terms version…");
-              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to send only the information required to Arewa Smart for this service.");
+              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to send only the information required to the identity service provider disclosed before submission.");
               const fee=make("p",{class:"identity-service-fee"},"Fee confirmation will appear after the live provider price is confirmed.");
               const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},"Confirm consent");
               const note=make("p",{class:"identity-service-note","aria-live":"polite",hidden:""});
