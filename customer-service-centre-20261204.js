@@ -44,7 +44,7 @@
     }
     if(!$("#wallet-retry")){
       const retry=make("button",{type:"button",id:"wallet-retry",class:"signout"},"Retry wallet connection");
-      retry.addEventListener("click",()=>{const status=$("#wallet-status");if(status)status.textContent="Checking secure wallet service…";const list=$("#wallet-transactions");if(list)list.innerHTML='<div class="dash-empty"><p>Refreshing wallet activity…</p></div>';window.dispatchEvent(new CustomEvent("arftech:wallet-retry"));});
+      retry.addEventListener("click",()=>window.location.reload());
       const note=$("#wallet-note");if(note)note.insertAdjacentElement("afterend",retry);
     }
   }
@@ -67,10 +67,13 @@
     const funding=$("#wallet-funding-panel");
     if(funding){const d=dialog("wallet-funding-dialog","Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.");d.append(funding);}
     const refresh=$("#data-plans-refresh");
-    if(refresh)refresh.title="Refresh all networks";
+    if(refresh){refresh.title="Refresh all networks";refresh.setAttribute("aria-label","Refresh all networks");}
   }
+  let observerStarted=false;
   function watchDynamicPanels(){
+    if(observerStarted)return;
     const wallet=$("#wallet");if(!wallet)return;
+    observerStarted=true;
     const observer=new MutationObserver(()=>{
       setupWallet();
       const panel=$("#wallet-account-panel");
@@ -82,6 +85,6 @@
     observer.observe(wallet,{childList:true,subtree:true});
     setupWallet();setupServiceDialogs();
   }
-  document.addEventListener("DOMContentLoaded",watchDynamicPanels,{once:true});
-  if(document.readyState!=="loading")watchDynamicPanels();
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watchDynamicPanels,{once:true});
+  else watchDynamicPanels();
 })();
