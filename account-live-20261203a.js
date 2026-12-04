@@ -84,6 +84,7 @@ async function customerRequest(path, options = {}) {
   }
   return result;
 }
+window.arftechGetIdentityCatalogue = () => customerRequest("/api/customer/identity/services");
 function setText(selector, value) {
   const element = document.querySelector(selector);
   if (element) element.textContent = value ?? "";
