@@ -135,7 +135,7 @@ async function handleInternalStockReservation(
            JOIN organisations o ON o.id=p.organisation_id AND o.status='active'
            WHERE p.id=$1::uuid AND o.slug='arftech-limited'
              AND p.workflow_status='approved' AND p.is_published=true AND p.verified=true
-             AND p.price IS NOT NULL AND p.price > 0
+             AND p.price IS NOT NULL AND p.price > 0 AND p.payment_enabled=true
            FOR UPDATE OF p`,
           [input.productId],
         );
