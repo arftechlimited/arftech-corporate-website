@@ -184,77 +184,100 @@ function walletFundingPanel() {
   }
   return panel;
 }
+function showWalletPaymentResult(title, message, state = "") {
+  let dialog = document.querySelector("#wallet-payment-result");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "wallet-payment-result";
+    dialog.style.cssText = "width:min(92vw,440px);max-width:440px;border:1px solid var(--dash-line);border-radius:18px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.28)";
+    dialog.innerHTML = '<div style="padding:22px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong data-result-title style="font-size:1.08rem"></strong><button type="button" data-result-close aria-label="Close" class="account-action">Close</button></div><p data-result-message role="status" aria-live="polite" style="line-height:1.6;margin:14px 0 0"></p></div>';
+    document.body.append(dialog);
+    dialog.querySelector("[data-result-close]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+  }
+  dialog.querySelector("[data-result-title]").textContent = title;
+  dialog.querySelector("[data-result-message]").textContent = message;
+  dialog.dataset.state = state;
+  if (!dialog.open) dialog.showModal();
+}
+
 function renderWalletFundingPanel() {
   const panel = walletFundingPanel();
   panel.replaceChildren();
+
   const heading = document.createElement("strong");
   heading.textContent = "Add money to your wallet";
   const copy = document.createElement("p");
-  copy.textContent = "Fund your ARFTECH Wallet securely through Paystack Checkout. Your balance updates only after payment is verified.";
+  copy.textContent = "Choose an amount, continue to secure Paystack Checkout, then return here for automatic payment verification.";
   copy.style.cssText = "margin:8px 0 14px;color:var(--dash-muted);line-height:1.5";
-  const form = document.createElement("form");
-  form.style.cssText = "display:flex;gap:10px;align-items:end;flex-wrap:wrap";
-  const field = document.createElement("label");
-  field.textContent = "Amount (NGN)";
-  field.style.cssText = "display:grid;gap:7px;flex:1 1 180px;font-size:.86rem;font-weight:700";
-  const input = document.createElement("input");
-  input.type = "number";
-  input.name = "amount";
-  input.min = "100";
-  input.max = "1000000";
-  input.step = "0.01";
-  input.required = true;
-  input.inputMode = "decimal";
-  input.placeholder = "e.g. 5000";
-  input.autocomplete = "off";
-  input.style.cssText = "width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit";
-  field.append(input);
-  const button = document.createElement("button");
-  button.type = "submit";
-  button.className = "account-action";
-  button.textContent = "Add Money";
-  form.append(field, button);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!form.reportValidity()) return;
-    button.disabled = true;
-    button.textContent = "Preparing secure checkout…";
-    showSectionNote("#wallet-note", "Preparing your Paystack checkout…");
-    try {
-      const result = await customerRequest("/api/customer/wallet/fund", {
-        method: "POST",
-        body: { amount: input.value },
-      });
-      const checkoutUrl = new URL(String(result?.funding?.authorization_url || ""));
-      if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.paystack.com") {
-        throw new Error("Paystack returned an unexpected checkout address. Please contact support.");
-      }
-      window.location.assign(checkoutUrl.href);
-    } catch (error) {
-      showSectionNote("#wallet-note", error.message || "Wallet funding could not be started.", "error");
-      button.disabled = false;
-      button.textContent = "Try again";
-    }
-  });
+
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;gap:10px;flex-wrap:wrap";
+  const addButton = document.createElement("button");
+  addButton.type = "button";
+  addButton.className = "account-action";
+  addButton.textContent = "Add Money";
+  const verifyButton = document.createElement("button");
+  verifyButton.type = "button";
+  verifyButton.className = "account-action";
+  verifyButton.textContent = "Verify a Payment";
+  actions.append(addButton, verifyButton);
+
   const limits = document.createElement("small");
   limits.textContent = "Minimum ₦100 · Maximum ₦1,000,000 per checkout";
   limits.style.cssText = "display:block;margin-top:10px;color:var(--dash-muted)";
-  panel.append(heading, copy, form, limits);
+  panel.append(heading, copy, actions, limits);
 
-  // Allow a signed-in customer to verify a completed checkout if Paystack
-  // redirected without its reference query parameter.
-  const verifyWrap = document.createElement("div");
-  verifyWrap.style.cssText = "display:grid;gap:8px;margin-top:18px;padding-top:16px;border-top:1px solid var(--dash-line)";
-  const verifyHeading = document.createElement("strong");
-  verifyHeading.textContent = "Already paid? Verify a previous payment";
-  const verifyCopy = document.createElement("small");
-  verifyCopy.textContent = "Enter the ARFTECH payment reference shown on your Paystack receipt. Do not pay again while a previous payment is being checked.";
-  verifyCopy.style.cssText = "color:var(--dash-muted);line-height:1.5";
+  const dialog = document.createElement("dialog");
+  dialog.id = "wallet-funding-dialog";
+  dialog.style.cssText = "width:min(92vw,480px);max-width:480px;border:1px solid var(--dash-line);border-radius:18px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.28)";
+  const shell = document.createElement("div");
+  shell.style.cssText = "padding:22px;display:grid;gap:14px";
+  const dialogHead = document.createElement("div");
+  dialogHead.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:12px";
+  const dialogTitle = document.createElement("strong");
+  dialogTitle.textContent = "ARFTECH Wallet";
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "account-action";
+  closeButton.textContent = "Close";
+  closeButton.addEventListener("click", () => dialog.close());
+  dialogHead.append(dialogTitle, closeButton);
+
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  status.style.cssText = "margin:0;color:var(--dash-muted);line-height:1.5";
+
+  const fundingForm = document.createElement("form");
+  fundingForm.style.cssText = "display:grid;gap:12px";
+  const amountLabel = document.createElement("label");
+  amountLabel.textContent = "Amount (NGN)";
+  amountLabel.style.cssText = "display:grid;gap:7px;font-size:.9rem;font-weight:700";
+  const amountInput = document.createElement("input");
+  amountInput.type = "number";
+  amountInput.name = "amount";
+  amountInput.min = "100";
+  amountInput.max = "1000000";
+  amountInput.step = "0.01";
+  amountInput.required = true;
+  amountInput.inputMode = "decimal";
+  amountInput.placeholder = "Enter amount (₦100–₦1,000,000)";
+  amountInput.autocomplete = "off";
+  amountInput.style.cssText = "width:100%;box-sizing:border-box;padding:13px;border:1px solid var(--dash-line);border-radius:10px;font:inherit;background:var(--dash-bg);color:inherit";
+  amountLabel.append(amountInput);
+  const continueButton = document.createElement("button");
+  continueButton.type = "submit";
+  continueButton.className = "account-action";
+  continueButton.textContent = "Continue to Paystack";
+  fundingForm.append(amountLabel, continueButton);
+
   const verifyForm = document.createElement("form");
-  verifyForm.style.cssText = "display:flex;gap:10px;align-items:end;flex-wrap:wrap";
-  const referenceField = document.createElement("label");
-  referenceField.textContent = "Paystack payment reference";
-  referenceField.style.cssText = "display:grid;gap:7px;flex:1 1 220px;font-size:.86rem;font-weight:700";
+  verifyForm.hidden = true;
+  verifyForm.style.cssText = "display:grid;gap:12px";
+  const referenceLabel = document.createElement("label");
+  referenceLabel.textContent = "ARFTECH payment reference";
+  referenceLabel.style.cssText = "display:grid;gap:7px;font-size:.9rem;font-weight:700";
   const referenceInput = document.createElement("input");
   referenceInput.type = "text";
   referenceInput.name = "reference";
@@ -262,47 +285,109 @@ function renderWalletFundingPanel() {
   referenceInput.autocomplete = "off";
   referenceInput.placeholder = "arftech-wallet-…";
   referenceInput.pattern = "arftech-wallet-[a-fA-F0-9]{32}";
-  referenceInput.title = "Enter the full ARFTECH wallet payment reference from your receipt.";
-  referenceInput.style.cssText = "width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit";
-  referenceField.append(referenceInput);
-  const verifyButton = document.createElement("button");
-  verifyButton.type = "submit";
-  verifyButton.className = "account-action";
-  verifyButton.textContent = "Verify Payment";
-  verifyForm.append(referenceField, verifyButton);
-  verifyForm.addEventListener("submit", async (event) => {
+  referenceInput.title = "Enter the full ARFTECH wallet payment reference from your Paystack receipt.";
+  referenceInput.style.cssText = "width:100%;box-sizing:border-box;padding:13px;border:1px solid var(--dash-line);border-radius:10px;font:inherit;background:var(--dash-bg);color:inherit";
+  referenceLabel.append(referenceInput);
+  const verifySubmit = document.createElement("button");
+  verifySubmit.type = "submit";
+  verifySubmit.className = "account-action";
+  verifySubmit.textContent = "Verify Payment";
+  verifyForm.append(referenceLabel, verifySubmit);
+
+  shell.append(dialogHead, status, fundingForm, verifyForm);
+  dialog.append(shell);
+  document.body.append(dialog);
+  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+
+  addButton.addEventListener("click", () => {
+    fundingForm.hidden = false;
+    verifyForm.hidden = true;
+    status.textContent = "Enter the amount you want to add. You will review and pay securely on Paystack.";
+    amountInput.value = "";
+    if (!dialog.open) dialog.showModal();
+    amountInput.focus();
+  });
+  verifyButton.addEventListener("click", () => {
+    fundingForm.hidden = true;
+    verifyForm.hidden = false;
+    status.textContent = "Enter the reference from your Paystack receipt. Verification checks the payment directly; it does not charge you again.";
+    if (!dialog.open) dialog.showModal();
+    referenceInput.focus();
+  });
+
+  fundingForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!fundingForm.reportValidity()) return;
+    continueButton.disabled = true;
+    continueButton.textContent = "Preparing secure checkout…";
+    status.textContent = "Connecting securely to Paystack. Please wait and do not submit another request.";
+    showSectionNote("#wallet-note", "Preparing your Paystack checkout…");
+    try {
+      const result = await customerRequest("/api/customer/wallet/fund", {
+        method: "POST",
+        body: { amount: amountInput.value },
+      });
+      const checkoutUrl = new URL(String(result?.funding?.authorization_url || ""));
+      if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.paystack.com") {
+        throw new Error("Paystack did not return a valid secure checkout link. Please contact support before trying again.");
+      }
+      status.textContent = "Checkout is ready. Redirecting you to Paystack…";
+      window.location.assign(checkoutUrl.href);
+    } catch (error) {
+      status.textContent = error.message || "Wallet funding could not be started.";
+      showSectionNote("#wallet-note", status.textContent, "error");
+      continueButton.disabled = false;
+      continueButton.textContent = "Try again";
+    }
+  });
+
+  verifyForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (!verifyForm.reportValidity()) return;
     const reference = referenceInput.value.trim();
     if (!/^arftech-wallet-[a-f0-9]{32}$/i.test(reference)) {
-      showSectionNote("#wallet-note", "That payment reference is not in the expected ARFTECH format.", "error");
+      status.textContent = "That payment reference is not in the expected ARFTECH format.";
       return;
     }
-    verifyButton.disabled = true;
-    verifyButton.textContent = "Verifying…";
-    showSectionNote("#wallet-note", "Checking your payment directly with Paystack…");
+    verifySubmit.disabled = true;
+    verifySubmit.textContent = "Verifying…";
+    status.textContent = "Checking this payment directly with Paystack. No new payment is being initiated.";
     try {
       const result = await customerRequest("/api/customer/wallet/fund/verify", {
         method: "POST",
         body: { reference },
       });
-      if (result?.status === "posted") {
-        showSectionNote("#wallet-note", "Payment confirmed. Your ARFTECH Wallet has been updated.", "success");
-      } else {
-        showSectionNote("#wallet-note", result?.message || "Payment is not confirmed yet. No wallet credit has been made.");
-      }
       await loadCustomerWallet();
+      dialog.close();
+      showWalletPaymentResult(
+        result?.status === "posted" ? "Payment confirmed" : "Payment not yet confirmed",
+        result?.status === "posted"
+          ? "Paystack confirmed your payment and the ARFTECH Wallet has been updated."
+          : result?.message || "Paystack has not confirmed this payment yet. No wallet credit has been made. Please wait before trying another payment.",
+        result?.status === "posted" ? "success" : "pending"
+      );
     } catch (error) {
-      showSectionNote("#wallet-note", error.message || "We could not verify this payment. Please contact support before paying again.", "error");
+      status.textContent = error.message || "We could not verify this payment. Please contact support before paying again.";
+      showSectionNote("#wallet-note", status.textContent, "error");
     } finally {
-      verifyButton.disabled = false;
-      verifyButton.textContent = "Verify Payment";
+      verifySubmit.disabled = false;
+      verifySubmit.textContent = "Verify Payment";
     }
   });
-  verifyWrap.append(verifyHeading, verifyCopy, verifyForm);
-  panel.append(verifyWrap);
-}
 
+  const refresh = document.createElement("button");
+  refresh.type = "button";
+  refresh.className = "account-action";
+  refresh.textContent = "Refresh balance & activity";
+  refresh.style.cssText = "margin-top:12px";
+  refresh.addEventListener("click", async () => {
+    refresh.disabled = true;
+    refresh.textContent = "Refreshing…";
+    try { await loadCustomerWallet(); }
+    finally { refresh.disabled = false; refresh.textContent = "Refresh balance & activity"; }
+  });
+  panel.append(refresh);
+}
 function walletAccountPanel() {
   let panel = document.querySelector("#wallet-account-panel");
   if (!panel) {
@@ -361,14 +446,17 @@ async function verifyWalletFundingReturn() {
       method: "POST",
       body: { reference },
     });
-    if (result?.status === "posted") {
-      showSectionNote("#wallet-note", "Payment confirmed. Your ARFTECH Wallet has been updated.", "success");
-    } else {
-      showSectionNote("#wallet-note", result?.message || "Payment is not confirmed yet. Refresh your wallet shortly.");
-    }
     await loadCustomerWallet();
+    showWalletPaymentResult(
+      result?.status === "posted" ? "Payment confirmed" : "Payment awaiting confirmation",
+      result?.status === "posted"
+        ? "Paystack confirmed your payment and the ARFTECH Wallet has been updated."
+        : result?.message || "Paystack has not confirmed this payment yet. No wallet credit has been made. Please wait before trying another payment.",
+      result?.status === "posted" ? "success" : "pending"
+    );
   } catch (error) {
     showSectionNote("#wallet-note", error.message || "We could not confirm the payment yet. Your wallet will update after Paystack verification.", "error");
+    showWalletPaymentResult("Payment verification needs attention", error.message || "We could not confirm this payment yet. No new payment has been made.", "error");
   } finally {
     currentUrl.searchParams.delete("reference");
     currentUrl.searchParams.delete("trxref");
