@@ -185,3 +185,23 @@
 @media(min-width:641px) and (max-width:1050px){
   .menu-toggle:focus-visible{outline:3px solid var(--green2);outline-offset:4px}
 }
+
+
+/* Consistent, fully scrollable mobile/tablet navigation drawer */
+@media(max-width:1050px){
+  .site-header{z-index:1000}
+  .nav{
+    z-index:1001;
+    max-height:calc(100dvh - 112px);
+    overflow-x:hidden;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(49,200,120,.65) rgba(255,255,255,.06);
+    padding-bottom:max(22px,env(safe-area-inset-bottom));
+  }
+  .nav.open{display:flex}
+  .nav .nav-feature{min-height:48px;flex:0 0 auto}
+  .nav .nav-cta{flex:0 0 auto}
+}
