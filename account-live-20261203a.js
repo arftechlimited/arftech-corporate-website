@@ -386,12 +386,24 @@ async function loadCustomerWallet() {
     renderWalletAccount(result.account || null);
     const wallet = result.wallet || {};
     balance.textContent = money(wallet.balance, wallet.currency || "NGN");
+    const welcomeBalance=document.querySelector("#welcome-wallet-balance");
+    const welcomeState=document.querySelector("#welcome-wallet-state");
+    if(welcomeBalance) welcomeBalance.textContent=money(wallet.balance,wallet.currency||"NGN");
+    if(welcomeState) welcomeState.textContent="Wallet service connected";
+
     count.textContent = String(wallet.posted_transactions ?? 0);
     status.textContent = "Wallet service connected";
     const legal = document.querySelector("#wallet .account-legal");
     if (legal) legal.textContent = "Wallet top-ups are credited only after Paystack confirms the payment. ARFTECH cannot manually add funds to your balance.";
     list.replaceChildren();
     const transactions = Array.isArray(result.transactions) ? result.transactions : [];
+    const creditKobo=transactions.filter(tx=>tx.direction==="credit"&&String(tx.status||"").toLowerCase()==="posted").reduce((sum,tx)=>sum+Number(tx.amount_kobo||0),0);
+    const debitKobo=transactions.filter(tx=>tx.direction!=="credit"&&String(tx.status||"").toLowerCase()==="posted").reduce((sum,tx)=>sum+Number(tx.amount_kobo||0),0);
+    const moneyIn=document.querySelector("#welcome-money-in"),moneyOut=document.querySelector("#welcome-money-out"),txCount=document.querySelector("#welcome-transactions-count");
+    if(moneyIn) moneyIn.textContent=money(creditKobo/100,wallet.currency||"NGN");
+    if(moneyOut) moneyOut.textContent=money(debitKobo/100,wallet.currency||"NGN");
+    if(txCount) txCount.textContent=String(wallet.posted_transactions??0);
+
     if (!transactions.length) {
       const empty = document.createElement("div");
       empty.className = "dash-empty";
@@ -421,6 +433,12 @@ async function loadCustomerWallet() {
     }
   } catch (error) {
     balance.textContent = "Unavailable";
+    const welcomeBalance=document.querySelector("#welcome-wallet-balance"),welcomeState=document.querySelector("#welcome-wallet-state");
+    if(welcomeBalance) welcomeBalance.textContent="Unavailable";
+    if(welcomeState) welcomeState.textContent="Wallet data could not be loaded";
+    const moneyIn=document.querySelector("#welcome-money-in"),moneyOut=document.querySelector("#welcome-money-out"),txCount=document.querySelector("#welcome-transactions-count");
+    if(moneyIn) moneyIn.textContent="—"; if(moneyOut) moneyOut.textContent="—"; if(txCount) txCount.textContent="—";
+
     count.textContent = "—";
     status.textContent = "Secure wallet service is temporarily unavailable.";
     showSectionNote("#wallet-note", error.message || "Wallet details could not be loaded.", "error");
@@ -776,8 +794,13 @@ async function loadCustomerOrders() {
   orderOffset = orders.length;
   totalOrdersLoaded = orders.length;
   setText("#orders-count", String(orders.length));
+  setText("#welcome-orders-count", String(orders.length));
+  setText("#welcome-transactions-count", document.querySelector("#wallet-transaction-count")?.textContent || "—");
+
   const active = orders.filter(order => !["completed", "cancelled", "refunded", "delivered"].includes(String(order.status || "").toLowerCase())).length;
   setText("#active-orders-count", String(active));
+  setText("#welcome-active-count", String(active));
+
   document.querySelector("#orders-more").hidden = orders.length < 10;
 }
 async function syncCustomerIdentity(user) {
