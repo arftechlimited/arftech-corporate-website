@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { once } from "node:events";
 import express from "express";
 import type { AddressInfo } from "node:net";
-import { createPublicCatalogueRouter } from "./routes.js";
+import { createPublicCatalogueRouter, ProductInputSchema } from "./routes.js";
 import type { PublicEnquiryNotifier } from "./public-enquiry-notifier.js";
 
 const product = {
@@ -36,6 +36,20 @@ async function startServer(database: unknown, notifier?: PublicEnquiryNotifier) 
   const address = server.address() as AddressInfo;
   return { server, url: `http://127.0.0.1:${address.port}` };
 }
+
+
+test("product input accepts ordinary NGN prices and price-on-request drafts", () => {
+  const base = {
+    category: "Agriculture",
+    name: "4tree Fertilizer",
+    description: "Agricultural product details for customer discovery.",
+    stockQuantity: 1,
+  };
+  assert.equal(ProductInputSchema.safeParse({ ...base, price: "25000" }).success, true);
+  assert.equal(ProductInputSchema.safeParse({ ...base, price: "25000.00" }).success, true);
+  assert.equal(ProductInputSchema.safeParse(base).success, true);
+  assert.equal(ProductInputSchema.safeParse({ ...base, price: "25,000" }).success, false);
+});
 
 test("public catalogue returns only the configured tenant's approved product projection", async () => {
   let queryText = "";
