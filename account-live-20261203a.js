@@ -496,7 +496,7 @@ async function loadCustomerWallet() {
     if (welcomeBalance) welcomeBalance.textContent = money(walletBalance, wallet.currency || "NGN");
     if (welcomeState) welcomeState.textContent = "Wallet service connected";
 
-    count.textContent = String(wallet.posted_transactions ?? 0);
+    if (count) count.textContent = String(wallet.posted_transactions ?? 0);
     status.textContent = "Wallet service connected";
     const legal = document.querySelector("#wallet .account-legal");
     if (legal) legal.textContent = "Wallet top-ups are credited only after Paystack confirms the payment. ARFTECH cannot manually add funds to your balance.";
@@ -589,7 +589,7 @@ async function loadCustomerWallet() {
     if (moneyIn) moneyIn.textContent = "—";
     if (moneyOut) moneyOut.textContent = "—";
     if (txCount) txCount.textContent = "—";
-    count.textContent = "—";
+    if (count) count.textContent = "—";
     status.textContent = "Secure wallet service is temporarily unavailable.";
     showSectionNote("#wallet-note", error.message || "Wallet details could not be loaded.", "error");
     list.replaceChildren();
