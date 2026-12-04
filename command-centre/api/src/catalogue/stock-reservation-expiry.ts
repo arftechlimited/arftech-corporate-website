@@ -32,8 +32,8 @@ export async function expireStockReservations(
        FROM catalogue_stock_reservations
        WHERE status='reserved' AND expires_at <= now()
        ORDER BY expires_at,id
-       FOR UPDATE SKIP LOCKED
-       LIMIT $1::integer`,
+       LIMIT $1::integer
+       FOR UPDATE SKIP LOCKED`,
       [batchSize],
     );
 
@@ -58,11 +58,7 @@ export async function expireStockReservations(
          RETURNING stock_quantity`,
         [reservation.product_id, reservation.quantity, reservation.organisation_id],
       );
-      if (!restored.rows[0]) {
-        // Throwing rolls back the status transition too; never leave an expired
-        // reservation whose stock was not restored.
-        throw new Error("reservation_product_missing");
-      }
+      if (!restored.rows[0]) throw new Error("reservation_product_missing");
       expired += 1;
       restoredUnits += Number(reservation.quantity);
     }
