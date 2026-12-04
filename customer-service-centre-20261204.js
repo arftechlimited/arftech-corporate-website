@@ -84,5 +84,4 @@
   }
   document.addEventListener("DOMContentLoaded",watchDynamicPanels,{once:true});
   if(document.readyState!=="loading")watchDynamicPanels();
-  window.addEventListener("arftech:wallet-retry",()=>{const retry=$("#wallet-retry");if(retry){retry.disabled=true;retry.textContent="Refreshing…";}setTimeout(()=>{if(retry){retry.disabled=false;retry.textContent="Retry wallet connection";}},2500);});
 })();
