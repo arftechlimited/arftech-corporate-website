@@ -26,7 +26,7 @@ import { createCatalogueRouter, createPublicCatalogueRouter } from "./catalogue/
 import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier.js";
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
-import { createServicePricingRouter } from "./pricing/service-pricing-router.js";
+import { createServicePricingRouter, createInternalServicePricingRouter } from "./pricing/service-pricing-router.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -91,7 +91,7 @@ const publicEnquiryNotifier = quotationEmailConfiguredCount === 2
 const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const orderRouter = database ? createOrderRouter(database) : undefined;
-const servicePricingRouter = createServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
+const servicePricingRouter = createServicePricingRouter(database);\nconst internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
@@ -137,7 +137,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
