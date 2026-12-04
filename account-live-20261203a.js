@@ -499,7 +499,7 @@ function formatDataPlanName(value) {
   const label = String(value || "");
   // Arewa plan labels occasionally embed naira values as "N,6500".
   // Normalize that display text only; keep supplier IDs and amount_kobo untouched.
-  return label.replace(/\\bN,\\s*(\\d[\\d,]*)\\b/g, (_match, rawAmount) => {
+  return label.replace(/\bN,\s*(\d[\d,]*)\b/g, (_match, rawAmount) => {
     const amount = Number(rawAmount.replaceAll(",", ""));
     return Number.isFinite(amount) ? "₦" + amount.toLocaleString("en-NG") : _match;
   });
