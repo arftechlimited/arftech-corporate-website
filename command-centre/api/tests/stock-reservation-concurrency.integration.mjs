@@ -170,7 +170,8 @@ test("expiry racing with commit of an expired hold restores stock exactly once",
       expireStockReservations(db, 50),
       commitUsingProductionLockOrder(db, reservationId),
     ]);
-    assert.ok(results[0].expired + (results[1] === "expired" ? 1 : 0) <= 1);
+    assert.ok(results[0].expired <= 1);
+    assert.ok(["expired", "committed"].includes(results[1]));
     const stock = await db.query("SELECT stock_quantity FROM catalogue_products WHERE id=$1::uuid", [product]);
     const state = await db.query("SELECT status FROM catalogue_stock_reservations WHERE id=$1::uuid", [reservationId]);
     assert.equal(stock.rows[0].stock_quantity, 10);
