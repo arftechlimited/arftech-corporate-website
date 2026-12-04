@@ -195,3 +195,23 @@ test("item pricing approval requires a different super-admin and serializes by i
     assert.match(statements[1]!, /pg_advisory_xact_lock/);
   });
 });
+
+
+test("item pricing preserves case-sensitive provider bundle keys", async () => {
+  let saved: unknown[] = [];
+  const db = {
+    query: async (_sql: string, values: readonly unknown[] = []) => { saved = [...values]; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-item-pricing/data:mtn-data:Plan_2GB/proposals", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 50000, customerPriceKobo: 55000 }),
+    });
+    assert.equal(response.status, 201);
+    const body = await response.json() as { itemKey: string; status: string };
+    assert.equal(body.itemKey, "data:mtn-data:Plan_2GB");
+    assert.equal(body.status, "pending");
+    assert.equal(saved[1], "data:mtn-data:Plan_2GB");
+  });
+});
