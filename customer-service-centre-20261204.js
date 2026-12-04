@@ -75,6 +75,8 @@
         if(matches.length){
           const values=[...new Set(matches.map(row=>"₦"+Number(row.price).toLocaleString("en-NG")))];
           output.textContent="Provider price: "+values.join(" – ");
+          item.dataset.providerPrice=matches.length===1&&Number.isFinite(Number(matches[0].price))?String(Number(matches[0].price)):"";
+          item.dataset.priceConfirmed=String(matches.length===1&&Number.isFinite(Number(matches[0].price)));
         }else if(item.querySelector("strong")?.textContent.toLowerCase().includes("modification")){
           const mods=(catalogue.prices?.modifications||[]).filter(row=>row.active===true);
           output.textContent=mods.length?"Live options: "+mods.length+" available; fees vary by bank and request.":"Live modification options not confirmed for this account.";
@@ -121,13 +123,33 @@
               copy.append(make("strong",{},name),make("small",{},description));
               const price=make("small",{class:"identity-service-price","aria-live":"polite"},"Checking live provider price…");
               copy.append(price);
-              const proceed=make("button",{type:"button",class:"identity-service-proceed"},request?"Request":"Proceed");
-              const note=make("p",{class:"identity-service-note","aria-live":"polite"});
+              const proceed=make("button",{type:"button",class:"identity-service-proceed"},request?"Review request":"Review");
+              const review=make("div",{class:"identity-service-review",hidden:""});
+              const consentId="identity-consent-"+key+"-"+codes.join("-").replace(/[^a-z0-9-]/gi,"");
+              const consent=make("input",{type:"checkbox",id:consentId});
+              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to send only the information required to Arewa Smart for this service.");
+              const fee=make("p",{class:"identity-service-fee"},"Fee confirmation will appear after the live provider price is confirmed.");
+              const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},"Confirm consent");
+              const note=make("p",{class:"identity-service-note","aria-live":"polite",hidden:""});
+              review.append(consentLabel,fee,confirm);
+              consent.addEventListener("change",()=>{confirm.disabled=!consent.checked||item.dataset.priceConfirmed!=="true";});
               proceed.addEventListener("click",()=>{
-                note.textContent="The live provider catalogue is being checked. Customer identity submissions and wallet charges remain disabled until ARFTECH completes authorisation, consent, secure processing and transaction safeguards.";
-                note.hidden=false;
+                review.hidden=!review.hidden;
+                if(!review.hidden){
+                  const price=Number(item.dataset.providerPrice);
+                  fee.textContent=item.dataset.priceConfirmed==="true"?"Provider fee to review: ₦"+price.toLocaleString("en-NG")+". No charge will be made at this stage.":"A single confirmed provider price is not available. You cannot proceed yet.";
+                  consent.checked=false;confirm.disabled=true;
+                  note.hidden=true;
+                }
               });
-              item.append(copy,proceed,note);item.dataset.priceCodes=codes.join(",");list.append(item);
+              confirm.addEventListener("click",()=>{
+                if(!consent.checked||item.dataset.priceConfirmed!=="true")return;
+                note.textContent="Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.";
+                note.hidden=false;
+                confirm.disabled=true;
+                confirm.textContent="Service activation pending";
+              });
+              item.append(copy,proceed,review,note);item.dataset.priceCodes=codes.join(",");list.append(item);
             });
             section.append(list);d.append(section);
           };
