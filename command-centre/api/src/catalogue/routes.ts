@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
@@ -68,8 +69,160 @@ function present(row: ProductRow) {
     createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString() };
 }
 
+
+const InternalReservationSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("reserve"),
+    productId: z.string().uuid(),
+    customerId: z.string().uuid(),
+    orderReference: z.string().trim().min(8).max(128),
+    idempotencyKey: z.string().trim().min(8).max(128),
+    quantity: z.number().int().min(1).max(1000000),
+  }).strict(),
+  z.object({
+    action: z.enum(["commit", "release"]),
+    reservationReference: z.string().uuid(),
+    customerId: z.string().uuid(),
+  }).strict(),
+]);
+
+function validInternalStockSecret(candidate: string | undefined): boolean {
+  const expected = process.env.INTERNAL_STOCK_SERVICE_SECRET;
+  if (!expected || !candidate) return false;
+  const left = Buffer.from(expected, "utf8");
+  const right = Buffer.from(candidate, "utf8");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+async function handleInternalStockReservation(
+  db: CatalogueDatabase | undefined,
+  req: Parameters<RequestHandler>[0],
+  res: Parameters<RequestHandler>[1],
+): Promise<void> {
+  if (!validInternalStockSecret(req.header("x-arftech-stock-service-secret"))) {
+    res.status(401).json({ error: "service_authentication_required" });
+    return;
+  }
+  if (!db) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+  const parsed = InternalReservationSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "invalid_stock_reservation_request" }); return; }
+  try {
+    const result = await db.transaction(async tx => {
+      const input = parsed.data;
+      if (input.action === "reserve") {
+        const existing = await tx.query<{
+          id: string; product_id: string; quantity: number; order_reference: string;
+          status: string; unit_price: string; expires_at: Date | string;
+        }>(
+          `SELECT id,product_id,quantity,order_reference,status,unit_price::text AS unit_price,expires_at
+           FROM catalogue_stock_reservations
+           WHERE customer_id=$1::uuid AND checkout_idempotency_key=$2
+           FOR UPDATE`,
+          [input.customerId, input.idempotencyKey],
+        );
+        const prior = existing.rows[0];
+        if (prior) {
+          if (prior.product_id !== input.productId || Number(prior.quantity) !== input.quantity ||
+              prior.order_reference !== input.orderReference) throw new Error("idempotency_conflict");
+          return { reservationReference: prior.id, status: prior.status, unitPrice: prior.unit_price,
+            expiresAt: new Date(prior.expires_at).toISOString(), reused: true };
+        }
+        const product = await tx.query<{
+          id: string; organisation_id: string; stock_quantity: number; price: string;
+        }>(
+          `SELECT p.id,p.organisation_id,p.stock_quantity,p.price::text AS price
+           FROM catalogue_products p
+           JOIN organisations o ON o.id=p.organisation_id AND o.status='active'
+           WHERE p.id=$1::uuid AND o.slug='arftech-limited'
+             AND p.workflow_status='approved' AND p.is_published=true AND p.verified=true
+             AND p.price IS NOT NULL AND p.price > 0
+           FOR UPDATE OF p`,
+          [input.productId],
+        );
+        const row = product.rows[0];
+        if (!row) throw new Error("product_not_available");
+        if (Number(row.stock_quantity) < input.quantity) throw new Error("insufficient_stock");
+        const changed = await tx.query<{ stock_quantity: number }>(
+          `UPDATE catalogue_products
+           SET stock_quantity=stock_quantity-$2::integer,
+               availability=CASE WHEN stock_quantity-$2::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,
+               updated_at=now()
+           WHERE id=$1::uuid AND organisation_id=$3::uuid AND stock_quantity >= $2::integer
+           RETURNING stock_quantity`,
+          [input.productId, input.quantity, row.organisation_id],
+        );
+        if (!changed.rows[0]) throw new Error("insufficient_stock");
+        const saved = await tx.query<{ id: string; expires_at: Date | string }>(
+          `INSERT INTO catalogue_stock_reservations
+           (id,organisation_id,product_id,customer_id,order_reference,checkout_idempotency_key,
+            quantity,unit_price,currency,status,expires_at)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7::integer,$8::numeric,'NGN','reserved',now()+interval '20 minutes')
+           RETURNING id,expires_at`,
+          [randomUUID(), row.organisation_id, input.productId, input.customerId,
+            input.orderReference, input.idempotencyKey, input.quantity, row.price],
+        );
+        return { reservationReference: saved.rows[0].id, status: "reserved", unitPrice: row.price,
+          expiresAt: new Date(saved.rows[0].expires_at).toISOString(), reused: false };
+      }
+
+      const locked = await tx.query<{
+        id: string; product_id: string; organisation_id: string; quantity: number; status: string; expires_at: Date | string;
+      }>(
+        `SELECT id,product_id,organisation_id,quantity,status,expires_at
+         FROM catalogue_stock_reservations
+         WHERE id=$1::uuid AND customer_id=$2::uuid
+         FOR UPDATE`,
+        [input.reservationReference, input.customerId],
+      );
+      const reservation = locked.rows[0];
+      if (!reservation) throw new Error("reservation_not_found");
+      if (input.action === "commit") {
+        if (reservation.status === "committed") return { reservationReference: reservation.id, status: "committed", reused: true };
+        if (reservation.status !== "reserved" || new Date(reservation.expires_at).getTime() <= Date.now()) {
+          throw new Error("reservation_not_active");
+        }
+        await tx.query(
+          `UPDATE catalogue_stock_reservations SET status='committed',committed_at=now(),updated_at=now()
+           WHERE id=$1::uuid AND status='reserved'`, [reservation.id],
+        );
+        return { reservationReference: reservation.id, status: "committed", reused: false };
+      }
+      if (reservation.status === "released" || reservation.status === "expired") {
+        return { reservationReference: reservation.id, status: reservation.status, reused: true };
+      }
+      if (reservation.status !== "reserved") throw new Error("reservation_not_active");
+      await tx.query(
+        `UPDATE catalogue_products
+         SET stock_quantity=stock_quantity+$2::integer,
+             availability=CASE WHEN stock_quantity+$2::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,
+             updated_at=now()
+         WHERE id=$1::uuid AND organisation_id=$3::uuid`,
+        [reservation.product_id, reservation.quantity, reservation.organisation_id],
+      );
+      await tx.query(
+        `UPDATE catalogue_stock_reservations SET status='released',released_at=now(),updated_at=now()
+         WHERE id=$1::uuid AND status='reserved'`, [reservation.id],
+      );
+      return { reservationReference: reservation.id, status: "released", reused: false };
+    });
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).json(result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message === "idempotency_conflict") { res.status(409).json({ error: message }); return; }
+    if (message === "product_not_available") { res.status(404).json({ error: message }); return; }
+    if (message === "insufficient_stock") { res.status(409).json({ error: message }); return; }
+    if (message === "reservation_not_found") { res.status(404).json({ error: message }); return; }
+    if (message === "reservation_not_active") { res.status(409).json({ error: message }); return; }
+    res.status(503).json({ error: "stock_reservation_temporarily_unavailable" });
+  }
+}
+
 export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
   const router = Router();
+  router.post("/internal/stock/reservations", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-8", legacyHeaders: false }), (req, res) => {
+    void handleInternalStockReservation(db, req, res);
+  });
   router.get("/catalogue/products", requireAuthenticated, async (req, res) => {
     const principal = req.principal!;
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
