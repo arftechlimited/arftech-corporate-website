@@ -129,3 +129,46 @@
 /* Centre and balance the customer welcome message */
 .dash-hero .dash-subtitle{max-width:720px;margin-left:auto!important;margin-right:auto!important;text-align:center;text-wrap:pretty}
 @media(max-width:600px){.dash-hero .dash-subtitle{max-width:34rem;padding-inline:4px;font-size:clamp(.78rem,3.45vw,.88rem);line-height:1.5;text-align:center}}
+
+
+/* Customer dashboard mobile layout — all modules and account panels */
+@media(max-width:760px){
+ .account-wrap{margin:18px auto 38px;padding-inline:12px}
+ .account-shell{width:100%;border-radius:15px}
+ .dashboard-layout{grid-template-columns:minmax(0,1fr)!important}
+ .dash-sidebar{min-width:0;padding:10px 12px}
+ .dash-nav{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+ .dash-main{min-width:0;padding:20px 14px}
+ .dash-hero{min-width:0;padding-inline:0}
+ .dash-title{font-size:clamp(1.45rem,6vw,2rem);line-height:1.12;overflow-wrap:anywhere}
+ .dash-subtitle{font-size:.88rem;line-height:1.55}
+ .dash-stats{grid-template-columns:minmax(0,1fr)!important}
+ .dash-stat{min-width:0}
+ .dash-actions{grid-template-columns:minmax(0,1fr)!important}
+ .dash-action{min-width:0;padding:13px}
+ .dash-section{min-width:0}
+ #wallet, #orders, #profile, #services{min-width:0;max-width:100%}
+ #wallet-funding-panel,#wallet-account-panel,#data-checkout-form,#customer-profile-form{max-width:100%;min-width:0}
+ .wallet-history-tools,.data-smart-tools{min-width:0}
+ .wallet-history-tools input,.wallet-history-tools select,.data-smart-tools input,.data-smart-tools select{min-width:0}
+ .data-network-tabs{display:flex;max-width:100%;overflow-x:auto;gap:6px}
+ .data-network-tab{flex:0 0 auto}
+ .data-network-card,.data-plan-item{min-width:0}
+ .account-order-head{align-items:flex-start;flex-wrap:wrap}
+ .account-order-head strong{min-width:0;overflow-wrap:anywhere}
+ .profile-card{min-width:0;gap:10px;padding:14px}
+ .profile-card>div{min-width:0;flex:1}
+ #profile-edit-toggle{margin-left:0}
+ #customer-profile-form>div{grid-template-columns:minmax(0,1fr)!important}
+ #profile-actions>*{flex:1;min-width:0}
+ .dash-bottom{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+}
+@media(max-width:380px){
+ .account-wrap{padding-inline:9px}
+ .dash-main{padding:17px 11px}
+ .dash-nav a{padding:9px 10px;font-size:.76rem}
+ .dash-stat{padding:12px}
+ .dash-action{gap:10px;padding:12px}
+ .wallet-account-item{grid-template-columns:minmax(0,1fr);gap:4px}
+ .wallet-account-item>strong{text-align:left}
+}
