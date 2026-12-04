@@ -116,6 +116,27 @@
 <p id="airtime-purchase-note" class="account-note" role="status" aria-live="polite"></p>
 </form>
 </section>
+<section class="dash-section" id="data-purchase">
+<div class="dash-section-head"><h3 style="font-size:1rem;margin:8px 0">Buy mobile data</h3><span class="dash-link">Arewa Smart</span></div>
+<p class="account-legal" style="margin:0 0 14px">View current MTN, Airtel, Glo and 9mobile data bundles and their live prices. Catalogue retrieval does not use wallet funds.</p>
+<form id="data-catalogue-form" class="account-form" style="border:1px solid var(--dash-line);border-radius:14px;padding:18px">
+<label for="data-network">Network</label>
+<select id="data-network" required style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
+<option value="mtn-data">MTN</option><option value="airtel-data">Airtel</option><option value="glo-data">Glo</option><option value="etisalat-data">9mobile</option>
+</select>
+<label for="data-mobile">Recipient phone number</label>
+<input id="data-mobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" pattern="0[789][0-9]{9}" placeholder="08012345678">
+<label for="data-plan">Available data bundle</label>
+<select id="data-plan" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit" disabled>
+<option value="">Load plans to view available bundles</option>
+</select>
+<p id="data-plan-price" class="account-legal" aria-live="polite">Plan price will appear here.</p>
+<button id="data-plans-refresh" class="signout" type="button">Refresh data plans</button>
+<button id="data-checkout-disabled" class="account-action" type="button" disabled aria-disabled="true">Wallet checkout not yet activated</button>
+<p id="data-catalogue-note" class="account-note" role="status" aria-live="polite">Loading live data plans…</p>
+</form>
+<p class="account-legal">Checkout remains disabled while the live catalogue and wallet safety checks are completed. No data purchase or wallet debit can be made from this preview.</p>
+</section>
 <div class="dash-section-head"><h3 style="font-size:1rem;margin:8px 0">Recent transactions</h3></div>
 <div id="wallet-transactions" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading wallet activity…</p></div></div>
 <p class="account-legal">Wallet credits are posted only after payment is verified. Airtime purchases debit your available balance; an uncertain supplier result keeps the amount reserved until it is resolved.</p>
