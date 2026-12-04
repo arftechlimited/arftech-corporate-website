@@ -476,6 +476,12 @@ async function loadCustomerWallet() {
   try {
     const result = await customerRequest("/api/customer/wallet");
     const wallet = result?.wallet;
+    console.info("[ARFTECH] Wallet response summary", {
+      hasWallet: Boolean(wallet),
+      hasBalance: wallet?.balance !== undefined && wallet?.balance !== null,
+      hasTransactions: Array.isArray(result?.transactions),
+      transactionCount: Array.isArray(result?.transactions) ? result.transactions.length : null,
+    });
     const walletBalance = Number(wallet?.balance);
     if (!wallet || !Number.isFinite(walletBalance) || walletBalance < 0) {
       throw new Error("The wallet service returned an invalid balance response. Please refresh or contact support.");
@@ -571,6 +577,7 @@ async function loadCustomerWallet() {
       console.warn("[ARFTECH] Wallet transaction history could not be rendered.", error?.name || "Error");
     }
   } catch (error) {
+    console.warn("[ARFTECH] Wallet summary could not be applied.", error?.name || "Error");
     balance.textContent = "Unavailable";
     const welcomeBalance = document.querySelector("#welcome-wallet-balance");
     const welcomeState = document.querySelector("#welcome-wallet-state");
@@ -1033,7 +1040,20 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
       return;
     }
     showNote("Signed in successfully.", "success");
-    await refreshSession();
+    await document.querySelector("#wallet-activity-refresh")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = "Refreshing…";
+  showSectionNote("#wallet-note", "Refreshing your wallet balance and transaction history…");
+  try {
+    await loadCustomerWallet();
+  } finally {
+    button.disabled = false;
+    button.textContent = "Refresh activity";
+  }
+});
+
+refreshSession();
 
   } catch (error) {
     reportError(error);
