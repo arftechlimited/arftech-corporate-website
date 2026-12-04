@@ -87,6 +87,46 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
  .dash-bottom{align-items:flex-start}
 }
 
+
+/* Customer experience: polished digital workspace and task-first navigation */
+:root{--dash-green:#146b42;--dash-deep:#102d20;--dash-soft:#f2f7f3;--dash-line:#e2eae4;--dash-muted:#68786e}
+.dash-sidebar{position:sticky;top:16px;align-self:start;height:fit-content;min-height:calc(100vh - 32px);background:linear-gradient(180deg,#f5f9f6 0%,#edf4ef 100%)}
+.dash-brand{display:flex;align-items:center;gap:9px;font-size:.76rem;letter-spacing:.12em}
+.dash-brand:before{content:"A.";display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--dash-deep);color:#fff;font-size:.95rem;letter-spacing:-.04em}
+.dash-nav a{border:1px solid transparent;transition:background .18s ease,border-color .18s ease,color .18s ease}
+.dash-nav a:hover,.dash-nav a.active{border-color:#d5e5d9;background:#e5f1e8}
+.dash-main{background:linear-gradient(180deg,#fff 0%,#fcfdfc 100%)}
+.dash-hero{position:relative;overflow:hidden;padding:clamp(22px,3vw,34px);margin:20px 0 22px;border-radius:20px;background:linear-gradient(120deg,#102d20 0%,#176b43 72%,#238455 100%);color:#fff;box-shadow:0 14px 34px #123b251f}
+.dash-hero:after{content:"";position:absolute;width:250px;height:250px;right:-80px;top:-120px;border:1px solid #ffffff24;border-radius:50%;box-shadow:0 0 0 28px #ffffff0b,0 0 0 58px #ffffff08;pointer-events:none}
+.dash-hero .dash-topline{position:relative;z-index:1}
+.dash-hero .dash-eyebrow{color:#c8ead4}
+.dash-hero .dash-user{color:#e5f2e9}
+.dash-hero .dash-title{position:relative;z-index:1;margin:20px 0 8px;color:#fff;font-size:clamp(1.85rem,4vw,2.7rem);letter-spacing:-.035em}
+.dash-hero .dash-subtitle{position:relative;z-index:1;max-width:650px;margin:0;color:#e0eee5;font-size:.98rem}
+.dash-hero-note{position:relative;z-index:1;margin:18px 0 0;color:#d0e9d8;font-size:.78rem;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.dash-launchpad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 28px}
+.dash-launch{display:flex;align-items:center;gap:11px;min-width:0;padding:14px 13px;border:1px solid var(--dash-line);border-radius:13px;background:#fff;color:var(--dash-ink);text-decoration:none;box-shadow:0 4px 14px #102d2008;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.dash-launch:hover{transform:translateY(-2px);border-color:#b7d5c1;box-shadow:0 10px 22px #102d2010}
+.dash-launch-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:#eaf4ed;color:var(--dash-green);font-size:1.15rem;font-weight:800}
+.dash-launch strong{display:block;font-size:.85rem;line-height:1.25}
+.dash-launch small{display:block;margin-top:3px;color:var(--dash-muted);font-size:.72rem;line-height:1.3}
+.dash-section{scroll-margin-top:24px}
+.dash-stat{box-shadow:0 4px 16px #102d2007;transition:border-color .16s ease,transform .16s ease}
+.dash-stat:hover{border-color:#c9ddcf}
+.dash-section-head h2{letter-spacing:-.02em}
+#wallet>.dash-stats .dash-stat:first-child{background:linear-gradient(145deg,#f0f7f2,#fff);border-color:#d8e8dc}
+#airtime-purchase-form,#data-catalogue-panel,#customer-profile-form{box-shadow:0 5px 18px #102d2007}
+#airtime-purchase-form label,#data-catalogue-panel label,#customer-profile-form label{display:block;margin-top:3px;font-size:.84rem;font-weight:750;color:#34483b}
+#airtime-purchase-form input,#data-catalogue-panel input,#data-catalogue-panel select,#customer-profile-form input,#customer-profile-form select{min-height:48px;border:1px solid #dce6de;border-radius:10px;background:#fff;padding:12px 13px;font:inherit;transition:border-color .15s ease,box-shadow .15s ease}
+#airtime-purchase-form input:focus,#data-catalogue-panel input:focus,#data-catalogue-panel select:focus,#customer-profile-form input:focus,#customer-profile-form select:focus{outline:none;border-color:#39875d;box-shadow:0 0 0 3px #176b431a}
+.account-action{box-shadow:0 5px 12px #176b4320;transition:transform .15s ease,background .15s ease}
+.account-action:hover{background:#105735;transform:translateY(-1px)}
+.dash-action:focus-visible,.dash-launch:focus-visible,.dash-nav a:focus-visible,.account-action:focus-visible,.signout:focus-visible{outline:3px solid #72b78b;outline-offset:3px}
+.dash-help a{color:#145b38;font-weight:750}
+@media(max-width:900px){.dash-sidebar{position:static;min-height:0}.dash-launchpad{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.dash-hero{margin:14px 0 18px;padding:21px 17px;border-radius:16px}.dash-hero .dash-title{font-size:1.8rem;margin-top:16px}.dash-hero .dash-subtitle{font-size:.88rem}.dash-hero-note{font-size:.68rem}.dash-launchpad{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:22px}.dash-launch{padding:12px 9px;gap:8px}.dash-launch-icon{width:33px;height:33px;flex-basis:33px;font-size:1rem}.dash-launch strong{font-size:.78rem}.dash-launch small{font-size:.66rem}}
+@media(prefers-reduced-motion:reduce){.dash-nav a,.dash-launch,.dash-stat,.dash-action,.account-action{transition:none}.dash-launch:hover,.dash-action:hover,.account-action:hover{transform:none}}
+
 </style>
 </head>
 <body>
@@ -148,12 +188,21 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <div class="dash-help">Need help with an order or service? Contact our team at <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a>.</div>
 </aside>
 <div class="dash-main" id="overview">
+<div class="dash-hero">
 <div class="dash-topline">
-<div class="dash-eyebrow">CUSTOMER DASHBOARD / OVERVIEW</div>
+<div class="dash-eyebrow">ARFTECH DIGITAL SERVICES / CUSTOMER SPACE</div>
 <div class="dash-user"><img id="customer-avatar" alt="" hidden><span id="dash-user-email"></span></div>
 </div>
 <h1 class="dash-title">Welcome back, <span id="customer-name">Customer</span>.</h1>
-<p class="dash-subtitle">Your ARFTECH activity, purchases and connected services in one place.</p>
+<p class="dash-subtitle">Your connected services, wallet and account activity — organised in one secure place.</p>
+<p class="dash-hero-note">Digital services · Intelligence · Infrastructure</p>
+</div>
+<nav class="dash-launchpad" aria-label="Popular customer tasks">
+<a class="dash-launch" href="#airtime-purchase"><span class="dash-launch-icon">↗</span><span><strong>Buy airtime</strong><small>Top up a mobile line</small></span></a>
+<a class="dash-launch" href="#data-purchase"><span class="dash-launch-icon">▤</span><span><strong>Buy data</strong><small>Browse live bundles</small></span></a>
+<a class="dash-launch" href="#wallet"><span class="dash-launch-icon">₦</span><span><strong>Wallet</strong><small>Balance &amp; activity</small></span></a>
+<a class="dash-launch" href="#orders"><span class="dash-launch-icon">⌑</span><span><strong>Track orders</strong><small>View recent requests</small></span></a>
+</nav>
 <div class="dash-stats">
 <div class="dash-stat"><span>Total orders</span><strong id="orders-count">—</strong><small>Unique Store &amp; Services</small></div>
 <div class="dash-stat"><span>Active orders</span><strong id="active-orders-count">—</strong><small>Currently being processed</small></div>
