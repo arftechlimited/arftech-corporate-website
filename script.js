@@ -19,7 +19,7 @@ const yearElement = document.querySelector("#year");
 if (yearElement) yearElement.textContent = new Date().getFullYear();
 
 const revealTargets = document.querySelectorAll(
-  ".intro-layout, .principles, .solution-card, .statement-content, .sector-list > div, .contact-layout"
+  ".intro-layout, .principles, .solution-card, .detail-card, .about-values article, .statement-content, .sector-list > div, .contact-layout"
 );
 revealTargets.forEach((element) => element.classList.add("reveal"));
 
