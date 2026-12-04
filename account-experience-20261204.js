@@ -59,13 +59,34 @@
         items.forEach((item,index)=>{
           if(item.dataset.originalOrder===undefined)item.dataset.originalOrder=String(index);
           const label=item.textContent.toLowerCase();
-          const validity=category.value==="all"||label.includes(category.value);
+          const validity=category.value==="all"
+            ||(category.value==="daily"&&/daily|1 day|24 hour/.test(label))
+            ||(category.value==="weekly"&&/weekly|7 day|14 day/.test(label))
+            ||(category.value==="monthly"&&/monthly|30 day|4 week/.test(label))
+            ||(category.value==="night"&&/night|midnight/.test(label))
+            ||(category.value==="social"&&/social|whatsapp|instagram|tiktok|facebook/.test(label));
           item.hidden=!!((q&&!label.includes(q))||!validity);
         });
         const price=node=>Number((node.querySelector(".data-plan-price")?.textContent||"").replace(/[^0-9.]/g,""))||0;
         const ordered=[...items].sort((a,b)=>sort.value==="low"?price(a)-price(b):sort.value==="high"?price(b)-price(a):Number(a.dataset.originalOrder)-Number(b.dataset.originalOrder));
         if(ordered.some((item,index)=>item!==items[index]))ordered.forEach(item=>list.append(item));
       });
+      const planSelect=$("#data-plan-select");
+      if(planSelect){
+        [...planSelect.options].forEach(option=>{
+          if(!option.value){option.hidden=false;return;}
+          const label=option.textContent.toLowerCase();
+          const networkMatch=network.value==="all"||label.includes(network.value.toLowerCase());
+          const searchMatch=!q||label.includes(q);
+          const categoryMatch=category.value==="all"
+            ||(category.value==="daily"&&/daily|1 day|24 hour/.test(label))
+            ||(category.value==="weekly"&&/weekly|7 day|14 day/.test(label))
+            ||(category.value==="monthly"&&/monthly|30 day|4 week/.test(label))
+            ||(category.value==="night"&&/night|midnight/.test(label))
+            ||(category.value==="social"&&/social|whatsapp|instagram|tiktok|facebook/.test(label));
+          option.hidden=!(networkMatch&&searchMatch&&categoryMatch);
+        });
+      }
     };
     [network,category,search,sort].forEach(control=>control.addEventListener("input",apply));
     new MutationObserver(apply).observe(grid,{childList:true,subtree:true});
