@@ -39,7 +39,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
   router.post("/admin/service-pricing/:serviceCode", requireAnyRole("super_admin"), async (req, res) => {
-    const code = serviceCode(req.params.serviceCode);
+    const code = serviceCode(String(req.params.serviceCode ?? ""));
     const input = PriceInput.safeParse(req.body);
     if (!code.success || !input.success) return res.status(400).json({ error: "invalid_service_price" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
@@ -58,7 +58,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
   router.post("/admin/service-pricing/:id/approve", requireAnyRole("super_admin"), async (req, res) => {
-    const id = z.string().uuid().safeParse(req.params.id);
+    const id = z.string().uuid().safeParse(String(req.params.id ?? ""));
     if (!id.success) return res.status(400).json({ error: "invalid_price_version_id" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
