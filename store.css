@@ -256,3 +256,41 @@
  .store-hero h1{margin-top:0}
  .store-lead{margin:12px 0 15px}
 }
+
+
+/* Compact mobile catalogue controls: keep the product cards in view while scrolling. */
+@media(max-width:640px){
+ .store-catalogue{padding-top:34px;padding-bottom:48px}
+ .store-section-heading{margin-bottom:16px}
+ .store-section-heading h2{font-size:clamp(27px,7.5vw,34px)}
+ .store-search{min-height:46px;margin-bottom:12px;padding:0 11px}
+ .store-search input{font-size:14px;padding:10px 0!important}
+ .store-category-list{
+   display:flex;
+   flex-wrap:nowrap;
+   align-items:center;
+   gap:7px;
+   width:100%;
+   margin:0 -1px 15px;
+   padding:1px 1px 7px;
+   overflow-x:auto;
+   overflow-y:hidden;
+   overscroll-behavior-x:contain;
+   -webkit-overflow-scrolling:touch;
+   scrollbar-width:thin;
+ }
+ .store-category-list::-webkit-scrollbar{height:3px}
+ .store-category{flex:0 0 auto;width:auto;min-width:0;min-height:36px;padding:7px 11px;white-space:nowrap;font-size:11px;line-height:1.2}
+ .store-category-count{min-width:17px;height:17px;font-size:9px}
+ .store-toolbar{display:flex;flex-direction:row;align-items:center;gap:10px;margin:0 0 13px;padding:0 0 10px}
+ .store-toolbar .store-results-heading{display:flex;flex:1;align-items:center;width:auto;min-width:0;padding:0;margin:0}
+ .store-results-heading strong{display:none}
+ .store-results-heading span{font-size:11px;white-space:nowrap}
+ .store-sort-control{display:flex;flex:0 1 auto;align-items:center;justify-content:flex-end;gap:6px;width:auto;min-width:0;padding:0;font-size:11px}
+ .store-sort-control select{flex:0 1 auto;width:auto;max-width:155px;min-width:0;min-height:36px;padding:7px 22px 7px 8px;font-size:12px}
+ .store-product-grid{gap:12px}
+}
+@media(max-width:360px){
+ .store-category{padding:7px 9px;font-size:10px}
+ .store-sort-control select{max-width:135px;font-size:11px}
+}
