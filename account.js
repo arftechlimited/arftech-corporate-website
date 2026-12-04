@@ -178,21 +178,9 @@ function walletAccountPanel() {
 function renderWalletAccount(account) {
   const panel = walletAccountPanel();
   panel.replaceChildren();
-
-  const heading = document.createElement("div");
-  heading.className = "wallet-account-heading";
-  const eyebrow = document.createElement("span");
-  eyebrow.className = "wallet-account-eyebrow";
-  eyebrow.textContent = "BANK TRANSFER";
-  const title = document.createElement("strong");
-  title.className = "wallet-account-title";
-  title.textContent = "Dedicated bank account";
-  const subtitle = document.createElement("span");
-  subtitle.className = "wallet-account-subtitle";
-  subtitle.textContent = "Fund your ARFTECH Wallet directly from your bank.";
-  heading.append(eyebrow, title, subtitle);
+  const heading = document.createElement("strong");
+  heading.textContent = "Your dedicated bank account";
   panel.append(heading);
-
   if (account?.status === "active" && account.account_number) {
     const details = [
       ["Bank", account.bank_name || "Partner bank"],
@@ -200,42 +188,30 @@ function renderWalletAccount(account) {
       ["Account number", account.account_number],
       ["Currency", account.currency || "NGN"],
     ];
-    const grid = document.createElement("div");
-    grid.className = "wallet-account-details";
     for (const [label, value] of details) {
-      const item = document.createElement("div");
-      item.className = "wallet-account-item";
-      const name = document.createElement("span");
-      name.textContent = label;
-      const content = document.createElement("strong");
-      content.textContent = String(value);
-      if (label === "Account number") {
-        item.dataset.accountNumber = "true";
-        content.className = "wallet-account-number";
-      }
-      item.append(name, content);
-      grid.append(item);
+      const line = document.createElement("p");
+      line.style.margin = "8px 0";
+      const strong = document.createElement("strong");
+      strong.textContent = label + ": ";
+      line.append(strong, document.createTextNode(String(value)));
+      panel.append(line);
     }
-    panel.append(grid);
     const instruction = document.createElement("p");
-    instruction.className = "wallet-account-instruction";
-    instruction.textContent = "Transfer to this account to fund your ARFTECH Wallet. Your balance updates automatically after Paystack confirms the payment.";
+    instruction.textContent = "Transfer to this account to fund your ARFTECH Wallet. Your balance updates after Paystack confirms the transfer.";
     panel.append(instruction);
     return;
   }
-
   const message = document.createElement("p");
-  message.className = "wallet-account-message";
   message.textContent = account?.status === "pending"
     ? "Your dedicated bank account request is being processed. Refresh your wallet shortly."
     : account?.status === "failed"
       ? "The previous bank account request was not completed. You can try again after checking your profile details."
-      : "Request a dedicated bank account for convenient bank-transfer wallet funding.";
+      : "Request a dedicated bank account for bank-transfer wallet funding.";
   panel.append(message);
   if (!account || account.status === "failed") {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "signout wallet-account-request";
+    button.className = "signout";
     button.textContent = "Request bank account";
     button.addEventListener("click", async () => {
       if (!window.confirm("Do you consent to ARFTECH sending your name, email and saved phone number to Paystack to request a dedicated Nigerian bank account?")) return;
