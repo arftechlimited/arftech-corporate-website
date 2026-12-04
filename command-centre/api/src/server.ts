@@ -91,7 +91,8 @@ const publicEnquiryNotifier = quotationEmailConfiguredCount === 2
 const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const orderRouter = database ? createOrderRouter(database) : undefined;
-const servicePricingRouter = createServicePricingRouter(database);\nconst internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
+const servicePricingRouter = createServicePricingRouter(database);
+const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
