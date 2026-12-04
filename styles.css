@@ -315,3 +315,17 @@
 .footer-links a:focus-visible{outline:2px solid var(--green2);outline-offset:4px}
 @media(max-width:640px){.footer-links{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px;margin:18px 0 22px;padding:12px 0}.footer-links a{display:flex;align-items:center;min-height:44px;font-size:12px;overflow-wrap:anywhere}.footer-links a:last-child{grid-column:1/-1}}
 @media(max-width:360px){.footer-links{grid-template-columns:minmax(0,1fr)}.footer-links a:last-child{grid-column:auto}}
+
+
+/* Mobile enquiry form usability and accessible control states */
+@media(max-width:640px){
+ .contact-form-panel{padding:22px 16px;border-radius:8px}
+ .contact-form-panel form{gap:12px}
+ .contact-form-panel label{font-size:12px;line-height:1.45;margin-top:6px}
+ .contact-form-panel input,.contact-form-panel select,.contact-form-panel textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:48px;padding:13px 12px;font-size:16px;line-height:1.4;border-radius:4px}
+ .contact-form-panel textarea{min-height:132px;resize:vertical}
+ .contact-form-panel button{width:100%;max-width:100%;min-height:48px;justify-content:space-between;white-space:normal}
+ .contact-form-panel .form-note{font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+}
+@media(max-width:360px){.contact-form-panel{padding:18px 12px}.contact-form-panel h2{font-size:22px}}
+.contact-form-panel input:focus-visible,.contact-form-panel select:focus-visible,.contact-form-panel textarea:focus-visible{outline:3px solid rgba(0,166,81,.42);outline-offset:2px;border-color:#008f46}
