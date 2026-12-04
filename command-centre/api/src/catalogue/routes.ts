@@ -360,7 +360,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
 
   router.post("/catalogue/reservations", async (req, res) => {
     const expected = process.env.STORE_INVENTORY_RESERVATION_TOKEN || "";
-    const supplied = (req.header("authorization") || "").replace(/^Bearer\\s+/i, "");
+    const supplied = (req.header("authorization") || "").replace(/^Bearer\s+/i, "");
     const expectedBytes = Buffer.from(expected);
     const suppliedBytes = Buffer.from(supplied);
     if (expectedBytes.length < 32 || expectedBytes.length !== suppliedBytes.length ||
