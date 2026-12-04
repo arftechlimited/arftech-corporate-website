@@ -37,7 +37,7 @@ const SpecificationsSchema = z.object({
   safetyInformation: maxWords(500, "Safety information").optional(),
   technicalSpecifications: z.string().trim().max(12000).optional(),
 }).passthrough();
-const ProductInputSchema = z.object({
+export const ProductInputSchema = z.object({
   category: z.enum(categories),
   name: z.string().trim().min(2).max(180),
   description: z.string().trim().min(10).max(4000).refine(value => wordCount(value) <= 150, "Short description must not exceed 150 words."),
@@ -45,7 +45,7 @@ const ProductInputSchema = z.object({
   imageUrls: z.array(httpsUrl).max(3).default([]),
   videoUrl: httpsUrl.optional().or(z.literal("")),
   brochureUrl: httpsUrl.optional().or(z.literal("")),
-  price: z.union([z.number().positive().finite(), z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/)]).optional(),
+  price: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]).optional(),
   stockQuantity: z.number().int().min(0).max(100000000).default(0),
 });
 type ProductInput = z.infer<typeof ProductInputSchema>;

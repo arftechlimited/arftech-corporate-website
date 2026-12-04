@@ -3,8 +3,23 @@ import { after, before, test } from "node:test";
 import { once } from "node:events";
 import express from "express";
 import type { AddressInfo } from "node:net";
-import { createPublicCatalogueRouter } from "./routes.js";
+import { createPublicCatalogueRouter, ProductInputSchema } from "./routes.js";
 import type { PublicEnquiryNotifier } from "./public-enquiry-notifier.js";
+
+
+test("catalogue accepts valid numeric NGN price strings and rejects malformed prices", () => {
+  const base = {
+    category: "Agriculture",
+    name: "4Tree Efficiency Enhancer",
+    description: "Natural plant growth enhancer for agricultural crops.",
+    stockQuantity: 1,
+    imageUrls: [],
+  };
+  assert.equal(ProductInputSchema.safeParse({ ...base, price: "25000" }).success, true);
+  assert.equal(ProductInputSchema.safeParse({ ...base, price: "25000.00" }).success, true);
+  assert.equal(ProductInputSchema.safeParse({ ...base, price: "25,000" }).success, false);
+  assert.equal(ProductInputSchema.safeParse({ ...base, price: "-25000" }).success, false);
+});
 
 const product = {
   id: "9b9b9b9b-1111-4111-8111-111111111111",
