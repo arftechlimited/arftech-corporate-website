@@ -157,14 +157,12 @@
                   confirm.disabled=true;confirm.textContent="Submitting securely…";
                   note.hidden=true;
                   try{
-                    const result=await customerRequest("/api/customer/identity/verify",{
-                      method:"POST",
-                      body:{
+                    if(typeof window.arftechSubmitIdentityVerification!=="function")throw new Error("Secure verification connection is not ready. Please refresh and try again.");
+                    const result=await window.arftechSubmitIdentityVerification({
                         service_code:key==="nin"?"nin_verification":"bvn_verification",
                         request_id:requestId,
                         identity_number:identityNumber,
-                        consent:true
-                      }
+                      consent:true
                     });
                     const status=result.order?.status||"pending";
                     note.textContent=status==="success"
