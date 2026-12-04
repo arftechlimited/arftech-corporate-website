@@ -1,0 +1,32 @@
+/* My Activity drawer and transaction detail presentation */
+.my-activity-launch{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:13px 16px;border:1px solid #dce8df;border-radius:13px;background:#fff;color:#17221b;text-align:left;cursor:pointer;box-shadow:0 4px 14px #102d2008}
+.my-activity-launch:hover{border-color:#a9cdb4;background:#f7fbf8}
+.my-activity-symbol{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:10px;background:#eaf4ed;color:#176b43;font-size:1.1rem;font-weight:800}
+.my-activity-copy strong,.my-activity-copy small{display:block}
+.my-activity-copy strong{font-size:.88rem}
+.my-activity-copy small{margin-top:3px;color:#718078;font-size:.73rem}
+.my-activity-dialog{position:fixed;inset:0 0 0 auto;width:min(560px,100%);height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-left:1px solid #dce7df;border-radius:0;background:#f8fbf8;color:#17221b;box-shadow:-18px 0 60px #06180e24;overflow:auto}
+.my-activity-dialog::backdrop{background:#07170d99;backdrop-filter:blur(2px)}
+.my-activity-head{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;gap:16px;padding:24px 22px 17px;background:#fff;border-bottom:1px solid #e5ece6}
+.my-activity-head h2{margin:5px 0 3px;font-size:1.35rem;letter-spacing:-.03em}
+.my-activity-head p{margin:0;color:#718078;font-size:.8rem}
+.my-activity-close{width:36px;height:36px;flex:0 0 36px;border:1px solid #e1e9e3;border-radius:10px;background:#fff;color:#405347;font-size:1.35rem;cursor:pointer}
+.my-activity-body{padding:18px 20px 30px}
+#my-activity-dialog #wallet-history-tools{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:0 0 14px;padding:0;border:0;background:transparent}
+#my-activity-dialog #wallet-history-tools input{grid-column:1/-1}
+#my-activity-dialog #wallet-history-tools input,#my-activity-dialog #wallet-history-tools select{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #dce6de;border-radius:10px;background:#fff;font:inherit;font-size:.83rem}
+#my-activity-dialog #wallet-transactions{display:grid;gap:9px}
+#my-activity-dialog #wallet-transactions .account-order{padding:14px;border:1px solid #e1e9e3;border-radius:12px;background:#fff;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
+#my-activity-dialog #wallet-transactions .account-order:hover{border-color:#a9cdb4;transform:translateY(-1px)}
+#my-activity-dialog #wallet-transactions .account-order:focus-visible{outline:3px solid #72b78b;outline-offset:2px}
+#my-activity-dialog #wallet-transactions .account-order-head{align-items:flex-start}
+#my-activity-dialog #wallet-transactions .account-order-head strong:last-child{color:#145b38;white-space:nowrap}
+.customer-transaction-detail{width:min(420px,calc(100% - 24px));max-width:420px;margin:auto;padding:20px;border:1px solid #dce7df;border-radius:17px;background:#fff;color:#17221b;box-shadow:0 24px 80px #06180e38}
+.customer-transaction-detail::backdrop{background:#07170dcc;backdrop-filter:blur(3px)}
+.transaction-detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-bottom:14px;border-bottom:1px solid #edf1ed}
+.transaction-detail-head h3{margin:5px 0 0;font-size:1.15rem}
+.transaction-detail-list{display:grid;grid-template-columns:1fr auto;gap:12px;margin:18px 0}
+.transaction-detail-list dt{color:#718078;font-size:.82rem}
+.transaction-detail-list dd{margin:0;text-align:right;font-size:.84rem;font-weight:750;overflow-wrap:anywhere}
+.transaction-detail-footnote{margin:14px 0 0;padding-top:12px;border-top:1px solid #edf1ed;color:#718078;font-size:.74rem;line-height:1.5}
+@media(max-width:600px){.my-activity-head{padding:20px 15px 14px}.my-activity-body{padding:14px 12px 24px}#my-activity-dialog #wallet-history-tools{gap:7px}#my-activity-dialog #wallet-history-tools input,#my-activity-dialog #wallet-history-tools select{font-size:.78rem;padding:9px}}
