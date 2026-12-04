@@ -19,7 +19,7 @@ test("expiry restores stock only after a guarded reserved-to-expired transition"
   const result = await expireStockReservations(db as never);
   assert.deepEqual(result, { expired: 1, restoredUnits: 3 });
   assert.match(statements[0]!, /status='reserved' AND expires_at <= now\(\)/);
-  assert.match(statements[0]!, /FOR UPDATE SKIP LOCKED/);
+  assert.match(statements[0]!, /ORDER BY expires_at,id\\s+LIMIT \\$1::integer\\s+FOR UPDATE SKIP LOCKED/);
   assert.match(statements[1]!, /status='reserved' AND expires_at <= now\(\)/);
   assert.match(statements[1]!, /RETURNING id/);
   assert.match(statements[2]!, /stock_quantity=stock_quantity\+\$2::integer/);
