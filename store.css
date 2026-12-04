@@ -247,3 +247,12 @@
  .store-category{font-size:11px;padding:8px}
  .store-product-copy{overflow-wrap:anywhere}
 }
+
+
+/* Slightly tighter mobile hero spacing for the first-screen composition. */
+@media(max-width:640px){
+ .store-hero{padding-top:44px;padding-bottom:42px}
+ .store-overline{margin:6px 0 9px}
+ .store-hero h1{margin-top:0}
+ .store-lead{margin:12px 0 15px}
+}
