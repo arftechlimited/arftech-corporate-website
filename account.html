@@ -129,7 +129,8 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <label for="airtime-mobile">Recipient phone number</label>
 <input id="airtime-mobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" pattern="0[789][0-9]{9}" placeholder="08012345678" required>
 <label for="airtime-amount">Amount (₦50–₦5,000)</label>
-<input id="airtime-amount" type="number" inputmode="numeric" min="50" max="5000" step="1" value="100" placeholder="100" required>
+<input id="airtime-amount" type="number" inputmode="numeric" min="100" max="10000" step="1" value="100" placeholder="100" aria-describedby="airtime-amount-help" required>
+<p id="airtime-amount-help" class="account-note">You can buy airtime from ₦100 to ₦10,000.</p>
 <button id="airtime-purchase-submit" class="account-action" type="submit">Review airtime purchase</button>
 <p id="airtime-purchase-note" class="account-note" role="status" aria-live="polite"></p>
 </form>
