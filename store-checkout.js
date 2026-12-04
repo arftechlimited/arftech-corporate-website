@@ -23,9 +23,9 @@ dialog.innerHTML=[
 '<label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="16"></label>',
 '<label>Delivery instructions <span>(optional)</span><input name="deliveryNote" maxlength="220" placeholder="Landmark or directions"></label></div></section>',
 '<section class="store-checkout-section"><h3>Payment preference</h3><div class="store-checkout-choice">',
-'<label><input type="radio" name="paymentMethod" value="wallet" checked> ARFTECH Wallet</label>',
-'<label><input type="radio" name="paymentMethod" value="paystack"> Pay online</label></div>',
-'<p class="store-checkout-note">Choose your preferred method. No payment is initiated at this stage.</p></section>',
+'<label><input type="radio" name="paymentMethod" value="paystack" checked> Pay with Paystack <span>(guest checkout · no account required)</span></label>',
+'<label><input type="radio" name="paymentMethod" value="wallet"> ARFTECH Wallet <span>(sign-in required)</span></label></div>',
+'<p class="store-checkout-note" id="checkout-payment-note">Pay securely with Paystack as a guest. You do not need an ARFTECH account.</p><a class="store-checkout-wallet-login" id="checkout-wallet-login" href="account.html" hidden>Sign in to use your ARFTECH Wallet ↗</a></section>',
 '<div class="store-checkout-total" id="checkout-total"></div>',
 '<div class="store-checkout-actions"><button class="store-checkout-secondary" type="button" data-checkout-close>Cancel</button><button class="store-checkout-review" type="submit">Review order →</button></div>',
 '<p class="store-checkout-feedback" id="checkout-feedback" role="status" aria-live="polite"></p></form>',
@@ -35,7 +35,7 @@ dialog.innerHTML=[
 ].join("");
 document.body.append(dialog);
 let current=null,quantity=1;
-const form=dialog.querySelector("#checkout-details-form"), addressFields=dialog.querySelector("#checkout-address-fields"), reviewPanel=dialog.querySelector("#checkout-review-panel");
+const form=dialog.querySelector("#checkout-details-form"), addressFields=dialog.querySelector("#checkout-address-fields"), reviewPanel=dialog.querySelector("#checkout-review-panel"), paymentNote=dialog.querySelector("#checkout-payment-note"), walletLogin=dialog.querySelector("#checkout-wallet-login"), emailInput=form.elements.email;
 const close=()=>dialog.close();
 dialog.querySelector(".store-checkout-close").addEventListener("click",close);
 dialog.querySelector("[data-checkout-close]").addEventListener("click",close);
@@ -57,6 +57,14 @@ function open(item){
  dialog.querySelector("#checkout-product").innerHTML='<div><strong>'+safe(current.name)+'</strong><span>Available stock: '+stock+'</span></div><label>Quantity<input id="checkout-quantity" type="number" min="1" max="'+stock+'" value="1" inputmode="numeric"></label><strong>'+money(price)+' each</strong>';
  dialog.querySelector("#checkout-quantity").addEventListener("input",updateTotal);updateTotal();dialog.showModal();
 }
+function updatePaymentChoice(){
+ const wallet=form.querySelector('input[name="paymentMethod"]:checked')?.value==="wallet";
+ emailInput.required=!wallet;
+ paymentNote.textContent=wallet?"ARFTECH Wallet is available only after you sign in to your ARFTECH digital account. No wallet balance is used until you confirm payment.":"Pay securely with Paystack as a guest. You do not need an ARFTECH account.";
+ walletLogin.hidden=!wallet;
+}
+form.querySelectorAll('input[name="paymentMethod"]').forEach(input=>input.addEventListener("change",updatePaymentChoice));
+updatePaymentChoice();
 dialog.querySelectorAll('input[name="deliveryMethod"]').forEach(input=>input.addEventListener("change",()=>{
  const delivery=form.querySelector('input[name="deliveryMethod"]:checked')?.value==="delivery";
  addressFields.hidden=!delivery;["address","city","state"].forEach(name=>{form.elements[name].required=delivery;});
@@ -69,11 +77,11 @@ form.addEventListener("submit",event=>{
  '<dt>Product</dt><dd>'+safe(current.name)+'</dd><dt>Quantity</dt><dd>'+quantity+'</dd>'+
  '<dt>Customer</dt><dd>'+safe(values.get("fullName"))+'</dd><dt>Phone</dt><dd>'+safe(values.get("phone"))+'</dd>'+
  '<dt>Email</dt><dd>'+safe(values.get("email")||"Not provided")+'</dd><dt>Delivery</dt><dd>'+safe(destination)+'</dd>'+
- '<dt>Payment preference</dt><dd>'+(values.get("paymentMethod")==="wallet"?"ARFTECH Wallet":"Pay online")+'</dd>'+
+ '<dt>Payment preference</dt><dd>'+(values.get("paymentMethod")==="wallet"?"ARFTECH Wallet (account sign-in required)":"Paystack (guest checkout; no account required)")+'</dd>'+
  '<dt>Product subtotal</dt><dd>'+money(current.price*quantity)+'</dd><dt>Delivery fee</dt><dd>To be confirmed</dd></dl>';
  reviewPanel.hidden=false;
  dialog.querySelector(".store-checkout-steps").innerHTML="<span>1. Details ✓</span><span class='active'>2. Review</span><span>3. Payment</span>";
- dialog.querySelector("#checkout-feedback").textContent="Review prepared. Nothing has been sent or charged.";
+ dialog.querySelector("#checkout-feedback").textContent=values.get("paymentMethod")==="wallet"?"Review prepared. Sign in is required for wallet payment; nothing has been sent or charged.":"Review prepared. Guest Paystack payment will be available when secure checkout is connected. Nothing has been sent or charged.";
  reviewPanel.scrollIntoView({behavior:"smooth",block:"nearest"});
 });
 root.addEventListener("click",event=>{
