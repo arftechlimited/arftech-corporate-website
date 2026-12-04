@@ -50,7 +50,7 @@ function updateTotal(){
 function open(item){
  const price=Number(item.price),stock=Number(item.stock);
  if(!Number.isFinite(price)||price<=0||!Number.isInteger(stock)||stock<1)return;
- current={name:item.name,id:item.id,price:price,stock:stock};quantity=1;form.reset();
+ current={name:item.name,id:item.id,price:price,stock:stock};quantity=1;form.reset();updatePaymentChoice();
  form.querySelectorAll('input[name="deliveryMethod"]').forEach(i=>i.dispatchEvent(new Event("change")));
  reviewPanel.hidden=true;dialog.querySelector("#checkout-feedback").textContent="";
  dialog.querySelector(".store-checkout-steps").innerHTML="<span class='active'>1. Details</span><span>2. Review</span><span>3. Payment</span>";
