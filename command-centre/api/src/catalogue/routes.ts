@@ -164,6 +164,53 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
       res.status(503).json({ error: "product_update_temporarily_unavailable" });
     }
   });
+  router.patch("/catalogue/products/:productId/stock", requireAnyRole(...roles), async (req, res) => {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    const productIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!productIdPattern.test(productId)) { res.status(400).json({ error: "invalid_product_id" }); return; }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    const parsed = z.object({ stockQuantity: z.number().int().min(0).max(100000000) }).safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_stock_quantity" }); return; }
+    try {
+      const product = await db.transaction(async tx => {
+        const actor = await tx.query<{ id: string }>(
+          `SELECT u.id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+           JOIN organisations o ON o.id=m.organisation_id
+           WHERE u.identity_subject=$2 AND u.is_active=true
+             AND m.membership_status='active' AND o.status='active'
+           LIMIT 1 FOR SHARE OF u,m`,
+          [principal.organisationId, principal.subject]);
+        const actorId = actor.rows[0]?.id;
+        if (!actorId) throw new Error("active_organisation_membership_required");
+        const saved = await tx.query<ProductRow>(
+          `UPDATE catalogue_products
+           SET stock_quantity=$3::integer,
+               availability=CASE WHEN $3::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,
+               updated_by_user_id=$4::uuid, updated_at=now()
+           WHERE id=$1::uuid AND organisation_id=$2::uuid
+           RETURNING ${productSelect}`,
+          [productId, principal.organisationId, parsed.data.stockQuantity, actorId]);
+        const row = saved.rows[0];
+        if (!row) throw new Error("catalogue_product_not_found");
+        await tx.query(
+          `INSERT INTO audit_events
+           (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.stock_quantity_updated','catalogue_product',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(), principal.organisationId, actorId, row.id, randomUUID(),
+            JSON.stringify({ stockQuantity: parsed.data.stockQuantity })]);
+        return present(row);
+      });
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ product });
+    } catch (error) {
+      if (error instanceof Error && error.message === "active_organisation_membership_required") { res.status(403).json({ error: "active_organisation_membership_required" }); return; }
+      if (error instanceof Error && error.message === "catalogue_product_not_found") { res.status(404).json({ error: "catalogue_product_not_found" }); return; }
+      res.status(503).json({ error: "stock_quantity_update_temporarily_unavailable" });
+    }
+  });
+
   const productIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const decisionRoles = ["super_admin"] as const;
 
