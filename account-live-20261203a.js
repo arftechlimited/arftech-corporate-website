@@ -1040,20 +1040,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
       return;
     }
     showNote("Signed in successfully.", "success");
-    await document.querySelector("#wallet-activity-refresh")?.addEventListener("click", async event => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  button.textContent = "Refreshing…";
-  showSectionNote("#wallet-note", "Refreshing your wallet balance and transaction history…");
-  try {
-    await loadCustomerWallet();
-  } finally {
-    button.disabled = false;
-    button.textContent = "Refresh activity";
-  }
-});
-
-refreshSession();
+    await refreshSession();
 
   } catch (error) {
     reportError(error);
@@ -1223,5 +1210,18 @@ serviceSearch?.addEventListener("input", () => {
 });
 serviceOptions.forEach(option => option.addEventListener("click", closeServiceCentre));
 
+
+document.querySelector("#wallet-activity-refresh")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = "Refreshing…";
+  showSectionNote("#wallet-note", "Refreshing your wallet balance and transaction history…");
+  try {
+    await loadCustomerWallet();
+  } finally {
+    button.disabled = false;
+    button.textContent = "Refresh activity";
+  }
+});
 
 refreshSession();
