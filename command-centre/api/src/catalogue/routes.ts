@@ -55,7 +55,7 @@ interface ProductRow {
   specifications: Record<string, unknown>; image_urls: string[];
   video_url: string | null; brochure_url: string | null; price: string | null;
   currency: string; availability: string; stock_quantity: number; verified: boolean; payment_enabled: boolean;
-  workflow_status: string; is_published: boolean; created_at: Date | string; updated_at: Date | string;
+  workflow_status: string; is_published: boolean; reserved_quantity?: number; created_at: Date | string; updated_at: Date | string;
 }
 const productSelect = `id,category,name,description,specifications,image_urls,video_url,brochure_url,
   price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,created_at,updated_at`;
@@ -495,10 +495,17 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
     try {
       const rows = await db.query<ProductRow>(
         `SELECT p.id,p.category,p.name,p.description,p.specifications,p.image_urls,p.video_url,p.brochure_url,
-                p.price::text AS price,p.currency,p.availability,p.stock_quantity,p.verified,p.payment_enabled,
-                p.workflow_status,p.is_published,p.created_at,p.updated_at
+                p.price::text AS price,p.currency,p.availability,p.stock_quantity,
+                COALESCE(reservations.reserved_quantity,0)::integer AS reserved_quantity,
+                p.verified,p.payment_enabled,p.workflow_status,p.is_published,p.created_at,p.updated_at
          FROM catalogue_products p
          JOIN organisations o ON o.id=p.organisation_id
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(SUM(r.quantity),0)::integer AS reserved_quantity
+           FROM store_inventory_reservations r
+           WHERE r.organisation_id=p.organisation_id AND r.product_id=p.id
+             AND r.status='reserved' AND r.expires_at > now()
+         ) reservations ON true
          WHERE o.slug=$1 AND o.status='active'
            AND p.workflow_status='approved' AND p.is_published=true AND p.verified=true
          ORDER BY p.category,p.published_at DESC,p.name ASC
@@ -506,7 +513,10 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
         [organisationSlug]);
       res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       res.setHeader("X-Content-Type-Options", "nosniff");
-      res.status(200).json({ products: rows.rows.map(present) });
+      res.status(200).json({ products: rows.rows.map(row => {
+        const availableStock = Math.max(0, Number(row.stock_quantity) - Number(row.reserved_quantity || 0));
+        return present({ ...row, stock_quantity: availableStock });
+      }) });
     } catch {
       res.status(503).json({ error: "public_catalogue_temporarily_unavailable" });
     }
