@@ -230,3 +230,18 @@
  .dash-hero .dash-topline{flex-direction:column;align-items:flex-start}
  .dash-main{padding:14px 11px}
 }
+
+
+/* Mobile dashboard readability and keyboard/touch access. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media(max-width:600px){
+ .dash-eyebrow{font-size:12px;line-height:1.5}
+ .dash-nav a{min-height:44px;font-size:14px}
+ .dash-section-head a,.dash-link{font-size:13px;line-height:1.45}
+ .dash-stat span,.dash-stat small{font-size:13px;line-height:1.45}
+ .dash-action small,.account-order p,.account-order-items{font-size:13px;line-height:1.55}
+ .account-form label,.field-label{font-size:14px;line-height:1.45}
+ .account-form input,.account-form select,.account-form button{font-size:16px;min-height:48px}
+ .account-tabs button,.account-action,.signout{min-height:44px}
+}
+.dash-nav a:focus-visible,.dash-action:focus-visible,.account-action:focus-visible,.account-tabs button:focus-visible,.signout:focus-visible{outline:3px solid #31c878;outline-offset:3px}
