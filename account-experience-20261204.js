@@ -55,18 +55,16 @@
         card.hidden=!showNetwork;
         const list=$(".data-plan-list",card);
         if(!list)return;
-        const items=$$(".data-plan-item",list);
-        items.forEach(item=>{
+        const items=$(".data-plan-item",list);
+        items.forEach((item,index)=>{
+          if(item.dataset.originalOrder===undefined)item.dataset.originalOrder=String(index);
           const label=item.textContent.toLowerCase();
           const validity=category.value==="all"||label.includes(category.value);
           item.hidden=!!((q&&!label.includes(q))||!validity);
         });
-        if(sort.value!=="default"){
-          items.sort((a,b)=>{
-            const price=node=>Number((node.querySelector(".data-plan-price")?.textContent||"").replace(/[^0-9.]/g,""))||0;
-            return sort.value==="low"?price(a)-price(b):price(b)-price(a);
-          }).forEach(item=>list.append(item));
-        }
+        const price=node=>Number((node.querySelector(".data-plan-price")?.textContent||"").replace(/[^0-9.]/g,""))||0;
+        const ordered=[...items].sort((a,b)=>sort.value==="low"?price(a)-price(b):sort.value==="high"?price(b)-price(a):Number(a.dataset.originalOrder)-Number(b.dataset.originalOrder));
+        if(ordered.some((item,index)=>item!==items[index]))ordered.forEach(item=>list.append(item));
       });
     };
     [network,category,search,sort].forEach(control=>control.addEventListener("input",apply));
