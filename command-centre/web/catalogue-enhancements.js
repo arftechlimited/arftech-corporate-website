@@ -79,17 +79,18 @@
     const feedback = document.querySelector("#catalogueFeedback"), button = document.querySelector("#catalogueSaveButton");
     if (!validate(form)) return;
     const v = Object.fromEntries(new FormData(form));
+    const productId = form.dataset.richProductId;
     const payload = {
       category: v.category, name: String(v.name).trim(), description: String(v.description).trim(),
       specifications: collectSpecifications(form, form._catalogueExistingSpecifications),
       imageUrls: [v.image1, v.image2, v.image3].map(x => String(x || "").trim()).filter(Boolean),
-      videoUrl: String(v.videoUrl || "").trim(), brochureUrl: String(v.brochureUrl || "").trim(), stockQuantity: Number(v.stockQuantity)
+      videoUrl: String(v.videoUrl || "").trim(), brochureUrl: String(v.brochureUrl || "").trim(),
+      stockQuantity: Number(productId ? form.dataset.richStockQuantity : v.stockQuantity)
     };
     if (v.price) payload.price = String(v.price).trim();
     if (feedback) feedback.textContent = "Saving product information…";
     if (button) button.disabled = true;
     try {
-      const productId = form.dataset.richProductId;
       if (productId) {
         await api("/api/catalogue/products/" + encodeURIComponent(productId), { method: "PATCH", body: JSON.stringify(payload) });
         if (feedback) feedback.textContent = "Product draft updated. Submit it for review when ready.";
@@ -105,7 +106,7 @@
           } catch (error) { if (feedback) feedback.textContent = "Draft saved, but review or publishing remains incomplete: " + error.message; }
         } else if (feedback) feedback.textContent = "Product draft saved. Submit it for review when ready.";
       }
-      form.reset(); form.dataset.richProductId = ""; form._catalogueExistingSpecifications = {};
+      form.reset(); form.elements.stockQuantity.disabled = false; delete form.dataset.richStockQuantity; form.dataset.richProductId = ""; form._catalogueExistingSpecifications = {};
       form.querySelectorAll("textarea[name^='rich_'], textarea[name='description']").forEach(updateCounter);
       document.querySelector("#catalogueSaveButton").textContent = "Save product draft";
       document.querySelector("#cancelCatalogueEdit").hidden = true;
@@ -122,6 +123,8 @@
     try {
       const data = await api("/api/catalogue/products"), product = (data.products || []).find(item => item.id === id), specs = product?.specifications || {};
       form._catalogueExistingSpecifications = specs;
+      form.dataset.richStockQuantity = String(product?.stockQuantity ?? 0);
+      if (form.elements.stockQuantity) form.elements.stockQuantity.disabled = true;
       for (const [name] of fields) {
         const input = form.elements["rich_" + name]; if (!input) continue;
         const value = specs[name]; input.value = Array.isArray(value) ? value.join("\n") : (value || ""); updateCounter(input);
@@ -135,7 +138,7 @@
     if (edit) setTimeout(() => loadExtendedFields(edit), 250);
     if (event.target.closest("#cancelCatalogueEdit")) {
       const form = document.querySelector("#catalogueProductForm");
-      if (form) { form.dataset.richProductId = ""; form._catalogueExistingSpecifications = {}; form.querySelectorAll("textarea[name^='rich_']").forEach(input => { input.value = ""; updateCounter(input); }); }
+      if (form) { form.dataset.richProductId = ""; delete form.dataset.richStockQuantity; form.elements.stockQuantity.disabled = false; form._catalogueExistingSpecifications = {}; form.querySelectorAll("textarea[name^='rich_']").forEach(input => { input.value = ""; updateCounter(input); }); }
     }
   }, true);
   document.addEventListener("submit", event => {
