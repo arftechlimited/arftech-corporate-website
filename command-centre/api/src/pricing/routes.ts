@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
@@ -36,6 +36,44 @@ export function calculateSellingPrice(cost: number, mode: "fixed" | "percentage"
 
 export function createPricingRouter(db?: PricingDatabase): Router {
   const router = Router();
+  // Private machine-to-machine projection. The shared token is configured only
+  // in the two Render services; no supplier cost or markup field is returned.
+  router.get("/internal/pricing/services", async (req, res) => {
+    const configuredToken = process.env.PRICING_SYNC_TOKEN || "";
+    const configuredOrganisation = process.env.PRICING_SYNC_ORGANISATION_ID || "";
+    const supplied = req.header("authorization")?.match(/^Bearer ([^\\s]+)$/i)?.[1] || "";
+    const expectedBytes = Buffer.from(configuredToken);
+    const suppliedBytes = Buffer.from(supplied);
+    const tokenValid = expectedBytes.length >= 32 &&
+      suppliedBytes.length === expectedBytes.length &&
+      timingSafeEqual(suppliedBytes, expectedBytes);
+    if (!tokenValid) { res.status(401).json({ error: "unauthorized" }); return; }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(configuredOrganisation)) {
+      res.status(503).json({ error: "pricing_sync_not_configured" }); return;
+    }
+    try {
+      const result = await db?.query(
+        "SELECT item_key, selling_price_minor, currency, updated_at FROM commercial_pricing WHERE organisation_id=$1::uuid AND item_type='service' AND is_active=true ORDER BY item_key",
+        [configuredOrganisation],
+      );
+      if (!db) { res.status(503).json({ error: "pricing_not_configured" }); return; }
+      const prices = (result?.rows || []).map((row: Record<string, unknown>) => ({
+        itemKey: String(row.item_key),
+        sellingPriceMinor: Number(row.selling_price_minor),
+        currency: String(row.currency),
+        updatedAt: row.updated_at,
+      })).filter(row =>
+        row.itemKey.length > 0 &&
+        Number.isSafeInteger(row.sellingPriceMinor) &&
+        row.sellingPriceMinor > 0 &&
+        row.currency === "NGN"
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ prices });
+    } catch {
+      res.status(503).json({ error: "pricing_sync_temporarily_unavailable" });
+    }
+  });
   router.get("/admin/pricing", requireAnyRole(...adminRoles), async (req, res) => {
     const principal = req.principal!;
     if (!db || !principal.organisationId) { res.status(503).json({ error: "pricing_not_configured" }); return; }
