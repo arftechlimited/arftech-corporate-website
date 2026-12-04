@@ -63,7 +63,10 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     maxAge: 600,
   }), publicCatalogueRouter);
 
-  // Private server-to-server pricing sync authenticates with its dedicated secret, not a customer/staff session.\n  if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);\n\n  // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
+  // Private server-to-server pricing sync authenticates with its dedicated secret, not a customer/staff session.
+  if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);
+
+  // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
 
   // Until a real identity provider verifier is configured, protected routes fail closed.
