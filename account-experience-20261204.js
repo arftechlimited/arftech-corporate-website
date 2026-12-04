@@ -93,7 +93,8 @@
   }
   function enhanceProfile(){
     const form=$("#customer-profile-form"),card=$(".profile-card");
-    if(!form||!card||$("#profile-edit-toggle"))return;
+    const edit=$("#profile-edit-toggle"),dialog=$("#customer-profile-dialog");
+    if(!form||!card||!edit||!dialog)return;
     const country=$("#profile-country");
     if(country && country.tagName==="INPUT"){
       const select=make("select",{id:"profile-country",name:"country_code","aria-label":"Country"});
@@ -106,27 +107,32 @@
     const currencyLabel=$('label[for="profile-currency"]');
     if(currencyLabel)currencyLabel.hidden=true;
     if(currency)currency.hidden=true;
-    const edit=make("button",{id:"profile-edit-toggle",type:"button"},"Edit profile");
-    card.append(edit);
-    const actions=make("div",{id:"profile-actions"});
-    const cancel=make("button",{id:"profile-cancel",type:"button"},"Cancel");
     const save=$("#profile-save");
-    if(save){save.textContent="Save changes";actions.append(save,cancel);}
-    form.append(actions);
-    form.hidden=true;
-    let snapshot="";
-    edit.addEventListener("click",()=>{
-      snapshot=JSON.stringify({phone:$("#profile-phone")?.value||"",country:$("#profile-country")?.value||"NG"});
-      form.hidden=false;edit.hidden=true;$("#profile-phone")?.focus();
-    });
-    cancel.addEventListener("click",()=>{
-      try{const old=JSON.parse(snapshot);$("#profile-phone").value=old.phone;$("#profile-country").value=old.country;}catch{}
-      form.hidden=true;edit.hidden=false;
-    });
+    if(save)save.textContent="Save changes";
+    form.hidden=false;
+    if(!edit.dataset.bound){
+      edit.dataset.bound="true";
+      edit.addEventListener("click",()=>{
+        if(!dialog.open)dialog.showModal();
+        $("#profile-phone")?.focus();
+      });
+    }
+    const close=$("#close-customer-profile");
+    if(close&&!close.dataset.bound){
+      close.dataset.bound="true";
+      close.addEventListener("click",()=>dialog.close());
+    }
+    if(!dialog.dataset.bound){
+      dialog.dataset.bound="true";
+      dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+    }
     const note=$("#profile-note");
-    if(note)new MutationObserver(()=>{
-      if(note.dataset.state==="success"){form.hidden=true;edit.hidden=false;}
-    }).observe(note,{attributes:true,childList:true,characterData:true,subtree:true});
+    if(note&&!note.dataset.observed){
+      note.dataset.observed="true";
+      new MutationObserver(()=>{
+        if(note.dataset.state==="success")dialog.close();
+      }).observe(note,{attributes:true,childList:true,characterData:true,subtree:true});
+    }
   }
   function enhanceWalletAccount(){
     const panel=$("#wallet-account-panel");
