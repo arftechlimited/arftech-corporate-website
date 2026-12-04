@@ -127,6 +127,12 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 @media(max-width:600px){.dash-hero{margin:14px 0 18px;padding:21px 17px;border-radius:16px}.dash-hero .dash-title{font-size:1.8rem;margin-top:16px}.dash-hero .dash-subtitle{font-size:.88rem}.dash-hero-note{font-size:.68rem}.dash-launchpad{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:22px}.dash-launch{padding:12px 9px;gap:8px}.dash-launch-icon{width:33px;height:33px;flex-basis:33px;font-size:1rem}.dash-launch strong{font-size:.78rem}.dash-launch small{font-size:.66rem}}
 @media(prefers-reduced-motion:reduce){.dash-nav a,.dash-launch,.dash-stat,.dash-action,.account-action{transition:none}.dash-launch:hover,.dash-action:hover,.account-action:hover{transform:none}}
 
+
+/* Financial-first welcome overview */
+.welcome-report{margin:0 0 26px;padding:21px;border:1px solid #dfe9e2;border-radius:17px;background:linear-gradient(180deg,#f8fbf8,#fff)}
+.welcome-report-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}.welcome-report-head h2{font-size:1.15rem;margin:7px 0 4px;letter-spacing:-.02em}.welcome-report-head p{margin:0;color:var(--dash-muted);font-size:.84rem}.welcome-report-head>a,.welcome-report-links a{color:var(--dash-green);font-size:.8rem;font-weight:750;text-decoration:none}
+.welcome-finance-grid{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px}.welcome-finance-card,.welcome-record-card{display:flex;flex-direction:column;gap:6px;min-width:0;padding:15px;border:1px solid var(--dash-line);border-radius:12px;background:#fff;color:var(--dash-ink);text-decoration:none}.welcome-finance-card>span,.welcome-record-card>span{color:var(--dash-muted);font-size:.77rem;font-weight:700}.welcome-finance-card strong{font-size:1.35rem;letter-spacing:-.035em;overflow-wrap:anywhere}.welcome-finance-card small,.welcome-record-card small{color:var(--dash-muted);font-size:.7rem;line-height:1.35}.welcome-balance-card{background:#eff7f1;border-color:#cfe2d4}.welcome-record-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.welcome-record-card{gap:5px}.welcome-record-card strong{font-size:1.25rem}.welcome-record-card:hover,.welcome-finance-card[href]:hover{border-color:#a9cdb4}.welcome-report-links{display:flex;flex-wrap:wrap;gap:9px 18px;margin-top:15px}.welcome-report-footnote{margin:12px 0 0;color:#7a887f;font-size:.69rem;line-height:1.45}
+@media(max-width:600px){.welcome-report{padding:15px;margin-bottom:20px}.welcome-report-head{display:block}.welcome-report-head>a{display:inline-block;margin-top:10px}.welcome-finance-grid{grid-template-columns:1fr 1fr}.welcome-balance-card{grid-column:1/-1}.welcome-record-grid{grid-template-columns:1fr 1fr}.welcome-record-card:last-child{grid-column:1/-1}.welcome-report-links{display:grid;gap:9px}}
 </style>
 </head>
 <body>
@@ -197,6 +203,21 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <p class="dash-subtitle">Your connected services, wallet and account activity — organised in one secure place.</p>
 <p class="dash-hero-note">Digital services · Intelligence · Infrastructure</p>
 </div>
+<section class="welcome-report" aria-label="Financial and account overview">
+  <div class="welcome-report-head"><div><span class="dash-eyebrow">YOUR ACCOUNT AT A GLANCE</span><h2>Financial &amp; activity overview</h2><p>Key figures and recent records from your account.</p></div><a href="#wallet-transactions">View all transactions →</a></div>
+  <div class="welcome-finance-grid">
+    <a class="welcome-finance-card welcome-balance-card" href="#wallet"><span>Available wallet balance</span><strong id="welcome-wallet-balance">₦—</strong><small id="welcome-wallet-state">Loading verified balance…</small></a>
+    <div class="welcome-finance-card"><span>Recent money in</span><strong id="welcome-money-in">₦—</strong><small>Credits in the transactions shown below</small></div>
+    <div class="welcome-finance-card"><span>Recent money out</span><strong id="welcome-money-out">₦—</strong><small>Debits in the transactions shown below</small></div>
+  </div>
+  <div class="welcome-record-grid">
+    <a class="welcome-record-card" href="#orders"><span>Order records</span><strong id="welcome-orders-count">—</strong><small>Orders currently loaded</small></a>
+    <a class="welcome-record-card" href="#wallet-transactions"><span>Wallet records</span><strong id="welcome-transactions-count">—</strong><small>Posted transactions</small></a>
+    <a class="welcome-record-card" href="#orders"><span>Active requests</span><strong id="welcome-active-count">—</strong><small>Orders still in progress</small></a>
+  </div>
+  <div class="welcome-report-links"><a href="#wallet-transactions">Wallet statement &amp; transaction records</a><a href="#orders">Orders &amp; service request records</a><a href="#wallet">Wallet summary</a></div>
+  <p class="welcome-report-footnote">Figures update from your authenticated ARFTECH account. Money in/out reflects the transaction records loaded for this view, not an all-time accounting statement.</p>
+</section>
 <nav class="dash-launchpad" aria-label="Popular customer tasks">
 <a class="dash-launch" href="#airtime-purchase"><span class="dash-launch-icon">↗</span><span><strong>Buy airtime</strong><small>Top up a mobile line</small></span></a>
 <a class="dash-launch" href="#data-purchase"><span class="dash-launch-icon">▤</span><span><strong>Buy data</strong><small>Browse live bundles</small></span></a>
