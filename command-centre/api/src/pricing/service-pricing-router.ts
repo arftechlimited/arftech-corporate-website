@@ -11,6 +11,8 @@ const ServiceCode = z.enum(["NIN_VERIFICATION", "BVN_VERIFICATION"]);
 const PriceInput = z.object({
   providerCostKobo: z.number().int().positive().max(100_000_000),
   customerPriceKobo: z.number().int().positive().max(100_000_000),
+}).refine((price) => price.customerPriceKobo >= price.providerCostKobo, {
+  message: "Customer price cannot be below supplier cost",
 });
 const serviceCode = (value: string) => ServiceCode.safeParse(value);
 function secretMatches(expected: string, supplied: string | undefined): boolean {
@@ -70,6 +72,8 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         const row = pending.rows[0];
         if (!row) return "not_found";
         if (row.created_by === req.principal!.subject) return "separation_of_duties";
+        // Serialize approvals per service so concurrent approvals cannot leave two current prices.
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [row.service_code]);
         await tx.query(
           `UPDATE digital_service_price_versions SET status = 'superseded'
            WHERE service_code = $1 AND status = 'approved'`, [row.service_code],
