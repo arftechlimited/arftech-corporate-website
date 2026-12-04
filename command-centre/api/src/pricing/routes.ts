@@ -34,6 +34,14 @@ export function calculateSellingPrice(cost: number, mode: "fixed" | "percentage"
   return cost + amount;
 }
 
+export function toPrivateServicePrice(row: Record<string, unknown>) {
+  const itemKey = String(row.item_key ?? "");
+  const sellingPriceMinor = Number(row.selling_price_minor);
+  const currency = String(row.currency ?? "");
+  if (!itemKey || !Number.isSafeInteger(sellingPriceMinor) || sellingPriceMinor <= 0 || currency !== "NGN") return null;
+  return { itemKey, sellingPriceMinor, currency, updatedAt: row.updated_at };
+}
+
 export function createPricingRouter(db?: PricingDatabase): Router {
   const router = Router();
   // Private machine-to-machine projection. The shared token is configured only
@@ -57,17 +65,9 @@ export function createPricingRouter(db?: PricingDatabase): Router {
         [configuredOrganisation],
       );
       if (!db) { res.status(503).json({ error: "pricing_not_configured" }); return; }
-      const prices = (result?.rows || []).map((row: Record<string, unknown>) => ({
-        itemKey: String(row.item_key),
-        sellingPriceMinor: Number(row.selling_price_minor),
-        currency: String(row.currency),
-        updatedAt: row.updated_at,
-      })).filter(row =>
-        row.itemKey.length > 0 &&
-        Number.isSafeInteger(row.sellingPriceMinor) &&
-        row.sellingPriceMinor > 0 &&
-        row.currency === "NGN"
-      );
+      const prices = (result?.rows || [])
+        .map((row: Record<string, unknown>) => toPrivateServicePrice(row))
+        .filter((row): row is NonNullable<typeof row> => row !== null);
       res.setHeader("Cache-Control", "no-store");
       res.status(200).json({ prices });
     } catch {
