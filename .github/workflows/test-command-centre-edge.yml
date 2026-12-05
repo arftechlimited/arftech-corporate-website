@@ -1,0 +1,34 @@
+name: Validate Cloudflare edge bridge
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'command-centre/worker/**'
+      - '.github/workflows/**'
+  push:
+    branches:
+      - migration/cloudflare-workers-assessment
+    paths:
+      - 'command-centre/worker/**'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  command-centre-worker-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: command-centre/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Worker unit tests
+        run: node --test test/*.test.js
+      - name: Validate Wrangler Worker bundle without deploying
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/arftech-command-centre-worker --config wrangler.toml

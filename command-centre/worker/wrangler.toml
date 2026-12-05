@@ -1,0 +1,9 @@
+name = "arftech-command-centre-edge"
+main = "src/index.js"
+compatibility_date = "2026-12-05"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Bridge-stage upstream only. No production hostname binding or DNS change.
+COMMAND_CENTRE_API_ORIGIN = "https://arftech-command-centre-shq5.onrender.com"
