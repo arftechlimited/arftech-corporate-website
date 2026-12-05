@@ -73,7 +73,7 @@ export class PostgresDatabase implements ApprovalDatabase {
       try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
       throw error;
     } finally {
-      if (this.clientPerOperation) await client.end();
+      if (client instanceof Client) await client.end();
       else client.release();
     }
   }
