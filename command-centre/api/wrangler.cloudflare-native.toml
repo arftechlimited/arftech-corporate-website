@@ -2,7 +2,7 @@ name = "arftech-command-centre-native"
 main = "src/cloudflare-worker.ts"
 compatibility_date = "2026-12-05"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = true
+workers_dev = false
 preview_urls = false
 
 # Separate native-runtime candidate. Do not replace the production bridge
