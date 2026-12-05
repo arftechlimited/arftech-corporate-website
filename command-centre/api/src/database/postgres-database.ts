@@ -1,4 +1,4 @@
-import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import { Client, Pool, type PoolClient, type QueryResultRow } from "pg";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
 import type { SqlResult } from "../dashboard/postgres-overview-provider.js";
 
@@ -8,13 +8,19 @@ export interface DatabaseConfig {
   connectionTimeoutMs?: number;
   idleTimeoutMs?: number;
   ssl?: boolean;
+  workerMode?: boolean;
 }
 
 /** A real PostgreSQL pool with explicit transaction boundaries for repositories. */
 export class PostgresDatabase implements ApprovalDatabase {
-  private readonly pool: Pool;
+  private readonly pool?: Pool;
+  private readonly connectionString: string;
+  private readonly workerMode: boolean;
 
   constructor(config: DatabaseConfig) {
+    this.connectionString = config.connectionString;
+    this.workerMode = config.workerMode ?? false;
+    if (this.workerMode) return;
     this.pool = new Pool({
       connectionString: config.connectionString,
       max: config.maxConnections ?? 5,
@@ -33,12 +39,21 @@ export class PostgresDatabase implements ApprovalDatabase {
     sql: string,
     values: readonly unknown[] = [],
   ): Promise<SqlResult<Row>> {
-    const result = await this.pool.query(sql, [...values]);
+    if (this.workerMode) {
+      const client = new Client({ connectionString: this.connectionString });
+      await client.connect();
+      try {
+        const result = await client.query(sql, [...values]);
+        return { rows: result.rows as Row[] };
+      } finally { await client.end(); }
+    }
+    const result = await this.pool!.query(sql, [...values]);
     return { rows: result.rows as Row[] };
   }
 
   async transaction<T>(work: (tx: ApprovalTransaction) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
+    const client = this.workerMode ? new Client({ connectionString: this.connectionString }) : await this.pool!.connect();
+    if (this.workerMode) await (client as Client).connect();
     try {
       await client.query("BEGIN");
       const tx: ApprovalTransaction = {
@@ -54,13 +69,18 @@ export class PostgresDatabase implements ApprovalDatabase {
       try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
       throw error;
     } finally {
-      client.release();
+      if (this.workerMode) await (client as Client).end();
+      else (client as PoolClient).release();
     }
   }
 
   async checkReady(): Promise<boolean> {
     try {
-      await this.pool.query("SELECT 1");
+      if (this.workerMode) {
+        const client = new Client({ connectionString: this.connectionString });
+        await client.connect();
+        try { await client.query("SELECT 1"); } finally { await client.end(); }
+      } else await this.pool!.query("SELECT 1");
       return true;
     } catch {
       return false;
@@ -68,7 +88,7 @@ export class PostgresDatabase implements ApprovalDatabase {
   }
 
   async close(): Promise<void> {
-    await this.pool.end();
+    await this.pool?.end();
   }
 }
 
@@ -97,5 +117,6 @@ export function createDatabaseFromEnvironment(env: NodeJS.ProcessEnv = process.e
     connectionTimeoutMs: positiveInteger("PGCONNECT_TIMEOUT_MS", 5_000, 120_000),
     idleTimeoutMs: positiveInteger("PGIDLE_TIMEOUT_MS", 30_000, 600_000),
     ssl: sslValue === "true",
+    workerMode: env.CLOUDFLARE_WORKERS === "true",
   });
 }
