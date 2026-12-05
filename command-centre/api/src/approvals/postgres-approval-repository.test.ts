@@ -247,3 +247,27 @@ test("tiered authority requires the role assigned to the matching amount band", 
  assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
  assert.equal(calls.some(call=>call.sql.includes("INSERT INTO audit_events")),false);
 });
+
+test("division leads only list approvals they requested or were assigned", async () => {
+  const { db, calls } = fakeDatabase(() => []);
+  const repo = new PostgresApprovalRepository(db);
+  await repo.list({ ...scope, roles: ["division_lead"] }, {});
+  const listCall = calls.find((call) => call.sql.includes("FROM approvals a"));
+  assert.equal(listCall?.values[3], false);
+});
+
+test("division leads cannot read another user's approval history", async () => {
+  const { db, calls } = fakeDatabase(() => []);
+  const repo = new PostgresApprovalRepository(db);
+  await repo.listHistory({ ...scope, roles: ["division_lead"] }, "123e4567-e89b-42d3-a456-426614174002");
+  const historyCall = calls.find((call) => call.sql.includes("FROM approval_history h"));
+  assert.equal(historyCall?.values[3], false);
+});
+
+test("finance retains organisation-wide approval read access", async () => {
+  const { db, calls } = fakeDatabase(() => []);
+  const repo = new PostgresApprovalRepository(db);
+  await repo.list(scope, {});
+  const listCall = calls.find((call) => call.sql.includes("FROM approvals a"));
+  assert.equal(listCall?.values[3], true);
+});

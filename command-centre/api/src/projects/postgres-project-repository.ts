@@ -45,9 +45,9 @@ export class PostgresProjectRepository implements ProjectRepository {
        WHERE p.organisation_id = $1::uuid AND u.identity_subject = $2
          AND m.membership_status = 'active'
          AND ($3::text IS NULL OR p.division_id = $3)
-         AND ($4::boolean = true OR p.division_id = ANY($5::text[]))
+         AND ($4::boolean = true OR p.division_id = ANY($5::text[]) OR p.id = ANY($6::uuid[]))
        ORDER BY p.created_at DESC LIMIT 200`,
-      [scope.organisationId, scope.actorSubject, divisionId ?? null, scope.organisationWide, scope.divisionIds],
+      [scope.organisationId, scope.actorSubject, divisionId ?? null, scope.organisationWide, scope.divisionIds, scope.projectIds],
     );
     return result.rows.map(mapProject);
   }

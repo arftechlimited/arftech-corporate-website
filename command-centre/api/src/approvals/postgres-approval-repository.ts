@@ -26,6 +26,7 @@ interface ApprovalRow {
   created_at: Date | string;
 }
 const APPROVER_ROLES = ["super_admin", "executive", "finance", "division_lead"] as const;
+const ORGANISATION_WIDE_READ_ROLES = ["super_admin", "executive", "finance"] as const;
 function amountMinor(value: string): bigint { const [whole, fraction] = value.split("."); return BigInt(whole!) * 100n + BigInt(fraction!); }
 function matchingFinancialTier<T extends { max_amount: string }>(tiers: T[], amount: string): T | undefined { const requested=amountMinor(amount); return tiers.find(tier=>requested<=amountMinor(tier.max_amount)); }
 
@@ -136,7 +137,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
            WHERE m.organisation_id = h.organisation_id AND actor.identity_subject = $3 AND actor.is_active = true AND m.membership_status = 'active' AND o.status = 'active')
          AND ($4::boolean = true OR a.requested_by_user_id = (SELECT id FROM platform_users WHERE identity_subject = $3 LIMIT 1) OR a.assigned_to_user_id = (SELECT id FROM platform_users WHERE identity_subject = $3 LIMIT 1))
        ORDER BY h.created_at ASC, h.id ASC LIMIT 200`,
-      [scope.organisationId, approvalId, scope.actorSubject, scope.roles.some((role) => APPROVER_ROLES.includes(role as typeof APPROVER_ROLES[number]))],
+      [scope.organisationId, approvalId, scope.actorSubject, scope.roles.some((role) => ORGANISATION_WIDE_READ_ROLES.includes(role as typeof ORGANISATION_WIDE_READ_ROLES[number]))],
     );
     return result.rows.map((row) => ({ id: row.id, eventType: row.event_type, actorName: row.actor_name, actorEmail: row.actor_email, note: row.note, metadata: row.metadata, createdAt: new Date(row.created_at).toISOString() }));
   }
@@ -161,7 +162,7 @@ export class PostgresApprovalRepository implements ApprovalRepository {
        ORDER BY a.created_at DESC
        LIMIT 200`,
       [scope.organisationId, scope.actorSubject, filters.status ?? null,
-        scope.roles.some((role) => APPROVER_ROLES.includes(role as typeof APPROVER_ROLES[number]))],
+        scope.roles.some((role) => ORGANISATION_WIDE_READ_ROLES.includes(role as typeof ORGANISATION_WIDE_READ_ROLES[number]))],
     );
     return result.rows.map(mapApproval);
   }

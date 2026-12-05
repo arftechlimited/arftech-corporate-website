@@ -142,7 +142,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     try {
       const projects = ProjectListSchema.parse(await projectRepository.list({
         organisationId, actorSubject: principal.subject,
-        divisionIds: principal.divisionIds, organisationWide,
+        divisionIds: principal.divisionIds, projectIds: principal.projectIds, organisationWide,
       }, divisionId));
       res.status(200).json({ projects });
     } catch {
@@ -170,7 +170,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     try {
       const project = await projectRepository.create({
         organisationId, actorSubject: principal.subject,
-        divisionIds: principal.divisionIds, organisationWide,
+        divisionIds: principal.divisionIds, projectIds: principal.projectIds, organisationWide,
       }, parsed.data);
       res.status(201).json({ project });
     } catch {
