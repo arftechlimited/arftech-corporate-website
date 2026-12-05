@@ -43,7 +43,7 @@ jobs:
         run: npx wrangler deploy --dry-run
 
   deploy-isolated-worker:
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
+    if: (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || github.event_name == 'push'
     needs: test
     runs-on: ubuntu-latest
     environment: cloudflare-isolated-worker
