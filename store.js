@@ -252,7 +252,7 @@ function renderStore(selectedCategory = "All categories") {
   if (sortSelect) sortSelect.disabled = visible.length < 2;
 }
 async function loadPublicCatalogue(){
-  const apiBase = document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "");
+  const apiBase = document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\/$/, "");
   if (!apiBase) {
     productRoot.innerHTML = '<div class="store-empty-state"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';
     return;
