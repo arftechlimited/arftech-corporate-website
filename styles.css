@@ -408,3 +408,16 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
     padding-bottom:max(22px, env(safe-area-inset-bottom));
   }
 }
+
+
+/* Mobile navigation drawer: keep all links reachable on short screens. */
+@media(max-width:640px){
+  .nav{
+    max-height:calc(100dvh - 72px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+    padding-bottom:max(22px, env(safe-area-inset-bottom));
+  }
+}
