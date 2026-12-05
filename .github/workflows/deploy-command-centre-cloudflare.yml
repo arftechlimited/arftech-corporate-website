@@ -15,12 +15,14 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      GH_TOKEN: ${{ github.token }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -81,7 +83,10 @@ jobs:
           LIST_STATUS="$(curl -sS -o /tmp/hyperdrive-list.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API")"
           if [ "$LIST_STATUS" != "200" ]; then
             echo "Cloudflare Hyperdrive list failed (HTTP $LIST_STATUS):"
-            jq -r '.errors[]?.message // "No API error detail returned"' /tmp/hyperdrive-list.json
+            ERROR="$(jq -r '[.errors[]?.message] | join("; ")' /tmp/hyperdrive-list.json)"
+            echo "${ERROR:-No API error detail returned}"
+            PR_NUMBER="$(gh pr list --head "$GITHUB_REF_NAME" --json number --jq '.[0].number' || true)"
+            if [ -n "$PR_NUMBER" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="Cloudflare Hyperdrive permission/provisioning check: HTTP $LIST_STATUS — ${ERROR:-No API error detail returned}. No credentials were exposed."; fi
             exit 1
           fi
           HYPERDRIVE_ID="$(jq -r '.result[]? | select(.name == "arftech-command-centre-production") | .id' /tmp/hyperdrive-list.json | head -n1)"
@@ -89,7 +94,10 @@ jobs:
             CREATE_STATUS="$(curl -sS -X POST -o /tmp/hyperdrive-create.json -w '%{http_code}' "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/hyperdrive-origin.json)"
             if [ "$CREATE_STATUS" != "200" ]; then
               echo "Cloudflare Hyperdrive creation failed (HTTP $CREATE_STATUS):"
-              jq -r '.errors[]?.message // "No API error detail returned"' /tmp/hyperdrive-create.json
+              ERROR="$(jq -r '[.errors[]?.message] | join("; ")' /tmp/hyperdrive-create.json)"
+              echo "${ERROR:-No API error detail returned}"
+              PR_NUMBER="$(gh pr list --head "$GITHUB_REF_NAME" --json number --jq '.[0].number' || true)"
+              if [ -n "$PR_NUMBER" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="Cloudflare Hyperdrive creation: HTTP $CREATE_STATUS — ${ERROR:-No API error detail returned}. No credentials were exposed."; fi
               exit 1
             fi
             HYPERDRIVE_ID="$(jq -r '.result.id // empty' /tmp/hyperdrive-create.json)"
