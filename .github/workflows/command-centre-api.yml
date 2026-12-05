@@ -6,11 +6,13 @@ on:
       - "command-centre/api/**"
       - "command-centre/web/**"
       - ".github/workflows/command-centre-api.yml"
+      - "customer-service-centre-20261204.js"
   pull_request:
     paths:
       - "command-centre/api/**"
       - "command-centre/web/**"
       - ".github/workflows/command-centre-api.yml"
+      - "customer-service-centre-20261204.js"
 
 permissions:
   contents: read
@@ -38,3 +40,32 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  customer-interface:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check customer interface JavaScript syntax
+        run: node --check customer-service-centre-20261204.js
+      - name: Verify identity preview safety gates
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          import assert from "node:assert/strict";
+          const source = readFileSync("customer-service-centre-20261204.js", "utf8");
+          assert.match(source, /catalogue\.consent_version/);
+          assert.match(source, /catalogue\.customer_prices/);
+          assert.match(source, /priceConfirmed/);
+          assert.match(source, /Identity submission, provider processing and wallet deductions remain disabled/);
+          assert.match(source, /This is not an active consent or authorization/);
+          assert.match(source, /Preview acknowledged — not consent/);
+          assert.doesNotMatch(source, /Confirm consent/);
+          assert.doesNotMatch(source, /authorise ARFTECH to send only the information required to Arewa Smart/);
+          assert.doesNotMatch(source, /arftechSubmitIdentity|arftechCreateIdentityOrder/);
+          console.log("Identity preview safety checks passed.");
+          NODE

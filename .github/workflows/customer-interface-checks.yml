@@ -1,0 +1,42 @@
+name: Customer interface checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "customer-service-centre-20261204.js"
+      - ".github/workflows/customer-interface-checks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "customer-service-centre-20261204.js"
+      - ".github/workflows/customer-interface-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  customer-interface:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: node --check customer-service-centre-20261204.js
+      - name: Verify identity preview safety gates
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          import assert from "node:assert/strict";
+          const source = readFileSync("customer-service-centre-20261204.js", "utf8");
+          assert.match(source, /catalogue\.consent_version/);
+          assert.match(source, /catalogue\.customer_prices/);
+          assert.match(source, /priceConfirmed/);
+          assert.match(source, /Identity submission, provider processing and wallet deductions (?:remain|are still) disabled/);
+          assert.doesNotMatch(source, /arftechSubmitIdentity|arftechCreateIdentityOrder/);
+          console.log("Identity preview requires current consent and approved customer price; submission remains disabled.");
+          NODE
