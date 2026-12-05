@@ -1,0 +1,12 @@
+name = "arftech-command-centre-db-probe"
+main = "src/cloudflare-hyperdrive-probe.ts"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+# Separate diagnostic Worker. This does not alter the production bridge.
+# PROBE_TOKEN must be configured as a Worker secret before deployment.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "d4e16d6e98624bb5a4503a604a090ef4"
