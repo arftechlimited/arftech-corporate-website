@@ -2,7 +2,7 @@ name = "arftech-public-catalogue"
 main = "worker.js"
 compatibility_date = "2026-12-05"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = false
+workers_dev = true
 preview_urls = false
 
 [[hyperdrive]]
