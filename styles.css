@@ -395,3 +395,16 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
   .header-shortcut{width:47px;font-size:7px}
   .menu-toggle{flex-basis:44px;min-width:44px;padding:8px}
 }
+
+
+/* Mobile navigation drawer: keep all links reachable on short screens. */
+@media(max-width:640px){
+  .nav{
+    max-height:calc(100dvh - 72px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+    padding-bottom:max(22px, env(safe-area-inset-bottom));
+  }
+}
