@@ -259,9 +259,9 @@ async function loadPublicCatalogue(){
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
   productRoot.setAttribute("aria-live", "polite");
-  productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Loading the collection…</h3><p>Products will appear here shortly.</p></div>';
+  productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Connecting to the collection…</h3><p>The catalogue service may be waking up. Please keep this page open while the products load.</p></div>';
 
   try {
     const response = await fetch(apiBase + "/public/catalogue/products", {
