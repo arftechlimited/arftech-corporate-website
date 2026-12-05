@@ -62,12 +62,17 @@ test("returns only the public catalogue projection and closes the client", async
   let sqlSeen = "";
   let valuesSeen;
   let closed = false;
+  const statements = [];
   class FakeClient {
     constructor(config) {
       assert.equal(config.connectionString, "postgres://hyperdrive");
     }
     async connect() {}
     async query(sql, values) {
+      statements.push(sql);
+      if (sql === "BEGIN READ ONLY" || sql === "COMMIT" || sql === "ROLLBACK") {
+        return { rows: [] };
+      }
       sqlSeen = sql;
       valuesSeen = values;
       return { rows: [{
@@ -99,6 +104,8 @@ test("returns only the public catalogue projection and closes the client", async
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(valuesSeen[0], "arftech-limited");
+  assert.equal(statements[0], "BEGIN READ ONLY");
+  assert.equal(statements[2], "COMMIT");
   assert.match(sqlSeen, /workflow_status = 'approved'/);
   assert.match(sqlSeen, /is_published = true/);
   assert.match(sqlSeen, /verified = true/);
