@@ -1,0 +1,15 @@
+name = "arftech-public-catalogue"
+main = "worker.js"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+# Add the real Hyperdrive ID only after the dedicated Command Centre
+# catalogue connection has been created and verified.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "REPLACE_WITH_COMMAND_CENTRE_CATALOGUE_HYPERDRIVE_ID"
+
+[vars]
+PUBLIC_CATALOGUE_ORGANISATION_SLUG = "arftech-limited"
