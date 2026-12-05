@@ -25,6 +25,7 @@ async function getApiHandler(env: Env): Promise<(request: Request) => Promise<Re
       process.env.PORT = String(API_PORT);
       process.env.COMMAND_CENTRE_SERVE_STATIC = "false";
       process.env.PG_CLIENT_PER_OPERATION = "true";
+      process.env.CLOUDFLARE_WORKER = "true";
 
       // Import only after Worker bindings have been copied into the legacy
       // bootstrap's environment. server.ts creates the Express HTTP server.
@@ -40,7 +41,9 @@ export default {
     try {
       const handler = await getApiHandler(env);
       const response = await handler(request);
-      if (response.status !== 404 || !["GET", "HEAD"].includes(request.method)) {
+      const pathname = new URL(request.url).pathname;
+      const isApiPath = pathname === "/healthz" || pathname === "/readyz" || pathname.startsWith("/api/") || pathname.startsWith("/auth/");
+      if (response.status !== 404 || isApiPath || !["GET", "HEAD"].includes(request.method)) {
         return response;
       }
       // The Express app deliberately skips filesystem static serving in Workers.
