@@ -48,7 +48,17 @@ export default {
       }
       // The Express app deliberately skips filesystem static serving in Workers.
       // Cloudflare Assets owns the dashboard files and immutable static assets.
-      return env.ASSETS.fetch(request);
+      const assetResponse = await env.ASSETS.fetch(request);
+      if (assetResponse.headers.get("content-type")?.includes("text/html")) {
+        const headers = new Headers(assetResponse.headers);
+        headers.set("Cache-Control", "no-store");
+        return new Response(assetResponse.body, {
+          status: assetResponse.status,
+          statusText: assetResponse.statusText,
+          headers,
+        });
+      }
+      return assetResponse;
     } catch {
       return Response.json(
         { status: "unavailable", service: "arftech-command-centre" },
