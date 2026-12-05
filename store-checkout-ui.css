@@ -1,0 +1,17 @@
+/* ARFTECH Unique Store — checkout choice dialog */
+.store-checkout-dialog{width:min(520px,calc(100% - 28px));max-width:none;padding:26px;border:1px solid rgba(17,23,19,.12);background:#f7f9f5;color:#17221a;box-shadow:0 24px 90px rgba(0,0,0,.3)}
+.store-checkout-dialog::backdrop{background:rgba(8,14,10,.72);backdrop-filter:blur(3px)}
+.store-checkout-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}
+.store-checkout-kicker{font-size:9px;letter-spacing:.18em;color:#008f46;font-weight:800}
+.store-checkout-head h2{font:700 clamp(28px,5vw,38px)/1.1 Manrope,sans-serif;letter-spacing:-.05em;margin:8px 0}
+.store-checkout-head p{font-size:12px;line-height:1.65;color:#667267;margin:0 0 20px}
+.store-checkout-close{width:36px;height:36px;flex:0 0 36px;border:1px solid #cbd3c8;background:transparent;color:#17221a;font-size:23px;cursor:pointer}
+.store-checkout-product{padding:13px 15px;background:#eaf0e8;border-left:3px solid #00a651;margin:0 0 18px;font-size:13px;font-weight:700}
+.store-checkout-choice{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:16px;margin:10px 0;border:1px solid #cbd5ca;background:#fff;color:#17221a;text-align:left;cursor:pointer}
+.store-checkout-choice:hover{border-color:#00a651;background:#f4faf5}
+.store-checkout-choice strong{display:block;font:700 14px Manrope,sans-serif}
+.store-checkout-choice small{display:block;margin-top:5px;color:#6d796e;font-size:11px;line-height:1.5}
+.store-checkout-choice b{color:#008f46;font-size:20px}
+.store-checkout-note{margin:15px 0 0;padding:12px;background:#fff8e8;border:1px solid #ead9ad;color:#6b572b;font-size:11px;line-height:1.65}
+.store-checkout-status{min-height:18px;margin:12px 0 0;color:#52604f;font-size:11px;line-height:1.6}
+@media(max-width:640px){.store-checkout-dialog{padding:18px}.store-checkout-choice{padding:13px}}
