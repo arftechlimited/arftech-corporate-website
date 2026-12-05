@@ -1,10 +1,14 @@
 # Command Centre PostgreSQL backup and restore runbook
 
-This is an operator procedure, not an automated backup service. No production database is configured. Do not create a paid database or run against production without explicit approval.
+This is an operator procedure, not an automated backup service. The official ARFTECH Command Centre uses a production Neon PostgreSQL project and its default `production` branch. Never treat a historical snapshot as a current pre-migration backup. Do not create paid database resources or run production migrations without explicit approval.
+
+## Current production backup position
+
+The production branch was verified read-only on 2026-12-04. Its migration history was recorded through `0045_product_stock_quantity.sql`. The known snapshot `arftech-production-before-schema-migrations-2026-11-30` is dated 2026-11-30; it is historical and is **not** evidence of a fresh backup for a later migration. No fresh 2026-12-04 backup or restore drill is attested by this runbook. Before any production migration, an operator must obtain and independently validate a current backup using the steps below.
 
 ## Before production migrations
 
-1. Confirm provider, region, PostgreSQL major version, retention, RPO and RTO.
+1. Confirm provider, region, PostgreSQL major version, retention, RPO and RTO for the official production branch.
 2. Enable managed backups/PITR where available and verify the retention window.
 3. Take a fresh logical backup using a compatible `pg_dump` client. Use a protected credential source; never put credentials in shell history, process listings, this repository or logs.
 4. Store the backup encrypted, access-controlled and outside the repository and source database.
@@ -53,7 +57,7 @@ MIGRATIONS_BACKUP_CONFIRMED=true MIGRATIONS_ALLOW_PRODUCTION=true \
 npm run db:migrate
 ```
 
-The backup flag is an operator attestation only. The CLI does not inspect a backup provider, validate backup freshness or prove restore capability. Do not set it until a backup has been independently validated. Advisory locks and checksums protect migration execution; they do not replace backups.
+The backup flag is an operator attestation only. The CLI does not inspect a backup provider, validate backup freshness or prove restore capability. Do not set it until a fresh backup has been independently validated. Advisory locks and checksums protect migration execution; they do not replace backups.
 
 ## Recovery principles
 
