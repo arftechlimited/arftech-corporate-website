@@ -2,12 +2,12 @@ name = "arftech-public-catalogue"
 main = "worker.js"
 compatibility_date = "2026-12-05"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = false
+workers_dev = true
 preview_urls = false
 
 [[hyperdrive]]
 binding = "HYPERDRIVE"
-id = "d6771f602dcf4db8b052cec8a05129cc"
+id = "d4e16d6e98624bb5a4503a604a090ef4"
 
 [vars]
 PUBLIC_CATALOGUE_ORGANISATION_SLUG = "arftech-limited"
