@@ -182,14 +182,16 @@ async function handleInternalStockReservation(
         if (reservation.status === "committed") return { reservationReference: reservation.id, status: "committed", reused: true };
         if (reservation.status !== "reserved") throw new Error("reservation_not_active");
         if (new Date(reservation.expires_at).getTime() <= Date.now()) {
-          await tx.query(
+          const restored = await tx.query<{ id: string }>(
             `UPDATE catalogue_products
              SET stock_quantity=stock_quantity+$2::integer,
                  availability=CASE WHEN stock_quantity+$2::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,
                  updated_at=now()
-             WHERE id=$1::uuid AND organisation_id=$3::uuid`,
+             WHERE id=$1::uuid AND organisation_id=$3::uuid
+            RETURNING id`,
             [reservation.product_id, reservation.quantity, reservation.organisation_id],
-          );
+           );
+          if (!restored.rows[0]) throw new Error("reservation_product_missing");
           await tx.query(
             `UPDATE catalogue_stock_reservations SET status='expired',released_at=now(),updated_at=now()
              WHERE id=$1::uuid AND status='reserved'`, [reservation.id],
@@ -206,14 +208,16 @@ async function handleInternalStockReservation(
         return { reservationReference: reservation.id, status: reservation.status, reused: true };
       }
       if (reservation.status !== "reserved") throw new Error("reservation_not_active");
-      await tx.query(
+      const restored = await tx.query<{ id: string }>(
         `UPDATE catalogue_products
          SET stock_quantity=stock_quantity+$2::integer,
              availability=CASE WHEN stock_quantity+$2::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,
              updated_at=now()
-         WHERE id=$1::uuid AND organisation_id=$3::uuid`,
+         WHERE id=$1::uuid AND organisation_id=$3::uuid
+        RETURNING id`,
         [reservation.product_id, reservation.quantity, reservation.organisation_id],
-      );
+       );
+      if (!restored.rows[0]) throw new Error("reservation_product_missing");
       await tx.query(
         `UPDATE catalogue_stock_reservations SET status='released',released_at=now(),updated_at=now()
          WHERE id=$1::uuid AND status='reserved'`, [reservation.id],
