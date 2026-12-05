@@ -55,46 +55,45 @@
     }
   }
   async function loadIdentityPrices(dialogElement,key){
-    const prices=[...dialogElement.querySelectorAll(".identity-service-item")];
-    if(!prices.length)return;
-    prices.forEach(item=>{
+    const items=[...dialogElement.querySelectorAll(".identity-service-item")];
+    if(!items.length)return;
+    items.forEach(item=>{
       const output=item.querySelector(".identity-service-price");
-      if(output)output.textContent="Checking current provider pricing…";
+      if(output)output.textContent="Loading ARFTECH approved customer price…";
+      item.dataset.priceConfirmed="false";
     });
     try{
       if(typeof window.arftechGetIdentityCatalogue!=="function")throw new Error("Secure customer session is still loading. Please reopen this service.");
       const catalogue=await window.arftechGetIdentityCatalogue();
-      const priceRows=Object.values(catalogue.prices||{}).flat();
-      const slipRows=Array.isArray(catalogue.slips)?catalogue.slips:[];
-      const allRows=[...priceRows,...slipRows];
-      prices.forEach(item=>{
+      const serviceCode=key==="nin"?"nin_verification":"bvn_verification";
+      const amountKobo=Number(catalogue.customer_prices?.[serviceCode]);
+      const valid=Number.isSafeInteger(amountKobo)&&amountKobo>0;
+      items.forEach(item=>{
         const output=item.querySelector(".identity-service-price");
         if(!output)return;
         const codes=(item.dataset.priceCodes||"").split(",").filter(Boolean);
-        const matches=allRows.filter(row=>codes.includes(String(row.code||""))&&row.active!==false);
-        if(matches.length){
-          const values=[...new Set(matches.map(row=>"₦"+Number(row.price).toLocaleString("en-NG")))];
-          output.textContent="Provider catalogue price (not final charge): "+values.join(" – ");
-          item.dataset.providerPrice=matches.length===1&&Number.isFinite(Number(matches[0].price))?String(Number(matches[0].price)):"";
-          item.dataset.priceConfirmed=String(matches.length===1&&Number.isFinite(Number(matches[0].price)));
-        }else if(item.querySelector("strong")?.textContent.toLowerCase().includes("modification")){
-          const mods=(catalogue.prices?.modifications||[]).filter(row=>row.active===true);
-          output.textContent=mods.length?"Live options: "+mods.length+" available; fees vary by bank and request.":"Live modification options not confirmed for this account.";
+        const verificationCode=key==="nin"?"610":"600";
+        if(codes.includes(verificationCode)){
+          if(valid){
+            const amount=amountKobo/100;
+            output.textContent="ARFTECH customer charge: ₦"+amount.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+            item.dataset.customerPriceKobo=String(amountKobo);
+            item.dataset.priceConfirmed="true";
+          }else{
+            output.textContent="ARFTECH approved customer price is not available. This service is temporarily unavailable.";
+          }
         }else{
-          output.textContent="Price or account eligibility not confirmed yet.";
+          output.textContent="Request-based service. Pricing and availability will be confirmed before any submission.";
         }
+        const consent=item.querySelector('input[type="checkbox"]');
+        const confirm=item.querySelector(".identity-service-confirm");
+        if(confirm)confirm.disabled=!valid||!consent?.checked||!codes.includes(verificationCode);
       });
-      const state=make("p",{class:"identity-catalogue-status","role":"status"},"Live Arewa Smart pricing checked. No identity details were submitted and no wallet charge was made.");
-      const prior=dialogElement.querySelector(".identity-catalogue-status");prior?.remove();
-      dialogElement.append(state);
     }catch(error){
-      prices.forEach(item=>{
+      items.forEach(item=>{
         const output=item.querySelector(".identity-service-price");
-        if(output)output.textContent="Live pricing unavailable. No request or charge was made.";
+        if(output)output.textContent="Approved customer pricing is temporarily unavailable. No request or wallet charge was made.";
       });
-      const state=make("p",{class:"identity-catalogue-status","role":"status"},error.message||"Could not load provider pricing.");
-      const prior=dialogElement.querySelector(".identity-catalogue-status");prior?.remove();
-      dialogElement.append(state);
     }
   }
   function setupServiceDialogs(){
@@ -127,10 +126,15 @@
               const review=make("div",{class:"identity-service-review",hidden:""});
               const consentId="identity-consent-"+key+"-"+codes.join("-").replace(/[^a-z0-9-]/gi,"");
               const consent=make("input",{type:"checkbox",id:consentId});
-              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to send only the information required to Arewa Smart for this service.");
-              const fee=make("p",{class:"identity-service-fee"},"Fee confirmation will appear after the live provider price is confirmed.");
-              const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},"Confirm consent");
+              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and authorise ARFTECH to send the required identity number securely to Arewa Smart for this verification.");
+              const verificationService=(key==="nin"&&codes.includes("610"))||(key==="bvn"&&codes.includes("600"));
+              const identityLabel=verificationService?make("label",{},"Your "+(key==="nin"?"NIN":"BVN")+" (11 digits)"):null;
+              const identityInput=verificationService?make("input",{type:"text",inputmode:"numeric",maxlength:"11",autocomplete:"off",placeholder:"Enter 11-digit "+(key==="nin"?"NIN":"BVN"),"aria-label":"11-digit "+(key==="nin"?"NIN":"BVN")}):null;
+              if(identityInput)identityInput.style.cssText="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit";
+              const fee=make("p",{class:"identity-service-fee"},"Your final ARFTECH customer charge will be confirmed above. No supplier cost is displayed.");
+              const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},verificationService?"Submit secure verification":"Confirm consent");
               const note=make("p",{class:"identity-service-note","aria-live":"polite",hidden:""});
+              if(identityLabel)review.append(identityLabel,identityInput);
               review.append(consentLabel,fee,confirm);
               consent.addEventListener("change",()=>{confirm.disabled=!consent.checked||item.dataset.priceConfirmed!=="true";});
               proceed.addEventListener("click",()=>{
@@ -142,12 +146,47 @@
                   note.hidden=true;
                 }
               });
-              confirm.addEventListener("click",()=>{
-                if(!consent.checked||item.dataset.priceConfirmed!=="true")return;
-                note.textContent="Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.";
-                note.hidden=false;
-                confirm.disabled=true;
-                confirm.textContent="Preview confirmed — activation disabled";
+              confirm.addEventListener("click",async()=>{
+                if(!consent.checked)return;
+                if(verificationService){
+                  const identityNumber=identityInput.value.trim();
+                  if(!/^\d{11}$/.test(identityNumber)){
+                    note.textContent="Enter a valid 11-digit "+(key==="nin"?"NIN":"BVN")+".";
+                    note.hidden=false;return;
+                  }
+                  if(item.dataset.priceConfirmed!=="true")return;
+                  const requestId=item.dataset.requestId||crypto.randomUUID();
+                  item.dataset.requestId=requestId;
+                  confirm.disabled=true;confirm.textContent="Submitting securely…";
+                  note.hidden=true;
+                  try{
+                    if(typeof window.arftechSubmitIdentityVerification!=="function")throw new Error("Secure verification connection is not ready. Please refresh and try again.");
+                    const result=await window.arftechSubmitIdentityVerification({
+                        service_code:key==="nin"?"nin_verification":"bvn_verification",
+                        request_id:requestId,
+                        identity_number:identityNumber,
+                      consent:true
+                    });
+                    const status=result.order?.status||"pending";
+                    note.textContent=status==="success"
+                      ?"Verification request completed successfully. Reference: "+(result.order?.provider_reference||"confirmed")+"."
+                      :"Your request is still being confirmed. Do not submit another verification; your wallet reservation remains protected.";
+                    note.hidden=false;
+                    confirm.textContent=status==="success"?"Verification completed":"Request pending — do not resubmit";
+                    identityInput.value="";
+                    if(status==="success")delete item.dataset.requestId;
+                  }catch(error){
+                    identityInput.value="";
+                    note.textContent=error.message||"Verification could not be confirmed. Do not submit a second request until the status is checked.";
+                    note.hidden=false;
+                    confirm.textContent="Request status needs checking";
+                  }
+                  return;
+                }
+                if(item.dataset.priceConfirmed!=="true"&& !request)return;
+                note.textContent="This request-based service is not enabled for online submission yet. No identity details were sent and no wallet charge was made.";
+                note.hidden=false;confirm.disabled=true;
+                confirm.textContent="Online request not yet available";
               });
               item.append(copy,proceed,review,note);item.dataset.priceCodes=codes.join(",");list.append(item);
             });
