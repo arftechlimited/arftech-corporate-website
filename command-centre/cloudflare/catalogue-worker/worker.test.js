@@ -138,6 +138,6 @@ test("database errors return a generic 503 and close the client", async () => {
     HYPERDRIVE: { connectionString: "postgres://hyperdrive" }
   });
   assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { error: "public_catalogue_temporarily_unavailable" });
+  assert.deepEqual(await response.json(), { error: "public_catalogue_temporarily_unavailable", diagnostic: { stage: "connect", errorName: "Error", errorCode: null } });
   assert.equal(closed, true);
 });
