@@ -2,6 +2,11 @@ name: Deploy isolated Command Centre Hyperdrive probe
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/deploy-command-centre-hyperdrive-probe.yml
 
 permissions:
   contents: read
