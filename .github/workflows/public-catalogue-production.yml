@@ -45,3 +45,15 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID repository secret"; exit 1; }
       - name: Deploy public catalogue Worker
         run: npx wrangler deploy
+      - name: Smoke-test live catalogue API and product data
+        shell: bash
+        run: |
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error https://catalogue-api.arftech.com.ng/healthz -o /tmp/catalogue-health.json; then
+              break
+            fi
+            sleep 5
+          done
+          node -e 'const h=require("/tmp/catalogue-health.json"); if(h.status!=="ok" || h.service!=="arftech-public-catalogue") process.exit(1); console.log("Catalogue health check passed")'
+          curl --fail --silent --show-error https://catalogue-api.arftech.com.ng/public/catalogue/products -o /tmp/catalogue-products.json
+          node -e 'const x=require("/tmp/catalogue-products.json"); if(!Array.isArray(x.products) || x.products.length===0) process.exit(1); console.log(JSON.stringify({productCount:x.products.length,products:x.products.map(p=>({name:p.name,stockQuantity:p.stockQuantity,availability:p.availability}))}))'
