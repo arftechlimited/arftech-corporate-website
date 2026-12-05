@@ -1,0 +1,136 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCatalogueWorker } from "./worker.js";
+
+function request(path, options = {}) {
+  return new Request(`https://catalogue-worker.example${path}`, options);
+}
+
+test("health check does not open a database connection", async () => {
+  let constructed = false;
+  class NeverClient {
+    constructor() { constructed = true; }
+  }
+  const worker = createCatalogueWorker({ ClientClass: NeverClient });
+  const response = await worker.fetch(request("/healthz"), {});
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    status: "ok",
+    service: "arftech-public-catalogue"
+  });
+  assert.equal(constructed, false);
+});
+
+test("CORS preflight does not open a database connection", async () => {
+  let constructed = false;
+  class NeverClient {
+    constructor() { constructed = true; }
+  }
+  const worker = createCatalogueWorker({ ClientClass: NeverClient });
+  const response = await worker.fetch(request("/public/catalogue/products", {
+    method: "OPTIONS",
+    headers: { Origin: "https://arftech.com.ng" }
+  }), {});
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://arftech.com.ng");
+  assert.equal(constructed, false);
+});
+
+test("rejects unapproved browser origins", async () => {
+  const worker = createCatalogueWorker();
+  const response = await worker.fetch(request("/public/catalogue/products", {
+    headers: { Origin: "https://attacker.example" }
+  }), {});
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "origin_not_allowed" });
+});
+
+test("unknown routes and methods fail without database access", async () => {
+  let constructed = false;
+  class NeverClient {
+    constructor() { constructed = true; }
+  }
+  const worker = createCatalogueWorker({ ClientClass: NeverClient });
+  const missing = await worker.fetch(request("/private"), {});
+  const wrongMethod = await worker.fetch(request("/public/catalogue/products", { method: "POST" }), {});
+  assert.equal(missing.status, 404);
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(constructed, false);
+});
+
+test("returns only the public catalogue projection and closes the client", async () => {
+  let sqlSeen = "";
+  let valuesSeen;
+  let closed = false;
+  class FakeClient {
+    constructor(config) {
+      assert.equal(config.connectionString, "postgres://hyperdrive");
+    }
+    async connect() {}
+    async query(sql, values) {
+      sqlSeen = sql;
+      valuesSeen = values;
+      return { rows: [{
+        id: "product-1",
+        category: "Agriculture",
+        name: "4Tree Booster",
+        description: "A verified agriculture product description.",
+        specifications: {},
+        image_urls: ["https://cdn.example/product.jpg"],
+        video_url: null,
+        brochure_url: null,
+        price: "5000.00",
+        currency: "NGN",
+        stock_quantity: 3,
+        verified: true,
+        payment_enabled: false,
+        workflow_status: "approved",
+        is_published: true,
+        created_at: "2026-12-05T08:00:00.000Z",
+        updated_at: "2026-12-05T08:00:00.000Z"
+      }] };
+    }
+    async end() { closed = true; }
+  }
+  const worker = createCatalogueWorker({ ClientClass: FakeClient });
+  const response = await worker.fetch(request("/public/catalogue/products", {
+    headers: { Origin: "https://www.arftech.com.ng" }
+  }), { HYPERDRIVE: { connectionString: "postgres://hyperdrive" } });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(valuesSeen[0], "arftech-limited");
+  assert.match(sqlSeen, /workflow_status = 'approved'/);
+  assert.match(sqlSeen, /is_published = true/);
+  assert.match(sqlSeen, /verified = true/);
+  // Match SQL write statements, not identifiers such as updated_at.
+  assert.doesNotMatch(sqlSeen, /(?:^|;)\s*(?:INSERT\s+INTO|UPDATE\s+\S|DELETE\s+FROM)\b/im);
+  assert.equal(body.products[0].name, "4Tree Booster");
+  assert.equal(body.products[0].stockQuantity, 3);
+  assert.equal(body.products[0].availability, "in_stock");
+  assert.equal(body.products[0].paymentEnabled, false);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://www.arftech.com.ng");
+  assert.equal(closed, true);
+});
+
+test("fails closed when Hyperdrive is not configured", async () => {
+  const worker = createCatalogueWorker();
+  const response = await worker.fetch(request("/public/catalogue/products"), {});
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "catalogue_temporarily_unavailable" });
+});
+
+test("database errors return a generic 503 and close the client", async () => {
+  let closed = false;
+  class FailingClient {
+    async connect() { throw new Error("private connection details"); }
+    async query() { throw new Error("must not be reached"); }
+    async end() { closed = true; }
+  }
+  const worker = createCatalogueWorker({ ClientClass: FailingClient });
+  const response = await worker.fetch(request("/public/catalogue/products"), {
+    HYPERDRIVE: { connectionString: "postgres://hyperdrive" }
+  });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "public_catalogue_temporarily_unavailable" });
+  assert.equal(closed, true);
+});

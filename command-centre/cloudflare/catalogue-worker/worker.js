@@ -1,0 +1,136 @@
+import pg from "pg";
+
+const { Client } = pg;
+const ALLOWED_ORIGINS = new Set([
+  "https://arftech.com.ng",
+  "https://www.arftech.com.ng"
+]);
+const PUBLIC_PRODUCTS_SQL = `
+  SELECT
+    p.id,
+    p.category,
+    p.name,
+    p.description,
+    p.specifications,
+    p.image_urls,
+    p.video_url,
+    p.brochure_url,
+    p.price::text AS price,
+    p.currency,
+    p.availability,
+    p.stock_quantity,
+    p.verified,
+    p.payment_enabled,
+    p.workflow_status,
+    p.is_published,
+    p.created_at,
+    p.updated_at
+  FROM public.catalogue_products p
+  JOIN public.organisations o ON o.id = p.organisation_id
+  WHERE o.slug = $1
+    AND o.status = 'active'
+    AND p.workflow_status = 'approved'
+    AND p.is_published = true
+    AND p.verified = true
+  ORDER BY p.category, p.published_at DESC, p.name ASC
+  LIMIT 100
+`;
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      ...headers
+    }
+  });
+}
+
+function productFromRow(row) {
+  return {
+    id: row.id,
+    category: row.category,
+    name: row.name,
+    description: row.description,
+    specifications: row.specifications,
+    imageUrls: row.image_urls,
+    videoUrl: row.video_url,
+    brochureUrl: row.brochure_url,
+    price: row.price,
+    currency: row.currency,
+    stockQuantity: Number(row.stock_quantity),
+    availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock",
+    verified: row.verified,
+    paymentEnabled: row.payment_enabled,
+    workflowStatus: row.workflow_status,
+    isPublished: row.is_published,
+    createdAt: new Date(row.created_at).toISOString(),
+    updatedAt: new Date(row.updated_at).toISOString()
+  };
+}
+
+export function createCatalogueWorker({ ClientClass = Client } = {}) {
+  return {
+    async fetch(request, env) {
+      const url = new URL(request.url);
+      const origin = request.headers.get("Origin");
+      const corsHeaders = {
+        "Vary": "Origin",
+        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Headers": "Accept, Content-Type"
+      };
+
+      if (origin && !ALLOWED_ORIGINS.has(origin)) {
+        return json({ error: "origin_not_allowed" }, 403);
+      }
+      if (origin) corsHeaders["Access-Control-Allow-Origin"] = origin;
+
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: corsHeaders });
+      }
+
+      if (request.method !== "GET") {
+        return json({ error: "method_not_allowed" }, 405, corsHeaders);
+      }
+
+      if (url.pathname === "/healthz") {
+        return json({ status: "ok", service: "arftech-public-catalogue" }, 200, corsHeaders);
+      }
+
+      if (url.pathname !== "/public/catalogue/products") {
+        return json({ error: "not_found" }, 404, corsHeaders);
+      }
+
+      if (!env.HYPERDRIVE?.connectionString) {
+        return json({ error: "catalogue_temporarily_unavailable" }, 503, corsHeaders);
+      }
+
+      const client = new ClientClass({
+        connectionString: env.HYPERDRIVE.connectionString,
+        connectionTimeoutMillis: 5000,
+        query_timeout: 5000,
+        statement_timeout: 5000
+      });
+
+      try {
+        await client.connect();
+        const result = await client.query(PUBLIC_PRODUCTS_SQL, [
+          env.PUBLIC_CATALOGUE_ORGANISATION_SLUG || "arftech-limited"
+        ]);
+        const products = result.rows.map(productFromRow);
+        return json({ products }, 200, {
+          ...corsHeaders,
+          "Cache-Control": "public, max-age=60, stale-while-revalidate=300"
+        });
+      } catch {
+        return json({ error: "public_catalogue_temporarily_unavailable" }, 503, corsHeaders);
+      } finally {
+        try { await client.end(); } catch { /* ignore connection cleanup errors */ }
+      }
+    }
+  };
+}
+
+export default createCatalogueWorker();

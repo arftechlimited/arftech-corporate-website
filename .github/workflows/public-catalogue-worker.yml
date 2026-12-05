@@ -1,0 +1,66 @@
+name: Public catalogue Worker tests and controlled deployment
+
+on:
+  pull_request:
+    paths:
+      - "command-centre/cloudflare/catalogue-worker/**"
+      - ".github/workflows/public-catalogue-worker.yml"
+  push:
+    branches:
+      - "cloudflare/public-catalogue-worker"
+    paths:
+      - "command-centre/cloudflare/catalogue-worker/**"
+      - ".github/workflows/public-catalogue-worker.yml"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy the isolated Worker (requires repository secrets)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: command-centre/cloudflare/catalogue-worker
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run unit tests
+        run: npm test
+      - name: Validate Wrangler configuration
+        run: npx wrangler deploy --dry-run
+
+  deploy-isolated-worker:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy == true
+    needs: test
+    runs-on: ubuntu-latest
+    environment: cloudflare-isolated-worker
+    defaults:
+      run:
+        working-directory: command-centre/cloudflare/catalogue-worker
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Deploy isolated Worker
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
