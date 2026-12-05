@@ -1,0 +1,104 @@
+name: Deploy ARFTECH Command Centre to Cloudflare
+
+on:
+  push:
+    branches:
+      - migration/cloudflare-command-centre
+    paths:
+      - "command-centre/api/**"
+      - "command-centre/web/**"
+      - "command-centre/cloudflare/**"
+      - "command-centre/wrangler.toml"
+      - "command-centre/package.json"
+      - ".github/workflows/deploy-command-centre-cloudflare.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      OIDC_ISSUER: ${{ secrets.OIDC_ISSUER }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      OIDC_TRANSACTION_ENCRYPTION_KEY: ${{ secrets.OIDC_TRANSACTION_ENCRYPTION_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      ENQUIRY_NOTIFY_TO: ${{ secrets.ENQUIRY_NOTIFY_TO }}
+      AGRICULTURE_ENQUIRY_NOTIFY_TO: ${{ secrets.AGRICULTURE_ENQUIRY_NOTIFY_TO }}
+      SERVICE_PRICING_SYNC_SECRET: ${{ secrets.SERVICE_PRICING_SYNC_SECRET }}
+      OIDC_REDIRECT_URI: https://arftech-command-centre-cloudflare.arftechlimited.workers.dev/auth/oidc/callback
+      OIDC_POST_LOGIN_REDIRECT_URL: https://arftech-command-centre-cloudflare.arftechlimited.workers.dev/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify required deployment secrets
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID repository secret"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN repository secret"; exit 1; }
+          test -n "$DATABASE_URL" || { echo "Missing DATABASE_URL repository secret"; exit 1; }
+      - name: Build and test existing Command Centre API
+        working-directory: command-centre/api
+        run: |
+          npm install
+          npm run build
+          npm test
+      - name: Provision or reuse Cloudflare Hyperdrive without exposing database credentials
+        working-directory: command-centre
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > /tmp/hyperdrive-origin.json
+          import json, os
+          from urllib.parse import urlparse, unquote
+          u = urlparse(os.environ["DATABASE_URL"])
+          if u.scheme not in ("postgres", "postgresql") or not u.hostname or not u.username or not u.password or not u.path.strip("/"):
+              raise SystemExit("DATABASE_URL is not a complete PostgreSQL connection URL")
+          print(json.dumps({
+              "name": "arftech-command-centre-production",
+              "origin": {
+                  "scheme": "postgres",
+                  "host": u.hostname,
+                  "port": u.port or 5432,
+                  "database": unquote(u.path.lstrip("/").split("?")[0]),
+                  "user": unquote(u.username),
+                  "password": unquote(u.password)
+              },
+              "mtls": {"sslmode": "require"},
+              "origin_connection_limit": 5,
+              "caching": {"disabled": True}
+          }))
+          PY
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/hyperdrive/configs"
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API" > /tmp/hyperdrive-list.json
+          HYPERDRIVE_ID="$(jq -r '.result[]? | select(.name == "arftech-command-centre-production") | .id' /tmp/hyperdrive-list.json | head -n1)"
+          if [ -z "$HYPERDRIVE_ID" ]; then
+            curl -fsS -X POST "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/hyperdrive-origin.json > /tmp/hyperdrive-create.json
+            HYPERDRIVE_ID="$(jq -r '.result.id // empty' /tmp/hyperdrive-create.json)"
+          fi
+          test -n "$HYPERDRIVE_ID" || { echo "Could not create or find the Cloudflare Hyperdrive configuration"; exit 1; }
+          sed -i "s/REPLACE_WITH_HYPERDRIVE_ID/$HYPERDRIVE_ID/" wrangler.toml
+          echo "Cloudflare Hyperdrive configuration is ready."
+      - name: Deploy isolated Cloudflare Worker
+        working-directory: command-centre
+        run: npx --yes wrangler@4 deploy --config wrangler.toml
+      - name: Transfer available runtime secrets to Cloudflare securely
+        working-directory: command-centre
+        shell: bash
+        run: |
+          set -euo pipefail
+          for KEY in OIDC_ISSUER GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET OIDC_TRANSACTION_ENCRYPTION_KEY RESEND_API_KEY EMAIL_FROM ENQUIRY_NOTIFY_TO AGRICULTURE_ENQUIRY_NOTIFY_TO SERVICE_PRICING_SYNC_SECRET OIDC_REDIRECT_URI OIDC_POST_LOGIN_REDIRECT_URL; do
+            VALUE="${!KEY:-}"
+            if [ -n "$VALUE" ]; then
+              printf '%s' "$VALUE" | npx --yes wrangler@4 secret put "$KEY" --config wrangler.toml
+            fi
+          done
+          echo "Available runtime secrets have been transferred without printing their values."
