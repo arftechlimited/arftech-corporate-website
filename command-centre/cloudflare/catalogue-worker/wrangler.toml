@@ -5,11 +5,9 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 preview_urls = false
 
-# Add the real Hyperdrive ID only after the dedicated Command Centre
-# catalogue connection has been created and verified.
 [[hyperdrive]]
 binding = "HYPERDRIVE"
-id = "REPLACE_WITH_COMMAND_CENTRE_CATALOGUE_HYPERDRIVE_ID"
+id = "d6771f602dcf4db8b052cec8a05129cc"
 
 [vars]
 PUBLIC_CATALOGUE_ORGANISATION_SLUG = "arftech-limited"
