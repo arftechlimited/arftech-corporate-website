@@ -27,3 +27,40 @@ test('forwards method, query and request body', async () => {
     assert.deepEqual(await captured.json(), { safe: true })
   } finally { globalThis.fetch = originalFetch }
 })
+
+
+test('preserves redirect status and Location header for browser login', async () => {
+  const originalFetch = globalThis.fetch
+  const location = 'https://identity.example/authorize?client_id=arftech&state=opaque'
+  globalThis.fetch = async () => new Response(null, {
+    status: 302,
+    headers: { location },
+  })
+  try {
+    const response = await worker.fetch(new Request('https://edge.example/auth/oidc/login'), {
+      COMMAND_CENTRE_API_ORIGIN: 'https://command-api.example',
+    })
+    assert.equal(response.status, 302)
+    assert.equal(response.headers.get('location'), location)
+  } finally { globalThis.fetch = originalFetch }
+})
+
+test('preserves multiple Set-Cookie headers for browser sessions', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => {
+    const headers = new Headers()
+    headers.append('set-cookie', '__Host-arftech_session=session-token; Path=/; HttpOnly; Secure; SameSite=Lax')
+    headers.append('set-cookie', '__Host-arftech_oidc_binding=binding-token; Path=/; HttpOnly; Secure; SameSite=Lax')
+    return new Response('signed in', { status: 200, headers })
+  }
+  try {
+    const response = await worker.fetch(new Request('https://edge.example/auth/oidc/callback'), {
+      COMMAND_CENTRE_API_ORIGIN: 'https://command-api.example',
+    })
+    assert.equal(response.status, 200)
+    assert.deepEqual(response.headers.getSetCookie(), [
+      '__Host-arftech_session=session-token; Path=/; HttpOnly; Secure; SameSite=Lax',
+      '__Host-arftech_oidc_binding=binding-token; Path=/; HttpOnly; Secure; SameSite=Lax',
+    ])
+  } finally { globalThis.fetch = originalFetch }
+})
