@@ -1,4 +1,4 @@
-import { Client, Pool } from "pg";
+import { Client, Pool, type PoolClient } from "pg";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
 import type { SqlResult } from "../dashboard/postgres-overview-provider.js";
 
@@ -73,8 +73,8 @@ export class PostgresDatabase implements ApprovalDatabase {
       try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
       throw error;
     } finally {
-      if (client instanceof Client) await client.end();
-      else client.release();
+      if (this.clientPerOperation) await (client as Client).end();
+      else (client as PoolClient).release();
     }
   }
 
