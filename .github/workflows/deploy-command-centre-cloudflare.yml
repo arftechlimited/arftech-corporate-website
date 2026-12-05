@@ -85,8 +85,8 @@ jobs:
             echo "Cloudflare Hyperdrive list failed (HTTP $LIST_STATUS):"
             ERROR="$(jq -r '[.errors[]?.message] | join("; ")' /tmp/hyperdrive-list.json)"
             echo "${ERROR:-No API error detail returned}"
-            PR_NUMBER="$(gh pr list --head "$GITHUB_REF_NAME" --json number --jq '.[0].number' || true)"
-            if [ -n "$PR_NUMBER" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="Cloudflare Hyperdrive permission/provisioning check: HTTP $LIST_STATUS — ${ERROR:-No API error detail returned}. No credentials were exposed."; fi
+            BODY="Cloudflare Hyperdrive permission/provisioning check: HTTP $LIST_STATUS — ${ERROR:-No API error detail returned}. No credentials were exposed."
+            curl -fsS -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/issues/90/comments" -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" --data "$(jq -n --arg body "$BODY" '{body:$body}')" >/dev/null || true
             exit 1
           fi
           HYPERDRIVE_ID="$(jq -r '.result[]? | select(.name == "arftech-command-centre-production") | .id' /tmp/hyperdrive-list.json | head -n1)"
@@ -96,8 +96,8 @@ jobs:
               echo "Cloudflare Hyperdrive creation failed (HTTP $CREATE_STATUS):"
               ERROR="$(jq -r '[.errors[]?.message] | join("; ")' /tmp/hyperdrive-create.json)"
               echo "${ERROR:-No API error detail returned}"
-              PR_NUMBER="$(gh pr list --head "$GITHUB_REF_NAME" --json number --jq '.[0].number' || true)"
-              if [ -n "$PR_NUMBER" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="Cloudflare Hyperdrive creation: HTTP $CREATE_STATUS — ${ERROR:-No API error detail returned}. No credentials were exposed."; fi
+              BODY="Cloudflare Hyperdrive creation: HTTP $CREATE_STATUS — ${ERROR:-No API error detail returned}. No credentials were exposed."
+              curl -fsS -X POST "https://api.github.com/repos/$GITHUB_REPOSITORY/issues/90/comments" -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" --data "$(jq -n --arg body "$BODY" '{body:$body}')" >/dev/null || true
               exit 1
             fi
             HYPERDRIVE_ID="$(jq -r '.result.id // empty' /tmp/hyperdrive-create.json)"
