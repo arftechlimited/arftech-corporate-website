@@ -146,7 +146,14 @@ export function createCatalogueWorker({ ClientClass = Client } = {}) {
         if (readOnlyTransactionOpen) {
           try { await client.query("ROLLBACK"); } catch { /* ignore rollback errors */ }
         }
-        return json({ error: "public_catalogue_temporarily_unavailable" }, 503, corsHeaders);
+        return json({
+          error: "public_catalogue_temporarily_unavailable",
+          diagnostic: {
+            stage,
+            errorName: error?.name || "Error",
+            errorCode: typeof error?.code === "string" ? error.code : null
+          }
+        }, 503, corsHeaders);
       } finally {
         try { await client.end(); } catch { /* ignore connection cleanup errors */ }
       }
