@@ -56,12 +56,5 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler@4
 
-      - name: Create official Pages project if absent
-        shell: bash
-        run: |
-          if ! wrangler pages project list --json | grep -q '"name":"arftech-corporate-website"'; then
-            wrangler pages project create arftech-corporate-website --production-branch main
-          fi
-
       - name: Deploy official website to Cloudflare Pages production
         run: wrangler pages deploy dist --project-name arftech-corporate-website --branch main
