@@ -588,6 +588,49 @@ async function loadCustomerWallet() {
             tx.created_at ? new Date(tx.created_at).toLocaleString() : ""
           ].filter(Boolean).join(" · ");
           card.append(head, meta);
+
+          // Optional service-order fields are supplied by the platform API when
+          // the wallet ledger row is linked to an airtime or data order.
+          // Keep the existing transaction card fully usable for older API responses.
+          if (tx.service_type || tx.service_order_status) {
+            const serviceDetails = [];
+            const serviceType = String(tx.service_type || "").toLowerCase();
+            if (serviceType) {
+              serviceDetails.push(["Service", serviceType === "airtime" ? "Airtime" : serviceType === "data" ? "Mobile data" : serviceType]);
+            }
+            if (tx.service_order_status) {
+              serviceDetails.push(["Service status", String(tx.service_order_status).replaceAll("_", " ")]);
+            }
+            const networkNames = {
+              "100": "MTN", "101": "Airtel", "102": "Glo", "103": "9mobile",
+              "mtn-data": "MTN", "airtel-data": "Airtel", "glo-data": "Glo",
+              "etisalat-data": "9mobile"
+            };
+            if (tx.service_network_code) {
+              const networkCode = String(tx.service_network_code);
+              serviceDetails.push(["Network", networkNames[networkCode] || networkCode]);
+            }
+            if (tx.service_recipient_phone) {
+              serviceDetails.push(["Recipient", String(tx.service_recipient_phone)]);
+            }
+            if (tx.service_bundle_code || tx.service_plan_name) {
+              serviceDetails.push(["Data plan", [tx.service_plan_name, tx.service_bundle_code]
+                .filter(Boolean).map(String).join(" · ")]);
+            }
+            if (tx.service_provider_reference) {
+              serviceDetails.push(["Provider reference", String(tx.service_provider_reference)]);
+            }
+            if (tx.service_settled_at) {
+              serviceDetails.push(["Settled", new Date(tx.service_settled_at).toLocaleString()]);
+            }
+            for (const [label, value] of serviceDetails) {
+              const detail = document.createElement("p");
+              const labelNode = document.createElement("strong");
+              labelNode.textContent = label + ": ";
+              detail.append(labelNode, document.createTextNode(value));
+              card.append(detail);
+            }
+          }
           list.append(card);
         }
       }
