@@ -4,7 +4,7 @@ const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
 let auth;
 let authClient;
 const note = document.querySelector("#account-note");
-const authReady = import("https://esm.sh/@neondatabase/auth@latest?bundle")
+const authReady = withCustomerTimeout(import("https://esm.sh/@neondatabase/auth@latest?bundle"), 10000, "The secure sign-in service is taking too long to load. Please refresh or try again shortly.")
   .then(({ createInternalNeonAuth }) => {
     if (typeof createInternalNeonAuth !== "function") throw new Error("Neon Auth JWT client did not load correctly.");
     auth = createInternalNeonAuth(AUTH_URL);
