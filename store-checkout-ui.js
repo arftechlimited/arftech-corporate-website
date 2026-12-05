@@ -5,11 +5,12 @@
 
   function activateCheckoutButtons() {
     productRoot.querySelectorAll(".store-pay-button").forEach(button => {
-      button.disabled = false;
-      button.textContent = "Checkout";
-      button.removeAttribute("aria-disabled");
-      button.title = "Choose Paystack guest checkout or sign in to use ARFTECH Wallet.";
-      button.setAttribute("aria-label", "Checkout");
+      if (button.disabled) button.disabled = false;
+      if (button.textContent.trim() !== "Checkout") button.textContent = "Checkout";
+      if (button.hasAttribute("aria-disabled")) button.removeAttribute("aria-disabled");
+      const title = "Choose Paystack guest checkout or sign in to use ARFTECH Wallet.";
+      if (button.title !== title) button.title = title;
+      if (button.getAttribute("aria-label") !== "Checkout") button.setAttribute("aria-label", "Checkout");
     });
   }
 
