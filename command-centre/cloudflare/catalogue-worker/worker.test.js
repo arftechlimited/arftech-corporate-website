@@ -102,7 +102,8 @@ test("returns only the public catalogue projection and closes the client", async
   assert.match(sqlSeen, /workflow_status = 'approved'/);
   assert.match(sqlSeen, /is_published = true/);
   assert.match(sqlSeen, /verified = true/);
-  assert.doesNotMatch(sqlSeen, /INSERT|UPDATE|DELETE/i);
+  // Match SQL write statements, not identifiers such as updated_at.
+  assert.doesNotMatch(sqlSeen, /(?:^|;)\s*(?:INSERT\s+INTO|UPDATE\s+\S|DELETE\s+FROM)\b/im);
   assert.equal(body.products[0].name, "4Tree Booster");
   assert.equal(body.products[0].stockQuantity, 3);
   assert.equal(body.products[0].availability, "in_stock");
