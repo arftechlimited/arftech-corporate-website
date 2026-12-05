@@ -44,9 +44,12 @@ jobs:
           npm test
       - name: Install Wrangler
         run: npm exec --yes --package=wrangler@4 -- wrangler --version
-      - name: Create short-lived probe token
+      - name: Create and mask short-lived probe token
         shell: bash
-        run: echo "PROBE_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+        run: |
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          echo "PROBE_TOKEN=$token" >> "$GITHUB_ENV"
       - name: Set the protected Worker secret
         shell: bash
         run: printf '%s' "$PROBE_TOKEN" | npm exec --yes --package=wrangler@4 -- wrangler secret put PROBE_TOKEN --config wrangler.hyperdrive-probe.toml
@@ -55,8 +58,24 @@ jobs:
       - name: Verify read-only PostgreSQL connectivity
         shell: bash
         run: |
-          curl --fail-with-body --silent --show-error \
-            --request POST \
-            --header "Authorization: Bearer $PROBE_TOKEN" \
-            --header "Cache-Control: no-store" \
-            "https://arftech-command-centre-db-probe.arftechlimited.workers.dev/__probe/database"
+          endpoint="https://arftech-command-centre-db-probe.arftechlimited.workers.dev/__probe/database"
+          for attempt in $(seq 1 12); do
+            status="$(curl --silent --show-error --output /tmp/hyperdrive-probe-response.json --write-out '%{http_code}' \
+              --request POST \
+              --header "Authorization: Bearer $PROBE_TOKEN" \
+              --header "Cache-Control: no-store" \
+              "$endpoint" || true)"
+            if [ "$status" = "200" ]; then
+              cat /tmp/hyperdrive-probe-response.json
+              exit 0
+            fi
+            echo "Probe endpoint returned HTTP ${status:-no-response} (attempt $attempt/12); waiting for Worker propagation or checking failure response."
+            if [ "$status" = "401" ] || [ "$status" = "405" ]; then
+              cat /tmp/hyperdrive-probe-response.json
+              exit 1
+            fi
+            sleep 5
+          done
+          cat /tmp/hyperdrive-probe-response.json || true
+          echo "Hyperdrive probe did not return HTTP 200 after deployment retries."
+          exit 1
