@@ -1,0 +1,46 @@
+name: ARFTECH catalogue stock reservation expiry
+
+on:
+  # Intentionally manual-only until a protected, isolated validation database
+  # secret is configured. Never reuse the repository's production DATABASE_URL.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arftech-stock-reservation-expiry
+  cancel-in-progress: false
+
+jobs:
+  expire-reservations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: stock-reservation-validation
+    steps:
+      - name: Check isolated validation database secret
+        env:
+          VALIDATION_DATABASE_URL: ${{ secrets.STOCK_RESERVATION_VALIDATION_DATABASE_URL }}
+        run: |
+          if [ -z "$VALIDATION_DATABASE_URL" ]; then
+            echo "::error::Configure STOCK_RESERVATION_VALIDATION_DATABASE_URL in the protected stock-reservation-validation environment."
+            exit 1
+          fi
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install API dependencies
+        working-directory: command-centre/api
+        run: npm install
+      - name: Build API
+        working-directory: command-centre/api
+        run: npm run build
+      - name: Restore stock for expired reservations
+        working-directory: command-centre/api
+        env:
+          DATABASE_URL: ${{ secrets.STOCK_RESERVATION_VALIDATION_DATABASE_URL }}
+          PGSSL: ${{ vars.PGSSL }}
+        run: npm run catalogue:expire-reservations
