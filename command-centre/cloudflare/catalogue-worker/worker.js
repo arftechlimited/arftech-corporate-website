@@ -115,23 +115,34 @@ export function createCatalogueWorker({ ClientClass = Client } = {}) {
       });
 
       let readOnlyTransactionOpen = false;
+      let stage = "connect";
       try {
         await client.connect();
         // Use an explicit read-only transaction even though the catalogue endpoint
         // only executes a fixed SELECT projection. This prevents accidental writes.
+        stage = "begin_read_only";
         await client.query("BEGIN READ ONLY");
         readOnlyTransactionOpen = true;
+        stage = "select_public_products";
         const result = await client.query(PUBLIC_PRODUCTS_SQL, [
           env.PUBLIC_CATALOGUE_ORGANISATION_SLUG || "arftech-limited"
         ]);
+        stage = "map_product_rows";
         const products = result.rows.map(productFromRow);
+        stage = "commit_read_only";
         await client.query("COMMIT");
         readOnlyTransactionOpen = false;
         return json({ products }, 200, {
           ...corsHeaders,
           "Cache-Control": "public, max-age=60, stale-while-revalidate=300"
         });
-      } catch {
+      } catch (error) {
+        // Log only safe diagnostic fields; never log the connection string or row data.
+        console.error("public_catalogue_query_failed", {
+          stage,
+          errorName: error?.name || "Error",
+          errorCode: typeof error?.code === "string" ? error.code : null
+        });
         if (readOnlyTransactionOpen) {
           try { await client.query("ROLLBACK"); } catch { /* ignore rollback errors */ }
         }
