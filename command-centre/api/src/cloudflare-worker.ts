@@ -24,6 +24,7 @@ async function getApiHandler(env: Env): Promise<(request: Request) => Promise<Re
       process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
       process.env.PORT = String(API_PORT);
       process.env.COMMAND_CENTRE_SERVE_STATIC = "false";
+      process.env.PG_CLIENT_PER_OPERATION = "true";
 
       // Import only after Worker bindings have been copied into the legacy
       // bootstrap's environment. server.ts creates the Express HTTP server.
