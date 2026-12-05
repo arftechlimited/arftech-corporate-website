@@ -38,3 +38,5 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Validate Cloudflare-native Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/arftech-command-centre-worker-build --config wrangler.cloudflare-native.toml

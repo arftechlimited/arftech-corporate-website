@@ -865,23 +865,25 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     },
   );
 
-  // Serve the private Command Centre UI from the same HTTPS origin as its API and OIDC routes.
-  // Resolve relative to this module so both tsx (src/) and compiled (dist/) runs find command-centre/web.
-  const webRootCandidates = [
-    resolve(process.cwd(), "command-centre/web"),
-    resolve(process.cwd(), "../web"),
-  ];
-  const webRoot = process.env.COMMAND_CENTRE_WEB_ROOT
-    ? resolve(process.env.COMMAND_CENTRE_WEB_ROOT)
-    : webRootCandidates.find(existsSync) ?? webRootCandidates[0]!;
-  app.use(express.static(webRoot, {
-    index: "index.html",
-    dotfiles: "deny",
-    fallthrough: true,
-    setHeaders: (res, filePath) => {
-      if (filePath.endsWith("index.html")) res.setHeader("Cache-Control", "no-store");
-    },
-  }));
+  // Cloudflare Workers serves the dashboard through its Assets binding; the
+  // Node/Render runtime keeps the existing same-origin static-file behavior.
+  if (process.env.COMMAND_CENTRE_SERVE_STATIC !== "false") {
+    const webRootCandidates = [
+      resolve(process.cwd(), "command-centre/web"),
+      resolve(process.cwd(), "../web"),
+    ];
+    const webRoot = process.env.COMMAND_CENTRE_WEB_ROOT
+      ? resolve(process.env.COMMAND_CENTRE_WEB_ROOT)
+      : webRootCandidates.find(existsSync) ?? webRootCandidates[0]!;
+    app.use(express.static(webRoot, {
+      index: "index.html",
+      dotfiles: "deny",
+      fallthrough: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith("index.html")) res.setHeader("Cache-Control", "no-store");
+      },
+    }));
+  }
 
   app.use((_req, res) => res.status(404).json({ error: "not_found" }));
   return app;

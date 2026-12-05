@@ -1,0 +1,18 @@
+name = "arftech-command-centre-native"
+main = "src/cloudflare-worker.ts"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+# Separate native-runtime candidate. Do not replace the production bridge
+# until all API, authentication, asset and data-integrity gates pass.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "d4e16d6e98624bb5a4503a604a090ef4"
+
+[assets]
+directory = "../web"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
