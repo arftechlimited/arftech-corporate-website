@@ -252,10 +252,34 @@ function renderStore(selectedCategory = "All categories") {
   if (sortSelect) sortSelect.disabled = visible.length < 2;
 }
 async function loadPublicCatalogue(){
- const apiBase=document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/,"");
- if(!apiBase){productRoot.innerHTML='<div class="store-empty-state"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';return;}
- try{const response=await fetch(apiBase+"/public/catalogue/products",{headers:{Accept:"application/json"}});if(!response.ok)throw new Error("catalogue_request_failed");const data=await response.json();storeItems=Array.isArray(data.products)?data.products:[];renderStore();}
- catch{productRoot.innerHTML='<div class="store-empty-state"><h3>We could not load the catalogue.</h3><p>Please try again shortly or contact <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a>.</p><button class="store-enquire-button" type="button" id="store-retry">Try again</button></div>';}
+  const apiBase = document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "");
+  if (!apiBase) {
+    productRoot.innerHTML = '<div class="store-empty-state"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';
+    return;
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  productRoot.setAttribute("aria-live", "polite");
+  productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Loading the collection…</h3><p>Products will appear here shortly.</p></div>';
+
+  try {
+    const response = await fetch(apiBase + "/public/catalogue/products", {
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error("catalogue_request_failed");
+    const data = await response.json();
+    storeItems = Array.isArray(data.products) ? data.products : [];
+    renderStore();
+  } catch (error) {
+    const timedOut = error?.name === "AbortError";
+    productRoot.innerHTML = timedOut
+      ? '<div class="store-empty-state" role="status"><h3>The collection is taking longer than expected.</h3><p>Please try loading the products again, or contact <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a> for assistance.</p><button class="store-enquire-button" type="button" id="store-retry">Try again</button></div>'
+      : '<div class="store-empty-state" role="status"><h3>We could not load the catalogue.</h3><p>Please try again shortly or contact <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a>.</p><button class="store-enquire-button" type="button" id="store-retry">Try again</button></div>';
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 sortSelect?.addEventListener("change", () => {
   const active = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
