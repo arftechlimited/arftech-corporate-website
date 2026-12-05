@@ -259,7 +259,6 @@ async function loadPublicCatalogue(){
     productRoot.innerHTML = '<div class="store-empty-state"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';
     return;
   }
-
   productRoot?.setAttribute("aria-live", "polite");
   productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Loading the ARFTECH collection…</h3><p>Connecting to the live product catalogue.</p></div>';
   let lastError;
@@ -269,8 +268,7 @@ async function loadPublicCatalogue(){
     const timeoutId = setTimeout(() => controller.abort(), index === 0 ? 7000 : 12000);
     try {
       const response = await fetch(endpoint + "/public/catalogue/products", {
-        headers: { Accept: "application/json" },
-        signal: controller.signal
+        headers: { Accept: "application/json" }, signal: controller.signal
       });
       if (!response.ok) throw new Error("catalogue_request_failed");
       const data = await response.json();
