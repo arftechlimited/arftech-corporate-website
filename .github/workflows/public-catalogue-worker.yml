@@ -1,0 +1,33 @@
+name: Public catalogue Worker tests
+
+on:
+  pull_request:
+    paths:
+      - "command-centre/cloudflare/catalogue-worker/**"
+      - ".github/workflows/public-catalogue-worker.yml"
+  push:
+    branches:
+      - "cloudflare/public-catalogue-worker"
+    paths:
+      - "command-centre/cloudflare/catalogue-worker/**"
+      - ".github/workflows/public-catalogue-worker.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: command-centre/cloudflare/catalogue-worker
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run unit tests
+        run: npm test
+      - name: Validate Wrangler configuration
+        run: npx wrangler deploy --dry-run
