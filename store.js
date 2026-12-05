@@ -268,7 +268,7 @@ async function loadPublicCatalogue(){
 
   const requestCatalogue = async (url) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
+    const timer = setTimeout(() => controller.abort(), 12000);
     try {
       const response = await fetch(url, {
         headers: { Accept: "application/json" },
