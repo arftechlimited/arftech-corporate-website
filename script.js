@@ -1,6 +1,16 @@
 const menuButton = document.querySelector(".menu-toggle");
 const nav = document.querySelector(".nav");
 
+// Keep a clear, consistent route back to the corporate home page on every section.
+if (nav && !nav.querySelector('a.nav-home')) {
+  const homeLink = document.createElement("a");
+  homeLink.className = "nav-home";
+  homeLink.href = "index.html";
+  homeLink.textContent = "Home";
+  nav.insertBefore(homeLink, nav.firstChild);
+}
+
+
 // Add compact, direct customer shortcuts between the company logo and menu drawer.
 const siteHeader = document.querySelector(".site-header");
 if (siteHeader && menuButton && !siteHeader.querySelector(".header-shortcuts")) {
