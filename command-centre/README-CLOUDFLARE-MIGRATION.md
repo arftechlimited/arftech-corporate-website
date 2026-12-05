@@ -12,7 +12,7 @@ This deployment is a separate Cloudflare Worker and does not replace the live Re
 
 ## Required Cloudflare binding
 
-Create a Hyperdrive configuration named `arftech-command-centre-production` using the existing production PostgreSQL connection string. Do this in the Cloudflare dashboard's Hyperdrive section; do not paste the connection string into GitHub, an issue, or chat. Copy the resulting Hyperdrive ID into `wrangler.toml` in place of `REPLACE_WITH_HYPERDRIVE_ID`.
+Create a Hyperdrive configuration named `arftech-command-centre-production` using the existing production PostgreSQL connection string. Do this in the Cloudflare dashboard's Hyperdrive section; do not paste the connection string into GitHub, an issue, or chat. Add the resulting Hyperdrive ID as the GitHub Actions repository variable `CLOUDFLARE_HYPERDRIVE_ID`. The deployment workflow inserts that non-secret ID into `wrangler.toml` at deploy time. The Cloudflare API token does not need Hyperdrive write permission.
 
 ## Worker secrets
 
