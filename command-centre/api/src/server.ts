@@ -151,6 +151,7 @@ const server = app.listen(port, "0.0.0.0", () => {
   process.stdout.write(auditAdministrationRouter ? "Tenant-scoped audit administration routes enabled\\n" : "Audit administration disabled until PostgreSQL is configured\\n");
 });
 
+if (process.env.CLOUDFLARE_WORKERS !== "true") {
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
@@ -165,3 +166,4 @@ async function shutdown(signal: string) {
 
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
+}
