@@ -1160,7 +1160,7 @@ document.addEventListener("submit",event=>{
  if(event.target.id!=="auditFilterForm")return;
  event.preventDefault();auditPage=1;loadAudit();
 });
-document.addEventListener("click",event=>{
+document.addEventListener("click",async event=>{
  const button=event.target.closest("button");if(!button)return;
  if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadStoreGovernance();loadStoreFulfilment();return;}
  const governanceControl=button.closest("[data-store-governance]");
