@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [store, checkout, html, account] = await Promise.all([
+const [store, checkout, html, accountLive, serviceCentre] = await Promise.all([
   readFile(new URL("../store.js", import.meta.url), "utf8"),
   readFile(new URL("../store-checkout-ui.js", import.meta.url), "utf8"),
   readFile(new URL("../store.html", import.meta.url), "utf8"),
-  readFile(new URL("../account.js", import.meta.url), "utf8"),
+  readFile(new URL("../account-live-20261203a.js", import.meta.url), "utf8"),
+  readFile(new URL("../customer-service-centre-20261204.js", import.meta.url), "utf8"),
 ]);
 
 test("catalogue checkout buttons carry product identity, server price and stock metadata", () => {
@@ -38,7 +39,7 @@ test("guest checkout does not accept browser-submitted product price or delivery
   assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
 });
 
-test("authenticated Wallet checkout requires a customer session and explicit final confirmation", () => {
+test("authenticated Wallet checkout checks balance and completes from one checkout-page payment action", () => {
   assert.match(checkout, /getCustomerToken/);
   assert.match(checkout, /api\/customer\/orders/);
   assert.match(checkout, /delivery-address/);
