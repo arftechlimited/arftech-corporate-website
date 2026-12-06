@@ -25,7 +25,9 @@ const pages={
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."]
 };
-const COMMAND_CENTRE_BASE="/command-centre";\nconst commandCentrePath=path=>COMMAND_CENTRE_BASE+(path.startsWith("/")?path:"/"+path);\nconst $=s=>document.querySelector(s);
+const COMMAND_CENTRE_BASE="/command-centre";
+const commandCentrePath=path=>COMMAND_CENTRE_BASE+(path.startsWith("/")?path:"/"+path);
+const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
 let executiveReportExportData = null;
 let editingCatalogueProductId = null;
