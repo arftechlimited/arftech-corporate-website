@@ -40,14 +40,18 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
           if(!product?.price || !/^\d+(\.\d{1,2})?$/.test(product.price) || Number(product.price)<=0)throw new Error("stock_product_not_purchasable");
           const ownerColumn=parsed.data.customerId?"customer_id":"guest_token_hash";
           const ownerValue=parsed.data.customerId??parsed.data.guestTokenHash!;
-          const existing=await tx.query<{id:string;status:string;expires_at:Date|string;unit_price:string}>(
-            `SELECT id,status,expires_at,unit_price::text AS unit_price FROM catalogue_stock_reservations
+          const existing=await tx.query<{id:string;status:string;quantity:number;expires_at:Date|string;unit_price:string}>(
+            `SELECT id,status,quantity,expires_at,unit_price::text AS unit_price FROM catalogue_stock_reservations
              WHERE ${ownerColumn}=$1 AND checkout_idempotency_key=$2 AND product_id=$3::uuid AND order_reference=$4 LIMIT 1`,
             [ownerValue,parsed.data.idempotencyKey,product.id,parsed.data.orderReference]);
+          let reusableReservation: {id:string;unit_price:string}|null=null;
           if(existing.rows[0]){
             const old=existing.rows[0];
-            if(old.status!=="reserved"||new Date(old.expires_at).getTime()<=Date.now())throw new Error("stock_reservation_no_longer_active");
-            return {reservationReference:old.id,status:"reserved",productName:product.name,unitPrice:old.unit_price,expiresAt:new Date(old.expires_at).toISOString()};
+            if(old.status==="reserved"&&new Date(old.expires_at).getTime()>Date.now()){
+              return {reservationReference:old.id,status:"reserved",productName:product.name,unitPrice:old.unit_price,expiresAt:new Date(old.expires_at).toISOString()};
+            }
+            if(old.status!=="released"||Number(old.quantity)!==parsed.data.quantity)throw new Error("stock_reservation_no_longer_active");
+            reusableReservation={id:old.id,unit_price:old.unit_price};
           }
           await tx.query(`UPDATE catalogue_stock_reservations SET status='expired',updated_at=now()
             WHERE product_id=$1::uuid AND organisation_id=$2::uuid AND status='reserved' AND expires_at<=now()`,[product.id,orgId]);
@@ -55,6 +59,14 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
             FROM catalogue_stock_reservations WHERE product_id=$1::uuid AND organisation_id=$2::uuid
             AND status='reserved' AND expires_at>now()`,[product.id,orgId]);
           if(Number(product.stock_quantity)-Number(active.rows[0]?.reserved??0)<parsed.data.quantity)throw new Error("insufficient_stock");
+          if(reusableReservation){
+            const renewed=await tx.query<{id:string;expires_at:Date|string}>(`UPDATE catalogue_stock_reservations
+              SET status='reserved',expires_at=now()+interval '15 minutes',released_at=NULL,updated_at=now()
+              WHERE id=$1::uuid AND status='released' RETURNING id,expires_at`,[reusableReservation.id]);
+            if(!renewed.rows[0])throw new Error("stock_reservation_no_longer_active");
+            return {reservationReference:renewed.rows[0].id,status:"reserved",productName:product.name,
+              unitPrice:reusableReservation.unit_price,expiresAt:new Date(renewed.rows[0].expires_at).toISOString()};
+          }
           const saved=await tx.query<{id:string;expires_at:Date|string}>(`INSERT INTO catalogue_stock_reservations
             (organisation_id,product_id,customer_id,guest_token_hash,order_reference,checkout_idempotency_key,
              quantity,unit_price,currency,status,expires_at)
