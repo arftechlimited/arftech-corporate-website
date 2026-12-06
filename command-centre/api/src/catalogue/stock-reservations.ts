@@ -123,7 +123,7 @@ export function createCatalogueStockReservationRouter(
               throw Object.assign(new Error("stock_reservation_expired"), { statusCode:409 });
             }
             return { status:"reserved",reservationReference:row.id,productName:row.product_name,
-              unitPrice:row.unit_price,expiresAt:new Date(row.expires_at).toISOString() };
+              unitPrice:row.unit_price,locationId:row.location_id,expiresAt:new Date(row.expires_at).toISOString() };
           }
           if (availableStock < input.quantity) throw Object.assign(new Error("insufficient_stock"), { statusCode:409 });
           const expiry = new Date(Date.now()+15*60_000);
@@ -146,7 +146,7 @@ export function createCatalogueStockReservationRouter(
         const status = Number((error as {statusCode?:number})?.statusCode) || 503;
         const message = error instanceof Error ? error.message : "stock_reservation_failed";
         replyError(res,status>=400&&status<500?status:503,
-          ["product_unavailable","stock_idempotency_conflict","stock_reservation_expired","insufficient_stock"].includes(message)
+          ["product_unavailable","product_location_unavailable","stock_idempotency_conflict","stock_reservation_expired","insufficient_stock"].includes(message)
             ? message : "stock_reservation_failed");
       }
       return;
@@ -188,10 +188,7 @@ export function createCatalogueStockReservationRouter(
           await tx.query(
             `UPDATE public.catalogue_checkout_stock_reservations SET status='released',updated_at=now()
              WHERE id=$1::uuid AND status='reserved'`,[row.id]);
-          await tx.query(
-            `UPDATE public.catalogue_products SET stock_quantity=stock_quantity+$2,
-             availability=CASE WHEN stock_quantity+$2>0 THEN 'in_stock' ELSE 'out_of_stock' END,
-             updated_at=now() WHERE id=$1::uuid`,[row.product_id,row.quantity]);
+          await restoreReservedStock(tx,row.product_id,[{quantity:row.quantity,location_id:row.location_id}]);
           return {status:"released"};
         }
         if(parsed.data.action==="extend") {
