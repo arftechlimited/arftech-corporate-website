@@ -64,7 +64,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   }), publicCatalogueRouter);
 
   // Private server-to-server pricing sync authenticates with its dedicated secret, not a customer/staff session.
-  if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);\n  // Private stock operations authenticate with a dedicated server-to-server secret.\n  if (stockReservationRouter) app.use("/api/internal/stock", stockReservationRouter);
+  if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);
+  // Private stock operations authenticate with a dedicated server-to-server secret.
+  if (stockReservationRouter) app.use("/api/internal/stock", stockReservationRouter);
 
   // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
