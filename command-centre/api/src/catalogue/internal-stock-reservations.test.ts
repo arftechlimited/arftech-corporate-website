@@ -102,7 +102,7 @@ test("commit locks the product before the reservation to keep stock lock order c
           if (sql.includes("SELECT id,product_id,organisation_id FROM catalogue_stock_reservations")) {
             return { rows: [{ id: reservationId, product_id: productId, organisation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
           }
-          if (sql.includes("SELECT id FROM catalogue_products") && sql.includes("FOR UPDATE")) {
+          if (sql.includes("SELECT id,stock_quantity FROM catalogue_products") && sql.includes("FOR UPDATE")) {
             return { rows: [{ id: productId }] };
           }
           if (sql.includes("SELECT id,product_id,organisation_id,quantity,status,expires_at")) {
@@ -171,4 +171,79 @@ test("reactivates a released reservation for a safe retry with the same checkout
     assert.equal(body.status, "reserved");
   });
   assert.ok(statements.some(sql => sql.includes("SET status='reserved'") && sql.includes("released_at=NULL")));
+});
+
+
+test("extends an active stock hold for payment processing without changing stock", async () => {
+  const statements: string[] = [];
+  const db = {
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({
+        query: async (sql: string) => {
+          statements.push(sql);
+          if (sql.includes("SELECT id,product_id,organisation_id FROM catalogue_stock_reservations")) {
+            return { rows: [{ id: reservationId, product_id: productId, organisation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
+          }
+          if (sql.includes("SELECT id,product_id,organisation_id,quantity,status,expires_at")) {
+            return { rows: [{ id: reservationId, product_id: productId,
+              organisation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", quantity: 2,
+              status: "reserved", expires_at: "2099-12-06T12:15:00.000Z" }] };
+          }
+          if (sql.includes("GREATEST(expires_at,now()+interval '60 minutes')")) {
+            return { rows: [{ expires_at: "2099-12-06T13:15:00.000Z" }] };
+          }
+          return { rows: [] };
+        },
+      }),
+  };
+  await withServer(db, async url => {
+    const response = await fetch(url + "/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "extend", reservationReference: reservationId }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { status: string; expiresAt: string };
+    assert.equal(body.status, "reserved");
+    assert.equal(body.expiresAt, "2099-12-06T13:15:00.000Z");
+  });
+  assert.ok(statements.some(sql => sql.includes("interval '60 minutes'")));
+  assert.equal(statements.some(sql => sql.includes("UPDATE catalogue_products SET stock_quantity")), false);
+});
+
+test("allows a late verified payment to commit an expired hold only when unreserved stock remains", async () => {
+  const statements: string[] = [];
+  const db = {
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({
+        query: async (sql: string) => {
+          statements.push(sql);
+          if (sql.includes("SELECT id,product_id,organisation_id FROM catalogue_stock_reservations")) {
+            return { rows: [{ id: reservationId, product_id: productId, organisation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
+          }
+          if (sql.includes("SELECT id,stock_quantity FROM catalogue_products") && sql.includes("FOR UPDATE")) {
+            return { rows: [{ id: productId, stock_quantity: 10 }] };
+          }
+          if (sql.includes("SELECT id,product_id,organisation_id,quantity,status,expires_at")) {
+            return { rows: [{ id: reservationId, product_id: productId,
+              organisation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", quantity: 2,
+              status: "expired", expires_at: "2026-12-01T12:00:00.000Z" }] };
+          }
+          if (sql.includes("SELECT p.stock_quantity")) return { rows: [{ stock_quantity: 10, reserved: "2" }] };
+          if (sql.includes("UPDATE catalogue_products SET stock_quantity")) return { rows: [{ id: productId }] };
+          return { rows: [] };
+        },
+      }),
+  };
+  await withServer(db, async url => {
+    const response = await fetch(url + "/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "commit", reservationReference: reservationId }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { reservationReference: reservationId, status: "committed" });
+  });
+  assert.ok(statements.some(sql => sql.includes("SELECT p.stock_quantity")));
+  assert.ok(statements.some(sql => sql.includes("UPDATE catalogue_products SET stock_quantity")));
 });
