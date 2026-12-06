@@ -7,6 +7,17 @@ interface Env {
 }
 
 const API_PORT = 10000;
+
+function safeErrorDetails(error: unknown): { name: string; message: string } {
+  const name = error instanceof Error ? error.name : "UnknownError";
+  let message = error instanceof Error ? error.message : String(error);
+  message = message
+    .replace(new RegExp("postgres(?:ql)?:\\/\\/[^\\s]+", "gi"), "[redacted-connection-string]")
+    .replace(new RegExp("(password|passwd|secret|token|authorization|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+", "gi"), "$1=[redacted]")
+    .replace(new RegExp("https?:\\/\\/[^\\s]+", "gi"), "[redacted-url]")
+    .slice(0, 500);
+  return { name: name.slice(0, 80), message };
+}
 let apiHandlerPromise: Promise<(request: Request) => Promise<Response>> | undefined;
 
 async function getApiHandler(env: Env): Promise<(request: Request) => Promise<Response>> {
