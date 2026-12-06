@@ -336,7 +336,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     city: z.string().trim().min(1).max(100),
     stockLocation: z.string().trim().min(2).max(180),
     dispatchPoint: z.string().trim().min(2).max(180),
-    unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/)]),
+    unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]),
     stockQuantity: z.number().int().min(0).max(100000000).default(0),
     isActive: z.boolean().default(true),
   });
