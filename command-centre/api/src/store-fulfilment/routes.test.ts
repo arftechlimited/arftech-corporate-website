@@ -48,7 +48,7 @@ test("staff delivery queue proxy authenticates and returns pending orders", asyn
     assert.equal(response.status, 200);
     const data = await response.json() as {orders:Array<{id:string}>};
     assert.equal(data.orders[0].id, orderId);
-  });
+  }, ["staff"]);
   assert.equal(headers?.get("x-arftech-store-operations-secret"), "x".repeat(48));
 });
 
@@ -70,7 +70,7 @@ test("staff can issue a guest quote in kobo and only claim evidence-backed ETA",
       body:JSON.stringify({checkoutType:"guest",amountNaira:"12.50",provider:"ARFTECH Logistics",service:"Standard",eta:"2 days",etaEvidence:"carrier-ref-2026",validForMinutes:30}),
     });
     assert.equal(response.status, 200);
-  });
+  }, ["division_lead"]);
   assert.equal(calledUrl, "https://api.arftech.com.ng/api/internal/store/orders/" + orderId + "/delivery-quote");
   assert.equal(sent.amountKobo, 1250);
   assert.equal(sent.etaVerified, true);
@@ -110,9 +110,9 @@ test("non-fulfilment role and missing operations secret fail closed", async () =
   await withServer(router, async base => {
     const forbidden = await fetch(base + "/api/store-fulfilment/orders");
     assert.equal(forbidden.status,403);
-  });
+  }, ["client_partner"]);
   await withServer(router, async base => {
     const unavailable = await fetch(base + "/api/store-fulfilment/orders");
     assert.equal(unavailable.status,503);
-  });
+  }, ["staff"]);
 });
