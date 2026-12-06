@@ -63,8 +63,8 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: true } });
           try {
             const result = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (result.rows[0].count !== 48) throw new Error(`Expected 48 applied migrations, got ${result.rows[0].count}`);
-            console.log("Candidate database migration history verified: 48.");
+            if (result.rows[0].count !== 49) throw new Error(`Expected 49 applied migrations, got ${result.rows[0].count}`);
+            console.log("Candidate database migration history verified: 49.");
           } finally {
             await pool.end();
           }
