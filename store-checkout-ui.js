@@ -292,6 +292,56 @@
     window.location.href = "account.html";
   });
 
+  refreshQuoteButton.addEventListener("click", () => {
+    if (!selectedProduct?.id) return;
+    try { refreshGuestOrder(getGuestSession(selectedProduct.id)); }
+    catch { showMessage("Your secure guest session is unavailable in this browser. Reopen the product to begin again."); }
+  });
+
+  acceptQuoteButton.addEventListener("click", async () => {
+    if (!selectedProduct?.id) return;
+    let session;
+    try { session = getGuestSession(selectedProduct.id); }
+    catch { showMessage("Your secure guest session is unavailable."); return; }
+    acceptQuoteButton.disabled = true;
+    acceptQuoteButton.textContent = "Accepting quotation…";
+    try {
+      const result = await guestApi("/api/store/guest-orders/" + encodeURIComponent(session.orderId), session, {
+        method: "POST", body: JSON.stringify({ accept: true }),
+      });
+      renderGuestOrder(result.data.order, session);
+      showMessage("Delivery quotation accepted. Review the final total before proceeding to payment.");
+    } catch (error) { showMessage(error.message); }
+    finally { acceptQuoteButton.disabled = false; acceptQuoteButton.textContent = "Accept delivery quote"; }
+  });
+
+  paystackButton.addEventListener("click", async () => {
+    if (!selectedProduct?.id) return;
+    let session;
+    try { session = getGuestSession(selectedProduct.id); }
+    catch { showMessage("Your secure guest session is unavailable."); return; }
+    paystackButton.disabled = true;
+    paystackButton.textContent = "Preparing secure payment…";
+    try {
+      const result = await guestApi("/api/store/guest-orders/" + encodeURIComponent(session.orderId) + "/paystack/initialize", session, {
+        method: "POST", body: JSON.stringify({}),
+      });
+      const payment = result.data.payment || {};
+      if (payment.authorization_url) {
+        saveGuestSession(selectedProduct.id, session);
+        window.location.assign(payment.authorization_url);
+        return;
+      }
+      showMessage(payment.message || "Paystack is confirming your payment session. Do not start another payment.");
+      paystackButton.disabled = false;
+      paystackButton.textContent = "Check payment status";
+    } catch (error) {
+      showMessage(error.message);
+      paystackButton.disabled = false;
+      paystackButton.textContent = "Retry secure payment setup";
+    }
+  });
+
   guestForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (!selectedProduct?.id || submitButton.disabled) return;
