@@ -147,7 +147,10 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   await page.locator('[data-wallet-accept]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-totals]').innerText(),/₦125\.00/)
   await page.locator('[data-wallet-accept]').click()
-  await page.getByText(/Payment successful/).waitFor()
+  await page.getByText(/Payment successful/).waitFor({timeout:5000}).catch(async () => {
+    const currentStatus = await page.locator('.store-checkout-status').innerText();
+    throw new Error('Wallet checkout did not complete. Status: ' + currentStatus + '; API calls: ' + JSON.stringify(calls));
+  })
   await page.locator('[data-wallet-confirm]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-balance]').innerText(),/₦500\.00/)
   assert.equal(await page.locator('[data-wallet-pay]').count(),0)
