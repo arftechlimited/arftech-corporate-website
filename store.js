@@ -239,7 +239,7 @@ function renderStore(selectedCategory = "All categories") {
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
             <div class="store-product-actions">
               <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
-              <button class="store-pay-button" type="button" disabled title="Product checkout is not connected yet. Please enquire to order.">Checkout unavailable</button>
+              <button class="store-pay-button" type="button" data-checkout-id="${escapeHTML(item.id)}" data-checkout-name="${escapeHTML(item.name)}" data-checkout-price="${hasPrice ? Number(item.price) : 0}" data-checkout-stock="${stockQuantity}" ${!hasPrice || stockQuantity < 1 ? "disabled" : ""} title="${!hasPrice ? "Price on request" : stockQuantity < 1 ? "Out of stock" : "Choose Paystack guest checkout or sign in to use ARFTECH Wallet."}">${!hasPrice ? "Price on request" : stockQuantity < 1 ? "Out of stock" : "Checkout"}</button>
             </div>
           </div>
           ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}
