@@ -12,7 +12,7 @@ const reserveSchema = z.object({
   orderReference:z.string().trim().min(8).max(120).regex(/^[A-Za-z0-9_-]+$/),
   idempotencyKey:z.string().trim().min(16).max(200), quantity:z.number().int().min(1).max(100),
 }).strict().refine(v => Boolean(v.customerId) !== Boolean(v.guestTokenHash));
-const transitionSchema=z.object({action:z.enum(["commit","release"]),reservationReference:UUID}).strict();
+const transitionSchema=z.object({action:z.enum(["commit","release","extend"]),reservationReference:UUID}).strict();
 function safeSecretEqual(expected:string,supplied:string|undefined):boolean {
   if(!supplied || expected.length<32) return false;
   const a=Buffer.from(expected,"utf8"), b=Buffer.from(supplied,"utf8");
@@ -95,8 +95,8 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
           "SELECT id,product_id,organisation_id FROM catalogue_stock_reservations WHERE id=$1::uuid",[parsed.data.reservationReference]);
         const candidate=initial.rows[0];if(!candidate)throw new Error("stock_reservation_not_found");
         if(parsed.data.action==="commit"){
-          const product=await tx.query<{id:string}>(
-            "SELECT id FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid FOR UPDATE",
+          const product=await tx.query<{id:string;stock_quantity:number}>(
+            "SELECT id,stock_quantity FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid FOR UPDATE",
             [candidate.product_id,candidate.organisation_id]);
           if(!product.rows[0])throw new Error("stock_commit_conflict");
         }
@@ -104,12 +104,38 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
           "SELECT id,product_id,organisation_id,quantity,status,expires_at FROM catalogue_stock_reservations WHERE id=$1::uuid FOR UPDATE",[parsed.data.reservationReference]);
         const row=found.rows[0];if(!row)throw new Error("stock_reservation_not_found");
         if(row.product_id!==candidate.product_id||row.organisation_id!==candidate.organisation_id)throw new Error("stock_reservation_changed");
-        const target=parsed.data.action==="commit"?"committed":"released";
-        if(row.status===target)return {reservationReference:row.id,status:row.status};
-        if(row.status!=="reserved")throw new Error("stock_reservation_not_active");
-        if(new Date(row.expires_at).getTime()<=Date.now()){
+        const target=parsed.data.action==="commit"?"committed":parsed.data.action==="release"?"released":"reserved";
+        if(row.status===target && parsed.data.action!=="extend")return {reservationReference:row.id,status:row.status};
+        if(parsed.data.action==="extend"){
+          if(row.status!=="reserved")throw new Error("stock_reservation_not_active");
+          if(new Date(row.expires_at).getTime()<=Date.now()){
+            await tx.query("UPDATE catalogue_stock_reservations SET status='expired',updated_at=now() WHERE id=$1::uuid",[row.id]);
+            return {reservationReference:row.id,status:"expired"};
+          }
+          const extended=await tx.query<{expires_at:Date|string}>(
+            "UPDATE catalogue_stock_reservations SET expires_at=GREATEST(expires_at,now()+interval '60 minutes'),updated_at=now() WHERE id=$1::uuid AND status='reserved' RETURNING expires_at",
+            [row.id]);
+          return {reservationReference:row.id,status:"reserved",expiresAt:new Date(extended.rows[0].expires_at).toISOString()};
+        }
+        if(parsed.data.action==="release"){
+          if(row.status!=="reserved")throw new Error("stock_reservation_not_active");
+          await tx.query("UPDATE catalogue_stock_reservations SET status='released',released_at=now(),updated_at=now() WHERE id=$1::uuid",[row.id]);
+          return {reservationReference:row.id,status:"released"};
+        }
+        if(!["reserved","expired"].includes(row.status))throw new Error("stock_reservation_not_active");
+        if(row.status==="reserved" && new Date(row.expires_at).getTime()<=Date.now()){
           await tx.query("UPDATE catalogue_stock_reservations SET status='expired',updated_at=now() WHERE id=$1::uuid",[row.id]);
-          return {reservationReference:row.id,status:"expired"};
+        }
+        if(row.status==="expired" || new Date(row.expires_at).getTime()<=Date.now()){
+          const availability=await tx.query<{stock_quantity:number;reserved:string}>(
+            `SELECT p.stock_quantity,COALESCE((SELECT SUM(r.quantity) FROM catalogue_stock_reservations r
+              WHERE r.product_id=p.id AND r.organisation_id=p.organisation_id
+                AND r.status='reserved' AND r.expires_at>now()),0)::text AS reserved
+             FROM catalogue_products p WHERE p.id=$1::uuid AND p.organisation_id=$2::uuid`,
+            [row.product_id,row.organisation_id]);
+          if(!availability.rows[0] || Number(availability.rows[0].stock_quantity)-Number(availability.rows[0].reserved)<row.quantity){
+            return {reservationReference:row.id,status:"expired"};
+          }
         }
         if(parsed.data.action==="commit"){
           const changed=await tx.query<{id:string}>(`UPDATE catalogue_products SET stock_quantity=stock_quantity-$3::integer,
