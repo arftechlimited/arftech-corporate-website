@@ -6,6 +6,7 @@ interface StockTx {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
 }
 interface StockDatabase {
+  query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
   transaction<T>(work: (tx: StockTx) => Promise<T>): Promise<T>;
 }
 const Uuid = z.string().uuid();
