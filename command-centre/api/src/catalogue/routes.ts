@@ -65,7 +65,7 @@ function present(row: ProductRow) {
     brochureUrl: row.brochure_url, price: row.price, currency: row.currency,
     stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock", verified: row.verified, paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status, isPublished: row.is_published,
-    createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString() };
+    createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
 }
 
 export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
