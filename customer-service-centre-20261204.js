@@ -37,8 +37,9 @@
       balance.remove();strip.append(balance);
       const add=make("button",{type:"button",class:"account-action",id:"open-wallet-funding"},"＋ Add money");
       strip.append(add);
-      const fundingDialog=dialog("wallet-funding-dialog","Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.");
-      add.addEventListener("click",()=>fundingDialog.showModal());
+      dialog("wallet-funding-dialog","Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.");
+      // Resolve the live dialog on each click: the wallet renderer may replace it after balance loads.
+      add.addEventListener("click",()=>document.querySelector("#wallet-funding-dialog")?.showModal());
       hero.insertAdjacentElement("afterend",strip);
     }
     const panel=$("#wallet-account-panel");
