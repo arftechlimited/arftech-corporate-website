@@ -91,7 +91,6 @@
         <h4>Wallet balance and payment status</h4>
         <div class="store-checkout-totals" data-wallet-confirm-totals></div>
         <p class="store-checkout-help" data-wallet-balance></p>
-        <button class="store-checkout-primary" type="button" data-wallet-pay>Confirm and pay with ARFTECH Wallet</button>
       </div>
     </section>
     <p class="store-checkout-status" role="status" aria-live="polite"></p>
@@ -293,7 +292,6 @@
       $("[data-wallet-balance]").textContent = "Available ARFTECH Wallet balance: " + money(balance);
       if (!Number.isSafeInteger(balance) || balance < total) {
         $("[data-wallet-confirm]").hidden = false;
-        $("[data-wallet-pay]").hidden = true;
         status("Your ARFTECH Wallet balance is insufficient for this order. No money has been deducted. Add funds, then retry payment here.");
         button.disabled = false;
         button.textContent = "Retry Wallet payment after adding funds";
