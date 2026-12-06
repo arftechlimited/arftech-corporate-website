@@ -5,7 +5,12 @@ on:
       - "store.js"
       - "store-checkout-ui.js"
       - "account.js"
+      - "account-live-20261203a.js"
+      - "customer-service-centre-20261204.js"
+      - "store.html"
+      - "account.html"
       - "tests/store-checkout-ui-safety.test.js"
+      - "tests/store-checkout-browser.test.js"
       - "tests/store-checkout-browser.test.js"
       - "package.json"
       - ".github/workflows/store-checkout-ui.yml"
@@ -15,7 +20,12 @@ on:
     paths:
       - "store.js"
       - "store-checkout-ui.js"
+      - "account-live-20261203a.js"
+      - "customer-service-centre-20261204.js"
+      - "store.html"
+      - "account.html"
       - "tests/store-checkout-ui-safety.test.js"
+      - "tests/store-checkout-browser.test.js"
       - ".github/workflows/store-checkout-ui.yml"
 
 permissions:
@@ -34,6 +44,8 @@ jobs:
           node --check store.js
           node --check store-checkout-ui.js
           node --check account.js
+          node --check account-live-20261203a.js
+          node --check customer-service-centre-20261204.js
       - name: Test checkout price and stock safeguards
         run: node --test tests/store-checkout-ui-safety.test.js
 
