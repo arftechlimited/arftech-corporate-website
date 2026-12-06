@@ -99,6 +99,9 @@ const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
   operationsSecret: process.env.STORE_OPERATIONS_SECRET,
 });
+const stockReservationRouter = createCatalogueStockReservationRouter(
+  database, process.env.INTERNAL_STOCK_SERVICE_SECRET,
+);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
