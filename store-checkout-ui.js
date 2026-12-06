@@ -5,12 +5,19 @@
 
   function activateCheckoutButtons() {
     productRoot.querySelectorAll(".store-pay-button").forEach(button => {
-      if (button.disabled) button.disabled = false;
-      if (button.textContent.trim() !== "Checkout") button.textContent = "Checkout";
-      if (button.hasAttribute("aria-disabled")) button.removeAttribute("aria-disabled");
-      const title = "Choose Paystack guest checkout or sign in to use ARFTECH Wallet.";
-      if (button.title !== title) button.title = title;
-      if (button.getAttribute("aria-label") !== "Checkout") button.setAttribute("aria-label", "Checkout");
+      const price = Number(button.dataset.checkoutPrice);
+      const stock = Number(button.dataset.checkoutStock);
+      const hasPrice = Number.isFinite(price) && price > 0;
+      const hasStock = Number.isSafeInteger(stock) && stock > 0;
+      const available = hasPrice && hasStock;
+      button.disabled = !available;
+      button.textContent = !hasPrice ? "Price on request" : !hasStock ? "Out of stock" : "Checkout";
+      button.title = available
+        ? "Choose Paystack guest checkout or sign in to use ARFTECH Wallet."
+        : !hasPrice ? "Price must be confirmed before checkout." : "This product is currently out of stock.";
+      button.setAttribute("aria-disabled", String(!available));
+      if (available) button.setAttribute("aria-label", "Checkout " + (button.dataset.checkoutName || "selected product"));
+      else button.setAttribute("aria-label", button.textContent);
     });
   }
 
