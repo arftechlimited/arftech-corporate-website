@@ -31,8 +31,8 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
         const result=await db.transaction(async tx=>{
           const org=await tx.query<{id:string}>("SELECT id FROM organisations WHERE slug=$1 AND status='active' LIMIT 1",[organisationSlug]);
           const orgId=org.rows[0]?.id;if(!orgId)throw new Error("stock_organisation_unavailable");
-          const products=await tx.query<{id:string;stock_quantity:number;price:string|null}>(
-            `SELECT id,stock_quantity,price::text AS price FROM catalogue_products
+          const products=await tx.query<{id:string;name:string;stock_quantity:number;price:string|null}>(
+            `SELECT id,name,stock_quantity,price::text AS price FROM catalogue_products
              WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status='approved'
                AND is_published=true AND verified=true AND payment_enabled=true FOR UPDATE`,
             [parsed.data.productId,orgId]);
@@ -47,7 +47,7 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
           if(existing.rows[0]){
             const old=existing.rows[0];
             if(old.status!=="reserved"||new Date(old.expires_at).getTime()<=Date.now())throw new Error("stock_reservation_no_longer_active");
-            return {reservationReference:old.id,status:"reserved",unitPrice:old.unit_price,expiresAt:new Date(old.expires_at).toISOString()};
+            return {reservationReference:old.id,status:"reserved",productName:product.name,unitPrice:old.unit_price,expiresAt:new Date(old.expires_at).toISOString()};
           }
           await tx.query(`UPDATE catalogue_stock_reservations SET status='expired',updated_at=now()
             WHERE product_id=$1::uuid AND organisation_id=$2::uuid AND status='reserved' AND expires_at<=now()`,[product.id,orgId]);
@@ -62,7 +62,7 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
             RETURNING id,expires_at`,[orgId,product.id,parsed.data.customerId??null,parsed.data.guestTokenHash??null,
               parsed.data.orderReference,parsed.data.idempotencyKey,parsed.data.quantity,product.price]);
           if(!saved.rows[0])throw new Error("stock_reservation_failed");
-          return {reservationReference:saved.rows[0].id,status:"reserved",unitPrice:product.price,expiresAt:new Date(saved.rows[0].expires_at).toISOString()};
+          return {reservationReference:saved.rows[0].id,status:"reserved",productName:product.name,unitPrice:product.price,expiresAt:new Date(saved.rows[0].expires_at).toISOString()};
         });
         res.status(200).json(result);
       }catch(error){
