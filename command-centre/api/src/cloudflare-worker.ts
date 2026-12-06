@@ -70,7 +70,15 @@ export default {
         });
       }
       return assetResponse;
-    } catch {
+    } catch (error) {
+      const pathname = new URL(request.url).pathname;
+      const details = safeErrorDetails(error);
+      console.error("command_centre_worker_request_failed", {
+        method: request.method,
+        pathname,
+        errorName: details.name,
+        errorMessage: details.message,
+      });
       return Response.json(
         { status: "unavailable", service: "arftech-command-centre" },
         { status: 503, headers: { "Cache-Control": "no-store" } },
