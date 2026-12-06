@@ -186,8 +186,10 @@ test("public Store location feed requires the private stock-service secret and r
     assert.equal(response.status, 200);
     const body = await response.json() as { locations: Array<{id:string;state:string;stockQuantity:number}> };
     assert.equal(body.locations.length, 1);
-    assert.equal(body.locations[0].id, locationId);
-    assert.equal(body.locations[0].state, "Katsina");
-    assert.equal(body.locations[0].stockQuantity, 4);
+    const firstLocation = body.locations[0];
+    assert.ok(firstLocation);
+    assert.equal(firstLocation.id, locationId);
+    assert.equal(firstLocation.state, "Katsina");
+    assert.equal(firstLocation.stockQuantity, 4);
   } finally { server.close(); await once(server, "close"); }
 });
