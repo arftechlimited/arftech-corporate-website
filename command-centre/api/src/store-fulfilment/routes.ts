@@ -163,7 +163,7 @@ export function createStoreFulfilmentRouter(options: {
     const input = parsed.data;
     const hasEta = Boolean(input.eta);
     const hasEvidence = Boolean(input.etaEvidence);
-    if (hasEta !== hasEvidence) {
+    if (hasEta !== hasEvidence || (hasEvidence && input.etaEvidence.length < 8)) {
       res.status(400).json({ error: "delivery_eta_requires_evidence" });
       return;
     }
