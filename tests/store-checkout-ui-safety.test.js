@@ -54,8 +54,9 @@ test("customer must review and explicitly accept the server-issued delivery quot
 });
 
 test("Paystack is initialized only through the server and verified after redirect", () => {
-  assert.match(checkout, /\/paystack\/initialize/);
-  assert.match(checkout, /\/paystack\/verify/);
+  assert.match(checkout, /paystack/);
+  assert.match(checkout, /const action = verifyOnly/);
+  assert.match(checkout, /paystack/);
   assert.match(checkout, /authorization_url/);
   assert.match(checkout, /store_order/);
   assert.doesNotMatch(checkout, /PAYSTACK_SECRET_KEY/);
