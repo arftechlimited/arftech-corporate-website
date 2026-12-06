@@ -12,14 +12,14 @@ dialog.innerHTML=[
 '<section class="store-checkout-section"><h3>Customer details</h3><div class="store-checkout-grid">',
 '<label>Full name<input name="fullName" autocomplete="name" required maxlength="120"></label>',
 '<label>Phone number<input name="phone" type="tel" autocomplete="tel" required maxlength="20" placeholder="08012345678"></label>',
-'<label class="full">Email address <span>(optional)</span><input name="email" type="email" autocomplete="email" maxlength="160"></label></div></section>',
+'<label class="full">Email address <span id="checkout-email-requirement">(required for Paystack)</span><input name="email" type="email" autocomplete="email" maxlength="160"></label></div></section>',
 '<section class="store-checkout-section"><h3>Delivery method</h3><div class="store-checkout-choice">',
 '<label><input type="radio" name="deliveryMethod" value="delivery" checked> Deliver to my address</label>',
-'<label><input type="radio" name="deliveryMethod" value="pickup"> Arrange collection</label></div>',
+'<span>Collection is not available yet. Delivery is the only supported option at checkout.</span></div>',
 '<div class="store-checkout-grid" id="checkout-address-fields">',
 '<label class="full">Street address<input name="address" autocomplete="street-address" required maxlength="220"></label>',
 '<label>City / town<input name="city" autocomplete="address-level2" required maxlength="100"></label>',
-'<label>State<input name="state" autocomplete="address-level1" required maxlength="100"></label>',
+'<label>State<select name="state" autocomplete="address-level1" required><option value="">Select state</option>'+['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara'].map(state=>'<option value="'+state+'">'+state+'</option>').join('')+'</select></label>',
 '<label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="16"></label>',
 '<label>Delivery instructions <span>(optional)</span><input name="deliveryNote" maxlength="220" placeholder="Landmark or directions"></label></div></section>',
 '<section class="store-checkout-section"><h3>Payment preference</h3><div class="store-checkout-choice">',
@@ -60,6 +60,7 @@ function open(item){
 function updatePaymentChoice(){
  const wallet=form.querySelector('input[name="paymentMethod"]:checked')?.value==="wallet";
  emailInput.required=!wallet;
+ dialog.querySelector("#checkout-email-requirement").textContent=wallet?"(optional for wallet checkout)":"(required for Paystack)";
  paymentNote.textContent=wallet?"ARFTECH Wallet is available only after you sign in to your ARFTECH digital account. No wallet balance is used until you confirm payment.":"Pay securely with Paystack as a guest. You do not need an ARFTECH account.";
  walletLogin.hidden=!wallet;
 }
