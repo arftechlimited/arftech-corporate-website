@@ -126,7 +126,7 @@ test("commit locks the product before the reservation to keep stock lock order c
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { reservationReference: reservationId, status: "committed" });
   });
-  const productLock = statements.findIndex(sql => sql.includes("SELECT id FROM catalogue_products") && sql.includes("FOR UPDATE"));
+  const productLock = statements.findIndex(sql => sql.includes("SELECT id,stock_quantity FROM catalogue_products") && sql.includes("FOR UPDATE"));
   const reservationLock = statements.findIndex(sql => sql.includes("SELECT id,product_id,organisation_id,quantity,status,expires_at") && sql.includes("FOR UPDATE"));
   const stockDecrement = statements.findIndex(sql => sql.includes("UPDATE catalogue_products SET stock_quantity"));
   assert.ok(productLock >= 0 && reservationLock > productLock && stockDecrement > reservationLock);
