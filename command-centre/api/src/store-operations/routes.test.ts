@@ -96,3 +96,37 @@ test("invalid delivery fee is rejected before calling the Platform API", async (
     assert.equal(called, false);
   } finally { globalThis.fetch = original; }
 });
+
+
+test("only super-admins and executives can request paid-order stock reconciliation", async () => {
+  const original = globalThis.fetch;
+  let requestedUrl = "";
+  globalThis.fetch = (async (input, init) => {
+    if (String(input).startsWith(base)) {
+      requestedUrl = String(input);
+      assert.equal(init?.method, "POST");
+      assert.deepEqual(JSON.parse(String(init?.body || "{}")), { orderId: "9b9b9b9b-1111-4111-8111-111111111111" });
+      return new Response(JSON.stringify({ status: "committed" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return original(input, init);
+  }) as typeof fetch;
+  try {
+    await withServer("staff", async url => {
+      const denied = await fetch(url + "/api/store/orders/9b9b9b9b-1111-4111-8111-111111111111/reconcile-stock", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      assert.equal(denied.status, 403);
+    });
+    assert.equal(requestedUrl, "");
+    await withServer("super_admin", async url => {
+      const allowed = await fetch(url + "/api/store/orders/9b9b9b9b-1111-4111-8111-111111111111/reconcile-stock", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      assert.equal(allowed.status, 200);
+      assert.deepEqual(await allowed.json(), { status: "committed" });
+    });
+    assert.equal(requestedUrl, base + "/api/internal/store/orders/9b9b9b9b-1111-4111-8111-111111111111/reconcile-stock");
+  } finally { globalThis.fetch = original; }
+});
