@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import express from "express";
+import type { AddressInfo } from "node:net";
+import { createCatalogueStockReservationRouter } from "./stock-reservations.js";
+
+const secret = "stock-service-test-secret-with-at-least-32-bytes";
+const productId = "11111111-1111-4111-8111-111111111111";
+const orderId = "22222222-2222-4222-8222-222222222222";
+const customerId = "customer-user-123";
+const idempotencyKey = "a".repeat(64);
+
+function fakeDatabase() {
+  let stock = 8;
+  const reservations = new Map<string, Record<string, unknown>>();
+  const db = {
+    transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: any[] }> }) => Promise<T>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("SELECT p.id,p.name,p.price::text")) {
+          return { rows: [{ id: productId, name: "Test product", price: "1250.00", stock_quantity: stock }] };
+        }
+        if (sql.includes("UPDATE public.catalogue_stock_reservations") && sql.includes("RETURNING quantity")) {
+          return { rows: [] };
+        }
+        if (sql.includes("SELECT id,order_reference,quantity,customer_id")) {
+          const row = [...reservations.values()].find(item => item.product_id === values[0] && item.idempotency_key === values[1]);
+          return { rows: row ? [row] : [] };
+        }
+        if (sql.includes("UPDATE public.catalogue_products SET stock_quantity=stock_quantity-$2")) {
+          stock -= Number(values[1]); return { rows: [] };
+        }
+        if (sql.includes("INSERT INTO public.catalogue_stock_reservations")) {
+          reservations.set(String(values[0]), {
+            id: values[0], product_id: values[1], order_reference: values[2],
+            idempotency_key: values[3], customer_id: values[4], guest_token_hash: values[5],
+            quantity: values[6], unit_price: values[7], product_name: values[8],
+            status: "reserved", expires_at: values[9],
+          });
+          return { rows: [] };
+        }
+        if (sql.includes("SELECT product_id FROM public.catalogue_stock_reservations")) {
+          const row = reservations.get(String(values[0]));
+          return { rows: row ? [{ product_id: row.product_id }] : [] };
+        }
+        if (sql.includes("SELECT id,product_id,quantity,status,expires_at")) {
+          const row = reservations.get(String(values[0]));
+          return { rows: row ? [row] : [] };
+        }
+        if (sql.includes("UPDATE public.catalogue_stock_reservations SET status='released'")) {
+          const row = reservations.get(String(values[0]));
+          if (row) row.status = "released";
+          return { rows: [] };
+        }
+        if (sql.includes("UPDATE public.catalogue_products SET stock_quantity=stock_quantity+$2")) {
+          stock += Number(values[1]); return { rows: [] };
+        }
+        if (sql.includes("SELECT id FROM public.catalogue_products")) return { rows: [{ id: productId }] };
+        throw new Error("unexpected query: " + sql);
+      } }),
+  };
+  return { db, reservations, getStock: () => stock };
+}
+
+async function start(database: unknown) {
+  const app = express();
+  app.use(express.json());
+  app.use("/api/internal/stock", createCatalogueStockReservationRouter(database as never, secret));
+  const server = app.listen(0);
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${address.port}` };
+}
+
+test("stock reservation endpoint rejects missing internal credentials", async () => {
+  const { server, url } = await start(fakeDatabase().db);
+  try {
+    const response = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "reserve" }),
+    });
+    assert.equal(response.status, 401);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+test("reservation decrements available stock and replays idempotently", async () => {
+  const state = fakeDatabase();
+  const { server, url } = await start(state.db);
+  const payload = { action: "reserve", productId, orderReference: orderId, idempotencyKey, customerId, quantity: 2 };
+  try {
+    const send = () => fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify(payload),
+    });
+    const first = await send();
+    assert.equal(first.status, 200);
+    const firstBody = await first.json() as Record<string, unknown>;
+    assert.equal(firstBody.status, "reserved");
+    assert.equal(firstBody.productName, "Test product");
+    assert.equal(state.getStock(), 6);
+    const second = await send();
+    assert.equal(second.status, 200);
+    const secondBody = await second.json() as Record<string, unknown>;
+    assert.equal(secondBody.reservationReference, firstBody.reservationReference);
+    assert.equal(state.getStock(), 6);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+test("release restores stock once and is idempotent", async () => {
+  const state = fakeDatabase();
+  const { server, url } = await start(state.db);
+  const headers = { "content-type": "application/json", "x-arftech-stock-service-secret": secret };
+  try {
+    const reserved = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers,
+      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId, idempotencyKey, customerId, quantity: 3 }),
+    });
+    const body = await reserved.json() as { reservationReference: string };
+    assert.equal(state.getStock(), 5);
+    const release = () => fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers,
+      body: JSON.stringify({ action: "release", reservationReference: body.reservationReference }),
+    });
+    assert.equal((await release()).status, 200);
+    assert.equal(state.getStock(), 8);
+    assert.equal((await release()).status, 200);
+    assert.equal(state.getStock(), 8);
+  } finally { server.close(); await once(server, "close"); }
+});
