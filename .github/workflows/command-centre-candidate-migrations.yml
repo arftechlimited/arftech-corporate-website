@@ -21,6 +21,7 @@ jobs:
       - name: Require isolated candidate database credential
         env:
           DATABASE_URL: ${{ secrets.NEON_CANDIDATE_DATABASE_URL }}
+        working-directory: .
         run: |
           set -euo pipefail
           if [ -z "${DATABASE_URL}" ]; then
