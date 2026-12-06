@@ -23,7 +23,8 @@ const pages={
  approvals:["Approvals","Controlled review and decision workflows."],
  reports:["Reports","Management reporting and operational performance."],
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
- readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."]
+ readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
+ "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."]
 };
 const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
@@ -93,6 +94,27 @@ async function loadActionCentre(){
  render("actionTasks",tasks,t=>actionCentreItem(t.title,t.dueAt?"Due "+new Date(t.dueAt).toLocaleString():t.priority+" priority",t.status,t.priority==="urgent"||t.status==="blocked"),data.tasks.error);
 }
 
+function storeFulfilmentView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">UNIQUE STORE · ORDER OPERATIONS</div><h2>Delivery quotations</h2><p class="panel-sub">Review pending guest and customer orders. Enter a delivery fee in naira; the customer sees the exact server-calculated total and must accept before payment.</p></div><button class="primary-button" id="refreshStoreFulfilment" type="button">Refresh orders</button></div><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div><p class="note">A delivery quotation is not a payment. Guest orders proceed to Paystack only after acceptance; customer orders proceed to ARFTECH Wallet only after the customer separately confirms payment.</p>';
+}
+function storeFulfilmentMoney(kobo){
+ return '₦'+(Number(kobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+async function loadStoreFulfilment(){
+ const target=$("#storeFulfilmentOrders");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading pending Store orders…</div>';
+ try{
+  const data=await api("/api/store-fulfilment/orders");
+  const orders=Array.isArray(data.orders)?data.orders:[];
+  if(!orders.length){target.innerHTML='<div class="empty-state">No pending delivery quotations. New orders will appear here when checkout is enabled.</div>';return;}
+  target.innerHTML=orders.map(order=>{
+   const address=[order.street,order.city,order.state,order.postcode].filter(Boolean).join(", ");
+   const amount=order.delivery_quote_amount_kobo?String((Number(order.delivery_quote_amount_kobo)/100).toFixed(2)):"";
+   const checkoutType=order.checkout_type==="guest"?"guest":"customer";
+   return '<article class="panel store-fulfilment-order"><div class="store-fulfilment-order-head"><div><div class="eyebrow">'+(checkoutType==="guest"?"GUEST PAYSTACK":"CUSTOMER WALLET")+'</div><h3>'+esc(order.order_number)+'</h3><p class="panel-sub">'+esc(order.customer_name||"Customer")+' · '+esc(order.customer_phone||"")+' · '+esc(order.customer_email||"")+'</p><p class="panel-sub">'+esc(address||"Delivery address not supplied")+'</p></div><span class="work-status '+esc(order.delivery_quote_status)+'">'+esc(String(order.delivery_quote_status||"required").toUpperCase())+'</span></div><div class="store-fulfilment-summary"><span>Product subtotal</span><b>'+storeFulfilmentMoney(order.subtotal_kobo)+'</b>'+(order.delivery_quote_amount_kobo?'<span>Current delivery quote</span><b>'+storeFulfilmentMoney(order.delivery_quote_amount_kobo)+'</b>':'')+'</div><form class="admin-form store-delivery-quote-form" data-order-id="'+esc(order.id)+'" data-checkout-type="'+checkoutType+'"><label>Delivery fee (NGN)<input name="amountNaira" type="number" min="0.01" max="1000000" step="0.01" value="'+esc(amount)+'" required inputmode="decimal"></label><label>Delivery provider<input name="provider" maxlength="80" required placeholder="e.g. ARFTECH logistics"></label><label>Delivery service<input name="service" maxlength="100" required placeholder="e.g. Standard delivery"></label><label>Estimated delivery (optional)<input name="eta" maxlength="120" placeholder="e.g. 2–3 business days"></label><label>ETA evidence URL or reference (required when ETA is supplied)<input name="etaEvidence" maxlength="300" placeholder="Carrier confirmation or tracking reference"></label><label>Quote reference (optional)<input name="reference" maxlength="120"></label><label class="wide-field">Internal/customer note (optional)<textarea name="notes" rows="2" maxlength="500"></textarea></label><label>Quote validity<select name="validForMinutes"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">60 minutes</option></select></label><div class="form-actions"><button class="primary-button" type="submit">Issue delivery quotation</button><span class="form-feedback" data-quote-feedback role="status"></span></div></form></article>';
+  }).join("");
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Confirm your secure staff session and that the Store fulfilment integration is configured.</div>';}
+}
 function catalogueView(){
  const allowed=currentUser&&currentUser.roles.some(r=>["super_admin","executive","division_lead","project_manager","staff"].includes(r));
  if(!allowed)return '<section class="panel"><h3>Product catalogue</h3><div class="empty-state">You do not have permission to manage catalogue records.</div></section>';
@@ -626,6 +648,35 @@ function renderTaskDirectory(){const target=$("#taskDirectory");if(!target)retur
 document.addEventListener("submit",async event=>{const form=event.target;if(form.id==="createProjectForm"){event.preventDefault();const v=Object.fromEntries(new FormData(form));const feedback=$("#projectFeedback");feedback.textContent="Saving project…";const payload={referenceCode:v.referenceCode.trim(),divisionId:v.divisionId,title:v.title.trim(),status:v.status,startDate:v.startDate||null,targetDate:v.targetDate||null};try{await api("/api/projects",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Project created and audit event recorded.";form.reset();await loadProjectsWorkspace();if(currentUser?.roles?.some(r=>["super_admin","executive"].includes(r)))await loadExecutiveOverview();}catch(error){feedback.textContent=error.message;}}if(form.id==="createTaskForm"){event.preventDefault();const v=Object.fromEntries(new FormData(form));const feedback=$("#taskFeedback");feedback.textContent="Saving task…";const payload={divisionId:v.divisionId,projectId:v.projectId||null,title:v.title.trim(),description:v.description.trim()||null,priority:v.priority,dueAt:v.dueAt?new Date(v.dueAt).toISOString():null};try{await api("/api/tasks",{method:"POST",body:JSON.stringify(payload)});feedback.textContent="Task created and audit event recorded.";form.reset();refreshTaskProjectOptions();await loadTasksWorkspace();if(currentUser?.roles?.some(r=>["super_admin","executive"].includes(r)))await loadExecutiveOverview();}catch(error){feedback.textContent=error.message;}}});
 document.addEventListener("change",event=>{if(event.target.matches('#createTaskForm select[name="divisionId"]'))refreshTaskProjectOptions();if(event.target.id==="taskStatusFilter")renderTaskDirectory();});
 document.addEventListener("click",async event=>{const button=event.target.closest("button");if(!button)return;if(button.id==="refreshProjects"){loadProjectsWorkspace();return;}if(button.id==="refreshTasks"){loadTasksWorkspace();return;}if(button.classList.contains("task-save")){const id=button.dataset.taskId,select=document.querySelector('[data-task-status="'+CSS.escape(id)+'"]');if(!select)return;button.disabled=true;try{await api("/api/tasks/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:select.value})});await loadTasksWorkspace();if(currentUser?.roles?.some(r=>["super_admin","executive"].includes(r)))await loadExecutiveOverview();}catch(error){alert(error.message);}finally{button.disabled=false;}}});
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest(".store-delivery-quote-form");
+ if(!form)return;
+ event.preventDefault();
+ const feedback=form.querySelector("[data-quote-feedback]");
+ const submit=form.querySelector('button[type="submit"]');
+ const values=Object.fromEntries(new FormData(form));
+ const payload={
+  checkoutType:form.dataset.checkoutType,
+  amountNaira:String(values.amountNaira||"").trim(),
+  provider:String(values.provider||"").trim(),
+  service:String(values.service||"").trim(),
+  eta:String(values.eta||"").trim(),
+  etaEvidence:String(values.etaEvidence||"").trim(),
+  reference:String(values.reference||"").trim(),
+  notes:String(values.notes||"").trim(),
+  validForMinutes:Number(values.validForMinutes||30),
+ };
+ if(Boolean(payload.eta)!==Boolean(payload.etaEvidence)){feedback.textContent="Add ETA evidence when providing an estimated delivery time.";return;}
+ submit.disabled=true;feedback.textContent="Submitting secure quotation…";
+ try{
+  await api("/api/store-fulfilment/orders/"+encodeURIComponent(form.dataset.orderId)+"/delivery-quote",{method:"POST",body:JSON.stringify(payload)});
+  feedback.textContent="Quotation saved. The customer can now review and accept it.";
+  await loadStoreFulfilment();
+ }catch(error){feedback.textContent=error.message;submit.disabled=false;}
+});
+document.addEventListener("click",event=>{
+ if(event.target.closest("#refreshStoreFulfilment"))loadStoreFulfilment();
+});
 document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-NG",{weekday:"short",day:"numeric",month:"short",year:"numeric"}).format(new Date());
@@ -655,6 +706,7 @@ function setAuthenticated(user){
  document.querySelectorAll(".audit-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".readiness-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
+ document.querySelectorAll(".store-fulfilment-only").forEach(el=>el.hidden=!(user&&user.roles.some(r=>["super_admin","executive","division_lead","staff"].includes(r))));
 }
 async function refreshIdentity(){
  try{
