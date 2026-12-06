@@ -1024,6 +1024,11 @@ async function refreshSession() {
     const result = await authClient.getSession();
     const user = result?.data?.user || result?.data?.session?.user || null;
     if (!user) { showView("signin"); return; }
+    if (sessionStorage.getItem("arftech-wallet-store-return") === "1") {
+      sessionStorage.removeItem("arftech-wallet-store-return");
+      window.location.replace("store.html");
+      return;
+    }
     const displayName = user.name || user.email?.split("@")[0] || "Customer";
     const firstName = displayName.trim().split(/\s+/)[0] || "Customer";
     setText("#customer-name", firstName);
