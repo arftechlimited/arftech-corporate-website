@@ -53,7 +53,7 @@ test("authenticated Wallet checkout checks balance and completes from one checko
   assert.match(checkout, /Retry Wallet payment after adding funds/);
   assert.doesNotMatch(checkout, /window\.confirm/);
   assert.match(checkout, /balance_kobo/);
-  assert.match(checkout, /Your Wallet balance has not been charged/);
+  assert.match(checkout, /No money has been deducted|No debit will be made/);
   assert.doesNotMatch(checkout, /transaction_type\s*:/);
   assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
 });
@@ -73,5 +73,5 @@ test("customer sign-in returns to the selected Store Wallet checkout", () => {
 });
 
 test("Wallet Add Money opens the current funding dialog after the wallet renderer refreshes it", () => {
-  assert.match(serviceCentre, /document\\.querySelector\\("#wallet-funding-dialog"\\)\\?\\.showModal\\(\\)/);
+  assert.match(serviceCentre, /document\.querySelector\("#wallet-funding-dialog"\)\?\.showModal\(\)/);
 });
