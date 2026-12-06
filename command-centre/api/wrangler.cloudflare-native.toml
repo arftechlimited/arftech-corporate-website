@@ -11,7 +11,7 @@ preview_urls = false
 # explicitly configured and verified.
 [[hyperdrive]]
 binding = "HYPERDRIVE"
-id = "d4e16d6e98624bb5a4503a604a090ef4"
+id = "b0e48c58b245445a81eec5645e3f1e1d"
 
 [assets]
 directory = "../web"
