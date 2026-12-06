@@ -63,13 +63,27 @@
       <button class="store-checkout-submit" type="submit">Prepare order <span>↗</span></button>
       <p class="store-checkout-no-payment">No payment will be taken now. We will confirm delivery charges and your final total first.</p>
     </form>
+    <section class="store-checkout-quote-panel" data-quote-panel hidden>
+      <div class="store-checkout-form-heading">Your order and delivery quote</div>
+      <p class="store-checkout-form-intro" data-quote-message></p>
+      <div class="store-checkout-quote-details" data-quote-details></div>
+      <button class="store-checkout-submit" type="button" data-refresh-quote>Refresh order status</button>
+      <button class="store-checkout-submit" type="button" data-accept-quote hidden>Accept delivery quote</button>
+      <button class="store-checkout-submit" type="button" data-paystack hidden>Continue to secure Paystack payment</button>
+    </section>
     <p class="store-checkout-status" role="status" aria-live="polite"></p>
   `;
   document.body.append(dialog);
 
   const status = dialog.querySelector(".store-checkout-status");
   const guestForm = dialog.querySelector("[data-guest-form]");
-  const submitButton = dialog.querySelector(".store-checkout-submit");
+  const submitButton = guestForm.querySelector(".store-checkout-submit");
+  const quotePanel = dialog.querySelector("[data-quote-panel]");
+  const quoteMessage = dialog.querySelector("[data-quote-message]");
+  const quoteDetails = dialog.querySelector("[data-quote-details]");
+  const refreshQuoteButton = dialog.querySelector("[data-refresh-quote]");
+  const acceptQuoteButton = dialog.querySelector("[data-accept-quote]");
+  const paystackButton = dialog.querySelector("[data-paystack]");
   const close = () => dialog.close();
   dialog.querySelector(".store-checkout-close").addEventListener("click", close);
   dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
