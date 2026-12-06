@@ -84,7 +84,7 @@ test("migration runner keeps file-level transaction envelopes inside its own tra
   try {
     await writeFile(
       join(directory, "0001_wrapped.sql"),
-      "-- migration note\\nBEGIN;\\nSELECT 1;\\nCOMMIT;\\n",
+      "-- migration note\nBEGIN;\nSELECT 1;\nCOMMIT;\n",
     );
     const fake = fakePool();
     await runMigrations(fake.pool, { directory });
