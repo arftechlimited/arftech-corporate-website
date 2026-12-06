@@ -23,6 +23,27 @@ interface AppliedMigration {
   checksum: string;
 }
 
+function stripTransactionEnvelope(sql: string): string {
+  const lines = sql.split(/\\r?\\n/);
+  const isCommentOrBlank = (line: string) => {
+    const value = line.trim();
+    return value === "" || value.startsWith("--");
+  };
+
+  const firstStatement = lines.findIndex((line) => !isCommentOrBlank(line));
+  if (firstStatement >= 0 && /^BEGIN\\s*;$/i.test(lines[firstStatement].trim())) {
+    lines.splice(firstStatement, 1);
+  }
+
+  let lastStatement = lines.length - 1;
+  while (lastStatement >= 0 && isCommentOrBlank(lines[lastStatement])) lastStatement--;
+  if (lastStatement >= 0 && /^COMMIT\\s*;$/i.test(lines[lastStatement].trim())) {
+    lines.splice(lastStatement, 1);
+  }
+
+  return lines.join("\\n").trim();
+}
+
 export async function runMigrations(pool: Pick<Pool, "connect">, options: MigrationRunOptions): Promise<MigrationRunResult> {
   if (options.environment === "production" &&
       (!options.backupConfirmed || !options.allowProduction)) {
@@ -69,7 +90,7 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
 
       await client.query("BEGIN");
       try {
-        await client.query(sql);
+        await client.query(stripTransactionEnvelope(sql));
         await client.query(
           "INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)",
           [name, checksum],
