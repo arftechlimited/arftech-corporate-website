@@ -3,6 +3,11 @@
   const productRoot = document.querySelector("#store-products");
   if (!productRoot) return;
 
+  const apiBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content || "https://api.arftech.com.ng";
+  const sessionPrefix = "arftech-guest-checkout-v1:";
+  const memorySessions = new Map();
+  let selectedProduct = null;
+
   const dialog = document.createElement("dialog");
   dialog.className = "store-checkout-dialog";
   dialog.setAttribute("aria-labelledby", "store-checkout-title");
@@ -11,44 +16,220 @@
       <div>
         <div class="store-checkout-kicker">ARFTECH / UNIQUE STORE</div>
         <h2 id="store-checkout-title">Choose how to <span style="color:#00a651">checkout.</span></h2>
-        <p>Choose the payment route that suits you. You do not need an ARFTECH account to use guest Paystack checkout.</p>
+        <p>Buy without creating an ARFTECH account. We will confirm delivery charges before payment.</p>
       </div>
       <button class="store-checkout-close" type="button" aria-label="Close checkout options">×</button>
     </div>
     <div class="store-checkout-product" data-checkout-product></div>
-    <button class="store-checkout-choice" type="button" data-guest-checkout>
-      <span><strong>Continue as guest · Paystack</strong><small>Buy without creating or signing in to an ARFTECH account</small></span><b>↗</b>
-    </button>
-    <button class="store-checkout-choice" type="button" data-wallet-checkout>
-      <span><strong>Pay with ARFTECH Wallet</strong><small>Sign in to your customer account to use your wallet balance</small></span><b>↗</b>
-    </button>
-    <p class="store-checkout-note">Guest Paystack payment is not active yet. We are completing the secure order and payment connection. No payment will be taken from this screen.</p>
+    <div data-checkout-choices>
+      <button class="store-checkout-choice" type="button" data-guest-checkout>
+        <span><strong>Continue as guest · Paystack</strong><small>No account needed. Prepare your order first; delivery charges must be confirmed before payment.</small></span><b>↗</b>
+      </button>
+      <button class="store-checkout-choice" type="button" data-wallet-checkout>
+        <span><strong>Pay with ARFTECH Wallet</strong><small>Sign in to your customer account to use your wallet balance</small></span><b>↗</b>
+      </button>
+    </div>
+    <form class="store-checkout-form" data-guest-form hidden novalidate>
+      <div class="store-checkout-form-heading">Delivery and contact details</div>
+      <p class="store-checkout-form-intro">Enter the details needed to prepare your order. The delivery fee and final total will be confirmed separately.</p>
+      <label for="guest-checkout-name">Full name</label>
+      <input id="guest-checkout-name" name="fullName" autocomplete="name" maxlength="120" required>
+      <div class="store-checkout-form-grid">
+        <div><label for="guest-checkout-phone">Phone number</label><input id="guest-checkout-phone" name="phone" type="tel" autocomplete="tel" maxlength="24" required></div>
+        <div><label for="guest-checkout-email">Email address</label><input id="guest-checkout-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
+      </div>
+      <label for="guest-checkout-address">Delivery address</label>
+      <input id="guest-checkout-address" name="address" autocomplete="street-address" maxlength="220" required>
+      <div class="store-checkout-form-grid">
+        <div><label for="guest-checkout-city">City / town</label><input id="guest-checkout-city" name="city" maxlength="100" required></div>
+        <div><label for="guest-checkout-state">State / FCT</label>
+          <select id="guest-checkout-state" name="state" required>
+            <option value="">Select state</option>
+            <option>Abia</option><option>Adamawa</option><option>Akwa Ibom</option><option>Anambra</option>
+            <option>Bauchi</option><option>Bayelsa</option><option>Benue</option><option>Borno</option>
+            <option>Cross River</option><option>Delta</option><option>Ebonyi</option><option>Edo</option>
+            <option>Ekiti</option><option>Enugu</option><option>FCT</option><option>Gombe</option>
+            <option>Imo</option><option>Jigawa</option><option>Kaduna</option><option>Kano</option>
+            <option>Katsina</option><option>Kebbi</option><option>Kogi</option><option>Kwara</option>
+            <option>Lagos</option><option>Nasarawa</option><option>Niger</option><option>Ogun</option>
+            <option>Ondo</option><option>Osun</option><option>Oyo</option><option>Plateau</option>
+            <option>Rivers</option><option>Sokoto</option><option>Taraba</option><option>Yobe</option>
+            <option>Zamfara</option>
+          </select>
+        </div>
+      </div>
+      <label for="guest-checkout-note">Delivery note <span>(optional)</span></label>
+      <textarea id="guest-checkout-note" name="deliveryNote" rows="2" maxlength="220"></textarea>
+      <button class="store-checkout-submit" type="submit">Prepare order <span>↗</span></button>
+      <p class="store-checkout-no-payment">No payment will be taken now. We will confirm delivery charges and your final total first.</p>
+    </form>
     <p class="store-checkout-status" role="status" aria-live="polite"></p>
   `;
   document.body.append(dialog);
 
+  const status = dialog.querySelector(".store-checkout-status");
+  const guestForm = dialog.querySelector("[data-guest-form]");
+  const submitButton = dialog.querySelector(".store-checkout-submit");
   const close = () => dialog.close();
   dialog.querySelector(".store-checkout-close").addEventListener("click", close);
   dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
+
+  function secureRandomBytes(size) {
+    if (!window.crypto?.getRandomValues) throw new Error("secure_random_unavailable");
+    const bytes = new Uint8Array(size);
+    window.crypto.getRandomValues(bytes);
+    return bytes;
+  }
+
+  function createGuestSession(productId) {
+    const tokenBytes = secureRandomBytes(32);
+    const binary = Array.from(tokenBytes, byte => String.fromCharCode(byte)).join("");
+    const token = btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    const key = Array.from(secureRandomBytes(24), byte => byte.toString(16).padStart(2, "0")).join("");
+    return { productId, token, idempotencyKey: key, completed: false };
+  }
+
+  function getGuestSession(productId) {
+    const storageKey = sessionPrefix + productId;
+    let current = memorySessions.get(storageKey) || null;
+    try {
+      const stored = sessionStorage.getItem(storageKey);
+      if (stored) current = JSON.parse(stored);
+    } catch {}
+    if (!current || current.productId !== productId || current.completed) {
+      current = createGuestSession(productId);
+    }
+    memorySessions.set(storageKey, current);
+    try { sessionStorage.setItem(storageKey, JSON.stringify(current)); } catch {}
+    return current;
+  }
+
+  function saveGuestSession(productId, session) {
+    const storageKey = sessionPrefix + productId;
+    memorySessions.set(storageKey, session);
+    try { sessionStorage.setItem(storageKey, JSON.stringify(session)); } catch {}
+  }
+
+  function showMessage(message) {
+    status.textContent = message;
+  }
 
   productRoot.addEventListener("click", event => {
     const button = event.target.closest(".store-pay-button");
     if (!button) return;
     event.preventDefault();
     const card = button.closest(".store-product-card");
-    const name = card?.querySelector("h3")?.textContent?.trim() || "Selected product";
-    dialog.querySelector("[data-checkout-product]").textContent = name;
-    dialog.querySelector(".store-checkout-status").textContent = "";
+    selectedProduct = {
+      id: button.dataset.checkoutId || "",
+      name: card?.querySelector("h3")?.textContent?.trim() || button.dataset.checkoutName || "Selected product",
+    };
+    dialog.querySelector("[data-checkout-product]").textContent = selectedProduct.name;
+    dialog.querySelector("[data-checkout-choices]").hidden = false;
+    guestForm.hidden = true;
+    guestForm.reset();
+    submitButton.disabled = false;
+    submitButton.textContent = "Prepare order ↗";
+    showMessage("");
     dialog.showModal();
   });
 
   dialog.querySelector("[data-guest-checkout]").addEventListener("click", () => {
-    dialog.querySelector(".store-checkout-status").textContent =
-      "Guest checkout is being connected. You will be able to enter your contact and delivery details and pay directly through Paystack when this connection is complete.";
+    if (!selectedProduct?.id) {
+      showMessage("This product is missing its catalogue reference. Please refresh the Store and try again.");
+      return;
+    }
+    dialog.querySelector("[data-checkout-choices]").hidden = true;
+    guestForm.hidden = false;
+    showMessage("Complete your contact and delivery details to prepare the order.");
+    dialog.querySelector("#guest-checkout-name").focus();
   });
 
   dialog.querySelector("[data-wallet-checkout]").addEventListener("click", () => {
     window.location.href = "account.html";
   });
 
+  guestForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!selectedProduct?.id || submitButton.disabled) return;
+    if (!guestForm.reportValidity()) return;
+
+    let session;
+    try {
+      session = getGuestSession(selectedProduct.id);
+    } catch {
+      showMessage("Secure checkout could not start in this browser. Please use an up-to-date browser over HTTPS.");
+      return;
+    }
+
+    const form = new FormData(guestForm);
+    const payload = {
+      paymentMethod: "paystack",
+      idempotencyKey: session.idempotencyKey,
+      items: [{ productId: selectedProduct.id, quantity: 1 }],
+      customer: {
+        fullName: String(form.get("fullName") || "").trim(),
+        phone: String(form.get("phone") || "").trim(),
+        email: String(form.get("email") || "").trim(),
+      },
+      fulfilment: {
+        method: "delivery",
+        address: String(form.get("address") || "").trim(),
+        city: String(form.get("city") || "").trim(),
+        state: String(form.get("state") || "").trim(),
+        deliveryNote: String(form.get("deliveryNote") || "").trim() || null,
+      },
+    };
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Preparing order…";
+    showMessage("Checking verified stock and preparing your order. No payment is being taken.");
+
+    try {
+      const response = await fetch(apiBase.replace(/\/$/, "") + "/api/store/guest-checkout", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-guest-order-access": session.token,
+        },
+        body: JSON.stringify(payload),
+        credentials: "omit",
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 202 && result.error === "checkout_requires_reconciliation") {
+        showMessage(result.message || "We are confirming stock availability. Retry this same checkout; do not start a new order.");
+        submitButton.disabled = false;
+        submitButton.textContent = "Retry order preparation";
+        return;
+      }
+      if (response.status === 410) {
+        session.completed = true;
+        saveGuestSession(selectedProduct.id, session);
+        showMessage(result.message || "This checkout expired. Close and reopen the product to start again.");
+        submitButton.disabled = true;
+        submitButton.textContent = "Checkout expired";
+        return;
+      }
+      if (!response.ok) {
+        showMessage(result.message || "We could not prepare the order. Your payment has not been taken. Please try again.");
+        submitButton.disabled = false;
+        submitButton.textContent = "Retry order preparation";
+        return;
+      }
+
+      session.completed = true;
+      saveGuestSession(selectedProduct.id, session);
+      const order = result.order || {};
+      const subtotal = Number(order.subtotal_kobo || 0) / 100;
+      const formattedSubtotal = subtotal.toLocaleString("en-NG", { style: "currency", currency: "NGN" });
+      showMessage("Order " + String(order.order_number || "") + " prepared. Product subtotal: " +
+        formattedSubtotal + ". Delivery charges and the final total still need confirmation. No payment was taken.");
+      submitButton.disabled = true;
+      submitButton.textContent = "Order prepared";
+    } catch {
+      showMessage("The connection was interrupted. Retry this same checkout; your secure order key is retained in this browser. No payment was taken by this screen.");
+      submitButton.disabled = false;
+      submitButton.textContent = "Retry order preparation";
+    }
+  });
 })();
