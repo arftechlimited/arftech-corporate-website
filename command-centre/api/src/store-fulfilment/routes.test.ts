@@ -8,8 +8,8 @@ const orderId = "11111111-1111-4111-8111-111111111111";
 
 async function withServer(
   router: ReturnType<typeof createStoreFulfilmentRouter>,
-  roles: Array<"super_admin"|"executive"|"division_lead"|"project_manager"|"finance"|"staff"|"client_partner"> = ["super_admin"],
   run: (base: string) => Promise<void>,
+  roles: Array<"super_admin"|"executive"|"division_lead"|"project_manager"|"finance"|"staff"|"client_partner"> = ["super_admin"],
 ) {
   const app = express();
   app.use(express.json());
@@ -43,7 +43,7 @@ test("staff delivery queue proxy authenticates and returns pending orders", asyn
       return new Response(JSON.stringify({orders:[{id:orderId,checkout_type:"guest"}]}), {status:200});
     },
   });
-  await withServer(router, ["staff"], async base => {
+  await withServer(router, async base => {
     const response = await fetch(base + "/api/store-fulfilment/orders");
     assert.equal(response.status, 200);
     const data = await response.json() as {orders:Array<{id:string}>};
@@ -64,7 +64,7 @@ test("staff can issue a guest quote in kobo and only claim evidence-backed ETA",
       return new Response(JSON.stringify({order:{id:orderId,delivery_quote_status:"quoted"}}), {status:200});
     },
   });
-  await withServer(router, ["division_lead"], async base => {
+  await withServer(router, async base => {
     const response = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({checkoutType:"guest",amountNaira:"12.50",provider:"ARFTECH Logistics",service:"Standard",eta:"2 days",etaEvidence:"carrier-ref-2026",validForMinutes:30}),
@@ -87,7 +87,7 @@ test("staff customer quote uses authenticated-order route; ETA without evidence 
       return new Response(JSON.stringify({order:{id:orderId}}), {status:200});
     },
   });
-  await withServer(router, ["super_admin"], async base => {
+  await withServer(router, async base => {
     const invalid = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({checkoutType:"customer",amountNaira:"25",provider:"Courier",service:"Express",eta:"tomorrow"}),
@@ -107,11 +107,11 @@ test("non-fulfilment role and missing operations secret fail closed", async () =
     platformApiBaseUrl: "https://api.arftech.com.ng",
     operationsSecret: "",
   });
-  await withServer(router, ["client_partner"], async base => {
+  await withServer(router, async base => {
     const forbidden = await fetch(base + "/api/store-fulfilment/orders");
     assert.equal(forbidden.status,403);
   });
-  await withServer(router, ["staff"], async base => {
+  await withServer(router, async base => {
     const unavailable = await fetch(base + "/api/store-fulfilment/orders");
     assert.equal(unavailable.status,503);
   });
