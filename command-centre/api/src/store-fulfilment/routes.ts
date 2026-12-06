@@ -118,7 +118,7 @@ export function createStoreFulfilmentRouter(options: {
     try {
       const result = await database.query(
         `SELECT dispatch_state, destination_state, amount_kobo, eta_label,
-                eta_verified, updated_at
+                eta_evidence, eta_verified, updated_at
          FROM public.store_delivery_state_rates
          WHERE service_level = 'normal' AND is_active = true
          ORDER BY dispatch_state, destination_state`,
