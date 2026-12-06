@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [store, checkout, html] = await Promise.all([
+const [store, checkout, html, account] = await Promise.all([
   readFile(new URL("../store.js", import.meta.url), "utf8"),
   readFile(new URL("../store-checkout-ui.js", import.meta.url), "utf8"),
   readFile(new URL("../store.html", import.meta.url), "utf8"),
+  readFile(new URL("../account.js", import.meta.url), "utf8"),
 ]);
 
 test("catalogue checkout buttons carry product identity, server price and stock metadata", () => {
@@ -56,4 +57,10 @@ test("checkout UI points to the official ARFTECH platform API without changing c
   assert.match(html, /arftech-platform-api-base/);
   assert.match(html, /https:\/\/api\.arftech\.com\.ng/);
   assert.match(html, /arftech-catalogue-api-base/);
+});
+
+test("customer sign-in returns to the selected Store Wallet checkout", () => {
+  assert.match(account, /arftech-wallet-store-product/);
+  assert.match(account, /window\.location\.replace\("store\.html"\)/);
+  assert.match(checkout, /Restore the selected product after the customer signs in/);
 });
