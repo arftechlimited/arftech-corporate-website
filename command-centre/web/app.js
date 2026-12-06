@@ -190,6 +190,9 @@ document.addEventListener("submit",async event=>{
  button.disabled=true;feedback.textContent="Saving product dispatch location…";
  try{await api("/api/catalogue/products/"+encodeURIComponent(form.dataset.productId)+"/locations",{method:"POST",body:JSON.stringify(payload)});await loadCatalogueLocations(form.dataset.productId);}
  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+ const control=event.target.closest("[data-store-governance]");if(!control)return;
+ const path=control.dataset.storeGovernance,id=control.dataset.governanceId,status=control.dataset.governanceStatus;control.disabled=true;
+ api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({status})}).then(()=>loadStoreGovernance()).catch(error=>alert(error.message)).finally(()=>{control.disabled=false;});
 });
 async function loadCatalogue(){
  const target=$("#catalogueRecords");if(!target)return;
@@ -708,6 +711,24 @@ document.addEventListener("submit",async event=>{const form=event.target;if(form
 document.addEventListener("change",event=>{if(event.target.matches('#createTaskForm select[name="divisionId"]'))refreshTaskProjectOptions();if(event.target.id==="taskStatusFilter")renderTaskDirectory();});
 document.addEventListener("click",async event=>{const button=event.target.closest("button");if(!button)return;if(button.id==="refreshProjects"){loadProjectsWorkspace();return;}if(button.id==="refreshTasks"){loadTasksWorkspace();return;}if(button.classList.contains("task-save")){const id=button.dataset.taskId,select=document.querySelector('[data-task-status="'+CSS.escape(id)+'"]');if(!select)return;button.disabled=true;try{await api("/api/tasks/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:select.value})});await loadTasksWorkspace();if(currentUser?.roles?.some(r=>["super_admin","executive"].includes(r)))await loadExecutiveOverview();}catch(error){alert(error.message);}finally{button.disabled=false;}}});
 document.addEventListener("submit",async event=>{
+ const collectionForm=event.target.closest("#collectionPointForm");
+ if(collectionForm){
+  event.preventDefault();const feedback=$("#collectionPointFeedback"),button=collectionForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(collectionForm));
+  button.disabled=true;feedback.textContent="Registering inactive collection point…";
+  try{await api("/api/store-fulfilment/collection-points",{method:"POST",body:JSON.stringify(v)});feedback.textContent="Registered pending executive approval.";collectionForm.reset();await loadStoreGovernance();}
+  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
+ const partnerForm=event.target.closest("#logisticsPartnerForm");
+ if(partnerForm){
+  event.preventDefault();const feedback=$("#logisticsPartnerFeedback"),button=partnerForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(partnerForm));
+  v.serviceAreas=String(v.serviceAreas||"").split(",").map(s=>s.trim()).filter(Boolean);
+  v.serviceLevels=Array.from(partnerForm.elements.serviceLevels.selectedOptions).map(o=>o.value);
+  button.disabled=true;feedback.textContent="Registering inactive logistics partner…";
+  try{await api("/api/store-fulfilment/logistics-partners",{method:"POST",body:JSON.stringify(v)});feedback.textContent="Registered pending executive approval.";partnerForm.reset();await loadStoreGovernance();}
+  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
  const rateForm=event.target.closest("#deliveryRateForm");
   if(rateForm){
    event.preventDefault();const feedback=$("#deliveryRateFeedback"),button=rateForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(rateForm));
