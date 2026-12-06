@@ -56,7 +56,7 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
- else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadStoreFulfilment(); }
+ else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadStoreGovernance(); loadStoreFulfilment(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
@@ -100,8 +100,36 @@ function storeFulfilmentView(){
  '<section class="panel" id="deliveryRateManager"><h3>Normal delivery state rates</h3><p class="panel-sub">Only super administrators and executives can change rates. Enter exact amounts in naira; changes apply to new quotes.</p>'+
  (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="deliveryRateForm"><label>Dispatch state<input name="dispatchState" maxlength="100" required placeholder="e.g. Katsina"></label><label>Destination state<input name="destinationState" maxlength="100" required placeholder="e.g. Kano"></label><label>Delivery fee (NGN)<input name="amountNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Verified ETA (optional)<input name="etaLabel" maxlength="120" placeholder="e.g. 2–3 business days"></label><label class="wide-field">ETA evidence (required when ETA is supplied)<input name="etaEvidence" maxlength="300" placeholder="Carrier route confirmation / reference"></label><div class="form-actions"><button class="primary-button" type="submit">Save state rate</button><span class="form-feedback" id="deliveryRateFeedback" role="status"></span></div></form>':'<p class="note">Rate editing is restricted to super administrators and executives.</p>')+
  '<div id="deliveryRateList" class="store-fulfilment-orders"><div class="empty-state">Loading configured rates…</div></div></section>'+
+ '<section class="panel"><h3>Collection points</h3><p class="panel-sub">New collection points remain unavailable to customers until approved by a super administrator or executive.</p>'+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="collectionPointForm"><label>Point name<input name="name" required maxlength="120"></label><label>State<input name="state" required maxlength="80"></label><label>City<input name="city" required maxlength="100"></label><label>Postcode<input name="postcode" maxlength="20"></label><label class="wide-field">Street address<input name="address" required maxlength="300"></label><label>Contact name<input name="contactName" maxlength="120"></label><label>Contact phone<input name="contactPhone" maxlength="40"></label><label class="wide-field">Operating hours<input name="operatingHours" maxlength="160"></label><div class="form-actions"><button class="primary-button" type="submit">Register collection point</button><span class="form-feedback" id="collectionPointFeedback" role="status"></span></div></form>':'')+
+ '<div id="collectionPointList" class="store-fulfilment-orders"><div class="empty-state">Loading collection points…</div></div></section>'+
+ '<section class="panel"><h3>Logistics partners</h3><p class="panel-sub">Partner registration does not authorise dispatch. Approval and documented coverage are required.</p>'+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="logisticsPartnerForm"><label>Legal name<input name="legalName" required maxlength="160"></label><label>Display name<input name="displayName" required maxlength="120"></label><label>Service areas (comma-separated states)<input name="serviceAreas" required placeholder="Kaduna, Kano"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal">Normal</option><option value="fast">Fast</option></select></label><label>Contact name<input name="contactName" required maxlength="120"></label><label>Contact email<input name="contactEmail" type="email" maxlength="254"></label><label>Contact phone<input name="contactPhone" required maxlength="40"></label><label>Agreement reference<input name="agreementReference" maxlength="120"></label><label>Insurance reference<input name="insuranceReference" maxlength="120"></label><div class="form-actions"><button class="primary-button" type="submit">Register logistics partner</button><span class="form-feedback" id="logisticsPartnerFeedback" role="status"></span></div></form>':'')+
+ '<div id="logisticsPartnerList" class="store-fulfilment-orders"><div class="empty-state">Loading logistics partners…</div></div></section>'+
  '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
 }
+
+async function loadStoreGovernance(){
+ const senior=!!(currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r)));
+ for(const [path,targetId,key,label] of [
+  ["/api/store-fulfilment/collection-points","#collectionPointList","collectionPoints","collection point"],
+  ["/api/store-fulfilment/logistics-partners","#logisticsPartnerList","logisticsPartners","logistics partner"]
+ ]){
+  const target=$(targetId);if(!target)continue;
+  try{
+   const data=await api(path);const rows=Array.isArray(data[key])?data[key]:[];
+   target.innerHTML=rows.length?'<div class="directory-list">'+rows.map(item=>{
+    const collection=key==="collectionPoints",name=collection?item.name:item.display_name;
+    const detail=collection?[item.address,item.city,item.state].filter(Boolean).join(", "):(Array.isArray(item.service_areas)?item.service_areas.join(", "):"");
+    const status=String(item.status||"pending").toUpperCase();
+    const controls=senior&&item.status!=="approved"?'<button class="small-button" type="button" data-store-governance="'+(collection?"collection-points":"logistics-partners")+'" data-governance-id="'+esc(item.id)+'" data-governance-status="approved">Approve</button>':'';
+    const suspend=senior&&item.status==="approved"?'<button class="small-button" type="button" data-store-governance="'+(collection?"collection-points":"logistics-partners")+'" data-governance-id="'+esc(item.id)+'" data-governance-status="suspended">Suspend</button>':'';
+    return '<div class="directory-row"><div><b>'+esc(name||label)+'</b><small>'+esc(detail)+' · '+esc(status)+'</small></div><div class="task-update">'+controls+suspend+'</div></div>';
+   }).join("")+'</div>':'<div class="empty-state">No '+label+' records registered.</div>';
+  }catch(error){target.innerHTML='<div class="empty-state">'+esc(label)+' records unavailable: '+esc(error.message)+'</div>';}
+ }
+}
+
 async function loadDeliveryRates(){
  const target=$("#deliveryRateList");if(!target)return;
  if(!currentUser||!currentUser.roles.some(r=>["super_admin","executive"].includes(r))){target.innerHTML='<div class="note">Configured rate visibility is restricted to super administrators and executives.</div>';return;}
@@ -1116,7 +1144,7 @@ document.addEventListener("submit",event=>{
 });
 document.addEventListener("click",event=>{
  const button=event.target.closest("button");if(!button)return;
- if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadStoreFulfilment();return;}
+ if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadStoreGovernance();loadStoreFulfilment();return;}
  if(button.id==="refreshAudit"){loadAudit();return;}
  if(button.id==="refreshAuditSummary"){const form=$("#auditFilterForm"),filters=form?Object.fromEntries(new FormData(form)):{};loadAuditSummary(filters.from||"",filters.to||"");return;}
  if(button.id==="exportAudit"){exportAuditCurrentPage();return;}
