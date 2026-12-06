@@ -15,3 +15,23 @@
 .store-checkout-note{margin:15px 0 0;padding:12px;background:#fff8e8;border:1px solid #ead9ad;color:#6b572b;font-size:11px;line-height:1.65}
 .store-checkout-status{min-height:18px;margin:12px 0 0;color:#52604f;font-size:11px;line-height:1.6}
 @media(max-width:640px){.store-checkout-dialog{padding:18px}.store-checkout-choice{padding:13px}}
+
+.store-checkout-head h2 span{color:#00a651}
+.store-checkout-form-panel,.store-checkout-quote,.store-checkout-wallet-panel{margin-top:18px;padding-top:16px;border-top:1px solid #d9e1d8}
+.store-checkout-form-panel h3,.store-checkout-quote h3,.store-checkout-wallet-panel h3,.store-checkout-wallet-panel h4{margin:0 0 8px;font:800 17px Manrope,sans-serif}
+.store-checkout-help{font-size:11px;line-height:1.65;color:#68766a;margin:0 0 14px}
+.store-checkout-form-panel form,.store-checkout-wallet-panel form{display:grid;gap:11px}
+.store-checkout-form-panel label,.store-checkout-wallet-panel label{display:grid;gap:5px;font-size:11px;font-weight:700;color:#354238}
+.store-checkout-form-panel label span,.store-checkout-wallet-panel label span{font-weight:400;color:#7a867b}
+.store-checkout-form-panel input,.store-checkout-form-panel select,.store-checkout-form-panel textarea,.store-checkout-wallet-panel input,.store-checkout-wallet-panel select,.store-checkout-wallet-panel textarea{width:100%;min-width:0;padding:11px 12px;border:1px solid #cbd5ca;border-radius:0;background:#fff;color:#17221a;font:400 13px "DM Sans",sans-serif}
+.store-checkout-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.store-checkout-primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;padding:12px 15px;border:0;background:#008f46;color:#fff;text-decoration:none;text-align:center;font:700 12px Manrope,sans-serif;cursor:pointer}
+.store-checkout-primary:hover{background:#006f36}
+.store-checkout-primary:disabled{opacity:.6;cursor:wait}
+.store-checkout-totals{display:grid;gap:8px;margin:14px 0;padding:13px;background:#fff}
+.store-checkout-totals>div{display:flex;justify-content:space-between;gap:14px;font-size:12px;color:#59665b}
+.store-checkout-totals strong{color:#17221a;text-align:right}
+.store-checkout-totals .total{padding-top:10px;border-top:1px solid #d9e1d8;font-weight:800;color:#17221a}
+.store-checkout-totals .total strong{font-size:16px;color:#008f46}
+.store-checkout-status{color:#354238}
+@media(max-width:520px){.store-checkout-form-row{grid-template-columns:1fr}}

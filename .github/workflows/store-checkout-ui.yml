@@ -4,7 +4,10 @@ on:
     paths:
       - "store.js"
       - "store-checkout-ui.js"
+      - "account.js"
       - "tests/store-checkout-ui-safety.test.js"
+      - "tests/store-checkout-browser.test.js"
+      - "package.json"
       - ".github/workflows/store-checkout-ui.yml"
   push:
     branches:
@@ -30,5 +33,20 @@ jobs:
         run: |
           node --check store.js
           node --check store-checkout-ui.js
+          node --check account.js
       - name: Test checkout price and stock safeguards
         run: node --test tests/store-checkout-ui-safety.test.js
+
+  checkout-browser-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run guest and Wallet browser checkout journeys
+        run: npm run test:checkout-browser
