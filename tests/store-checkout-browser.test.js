@@ -150,7 +150,7 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   await page.getByText(/Payment successful/).waitFor()
   await page.locator('[data-wallet-confirm]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-balance]').innerText(),/₦500\.00/)
-  assert.equal(await page.locator('[data-wallet-pay]').isHidden(),true)
+  assert.equal(await page.locator('[data-wallet-pay]').count(),0)
   const confirmation=calls.find(x=>x.path.endsWith('/wallet/confirm'))
   assert.ok(confirmation)
   assert.equal(confirmation.body.confirm,true)
