@@ -47,7 +47,11 @@ test("authenticated Wallet checkout checks balance and completes from one checko
   assert.match(checkout, /api\/customer\/wallet/);
   assert.match(checkout, /wallet\/confirm/);
   assert.match(checkout, /confirm: true/);
-  assert.match(checkout, /window\.confirm/);
+  assert.match(checkout, /\$\("\[data-wallet-accept\]"\)\.addEventListener\("click"/);
+  assert.match(checkout, /createInternalNeonAuth/);
+  assert.match(checkout, /Pay with ARFTECH Wallet/);
+  assert.match(checkout, /Retry Wallet payment after adding funds/);
+  assert.doesNotMatch(checkout, /window\.confirm/);
   assert.match(checkout, /balance_kobo/);
   assert.match(checkout, /Your Wallet balance has not been charged/);
   assert.doesNotMatch(checkout, /transaction_type\s*:/);
@@ -61,7 +65,13 @@ test("checkout UI points to the official ARFTECH platform API without changing c
 });
 
 test("customer sign-in returns to the selected Store Wallet checkout", () => {
-  assert.match(account, /arftech-wallet-store-product/);
-  assert.match(account, /window\.location\.replace\("store\.html"\)/);
+  assert.match(checkout, /arftech-wallet-store-product/);
+  assert.match(checkout, /arftech-wallet-store-return/);
+  assert.match(accountLive, /arftech-wallet-store-return/);
+  assert.match(accountLive, /window\.location\.replace\("store\.html"\)/);
   assert.match(checkout, /Restore the selected product after the customer signs in/);
+});
+
+test("Wallet Add Money opens the current funding dialog after the wallet renderer refreshes it", () => {
+  assert.match(serviceCentre, /document\\.querySelector\\("#wallet-funding-dialog"\\)\\?\\.showModal\\(\\)/);
 });
