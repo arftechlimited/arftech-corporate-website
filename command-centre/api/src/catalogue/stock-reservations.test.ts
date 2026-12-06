@@ -20,7 +20,7 @@ function fakeDatabase() {
         if (sql.includes("SELECT p.id,p.name,p.price::text")) {
           return { rows: [{ id: productId, name: "Test product", price: "1250.00", stock_quantity: stock }] };
         }
-        if (sql.includes("UPDATE public.catalogue_stock_reservations") && sql.includes("RETURNING quantity")) {
+        if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations") && sql.includes("RETURNING quantity")) {
           return { rows: [] };
         }
         if (sql.includes("SELECT id,order_reference,quantity,customer_id")) {
@@ -30,7 +30,7 @@ function fakeDatabase() {
         if (sql.includes("UPDATE public.catalogue_products SET stock_quantity=stock_quantity-$2")) {
           stock -= Number(values[1]); return { rows: [] };
         }
-        if (sql.includes("INSERT INTO public.catalogue_stock_reservations")) {
+        if (sql.includes("INSERT INTO public.catalogue_checkout_stock_reservations")) {
           reservations.set(String(values[0]), {
             id: values[0], product_id: values[1], order_reference: values[2],
             idempotency_key: values[3], customer_id: values[4], guest_token_hash: values[5],
@@ -39,7 +39,7 @@ function fakeDatabase() {
           });
           return { rows: [] };
         }
-        if (sql.includes("SELECT product_id FROM public.catalogue_stock_reservations")) {
+        if (sql.includes("SELECT product_id FROM public.catalogue_checkout_stock_reservations")) {
           const row = reservations.get(String(values[0]));
           return { rows: row ? [{ product_id: row.product_id }] : [] };
         }
@@ -47,7 +47,7 @@ function fakeDatabase() {
           const row = reservations.get(String(values[0]));
           return { rows: row ? [row] : [] };
         }
-        if (sql.includes("UPDATE public.catalogue_stock_reservations SET status='released'")) {
+        if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations SET status='released'")) {
           const row = reservations.get(String(values[0]));
           if (row) row.status = "released";
           return { rows: [] };
