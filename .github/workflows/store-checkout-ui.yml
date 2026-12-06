@@ -1,0 +1,34 @@
+name: Store checkout UI safety
+on:
+  pull_request:
+    paths:
+      - "store.js"
+      - "store-checkout-ui.js"
+      - "tests/store-checkout-ui-safety.test.js"
+      - ".github/workflows/store-checkout-ui.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "store.js"
+      - "store-checkout-ui.js"
+      - "tests/store-checkout-ui-safety.test.js"
+      - ".github/workflows/store-checkout-ui.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checkout-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Store JavaScript syntax
+        run: |
+          node --check store.js
+          node --check store-checkout-ui.js
+      - name: Test checkout price and stock safeguards
+        run: node --test tests/store-checkout-ui-safety.test.js
