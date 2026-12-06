@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { createInternalStockReservationsRouter } from "./internal-stock-reservations.js";
+
+const secret = "a".repeat(48);
+const productId = "9b9b9b9b-1111-4111-8111-111111111111";
+const reservationId = "8e91f8c4-7a13-4b7f-9d45-8a72e9e57a12";
+const guestTokenHash = "b".repeat(64);
+
+async function withServer(db: unknown, run: (url: string) => Promise<void>, configuredSecret = secret) {
+  const app = express();
+  app.use(express.json());
+  app.use("/internal", createInternalStockReservationsRouter(db as never, configuredSecret));
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  try { await run(`http://127.0.0.1:${address.port}`); }
+  finally { server.close(); await once(server, "close"); }
+}
+
+test("internal stock endpoint rejects missing and incorrect service secrets", async () => {
+  await withServer(undefined, async url => {
+    const response = await fetch(url + "/internal/stock/reservations", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "reserve" }),
+    });
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "internal_service_unauthorized" });
+  });
+  await withServer(undefined, async url => {
+    const response = await fetch(url + "/internal/stock/reservations", {
+      method: "POST", headers: { "content-type": "application/json", "x-arftech-stock-service-secret": "wrong-secret" },
+      body: JSON.stringify({ action: "reserve" }),
+    });
+    assert.equal(response.status, 401);
+  });
+});
+
+test("guest reservation requires exactly one valid owner and a valid capability hash", async () => {
+  await withServer({ transaction: async () => { throw new Error("must not reach database"); } }, async url => {
+    const response = await fetch(url + "/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({
+        action: "reserve", productId, orderReference: "order-00000001",
+        idempotencyKey: "checkout-idempotency-001", quantity: 1,
+      }),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_reservation_request" });
+  });
+});
+
+test("guest reservation stores only the hash and reserves available verified stock", async () => {
+  const statements: string[] = [];
+  const db = {
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({
+        query: async (sql: string) => {
+          statements.push(sql);
+          if (sql.includes("SELECT id FROM organisations")) return { rows: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
+          if (sql.includes("SELECT id,stock_quantity,price")) return { rows: [{ id: productId, stock_quantity: 8, price: "12500.00" }] };
+          if (sql.includes("SELECT id,status,expires_at")) return { rows: [] };
+          if (sql.includes("SELECT COALESCE(SUM(quantity)")) return { rows: [{ reserved: "2" }] };
+          if (sql.includes("INSERT INTO catalogue_stock_reservations")) return { rows: [{ id: reservationId, expires_at: "2026-12-06T12:15:00.000Z" }] };
+          return { rows: [] };
+        },
+      }),
+  };
+  await withServer(db, async url => {
+    const response = await fetch(url + "/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({
+        action: "reserve", productId, guestTokenHash, orderReference: "order-00000001",
+        idempotencyKey: "checkout-idempotency-001", quantity: 2,
+      }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { reservationReference: string; status: string; unitPrice: string };
+    assert.equal(body.reservationReference, reservationId);
+    assert.equal(body.status, "reserved");
+    assert.equal(body.unitPrice, "12500.00");
+  });
+  assert.ok(statements.some(sql => sql.includes("FOR UPDATE")));
+  assert.ok(statements.some(sql => sql.includes("expires_at")));
+  assert.ok(statements.some(sql => sql.includes("INSERT INTO catalogue_stock_reservations")));
+});
