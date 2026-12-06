@@ -160,3 +160,34 @@ test("location reservation uses location price and release restores only that lo
     assert.equal(state.getStock(), 8);
   } finally { server.close(); await once(server, "close"); }
 });
+
+
+test("public Store location feed requires the private stock-service secret and returns active stocked locations", async () => {
+  const database = {
+    query: async (sql: string, values: readonly unknown[] = []) => {
+      assert.match(sql, /l\.is_active=true AND l\.stock_quantity>0/);
+      assert.match(sql, /p\.workflow_status='approved'/);
+      assert.equal(values[0], productId);
+      return { rows: [{
+        id: locationId, state: "Katsina", city: "Katsina",
+        stock_location: "Warehouse A", dispatch_point: "Katsina depot",
+        unit_price: "1800.00", stock_quantity: 4,
+      }] };
+    },
+    transaction: async () => { throw new Error("not_used"); },
+  };
+  const { server, url } = await start(database);
+  try {
+    const denied = await fetch(url + "/api/internal/stock/products/" + productId + "/locations");
+    assert.equal(denied.status, 401);
+    const response = await fetch(url + "/api/internal/stock/products/" + productId + "/locations", {
+      headers: { "x-arftech-stock-service-secret": secret },
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { locations: Array<{id:string;state:string;stockQuantity:number}> };
+    assert.equal(body.locations.length, 1);
+    assert.equal(body.locations[0].id, locationId);
+    assert.equal(body.locations[0].state, "Katsina");
+    assert.equal(body.locations[0].stockQuantity, 4);
+  } finally { server.close(); await once(server, "close"); }
+});
