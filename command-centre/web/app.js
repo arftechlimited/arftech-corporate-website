@@ -190,9 +190,6 @@ document.addEventListener("submit",async event=>{
  button.disabled=true;feedback.textContent="Saving product dispatch location…";
  try{await api("/api/catalogue/products/"+encodeURIComponent(form.dataset.productId)+"/locations",{method:"POST",body:JSON.stringify(payload)});await loadCatalogueLocations(form.dataset.productId);}
  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
- const control=event.target.closest("[data-store-governance]");if(!control)return;
- const path=control.dataset.storeGovernance,id=control.dataset.governanceId,status=control.dataset.governanceStatus;control.disabled=true;
- api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({status})}).then(()=>loadStoreGovernance()).catch(error=>alert(error.message)).finally(()=>{control.disabled=false;});
 });
 async function loadCatalogue(){
  const target=$("#catalogueRecords");if(!target)return;
@@ -1166,6 +1163,14 @@ document.addEventListener("submit",event=>{
 document.addEventListener("click",event=>{
  const button=event.target.closest("button");if(!button)return;
  if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadStoreGovernance();loadStoreFulfilment();return;}
+ const governanceControl=button.closest("[data-store-governance]");
+ if(governanceControl){
+  const path=governanceControl.dataset.storeGovernance,id=governanceControl.dataset.governanceId,status=governanceControl.dataset.governanceStatus;
+  governanceControl.disabled=true;
+  try{await api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({status})});await loadStoreGovernance();}
+  catch(error){alert(error.message);}finally{governanceControl.disabled=false;}
+  return;
+ }
  if(button.id==="refreshAudit"){loadAudit();return;}
  if(button.id==="refreshAuditSummary"){const form=$("#auditFilterForm"),filters=form?Object.fromEntries(new FormData(form)):{};loadAuditSummary(filters.from||"",filters.to||"");return;}
  if(button.id==="exportAudit"){exportAuditCurrentPage();return;}
