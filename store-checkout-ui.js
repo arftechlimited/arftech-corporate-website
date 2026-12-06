@@ -146,6 +146,7 @@
     };
     state.orderId = null;
     state.accessToken = null;
+    state.customerToken = null;
     stopPolling();
     $("[data-checkout-product]").textContent = state.product.name + " · " + "₦" + state.product.price.toLocaleString("en-NG");
     $("[data-wallet-product]").textContent = state.product.name;
@@ -400,4 +401,20 @@
       button.textContent = "Accept delivery charge and continue to Paystack ↗";
     }
   });
+
+  // Restore the selected product after the customer signs in on account.html.
+  try {
+    const savedProduct = JSON.parse(sessionStorage.getItem("arftech-wallet-store-product") || "null");
+    if (savedProduct && typeof savedProduct.id === "string" && /^[0-9a-f-]{36}$/i.test(savedProduct.id)) {
+      sessionStorage.removeItem("arftech-wallet-store-product");
+      state.product = savedProduct;
+      $("[data-checkout-product]").textContent = state.product.name + " · " + "₦" + Number(state.product.price || 0).toLocaleString("en-NG");
+      $("[data-wallet-product]").textContent = state.product.name;
+      showPanel("choices");
+      dialog.showModal();
+      beginWalletCheckout();
+    }
+  } catch {
+    sessionStorage.removeItem("arftech-wallet-store-product");
+  }
 })();
