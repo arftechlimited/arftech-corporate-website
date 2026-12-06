@@ -286,3 +286,40 @@ test("bulk delivery quote fails closed when no approved agreement matches", asyn
     assert.equal(payload.error,"no_matching_approved_delivery_agreement");
   },["staff"]);
 });
+
+
+test("internal collection point feed requires operations secret and returns approved active points only", async () => {
+  const calls:string[]=[];
+  const database={query:async <Row=Record<string,unknown>>(sql:string):Promise<{rows:Row[]}>=>{
+    calls.push(sql);
+    return {rows:[{id:orderId,name:"Zaria Hub",state:"KADUNA"}] as Row[]};
+  }};
+  const secret="s".repeat(48);
+  const router=createStoreFulfilmentRouter({database,operationsSecret:secret});
+  await withServer(router,async base=>{
+    const denied=await fetch(base+"/api/internal/store/collection-points");
+    assert.equal(denied.status,401);
+    const allowed=await fetch(base+"/api/internal/store/collection-points",{headers:{"x-arftech-store-operations-secret":secret}});
+    assert.equal(allowed.status,200);
+    const payload=await allowed.json() as {collectionPoints:Array<{id:string}>};
+    assert.equal(payload.collectionPoints[0]?.id,orderId);
+  });
+  assert.match(calls[0]!,/status='approved' AND is_active=true/);
+});
+
+test("internal logistics partner feed returns only approved active partners", async () => {
+  const calls:string[]=[];
+  const secret="p".repeat(48);
+  const database={query:async <Row=Record<string,unknown>>(sql:string):Promise<{rows:Row[]}>=>{
+    calls.push(sql);
+    return {rows:[{id:orderId,display_name:"Northern Courier",service_levels:["normal"]}] as Row[]};
+  }};
+  const router=createStoreFulfilmentRouter({database,operationsSecret:secret});
+  await withServer(router,async base=>{
+    const response=await fetch(base+"/api/internal/store/logistics-partners",{headers:{"x-arftech-store-operations-secret":secret}});
+    assert.equal(response.status,200);
+    const payload=await response.json() as {logisticsPartners:Array<{id:string}>};
+    assert.equal(payload.logisticsPartners[0]?.id,orderId);
+  });
+  assert.match(calls[0]!,/status='approved' AND is_active=true/);
+});
