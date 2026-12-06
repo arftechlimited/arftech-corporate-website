@@ -130,3 +130,23 @@ test("only super-admins and executives can request paid-order stock reconciliati
     assert.equal(requestedUrl, base + "/api/internal/store/orders/9b9b9b9b-1111-4111-8111-111111111111/reconcile-stock");
   } finally { globalThis.fetch = original; }
 });
+
+test("delivery quote cannot claim a verified ETA without carrier evidence", async () => {
+  let called = false;
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input, init) => {
+    if (String(input).startsWith(base)) { called = true; return new Response("{}", { status: 200 }); }
+    return original(input, init);
+  }) as typeof fetch;
+  try {
+    await withServer("super_admin", async url => {
+      const response = await fetch(url + "/api/store/orders/9b9b9b9b-1111-4111-8111-111111111111/delivery-quote", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ amountKobo: 2500, provider: "Partner", service: "Standard",
+          eta: "Tomorrow", etaVerified: true }),
+      });
+      assert.equal(response.status, 400);
+    });
+    assert.equal(called, false);
+  } finally { globalThis.fetch = original; }
+});
