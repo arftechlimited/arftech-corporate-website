@@ -319,25 +319,42 @@
     let session;
     try { session = getGuestSession(selectedProduct.id); }
     catch { showMessage("Your secure guest session is unavailable."); return; }
+    const verifyOnly = session.paymentSetupUnknown === true;
     paystackButton.disabled = true;
-    paystackButton.textContent = "Preparing secure payment…";
+    paystackButton.textContent = verifyOnly ? "Checking Paystack status…" : "Preparing secure payment…";
     try {
-      const result = await guestApi("/api/store/guest-orders/" + encodeURIComponent(session.orderId) + "/paystack/initialize", session, {
+      const action = verifyOnly ? "verify" : "initialize";
+      const result = await guestApi("/api/store/guest-orders/" + encodeURIComponent(session.orderId) + "/paystack/" + action, session, {
         method: "POST", body: JSON.stringify({}),
       });
+      if (verifyOnly && result.data.payment === "failed") {
+        session.paymentSetupUnknown = false;
+        saveGuestSession(selectedProduct.id, session);
+        showMessage("Paystack confirmed that this payment did not complete. You may safely try again.");
+        paystackButton.disabled = false;
+        paystackButton.textContent = "Retry Paystack payment";
+        return;
+      }
+      if (result.data.payment === "committed" || result.data.payment === "already_committed") {
+        await refreshGuestOrder(session);
+        return;
+      }
       const payment = result.data.payment || {};
       if (payment.authorization_url) {
+        session.paymentSetupUnknown = false;
         saveGuestSession(selectedProduct.id, session);
         window.location.assign(payment.authorization_url);
         return;
       }
-      showMessage(payment.message || "Paystack is confirming your payment session. Do not start another payment.");
+      session.paymentSetupUnknown = true;
+      saveGuestSession(selectedProduct.id, session);
+      showMessage(payment.message || result.data.message || "Paystack is confirming your payment session. Do not start another payment.");
       paystackButton.disabled = false;
       paystackButton.textContent = "Check payment status";
     } catch (error) {
       showMessage(error.message);
       paystackButton.disabled = false;
-      paystackButton.textContent = "Retry secure payment setup";
+      paystackButton.textContent = verifyOnly ? "Check payment status" : "Retry secure payment setup";
     }
   });
 
