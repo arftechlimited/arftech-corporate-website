@@ -471,6 +471,21 @@ export function createStoreFulfilmentRouter(options: {
     return expected.length >= 32 && expected.length === received.length && timingSafeEqual(expected, received);
   };
 
+  // Customer-safe read-only directory. Only explicitly approved, active collection points are exposed.
+  router.get("/store/collection-points", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!database) return res.status(503).json({ error: "collection_point_database_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT id,name,address,city,state,postcode,operating_hours
+         FROM public.store_collection_points
+         WHERE status='approved' AND is_active=true
+         ORDER BY state,city,name`,
+      );
+      return res.status(200).json({ collectionPoints: result.rows, checkedAt: new Date().toISOString() });
+    } catch { return res.status(503).json({ error: "collection_points_unavailable" }); }
+  });
+
   router.get("/internal/store/collection-points", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!operationsFeedAuthorized(req)) return res.status(401).json({ error: "invalid_store_operations_credentials" });
