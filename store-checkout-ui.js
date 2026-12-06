@@ -197,7 +197,7 @@
     } else {
       addLine("Delivery provider", String(order.delivery_quote_provider || "—"));
       addLine("Delivery service", String(order.delivery_quote_service || "—"));
-      addLine("Estimated delivery", String(order.delivery_quote_eta || "—"));
+      addLine("Estimated delivery", order.delivery_quote_eta_verified === true && order.delivery_quote_eta ? String(order.delivery_quote_eta) : "To be confirmed");
       addLine("Delivery fee", formatKobo(order.delivery_quote_amount_kobo));
       if (quoteStatus === "quoted") {
         quoteMessage.textContent = quoteExpired ? "This delivery quotation has expired. Close this window and reopen the product to request a fresh quotation." : "Review the delivery service, estimated time and fee. Accept only if you agree with the quotation.";
