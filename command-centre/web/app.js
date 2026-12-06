@@ -56,7 +56,7 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
- else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadStoreFulfilment(); }
+ else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadStoreFulfilment(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
@@ -1116,7 +1116,7 @@ document.addEventListener("submit",event=>{
 });
 document.addEventListener("click",event=>{
  const button=event.target.closest("button");if(!button)return;
- if(button.id==="refreshStoreFulfilment"){loadStoreFulfilment();return;}
+ if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadStoreFulfilment();return;}
  if(button.id==="refreshAudit"){loadAudit();return;}
  if(button.id==="refreshAuditSummary"){const form=$("#auditFilterForm"),filters=form?Object.fromEntries(new FormData(form)):{};loadAuditSummary(filters.from||"",filters.to||"");return;}
  if(button.id==="exportAudit"){exportAuditCurrentPage();return;}
