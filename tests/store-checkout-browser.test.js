@@ -66,8 +66,14 @@ test('browser E2E: guest Paystack checkout requires quote acceptance before redi
         'access-control-allow-headers':'authorization,content-type,x-guest-order-access',
       }});return
     }
+    if(path==='/api/store/products/22222222-2222-4222-8222-222222222222/locations'&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({locations:[{id:'44444444-4444-4444-8444-444444444444',state:'FCT',city:'Abuja',dispatchPoint:'Abuja warehouse',unitPrice:100,stockQuantity:5}]})});return
+    }
     if(path==='/api/store/guest-checkout'&&method==='POST') {
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-GUEST',subtotal_kobo:10000}})});return
+    }
+    if(path===`/api/store/guest-orders/${orderId}/delivery-quote/automatic`&&method==='POST') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500}})});return
     }
     if(path===`/api/store/guest-orders/${orderId}`&&method==='GET') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier'}})});return
@@ -116,11 +122,17 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
         'access-control-allow-headers':'authorization,content-type',
       }});return
     }
+    if(path==='/api/store/products/22222222-2222-4222-8222-222222222222/locations'&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({locations:[{id:'44444444-4444-4444-8444-444444444444',state:'FCT',city:'Abuja',dispatchPoint:'Abuja warehouse',unitPrice:100,stockQuantity:5}]})});return
+    }
     if(path==='/api/customer/orders'&&method==='POST') {
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-WALLET',subtotal_kobo:10000}})});return
     }
     if(path===`/api/customer/orders/${orderId}/delivery-address`&&method==='POST') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId}})});return
+    }
+    if(path===`/api/customer/orders/${orderId}/delivery-quote/automatic`&&method==='POST') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500}})});return
     }
     if(path===`/api/customer/orders/${orderId}/store-checkout`&&method==='GET') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier'}})});return
