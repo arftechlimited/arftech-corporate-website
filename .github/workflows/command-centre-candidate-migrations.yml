@@ -27,7 +27,13 @@ jobs:
             echo "::error::Add NEON_CANDIDATE_DATABASE_URL to the command-centre-candidate GitHub environment before dispatch."
             exit 1
           fi
-          node -e 'const u=new URL(process.env.DATABASE_URL); if (!u.hostname.endsWith(".neon.tech")) process.exit(1); console.log("Candidate Neon hostname format verified.")'
+          db_host="${DATABASE_URL#*@}"
+          db_host="${db_host%%/*}"
+          if [[ "${db_host}" != *.neon.tech ]]; then
+            echo "::error::The candidate migration credential must point to a Neon database host."
+            exit 1
+          fi
+          echo "Candidate Neon hostname format verified."
 
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
