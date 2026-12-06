@@ -88,7 +88,7 @@
         <button class="store-checkout-primary" type="button" data-wallet-accept hidden>Accept delivery quotation</button>
       </div>
       <div data-wallet-confirm hidden>
-        <h4>Confirm your order and payment</h4>
+        <h4>Wallet balance and payment status</h4>
         <div class="store-checkout-totals" data-wallet-confirm-totals></div>
         <p class="store-checkout-help" data-wallet-balance></p>
         <button class="store-checkout-primary" type="button" data-wallet-pay>Confirm and pay with ARFTECH Wallet</button>
@@ -246,7 +246,19 @@
         const subtotal = Number(order.subtotal_kobo || 0);
         const delivery = Number(order.delivery_quote_amount_kobo);
         $("[data-wallet-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(order.delivery_quote_provider || "ARFTECH delivery") + "</span><strong>" + money(delivery) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + delivery) + "</strong></div>";
-        $("[data-wallet-quote-status]").textContent = "Review this delivery quotation. It will not be charged until you accept and confirm payment.";
+        let balanceSummary = "Wallet balance is being checked.";
+        try {
+          const wallet = await request("/api/customer/wallet");
+          const balance = Number(wallet.wallet?.balance_kobo || 0);
+          const total = subtotal + delivery;
+          $("[data-wallet-balance]").textContent = "Available ARFTECH Wallet balance: " + money(balance) + " · Order total: " + money(total);
+          balanceSummary = balance >= total
+            ? " Your Wallet balance is sufficient; tap Pay with ARFTECH Wallet to complete payment here."
+            : " Your Wallet balance is insufficient. No debit will be made; add funds before paying.";
+        } catch {
+          balanceSummary = " Your Wallet balance could not be checked yet; payment will revalidate it before any debit.";
+        }
+        $("[data-wallet-quote-status]").textContent = "Delivery quotation is ready. No money has been deducted." + balanceSummary;
         $("[data-wallet-accept]").textContent = "Pay with ARFTECH Wallet";
         $("[data-wallet-accept]").hidden = false;
         return;
