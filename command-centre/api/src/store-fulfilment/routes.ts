@@ -443,14 +443,14 @@ export function createStoreFulfilmentRouter(options: {
       const result=await database.query(
         `SELECT id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
                 service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
-                (rate_per_unit_kobo * $7::bigint + fixed_fee_kobo) AS total_kobo,
+                (rate_per_unit_kobo * $6::bigint + fixed_fee_kobo) AS total_kobo,
                 valid_from,valid_until
          FROM public.store_delivery_agreements
          WHERE agreement_code=$1 AND customer_reference=$2
            AND dispatch_state=$3 AND destination_state=$4 AND service_level=$5
            AND status='approved' AND is_active=true
            AND CURRENT_DATE BETWEEN valid_from AND valid_until
-           AND $7 >= minimum_units AND (maximum_units IS NULL OR $7 <= maximum_units)
+           AND $6 >= minimum_units AND (maximum_units IS NULL OR $6 <= maximum_units)
          LIMIT 2`,
         [p.agreementCode,p.customerReference,p.dispatchState.replace(/\s+/g," ").toUpperCase(),
           p.destinationState.replace(/\s+/g," ").toUpperCase(),p.serviceLevel,p.customerReference,p.quantity],
