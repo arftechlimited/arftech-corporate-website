@@ -62,7 +62,7 @@ test("guest reservation stores only the hash and reserves available verified sto
         query: async (sql: string) => {
           statements.push(sql);
           if (sql.includes("SELECT id FROM organisations")) return { rows: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
-          if (sql.includes("SELECT id,stock_quantity,price")) return { rows: [{ id: productId, stock_quantity: 8, price: "12500.00" }] };
+          if (sql.includes("SELECT id,name,stock_quantity,price")) return { rows: [{ id: productId, name: "4Tree Efficiency Enhancer", stock_quantity: 8, price: "12500.00" }] };
           if (sql.includes("SELECT id,status,expires_at")) return { rows: [] };
           if (sql.includes("SELECT COALESCE(SUM(quantity)")) return { rows: [{ reserved: "2" }] };
           if (sql.includes("INSERT INTO catalogue_stock_reservations")) return { rows: [{ id: reservationId, expires_at: "2026-12-06T12:15:00.000Z" }] };
@@ -80,9 +80,10 @@ test("guest reservation stores only the hash and reserves available verified sto
       }),
     });
     assert.equal(response.status, 200);
-    const body = await response.json() as { reservationReference: string; status: string; unitPrice: string };
+    const body = await response.json() as { reservationReference: string; status: string; productName: string; unitPrice: string };
     assert.equal(body.reservationReference, reservationId);
     assert.equal(body.status, "reserved");
+    assert.equal(body.productName, "4Tree Efficiency Enhancer");
     assert.equal(body.unitPrice, "12500.00");
   });
   assert.ok(statements.some(sql => sql.includes("FOR UPDATE")));
