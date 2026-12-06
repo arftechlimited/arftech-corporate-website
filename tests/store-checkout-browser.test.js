@@ -100,12 +100,12 @@ test('browser E2E: guest Paystack checkout requires quote acceptance before redi
   await page.close()
 })
 
-test('browser E2E: authenticated Wallet requires quote acceptance and final customer confirmation', async () => {
+test('browser E2E: authenticated Wallet validates balance and pays in one checkout-page action', async () => {
   const page = await openStore()
   const calls=[]
   const orderId='33333333-3333-4333-8333-333333333333'
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
-    route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createAuthClient(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
+    route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization']})
@@ -136,7 +136,6 @@ test('browser E2E: authenticated Wallet requires quote acceptance and final cust
     }
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
-  page.on('dialog', dialog => dialog.accept())
   await page.locator('[data-wallet-checkout]').click()
   await page.locator('[data-wallet-form] input[name="fullName"]').fill('Wallet E2E')
   await page.locator('[data-wallet-form] input[name="phone"]').fill('08012345678')
