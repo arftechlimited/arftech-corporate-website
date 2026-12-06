@@ -252,13 +252,29 @@
       name: card?.querySelector("h3")?.textContent?.trim() || button.dataset.checkoutName || "Selected product",
     };
     dialog.querySelector("[data-checkout-product]").textContent = selectedProduct.name;
-    dialog.querySelector("[data-checkout-choices]").hidden = false;
     guestForm.hidden = true;
+    quotePanel.hidden = true;
     guestForm.reset();
     submitButton.disabled = false;
     submitButton.textContent = "Prepare order ↗";
     showMessage("");
     dialog.showModal();
+    try {
+      const session = getGuestSession(selectedProduct.id);
+      if (session.orderId) {
+        renderGuestOrder({
+          id: session.orderId,
+          order_number: session.orderNumber,
+          delivery_quote_status: "required",
+        }, session);
+        refreshGuestOrder(session);
+      } else {
+        dialog.querySelector("[data-checkout-choices]").hidden = false;
+      }
+    } catch {
+      dialog.querySelector("[data-checkout-choices]").hidden = false;
+      showMessage("Secure guest checkout could not be restored in this browser. Please begin a fresh checkout.");
+    }
   });
 
   dialog.querySelector("[data-guest-checkout]").addEventListener("click", () => {
