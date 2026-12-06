@@ -25,7 +25,8 @@ CREATE UNIQUE INDEX catalogue_stock_reservations_guest_key_key
 
 -- One order can reserve more than one product; prevent duplicate reservations
 -- for the same product within an order without blocking other order lines.
-DROP INDEX IF EXISTS catalogue_stock_reservations_order_reference_key;
+ALTER TABLE catalogue_stock_reservations
+  DROP CONSTRAINT IF EXISTS catalogue_stock_reservations_order_reference_key;
 CREATE UNIQUE INDEX catalogue_stock_reservations_order_product_key
   ON catalogue_stock_reservations (order_reference, product_id);
 
