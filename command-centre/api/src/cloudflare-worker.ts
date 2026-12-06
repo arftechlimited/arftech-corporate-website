@@ -52,12 +52,15 @@ function withPublicBasePath(response: Response): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
-      const incomingPath = new URL(request.url).pathname;
+      const incomingUrl = new URL(request.url);
+      const incomingPath = incomingUrl.pathname;
       const isPublicPath = incomingPath === PUBLIC_BASE_PATH || incomingPath.startsWith(PUBLIC_BASE_PATH + "/");
-      if (incomingPath.startsWith("/command-centre/") === false && incomingPath !== PUBLIC_BASE_PATH && !incomingPath.startsWith("/api/") && !incomingPath.startsWith("/auth/") && incomingPath !== "/healthz" && incomingPath !== "/readyz") {
-        return new Response("Not found", { status: 404 });
+      if (!isPublicPath) return new Response("Not found", { status: 404 });
+      if (incomingPath === PUBLIC_BASE_PATH) {
+        incomingUrl.pathname = PUBLIC_BASE_PATH + "/";
+        return Response.redirect(incomingUrl.toString(), 308);
       }
-      const normalizedRequest = isPublicPath ? withoutPublicBasePath(request) : request;
+      const normalizedRequest = withoutPublicBasePath(request);
       const handler = await getApiHandler(env);
       const response = await handler(normalizedRequest);
       const pathname = new URL(normalizedRequest.url).pathname;
