@@ -179,3 +179,57 @@ test("private rate feed requires the operations secret and returns active rates 
   });
   assert.match(sql,/is_active = true/);
 });
+
+
+test("collection points remain pending and require senior approval before activation", async () => {
+  const calls: Array<{sql:string;values:readonly unknown[]}> = [];
+  const database = { query: async <Row = Record<string, unknown>>(sql:string, values:readonly unknown[] = []): Promise<{rows:Row[]}> => {
+    calls.push({sql,values});
+    return { rows:[{id:orderId,name:"Zaria collection hub",status:"pending_approval",is_active:false}] as Row[] };
+  } };
+  const router=createStoreFulfilmentRouter({database});
+  await withServer(router,async base=>{
+    const created=await fetch(base+"/api/store-fulfilment/collection-points",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Zaria collection hub",address:"Main road, Zaria",city:"Zaria",state:"Kaduna"})});
+    assert.equal(created.status,201);
+    const payload=await created.json() as {collectionPoint:{status:string;is_active:boolean}};
+    assert.equal(payload.collectionPoint.status,"pending_approval");
+    assert.equal(payload.collectionPoint.is_active,false);
+    const approved=await fetch(base+"/api/store-fulfilment/collection-points/"+orderId+"/status",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({status:"approved"})});
+    assert.equal(approved.status,200);
+  });
+  assert.match(calls[0]!.sql,/INSERT INTO public.store_collection_points/);
+  assert.match(calls[1]!.sql,/is_active=\(\$2='approved'\)/);
+});
+
+test("logistics partners are registered inactive and senior approval activates them", async () => {
+  const calls: Array<{sql:string;values:readonly unknown[]}> = [];
+  const database = { query: async <Row = Record<string, unknown>>(sql:string, values:readonly unknown[] = []): Promise<{rows:Row[]}> => {
+    calls.push({sql,values});
+    return { rows:[{id:orderId,display_name:"Northern Courier",status:"pending_review",is_active:false}] as Row[] };
+  } };
+  const router=createStoreFulfilmentRouter({database});
+  await withServer(router,async base=>{
+    const created=await fetch(base+"/api/store-fulfilment/logistics-partners",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({legalName:"Northern Courier Limited",displayName:"Northern Courier",serviceAreas:["Kaduna","Kano"],serviceLevels:["normal","fast"],contactName:"Operations Desk",contactPhone:"+2348000000000"})});
+    assert.equal(created.status,201);
+    const payload=await created.json() as {logisticsPartner:{status:string;is_active:boolean}};
+    assert.equal(payload.logisticsPartner.status,"pending_review");
+    assert.equal(payload.logisticsPartner.is_active,false);
+    const approved=await fetch(base+"/api/store-fulfilment/logistics-partners/"+orderId+"/status",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({status:"approved"})});
+    assert.equal(approved.status,200);
+  });
+  assert.match(calls[0]!.sql,/INSERT INTO public.store_logistics_partners/);
+  assert.match(calls[1]!.sql,/is_active=\(\$2='approved'\)/);
+});
+
+test("ordinary staff cannot register or approve collection points or logistics partners", async () => {
+  let writes=0;
+  const database={query:async <Row = Record<string,unknown>>():Promise<{rows:Row[]}>=>{writes++;return {rows:[]};}};
+  const router=createStoreFulfilmentRouter({database});
+  await withServer(router,async base=>{
+    for(const path of ["/api/store-fulfilment/collection-points","/api/store-fulfilment/logistics-partners"]){
+      const response=await fetch(base+path,{method:"POST",headers:{"content-type":"application/json"},body:"{}"});
+      assert.equal(response.status,403);
+    }
+  },["staff"]);
+  assert.equal(writes,0);
+});
