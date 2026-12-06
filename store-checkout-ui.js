@@ -115,8 +115,7 @@
         !/^[a-f0-9]{48}$/.test(current.idempotencyKey || "")) {
       current = createGuestSession(productId);
     }
-    memorySessions.set(storageKey, current);
-    try { sessionStorage.setItem(storageKey, JSON.stringify(current)); } catch {}
+    saveGuestSession(productId, current);
     return current;
   }
 
@@ -419,16 +418,19 @@
         return;
       }
 
-      session.completed = true;
-      saveGuestSession(selectedProduct.id, session);
       const order = result.order || {};
       const subtotal = Number(order.subtotal_kobo || 0) / 100;
-      const deliveryQuoteStatus = String(order.delivery_quote?.status || "required");
       const formattedSubtotal = subtotal.toLocaleString("en-NG", { style: "currency", currency: "NGN" });
+      session.orderId = order.id;
+      session.orderNumber = order.order_number;
+      session.productName = selectedProduct.name;
+      saveGuestSession(selectedProduct.id, session);
+      renderGuestOrder({
+        ...order,
+        delivery_quote_status: order.delivery_quote?.status || "required",
+      }, session);
       showMessage("Order " + String(order.order_number || "") + " prepared. Product subtotal: " +
         formattedSubtotal + ". Delivery charges and the final total still need confirmation. No payment was taken.");
-      submitButton.disabled = true;
-      submitButton.textContent = "Order prepared";
     } catch {
       showMessage("The connection was interrupted. Retry this same checkout; your secure order key is retained in this browser. No payment was taken by this screen.");
       submitButton.disabled = false;
