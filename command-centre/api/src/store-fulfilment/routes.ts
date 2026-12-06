@@ -477,7 +477,7 @@ export function createStoreFulfilmentRouter(options: {
     if (!database) return res.status(503).json({ error: "collection_point_database_unavailable" });
     try {
       const result = await database.query(
-        `SELECT id,name,address,city,state,postcode,operating_hours
+        `SELECT id,name,address,city,state,postcode,operating_hours,status,is_active
          FROM public.store_collection_points
          WHERE status='approved' AND is_active=true
          ORDER BY state,city,name`,
@@ -492,7 +492,7 @@ export function createStoreFulfilmentRouter(options: {
     if (!database) return res.status(503).json({ error: "logistics_partner_database_unavailable" });
     try {
       const result = await database.query(
-        `SELECT id,legal_name,display_name,service_areas,service_levels
+        `SELECT id,legal_name,display_name,service_areas,service_levels,status,is_active
          FROM public.store_logistics_partners
          WHERE status='approved' AND is_active=true
          ORDER BY display_name`,
