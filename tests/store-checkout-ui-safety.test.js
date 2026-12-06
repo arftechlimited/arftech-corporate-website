@@ -69,3 +69,8 @@ test("guest capability remains available until payment and stock are confirmed",
   assert.match(checkout, /stock_commit_status/);
   assert.match(checkout, /Do not make another payment/);
 });
+
+test("customer sees a delivery ETA only when the quote records verified carrier evidence", () => {
+  assert.match(checkout, /delivery_quote_eta_verified === true/);
+  assert.match(checkout, /To be confirmed/);
+});
