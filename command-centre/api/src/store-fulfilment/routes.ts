@@ -371,7 +371,7 @@ export function createStoreFulfilmentRouter(options: {
   });
 
 
-  router.get("/store-fulfilment/delivery-agreements", requireAnyRole(...RateManagerRoles), async (_req, res) => {
+  router.get("/store-fulfilment/delivery-agreements", requireAnyRole(...StaffRoles), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
     try {
