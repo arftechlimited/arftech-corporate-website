@@ -453,7 +453,7 @@ export function createStoreFulfilmentRouter(options: {
            AND $6 >= minimum_units AND (maximum_units IS NULL OR $6 <= maximum_units)
          LIMIT 2`,
         [p.agreementCode,p.customerReference,p.dispatchState.replace(/\s+/g," ").toUpperCase(),
-          p.destinationState.replace(/\s+/g," ").toUpperCase(),p.serviceLevel,p.customerReference,p.quantity],
+          p.destinationState.replace(/\s+/g," ").toUpperCase(),p.serviceLevel,p.quantity],
       );
       if (result.rows.length===0) return res.status(409).json({ error: "no_matching_approved_delivery_agreement" });
       if (result.rows.length!==1) return res.status(409).json({ error: "ambiguous_delivery_agreement" });
