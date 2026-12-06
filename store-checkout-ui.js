@@ -60,7 +60,7 @@
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
-      <p class="store-checkout-help" data-quote-status>Waiting for ARFTECH to confirm the delivery charge. No payment has been initiated.</p>
+      <p class="store-checkout-help" data-quote-status>Choose Fast or Normal delivery. No payment will start until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
@@ -84,7 +84,7 @@
       <div data-wallet-quote hidden>
         <h4>Delivery quotation</h4>
         <div class="store-checkout-totals" data-wallet-totals></div>
-        <p class="store-checkout-help" data-wallet-quote-status>Waiting for ARFTECH to confirm delivery.</p>
+        <p class="store-checkout-help" data-wallet-quote-status>Choose Fast or Normal delivery. No Wallet debit will occur until you accept and confirm payment.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-wallet-fast>Fast delivery</button><button type="button" class="store-checkout-choice" data-wallet-normal>Normal delivery</button></div>
         <button class="store-checkout-primary" type="button" data-wallet-accept hidden>Accept delivery quotation</button>
       </div>
       <div data-wallet-confirm hidden>
@@ -235,6 +235,31 @@
       button.textContent = "Prepare Wallet order ↗";
     }
   });
+
+  async function requestAutomaticDeliveryQuote(serviceLevel, checkoutType) {
+    stopPolling();
+    const buttons = checkoutType === "wallet"
+      ? ["[data-wallet-fast]", "[data-wallet-normal]"]
+      : ["[data-guest-fast]", "[data-guest-normal]"];
+    buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = true; });
+    const message = checkoutType === "wallet" ? $("[data-wallet-quote-status]") : $("[data-quote-status]");
+    message.textContent = "Calculating the " + serviceLevel + " delivery fee from the recorded dispatch location…";
+    try {
+      const path = checkoutType === "wallet"
+        ? "/api/customer/orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic"
+        : "/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic";
+      await request(path, { method: "POST", body: JSON.stringify({ serviceLevel }) });
+      message.textContent = "Delivery quote calculated. Review the amount and accept before payment.";
+      if (checkoutType === "wallet") pollAuthenticatedQuote(); else pollOrderQuote();
+    } catch (error) {
+      message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
+      buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+    }
+  }
+  $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
+  $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
+  $("[data-wallet-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "wallet"));
+  $("[data-wallet-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "wallet"));
 
   async function pollAuthenticatedQuote() {
     if (!state.orderId || !state.customerToken) return;
