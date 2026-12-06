@@ -221,6 +221,7 @@
       saveGuestSession(selectedProduct.id, session);
       const order = result.order || {};
       const subtotal = Number(order.subtotal_kobo || 0) / 100;
+      const deliveryQuoteStatus = String(order.delivery_quote?.status || "required");
       const formattedSubtotal = subtotal.toLocaleString("en-NG", { style: "currency", currency: "NGN" });
       showMessage("Order " + String(order.order_number || "") + " prepared. Product subtotal: " +
         formattedSubtotal + ". Delivery charges and the final total still need confirmation. No payment was taken.");
