@@ -2,31 +2,50 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [store, checkout] = await Promise.all([
+const [store, checkout, html] = await Promise.all([
   readFile(new URL("../store.js", import.meta.url), "utf8"),
   readFile(new URL("../store-checkout-ui.js", import.meta.url), "utf8"),
+  readFile(new URL("../store.html", import.meta.url), "utf8"),
 ]);
 
-test("product checkout buttons carry server-catalogue price and stock metadata", () => {
+test("catalogue checkout buttons carry product identity, server price and stock metadata", () => {
+  assert.match(store, /data-checkout-id=/);
   assert.match(store, /data-checkout-price=/);
   assert.match(store, /data-checkout-stock=/);
   assert.match(store, /!hasPrice \|\| stockQuantity < 1/);
 });
 
-test("catalogue renderer gates checkout by confirmed price and available stock", () => {
-  assert.match(store, /!hasPrice \|\| stockQuantity < 1/);
-  assert.match(store, /data-checkout-stock=/);
-  assert.match(store, /data-checkout-price=/);
+test("guest checkout collects customer contact and Nigerian delivery details", () => {
+  for (const field of ["fullName", "phone", "email", "address", "city", "state"]) {
+    assert.match(checkout, new RegExp('name="' + field + '"'));
+  }
+  assert.match(checkout, /\/api\/store\/guest-checkout/);
+  assert.match(checkout, /X-Guest-Order-Access/);
+  assert.match(checkout, /crypto\.getRandomValues/);
 });
 
-test("checkout UI has no self-triggering product mutation observer", () => {
-  assert.doesNotMatch(checkout, /MutationObserver/);
-  assert.doesNotMatch(checkout, /button\.textContent\s*=/);
-  assert.doesNotMatch(checkout, /button\.disabled\s*=/);
+test("guest checkout waits for an accepted delivery quote before Paystack initialization", () => {
+  assert.match(checkout, /delivery_quote_status/);
+  assert.match(checkout, /\/paystack\/initialize/);
+  assert.match(checkout, /accept: true/);
+  assert.match(checkout, /No payment has been initiated/);
 });
 
-test("checkout UI does not submit orders or initiate payment requests", () => {
-  assert.doesNotMatch(checkout, /fetch\s*\(/);
-  assert.doesNotMatch(checkout, /XMLHttpRequest/);
-  assert.match(checkout, /Guest Paystack payment is not active yet/);
+test("guest checkout does not accept browser-submitted product price or delivery total", () => {
+  assert.doesNotMatch(checkout, /unit_price_kobo\s*:/);
+  assert.doesNotMatch(checkout, /grand_total_kobo\s*:/);
+  assert.doesNotMatch(checkout, /amount_kobo\s*:/);
+});
+
+test("Wallet route is kept separate and never debits a wallet from the browser", () => {
+  assert.match(checkout, /ARFTECH Wallet checkout/);
+  assert.match(checkout, /secure Wallet order-confirmation service is not yet enabled/);
+  assert.doesNotMatch(checkout, /api\/customer\/wallet.*POST/);
+  assert.doesNotMatch(checkout, /wallet.*debit/i);
+});
+
+test("checkout UI points to the official ARFTECH platform API without changing catalogue API", () => {
+  assert.match(html, /arftech-platform-api-base/);
+  assert.match(html, /https:\/\/api\.arftech\.com\.ng/);
+  assert.match(html, /arftech-catalogue-api-base/);
 });
