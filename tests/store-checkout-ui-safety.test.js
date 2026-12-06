@@ -45,3 +45,26 @@ test("guest checkout never presents an unquoted delivery fee as payable", () => 
   assert.match(checkout, /No payment will be taken now/);
   assert.match(checkout, /delivery_quote/);
 });
+
+test("customer must review and explicitly accept the server-issued delivery quotation", () => {
+  assert.match(checkout, /accept-quote/);
+  assert.match(checkout, /JSON\.stringify\(\{ accept: true \}\)/);
+  assert.match(checkout, /delivery_quote_status/);
+  assert.match(checkout, /grand_total_kobo/);
+});
+
+test("Paystack is initialized only through the server and verified after redirect", () => {
+  assert.match(checkout, /\/paystack\/initialize/);
+  assert.match(checkout, /\/paystack\/verify/);
+  assert.match(checkout, /authorization_url/);
+  assert.match(checkout, /store_order/);
+  assert.doesNotMatch(checkout, /PAYSTACK_SECRET_KEY/);
+  assert.doesNotMatch(checkout, /\/transaction\/initialize/);
+});
+
+test("guest capability remains available until payment and stock are confirmed", () => {
+  assert.match(checkout, /session\.orderId/);
+  assert.match(checkout, /findGuestSessionByOrder/);
+  assert.match(checkout, /stock_commit_status/);
+  assert.match(checkout, /Do not make another payment/);
+});
