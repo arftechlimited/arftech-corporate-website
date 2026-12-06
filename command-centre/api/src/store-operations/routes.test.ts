@@ -35,9 +35,12 @@ test("Store order register proxies only to the configured HTTPS Platform API", a
   let requestedUrl = "";
   let requestedHeaders: Headers | undefined;
   globalThis.fetch = (async (input, init) => {
-    requestedUrl = String(input);
-    requestedHeaders = new Headers(init?.headers);
-    return new Response(JSON.stringify({ orders: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    if (String(input).startsWith(base)) {
+      requestedUrl = String(input);
+      requestedHeaders = new Headers(init?.headers);
+      return new Response(JSON.stringify({ orders: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return original(input, init);
   }) as typeof fetch;
   try {
     await withServer("staff", async url => {
@@ -54,12 +57,15 @@ test("delivery quote proxy validates kobo and records the authenticated staff ac
   const original = globalThis.fetch;
   let requestedBody: unknown;
   let requestedHeaders: Headers | undefined;
-  globalThis.fetch = (async (_input, init) => {
-    requestedHeaders = new Headers(init?.headers);
-    requestedBody = JSON.parse(String(init?.body || "{}"));
-    return new Response(JSON.stringify({ order: { id: "9b9b9b9b-1111-4111-8111-111111111111" } }), {
-      status: 200, headers: { "content-type": "application/json" },
-    });
+  globalThis.fetch = (async (input, init) => {
+    if (String(input).startsWith(base)) {
+      requestedHeaders = new Headers(init?.headers);
+      requestedBody = JSON.parse(String(init?.body || "{}"));
+      return new Response(JSON.stringify({ order: { id: "9b9b9b9b-1111-4111-8111-111111111111" } }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    }
+    return original(input, init);
   }) as typeof fetch;
   try {
     await withServer("super_admin", async url => {
@@ -78,7 +84,7 @@ test("delivery quote proxy validates kobo and records the authenticated staff ac
 test("invalid delivery fee is rejected before calling the Platform API", async () => {
   let called = false;
   const original = globalThis.fetch;
-  globalThis.fetch = (async () => { called = true; return new Response("{}", { status: 200 }); }) as typeof fetch;
+  globalThis.fetch = (async (input, init) => { if (String(input).startsWith(base)) { called = true; return new Response("{}", { status: 200 }); } return original(input, init); }) as typeof fetch;
   try {
     await withServer("super_admin", async url => {
       const response = await fetch(url + "/api/store/orders/9b9b9b9b-1111-4111-8111-111111111111/delivery-quote", {
