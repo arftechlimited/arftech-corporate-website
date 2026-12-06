@@ -437,4 +437,26 @@
       submitButton.textContent = "Retry order preparation";
     }
   });
+
+  const returnedOrderId = new URLSearchParams(window.location.search).get("store_order");
+  if (returnedOrderId) {
+    const session = findGuestSessionByOrder(returnedOrderId);
+    if (session) {
+      selectedProduct = { id: session.productId, name: session.productName || "Your Store order" };
+      dialog.querySelector("[data-checkout-product]").textContent = selectedProduct.name;
+      dialog.showModal();
+      quotePanel.hidden = false;
+      guestForm.hidden = true;
+      dialog.querySelector("[data-checkout-choices]").hidden = true;
+      guestApi("/api/store/guest-orders/" + encodeURIComponent(returnedOrderId) + "/paystack/verify", session, {
+        method: "POST", body: JSON.stringify({}),
+      }).then(result => {
+        quoteMessage.textContent = result.data.message || "Payment verification is in progress.";
+        return refreshGuestOrder(session);
+      }).catch(error => showMessage(error.message));
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("store_order");
+      window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
+  }
 })();
