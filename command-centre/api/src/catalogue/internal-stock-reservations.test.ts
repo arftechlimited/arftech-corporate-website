@@ -89,3 +89,44 @@ test("guest reservation stores only the hash and reserves available verified sto
   assert.ok(statements.some(sql => sql.includes("expires_at")));
   assert.ok(statements.some(sql => sql.includes("INSERT INTO catalogue_stock_reservations")));
 });
+
+
+test("commit locks the product before the reservation to keep stock lock order consistent", async () => {
+  const statements: string[] = [];
+  const db = {
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({
+        query: async (sql: string) => {
+          statements.push(sql);
+          if (sql.includes("SELECT id,product_id,organisation_id FROM catalogue_stock_reservations")) {
+            return { rows: [{ id: reservationId, product_id: productId, organisation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
+          }
+          if (sql.includes("SELECT id FROM catalogue_products") && sql.includes("FOR UPDATE")) {
+            return { rows: [{ id: productId }] };
+          }
+          if (sql.includes("SELECT id,product_id,organisation_id,quantity,status,expires_at")) {
+            return { rows: [{
+              id: reservationId, product_id: productId,
+              organisation_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              quantity: 2, status: "reserved", expires_at: "2099-12-06T12:15:00.000Z",
+            }] };
+          }
+          if (sql.includes("UPDATE catalogue_products SET stock_quantity")) return { rows: [{ id: productId }] };
+          return { rows: [] };
+        },
+      }),
+  };
+  await withServer(db, async url => {
+    const response = await fetch(url + "/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "commit", reservationReference: reservationId }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { reservationReference: reservationId, status: "committed" });
+  });
+  const productLock = statements.findIndex(sql => sql.includes("SELECT id FROM catalogue_products") && sql.includes("FOR UPDATE"));
+  const reservationLock = statements.findIndex(sql => sql.includes("SELECT id,product_id,organisation_id,quantity,status,expires_at") && sql.includes("FOR UPDATE"));
+  const stockDecrement = statements.findIndex(sql => sql.includes("UPDATE catalogue_products SET stock_quantity"));
+  assert.ok(productLock >= 0 && reservationLock > productLock && stockDecrement > reservationLock);
+});
