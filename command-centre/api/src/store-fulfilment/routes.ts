@@ -461,5 +461,45 @@ export function createStoreFulfilmentRouter(options: {
     } catch { return res.status(503).json({ error: "bulk_delivery_quote_unavailable" }); }
   });
 
+
+  // Narrow read-only feeds for the customer platform. Only approved, active
+  // records are exposed, and the shared operations secret is compared safely.
+  const operationsFeedAuthorized = (req: express.Request): boolean => {
+    const supplied = req.header("x-arftech-store-operations-secret") || "";
+    const expected = Buffer.from(secret);
+    const received = Buffer.from(supplied);
+    return expected.length >= 32 && expected.length === received.length && timingSafeEqual(expected, received);
+  };
+
+  router.get("/internal/store/collection-points", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!operationsFeedAuthorized(req)) return res.status(401).json({ error: "invalid_store_operations_credentials" });
+    if (!database) return res.status(503).json({ error: "collection_point_database_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT id,name,address,city,state,postcode,operating_hours
+         FROM public.store_collection_points
+         WHERE status='approved' AND is_active=true
+         ORDER BY state,city,name`,
+      );
+      return res.status(200).json({ collectionPoints: result.rows, checkedAt: new Date().toISOString() });
+    } catch { return res.status(503).json({ error: "collection_points_unavailable" }); }
+  });
+
+  router.get("/internal/store/logistics-partners", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!operationsFeedAuthorized(req)) return res.status(401).json({ error: "invalid_store_operations_credentials" });
+    if (!database) return res.status(503).json({ error: "logistics_partner_database_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT id,legal_name,display_name,service_areas,service_levels
+         FROM public.store_logistics_partners
+         WHERE status='approved' AND is_active=true
+         ORDER BY display_name`,
+      );
+      return res.status(200).json({ logisticsPartners: result.rows, checkedAt: new Date().toISOString() });
+    } catch { return res.status(503).json({ error: "logistics_partners_unavailable" }); }
+  });
+
   return router;
 }
