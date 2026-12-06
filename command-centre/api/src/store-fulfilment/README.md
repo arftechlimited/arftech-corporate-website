@@ -20,6 +20,8 @@ After release approval, configure the Command Centre API with `ARFTECH_PLATFORM_
 - `GET/POST /api/store-fulfilment/delivery-agreements`: list or register negotiated bulk delivery agreements (super-admin/executive only).
 - `PATCH /api/store-fulfilment/delivery-agreements/:id/status`: approve, suspend, or reject an agreement (super-admin/executive only).
 - `POST /api/store-fulfilment/bulk-delivery-quote`: calculate a bulk quote against one exact approved agreement (staff only).
+- `GET /internal/store/collection-points`: read-only operations-secret feed of approved, active collection points for the customer platform.
+- `GET /internal/store/logistics-partners`: read-only operations-secret feed of approved, active logistics partners and their service coverage.
 
 Both routes require an authenticated Command Centre staff role. The API proxies requests to the platform API using the operations secret.
 
