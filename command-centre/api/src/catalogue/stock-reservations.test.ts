@@ -22,7 +22,7 @@ function fakeDatabase() {
         if (sql.includes("SELECT p.id,p.name,p.price::text")) {
           return { rows: [{ id: productId, name: "Test product", price: "1250.00", stock_quantity: stock }] };
         }
-        if (sql.includes("SELECT id,unit_price::text AS unit_price,stock_quantity FROM public.catalogue_product_locations")) return { rows: [{ id: locationId, unit_price: "1800.00", stock_quantity: locationStock }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: "1800.00", stock_quantity: locationStock, state: "Katsina", city: "Katsina", stock_location: "Warehouse A", dispatch_point: "Katsina depot" }] };
         if (sql.includes("UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2")) { locationStock -= Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_product_locations") && sql.includes("SET stock_quantity=stock_quantity+$2")) { locationStock += Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations") && sql.includes("RETURNING quantity")) {
@@ -40,7 +40,7 @@ function fakeDatabase() {
             id: values[0], product_id: values[1], order_reference: values[2],
             idempotency_key: values[3], customer_id: values[4], guest_token_hash: values[5],
             quantity: values[6], unit_price: values[7], product_name: values[8],
-            status: "reserved", expires_at: values[9], location_id: values[10] ?? null,
+            status: "reserved", expires_at: values[9], location_id: values[10] ?? null, location_snapshot: values[11] ? JSON.parse(String(values[11])) : {},
           });
           return { rows: [] };
         }
