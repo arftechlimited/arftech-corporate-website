@@ -30,3 +30,13 @@
 .store-checkout-no-payment{margin:10px 0 0;color:#6b572b;font-size:10px;line-height:1.6}
 .store-checkout-status{overflow-wrap:anywhere}
 @media(max-width:480px){.store-checkout-form-grid{grid-template-columns:1fr;gap:0}}
+
+.store-checkout-quote-panel{margin-top:18px;padding:17px;background:#fff;border:1px solid #d7dfd5}
+.store-checkout-quote-panel[hidden]{display:none!important}
+.store-checkout-quote-details{display:grid;gap:0;margin:12px 0;border-top:1px solid #e1e7e0}
+.store-checkout-quote-line{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #e1e7e0;font-size:11px;line-height:1.5}
+.store-checkout-quote-line strong{color:#536154}
+.store-checkout-quote-line span{text-align:right;color:#17221a;font-weight:700}
+.store-checkout-quote-panel [data-accept-quote]{background:#fff;color:#008f46;border:1px solid #008f46}
+.store-checkout-quote-panel [data-refresh-quote]{background:#f1f5f0;color:#243528}
+.store-checkout-quote-panel [data-paystack]{background:#008f46;color:#fff}
