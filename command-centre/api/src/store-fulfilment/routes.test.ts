@@ -288,6 +288,26 @@ test("bulk delivery quote fails closed when no approved agreement matches", asyn
 });
 
 
+test("public collection point directory exposes only safe approved active fields without operations credentials", async () => {
+  const calls:string[]=[];
+  const database={query:async <Row=Record<string,unknown>>(sql:string):Promise<{rows:Row[]}>=>{
+    calls.push(sql);
+    return {rows:[{id:orderId,name:"Zaria Hub",address:"Central area",city:"Zaria",state:"KADUNA",postcode:"901101",operating_hours:"Mon-Fri"}] as Row[]};
+  }};
+  const router=createStoreFulfilmentRouter({database});
+  await withServer(router,async base=>{
+    const response=await fetch(base+"/api/store/collection-points");
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get("cache-control"),"no-store");
+    const payload=await response.json() as {collectionPoints:Array<Record<string,unknown>>};
+    assert.equal(payload.collectionPoints.length,1);
+    assert.equal(payload.collectionPoints[0]?.name,"Zaria Hub");
+    assert.equal("legal_name" in payload.collectionPoints[0]! ,false);
+  });
+  assert.match(calls[0]!,/status='approved' AND is_active=true/);
+  assert.match(calls[0]!,/SELECT id,name,address,city,state,postcode,operating_hours/);
+});
+
 test("internal collection point feed requires operations secret and returns approved active points only", async () => {
   const calls:string[]=[];
   const database={query:async <Row=Record<string,unknown>>(sql:string):Promise<{rows:Row[]}>=>{
