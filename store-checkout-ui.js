@@ -122,8 +122,120 @@
 
   function saveGuestSession(productId, session) {
     const storageKey = sessionPrefix + productId;
+    const serialized = JSON.stringify(session);
+    try {
+      sessionStorage.setItem(storageKey, serialized);
+      if (sessionStorage.getItem(storageKey) !== serialized) throw new Error("session_storage_unavailable");
+    } catch { throw new Error("secure_session_storage_unavailable"); }
     memorySessions.set(storageKey, session);
-    try { sessionStorage.setItem(storageKey, JSON.stringify(session)); } catch {}
+  }
+
+  function findGuestSessionByOrder(orderId) {
+    try {
+      for (let index = 0; index < sessionStorage.length; index += 1) {
+        const key = sessionStorage.key(index);
+        if (!key || !key.startsWith(sessionPrefix)) continue;
+        const session = JSON.parse(sessionStorage.getItem(key) || "null");
+        if (session?.orderId === orderId && /^[A-Za-z0-9_-]{43}$/.test(session.token || "")) return session;
+      }
+    } catch {}
+    return null;
+  }
+
+  async function guestApi(path, session, options = {}) {
+    const response = await fetch(apiBase.replace(/\/$/, "") + path, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        "content-type": "application/json",
+        "x-guest-order-access": session.token,
+      },
+      credentials: "omit",
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok && response.status !== 202) {
+      const error = new Error(data.message || data.error || "The order service is temporarily unavailable.");
+      error.statusCode = response.status;
+      throw error;
+    }
+    return { data, status: response.status };
+  }
+
+  function renderGuestOrder(order, session) {
+    session.orderId = order.id;
+    session.orderNumber = order.order_number;
+    saveGuestSession(session.productId, session);
+    const quoteStatus = String(order.delivery_quote_status || "required");
+    const paymentStatus = String(order.payment_status || "pending");
+    const stockStatus = String(order.stock_commit_status || "not_committed");
+    quoteDetails.replaceChildren();
+    const addLine = (label, value) => {
+      const line = document.createElement("div");
+      line.className = "store-checkout-quote-line";
+      const strong = document.createElement("strong");
+      strong.textContent = label;
+      const span = document.createElement("span");
+      span.textContent = value;
+      line.append(strong, span);
+      quoteDetails.append(line);
+    };
+    const formatKobo = value => (Number(value || 0) / 100).toLocaleString("en-NG", { style: "currency", currency: "NGN" });
+    addLine("Order", String(order.order_number || ""));
+    addLine("Product subtotal", formatKobo(order.subtotal_kobo));
+    if (quoteStatus === "required") {
+      quoteMessage.textContent = "Your order is prepared. ARFTECH is confirming the delivery fee. Refresh this panel to check for the quotation. No payment is due yet.";
+      acceptQuoteButton.hidden = true;
+      paystackButton.hidden = true;
+    } else {
+      addLine("Delivery provider", String(order.delivery_quote_provider || "—"));
+      addLine("Delivery service", String(order.delivery_quote_service || "—"));
+      addLine("Estimated delivery", String(order.delivery_quote_eta || "—"));
+      addLine("Delivery fee", formatKobo(order.delivery_quote_amount_kobo));
+      if (quoteStatus === "quoted") {
+        quoteMessage.textContent = "Review the delivery service, estimated time and fee. Accept only if you agree with the quotation.";
+        acceptQuoteButton.hidden = false;
+        paystackButton.hidden = true;
+      } else if (quoteStatus === "accepted") {
+        addLine("Final total", formatKobo(order.grand_total_kobo));
+        if (paymentStatus === "paid" && stockStatus === "committed") {
+          quoteMessage.textContent = "Payment verified and stock committed. Your order is confirmed.";
+          acceptQuoteButton.hidden = true;
+          paystackButton.hidden = true;
+          session.completed = true;
+          saveGuestSession(session.productId, session);
+        } else if (paymentStatus === "paid" || stockStatus === "reconciliation_required") {
+          quoteMessage.textContent = "Payment has been received. ARFTECH is confirming stock commitment. Do not make another payment.";
+          acceptQuoteButton.hidden = true;
+          paystackButton.hidden = true;
+        } else {
+          quoteMessage.textContent = "You accepted the delivery quotation. Your final total is shown above. Continue to Paystack when ready.";
+          acceptQuoteButton.hidden = true;
+          paystackButton.hidden = false;
+        }
+      }
+    }
+    quotePanel.hidden = false;
+    guestForm.hidden = true;
+    dialog.querySelector("[data-checkout-choices]").hidden = true;
+    submitButton.disabled = true;
+    submitButton.textContent = "Order prepared";
+  }
+
+  async function refreshGuestOrder(session) {
+    if (!session?.orderId) return;
+    refreshQuoteButton.disabled = true;
+    refreshQuoteButton.textContent = "Checking…";
+    try {
+      const result = await guestApi("/api/store/guest-orders/" + encodeURIComponent(session.orderId), session);
+      renderGuestOrder(result.data.order, session);
+      showMessage("");
+    } catch (error) {
+      showMessage(error.message);
+    } finally {
+      refreshQuoteButton.disabled = false;
+      refreshQuoteButton.textContent = "Refresh order status";
+    }
   }
 
   function showMessage(message) {
