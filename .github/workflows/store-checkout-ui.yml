@@ -4,6 +4,7 @@ on:
     paths:
       - "store.js"
       - "store-checkout-ui.js"
+      - "account.js"
       - "tests/store-checkout-ui-safety.test.js"
       - ".github/workflows/store-checkout-ui.yml"
   push:
