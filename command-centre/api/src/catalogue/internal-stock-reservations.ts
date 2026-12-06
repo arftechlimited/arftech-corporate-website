@@ -115,7 +115,9 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
           const extended=await tx.query<{expires_at:Date|string}>(
             "UPDATE catalogue_stock_reservations SET expires_at=GREATEST(expires_at,now()+interval '60 minutes'),updated_at=now() WHERE id=$1::uuid AND status='reserved' RETURNING expires_at",
             [row.id]);
-          return {reservationReference:row.id,status:"reserved",expiresAt:new Date(extended.rows[0].expires_at).toISOString()};
+          const expiry=extended.rows[0]?.expires_at;
+          if(!expiry)throw new Error("stock_reservation_extend_failed");
+          return {reservationReference:row.id,status:"reserved",expiresAt:new Date(expiry).toISOString()};
         }
         if(parsed.data.action==="release"){
           if(row.status!=="reserved")throw new Error("stock_reservation_not_active");
