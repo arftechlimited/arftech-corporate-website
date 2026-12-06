@@ -24,24 +24,24 @@ interface AppliedMigration {
 }
 
 function stripTransactionEnvelope(sql: string): string {
-  const lines = sql.split(/\\r?\\n/);
+  const lines = sql.split(/\r?\n/);
   const isCommentOrBlank = (line: string) => {
     const value = line.trim();
     return value === "" || value.startsWith("--");
   };
 
   const firstStatement = lines.findIndex((line) => !isCommentOrBlank(line));
-  if (firstStatement >= 0 && /^BEGIN\\s*;$/i.test(lines[firstStatement].trim())) {
+  if (firstStatement >= 0 && /^BEGIN\s*;$/i.test(lines[firstStatement].trim())) {
     lines.splice(firstStatement, 1);
   }
 
   let lastStatement = lines.length - 1;
   while (lastStatement >= 0 && isCommentOrBlank(lines[lastStatement])) lastStatement--;
-  if (lastStatement >= 0 && /^COMMIT\\s*;$/i.test(lines[lastStatement].trim())) {
+  if (lastStatement >= 0 && /^COMMIT\s*;$/i.test(lines[lastStatement].trim())) {
     lines.splice(lastStatement, 1);
   }
 
-  return lines.join("\\n").trim();
+  return lines.join("\n").trim();
 }
 
 export async function runMigrations(pool: Pick<Pool, "connect">, options: MigrationRunOptions): Promise<MigrationRunResult> {
