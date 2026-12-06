@@ -14,15 +14,15 @@ test("product checkout buttons carry server-catalogue price and stock metadata",
 });
 
 test("catalogue renderer gates checkout by confirmed price and available stock", () => {
-  assert.match(store, /!hasPrice \\|\\| stockQuantity < 1/);
+  assert.match(store, /!hasPrice \|\| stockQuantity < 1/);
   assert.match(store, /data-checkout-stock=/);
   assert.match(store, /data-checkout-price=/);
 });
 
 test("checkout UI has no self-triggering product mutation observer", () => {
   assert.doesNotMatch(checkout, /MutationObserver/);
-  assert.doesNotMatch(checkout, /button\\.textContent\\s*=/);
-  assert.doesNotMatch(checkout, /button\\.disabled\\s*=/);
+  assert.doesNotMatch(checkout, /button\.textContent\s*=/);
+  assert.doesNotMatch(checkout, /button\.disabled\s*=/);
 });
 
 test("checkout UI does not submit orders or initiate payment requests", () => {
