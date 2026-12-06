@@ -1033,7 +1033,7 @@ async function refreshSession() {
     if (!user) { showView("signin"); return; }
     if (sessionStorage.getItem("arftech-wallet-store-return") === "1") {
       sessionStorage.removeItem("arftech-wallet-store-return");
-      window.location.replace("store.html");
+      window.location.replace("/store");
       return;
     }
     const displayName = user.name || user.email?.split("@")[0] || "Customer";
