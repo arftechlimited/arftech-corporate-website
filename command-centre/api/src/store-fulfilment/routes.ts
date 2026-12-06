@@ -41,7 +41,7 @@ const DeliveryRateInputSchema = z.object({
   amountNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
   etaLabel: z.string().trim().max(120).optional().default(""),
   etaEvidence: z.string().trim().max(300).optional().default(""),
-}).strict().refine(value => Boolean(value.etaLabel) === Boolean(value.etaEvidence), {
+}).strict().refine(value => Boolean(value.etaLabel) === Boolean(value.etaEvidence) && (!value.etaEvidence || value.etaEvidence.length >= 8), {
   message: "ETA requires supporting evidence",
 });
 
