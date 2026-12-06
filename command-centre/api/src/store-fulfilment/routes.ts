@@ -3,6 +3,8 @@ import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
 
 const StaffRoles = ["super_admin", "executive", "division_lead", "staff"] as const;
+const RateManagerRoles = ["super_admin", "executive"] as const;
+interface DeliveryRateDatabase { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }
 const UuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 const QuoteInputSchema = z.object({
   checkoutType: z.enum(["guest", "customer"]),
@@ -33,15 +35,98 @@ function platformBaseUrl(value: string | undefined): string | null {
   } catch { return null; }
 }
 
+const DeliveryRateInputSchema = z.object({
+  dispatchState: z.string().trim().min(2).max(80),
+  destinationState: z.string().trim().min(2).max(80),
+  amountNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+  etaLabel: z.string().trim().max(120).optional().default(""),
+  etaEvidence: z.string().trim().max(300).optional().default(""),
+}).strict().refine(value => Boolean(value.etaLabel) === Boolean(value.etaEvidence), {
+  message: "ETA requires supporting evidence",
+});
+
 export function createStoreFulfilmentRouter(options: {
   platformApiBaseUrl?: string;
   operationsSecret?: string;
   fetcher?: typeof fetch;
+  database?: DeliveryRateDatabase;
 } = {}) {
   const router = express.Router();
   const baseUrl = platformBaseUrl(options.platformApiBaseUrl);
   const secret = options.operationsSecret?.trim() || "";
   const fetcher = options.fetcher || fetch;
+  const database = options.database;
+
+  router.get("/store-fulfilment/delivery-rates", requireAnyRole(...RateManagerRoles), async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!database) return res.status(503).json({ error: "delivery_rate_database_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT id, dispatch_state, destination_state, amount_kobo, eta_label,
+                eta_verified, is_active, updated_at
+         FROM public.store_delivery_state_rates
+         WHERE service_level = 'normal'
+         ORDER BY dispatch_state, destination_state`,
+      );
+      return res.status(200).json({ rates: result.rows });
+    } catch {
+      return res.status(503).json({ error: "delivery_rates_unavailable" });
+    }
+  });
+
+  router.post("/store-fulfilment/delivery-rates", requireAnyRole(...RateManagerRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = DeliveryRateInputSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_normal_delivery_rate" });
+    if (!database) return res.status(503).json({ error: "delivery_rate_database_unavailable" });
+    let amountKobo: number;
+    try { amountKobo = nairaToKobo(parsed.data.amountNaira); }
+    catch { return res.status(400).json({ error: "invalid_delivery_amount" }); }
+    const dispatchState = parsed.data.dispatchState.trim().replace(/\s+/g, " ").toUpperCase();
+    const destinationState = parsed.data.destinationState.trim().replace(/\s+/g, " ").toUpperCase();
+    try {
+      const result = await database.query(
+        `INSERT INTO public.store_delivery_state_rates
+          (dispatch_state, destination_state, service_level, amount_kobo,
+           eta_label, eta_evidence, eta_verified, is_active, updated_at)
+         VALUES ($1, $2, 'normal', $3, $4, $5, $6, true, now())
+         ON CONFLICT (dispatch_state, destination_state, service_level)
+         DO UPDATE SET amount_kobo = EXCLUDED.amount_kobo,
+           eta_label = EXCLUDED.eta_label, eta_evidence = EXCLUDED.eta_evidence,
+           eta_verified = EXCLUDED.eta_verified, is_active = true, updated_at = now()
+         RETURNING id, dispatch_state, destination_state, amount_kobo,
+                   eta_label, eta_verified, is_active, updated_at`,
+        [dispatchState, destinationState, amountKobo, parsed.data.etaLabel || null,
+          parsed.data.etaEvidence || null, Boolean(parsed.data.etaLabel && parsed.data.etaEvidence)],
+      );
+      return res.status(200).json({ rate: result.rows[0] });
+    } catch {
+      return res.status(503).json({ error: "delivery_rate_save_failed" });
+    }
+  });
+
+  router.get("/internal/store/delivery-rates", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const supplied = req.header("x-arftech-store-operations-secret") || "";
+    const a = Buffer.from(secret);
+    const b = Buffer.from(supplied);
+    if (a.length < 32 || a.length !== b.length || !timingSafeEqual(a, b)) {
+      return res.status(401).json({ error: "invalid_store_operations_credentials" });
+    }
+    if (!database) return res.status(503).json({ error: "delivery_rate_database_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT dispatch_state, destination_state, amount_kobo, eta_label,
+                eta_verified, updated_at
+         FROM public.store_delivery_state_rates
+         WHERE service_level = 'normal' AND is_active = true
+         ORDER BY dispatch_state, destination_state`,
+      );
+      return res.status(200).json({ rates: result.rows });
+    } catch {
+      return res.status(503).json({ error: "delivery_rates_unavailable" });
+    }
+  });
 
   router.get("/store-fulfilment/orders", requireAnyRole(...StaffRoles), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
