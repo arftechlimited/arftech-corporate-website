@@ -143,6 +143,25 @@ function catalogueView(){
  <div class="form-actions"><button class="primary-button" type="submit" id="catalogueSaveButton">Save product draft</button><button class="secondary-button" type="button" id="cancelCatalogueEdit" hidden>Cancel edit</button></div><p class="form-feedback" id="catalogueFeedback" role="status"></p>
  </form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Product records</h3><span id="catalogueCount">Loading…</span></div><div id="catalogueRecords" class="catalogue-records"><div class="empty-state">Loading catalogue…</div></div></section>`;
 }
+
+async function loadCatalogueLocations(productId){
+ const panel=document.querySelector('[data-product-locations="'+CSS.escape(productId)+'"]');if(!panel)return;
+ panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading dispatch locations…</div>';
+ try{const data=await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/locations");const locations=Array.isArray(data.locations)?data.locations:[];
+ panel.innerHTML='<h4>Dispatch and stock locations</h4>'+
+ (locations.length?'<div class="directory-list">'+locations.map(x=>'<div class="directory-row"><div><b>'+esc(x.state)+' · '+esc(x.city)+'</b><small>'+esc(x.stockLocation)+' · '+esc(x.dispatchPoint)+' · ₦'+Number(x.unitPrice).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+Number(x.stockQuantity)+' units · '+(x.isActive?'Active':'Inactive')+'</small></div></div>').join("")+'</div>':'<p class="empty-state">No dispatch locations recorded for this product yet.</p>')+
+ '<form class="admin-form catalogue-location-form" data-product-id="'+esc(productId)+'"><label>Origin state<input name="state" maxlength="100" required placeholder="e.g. Katsina"></label><label>City<input name="city" maxlength="100" required placeholder="e.g. Katsina"></label><label>Stock location<input name="stockLocation" maxlength="180" required placeholder="Warehouse / store"></label><label>Dispatch point<input name="dispatchPoint" maxlength="180" required placeholder="Depot / dispatch address"></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0.01" step="0.01" required></label><label>Stock quantity<input name="stockQuantity" type="number" min="0" step="1" value="0" required></label><div class="form-actions"><button class="primary-button" type="submit">Save product location</button><span class="form-feedback" data-location-feedback role="status"></span></div></form>';
+ }catch(error){panel.innerHTML='<div class="empty-state">Locations unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",event=>{const button=event.target.closest("[data-catalogue-locations]");if(button)loadCatalogueLocations(button.dataset.catalogueLocations);});
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest(".catalogue-location-form");if(!form)return;event.preventDefault();
+ const feedback=form.querySelector("[data-location-feedback]"),button=form.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(form));
+ const payload={state:String(v.state).trim(),city:String(v.city).trim(),stockLocation:String(v.stockLocation).trim(),dispatchPoint:String(v.dispatchPoint).trim(),unitPrice:String(v.unitPrice).trim(),stockQuantity:Number(v.stockQuantity),isActive:true};
+ button.disabled=true;feedback.textContent="Saving product dispatch location…";
+ try{await api("/api/catalogue/products/"+encodeURIComponent(form.dataset.productId)+"/locations",{method:"POST",body:JSON.stringify(payload)});await loadCatalogueLocations(form.dataset.productId);}
+ catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+});
 async function loadCatalogue(){
  const target=$("#catalogueRecords");if(!target)return;
  try{const data=await api("/api/catalogue/products");const products=data.products||[];$("#catalogueCount").textContent=products.length+" records";
@@ -157,7 +176,7 @@ async function loadCatalogue(){
   if(isAdmin&&p.isPublished)actions+='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
   if(isAdmin&&status!=="archived")actions+='<button class="secondary-button" data-catalogue-action="archive" data-product-id="'+esc(p.id)+'">Archive</button>';
   const stockQuantity=Number(p.stockQuantity||0);const stockAction='<button class="secondary-button" data-catalogue-stock="'+esc(p.id)+'" data-stock-quantity="'+stockQuantity+'">Update stock</button>';
-  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+' · '+stockQuantity+' available · '+(stockQuantity>0?'In stock':'Out of stock')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+stockAction+actions+'</div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
+  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+' · '+stockQuantity+' available · '+(stockQuantity>0?'In stock':'Out of stock')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+stockAction+actions+'<button class="secondary-button" data-catalogue-locations="'+esc(p.id)+'">Manage dispatch locations</button></div><div class="catalogue-location-panel" data-product-locations="'+esc(p.id)+'" hidden></div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
  }).join("");
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#catalogueCount").textContent="Unavailable";}
 }
