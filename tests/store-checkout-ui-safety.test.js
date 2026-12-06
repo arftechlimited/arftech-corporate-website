@@ -52,6 +52,7 @@ test("authenticated Wallet checkout checks balance and completes from one checko
   assert.match(checkout, /Pay with ARFTECH Wallet/);
   assert.match(checkout, /Retry Wallet payment after adding funds/);
   assert.doesNotMatch(checkout, /window\.confirm/);
+  assert.doesNotMatch(checkout, /data-wallet-pay/);
   assert.match(checkout, /balance_kobo/);
   assert.match(checkout, /No money has been deducted|No debit will be made/);
   assert.doesNotMatch(checkout, /transaction_type\s*:/);
