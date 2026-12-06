@@ -65,7 +65,6 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   // Private server-to-server pricing sync authenticates with its dedicated secret, not a customer/staff session.
   if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);
-  if (storeFulfilmentRouter) app.use("/api", storeFulfilmentRouter);
 
   // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
@@ -91,6 +90,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     }
   });
 
+  if (storeFulfilmentRouter) app.use("/api", storeFulfilmentRouter);
   if (userAdministrationRouter) app.use("/api/admin", userAdministrationRouter);
   if (invitationAdministrationRouter) app.use("/api/admin", invitationAdministrationRouter);
   if (auditAdministrationRouter) app.use("/api/admin", auditAdministrationRouter);
