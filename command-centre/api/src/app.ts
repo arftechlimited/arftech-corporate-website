@@ -26,7 +26,7 @@ import { evaluateProductionReadiness } from "./operations/production-readiness.j
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, internalStockRouter?: RequestHandler, storeOperationsRouter?: RequestHandler) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -109,6 +109,8 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (quotationRouter) app.use("/api", quotationRouter);
   if (orderRouter) app.use("/api", orderRouter);
   if (servicePricingRouter) app.use("/api", servicePricingRouter);
+  if (internalStockRouter) app.use("/internal", internalStockRouter);
+  if (storeOperationsRouter) app.use("/api", storeOperationsRouter);
 
   app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
   app.use("/api", createPartnershipRouter(partnershipRepository));

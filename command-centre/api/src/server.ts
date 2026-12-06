@@ -23,9 +23,11 @@ import { PostgresHrRepository } from "./hr/postgres-hr-repository.js";
 import { PostgresPartnershipRepository } from "./partnerships/postgres-partnership-repository.js";
 import { PostgresContractRepository } from "./contracts/postgres-contract-repository.js";
 import { createCatalogueRouter, createPublicCatalogueRouter } from "./catalogue/routes.js";
+import { createInternalStockReservationsRouter } from "./catalogue/internal-stock-reservations.js";
 import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier.js";
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
+import { createStoreOperationsRouter } from "./store-operations/routes.js";
 import { createServicePricingRouter, createInternalServicePricingRouter } from "./pricing/service-pricing-router.js";
 
 const port = Number(process.env.PORT ?? 10000);
@@ -93,6 +95,8 @@ const quotationRouter = database ? createQuotationRouter(database, quotationEmai
 const orderRouter = database ? createOrderRouter(database) : undefined;
 const servicePricingRouter = createServicePricingRouter(database);
 const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
+const internalStockRouter = createInternalStockReservationsRouter(database, process.env.INTERNAL_STOCK_SERVICE_SECRET);
+const storeOperationsRouter = createStoreOperationsRouter({ apiBaseUrl: process.env.PLATFORM_API_BASE_URL, secret: process.env.STORE_OPERATIONS_SECRET });
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
@@ -138,7 +142,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, internalStockRouter, storeOperationsRouter,
 );
 
 const server = app.listen(port, "0.0.0.0", () => {
