@@ -61,7 +61,7 @@ test("authenticated Wallet checkout checks balance and completes from one checko
 
 test("checkout UI points to the official ARFTECH platform API without changing catalogue API", () => {
   assert.match(html, /arftech-platform-api-base/);
-  assert.match(html, /https:\/\/api\.arftech\.com\.ng/);
+  assert.match(html, /https:\/\/arftech-platform-api-mc83\.onrender\.com/);
   assert.match(html, /arftech-catalogue-api-base/);
 });
 
