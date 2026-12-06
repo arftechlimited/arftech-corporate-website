@@ -25,7 +25,7 @@ const pages={
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."]
 };
-const $=s=>document.querySelector(s);
+const COMMAND_CENTRE_BASE="/command-centre";\nconst commandCentrePath=path=>COMMAND_CENTRE_BASE+(path.startsWith("/")?path:"/"+path);\nconst $=s=>document.querySelector(s);
 let executiveOverviewData = null;
 let executiveReportExportData = null;
 let editingCatalogueProductId = null;
@@ -38,7 +38,7 @@ if(inviteToken){
  document.body.append(panel);
  document.querySelector("#acceptInvite").addEventListener("click",async()=>{
   const button=document.querySelector("#acceptInvite"),status=document.querySelector("#inviteStatus");button.disabled=true;status.textContent="Connecting to identity provider…";
-  try{const response=await fetch("/auth/oidc/invitation-login",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({invitationToken:inviteToken})});const data=await response.json().catch(()=>({}));if(!response.ok||typeof data.authorizationUrl!=="string")throw new Error(data.error||"Invitation sign-in is unavailable.");location.assign(data.authorizationUrl);}
+  try{const response=await fetch(commandCentrePath("/auth/oidc/invitation-login"),{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({invitationToken:inviteToken})});const data=await response.json().catch(()=>({}));if(!response.ok||typeof data.authorizationUrl!=="string")throw new Error(data.error||"Invitation sign-in is unavailable.");location.assign(data.authorizationUrl);}
   catch(error){status.textContent=error.message;button.disabled=false;}
  });
 }
@@ -630,7 +630,7 @@ document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-NG",{weekday:"short",day:"numeric",month:"short",year:"numeric"}).format(new Date());
 setView("overview");
-(async()=>{try{const response=await fetch("/healthz",{headers:{accept:"application/json"},cache:"no-store"});if(response.ok){$("#connectionTitle").textContent="API health endpoint reachable";$("#connectionText").textContent="The API process responds to health checks. Authentication and live business data remain separately gated.";$("#connectionStatus").textContent="API ONLINE";$("#connectionStatus").style.color="#a5d6a7";$(".connection-dot").style.background="#8fc99a";}}catch{/* Keep the truthful offline state; this static workspace may be hosted separately. */}})();
+(async()=>{try{const response=await fetch(commandCentrePath("/healthz"),{headers:{accept:"application/json"},cache:"no-store"});if(response.ok){$("#connectionTitle").textContent="API health endpoint reachable";$("#connectionText").textContent="The API process responds to health checks. Authentication and live business data remain separately gated.";$("#connectionStatus").textContent="API ONLINE";$("#connectionStatus").style.color="#a5d6a7";$(".connection-dot").style.background="#8fc99a";}}catch{/* Keep the truthful offline state; this static workspace may be hosted separately. */}})();
 
 // Authenticated administration client. The API is expected behind this same trusted origin.
 let currentUser = null;
@@ -642,7 +642,7 @@ async function api(path,options={}){
  if(!["GET","HEAD","OPTIONS"].includes((options.method||"GET").toUpperCase())){
   const token=csrfToken();if(!token)throw new Error("Secure session token missing. Sign in again.");headers.set("X-CSRF-Token",token);
  }
- const response=await fetch(path,{...options,headers,credentials:"same-origin",cache:"no-store"});
+ const response=await fetch(commandCentrePath(path),{...options,headers,credentials:"same-origin",cache:"no-store"});
  if(response.status===204)return null;
  const data=await response.json().catch(()=>({}));
  if(!response.ok){const fieldErrors=data.details?.fieldErrors;const detailText=fieldErrors&&typeof fieldErrors==="object"?Object.entries(fieldErrors).flatMap(([field,issues])=>(Array.isArray(issues)?issues:[]).map(issue=>field+": "+String(issue))).join("; "):"";throw new Error(detailText?(data.error||"Request failed")+": "+detailText:(data.error||"Request failed ("+response.status+")"));}
