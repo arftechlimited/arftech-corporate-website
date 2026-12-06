@@ -96,7 +96,9 @@
       const stored = sessionStorage.getItem(storageKey);
       if (stored) current = JSON.parse(stored);
     } catch {}
-    if (!current || current.productId !== productId || current.completed) {
+    if (!current || current.productId !== productId || current.completed ||
+        !/^[A-Za-z0-9_-]{43}$/.test(current.token || "") ||
+        !/^[a-f0-9]{48}$/.test(current.idempotencyKey || "")) {
       current = createGuestSession(productId);
     }
     memorySessions.set(storageKey, current);
@@ -200,6 +202,14 @@
         showMessage(result.message || "We are confirming stock availability. Retry this same checkout; do not start a new order.");
         submitButton.disabled = false;
         submitButton.textContent = "Retry order preparation";
+        return;
+      }
+      if (response.status === 409 && result.error === "idempotency_key_reused_with_different_request") {
+        session.completed = true;
+        saveGuestSession(selectedProduct.id, session);
+        showMessage("This checkout attempt is tied to the details first submitted. Close and reopen the product to begin a fresh attempt; any pending stock hold will expire automatically.");
+        submitButton.disabled = true;
+        submitButton.textContent = "Start a fresh checkout";
         return;
       }
       if (response.status === 410) {
