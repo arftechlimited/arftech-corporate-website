@@ -56,6 +56,41 @@ export function createCatalogueStockReservationRouter(
 ) {
   const router = express.Router();
   const secret = configuredSecret?.trim() || "";
+  router.get("/products/:productId/locations", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const supplied = req.header("x-arftech-stock-service-secret") || "";
+    if (secret.length < 32 || !sameSecret(supplied, secret)) {
+      replyError(res, 401, "stock_service_unauthorized"); return;
+    }
+    if (!db) { replyError(res, 503, "stock_service_unavailable"); return; }
+    const productId = String(req.params.productId || "");
+    if (!Uuid.safeParse(productId).success) { replyError(res, 400, "invalid_product_id"); return; }
+    try {
+      const result = await db.query<{
+        id:string; state:string; city:string; stock_location:string; dispatch_point:string;
+        unit_price:string; stock_quantity:number;
+      }>(
+        `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,
+                l.unit_price::text AS unit_price,l.stock_quantity
+         FROM public.catalogue_product_locations l
+         JOIN public.catalogue_products p ON p.id=l.product_id
+         JOIN public.organisations o ON o.id=p.organisation_id
+         WHERE l.product_id=$1::uuid AND l.is_active=true AND l.stock_quantity>0
+           AND o.slug='arftech-limited' AND o.status='active'
+           AND p.workflow_status='approved' AND p.is_published=true
+           AND p.verified=true AND p.payment_enabled=true
+         ORDER BY l.state,l.city,l.stock_location`,
+        [productId],
+      );
+      res.status(200).json({ locations: result.rows.map(row => ({
+        id:row.id,state:row.state,city:row.city,stockLocation:row.stock_location,
+        dispatchPoint:row.dispatch_point,unitPrice:row.unit_price,stockQuantity:Number(row.stock_quantity),
+      })) });
+    } catch {
+      replyError(res, 503, "product_locations_temporarily_unavailable");
+    }
+  });
+
   router.post("/reservations", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const supplied = req.header("x-arftech-stock-service-secret") || "";
