@@ -209,5 +209,142 @@ export function createStoreFulfilmentRouter(options: {
     }
   });
 
+
+  // Collection points and logistics partners are deliberately inactive until
+  // an executive/super-admin records an explicit approval decision.
+  const CollectionPointInputSchema = z.object({
+    name: z.string().trim().min(2).max(120),
+    address: z.string().trim().min(5).max(300),
+    city: z.string().trim().min(2).max(100),
+    state: z.string().trim().min(2).max(80),
+    postcode: z.string().trim().max(20).optional().default(""),
+    contactName: z.string().trim().max(120).optional().default(""),
+    contactPhone: z.string().trim().max(40).optional().default(""),
+    operatingHours: z.string().trim().max(160).optional().default(""),
+  }).strict();
+  const LogisticsPartnerInputSchema = z.object({
+    legalName: z.string().trim().min(2).max(160),
+    displayName: z.string().trim().min(2).max(120),
+    serviceAreas: z.array(z.string().trim().min(2).max(80)).min(1).max(37),
+    serviceLevels: z.array(z.enum(["fast", "normal"])).min(1).max(2),
+    contactName: z.string().trim().min(2).max(120),
+    contactEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
+    contactPhone: z.string().trim().min(7).max(40),
+    agreementReference: z.string().trim().max(120).optional().default(""),
+    insuranceReference: z.string().trim().max(120).optional().default(""),
+  }).strict();
+  const GovernanceDecisionSchema = z.object({
+    status: z.enum(["approved", "suspended", "rejected"]),
+  }).strict();
+
+  router.get("/store-fulfilment/collection-points", requireAnyRole(...StaffRoles), async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!database) return res.status(503).json({ error: "collection_point_database_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT id, name, address, city, state, postcode, contact_name, contact_phone,
+                operating_hours, status, is_active, approved_at, created_at, updated_at
+         FROM public.store_collection_points ORDER BY created_at DESC`,
+      );
+      return res.status(200).json({ collectionPoints: result.rows });
+    } catch { return res.status(503).json({ error: "collection_points_unavailable" }); }
+  });
+
+  router.post("/store-fulfilment/collection-points", requireAnyRole(...RateManagerRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = CollectionPointInputSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_collection_point" });
+    if (!database) return res.status(503).json({ error: "collection_point_database_unavailable" });
+    try {
+      const p = parsed.data;
+      const result = await database.query(
+        `INSERT INTO public.store_collection_points
+          (name,address,city,state,postcode,contact_name,contact_phone,operating_hours,created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         RETURNING id,name,address,city,state,postcode,contact_name,contact_phone,
+                   operating_hours,status,is_active,created_at`,
+        [p.name,p.address,p.city,p.state.toUpperCase(),p.postcode || null,p.contactName || null,
+          p.contactPhone || null,p.operatingHours || null,String(req.principal?.subject || "unknown").slice(0,200)],
+      );
+      return res.status(201).json({ collectionPoint: result.rows[0] });
+    } catch { return res.status(503).json({ error: "collection_point_creation_failed" }); }
+  });
+
+  router.patch("/store-fulfilment/collection-points/:id/status", requireAnyRole(...RateManagerRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const id = UuidSchema.safeParse(req.params.id);
+    const parsed = GovernanceDecisionSchema.safeParse(req.body);
+    if (!id.success || !parsed.success) return res.status(400).json({ error: "invalid_collection_point_decision" });
+    if (!database) return res.status(503).json({ error: "collection_point_database_unavailable" });
+    try {
+      const result = await database.query(
+        `UPDATE public.store_collection_points
+         SET status=$2, is_active=($2='approved'),
+             approved_by=CASE WHEN $2='approved' THEN $3 ELSE NULL END,
+             approved_at=CASE WHEN $2='approved' THEN now() ELSE NULL END, updated_at=now()
+         WHERE id=$1 RETURNING id,name,status,is_active,approved_by,approved_at,updated_at`,
+        [id.data,parsed.data.status,String(req.principal?.subject || "unknown").slice(0,200)],
+      );
+      if (!result.rows[0]) return res.status(404).json({ error: "collection_point_not_found" });
+      return res.status(200).json({ collectionPoint: result.rows[0] });
+    } catch { return res.status(503).json({ error: "collection_point_decision_failed" }); }
+  });
+
+  router.get("/store-fulfilment/logistics-partners", requireAnyRole(...StaffRoles), async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!database) return res.status(503).json({ error: "logistics_partner_database_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT id,legal_name,display_name,service_areas,service_levels,contact_name,
+                contact_email,contact_phone,agreement_reference,insurance_reference,
+                status,is_active,approved_at,created_at,updated_at
+         FROM public.store_logistics_partners ORDER BY created_at DESC`,
+      );
+      return res.status(200).json({ logisticsPartners: result.rows });
+    } catch { return res.status(503).json({ error: "logistics_partners_unavailable" }); }
+  });
+
+  router.post("/store-fulfilment/logistics-partners", requireAnyRole(...RateManagerRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = LogisticsPartnerInputSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_logistics_partner" });
+    if (!database) return res.status(503).json({ error: "logistics_partner_database_unavailable" });
+    try {
+      const p = parsed.data;
+      const result = await database.query(
+        `INSERT INTO public.store_logistics_partners
+          (legal_name,display_name,service_areas,service_levels,contact_name,contact_email,
+           contact_phone,agreement_reference,insurance_reference,created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         RETURNING id,legal_name,display_name,service_areas,service_levels,contact_name,
+                   contact_email,contact_phone,agreement_reference,insurance_reference,status,is_active,created_at`,
+        [p.legalName,p.displayName,p.serviceAreas,p.serviceLevels,p.contactName,p.contactEmail || null,
+          p.contactPhone,p.agreementReference || null,p.insuranceReference || null,
+          String(req.principal?.subject || "unknown").slice(0,200)],
+      );
+      return res.status(201).json({ logisticsPartner: result.rows[0] });
+    } catch { return res.status(503).json({ error: "logistics_partner_creation_failed" }); }
+  });
+
+  router.patch("/store-fulfilment/logistics-partners/:id/status", requireAnyRole(...RateManagerRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const id = UuidSchema.safeParse(req.params.id);
+    const parsed = GovernanceDecisionSchema.safeParse(req.body);
+    if (!id.success || !parsed.success) return res.status(400).json({ error: "invalid_logistics_partner_decision" });
+    if (!database) return res.status(503).json({ error: "logistics_partner_database_unavailable" });
+    try {
+      const result = await database.query(
+        `UPDATE public.store_logistics_partners
+         SET status=$2, is_active=($2='approved'),
+             approved_by=CASE WHEN $2='approved' THEN $3 ELSE NULL END,
+             approved_at=CASE WHEN $2='approved' THEN now() ELSE NULL END, updated_at=now()
+         WHERE id=$1 RETURNING id,display_name,status,is_active,approved_by,approved_at,updated_at`,
+        [id.data,parsed.data.status,String(req.principal?.subject || "unknown").slice(0,200)],
+      );
+      if (!result.rows[0]) return res.status(404).json({ error: "logistics_partner_not_found" });
+      return res.status(200).json({ logisticsPartner: result.rows[0] });
+    } catch { return res.status(503).json({ error: "logistics_partner_decision_failed" }); }
+  });
+
   return router;
 }
