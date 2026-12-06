@@ -168,6 +168,8 @@
     const quoteStatus = String(order.delivery_quote_status || "required");
     const paymentStatus = String(order.payment_status || "pending");
     const stockStatus = String(order.stock_commit_status || "not_committed");
+    const checkoutExpired = order.checkout_expires_at && new Date(order.checkout_expires_at).getTime() <= Date.now();
+    const quoteExpired = order.delivery_quote_expires_at && new Date(order.delivery_quote_expires_at).getTime() <= Date.now();
     quoteDetails.replaceChildren();
     const addLine = (label, value) => {
       const line = document.createElement("div");
@@ -182,7 +184,13 @@
     const formatKobo = value => (Number(value || 0) / 100).toLocaleString("en-NG", { style: "currency", currency: "NGN" });
     addLine("Order", String(order.order_number || ""));
     addLine("Product subtotal", formatKobo(order.subtotal_kobo));
-    if (quoteStatus === "required") {
+    if (checkoutExpired && paymentStatus !== "paid") {
+      quoteMessage.textContent = "This checkout has expired. Close this window and reopen the product to start a fresh checkout.";
+      acceptQuoteButton.hidden = true;
+      paystackButton.hidden = true;
+      session.completed = true;
+      saveGuestSession(session.productId, session);
+    } else if (quoteStatus === "required") {
       quoteMessage.textContent = "Your order is prepared. ARFTECH is confirming the delivery fee. Refresh this panel to check for the quotation. No payment is due yet.";
       acceptQuoteButton.hidden = true;
       paystackButton.hidden = true;
@@ -192,8 +200,8 @@
       addLine("Estimated delivery", String(order.delivery_quote_eta || "—"));
       addLine("Delivery fee", formatKobo(order.delivery_quote_amount_kobo));
       if (quoteStatus === "quoted") {
-        quoteMessage.textContent = "Review the delivery service, estimated time and fee. Accept only if you agree with the quotation.";
-        acceptQuoteButton.hidden = false;
+        quoteMessage.textContent = quoteExpired ? "This delivery quotation has expired. Close this window and reopen the product to request a fresh quotation." : "Review the delivery service, estimated time and fee. Accept only if you agree with the quotation.";
+        acceptQuoteButton.hidden = Boolean(quoteExpired);
         paystackButton.hidden = true;
       } else if (quoteStatus === "accepted") {
         addLine("Final total", formatKobo(order.grand_total_kobo));
