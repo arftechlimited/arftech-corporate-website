@@ -17,6 +17,9 @@ After release approval, configure the Command Centre API with `ARFTECH_PLATFORM_
 - `PATCH /api/store-fulfilment/collection-points/:id/status`: approve, suspend, or reject a collection point (super-admin/executive only).
 - `GET/POST /api/store-fulfilment/logistics-partners`: view or register logistics partners (registration is super-admin/executive only).
 - `PATCH /api/store-fulfilment/logistics-partners/:id/status`: approve, suspend, or reject a logistics partner (super-admin/executive only).
+- `GET/POST /api/store-fulfilment/delivery-agreements`: list or register negotiated bulk delivery agreements (super-admin/executive only).
+- `PATCH /api/store-fulfilment/delivery-agreements/:id/status`: approve, suspend, or reject an agreement (super-admin/executive only).
+- `POST /api/store-fulfilment/bulk-delivery-quote`: calculate a bulk quote against one exact approved agreement (staff only).
 
 Both routes require an authenticated Command Centre staff role. The API proxies requests to the platform API using the operations secret.
 
@@ -27,6 +30,10 @@ Rates are stored in the Command Centre database and keyed by dispatch state, des
 ## Collection point and partner governance
 
 New collection points start as `pending_approval` and remain inactive. New logistics partners start as `pending_review` and remain inactive. Only super administrators and executives can register or approve either record. Suspension or rejection immediately clears active status and approval metadata. No customer pickup or delivery-partner assignment is enabled merely by creating a record; approval is required first.
+
+## Bulk and agreement delivery
+
+Bulk agreements bind an agreement code to one customer reference, dispatch/destination state pair, service level, minimum/maximum quantity, per-unit fee, optional fixed fee, and validity dates. New agreements remain pending until approved by a super administrator or executive. Bulk quote lookup requires an exact match on all of those dimensions and current validity; no public or generic fallback price is returned. Amounts are calculated in integer NGN kobo. The quote endpoint is currently a staff-side calculator; it does not itself accept a customer quote, create a customer order, or authorize payment.
 
 ## Quotation controls
 
