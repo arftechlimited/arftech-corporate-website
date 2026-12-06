@@ -1,0 +1,66 @@
+name: ARFTECH Command Centre candidate database migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arftech-command-centre-candidate-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate-candidate:
+    runs-on: ubuntu-latest
+    environment: command-centre-candidate
+    defaults:
+      run:
+        working-directory: command-centre/api
+    steps:
+      - name: Require isolated candidate database credential
+        env:
+          DATABASE_URL: ${{ secrets.NEON_CANDIDATE_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL}" ]; then
+            echo "::error::Add NEON_CANDIDATE_DATABASE_URL to the command-centre-candidate GitHub environment before dispatch."
+            exit 1
+          fi
+          node -e 'const u=new URL(process.env.DATABASE_URL); if (!u.hostname.endsWith(".neon.tech")) process.exit(1); console.log("Candidate Neon hostname format verified.")'
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: command-centre/api/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build migration CLI
+        run: npm run build
+
+      - name: Apply pending migrations to candidate database only
+        env:
+          DATABASE_URL: ${{ secrets.NEON_CANDIDATE_DATABASE_URL }}
+          MIGRATIONS_ALLOW_APPLY: "true"
+          NODE_ENV: production
+        run: npm run db:migrate
+
+      - name: Verify candidate migration history
+        env:
+          DATABASE_URL: ${{ secrets.NEON_CANDIDATE_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: true } });
+          try {
+            const result = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
+            if (result.rows[0].count !== 48) throw new Error(`Expected 48 applied migrations, got ${result.rows[0].count}`);
+            console.log("Candidate database migration history verified: 48.");
+          } finally {
+            await pool.end();
+          }
+          NODE
