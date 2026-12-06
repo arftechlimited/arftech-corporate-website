@@ -59,6 +59,13 @@ test('browser E2E: guest Paystack checkout requires quote acceptance before redi
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(), url=new URL(req.url()), path=url.pathname, method=req.method()
     calls.push({path,method,body:req.postDataJSON?.()})
+    if(method==='OPTIONS') {
+      await route.fulfill({status:204,headers:{
+        'access-control-allow-origin':'http://127.0.0.1',
+        'access-control-allow-methods':'GET,POST,OPTIONS',
+        'access-control-allow-headers':'authorization,content-type,x-guest-order-access',
+      }});return
+    }
     if(path==='/api/store/guest-checkout'&&method==='POST') {
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-GUEST',subtotal_kobo:10000}})});return
     }
@@ -98,10 +105,17 @@ test('browser E2E: authenticated Wallet requires quote acceptance and final cust
   const calls=[]
   const orderId='33333333-3333-4333-8333-333333333333'
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
-    route.fulfill({status:200,contentType:'application/javascript',body:'export function createAuthClient(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
+    route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createAuthClient(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization']})
+    if(method==='OPTIONS') {
+      await route.fulfill({status:204,headers:{
+        'access-control-allow-origin':'http://127.0.0.1',
+        'access-control-allow-methods':'GET,POST,OPTIONS',
+        'access-control-allow-headers':'authorization,content-type',
+      }});return
+    }
     if(path==='/api/customer/orders'&&method==='POST') {
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-WALLET',subtotal_kobo:10000}})});return
     }
