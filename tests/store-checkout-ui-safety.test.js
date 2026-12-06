@@ -37,11 +37,19 @@ test("guest checkout does not accept browser-submitted product price or delivery
   assert.doesNotMatch(checkout, /amount_kobo\s*:/);
 });
 
-test("Wallet route is kept separate and never debits a wallet from the browser", () => {
-  assert.match(checkout, /ARFTECH Wallet checkout/);
-  assert.match(checkout, /secure Wallet order-confirmation service is not yet enabled/);
-  assert.doesNotMatch(checkout, /api\/customer\/wallet.*POST/);
-  assert.doesNotMatch(checkout, /wallet.*debit/i);
+test("authenticated Wallet checkout requires a customer session and explicit final confirmation", () => {
+  assert.match(checkout, /getCustomerToken/);
+  assert.match(checkout, /api\/customer\/orders/);
+  assert.match(checkout, /delivery-address/);
+  assert.match(checkout, /delivery-quote\/accept/);
+  assert.match(checkout, /api\/customer\/wallet/);
+  assert.match(checkout, /wallet\/confirm/);
+  assert.match(checkout, /confirm: true/);
+  assert.match(checkout, /window\.confirm/);
+  assert.match(checkout, /balance_kobo/);
+  assert.match(checkout, /Your Wallet balance has not been charged/);
+  assert.doesNotMatch(checkout, /transaction_type\s*:/);
+  assert.doesNotMatch(checkout, /amount_kobo\s*:/);
 });
 
 test("checkout UI points to the official ARFTECH platform API without changing catalogue API", () => {
