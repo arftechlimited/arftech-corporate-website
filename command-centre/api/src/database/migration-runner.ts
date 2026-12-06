@@ -23,6 +23,29 @@ interface AppliedMigration {
   checksum: string;
 }
 
+function stripTransactionEnvelope(sql: string): string {
+  const lines = sql.split(/\r?\n/);
+  const isCommentOrBlank = (line: string) => {
+    const value = line.trim();
+    return value === "" || value.startsWith("--");
+  };
+
+  const firstStatement = lines.findIndex((line) => !isCommentOrBlank(line));
+  const firstLine = firstStatement >= 0 ? lines[firstStatement] : undefined;
+  if (firstStatement >= 0 && firstLine && /^BEGIN\s*;$/i.test(firstLine.trim())) {
+    lines.splice(firstStatement, 1);
+  }
+
+  let lastStatement = lines.length - 1;
+  while (lastStatement >= 0 && isCommentOrBlank(lines[lastStatement] ?? "")) lastStatement--;
+  const lastLine = lastStatement >= 0 ? lines[lastStatement] : undefined;
+  if (lastStatement >= 0 && lastLine && /^COMMIT\s*;$/i.test(lastLine.trim())) {
+    lines.splice(lastStatement, 1);
+  }
+
+  return lines.join("\n").trim();
+}
+
 export async function runMigrations(pool: Pick<Pool, "connect">, options: MigrationRunOptions): Promise<MigrationRunResult> {
   if (options.environment === "production" &&
       (!options.backupConfirmed || !options.allowProduction)) {
@@ -69,7 +92,7 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
 
       await client.query("BEGIN");
       try {
-        await client.query(sql);
+        await client.query(stripTransactionEnvelope(sql));
         await client.query(
           "INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)",
           [name, checksum],

@@ -78,3 +78,20 @@ test("migration runner refuses an empty migration directory", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("migration runner keeps file-level transaction envelopes inside its own transaction", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "arftech-migrations-"));
+  try {
+    await writeFile(
+      join(directory, "0001_wrapped.sql"),
+      "BEGIN;\nSELECT 1;\nCOMMIT;\n",
+    );
+    const fake = fakePool();
+    await runMigrations(fake.pool, { directory });
+    assert.equal(fake.calls.filter((call) => call === "BEGIN").length, 1);
+    assert.equal(fake.calls.filter((call) => call === "COMMIT").length, 1);
+    assert.ok(fake.calls.some((call) => call.startsWith("SELECT 1")));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
