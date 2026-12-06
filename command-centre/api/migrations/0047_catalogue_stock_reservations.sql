@@ -2,7 +2,7 @@
 -- A reservation decrements available stock immediately; release/expiry restores it once.
 BEGIN;
 
-CREATE TABLE IF NOT EXISTS public.catalogue_stock_reservations (
+CREATE TABLE IF NOT EXISTS public.catalogue_checkout_stock_reservations (
   id uuid PRIMARY KEY,
   product_id uuid NOT NULL REFERENCES public.catalogue_products(id) ON DELETE RESTRICT,
   order_reference uuid NOT NULL,
@@ -23,11 +23,11 @@ CREATE TABLE IF NOT EXISTS public.catalogue_stock_reservations (
   UNIQUE (product_id, idempotency_key)
 );
 
-CREATE INDEX IF NOT EXISTS catalogue_stock_reservations_expiry_idx
-  ON public.catalogue_stock_reservations(product_id, expires_at)
+CREATE INDEX IF NOT EXISTS catalogue_checkout_stock_reservations_expiry_idx
+  ON public.catalogue_checkout_stock_reservations(product_id, expires_at)
   WHERE status='reserved';
 
-CREATE INDEX IF NOT EXISTS catalogue_stock_reservations_order_idx
-  ON public.catalogue_stock_reservations(order_reference, status);
+CREATE INDEX IF NOT EXISTS catalogue_checkout_stock_reservations_order_idx
+  ON public.catalogue_checkout_stock_reservations(order_reference, status);
 
 COMMIT;
