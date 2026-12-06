@@ -143,6 +143,13 @@ export function createCatalogueStockReservationRouter(
     if (!parsed.success) { replyError(res,400,"invalid_stock_reservation_request"); return; }
     try {
       const result = await db.transaction(async tx => {
+        const referenceLookup = await tx.query<{product_id:string}>(
+          `SELECT product_id FROM public.catalogue_stock_reservations WHERE id=$1::uuid`,
+          [parsed.data.reservationReference],
+        );
+        if (!referenceLookup.rows[0]) throw Object.assign(new Error("stock_reservation_not_found"),{statusCode:404});
+        // Always lock product before reservation, matching reserve/expiry lock order.
+        await tx.query(`SELECT id FROM public.catalogue_products WHERE id=$1::uuid FOR UPDATE`,[referenceLookup.rows[0].product_id]);
         const found = await tx.query<{
           id:string; product_id:string; quantity:number; status:string; expires_at:Date|string;
         }>(
