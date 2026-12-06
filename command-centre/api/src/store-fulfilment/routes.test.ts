@@ -47,7 +47,7 @@ test("staff delivery queue proxy authenticates and returns pending orders", asyn
     const response = await fetch(base + "/api/store-fulfilment/orders");
     assert.equal(response.status, 200);
     const data = await response.json() as {orders:Array<{id:string}>};
-    assert.equal(data.orders[0].id, orderId);
+    assert.equal(data.orders?.[0]?.id, orderId);
   }, ["staff"]);
   assert.equal(headers?.get("x-arftech-store-operations-secret"), "x".repeat(48));
 });
