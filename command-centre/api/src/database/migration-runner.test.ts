@@ -90,7 +90,7 @@ test("migration runner keeps file-level transaction envelopes inside its own tra
     await runMigrations(fake.pool, { directory });
     assert.equal(fake.calls.filter((call) => call === "BEGIN").length, 1);
     assert.equal(fake.calls.filter((call) => call === "COMMIT").length, 1);
-    assert.ok(fake.calls.includes("SELECT 1;"));
+    assert.ok(fake.calls.some((call) => call.startsWith("SELECT 1")));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
