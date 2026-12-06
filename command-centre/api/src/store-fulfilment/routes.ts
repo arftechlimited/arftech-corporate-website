@@ -236,6 +236,30 @@ export function createStoreFulfilmentRouter(options: {
   const GovernanceDecisionSchema = z.object({
     status: z.enum(["approved", "suspended", "rejected"]),
   }).strict();
+  const DeliveryAgreementInputSchema = z.object({
+    agreementCode: z.string().trim().min(3).max(80),
+    customerReference: z.string().trim().min(2).max(160),
+    customerName: z.string().trim().min(2).max(160),
+    dispatchState: z.string().trim().min(2).max(80),
+    destinationState: z.string().trim().min(2).max(80),
+    serviceLevel: z.enum(["fast", "normal"]),
+    minimumUnits: z.number().int().min(1).max(1000000),
+    maximumUnits: z.number().int().min(1).max(1000000).nullable().optional(),
+    ratePerUnitNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+    fixedFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/).optional().default("0"),
+    validFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    notes: z.string().trim().max(500).optional().default(""),
+  }).strict().refine(v => !v.maximumUnits || v.maximumUnits >= v.minimumUnits, {message:"Maximum units must be at least minimum units"})
+    .refine(v => v.validUntil >= v.validFrom, {message:"Agreement end date must not precede start date"});
+  const BulkDeliveryQuoteSchema = z.object({
+    agreementCode: z.string().trim().min(3).max(80),
+    customerReference: z.string().trim().min(2).max(160),
+    dispatchState: z.string().trim().min(2).max(80),
+    destinationState: z.string().trim().min(2).max(80),
+    serviceLevel: z.enum(["fast", "normal"]),
+    quantity: z.number().int().min(1).max(1000000),
+  }).strict();
 
   router.get("/store-fulfilment/collection-points", requireAnyRole(...StaffRoles), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -344,6 +368,97 @@ export function createStoreFulfilmentRouter(options: {
       if (!result.rows[0]) return res.status(404).json({ error: "logistics_partner_not_found" });
       return res.status(200).json({ logisticsPartner: result.rows[0] });
     } catch { return res.status(503).json({ error: "logistics_partner_decision_failed" }); }
+  });
+
+
+  router.get("/store-fulfilment/delivery-agreements", requireAnyRole(...RateManagerRoles), async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
+                service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
+                valid_from,valid_until,status,is_active,approved_at,created_at,updated_at
+         FROM public.store_delivery_agreements ORDER BY created_at DESC`,
+      );
+      return res.status(200).json({ agreements: result.rows });
+    } catch { return res.status(503).json({ error: "delivery_agreements_unavailable" }); }
+  });
+
+  router.post("/store-fulfilment/delivery-agreements", requireAnyRole(...RateManagerRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed = DeliveryAgreementInputSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_delivery_agreement" });
+    if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
+    let rate: number, fixed: number;
+    try { rate=nairaToKobo(parsed.data.ratePerUnitNaira); fixed=parsed.data.fixedFeeNaira==="0"?0:nairaToKobo(parsed.data.fixedFeeNaira); }
+    catch { return res.status(400).json({ error: "invalid_delivery_agreement_amount" }); }
+    const p=parsed.data;
+    const dispatch=p.dispatchState.replace(/\s+/g," ").toUpperCase();
+    const destination=p.destinationState.replace(/\s+/g," ").toUpperCase();
+    try {
+      const result=await database.query(
+        `INSERT INTO public.store_delivery_agreements
+          (agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
+           service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
+           valid_from,valid_until,notes,created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13,$14)
+         RETURNING id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
+                   service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
+                   valid_from,valid_until,status,is_active,created_at`,
+        [p.agreementCode,p.customerReference,p.customerName,dispatch,destination,p.serviceLevel,
+          p.minimumUnits,p.maximumUnits ?? null,rate,fixed,p.validFrom,p.validUntil,p.notes || null,
+          String(req.principal?.subject || "unknown").slice(0,200)],
+      );
+      return res.status(201).json({ agreement: result.rows[0] });
+    } catch { return res.status(503).json({ error: "delivery_agreement_creation_failed" }); }
+  });
+
+  router.patch("/store-fulfilment/delivery-agreements/:id/status", requireAnyRole(...RateManagerRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const id=UuidSchema.safeParse(req.params.id), parsed=GovernanceDecisionSchema.safeParse(req.body);
+    if (!id.success || !parsed.success) return res.status(400).json({ error: "invalid_delivery_agreement_decision" });
+    if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
+    try {
+      const result=await database.query(
+        `UPDATE public.store_delivery_agreements
+         SET status=$2,is_active=($2='approved'),
+             approved_by=CASE WHEN $2='approved' THEN $3 ELSE NULL END,
+             approved_at=CASE WHEN $2='approved' THEN now() ELSE NULL END,updated_at=now()
+         WHERE id=$1 RETURNING id,agreement_code,status,is_active,approved_by,approved_at,updated_at`,
+        [id.data,parsed.data.status,String(req.principal?.subject || "unknown").slice(0,200)],
+      );
+      if (!result.rows[0]) return res.status(404).json({ error: "delivery_agreement_not_found" });
+      return res.status(200).json({ agreement: result.rows[0] });
+    } catch { return res.status(503).json({ error: "delivery_agreement_decision_failed" }); }
+  });
+
+  router.post("/store-fulfilment/bulk-delivery-quote", requireAnyRole(...StaffRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const parsed=BulkDeliveryQuoteSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_bulk_delivery_quote" });
+    if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
+    const p=parsed.data;
+    try {
+      const result=await database.query(
+        `SELECT id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
+                service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
+                (rate_per_unit_kobo * $7::bigint + fixed_fee_kobo) AS total_kobo,
+                valid_from,valid_until
+         FROM public.store_delivery_agreements
+         WHERE agreement_code=$1 AND customer_reference=$2
+           AND dispatch_state=$3 AND destination_state=$4 AND service_level=$5
+           AND status='approved' AND is_active=true
+           AND CURRENT_DATE BETWEEN valid_from AND valid_until
+           AND $7 >= minimum_units AND (maximum_units IS NULL OR $7 <= maximum_units)
+         LIMIT 2`,
+        [p.agreementCode,p.customerReference,p.dispatchState.replace(/\s+/g," ").toUpperCase(),
+          p.destinationState.replace(/\s+/g," ").toUpperCase(),p.serviceLevel,p.customerReference,p.quantity],
+      );
+      if (result.rows.length===0) return res.status(409).json({ error: "no_matching_approved_delivery_agreement" });
+      if (result.rows.length!==1) return res.status(409).json({ error: "ambiguous_delivery_agreement" });
+      return res.status(200).json({ quote: { ...result.rows[0], quantity:p.quantity, currency:"NGN" } });
+    } catch { return res.status(503).json({ error: "bulk_delivery_quote_unavailable" }); }
   });
 
   return router;
