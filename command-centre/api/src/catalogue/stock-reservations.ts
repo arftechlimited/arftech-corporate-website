@@ -15,10 +15,19 @@ const ReserveSchema = z.object({
   orderReference: Uuid,
   idempotencyKey: z.string().regex(/^[0-9a-f]{64}$/),
   quantity: z.number().int().min(1).max(100000),
-}).strict().and(z.union([
-  z.object({ customerId: z.string().min(1).max(200), guestTokenHash: z.undefined().optional() }),
-  z.object({ guestTokenHash: z.string().regex(/^[0-9a-f]{64}$/), customerId: z.undefined().optional() }),
-]));
+  customerId: z.string().min(1).max(200).optional(),
+  guestTokenHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+}).strict().superRefine((value, context) => {
+  const hasCustomer = typeof value.customerId === "string";
+  const hasGuestToken = typeof value.guestTokenHash === "string";
+  if (hasCustomer === hasGuestToken) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "exactly_one_customer_or_guest_identity_required",
+      path: ["customerId"],
+    });
+  }
+});
 const ReferenceSchema = z.object({
   action: z.enum(["commit", "release", "extend"]),
   reservationReference: Uuid,
