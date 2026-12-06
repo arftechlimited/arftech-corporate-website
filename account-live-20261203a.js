@@ -241,10 +241,19 @@ function renderWalletFundingPanel() {
   limits.style.cssText = "display:block;margin-top:10px;color:var(--dash-muted)";
   panel.append(heading, copy, actions, limits);
 
-  document.querySelector("#wallet-funding-dialog")?.remove();
-  const dialog = document.createElement("dialog");
-  dialog.id = "wallet-funding-dialog";
-  dialog.style.cssText = "width:min(92vw,480px);max-width:480px;border:1px solid var(--dash-line);border-radius:18px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.28)";
+  let dialog = document.querySelector("#wallet-funding-dialog");
+  // The service centre may place this panel inside the dialog. Move it back before
+  // rebuilding so repeated wallet refreshes never orphan the funding controls.
+  if (dialog && dialog.contains(panel)) document.querySelector("#wallet")?.append(panel);
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "wallet-funding-dialog";
+    dialog.style.cssText = "width:min(92vw,480px);max-width:480px;border:1px solid var(--dash-line);border-radius:18px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.28)";
+    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    document.body.append(dialog);
+  } else {
+    dialog.replaceChildren();
+  }
   const shell = document.createElement("div");
   shell.style.cssText = "padding:22px;display:grid;gap:14px";
   const dialogHead = document.createElement("div");
@@ -310,8 +319,6 @@ function renderWalletFundingPanel() {
 
   shell.append(dialogHead, status, fundingForm, verifyForm);
   dialog.append(shell);
-  document.body.append(dialog);
-  dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
 
   addButton.addEventListener("click", () => {
     fundingForm.hidden = false;
