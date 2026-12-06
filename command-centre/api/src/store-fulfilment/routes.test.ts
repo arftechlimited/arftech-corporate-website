@@ -116,3 +116,66 @@ test("non-fulfilment role and missing operations secret fail closed", async () =
     assert.equal(unavailable.status,503);
   }, ["staff"]);
 });
+
+
+test("senior staff can manage Normal state-pair rates in integer kobo", async () => {
+  const calls: Array<{sql:string;values:readonly unknown[]}> = [];
+  const database = { query: async (sql:string, values:readonly unknown[] = []) => {
+    calls.push({sql,values});
+    return { rows: [{ id: orderId, dispatch_state:"KATSINA", destination_state:"KANO", amount_kobo:325000, eta_label:"2-3 business days", eta_verified:true, is_active:true }] };
+  } };
+  const router = createStoreFulfilmentRouter({ database, operationsSecret:"r".repeat(40) });
+  await withServer(router, async base => {
+    const denied = await fetch(base + "/api/store-fulfilment/delivery-rates", { headers:{} });
+    assert.equal(denied.status,200);
+    const saved = await fetch(base + "/api/store-fulfilment/delivery-rates", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({dispatchState:"Katsina",destinationState:"Kano",amountNaira:"3250",etaLabel:"2-3 business days",etaEvidence:"verified carrier route ref"}),
+    });
+    assert.equal(saved.status,200);
+    const payload = await saved.json() as {rate:{amount_kobo:number}};
+    assert.equal(payload.rate.amount_kobo,325000);
+  }, ["super_admin"]);
+  assert.match(calls[0].sql,/SELECT id, dispatch_state/);
+  assert.match(calls[1].sql,/ON CONFLICT/);
+  assert.equal(calls[1].values[0],"KATSINA");
+  assert.equal(calls[1].values[1],"KANO");
+  assert.equal(calls[1].values[2],325000);
+});
+
+test("Normal delivery rate writes reject unverified ETA and non-senior roles", async () => {
+  let writes = 0;
+  const database = { query: async () => { writes += 1; return { rows: [] }; } };
+  const router = createStoreFulfilmentRouter({ database });
+  await withServer(router, async base => {
+    const denied = await fetch(base + "/api/store-fulfilment/delivery-rates", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({dispatchState:"Katsina",destinationState:"Kano",amountNaira:"2000"}),
+    });
+    assert.equal(denied.status,403);
+  }, ["staff"]);
+  await withServer(router, async base => {
+    const invalid = await fetch(base + "/api/store-fulfilment/delivery-rates", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({dispatchState:"Katsina",destinationState:"Kano",amountNaira:"2000",etaLabel:"tomorrow",etaEvidence:"short"}),
+    });
+    assert.equal(invalid.status,400);
+  });
+  assert.equal(writes,0);
+});
+
+test("private rate feed requires the operations secret and returns active rates only", async () => {
+  let sql = "";
+  const database = { query: async (statement:string) => { sql = statement; return { rows:[{dispatch_state:"KATSINA",destination_state:"KANO",amount_kobo:325000}] }; } };
+  const secret = "s".repeat(48);
+  const router = createStoreFulfilmentRouter({ database, operationsSecret:secret });
+  await withServer(router, async base => {
+    const denied = await fetch(base + "/api/internal/store/delivery-rates");
+    assert.equal(denied.status,401);
+    const allowed = await fetch(base + "/api/internal/store/delivery-rates", {headers:{"x-arftech-store-operations-secret":secret}});
+    assert.equal(allowed.status,200);
+    const data = await allowed.json() as {rates:Array<{amount_kobo:number}>};
+    assert.equal(data.rates[0].amount_kobo,325000);
+  });
+  assert.match(sql,/is_active = true/);
+});
