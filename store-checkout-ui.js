@@ -98,7 +98,7 @@
   `;
   document.body.append(dialog);
 
-  const state = { product: null, orderId: null, accessToken: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null };
+  const state = { product: null, orderId: null, accessToken: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
   const $ = (selector) => dialog.querySelector(selector);
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
@@ -147,6 +147,7 @@
     state.orderId = null;
     state.accessToken = null;
     state.customerToken = null;
+    state.walletQuoteAccepted = false;
     stopPolling();
     $("[data-checkout-product]").textContent = state.product.name + " · " + "₦" + state.product.price.toLocaleString("en-NG");
     $("[data-wallet-product]").textContent = state.product.name;
@@ -163,9 +164,10 @@
 
   async function getCustomerToken() {
     const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
-    const { createAuthClient } = await import("https://esm.sh/@neondatabase/auth@latest?bundle");
-    const client = createAuthClient(AUTH_URL);
-    const token = await client.getJWTToken();
+    const { createInternalNeonAuth } = await import("https://esm.sh/@neondatabase/auth@latest?bundle");
+    if (typeof createInternalNeonAuth !== "function") throw new Error("The secure customer sign-in client could not be loaded.");
+    const auth = createInternalNeonAuth(AUTH_URL);
+    const token = await auth.getJWTToken();
     if (typeof token !== "string" || !token) throw new Error("Please sign in to your ARFTECH customer account before using Wallet checkout.");
     return token;
   }
@@ -176,8 +178,9 @@
       state.customerToken = await getCustomerToken();
     } catch {
       sessionStorage.setItem("arftech-wallet-store-product", JSON.stringify(state.product));
-      status("Please sign in to your ARFTECH customer account. Your selected product is saved; return to Unique Store after signing in.");
-      window.location.assign("account.html");
+      sessionStorage.setItem("arftech-wallet-store-return", "1");
+      status("Please sign in to your ARFTECH customer account. We will return you to this Store checkout automatically.");
+      window.location.assign("account.html?returnTo=store");
       return;
     }
     state.accessToken = null;
@@ -244,6 +247,7 @@
         const delivery = Number(order.delivery_quote_amount_kobo);
         $("[data-wallet-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(order.delivery_quote_provider || "ARFTECH delivery") + "</span><strong>" + money(delivery) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + delivery) + "</strong></div>";
         $("[data-wallet-quote-status]").textContent = "Review this delivery quotation. It will not be charged until you accept and confirm payment.";
+        $("[data-wallet-accept]").textContent = "Pay with ARFTECH Wallet";
         $("[data-wallet-accept]").hidden = false;
         return;
       }
@@ -258,40 +262,44 @@
   $("[data-wallet-accept]").addEventListener("click", async () => {
     const button = $("[data-wallet-accept]");
     button.disabled = true;
+    button.textContent = "Checking your Wallet balance…";
     try {
-      const result = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/accept", {
-        method: "POST", body: JSON.stringify({ accept: true })
-      });
+      let accepted;
+      if (!state.walletQuoteAccepted) {
+        accepted = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/accept", {
+          method: "POST", body: JSON.stringify({ accept: true })
+        });
+        state.walletQuoteAccepted = true;
+      } else {
+        accepted = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/store-checkout");
+      }
+      const total = Number(accepted.order?.grand_total_kobo || 0);
+      if (!Number.isSafeInteger(total) || total <= 0) throw new Error("The accepted order total could not be verified. No Wallet debit was made.");
       const wallet = await request("/api/customer/wallet");
-      const total = Number(result.order.grand_total_kobo || 0);
       const balance = Number(wallet.wallet?.balance_kobo || 0);
       $("[data-wallet-confirm-totals]").innerHTML = "<div><span>Order total</span><strong>" + money(total) + "</strong></div>";
-      $("[data-wallet-balance]").textContent = "Available ARFTECH Wallet balance: " + money(balance) + (balance < total ? ". Your balance is insufficient. No debit will be made." : ". Confirm below only if you want to pay now.");
-      $("[data-wallet-confirm]").hidden = false;
-      $("[data-wallet-pay]").disabled = balance < total;
-      $("[data-wallet-pay]").textContent = balance < total ? "Insufficient Wallet balance" : "Confirm and pay " + money(total);
-      button.hidden = true;
-      status("Delivery quotation accepted. Your Wallet balance has not been charged.");
-    } catch (error) {
-      status(error.message || "We could not accept the delivery quotation.");
-      button.disabled = false;
-    }
-  });
-
-  $("[data-wallet-pay]").addEventListener("click", async () => {
-    const button = $("[data-wallet-pay]");
-    if (!window.confirm("Confirm payment from your ARFTECH Wallet for this order? This will debit your Wallet balance.")) return;
-    button.disabled = true;
-    try {
-      const result = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/confirm", {
+      $("[data-wallet-balance]").textContent = "Available ARFTECH Wallet balance: " + money(balance);
+      if (!Number.isSafeInteger(balance) || balance < total) {
+        $("[data-wallet-confirm]").hidden = false;
+        $("[data-wallet-pay]").hidden = true;
+        status("Your ARFTECH Wallet balance is insufficient for this order. No money has been deducted. Add funds, then retry payment here.");
+        button.disabled = false;
+        button.textContent = "Retry Wallet payment after adding funds";
+        return;
+      }
+      button.textContent = "Processing secure Wallet payment…";
+      const payment = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/confirm", {
         method: "POST",
         body: JSON.stringify({ confirm: true, idempotencyKey: state.walletIdempotencyKey })
       });
+      $("[data-wallet-confirm]").hidden = false;
+      $("[data-wallet-pay]").hidden = true;
       button.textContent = "Wallet payment confirmed";
-      status("Payment successful. Your order " + state.orderId + " is recorded. Stock settlement: " + (result.payment.stockSettlement || "confirmed") + ".");
+      status("Payment successful. Your order " + (payment.order?.order_number || state.orderId) + " is recorded. Stock settlement: " + (payment.payment?.stockSettlement || "confirmed") + ". Your balance has been updated.");
     } catch (error) {
-      status(error.message || "Wallet payment could not be confirmed. Check your order before retrying.");
+      status(error.message || "Wallet payment could not be confirmed. No duplicate payment will be started.");
       button.disabled = false;
+      button.textContent = "Retry Wallet payment";
     }
   });
 
