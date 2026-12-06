@@ -73,6 +73,8 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   // Until a real identity provider verifier is configured, protected routes fail closed.
   app.use("/api", async (req, res, next) => {
+    // The only unauthenticated API exception is a read-only, approved collection-point directory.
+    if (req.method === "GET" && req.path === "/store/collection-points") { next(); return; }
     if (req.principal) { next(); return; }
     const header = req.header("authorization");
     if (!tokenVerifier) {
