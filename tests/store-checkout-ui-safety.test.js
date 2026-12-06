@@ -74,4 +74,7 @@ test("customer sign-in returns to the selected Store Wallet checkout", () => {
 
 test("Wallet Add Money opens the current funding dialog after the wallet renderer refreshes it", () => {
   assert.match(serviceCentre, /document\.querySelector\("#wallet-funding-dialog"\)\?\.showModal\(\)/);
+  assert.match(accountLive, /dialog && dialog.contains\(panel\)/);
+  assert.match(accountLive, /dialog\.replaceChildren\(\)/);
+  assert.doesNotMatch(accountLive, /wallet-funding-dialog"\)\?\.remove\(\)/);
 });
