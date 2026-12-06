@@ -76,7 +76,7 @@ test('browser E2E: guest Paystack checkout requires quote acceptance before redi
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500}})});return
     }
     if(path===`/api/store/guest-orders/${orderId}`&&method==='GET') {
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier'}})});return
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier',delivery_quote_expires_at:'2099-01-01T00:00:00.000Z'}})});return
     }
     if(path===`/api/store/guest-orders/${orderId}`&&method==='POST') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'accepted',grand_total_kobo:12500}})});return
@@ -136,7 +136,7 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500}})});return
     }
     if(path===`/api/customer/orders/${orderId}/store-checkout`&&method==='GET') {
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier'}})});return
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier',delivery_quote_expires_at:'2099-01-01T00:00:00.000Z'}})});return
     }
     if(path===`/api/customer/orders/${orderId}/delivery-quote/accept`&&method==='POST') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,grand_total_kobo:12500}})});return
