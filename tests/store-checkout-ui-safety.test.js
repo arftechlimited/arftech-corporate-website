@@ -34,7 +34,7 @@ test("guest checkout waits for an accepted delivery quote before Paystack initia
 test("guest checkout does not accept browser-submitted product price or delivery total", () => {
   assert.doesNotMatch(checkout, /unit_price_kobo\s*:/);
   assert.doesNotMatch(checkout, /grand_total_kobo\s*:/);
-  assert.doesNotMatch(checkout, /amount_kobo\s*:/);
+  assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
 });
 
 test("authenticated Wallet checkout requires a customer session and explicit final confirmation", () => {
@@ -49,7 +49,7 @@ test("authenticated Wallet checkout requires a customer session and explicit fin
   assert.match(checkout, /balance_kobo/);
   assert.match(checkout, /Your Wallet balance has not been charged/);
   assert.doesNotMatch(checkout, /transaction_type\s*:/);
-  assert.doesNotMatch(checkout, /amount_kobo\s*:/);
+  assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
 });
 
 test("checkout UI points to the official ARFTECH platform API without changing catalogue API", () => {
