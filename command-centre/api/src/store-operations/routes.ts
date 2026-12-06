@@ -6,11 +6,13 @@ const DeliveryQuoteSchema = z.object({
   amountKobo: z.number().int().min(1).max(100000000),
   provider: z.string().trim().min(1).max(80),
   service: z.string().trim().min(1).max(100),
-  eta: z.string().trim().min(1).max(120),
+  eta: z.string().trim().max(120).optional(),
+  etaVerified: z.boolean().optional().default(false),
+  etaEvidence: z.string().trim().min(8).max(300).optional(),
   reference: z.string().trim().max(120).nullable().optional(),
   notes: z.string().trim().max(500).nullable().optional(),
   validForMinutes: z.number().int().min(1).max(30).optional(),
-}).strict();
+}).strict().refine(v => !v.etaVerified || Boolean(v.eta?.trim() && v.etaEvidence?.trim()), { message: "Verified delivery estimates require evidence." });
 
 function getPlatformConfig(apiBaseUrl?: string, secret?: string) {
   if (!apiBaseUrl || !secret || secret.length < 32) return null;
