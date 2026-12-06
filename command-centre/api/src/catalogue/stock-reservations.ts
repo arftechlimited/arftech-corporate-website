@@ -15,6 +15,7 @@ const ReserveSchema = z.object({
   orderReference: Uuid,
   idempotencyKey: z.string().regex(/^[0-9a-f]{64}$/),
   quantity: z.number().int().min(1).max(100000),
+  locationId: Uuid.optional(),
   customerId: z.string().min(1).max(200).optional(),
   guestTokenHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
 }).strict().superRefine((value, context) => {
@@ -37,6 +38,13 @@ function sameSecret(a: string, b: string): boolean {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
+}
+async function restoreReservedStock(tx: StockTx, productId: string, rows: Array<{quantity:number; location_id:string|null}>): Promise<void> {
+  const legacy = rows.filter(row => !row.location_id).reduce((n,row) => n + Number(row.quantity), 0);
+  if (legacy) await tx.query(`UPDATE public.catalogue_products SET stock_quantity=stock_quantity+$2, availability=CASE WHEN stock_quantity+$2>0 THEN 'in_stock' ELSE 'out_of_stock' END, updated_at=now() WHERE id=$1::uuid`, [productId,legacy]);
+  const byLocation = new Map<string,number>();
+  for (const row of rows) if (row.location_id) byLocation.set(row.location_id,(byLocation.get(row.location_id)||0)+Number(row.quantity));
+  for (const [locationId,quantity] of byLocation) await tx.query(`UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity+$2,updated_at=now() WHERE id=$1::uuid AND product_id=$3::uuid`,[locationId,quantity,productId]);
 }
 function replyError(res: express.Response, status: number, error: string) {
   res.status(status).json({ error });
@@ -76,27 +84,28 @@ export function createCatalogueStockReservationRouter(
           );
           const product = productResult.rows[0];
           if (!product || product.price === null) throw Object.assign(new Error("product_unavailable"), { statusCode: 404 });
-          const expired = await tx.query<{ quantity: number }>(
-            `UPDATE public.catalogue_checkout_stock_reservations
-             SET status='expired',updated_at=now()
+          const expired = await tx.query<{ quantity:number; location_id:string|null }>(
+            `UPDATE public.catalogue_checkout_stock_reservations SET status='expired',updated_at=now()
              WHERE product_id=$1::uuid AND status='reserved' AND expires_at<=now()
-             RETURNING quantity`,
-            [input.productId],
-          );
-          const restore = expired.rows.reduce((sum,row)=>sum+Number(row.quantity),0);
-          if (restore) await tx.query(
-            `UPDATE public.catalogue_products SET stock_quantity=stock_quantity+$2,
-               availability=CASE WHEN stock_quantity+$2>0 THEN 'in_stock' ELSE 'out_of_stock' END,
-               updated_at=now() WHERE id=$1::uuid`,
-            [input.productId,restore],
-          );
+             RETURNING quantity,location_id`,[input.productId]);
+          await restoreReservedStock(tx,input.productId,expired.rows);
+          let unitPrice = product.price;
+          let availableStock = Number(product.stock_quantity);
+          let locationId: string|null = null;
+          if (input.locationId) {
+            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number}>(
+              `SELECT id,unit_price::text AS unit_price,stock_quantity FROM public.catalogue_product_locations WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true FOR UPDATE`,[input.locationId,input.productId]);
+            const location = foundLocation.rows[0];
+            if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
+            unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
+          }
           const replay = await tx.query<{
             id: string; order_reference: string; quantity: number; customer_id: string | null;
             guest_token_hash: string | null; status: string; expires_at: Date | string;
-            product_name: string; unit_price: string;
+            product_name: string; unit_price: string; location_id:string|null;
           }>(
             `SELECT id,order_reference,quantity,customer_id,guest_token_hash,status,expires_at,
-                    product_name,unit_price::text AS unit_price
+                    product_name,unit_price::text AS unit_price,location_id
              FROM public.catalogue_checkout_stock_reservations
              WHERE product_id=$1::uuid AND idempotency_key=$2
              FOR UPDATE`,
@@ -107,7 +116,7 @@ export function createCatalogueStockReservationRouter(
             const ownerMatches = input.customerId
               ? row.customer_id === input.customerId && row.guest_token_hash === null
               : row.customer_id === null && row.guest_token_hash === input.guestTokenHash;
-            if (!ownerMatches || row.order_reference !== input.orderReference || Number(row.quantity)!==input.quantity) {
+            if (!ownerMatches || row.order_reference !== input.orderReference || Number(row.quantity)!==input.quantity || row.location_id !== locationId) {
               throw Object.assign(new Error("stock_idempotency_conflict"), { statusCode:409 });
             }
             if (row.status !== "reserved" || new Date(row.expires_at).getTime() <= Date.now()) {
@@ -116,26 +125,21 @@ export function createCatalogueStockReservationRouter(
             return { status:"reserved",reservationReference:row.id,productName:row.product_name,
               unitPrice:row.unit_price,expiresAt:new Date(row.expires_at).toISOString() };
           }
-          const current = Number(product.stock_quantity) + restore;
-          if (current < input.quantity) throw Object.assign(new Error("insufficient_stock"), { statusCode:409 });
+          if (availableStock < input.quantity) throw Object.assign(new Error("insufficient_stock"), { statusCode:409 });
           const expiry = new Date(Date.now()+15*60_000);
           const reservationId = randomUUID();
-          await tx.query(
-            `UPDATE public.catalogue_products SET stock_quantity=stock_quantity-$2,
-               availability=CASE WHEN stock_quantity-$2>0 THEN 'in_stock' ELSE 'out_of_stock' END,
-               updated_at=now() WHERE id=$1::uuid`,
-            [input.productId,input.quantity],
-          );
+          if (locationId) await tx.query(`UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2,updated_at=now() WHERE id=$1::uuid AND product_id=$3::uuid`,[locationId,input.quantity,input.productId]);
+          else await tx.query(`UPDATE public.catalogue_products SET stock_quantity=stock_quantity-$2,availability=CASE WHEN stock_quantity-$2>0 THEN 'in_stock' ELSE 'out_of_stock' END,updated_at=now() WHERE id=$1::uuid`,[input.productId,input.quantity]);
           await tx.query(
             `INSERT INTO public.catalogue_checkout_stock_reservations
              (id,product_id,order_reference,idempotency_key,customer_id,guest_token_hash,
-              quantity,unit_price,product_name,status,expires_at)
-             VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::numeric,$9,'reserved',$10)`,
+              quantity,unit_price,product_name,status,expires_at,location_id)
+             VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::numeric,$9,'reserved',$10,$11::uuid)`,
             [reservationId,input.productId,input.orderReference,input.idempotencyKey,
-              input.customerId||null,input.guestTokenHash||null,input.quantity,product.price,product.name,expiry],
+              input.customerId||null,input.guestTokenHash||null,input.quantity,unitPrice,product.name,expiry,locationId],
           );
           return { status:"reserved",reservationReference:reservationId,productName:product.name,
-            unitPrice:product.price,expiresAt:expiry.toISOString() };
+            unitPrice,locationId,expiresAt:expiry.toISOString() };
         });
         res.status(200).json(result);
       } catch (error) {
@@ -160,9 +164,9 @@ export function createCatalogueStockReservationRouter(
         // Always lock product before reservation, matching reserve/expiry lock order.
         await tx.query(`SELECT id FROM public.catalogue_products WHERE id=$1::uuid FOR UPDATE`,[referenceLookup.rows[0].product_id]);
         const found = await tx.query<{
-          id:string; product_id:string; quantity:number; status:string; expires_at:Date|string;
+          id:string; product_id:string; quantity:number; status:string; expires_at:Date|string; location_id:string|null;
         }>(
-          `SELECT id,product_id,quantity,status,expires_at
+          `SELECT id,product_id,quantity,status,expires_at,location_id
            FROM public.catalogue_checkout_stock_reservations WHERE id=$1::uuid FOR UPDATE`,
           [parsed.data.reservationReference],
         );
@@ -177,10 +181,7 @@ export function createCatalogueStockReservationRouter(
           await tx.query(
             `UPDATE public.catalogue_checkout_stock_reservations SET status='expired',updated_at=now()
              WHERE id=$1::uuid AND status='reserved'`,[row.id]);
-          await tx.query(
-            `UPDATE public.catalogue_products SET stock_quantity=stock_quantity+$2,
-             availability=CASE WHEN stock_quantity+$2>0 THEN 'in_stock' ELSE 'out_of_stock' END,
-             updated_at=now() WHERE id=$1::uuid`,[row.product_id,row.quantity]);
+          await restoreReservedStock(tx,row.product_id,[{quantity:row.quantity,location_id:row.location_id}]);
           return {status:"expired"};
         }
         if(parsed.data.action==="release") {
