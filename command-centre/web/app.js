@@ -61,7 +61,7 @@ function setView(key){
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
  else if(key==="catalogue"){ view.innerHTML=catalogueView(); loadCatalogue(); }
- else if(key==="store-orders"){ view.innerHTML=storeOrdersView(); loadStoreOrders(); }
+ else if(key==="store-orders"){ view.innerHTML=storeOrdersView(); $("#refreshStoreOrders").addEventListener("click",loadStoreOrders); loadStoreOrders(); }
  else { view.innerHTML=moduleView(key); if(["crm","partnerships","contracts","finance","people","reports"].includes(key)) loadOperationalModule(key); }
  $("#sidebar").classList.remove("open");
 }
@@ -714,6 +714,7 @@ function setAuthenticated(user){
  document.querySelectorAll(".audit-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".readiness-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
+ document.querySelectorAll(".store-orders-only").forEach(el=>el.hidden=!(user&&user.roles.some(role=>["super_admin","executive","division_lead","project_manager","staff"].includes(role))));
 }
 async function refreshIdentity(){
  try{
