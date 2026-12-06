@@ -233,3 +233,56 @@ test("ordinary staff cannot register or approve collection points or logistics p
   },["staff"]);
   assert.equal(writes,0);
 });
+
+
+test("bulk delivery agreements require approval and exact customer, route, service and quantity match", async () => {
+  const calls:Array<{sql:string;values:readonly unknown[]}>=[];
+  const database={query:async <Row=Record<string,unknown>>(sql:string,values:readonly unknown[]=[]):Promise<{rows:Row[]}>=>{
+    calls.push({sql,values});
+    if(sql.includes("INSERT INTO public.store_delivery_agreements")) return {rows:[{id:orderId,agreement_code:"AGR-NORTH-01",status:"pending_approval",is_active:false}] as Row[]};
+    if(sql.includes("UPDATE public.store_delivery_agreements")) return {rows:[{id:orderId,agreement_code:"AGR-NORTH-01",status:"approved",is_active:true}] as Row[]};
+    if(sql.includes("SELECT id,agreement_code")) return {rows:[{id:orderId,agreement_code:"AGR-NORTH-01",rate_per_unit_kobo:"2500",fixed_fee_kobo:"0",total_kobo:"25000"}] as Row[]};
+    return {rows:[]};
+  }};
+  const router=createStoreFulfilmentRouter({database});
+  await withServer(router,async base=>{
+    const created=await fetch(base+"/api/store-fulfilment/delivery-agreements",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+      agreementCode:"AGR-NORTH-01",customerReference:"CUSTOMER-ACME",customerName:"Acme Supplies",
+      dispatchState:"Kaduna",destinationState:"Kano",serviceLevel:"normal",minimumUnits:10,
+      maximumUnits:100,ratePerUnitNaira:"25",fixedFeeNaira:"0",validFrom:"2026-12-01",validUntil:"2027-12-01"
+    })});
+    assert.equal(created.status,201);
+    const createdPayload=await created.json() as {agreement:{status:string;is_active:boolean}};
+    assert.equal(createdPayload.agreement.status,"pending_approval");
+    assert.equal(createdPayload.agreement.is_active,false);
+    const approved=await fetch(base+"/api/store-fulfilment/delivery-agreements/"+orderId+"/status",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({status:"approved"})});
+    assert.equal(approved.status,200);
+    const quote=await fetch(base+"/api/store-fulfilment/bulk-delivery-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+      agreementCode:"AGR-NORTH-01",customerReference:"CUSTOMER-ACME",dispatchState:"Kaduna",
+      destinationState:"Kano",serviceLevel:"normal",quantity:10
+    })});
+    assert.equal(quote.status,200);
+    const payload=await quote.json() as {quote:{total_kobo:string;quantity:number}};
+    assert.equal(payload.quote.total_kobo,"25000");
+    assert.equal(payload.quote.quantity,10);
+  });
+  assert.match(calls[0]!.sql,/INSERT INTO public.store_delivery_agreements/);
+  assert.match(calls[1]!.sql,/approved_by=CASE WHEN/);
+  assert.match(calls[2]!.sql,/status='approved' AND is_active=true/);
+  assert.match(calls[2]!.sql,/CURRENT_DATE BETWEEN valid_from AND valid_until/);
+  assert.deepEqual(calls[2]!.values,["AGR-NORTH-01","CUSTOMER-ACME","KADUNA","KANO","normal",10]);
+});
+
+test("bulk delivery quote fails closed when no approved agreement matches", async () => {
+  const database={query:async <Row=Record<string,unknown>>():Promise<{rows:Row[]}>=>({rows:[]})};
+  const router=createStoreFulfilmentRouter({database});
+  await withServer(router,async base=>{
+    const response=await fetch(base+"/api/store-fulfilment/bulk-delivery-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
+      agreementCode:"AGR-NORTH-01",customerReference:"CUSTOMER-OTHER",dispatchState:"Kaduna",
+      destinationState:"Kano",serviceLevel:"normal",quantity:10
+    })});
+    assert.equal(response.status,409);
+    const payload=await response.json() as {error:string};
+    assert.equal(payload.error,"no_matching_approved_delivery_agreement");
+  },["staff"]);
+});
