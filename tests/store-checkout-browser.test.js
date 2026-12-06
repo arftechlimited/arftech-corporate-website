@@ -66,11 +66,17 @@ test('browser E2E: guest Paystack checkout requires quote acceptance before redi
         'access-control-allow-headers':'authorization,content-type,x-guest-order-access',
       }});return
     }
+    if(path==='/api/store/products/22222222-2222-4222-8222-222222222222/locations'&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({locations:[{id:'44444444-4444-4444-8444-444444444444',state:'FCT',city:'Abuja',dispatchPoint:'Abuja warehouse',unitPrice:100,stockQuantity:5}]})});return
+    }
     if(path==='/api/store/guest-checkout'&&method==='POST') {
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-GUEST',subtotal_kobo:10000}})});return
     }
+    if(path===`/api/store/guest-orders/${orderId}/delivery-quote/automatic`&&method==='POST') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500}})});return
+    }
     if(path===`/api/store/guest-orders/${orderId}`&&method==='GET') {
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier'}})});return
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier',delivery_quote_expires_at:'2099-01-01T00:00:00.000Z'}})});return
     }
     if(path===`/api/store/guest-orders/${orderId}`&&method==='POST') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'accepted',grand_total_kobo:12500}})});return
@@ -87,6 +93,7 @@ test('browser E2E: guest Paystack checkout requires quote acceptance before redi
   await page.locator('[data-guest-form] input[name="address"]').fill('2 Test Road')
   await page.locator('[data-guest-form] input[name="city"]').fill('Abuja')
   await page.locator('[data-guest-form] select[name="state"]').selectOption('FCT')
+  await page.locator('[data-guest-location]').selectOption('44444444-4444-4444-8444-444444444444')
   await page.locator('[data-guest-form] button[type="submit"]').click()
   await page.locator('[data-accept-quote]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-order-totals]').innerText(),/₦125\.00/)
@@ -116,14 +123,20 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
         'access-control-allow-headers':'authorization,content-type',
       }});return
     }
+    if(path==='/api/store/products/22222222-2222-4222-8222-222222222222/locations'&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({locations:[{id:'44444444-4444-4444-8444-444444444444',state:'FCT',city:'Abuja',dispatchPoint:'Abuja warehouse',unitPrice:100,stockQuantity:5}]})});return
+    }
     if(path==='/api/customer/orders'&&method==='POST') {
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-WALLET',subtotal_kobo:10000}})});return
     }
     if(path===`/api/customer/orders/${orderId}/delivery-address`&&method==='POST') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId}})});return
     }
+    if(path===`/api/customer/orders/${orderId}/delivery-quote/automatic`&&method==='POST') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500}})});return
+    }
     if(path===`/api/customer/orders/${orderId}/store-checkout`&&method==='GET') {
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier'}})});return
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier',delivery_quote_expires_at:'2099-01-01T00:00:00.000Z'}})});return
     }
     if(path===`/api/customer/orders/${orderId}/delivery-quote/accept`&&method==='POST') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,grand_total_kobo:12500}})});return
@@ -143,6 +156,7 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   await page.locator('[data-wallet-form] input[name="street"]').fill('3 Test Road')
   await page.locator('[data-wallet-form] input[name="city"]').fill('Abuja')
   await page.locator('[data-wallet-form] input[name="state"]').fill('FCT')
+  await page.locator('[data-wallet-location]').selectOption('44444444-4444-4444-8444-444444444444')
   await page.locator('[data-wallet-form] button[type="submit"]').click()
   await page.locator('[data-wallet-accept]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-totals]').innerText(),/₦125\.00/)
