@@ -303,7 +303,6 @@
         body: JSON.stringify({ confirm: true, idempotencyKey: state.walletIdempotencyKey })
       });
       $("[data-wallet-confirm]").hidden = false;
-      $("[data-wallet-pay]").hidden = true;
       button.textContent = "Wallet payment confirmed";
       status("Payment successful. Your order " + (payment.order?.order_number || state.orderId) + " is recorded. Stock settlement: " + (payment.payment?.stockSettlement || "confirmed") + ". Your balance has been updated.");
     } catch (error) {
