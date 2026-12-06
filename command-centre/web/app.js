@@ -15,6 +15,7 @@ const pages={
  projects:["Projects","Project portfolio, ownership, milestones and delivery health."],
  tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],
  catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
+ "store-orders":["Unique Store orders","Review guest orders, prepare delivery quotations and track payment and stock settlement."],
  crm:["CRM & enquiries","Enquiry pipeline, prospective clients and relationship follow-up."],
  partnerships:["Partnerships","Partner directory, opportunities and proposal management."],
  contracts:["Contracts & delivery","Contract obligations, renewal windows and delivery milestones."],
@@ -60,6 +61,7 @@ function setView(key){
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
  else if(key==="catalogue"){ view.innerHTML=catalogueView(); loadCatalogue(); }
+ else if(key==="store-orders"){ view.innerHTML=storeOrdersView(); loadStoreOrders(); }
  else { view.innerHTML=moduleView(key); if(["crm","partnerships","contracts","finance","people","reports"].includes(key)) loadOperationalModule(key); }
  $("#sidebar").classList.remove("open");
 }
@@ -275,6 +277,63 @@ const moduleInfo={
  approvals:["Decision control","Role-based approvals with separation of duties and auditable decisions."],
  reports:["Management intelligence","Division performance, delivery trends and approved financial reporting."]
 };
+function storeOrdersView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">UNIQUE STORE · CUSTOMER ORDERS</div><h2>Guest orders and delivery quotes</h2><p class="panel-sub">Review customer details and product snapshots. Issue a delivery quote only after confirming the route, provider and fee.</p></div><button type="button" class="primary-button" id="refreshStoreOrders">Refresh orders</button></div><div id="storeOrderSummary" class="store-order-summary"></div><div id="storeOrderRecords"><div class="empty-state">Loading guest Store orders…</div></div>';
+}
+
+function storeNaira(kobo){
+ const value=Number(kobo||0)/100;
+ return value.toLocaleString("en-NG",{style:"currency",currency:"NGN",minimumFractionDigits:2});
+}
+function storeAddress(value){
+ try{const a=typeof value==="string"?JSON.parse(value):value||{};return [a.address,a.city,a.state,a.postcode].filter(Boolean).join(", ");}
+ catch{return String(value||"");}
+}
+async function loadStoreOrders(){
+ const target=$("#storeOrderRecords"),summary=$("#storeOrderSummary");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading guest Store orders…</div>';
+ bindStoreOrderActions();
+ try{
+  const data=await api("/api/store/orders"),orders=data.orders||[];
+  const counts={awaiting_quote:0,quoted:0,awaiting_payment:0,paid:0,stock_review:0};
+  orders.forEach(o=>{
+   if(o.delivery_quote_status==="required")counts.awaiting_quote++;
+   if(o.delivery_quote_status==="quoted")counts.quoted++;
+   if(o.delivery_quote_status==="accepted"&&o.payment_status!=="paid")counts.awaiting_payment++;
+   if(o.payment_status==="paid")counts.paid++;
+   if(o.stock_commit_status==="reconciliation_required")counts.stock_review++;
+  });
+  summary.innerHTML=Object.entries(counts).map(([k,v])=>'<div class="store-order-stat"><b>'+v+'</b><span>'+k.replaceAll("_"," ")+'</span></div>').join("");
+  if(!orders.length){target.innerHTML='<div class="empty-state">No guest Store orders have been recorded yet.</div>';return;}
+  target.innerHTML='<div class="store-order-list">'+orders.map(o=>{
+   const items=Array.isArray(o.items)?o.items:[];
+   const itemText=items.map(i=>esc(i.product_name||"Product")+" × "+Number(i.quantity||0)+" · "+storeNaira(i.line_total_kobo)).join("<br>");
+   const amount=storeNaira(o.subtotal_kobo);
+   const address=esc(storeAddress(o.delivery_address));
+   const quoteStatus=String(o.delivery_quote_status||"required");
+   const quote=o.delivery_quote_amount_kobo?'<div class="store-order-quote"><b>Delivery quote: '+storeNaira(o.delivery_quote_amount_kobo)+'</b><span>'+esc(o.delivery_quote_provider||"")+' · '+esc(o.delivery_quote_service||"")+' · '+esc(o.delivery_quote_eta||"")+'</span><small>Quote '+esc(quoteStatus)+' · expires '+esc(o.delivery_quote_expires_at?new Date(o.delivery_quote_expires_at).toLocaleString():"—")+'</small></div>':'<div class="store-order-quote"><b>Delivery quotation required</b><span>Customer has not yet received a delivery fee or final total.</span></div>';
+   const canQuote=o.payment_status!=="paid"&&o.delivery_quote_status!=="accepted"&&!o.payment_in_progress;
+   const quoteForm=canQuote?'<form class="store-order-quote-form" data-store-quote data-order-id="'+esc(o.id)+'"><div class="store-order-form-grid"><label>Delivery fee (₦)<input name="amountNaira" type="number" min="0.01" step="0.01" required placeholder="e.g. 2500"></label><label>Delivery provider<input name="provider" required maxlength="80" value="ARFTECH Logistics"></label><label>Service / route<input name="service" required maxlength="100" placeholder="e.g. Standard delivery to Jos"></label><label>Estimated delivery<input name="eta" required maxlength="120" placeholder="e.g. 2–4 working days"></label><label>Quote reference (optional)<input name="reference" maxlength="120"></label><label>Quote validity<select name="validForMinutes"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option></select></label></div><label>Customer notes (optional)<textarea name="notes" rows="2" maxlength="500" placeholder="Delivery conditions or collection details"></textarea></label><button class="primary-button" type="submit">Issue delivery quote</button></form>':(o.payment_in_progress?'<p class="store-order-note">A Paystack payment session is already active. Do not replace this quote while payment is in progress.</p>':o.delivery_quote_status==="accepted"?'<p class="store-order-note">Customer accepted the delivery quote. The final total is '+storeNaira(o.grand_total_kobo)+'.</p>':'');
+   return '<article class="store-order-card"><div class="store-order-card-head"><div><span class="eyebrow">'+esc(o.order_number)+'</span><h3>'+esc(o.guest_customer_name||"Guest customer")+'</h3><p>'+esc(o.guest_customer_email||"")+' · '+esc(o.guest_customer_phone||"")+'</p></div><span class="crm-quote-status">'+esc(o.payment_status||"pending")+'</span></div><div class="store-order-details"><div><b>Items</b><p>'+itemText+'</p></div><div><b>Delivery address</b><p>'+address+'</p></div><div><b>Product subtotal</b><p>'+amount+'</p></div><div><b>Stock commitment</b><p>'+esc(o.stock_commit_status||"not_committed")+'</p></div></div>'+quote+quoteForm+'</article>';
+  }).join("")+'</div>';
+ }catch(error){summary.innerHTML="";target.innerHTML='<div class="empty-state">Store order register unavailable: '+esc(error.message)+'</div>';}
+}
+function bindStoreOrderActions(){
+ const target=$("#storeOrderRecords");if(!target||target.dataset.bound==="true")return;
+ target.dataset.bound="true";
+ target.addEventListener("submit",async event=>{
+  const form=event.target.closest("form[data-store-quote]");if(!form)return;
+  event.preventDefault();const button=form.querySelector("button[type=submit]");if(button.disabled)return;
+  const data=new FormData(form),raw=String(data.get("amountNaira")||"").trim();
+  if(!/^\\d+(?:\\.\\d{1,2})?$/.test(raw)){alert("Enter a valid delivery fee in naira.");return;}
+  const parts=raw.split("."),amountKobo=Number(parts[0])*100+Number(((parts[1]||"")+"00").slice(0,2));
+  if(!Number.isSafeInteger(amountKobo)||amountKobo<1){alert("Enter a valid delivery fee.");return;}
+  const body={amountKobo,provider:String(data.get("provider")||"").trim(),service:String(data.get("service")||"").trim(),eta:String(data.get("eta")||"").trim(),reference:String(data.get("reference")||"").trim()||null,notes:String(data.get("notes")||"").trim()||null,validForMinutes:Number(data.get("validForMinutes")||30)};
+  button.disabled=true;button.textContent="Issuing quote…";
+  try{await api("/api/store/orders/"+encodeURIComponent(form.dataset.orderId)+"/delivery-quote",{method:"POST",body:JSON.stringify(body)});await loadStoreOrders();}
+  catch(error){alert("Delivery quote was not issued: "+error.message);button.disabled=false;button.textContent="Issue delivery quote";}
+ });
+}
 function moduleView(key){
  const manage=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive","division_lead","project_manager"].includes(role)));
  const finance=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive","finance"].includes(role)));
