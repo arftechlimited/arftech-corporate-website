@@ -5,11 +5,11 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 preview_urls = false
 
-# Separate native-runtime candidate. Do not replace the production bridge
-# until all API, authentication, asset and data-integrity gates pass.
+# Private candidate only. This binding targets the isolated arftech_test database.
+# Never use this config to deploy the production Worker.
 [[hyperdrive]]
 binding = "HYPERDRIVE"
-id = "d4e16d6e98624bb5a4503a604a090ef4"
+id = "b0e48c58b245445a81eec5645e3f1e1d"
 
 [assets]
 directory = "../web"
