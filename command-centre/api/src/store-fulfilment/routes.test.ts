@@ -120,9 +120,9 @@ test("non-fulfilment role and missing operations secret fail closed", async () =
 
 test("senior staff can manage Normal state-pair rates in integer kobo", async () => {
   const calls: Array<{sql:string;values:readonly unknown[]}> = [];
-  const database = { query: async (sql:string, values:readonly unknown[] = []) => {
+  const database = { query: async <Row = Record<string, unknown>>(sql:string, values:readonly unknown[] = []): Promise<{rows:Row[]}> => {
     calls.push({sql,values});
-    return { rows: [{ id: orderId, dispatch_state:"KATSINA", destination_state:"KANO", amount_kobo:325000, eta_label:"2-3 business days", eta_verified:true, is_active:true }] };
+    return { rows: [{ id: orderId, dispatch_state:"KATSINA", destination_state:"KANO", amount_kobo:325000, eta_label:"2-3 business days", eta_verified:true, is_active:true }] as Row[] };
   } };
   const router = createStoreFulfilmentRouter({ database, operationsSecret:"r".repeat(40) });
   await withServer(router, async base => {
@@ -136,10 +136,10 @@ test("senior staff can manage Normal state-pair rates in integer kobo", async ()
     const payload = await saved.json() as {rate:{amount_kobo:number}};
     assert.equal(payload.rate.amount_kobo,325000);
   }, ["super_admin"]);
-  assert.match(calls[0].sql,/SELECT id, dispatch_state/);
-  assert.match(calls[1].sql,/ON CONFLICT/);
-  assert.equal(calls[1].values[0],"KATSINA");
-  assert.equal(calls[1].values[1],"KANO");
+  assert.match(calls[0]!.sql,/SELECT id, dispatch_state/);
+  assert.match(calls[1]!.sql,/ON CONFLICT/);
+  assert.equal(calls[1]!.values[0],"KATSINA");
+  assert.equal(calls[1]!.values[1],"KANO");
   assert.equal(calls[1].values[2],325000);
 });
 
