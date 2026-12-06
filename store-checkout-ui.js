@@ -199,7 +199,7 @@
       const result = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId));
       const order = result.order || {};
       const subtotal = Number(order.subtotal_kobo || 0);
-      const quote = order.delivery_quote || {};
+      const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider };
       if (quote.status === "quoted" && Number(quote.amount_kobo) > 0) {
         $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + String(quote.provider || "ARFTECH delivery") + "</span><strong>" + money(quote.amount_kobo) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
         $("[data-quote-status]").textContent = "Delivery charge confirmed. Review the final total and accept before continuing.";
