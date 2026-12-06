@@ -104,6 +104,7 @@ function storeFulfilmentView(){
 }
 async function loadDeliveryRates(){
  const target=$("#deliveryRateList");if(!target)return;
+ if(!currentUser||!currentUser.roles.some(r=>["super_admin","executive"].includes(r))){target.innerHTML='<div class="note">Configured rate visibility is restricted to super administrators and executives.</div>';return;}
  try{const data=await api("/api/store-fulfilment/delivery-rates");const rates=Array.isArray(data.rates)?data.rates:[];
  target.innerHTML=rates.length?'<div class="directory-list">'+rates.map(rate=>'<div class="directory-row"><div><b>'+esc(rate.dispatch_state)+' → '+esc(rate.destination_state)+'</b><small>'+storeFulfilmentMoney(rate.amount_kobo)+' · '+(rate.eta_verified&&rate.eta_label?esc(rate.eta_label):'ETA not verified')+'</small></div></div>').join("")+'</div>':'<div class="empty-state">No Normal delivery state-pair rates configured yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Rates unavailable: '+esc(error.message)+'</div>';}
