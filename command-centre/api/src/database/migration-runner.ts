@@ -31,13 +31,15 @@ function stripTransactionEnvelope(sql: string): string {
   };
 
   const firstStatement = lines.findIndex((line) => !isCommentOrBlank(line));
-  if (firstStatement >= 0 && /^BEGIN\s*;$/i.test(lines[firstStatement].trim())) {
+  const firstLine = firstStatement >= 0 ? lines[firstStatement] : undefined;
+  if (firstStatement >= 0 && firstLine && /^BEGIN\s*;$/i.test(firstLine.trim())) {
     lines.splice(firstStatement, 1);
   }
 
   let lastStatement = lines.length - 1;
-  while (lastStatement >= 0 && isCommentOrBlank(lines[lastStatement])) lastStatement--;
-  if (lastStatement >= 0 && /^COMMIT\s*;$/i.test(lines[lastStatement].trim())) {
+  while (lastStatement >= 0 && isCommentOrBlank(lines[lastStatement] ?? "")) lastStatement--;
+  const lastLine = lastStatement >= 0 ? lines[lastStatement] : undefined;
+  if (lastStatement >= 0 && lastLine && /^COMMIT\s*;$/i.test(lastLine.trim())) {
     lines.splice(lastStatement, 1);
   }
 
