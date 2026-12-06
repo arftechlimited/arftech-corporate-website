@@ -1,0 +1,146 @@
+import test, { before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { extname, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json'}
+let server
+let browser
+let base
+
+before(async () => {
+  server = createServer(async (req,res) => {
+    try {
+      const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname)
+      const relative = pathname === '/' ? 'store.html' : pathname.replace(/^\/+/, '')
+      const file = resolve(root,relative)
+      if (!file.startsWith(root + sep) && file !== root) { res.writeHead(403);res.end();return }
+      const bytes = await readFile(file)
+      res.writeHead(200,{'content-type':types[extname(file)]||'application/octet-stream'})
+      res.end(bytes)
+    } catch { res.writeHead(404);res.end('Not found') }
+  })
+  await new Promise(resolveListen => server.listen(0,'127.0.0.1',resolveListen))
+  base = 'http://127.0.0.1:' + server.address().port
+  browser = await chromium.launch({headless:true})
+})
+
+after(async () => {
+  await browser?.close()
+  await new Promise(resolveClose => server?.close(resolveClose))
+})
+
+async function openStore() {
+  const page = await browser.newPage()
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
+  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  await page.goto(base + '/store.html')
+  await page.locator('#store-products').waitFor()
+  await page.evaluate(() => {
+    const card=document.createElement('article')
+    card.className='store-product-card'
+    card.innerHTML='<h3>Browser E2E Product</h3><button class="store-pay-button" data-checkout-id="22222222-2222-4222-8222-222222222222" data-checkout-name="Browser E2E Product" data-checkout-price="100" data-checkout-stock="5">Buy now</button>'
+    document.querySelector('#store-products').append(card)
+  })
+  await page.locator('.store-pay-button').click()
+  return page
+}
+
+test('browser E2E: guest Paystack checkout requires quote acceptance before redirect', async () => {
+  const page = await openStore()
+  const calls=[]
+  const orderId='11111111-1111-4111-8111-111111111111'
+  await page.route('https://api.arftech.com.ng/**', async route => {
+    const req=route.request(), url=new URL(req.url()), path=url.pathname, method=req.method()
+    calls.push({path,method,body:req.postDataJSON?.()})
+    if(path==='/api/store/guest-checkout'&&method==='POST') {
+      await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-GUEST',subtotal_kobo:10000}})});return
+    }
+    if(path===`/api/store/guest-orders/${orderId}`&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier'}})});return
+    }
+    if(path===`/api/store/guest-orders/${orderId}`&&method==='POST') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'accepted',grand_total_kobo:12500}})});return
+    }
+    if(path===`/api/store/guest-orders/${orderId}/paystack/initialize`&&method==='POST') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({payment:{authorization_url:'https://checkout.paystack.test/guest-e2e'}})});return
+    }
+    await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
+  })
+  await page.locator('[data-guest-checkout]').click()
+  await page.locator('[data-guest-form] input[name="fullName"]').fill('Guest E2E')
+  await page.locator('[data-guest-form] input[name="phone"]').fill('08012345678')
+  await page.locator('[data-guest-form] input[name="email"]').fill('guest-e2e@example.invalid')
+  await page.locator('[data-guest-form] input[name="address"]').fill('2 Test Road')
+  await page.locator('[data-guest-form] input[name="city"]').fill('Abuja')
+  await page.locator('[data-guest-form] select[name="state"]').selectOption('FCT')
+  await page.locator('[data-guest-form] button[type="submit"]').click()
+  await page.locator('[data-accept-quote]').waitFor({state:'visible'})
+  assert.match(await page.locator('[data-order-totals]').innerText(),/₦125\.00/)
+  await page.route('https://checkout.paystack.test/**', route => route.fulfill({status:200,contentType:'text/html',body:'Paystack test checkout'}))
+  await page.locator('[data-accept-quote]').click()
+  await page.waitForURL(/checkout\.paystack\.test/)
+  assert.ok(calls.some(x=>x.path==='/api/store/guest-checkout'&&x.method==='POST'))
+  assert.ok(calls.some(x=>x.path.endsWith('/paystack/initialize')&&x.method==='POST'))
+  assert.equal(calls.find(x=>x.path==='/api/store/guest-checkout').body.paymentMethod,'paystack')
+  assert.equal('amount_kobo' in calls.find(x=>x.path==='/api/store/guest-checkout').body,false)
+  await page.close()
+})
+
+test('browser E2E: authenticated Wallet requires quote acceptance and final customer confirmation', async () => {
+  const page = await openStore()
+  const calls=[]
+  const orderId='33333333-3333-4333-8333-333333333333'
+  await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
+    route.fulfill({status:200,contentType:'application/javascript',body:'export function createAuthClient(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
+  await page.route('https://api.arftech.com.ng/**', async route => {
+    const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
+    calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization']})
+    if(path==='/api/customer/orders'&&method==='POST') {
+      await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-WALLET',subtotal_kobo:10000}})});return
+    }
+    if(path===`/api/customer/orders/${orderId}/delivery-address`&&method==='POST') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId}})});return
+    }
+    if(path===`/api/customer/orders/${orderId}/store-checkout`&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:10000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'Test Courier'}})});return
+    }
+    if(path===`/api/customer/orders/${orderId}/delivery-quote/accept`&&method==='POST') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,grand_total_kobo:12500}})});return
+    }
+    if(path==='/api/customer/wallet'&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({wallet:{balance_kobo:'50000'}})});return
+    }
+    if(path===`/api/customer/orders/${orderId}/wallet/confirm`&&method==='POST') {
+      await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({payment:{status:'paid',stockSettlement:'committed'}})});return
+    }
+    await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
+  })
+  page.on('dialog', dialog => dialog.accept())
+  await page.locator('[data-wallet-checkout]').click()
+  await page.locator('[data-wallet-form] input[name="fullName"]').fill('Wallet E2E')
+  await page.locator('[data-wallet-form] input[name="phone"]').fill('08012345678')
+  await page.locator('[data-wallet-form] input[name="email"]').fill('wallet-e2e@example.invalid')
+  await page.locator('[data-wallet-form] input[name="street"]').fill('3 Test Road')
+  await page.locator('[data-wallet-form] input[name="city"]').fill('Abuja')
+  await page.locator('[data-wallet-form] input[name="state"]').fill('FCT')
+  await page.locator('[data-wallet-form] button[type="submit"]').click()
+  await page.locator('[data-wallet-accept]').waitFor({state:'visible'})
+  assert.match(await page.locator('[data-wallet-totals]').innerText(),/₦125\.00/)
+  await page.locator('[data-wallet-accept]').click()
+  await page.locator('[data-wallet-confirm]').waitFor({state:'visible'})
+  assert.match(await page.locator('[data-wallet-balance]').innerText(),/₦500\.00/)
+  await page.locator('[data-wallet-pay]').click()
+  await page.getByText(/Payment successful/).waitFor()
+  const confirmation=calls.find(x=>x.path.endsWith('/wallet/confirm'))
+  assert.ok(confirmation)
+  assert.equal(confirmation.body.confirm,true)
+  assert.equal(confirmation.authorization,'Bearer e2e-customer-token')
+  await page.close()
+})
