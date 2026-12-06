@@ -409,6 +409,75 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     }
   });
 
+  router.patch("/catalogue/products/:productId/locations/:locationId", requireAnyRole(...roles), async (req, res) => {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    const locationId = typeof req.params.locationId === "string" ? req.params.locationId : "";
+    if (!productIdPattern.test(productId) || !productIdPattern.test(locationId)) {
+      res.status(400).json({ error: "invalid_product_or_location_id" }); return;
+    }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    const parsed = ProductLocationSchema.partial().safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data || {}).length === 0) {
+      res.status(400).json({ error: "invalid_product_location_update", details: parsed.success ? undefined : parsed.error.flatten() }); return;
+    }
+    try {
+      const location = await db.transaction(async tx => {
+        const found = await tx.query<{ id: string }>(
+          `SELECT l.id
+           FROM catalogue_product_locations l
+           JOIN catalogue_products p ON p.id=l.product_id
+           WHERE l.id=$1::uuid AND l.product_id=$2::uuid
+             AND p.organisation_id=$3::uuid
+           FOR UPDATE OF l`,
+          [locationId, productId, principal.organisationId]);
+        if (!found.rows[0]) throw new Error("product_location_not_found");
+        const input = parsed.data;
+        if (input.stockQuantity !== undefined) {
+          const active = await tx.query<{ count: string }>(
+            `SELECT count(*)::text AS count
+             FROM catalogue_checkout_stock_reservations
+             WHERE location_id=$1::uuid AND status='reserved' AND expires_at>now()`,
+            [locationId]);
+          if (Number(active.rows[0]?.count || 0) > 0) throw new Error("location_has_active_reservations");
+        }
+        const saved = await tx.query(
+          `UPDATE catalogue_product_locations SET
+             state=COALESCE($3,state), city=COALESCE($4,city),
+             stock_location=COALESCE($5,stock_location),
+             dispatch_point=COALESCE($6,dispatch_point),
+             unit_price=COALESCE($7::numeric,unit_price),
+             stock_quantity=COALESCE($8::integer,stock_quantity),
+             is_active=COALESCE($9::boolean,is_active), updated_at=now()
+           WHERE id=$1::uuid AND product_id=$2::uuid
+           RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
+                     stock_quantity,is_active,created_at,updated_at`,
+          [locationId, productId, input.state ?? null, input.city ?? null,
+            input.stockLocation ?? null, input.dispatchPoint ?? null,
+            input.unitPrice === undefined ? null : String(input.unitPrice),
+            input.stockQuantity ?? null, input.isActive ?? null]);
+        const row = saved.rows[0];
+        if (!row) throw new Error("product_location_not_found");
+        return {
+          id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
+          dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
+          stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+          createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
+        };
+      });
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ location });
+    } catch (error) {
+      if (error instanceof Error && error.message === "product_location_not_found") {
+        res.status(404).json({ error: "product_location_not_found" }); return;
+      }
+      if (error instanceof Error && error.message === "location_has_active_reservations") {
+        res.status(409).json({ error: "location_has_active_reservations" }); return;
+      }
+      res.status(503).json({ error: "product_location_update_temporarily_unavailable" });
+    }
+  });
+
   return router;
 }
 
