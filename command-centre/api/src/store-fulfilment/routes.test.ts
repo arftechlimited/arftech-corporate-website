@@ -140,12 +140,12 @@ test("senior staff can manage Normal state-pair rates in integer kobo", async ()
   assert.match(calls[1]!.sql,/ON CONFLICT/);
   assert.equal(calls[1]!.values[0],"KATSINA");
   assert.equal(calls[1]!.values[1],"KANO");
-  assert.equal(calls[1].values[2],325000);
+  assert.equal(calls[1]!.values[2],325000);
 });
 
 test("Normal delivery rate writes reject unverified ETA and non-senior roles", async () => {
   let writes = 0;
-  const database = { query: async () => { writes += 1; return { rows: [] }; } };
+  const database = { query: async <Row = Record<string, unknown>>(): Promise<{rows:Row[]}> => { writes += 1; return { rows: [] }; } };
   const router = createStoreFulfilmentRouter({ database });
   await withServer(router, async base => {
     const denied = await fetch(base + "/api/store-fulfilment/delivery-rates", {
@@ -166,7 +166,7 @@ test("Normal delivery rate writes reject unverified ETA and non-senior roles", a
 
 test("private rate feed requires the operations secret and returns active rates only", async () => {
   let sql = "";
-  const database = { query: async (statement:string) => { sql = statement; return { rows:[{dispatch_state:"KATSINA",destination_state:"KANO",amount_kobo:325000}] }; } };
+  const database = { query: async <Row = Record<string, unknown>>(statement:string): Promise<{rows:Row[]}> => { sql = statement; return { rows:[{dispatch_state:"KATSINA",destination_state:"KANO",amount_kobo:325000}] as Row[] }; } };
   const secret = "s".repeat(48);
   const router = createStoreFulfilmentRouter({ database, operationsSecret:secret });
   await withServer(router, async base => {
@@ -175,7 +175,7 @@ test("private rate feed requires the operations secret and returns active rates 
     const allowed = await fetch(base + "/api/internal/store/delivery-rates", {headers:{"x-arftech-store-operations-secret":secret}});
     assert.equal(allowed.status,200);
     const data = await allowed.json() as {rates:Array<{amount_kobo:number}>};
-    assert.equal(data.rates[0].amount_kobo,325000);
+    assert.equal(data.rates[0]!.amount_kobo,325000);
   });
   assert.match(sql,/is_active = true/);
 });
