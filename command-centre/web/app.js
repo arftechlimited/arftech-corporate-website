@@ -325,8 +325,9 @@ function bindStoreOrderActions(){
   const form=event.target.closest("form[data-store-quote]");if(!form)return;
   event.preventDefault();const button=form.querySelector("button[type=submit]");if(button.disabled)return;
   const data=new FormData(form),raw=String(data.get("amountNaira")||"").trim();
-  if(!/^\\d+(?:\\.\\d{1,2})?$/.test(raw)){alert("Enter a valid delivery fee in naira.");return;}
-  const parts=raw.split("."),amountKobo=Number(parts[0])*100+Number(((parts[1]||"")+"00").slice(0,2));
+  const parts=raw.split(".");
+  if(parts.length>2||!parts[0]||!/^[0-9]+$/.test(parts[0])||(parts[1]&&!/^[0-9]{1,2}$/.test(parts[1]))){alert("Enter a valid delivery fee in naira.");return;}
+  const amountKobo=Number(parts[0])*100+Number(((parts[1]||"")+"00").slice(0,2));
   if(!Number.isSafeInteger(amountKobo)||amountKobo<1){alert("Enter a valid delivery fee.");return;}
   const body={amountKobo,provider:String(data.get("provider")||"").trim(),service:String(data.get("service")||"").trim(),eta:String(data.get("eta")||"").trim(),reference:String(data.get("reference")||"").trim()||null,notes:String(data.get("notes")||"").trim()||null,validForMinutes:Number(data.get("validForMinutes")||30)};
   button.disabled=true;button.textContent="Issuing quote…";
