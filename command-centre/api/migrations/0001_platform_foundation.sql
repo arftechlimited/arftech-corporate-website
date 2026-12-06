@@ -34,7 +34,6 @@ CREATE TABLE platform_users (
 );
 
 CREATE TABLE user_roles (
-  id uuid PRIMARY KEY,
   user_id uuid NOT NULL REFERENCES platform_users(id) ON DELETE RESTRICT,
   role text NOT NULL CHECK (role IN (
     'super_admin', 'executive', 'division_lead', 'project_manager',
@@ -45,13 +44,9 @@ CREATE TABLE user_roles (
   CHECK (
     (role IN ('division_lead') AND division_id IS NOT NULL)
     OR (role <> 'division_lead' AND division_id IS NULL)
-  )
+  ),
+  PRIMARY KEY (user_id, role, division_id)
 );
-
-CREATE UNIQUE INDEX uq_user_roles_global ON user_roles (user_id, role)
-  WHERE division_id IS NULL;
-CREATE UNIQUE INDEX uq_user_roles_division ON user_roles (user_id, role, division_id)
-  WHERE division_id IS NOT NULL;
 
 CREATE TABLE projects (
   id uuid PRIMARY KEY,
