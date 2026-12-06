@@ -98,7 +98,7 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
         await tx.query("UPDATE catalogue_stock_reservations SET status='released',released_at=now(),updated_at=now() WHERE id=$1::uuid",[row.id]);
         return {reservationReference:row.id,status:"released"};
       });
-      if(result.status==="expired"){res.status(409).json({error:"stock_reservation_expired"});return;}
+      if(result.status==="expired" && parsed.data.action==="commit"){res.status(409).json({error:"stock_reservation_expired"});return;}
       res.status(200).json(result);
     }catch(error){
       const code=error instanceof Error?error.message:"";
