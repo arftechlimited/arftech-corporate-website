@@ -92,20 +92,24 @@ export function createCatalogueStockReservationRouter(
           let unitPrice = product.price;
           let availableStock = Number(product.stock_quantity);
           let locationId: string|null = null;
+          let locationSnapshot: Record<string,string>|null = null;
           if (input.locationId) {
-            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number}>(
-              `SELECT id,unit_price::text AS unit_price,stock_quantity FROM public.catalogue_product_locations WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true FOR UPDATE`,[input.locationId,input.productId]);
+            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string}>(
+              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point
+               FROM public.catalogue_product_locations
+               WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true FOR UPDATE`,[input.locationId,input.productId]);
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
             unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point};
           }
           const replay = await tx.query<{
             id: string; order_reference: string; quantity: number; customer_id: string | null;
             guest_token_hash: string | null; status: string; expires_at: Date | string;
-            product_name: string; unit_price: string; location_id:string|null;
+            product_name: string; unit_price: string; location_id:string|null; location_snapshot:Record<string,string>|null;
           }>(
             `SELECT id,order_reference,quantity,customer_id,guest_token_hash,status,expires_at,
-                    product_name,unit_price::text AS unit_price,location_id
+                    product_name,unit_price::text AS unit_price,location_id,location_snapshot
              FROM public.catalogue_checkout_stock_reservations
              WHERE product_id=$1::uuid AND idempotency_key=$2
              FOR UPDATE`,
@@ -123,7 +127,7 @@ export function createCatalogueStockReservationRouter(
               throw Object.assign(new Error("stock_reservation_expired"), { statusCode:409 });
             }
             return { status:"reserved",reservationReference:row.id,productName:row.product_name,
-              unitPrice:row.unit_price,locationId:row.location_id,expiresAt:new Date(row.expires_at).toISOString() };
+              unitPrice:row.unit_price,locationId:row.location_id,locationSnapshot:row.location_snapshot,expiresAt:new Date(row.expires_at).toISOString() };
           }
           if (availableStock < input.quantity) throw Object.assign(new Error("insufficient_stock"), { statusCode:409 });
           const expiry = new Date(Date.now()+15*60_000);
@@ -133,13 +137,13 @@ export function createCatalogueStockReservationRouter(
           await tx.query(
             `INSERT INTO public.catalogue_checkout_stock_reservations
              (id,product_id,order_reference,idempotency_key,customer_id,guest_token_hash,
-              quantity,unit_price,product_name,status,expires_at,location_id)
-             VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::numeric,$9,'reserved',$10,$11::uuid)`,
+              quantity,unit_price,product_name,status,expires_at,location_id,location_snapshot)
+             VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8::numeric,$9,'reserved',$10,$11::uuid,$12::jsonb)`,
             [reservationId,input.productId,input.orderReference,input.idempotencyKey,
-              input.customerId||null,input.guestTokenHash||null,input.quantity,unitPrice,product.name,expiry,locationId],
+              input.customerId||null,input.guestTokenHash||null,input.quantity,unitPrice,product.name,expiry,locationId,JSON.stringify(locationSnapshot||{})],
           );
           return { status:"reserved",reservationReference:reservationId,productName:product.name,
-            unitPrice,locationId,expiresAt:expiry.toISOString() };
+            unitPrice,locationId,locationSnapshot,expiresAt:expiry.toISOString() };
         });
         res.status(200).json(result);
       } catch (error) {
