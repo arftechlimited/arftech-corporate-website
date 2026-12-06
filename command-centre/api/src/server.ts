@@ -27,7 +27,8 @@ import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
 import { createServicePricingRouter, createInternalServicePricingRouter } from "./pricing/service-pricing-router.js";
-import { createStoreFulfilmentRouter } from "./store-fulfilment/routes.js";\nimport { createCatalogueStockReservationRouter } from "./catalogue/stock-reservations.js";
+import { createStoreFulfilmentRouter } from "./store-fulfilment/routes.js";
+import { createCatalogueStockReservationRouter } from "./catalogue/stock-reservations.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
