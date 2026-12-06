@@ -24,8 +24,8 @@
 .store-checkout-grid label{display:grid;gap:6px;color:#354337;font-size:11px;font-weight:700}
 .store-checkout-grid label.full{grid-column:1/-1}
 .store-checkout-grid label span{font-weight:400;color:#7c887d}
-.store-checkout-grid input{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:10px;border:1px solid #cbd3c8;background:#fff;color:#17221a;font:12px var(--sans)}
-.store-checkout-grid input:focus,.store-checkout-product input:focus{outline:2px solid rgba(0,166,81,.24);border-color:#00a651}
+.store-checkout-grid input,.store-checkout-grid select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:10px;border:1px solid #cbd3c8;background:#fff;color:#17221a;font:12px var(--sans)}
+.store-checkout-grid input:focus,.store-checkout-grid select:focus,.store-checkout-product input:focus{outline:2px solid rgba(0,166,81,.24);border-color:#00a651}
 .store-checkout-choice{display:flex;flex-wrap:wrap;gap:10px 20px}
 .store-checkout-choice label{display:flex;align-items:center;gap:8px;color:#354337;font-size:11px;font-weight:700}
 .store-checkout-choice input{accent-color:#008f46;width:16px;height:16px}
