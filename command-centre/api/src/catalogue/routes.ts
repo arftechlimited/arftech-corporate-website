@@ -65,7 +65,7 @@ function present(row: ProductRow) {
     brochureUrl: row.brochure_url, price: row.price, currency: row.currency,
     stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock", verified: row.verified, paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status, isPublished: row.is_published,
-    createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString() };
+    createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
 }
 
 export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
@@ -329,6 +329,153 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
   });
   router.post("/catalogue/products/:productId/archive", requireAnyRole(...decisionRoles), (req, res) => {
     void transition(req, res, "archive");
+  });
+
+  const ProductLocationSchema = z.object({
+    state: z.string().trim().min(2).max(100),
+    city: z.string().trim().min(1).max(100),
+    stockLocation: z.string().trim().min(2).max(180),
+    dispatchPoint: z.string().trim().min(2).max(180),
+    unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]),
+    stockQuantity: z.number().int().min(0).max(100000000).default(0),
+    isActive: z.boolean().default(true),
+  });
+
+  router.get("/catalogue/products/:productId/locations", requireAuthenticated, async (req, res) => {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    if (!productIdPattern.test(productId)) { res.status(400).json({ error: "invalid_product_id" }); return; }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    try {
+      const rows = await db.query(
+        `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,l.unit_price::text AS unit_price,
+                l.stock_quantity,l.is_active,l.created_at,l.updated_at
+         FROM catalogue_product_locations l
+         JOIN catalogue_products p ON p.id=l.product_id
+         WHERE l.product_id=$1::uuid AND p.organisation_id=$2::uuid
+         ORDER BY l.state,l.city,l.stock_location`,
+        [productId, principal.organisationId]);
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ locations: rows.rows.map((row: any) => ({
+        id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
+        dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
+        stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+        createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
+      })) });
+    } catch {
+      res.status(503).json({ error: "product_locations_temporarily_unavailable" });
+    }
+  });
+
+  router.post("/catalogue/products/:productId/locations", requireAnyRole(...roles), async (req, res) => {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    if (!productIdPattern.test(productId)) { res.status(400).json({ error: "invalid_product_id" }); return; }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    const parsed = ProductLocationSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: "invalid_product_location", details: parsed.error.flatten() }); return; }
+    try {
+      const location = await db.transaction(async tx => {
+        const product = await tx.query<{ id: string }>(
+          `SELECT id FROM catalogue_products
+           WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived'
+           FOR UPDATE`,
+          [productId, principal.organisationId]);
+        if (!product.rows[0]) throw new Error("catalogue_product_not_found");
+        const input = parsed.data;
+        const saved = await tx.query(
+          `INSERT INTO catalogue_product_locations
+           (id,product_id,state,city,stock_location,dispatch_point,unit_price,stock_quantity,is_active)
+           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9)
+           RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
+                     stock_quantity,is_active,created_at,updated_at`,
+          [randomUUID(), productId, input.state, input.city, input.stockLocation, input.dispatchPoint,
+            String(input.unitPrice), input.stockQuantity, input.isActive]);
+        const row = saved.rows[0];
+        if (!row) throw new Error("product_location_insert_failed");
+        return {
+          id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
+          dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
+          stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+          createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
+        };
+      });
+      res.status(201).json({ location });
+    } catch (error) {
+      if (error instanceof Error && error.message === "catalogue_product_not_found") {
+        res.status(404).json({ error: "catalogue_product_not_found" }); return;
+      }
+      res.status(503).json({ error: "product_location_create_temporarily_unavailable" });
+    }
+  });
+
+  router.patch("/catalogue/products/:productId/locations/:locationId", requireAnyRole(...roles), async (req, res) => {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    const locationId = typeof req.params.locationId === "string" ? req.params.locationId : "";
+    if (!productIdPattern.test(productId) || !productIdPattern.test(locationId)) {
+      res.status(400).json({ error: "invalid_product_or_location_id" }); return;
+    }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    const parsed = ProductLocationSchema.partial().safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data || {}).length === 0) {
+      res.status(400).json({ error: "invalid_product_location_update", details: parsed.success ? undefined : parsed.error.flatten() }); return;
+    }
+    try {
+      const location = await db.transaction(async tx => {
+        const found = await tx.query<{ id: string }>(
+          `SELECT l.id
+           FROM catalogue_product_locations l
+           JOIN catalogue_products p ON p.id=l.product_id
+           WHERE l.id=$1::uuid AND l.product_id=$2::uuid
+             AND p.organisation_id=$3::uuid
+           FOR UPDATE OF l`,
+          [locationId, productId, principal.organisationId]);
+        if (!found.rows[0]) throw new Error("product_location_not_found");
+        const input = parsed.data;
+        if (input.stockQuantity !== undefined) {
+          const active = await tx.query<{ count: string }>(
+            `SELECT count(*)::text AS count
+             FROM catalogue_checkout_stock_reservations
+             WHERE location_id=$1::uuid AND status='reserved' AND expires_at>now()`,
+            [locationId]);
+          if (Number(active.rows[0]?.count || 0) > 0) throw new Error("location_has_active_reservations");
+        }
+        const saved = await tx.query(
+          `UPDATE catalogue_product_locations SET
+             state=COALESCE($3,state), city=COALESCE($4,city),
+             stock_location=COALESCE($5,stock_location),
+             dispatch_point=COALESCE($6,dispatch_point),
+             unit_price=COALESCE($7::numeric,unit_price),
+             stock_quantity=COALESCE($8::integer,stock_quantity),
+             is_active=COALESCE($9::boolean,is_active), updated_at=now()
+           WHERE id=$1::uuid AND product_id=$2::uuid
+           RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
+                     stock_quantity,is_active,created_at,updated_at`,
+          [locationId, productId, input.state ?? null, input.city ?? null,
+            input.stockLocation ?? null, input.dispatchPoint ?? null,
+            input.unitPrice === undefined ? null : String(input.unitPrice),
+            input.stockQuantity ?? null, input.isActive ?? null]);
+        const row = saved.rows[0];
+        if (!row) throw new Error("product_location_not_found");
+        return {
+          id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
+          dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
+          stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+          createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
+        };
+      });
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ location });
+    } catch (error) {
+      if (error instanceof Error && error.message === "product_location_not_found") {
+        res.status(404).json({ error: "product_location_not_found" }); return;
+      }
+      if (error instanceof Error && error.message === "location_has_active_reservations") {
+        res.status(409).json({ error: "location_has_active_reservations" }); return;
+      }
+      res.status(503).json({ error: "product_location_update_temporarily_unavailable" });
+    }
   });
 
   return router;

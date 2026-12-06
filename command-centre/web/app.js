@@ -96,7 +96,18 @@ async function loadActionCentre(){
 }
 
 function storeFulfilmentView(){
- return '<div class="admin-toolbar"><div><div class="eyebrow">UNIQUE STORE · ORDER OPERATIONS</div><h2>Delivery quotations</h2><p class="panel-sub">Review pending guest and customer orders. Enter a delivery fee in naira; the customer sees the exact server-calculated total and must accept before payment.</p></div><button class="primary-button" id="refreshStoreFulfilment" type="button">Refresh orders</button></div><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div><p class="note">A delivery quotation is not a payment. Guest orders proceed to Paystack only after acceptance; customer orders proceed to ARFTECH Wallet only after the customer separately confirms payment.</p>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">UNIQUE STORE · ORDER OPERATIONS</div><h2>Delivery quotations & rates</h2><p class="panel-sub">Manage Normal state-pair rates and review pending customer orders. Missing routes never receive an assumed fee.</p></div><button class="primary-button" id="refreshStoreFulfilment" type="button">Refresh</button></div>'+
+ '<section class="panel" id="deliveryRateManager"><h3>Normal delivery state rates</h3><p class="panel-sub">Only super administrators and executives can change rates. Enter exact amounts in naira; changes apply to new quotes.</p>'+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="deliveryRateForm"><label>Dispatch state<input name="dispatchState" maxlength="100" required placeholder="e.g. Katsina"></label><label>Destination state<input name="destinationState" maxlength="100" required placeholder="e.g. Kano"></label><label>Delivery fee (NGN)<input name="amountNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Verified ETA (optional)<input name="etaLabel" maxlength="120" placeholder="e.g. 2–3 business days"></label><label class="wide-field">ETA evidence (required when ETA is supplied)<input name="etaEvidence" maxlength="300" placeholder="Carrier route confirmation / reference"></label><div class="form-actions"><button class="primary-button" type="submit">Save state rate</button><span class="form-feedback" id="deliveryRateFeedback" role="status"></span></div></form>':'<p class="note">Rate editing is restricted to super administrators and executives.</p>')+
+ '<div id="deliveryRateList" class="store-fulfilment-orders"><div class="empty-state">Loading configured rates…</div></div></section>'+
+ '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
+}
+async function loadDeliveryRates(){
+ const target=$("#deliveryRateList");if(!target)return;
+ if(!currentUser||!currentUser.roles.some(r=>["super_admin","executive"].includes(r))){target.innerHTML='<div class="note">Configured rate visibility is restricted to super administrators and executives.</div>';return;}
+ try{const data=await api("/api/store-fulfilment/delivery-rates");const rates=Array.isArray(data.rates)?data.rates:[];
+ target.innerHTML=rates.length?'<div class="directory-list">'+rates.map(rate=>'<div class="directory-row"><div><b>'+esc(rate.dispatch_state)+' → '+esc(rate.destination_state)+'</b><small>'+storeFulfilmentMoney(rate.amount_kobo)+' · '+(rate.eta_verified&&rate.eta_label?esc(rate.eta_label):'ETA not verified')+'</small></div></div>').join("")+'</div>':'<div class="empty-state">No Normal delivery state-pair rates configured yet.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Rates unavailable: '+esc(error.message)+'</div>';}
 }
 function storeFulfilmentMoney(kobo){
  return '₦'+(Number(kobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -133,6 +144,25 @@ function catalogueView(){
  <div class="form-actions"><button class="primary-button" type="submit" id="catalogueSaveButton">Save product draft</button><button class="secondary-button" type="button" id="cancelCatalogueEdit" hidden>Cancel edit</button></div><p class="form-feedback" id="catalogueFeedback" role="status"></p>
  </form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Product records</h3><span id="catalogueCount">Loading…</span></div><div id="catalogueRecords" class="catalogue-records"><div class="empty-state">Loading catalogue…</div></div></section>`;
 }
+
+async function loadCatalogueLocations(productId){
+ const panel=document.querySelector('[data-product-locations="'+CSS.escape(productId)+'"]');if(!panel)return;
+ panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading dispatch locations…</div>';
+ try{const data=await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/locations");const locations=Array.isArray(data.locations)?data.locations:[];
+ panel.innerHTML='<h4>Dispatch and stock locations</h4>'+
+ (locations.length?'<div class="directory-list">'+locations.map(x=>'<div class="directory-row"><div><b>'+esc(x.state)+' · '+esc(x.city)+'</b><small>'+esc(x.stockLocation)+' · '+esc(x.dispatchPoint)+' · ₦'+Number(x.unitPrice).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+Number(x.stockQuantity)+' units · '+(x.isActive?'Active':'Inactive')+'</small></div></div>').join("")+'</div>':'<p class="empty-state">No dispatch locations recorded for this product yet.</p>')+
+ '<form class="admin-form catalogue-location-form" data-product-id="'+esc(productId)+'"><label>Origin state<input name="state" maxlength="100" required placeholder="e.g. Katsina"></label><label>City<input name="city" maxlength="100" required placeholder="e.g. Katsina"></label><label>Stock location<input name="stockLocation" maxlength="180" required placeholder="Warehouse / store"></label><label>Dispatch point<input name="dispatchPoint" maxlength="180" required placeholder="Depot / dispatch address"></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0.01" step="0.01" required></label><label>Stock quantity<input name="stockQuantity" type="number" min="0" step="1" value="0" required></label><div class="form-actions"><button class="primary-button" type="submit">Save product location</button><span class="form-feedback" data-location-feedback role="status"></span></div></form>';
+ }catch(error){panel.innerHTML='<div class="empty-state">Locations unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",event=>{const button=event.target.closest("[data-catalogue-locations]");if(button)loadCatalogueLocations(button.dataset.catalogueLocations);});
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest(".catalogue-location-form");if(!form)return;event.preventDefault();
+ const feedback=form.querySelector("[data-location-feedback]"),button=form.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(form));
+ const payload={state:String(v.state).trim(),city:String(v.city).trim(),stockLocation:String(v.stockLocation).trim(),dispatchPoint:String(v.dispatchPoint).trim(),unitPrice:String(v.unitPrice).trim(),stockQuantity:Number(v.stockQuantity),isActive:true};
+ button.disabled=true;feedback.textContent="Saving product dispatch location…";
+ try{await api("/api/catalogue/products/"+encodeURIComponent(form.dataset.productId)+"/locations",{method:"POST",body:JSON.stringify(payload)});await loadCatalogueLocations(form.dataset.productId);}
+ catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+});
 async function loadCatalogue(){
  const target=$("#catalogueRecords");if(!target)return;
  try{const data=await api("/api/catalogue/products");const products=data.products||[];$("#catalogueCount").textContent=products.length+" records";
@@ -147,7 +177,7 @@ async function loadCatalogue(){
   if(isAdmin&&p.isPublished)actions+='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
   if(isAdmin&&status!=="archived")actions+='<button class="secondary-button" data-catalogue-action="archive" data-product-id="'+esc(p.id)+'">Archive</button>';
   const stockQuantity=Number(p.stockQuantity||0);const stockAction='<button class="secondary-button" data-catalogue-stock="'+esc(p.id)+'" data-stock-quantity="'+stockQuantity+'">Update stock</button>';
-  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+' · '+stockQuantity+' available · '+(stockQuantity>0?'In stock':'Out of stock')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+stockAction+actions+'</div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
+  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+' · '+stockQuantity+' available · '+(stockQuantity>0?'In stock':'Out of stock')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+stockAction+actions+'<button class="secondary-button" data-catalogue-locations="'+esc(p.id)+'">Manage dispatch locations</button></div><div class="catalogue-location-panel" data-product-locations="'+esc(p.id)+'" hidden></div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
  }).join("");
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#catalogueCount").textContent="Unavailable";}
 }
@@ -650,7 +680,17 @@ document.addEventListener("submit",async event=>{const form=event.target;if(form
 document.addEventListener("change",event=>{if(event.target.matches('#createTaskForm select[name="divisionId"]'))refreshTaskProjectOptions();if(event.target.id==="taskStatusFilter")renderTaskDirectory();});
 document.addEventListener("click",async event=>{const button=event.target.closest("button");if(!button)return;if(button.id==="refreshProjects"){loadProjectsWorkspace();return;}if(button.id==="refreshTasks"){loadTasksWorkspace();return;}if(button.classList.contains("task-save")){const id=button.dataset.taskId,select=document.querySelector('[data-task-status="'+CSS.escape(id)+'"]');if(!select)return;button.disabled=true;try{await api("/api/tasks/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:select.value})});await loadTasksWorkspace();if(currentUser?.roles?.some(r=>["super_admin","executive"].includes(r)))await loadExecutiveOverview();}catch(error){alert(error.message);}finally{button.disabled=false;}}});
 document.addEventListener("submit",async event=>{
- const form=event.target.closest(".store-delivery-quote-form");
+ const rateForm=event.target.closest("#deliveryRateForm");
+  if(rateForm){
+   event.preventDefault();const feedback=$("#deliveryRateFeedback"),button=rateForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(rateForm));
+   const eta=String(v.etaLabel||"").trim(),evidence=String(v.etaEvidence||"").trim();
+   if(Boolean(eta)!==Boolean(evidence)){feedback.textContent="Provide evidence whenever you add an ETA.";return;}
+   button.disabled=true;feedback.textContent="Saving rate securely…";
+   try{await api("/api/store-fulfilment/delivery-rates",{method:"POST",body:JSON.stringify({dispatchState:String(v.dispatchState).trim(),destinationState:String(v.destinationState).trim(),amountNaira:String(v.amountNaira).trim(),etaLabel:eta||undefined,etaEvidence:evidence||undefined})});feedback.textContent="Rate saved.";rateForm.reset();await loadDeliveryRates();}
+   catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+   return;
+  }
+  const form=event.target.closest(".store-delivery-quote-form");
  if(!form)return;
  event.preventDefault();
  const feedback=form.querySelector("[data-quote-feedback]");
