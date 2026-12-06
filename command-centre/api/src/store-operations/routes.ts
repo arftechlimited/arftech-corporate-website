@@ -48,6 +48,31 @@ export function createStoreOperationsRouter(config: { apiBaseUrl?: string; secre
     }
   });
 
+  router.post("/store/orders/:orderId/reconcile-stock", requireAnyRole("super_admin", "executive"), async (req, res) => {
+    const target = platform();
+    if (!target) return res.status(503).json({ error: "store_operations_not_configured" });
+    const orderId = z.string().uuid().safeParse(req.params.orderId);
+    if (!orderId.success) return res.status(400).json({ error: "invalid_order_id" });
+    try {
+      const response = await fetch(target.base + "/api/internal/store/orders/" + orderId.data + "/reconcile-stock", {
+        method: "POST",
+        headers: {
+          "x-arftech-store-operations-secret": target.secret,
+          "content-type": "application/json",
+          "accept": "application/json",
+        },
+        body: JSON.stringify({ orderId: orderId.data }),
+        signal: AbortSignal.timeout(12000),
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => ({ error: "invalid_platform_response" }));
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(response.status).json(data);
+    } catch {
+      return res.status(503).json({ error: "store_stock_reconciliation_unavailable" });
+    }
+  });
+
   router.post("/store/orders/:orderId/delivery-quote", requireAnyRole(...roles), async (req, res) => {
     const target = platform();
     if (!target) return res.status(503).json({ error: "store_operations_not_configured" });
