@@ -17,6 +17,16 @@ function showView(name) {
   document.querySelector("#signed-in-view").hidden = name !== "signed-in";
   document.querySelector("#signin-view").hidden = name === "signed-in";
   showNote("");
+  if (name === "signed-in") {
+    try {
+      const pending = JSON.parse(sessionStorage.getItem("arftech-wallet-store-product") || "null");
+      if (pending && typeof pending.id === "string" && /^[0-9a-f-]{36}$/i.test(pending.id)) {
+        window.location.replace("store.html");
+      }
+    } catch {
+      sessionStorage.removeItem("arftech-wallet-store-product");
+    }
+  }
 }
 function reportError(error) {
   showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
