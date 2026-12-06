@@ -71,11 +71,11 @@ test("delivery quote proxy validates kobo and records the authenticated staff ac
     await withServer("super_admin", async url => {
       const response = await fetch(url + "/api/store/orders/9b9b9b9b-1111-4111-8111-111111111111/delivery-quote", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ amountKobo: 2500, provider: "ARFTECH Logistics", service: "Standard", eta: "2 days" }),
+        body: JSON.stringify({ amountKobo: 2500, provider: "ARFTECH Logistics", service: "Standard", eta: "2 days", etaVerified: true, etaEvidence: "Carrier quote ref 123456" }),
       });
       assert.equal(response.status, 200);
     });
-    assert.deepEqual(requestedBody, { amountKobo: 2500, provider: "ARFTECH Logistics", service: "Standard", eta: "2 days" });
+    assert.deepEqual(requestedBody, { amountKobo: 2500, provider: "ARFTECH Logistics", service: "Standard", eta: "2 days", etaVerified: true, etaEvidence: "Carrier quote ref 123456" });
     assert.equal(requestedHeaders?.get("x-arftech-store-operations-actor"), "staff-subject-1");
     assert.equal(requestedHeaders?.get("x-arftech-store-operations-secret"), secret);
   } finally { globalThis.fetch = original; }
