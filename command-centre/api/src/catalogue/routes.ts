@@ -360,7 +360,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
         id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
         dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
         stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
-        createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
+        createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
       })) });
     } catch {
       res.status(503).json({ error: "product_locations_temporarily_unavailable" });
@@ -397,7 +397,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
           stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
-          createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
+          createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
       res.status(201).json({ location });
@@ -462,7 +462,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
           stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
-          createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
+          createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
       res.setHeader("Cache-Control", "no-store");
