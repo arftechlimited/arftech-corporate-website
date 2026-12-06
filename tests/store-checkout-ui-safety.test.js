@@ -68,7 +68,7 @@ test("customer sign-in returns to the selected Store Wallet checkout", () => {
   assert.match(checkout, /arftech-wallet-store-product/);
   assert.match(checkout, /arftech-wallet-store-return/);
   assert.match(accountLive, /arftech-wallet-store-return/);
-  assert.match(accountLive, /window\.location\.replace\("store\.html"\)/);
+  assert.match(accountLive, /window\.location\.replace\("\/store"\)/);
   assert.match(checkout, /Restore the selected product after the customer signs in/);
 });
 
