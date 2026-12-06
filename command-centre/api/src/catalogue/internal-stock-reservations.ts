@@ -76,9 +76,22 @@ export function createInternalStockReservationsRouter(db:StockDatabase|undefined
     if(!parsed.success){res.status(400).json({error:"invalid_reservation_transition"});return;}
     try{
       const result=await db.transaction(async tx=>{
+        // Keep a single lock order for every stock mutation: product first,
+        // reservation second. Reserve already locks the product before it
+        // expires reservation rows; commit must not invert that order.
+        const initial=await tx.query<{id:string;product_id:string;organisation_id:string}>(
+          "SELECT id,product_id,organisation_id FROM catalogue_stock_reservations WHERE id=$1::uuid",[parsed.data.reservationReference]);
+        const candidate=initial.rows[0];if(!candidate)throw new Error("stock_reservation_not_found");
+        if(parsed.data.action==="commit"){
+          const product=await tx.query<{id:string}>(
+            "SELECT id FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid FOR UPDATE",
+            [candidate.product_id,candidate.organisation_id]);
+          if(!product.rows[0])throw new Error("stock_commit_conflict");
+        }
         const found=await tx.query<{id:string;product_id:string;organisation_id:string;quantity:number;status:string;expires_at:Date|string}>(
           "SELECT id,product_id,organisation_id,quantity,status,expires_at FROM catalogue_stock_reservations WHERE id=$1::uuid FOR UPDATE",[parsed.data.reservationReference]);
         const row=found.rows[0];if(!row)throw new Error("stock_reservation_not_found");
+        if(row.product_id!==candidate.product_id||row.organisation_id!==candidate.organisation_id)throw new Error("stock_reservation_changed");
         const target=parsed.data.action==="commit"?"committed":"released";
         if(row.status===target)return {reservationReference:row.id,status:row.status};
         if(row.status!=="reserved")throw new Error("stock_reservation_not_active");
