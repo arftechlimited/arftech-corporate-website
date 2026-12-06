@@ -102,6 +102,8 @@ jobs:
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_products' AND column_name='stock_quantity' AND data_type='integer')
                 AND to_regclass('public.catalogue_product_locations') IS NOT NULL
                 AND to_regclass('public.store_delivery_state_rates') IS NOT NULL
+                AND to_regclass('public.store_collection_points') IS NOT NULL
+                AND to_regclass('public.store_logistics_partners') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_checkout_stock_reservations' AND column_name='location_id')
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_checkout_stock_reservations' AND column_name='location_snapshot')
                 AND to_regclass('public.user_notifications') IS NOT NULL
