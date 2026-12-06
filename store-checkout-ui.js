@@ -293,6 +293,7 @@
         : "/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic";
       await request(path, { method: "POST", body: JSON.stringify({ serviceLevel }) });
       message.textContent = "Delivery quote calculated. Review the amount and accept before payment.";
+      buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
       if (checkoutType === "wallet") pollAuthenticatedQuote(); else pollOrderQuote();
     } catch (error) {
       message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
@@ -310,6 +311,13 @@
       const result = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/store-checkout");
       const order = result.order || {};
       if (order.delivery_quote_status === "quoted" && Number(order.delivery_quote_amount_kobo) > 0) {
+        const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
+        if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
+          $("[data-wallet-accept]").hidden = true;
+          $("[data-wallet-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No Wallet debit has occurred.";
+          ["[data-wallet-fast]", "[data-wallet-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+          return;
+        }
         const subtotal = Number(order.subtotal_kobo || 0);
         const delivery = Number(order.delivery_quote_amount_kobo);
         $("[data-wallet-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(order.delivery_quote_provider || "ARFTECH delivery") + "</span><strong>" + money(delivery) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + delivery) + "</strong></div>";
@@ -443,6 +451,13 @@
       const subtotal = Number(order.subtotal_kobo || 0);
       const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider };
       if (quote.status === "quoted" && Number(quote.amount_kobo) > 0) {
+        const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
+        if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
+          $("[data-accept-quote]").hidden = true;
+          $("[data-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No payment has been initiated.";
+          ["[data-guest-fast]", "[data-guest-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+          return;
+        }
         $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(quote.provider || "ARFTECH delivery") + "</span><strong>" + money(quote.amount_kobo) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
         $("[data-quote-status]").textContent = "Delivery charge confirmed. Review the final total and accept before continuing.";
         $("[data-accept-quote]").hidden = false;
