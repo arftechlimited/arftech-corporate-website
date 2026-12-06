@@ -53,6 +53,7 @@
           </label>
         </div>
         <label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="16"></label>
+        <label>Dispatch location<select name="locationId" data-guest-location required><option value="">Loading available dispatch locations…</option></select></label>
         <label>Delivery instructions <span>(optional)</span><textarea name="deliveryNote" rows="2" maxlength="220"></textarea></label>
         <button class="store-checkout-primary" type="submit">Prepare order <b>↗</b></button>
       </form>
@@ -78,6 +79,7 @@
           <label>State<input name="state" autocomplete="address-level1" required maxlength="100" placeholder="e.g. FCT"></label>
         </div>
         <label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="20"></label>
+        <label>Dispatch location<select name="locationId" data-wallet-location required><option value="">Loading available dispatch locations…</option></select></label>
         <label>Delivery instructions <span>(optional)</span><textarea name="instructions" rows="2" maxlength="500"></textarea></label>
         <button class="store-checkout-primary" type="submit">Prepare Wallet order <b>↗</b></button>
       </form>
@@ -97,7 +99,7 @@
   `;
   document.body.append(dialog);
 
-  const state = { product: null, orderId: null, accessToken: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
+  const state = { product: null, productLocations: [], orderId: null, accessToken: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
   const $ = (selector) => dialog.querySelector(selector);
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
@@ -128,6 +130,43 @@
     return data;
   };
 
+
+  async function loadProductLocations() {
+    const guestSelect = $("[data-guest-location]");
+    const walletSelect = $("[data-wallet-location]");
+    [guestSelect, walletSelect].forEach(select => {
+      if (select) select.innerHTML = '<option value="">Loading available dispatch locations…</option>';
+    });
+    try {
+      const result = await request("/api/store/products/" + encodeURIComponent(state.product.id) + "/locations");
+      state.productLocations = Array.isArray(result.locations) ? result.locations : [];
+      const options = state.productLocations.map(location =>
+        '<option value="' + escapeHTML(location.id) + '">' +
+        escapeHTML(location.state + " · " + location.city + " · " + location.dispatchPoint) +
+        ' — ' + money(Math.round(Number(location.unitPrice) * 100)) +
+        ' · ' + Number(location.stockQuantity) + ' available</option>'
+      ).join("");
+      [guestSelect, walletSelect].forEach(select => {
+        if (!select) return;
+        select.innerHTML = '<option value="">Choose dispatch location</option>' + options;
+        select.disabled = state.productLocations.length === 0;
+      });
+      if (!state.productLocations.length) {
+        status("This product has no active dispatch location with available stock. Checkout is unavailable until ARFTECH records stock at a dispatch point.");
+      }
+    } catch (error) {
+      state.productLocations = [];
+      [guestSelect, walletSelect].forEach(select => {
+        if (select) { select.innerHTML = '<option value="">Dispatch locations unavailable</option>'; select.disabled = true; }
+      });
+      status("We could not verify the product dispatch locations. Please try again later. No payment was taken.");
+    }
+  }
+  function selectedLocationId(selector) {
+    const id = $(selector)?.value || "";
+    return state.productLocations.some(location => location.id === id) ? id : null;
+  }
+
   const close = () => { stopPolling(); dialog.close(); };
   $(".store-checkout-close").addEventListener("click", close);
   dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
@@ -157,6 +196,7 @@
 
   $("[data-guest-checkout]").addEventListener("click", () => {
     showPanel("form");
+    loadProductLocations();
     $("[data-form-title]").textContent = "Guest delivery details";
     status("Complete your contact and delivery details. Payment will not start until you accept the confirmed delivery total.");
   });
@@ -185,6 +225,7 @@
     state.accessToken = null;
     state.walletIdempotencyKey = crypto.randomUUID().replaceAll("-", "");
     showPanel("wallet");
+    loadProductLocations();
     $("[data-wallet-form]").hidden = false;
     $("[data-wallet-quote]").hidden = true;
     $("[data-wallet-confirm]").hidden = true;
@@ -198,6 +239,8 @@
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const fields = new FormData(form);
+    const locationId = selectedLocationId("[data-wallet-location]");
+    if (!locationId) { status("Choose an available product dispatch location before preparing the Wallet order."); return; }
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     button.textContent = "Preparing order…";
@@ -207,7 +250,7 @@
         body: JSON.stringify({
           paymentMethod: "wallet",
           idempotencyKey: state.walletIdempotencyKey,
-          items: [{ productId: state.product.id, quantity: 1 }]
+          items: [{ productId: state.product.id, quantity: 1, locationId }]
         })
       });
       state.orderId = order.order.id;
@@ -346,6 +389,8 @@
       return;
     }
     const fields = new FormData(form);
+    const locationId = selectedLocationId("[data-guest-location]");
+    if (!locationId) { status("Choose an available product dispatch location before preparing the order."); return; }
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     submit.textContent = "Preparing secure order…";
@@ -356,7 +401,7 @@
       const payload = {
         paymentMethod: "paystack",
         idempotencyKey,
-        items: [{ productId: state.product.id, quantity: 1 }],
+        items: [{ productId: state.product.id, quantity: 1, locationId }],
         customer: {
           fullName: String(fields.get("fullName")).trim(),
           phone: String(fields.get("phone")).trim(),
