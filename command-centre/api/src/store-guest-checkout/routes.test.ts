@@ -99,3 +99,60 @@ test("Fast guest delivery cannot silently fall back to a Normal rate", async () 
     assert.deepEqual(await response.json(), { error: "delivery_rates_unavailable" });
   });
 });
+
+test("guest delivery acceptance commits the quoted total only with live stock reservations", async () => {
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            payment_status: "pending", delivery_quote_status: "quoted", delivery_quote_amount_kobo: 500,
+            delivery_quote_expires_at: new Date(Date.now() + 60_000), subtotal_kobo: 2500, stock_commit_status: "pending" }] };
+        }
+        if (sql.includes("JOIN public.catalogue_checkout_stock_reservations")) return { rows: [{ id: "reservation-1" }] };
+        if (sql.includes("count(*)")) return { rows: [{ count: 1 }] };
+        if (sql.includes("UPDATE public.store_guest_orders")) return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", grand_total_kobo: 3000 }] };
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ accept: true }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { order: {
+      id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", grand_total_kobo: 3000, currency: "NGN",
+    } });
+  });
+});
+
+test("guest delivery acceptance refuses expired or missing stock reservations", async () => {
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            payment_status: "pending", delivery_quote_status: "quoted", delivery_quote_amount_kobo: 500,
+            delivery_quote_expires_at: new Date(Date.now() + 60_000), subtotal_kobo: 2500, stock_commit_status: "pending" }] };
+        }
+        if (sql.includes("JOIN public.catalogue_checkout_stock_reservations")) return { rows: [] };
+        if (sql.includes("count(*)")) return { rows: [{ count: 1 }] };
+        throw new Error("acceptance_must_not_update_order");
+      },
+    }),
+  };
+  await withServer(database, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ accept: true }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "guest_order_stock_reservations_expired" });
+  });
+});
