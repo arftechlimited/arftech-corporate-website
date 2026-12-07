@@ -127,8 +127,8 @@ async function settleVerifiedCharge(
       deliveryTotalKobo: Number(order.delivery_total_kobo),
       grandTotalKobo: amount,
       deliveryQuoteExpiresAt: order.delivery_quote_expires_at,
-    }, reservationRows);
-    if (!ready || reservationRows.length !== productIds.rows.length) return "not_ready";
+    }, reservationRows.rows);
+    if (!ready || reservationRows.rows.length !== productIds.rows.length) return "not_ready";
 
     const inserted = await tx.query<{ id: string }>(
       `INSERT INTO public.store_guest_order_payment_events
@@ -145,7 +145,7 @@ async function settleVerifiedCharge(
        SET status='committed',updated_at=now()
        WHERE id = ANY($1::uuid[]) AND status='reserved' AND expires_at>now()
        RETURNING id`,
-      [reservationRows.map(row => row.id)],
+      [reservationRows.rows.map(row => row.id)],
     );
     if (committed.rows.length !== reservationRows.length) {
       throw new Error("stock_reservation_commit_incomplete");
@@ -185,6 +185,8 @@ export function registerGuestPaystackRoutes(
 
     let order: PaymentOrder | null;
     let reference: string;
+    let cachedAuthorizationUrl: string | null = null;
+    let cachedAccessCode: string | null = null;
     try {
       const reserved = await database.transaction(async tx => {
         const current = await loadLockedOrder(tx, id.data, hashGuestToken(token));
@@ -219,14 +221,16 @@ export function registerGuestPaystackRoutes(
       });
       order = reserved.order;
       reference = reserved.reference;
+      cachedAuthorizationUrl = reserved.authorizationUrl;
+      cachedAccessCode = reserved.accessCode;
     } catch (error) {
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
       const message = error instanceof Error ? error.message : "";
       return fail(res, status, ["guest_order_not_found","guest_order_not_ready_for_payment","guest_order_stock_reservations_expired"].includes(message) ? message : "paystack_temporarily_unavailable");
     }
 
-    if (reserved.authorizationUrl && reserved.accessCode) {
-      return res.status(200).json({ authorization_url: reserved.authorizationUrl, access_code: reserved.accessCode, reference });
+    if (cachedAuthorizationUrl && cachedAccessCode) {
+      return res.status(200).json({ authorization_url: cachedAuthorizationUrl, access_code: cachedAccessCode, reference });
     }
     try {
       const result = await initializePaystackTransaction({
