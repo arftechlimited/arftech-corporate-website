@@ -83,8 +83,8 @@ async function settleVerifiedCharge(
   reference: string,
   eventId: string,
   eventType: string,
-  transaction: { status: string; reference: string; amount: number; currency: string; customer?: { email?: string | null } | null },
-): Promise<"paid" | "duplicate" | "not_ready" | "mismatch" | "not_found"> {
+  transaction: { status: string; reference: string; amount: number; currency: string; paid_at?: string | null; customer?: { email?: string | null } | null },
+): Promise<"paid" | "duplicate" | "reconciliation_required" | "not_ready" | "mismatch" | "not_found"> {
   return database.transaction(async tx => {
     const found = await tx.query<PaymentOrder>(
       `SELECT id,status,payment_status,stock_commit_status,delivery_quote_status,
@@ -98,8 +98,28 @@ async function settleVerifiedCharge(
     const order = found.rows[0];
     if (!order) return "not_found";
     if (order.status === "paid" && order.payment_status === "paid" && order.stock_commit_status === "committed") return "duplicate";
+    if (order.status === "payment_reconciliation_required" && order.payment_status === "paid") return "reconciliation_required";
     const amount = Number(order.grand_total_kobo);
     if (!isPaystackChargeForOrder(transaction, { reference, amountKobo: amount, email: order.customer_email })) return "mismatch";
+
+    // Webhook and server verification converge on one ledger key per Paystack
+    // reference. The order row is locked above, serializing both entry points.
+    const eventResult = await tx.query<{ id: string; processing_status: string }>(
+      `INSERT INTO public.store_guest_order_payment_events
+       (order_id,provider_event_id,paystack_reference,event_type,processing_status,
+        verified_amount_kobo,verified_currency,verified_customer_email,provider_paid_at)
+       VALUES ($1::uuid,$2,$3,$4,'received',$5,$6,$7,$8::timestamptz)
+       ON CONFLICT (provider_event_id) DO UPDATE
+         SET provider_event_id=EXCLUDED.provider_event_id
+       RETURNING id,processing_status`,
+      [orderId, `paystack:${reference}`, reference, eventType, transaction.amount,
+        transaction.currency, transaction.customer?.email?.toLowerCase() ?? null,
+        transaction.paid_at ?? null],
+    );
+    const paymentEvent = eventResult.rows[0];
+    if (!paymentEvent) throw new Error("paystack_payment_event_not_persisted");
+    if (paymentEvent.processing_status === "processed") return "duplicate";
+    if (paymentEvent.processing_status === "reconciliation_required") return "reconciliation_required";
 
     // Match the stock service lock order: products first, then reservations.
     const productIds = await tx.query<{ product_id: string }>(
@@ -128,17 +148,34 @@ async function settleVerifiedCharge(
       grandTotalKobo: amount,
       deliveryQuoteExpiresAt: order.delivery_quote_expires_at,
     }, reservationRows.rows.map(row => ({ status: row.status, expiresAt: row.expires_at, quantity: row.quantity })));
-    if (!ready || reservationRows.rows.length !== productIds.rows.length) return "not_ready";
-
-    const inserted = await tx.query<{ id: string }>(
-      `INSERT INTO public.store_guest_order_payment_events
-       (order_id,provider_event_id,paystack_reference,event_type,processing_status)
-       VALUES ($1::uuid,$2,$3,$4,'received')
-       ON CONFLICT (provider_event_id) DO NOTHING
-       RETURNING id`,
-      [orderId, eventId, reference, eventType],
-    );
-    if (!inserted.rows[0]) return "duplicate";
+    if (!ready || productIds.rows.length === 0 || reservationRows.rows.length !== productIds.rows.length) {
+      const reason = order.delivery_quote_status !== "accepted" || !order.delivery_quote_expires_at
+        || new Date(order.delivery_quote_expires_at).getTime() <= Date.now()
+        ? "delivery_quote_expired"
+        : productIds.rows.length === 0 || reservationRows.rows.length !== productIds.rows.length
+          ? "stock_reservation_missing"
+          : reservationRows.rows.some(row => row.status !== "reserved" || new Date(row.expires_at).getTime() <= Date.now())
+            ? "stock_reservation_expired" : "stock_commit_conflict";
+      const reconciled = await tx.query<{ id: string }>(
+        `UPDATE public.store_guest_orders
+         SET payment_status='paid',status='payment_reconciliation_required',
+             payment_reconciliation_reason=$2,payment_reconciliation_required_at=now(),updated_at=now()
+         WHERE id=$1::uuid AND paystack_reference=$3
+           AND payment_status IN ('pending','processing')
+           AND stock_commit_status IN ('pending','released')
+           AND status IN ('awaiting_payment','expired','cancelled')
+         RETURNING id`,
+        [orderId, reason, reference],
+      );
+      if (!reconciled.rows[0]) throw new Error("guest_order_reconciliation_state_conflict");
+      await tx.query(
+        `UPDATE public.store_guest_order_payment_events
+         SET processing_status='reconciliation_required',processed_at=now()
+         WHERE id=$1::uuid`,
+        [paymentEvent.id],
+      );
+      return "reconciliation_required";
+    }
 
     const committed = await tx.query<{ id: string }>(
       `UPDATE public.catalogue_checkout_stock_reservations
@@ -163,7 +200,7 @@ async function settleVerifiedCharge(
       `UPDATE public.store_guest_order_payment_events
        SET processing_status='processed',processed_at=now()
        WHERE id=$1::uuid`,
-      [inserted.rows[0].id],
+      [paymentEvent.id],
     );
     return "paid";
   });
@@ -279,9 +316,10 @@ export function registerGuestPaystackRoutes(
         reference: order.paystack_reference, amountKobo: Number(order.grand_total_kobo), email: order.customer_email,
       })) return fail(res, 409, "paystack_transaction_not_confirmed");
       const result = await settleVerifiedCharge(database, id.data, order.paystack_reference,
-        `verify:${order.paystack_reference}`, "server_verify", verified);
+        `paystack:${order.paystack_reference}`, "server_verify", verified);
       if (result === "paid" || result === "duplicate") return res.status(200).json({ status: "paid", reference: order.paystack_reference });
-      return fail(res, result === "not_ready" ? 409 : 409, result === "not_ready" ? "guest_order_stock_reservations_expired" : "paystack_transaction_not_confirmed");
+      if (result === "reconciliation_required") return res.status(202).json({ status: "payment_reconciliation_required", reference: order.paystack_reference });
+      return fail(res, 409, "paystack_transaction_not_confirmed");
     } catch {
       return fail(res, 503, "paystack_verification_temporarily_unavailable");
     }
@@ -313,9 +351,10 @@ export function registerGuestPaystackRoutes(
         reference, amountKobo: Number(order.grand_total_kobo), email: order.customer_email,
       })) return fail(res, 409, "paystack_transaction_not_confirmed");
       const result = await settleVerifiedCharge(database, order.id, reference,
-        `charge.success:${reference}`, "charge.success", verified);
+        `paystack:${reference}`, "charge.success", verified);
       if (result === "paid" || result === "duplicate") return res.status(200).json({ received: true, status: result });
-      return fail(res, result === "not_ready" ? 409 : 409, "guest_order_not_ready_for_settlement");
+      if (result === "reconciliation_required") return res.status(200).json({ received: true, status: "payment_reconciliation_required" });
+      return fail(res, 409, "paystack_transaction_not_confirmed");
     } catch {
       return fail(res, 503, "paystack_webhook_temporarily_unavailable");
     }
