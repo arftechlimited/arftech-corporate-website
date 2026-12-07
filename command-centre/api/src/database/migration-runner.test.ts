@@ -80,17 +80,13 @@ test("migration runner refuses an empty migration directory", async () => {
 });
 
 test("all pinned legacy migration aliases require exact production checksum matches", () => {
-  const legacyName = "0047_catalogue_stock_reservations.sql";
-  const currentName = "0048_catalogue_stock_reservations.sql";
-  const checksum = "0944ab999e85697be717424b63e779481c30b9515f2ef41053fd9f4db6cf4d6a";
-  const known = new Map([[legacyName, checksum]]);
-  assert.equal(isLegacyMigrationApplied(currentName, checksum, known), true);
-  const communications = LEGACY_MIGRATION_ALIASES["0044_crm_support_communications.sql"];
-  assert.ok(communications);
-  assert.equal(isLegacyMigrationApplied("0044_crm_support_communications.sql", communications.checksum, new Map([[communications.legacyName, communications.checksum]])), true);
-  assert.throws(
-    () => isLegacyMigrationApplied(currentName, "f".repeat(64), known),
-    /Legacy migration alias checksum mismatch/,
-  );
-  assert.equal(isLegacyMigrationApplied(currentName, checksum, new Map()), false);
+  for (const [currentName, alias] of Object.entries(LEGACY_MIGRATION_ALIASES)) {
+    const known = new Map([[alias.legacyName, alias.checksum]]);
+    assert.equal(isLegacyMigrationApplied(currentName, alias.checksum, known), true);
+    assert.throws(
+      () => isLegacyMigrationApplied(currentName, "f".repeat(64), known),
+      /Legacy migration alias checksum mismatch/,
+    );
+    assert.equal(isLegacyMigrationApplied(currentName, alias.checksum, new Map()), false);
+  }
 });
