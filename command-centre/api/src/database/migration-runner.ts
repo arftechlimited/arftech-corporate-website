@@ -18,6 +18,44 @@ export interface MigrationRunResult {
   alreadyApplied: string[];
 }
 
+
+// These aliases preserve historical production filenames without rewriting
+// schema_migrations. Each pinned checksum must match BOTH the recorded legacy
+// row and the current migration file before the runner skips that file.
+export const LEGACY_MIGRATION_ALIASES: Record<string, { legacyName: string; checksum: string }> = {
+  "0045_crm_support_feedback.sql": {
+    legacyName: "0044_crm_support_feedback.sql",
+    checksum: "da860f942bf39bd6e94ec4accc0479894f0e050682ce0b7df0e0413b731cd9b4",
+  },
+  "0046_product_stock_quantity.sql": {
+    legacyName: "0045_product_stock_quantity.sql",
+    checksum: "1778596160c419859d3eaa4b072998204ddd34ff59b2a1d353a735dbe52bb5b4",
+  },
+  "0047_digital_service_pricing.sql": {
+    legacyName: "0046_digital_service_pricing.sql",
+    checksum: "9efa499af49d2937c886250feed808bee2d47cbff904138eb98b1aab384ea1c2",
+  },
+  "0048_catalogue_stock_reservations.sql": {
+    legacyName: "0047_catalogue_stock_reservations.sql",
+    checksum: "0944ab999e85697be717424b63e779481c30b9515f2ef41053fd9f4db6cf4d6a",
+  },
+};
+
+export function isLegacyMigrationApplied(
+  name: string,
+  checksum: string,
+  known: ReadonlyMap<string, string>,
+): boolean {
+  const alias = LEGACY_MIGRATION_ALIASES[name];
+  if (!alias) return false;
+  const recordedLegacyChecksum = known.get(alias.legacyName);
+  if (!recordedLegacyChecksum) return false;
+  if (recordedLegacyChecksum !== alias.checksum || checksum !== alias.checksum) {
+    throw new Error(`Legacy migration alias checksum mismatch: ${name} (recorded as ${alias.legacyName})`);
+  }
+  return true;
+}
+
 interface AppliedMigration {
   name: string;
   checksum: string;
@@ -60,6 +98,11 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
       const sql = await readFile(join(options.directory, name), "utf8");
       const checksum = createHash("sha256").update(sql).digest("hex");
       const previous = known.get(name);
+
+      if (!previous && isLegacyMigrationApplied(name, checksum, known)) {
+        alreadyApplied.push(name);
+        continue;
+      }
 
       if (previous) {
         if (previous !== checksum) throw new Error(`Migration checksum mismatch: ${name}`);
