@@ -1,0 +1,19 @@
+name = "arftech-command-centre-candidate"
+main = "src/cloudflare-worker.ts"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+keep_vars = true
+
+# Official Command Centre Worker. This is the production Hyperdrive binding.
+# Keep routes managed in the Cloudflare dashboard; this file does not alter hostnames.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "d4e16d6e98624bb5a4503a604a090ef4"
+
+[assets]
+directory = "../web"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
