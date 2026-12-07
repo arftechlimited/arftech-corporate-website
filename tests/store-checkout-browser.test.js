@@ -227,10 +227,11 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
 test('browser E2E: enquiry-only and unavailable products never show checkout controls', async () => {
   const page = await browser.newPage()
   const products = [
-    {id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Enquiry-only product',price:null,stockQuantity:0,category:'Agriculture',description:'Enquiry-only catalogue item'},
-    {id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'Price but no stock',price:'250.00',stockQuantity:0,category:'Agriculture',description:'Temporarily unavailable item'},
-    {id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',name:'Stock but no price',price:null,stockQuantity:5,category:'Agriculture',description:'Enquiry-only item'},
-    {id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',name:'Purchasable product',price:'100.00',stockQuantity:3,category:'Agriculture',description:'Available for checkout'},
+    {id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Enquiry-only product',price:null,stockQuantity:0,paymentEnabled:true,category:'Agriculture',description:'Enquiry-only catalogue item'},
+    {id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'Price but no stock',price:'250.00',stockQuantity:0,paymentEnabled:true,category:'Agriculture',description:'Temporarily unavailable item'},
+    {id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',name:'Stock but no price',price:null,stockQuantity:5,paymentEnabled:true,category:'Agriculture',description:'Enquiry-only item'},
+    {id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',name:'Purchasable product',price:'100.00',stockQuantity:3,paymentEnabled:true,category:'Agriculture',description:'Available for checkout'},
+    {id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',name:'Payment disabled product',price:'100.00',stockQuantity:3,paymentEnabled:false,category:'Agriculture',description:'Not enabled for online payment'},
   ]
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products})}))
@@ -239,7 +240,7 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   await page.goto(base + '/store.html')
   const card = name => page.locator('.store-product-card').filter({has:page.getByRole('heading',{name})})
   await page.getByRole('heading',{name:'Purchasable product'}).waitFor()
-  for (const name of ['Enquiry-only product','Price but no stock','Stock but no price']) {
+  for (const name of ['Enquiry-only product','Price but no stock','Stock but no price','Payment disabled product']) {
     assert.equal(await card(name).locator('.store-pay-button').count(),0, name + ' must not show a checkout button')
     assert.equal(await card(name).locator('.store-enquire-button').count(),1, name + ' must retain enquiry')
   }
