@@ -215,7 +215,8 @@ function renderStore(selectedCategory = "All categories") {
     productRoot.innerHTML = visible.map(item => {
       const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
       const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
-      const canCheckout = hasPrice && stockQuantity > 0;
+      const paymentEnabled = item.paymentEnabled === true;
+      const canCheckout = hasPrice && stockQuantity > 0 && paymentEnabled;
       const stockLabel = !hasPrice ? "" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.slice(0, 3).filter(url => typeof url === "string" && url.startsWith("https://")) : [];
       const image = images[0] ? displayImageUrl(images[0]) : "";
