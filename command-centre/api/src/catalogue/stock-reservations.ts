@@ -119,7 +119,7 @@ export function createCatalogueStockReservationRouter(
             [input.productId],
           );
           const product = productResult.rows[0];
-          if (!product || product.price === null) throw Object.assign(new Error("product_unavailable"), { statusCode: 404 });
+          if (!product || product.price === null || !Number.isFinite(Number(product.price)) || Number(product.price) <= 0) throw Object.assign(new Error("product_unavailable"), { statusCode: 404 });
           const expired = await tx.query<{ quantity:number; location_id:string|null }>(
             `UPDATE public.catalogue_checkout_stock_reservations SET status='expired',updated_at=now()
              WHERE product_id=$1::uuid AND status='reserved' AND expires_at<=now()
