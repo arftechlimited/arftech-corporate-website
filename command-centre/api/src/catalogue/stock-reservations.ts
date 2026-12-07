@@ -156,6 +156,12 @@ export function createCatalogueStockReservationRouter(
             unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
             locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point};
           }
+          // The actual dispatch location is authoritative for both price and stock.
+          // Never reserve a product whose location has no valid selling price or stock.
+          if (!Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0 ||
+              !Number.isSafeInteger(availableStock) || availableStock < 1) {
+            throw Object.assign(new Error("product_location_unavailable"), { statusCode: 409 });
+          }
           const replay = await tx.query<{
             id: string; order_reference: string; quantity: number; customer_id: string | null;
             guest_token_hash: string | null; status: string; expires_at: Date | string;
