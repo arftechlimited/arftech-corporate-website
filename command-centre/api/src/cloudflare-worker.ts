@@ -3,6 +3,7 @@ import { httpServerHandler } from "cloudflare:node";
 interface Env {
   HYPERDRIVE: { connectionString: string };
   ASSETS: { fetch(request: Request): Promise<Response> };
+  RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
 }
 
@@ -87,10 +88,13 @@ export default {
         errorName: details.name,
         errorMessage: details.message,
       });
-      return Response.json(
-        { status: "unavailable", service: "arftech-command-centre" },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
-      );
+      const body = env.RUNTIME_DIAGNOSTICS === "true"
+        ? { status: "unavailable", service: "arftech-command-centre", diagnostic: details }
+        : { status: "unavailable", service: "arftech-command-centre" };
+      return Response.json(body, {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
     }
   },
 };
