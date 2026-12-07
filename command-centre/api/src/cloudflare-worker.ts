@@ -40,11 +40,11 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       process.env.PG_CLIENT_PER_OPERATION = "true";
       process.env.CLOUDFLARE_WORKER = "true";
 
-      // Import after Worker bindings are available. server.ts creates and listens
-      // on the Node HTTP server; httpServerHandler({ port }) then returns the
-      // Worker-compatible Request -> Response adapter for that listening server.
-      await import("./server.js");
-      const handler = httpServerHandler({ port: API_PORT });
+      // Import after Worker bindings are available. server.ts exports the exact
+      // Node HTTP server instance created by Express. Passing that instance avoids
+      // a second port lookup and uses Cloudflare's direct-server adapter path.
+      const { server } = await import("./server.js");
+      const handler = httpServerHandler(server);
       if (typeof handler !== "function") {
         throw new TypeError("cloudflare_http_server_handler_not_callable");
       }
