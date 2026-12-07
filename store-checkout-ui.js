@@ -201,6 +201,7 @@
     const remove = event.target.closest("[data-cart-remove]");
     const id = plus?.dataset.cartPlus || minus?.dataset.cartMinus || remove?.dataset.cartRemove;
     if (!id) return;
+    if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before changing the cart."); return; }
     const item = state.cart.find(entry => entry.id === id);
     if (!item) return;
     if (remove) state.cart = state.cart.filter(entry => entry.id !== id);
@@ -229,6 +230,7 @@
     const button = event.target.closest(".store-pay-button");
     if (!button || button.disabled) return;
     event.preventDefault();
+    if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before adding more products."); return; }
     const card = button.closest(".store-product-card");
     const product = {
       id: button.dataset.checkoutId,
