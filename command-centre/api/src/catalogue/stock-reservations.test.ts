@@ -89,7 +89,7 @@ test("stock reservation endpoint rejects missing internal credentials", async ()
   } finally { server.close(); await once(server, "close"); }
 });
 
-test("reservation decrements available stock and replays idempotently", async () => {
+test("authenticated Wallet reservation automatically selects Zuba and replays idempotently", async () => {
   const state = fakeDatabase();
   const { server, url } = await start(state.db);
   const payload = { action: "reserve", productId, orderReference: orderId, idempotencyKey, customerId, quantity: 2 };
