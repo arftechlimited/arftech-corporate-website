@@ -29,8 +29,6 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         throw new Error("hyperdrive_binding_missing");
       }
 
-      // The existing server bootstrap reads its configuration from process.env.
-      // Copy only string-valued Worker bindings; never stringify resource objects.
       for (const [name, value] of Object.entries(env)) {
         if (typeof value === "string") process.env[name] = value;
       }
@@ -40,11 +38,16 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       process.env.PG_CLIENT_PER_OPERATION = "true";
       process.env.CLOUDFLARE_WORKER = "true";
 
-      // Import after Worker bindings are available. server.ts exports the exact
-      // Node HTTP server instance created by Express. Passing that instance avoids
-      // a second port lookup and uses Cloudflare's direct-server adapter path.
       const { server } = await import("./server.js");
+      console.log("cloudflare_http_server_instance", {
+        serverType: server?.constructor?.name ?? typeof server,
+        listenType: typeof server?.listen,
+        addressType: typeof server?.address,
+      });
       const handler = httpServerHandler(server);
+      console.log("cloudflare_http_server_handler_created", {
+        handlerType: typeof handler,
+      });
       if (typeof handler !== "function") {
         throw new TypeError("cloudflare_http_server_handler_not_callable");
       }
@@ -64,8 +67,6 @@ export default {
       if (response.status !== 404 || isApiPath || !["GET", "HEAD"].includes(request.method)) {
         return response;
       }
-      // The Express app deliberately skips filesystem static serving in Workers.
-      // Cloudflare Assets owns the dashboard files and immutable static assets.
       const assetResponse = await env.ASSETS.fetch(request);
       if (assetResponse.headers.get("content-type")?.includes("text/html")) {
         const headers = new Headers(assetResponse.headers);
