@@ -38,6 +38,13 @@ function reconciliationDatabase(options: { quoteExpiresAt?: Date; reservationExp
               quantity: 1,
             }] };
           }
+          if (sql.includes("SELECT count(*)::int AS count") && sql.includes("catalogue_checkout_stock_reservations")) {
+            const expiresAt = options.reservationExpiresAt ?? new Date(Date.now() - 60_000);
+            return { rows: [{ count: expiresAt.getTime() > Date.now() ? 1 : 0 }] };
+          }
+          if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations")) {
+            return { rows: [{ id: "6c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a" }] };
+          }
           if (sql.includes("INSERT INTO public.store_guest_order_payment_events")) {
             return { rows: [{ id: "7c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", processing_status: "received" }] };
           }
@@ -101,4 +108,16 @@ test("webhook and verification settlement use the same Paystack reference ledger
   const verifyKey = verification.calls.find(call => call.sql.includes("INSERT INTO public.store_guest_order_payment_events"))?.values[1];
   assert.equal(webhookKey, "paystack:ARFTESTREFERENCE");
   assert.equal(verifyKey, webhookKey);
+});
+
+test("valid verified Paystack charge commits stock and marks the payment event processed", async () => {
+  const { database, calls } = reconciliationDatabase({
+    reservationExpiresAt: new Date(Date.now() + 60_000),
+  });
+  const result = await settleVerifiedCharge(database, "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
+    "ARFTESTREFERENCE", "charge.success", successfulCharge);
+  assert.equal(result, "paid");
+  assert.ok(calls.some(call => call.sql.includes("UPDATE public.catalogue_checkout_stock_reservations")));
+  assert.ok(calls.some(call => call.sql.includes("SET payment_status='paid',stock_commit_status='committed',status='paid'")));
+  assert.ok(calls.some(call => call.sql.includes("processing_status='processed'")));
 });
