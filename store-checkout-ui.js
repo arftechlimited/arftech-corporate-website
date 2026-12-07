@@ -53,7 +53,6 @@
           </label>
         </div>
         <label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="16"></label>
-        <label>Dispatch location<select name="locationId" data-guest-location required><option value="">Loading available dispatch locations…</option></select></label>
         <label>Delivery instructions <span>(optional)</span><textarea name="deliveryNote" rows="2" maxlength="220"></textarea></label>
         <button class="store-checkout-primary" type="submit">Prepare order <b>↗</b></button>
       </form>
@@ -61,7 +60,7 @@
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
-      <p class="store-checkout-help" data-quote-status>Choose Fast or Normal delivery. No payment will start until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button></div>
+      <p class="store-checkout-help" data-quote-status>Fast delivery is calculated automatically from ARFTECH’s dispatch location and your delivery state. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
@@ -196,7 +195,6 @@
 
   $("[data-guest-checkout]").addEventListener("click", () => {
     showPanel("form");
-    loadProductLocations();
     $("[data-form-title]").textContent = "Guest delivery details";
     status("Complete your contact and delivery details. Payment will not start until you accept the confirmed delivery total.");
   });
@@ -301,7 +299,6 @@
     }
   }
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
-  $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
   $("[data-wallet-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "wallet"));
   $("[data-wallet-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "wallet"));
 
@@ -397,8 +394,6 @@
       return;
     }
     const fields = new FormData(form);
-    const locationId = selectedLocationId("[data-guest-location]");
-    if (!locationId) { status("Choose an available product dispatch location before preparing the order."); return; }
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     submit.textContent = "Preparing secure order…";
@@ -409,7 +404,7 @@
       const payload = {
         paymentMethod: "paystack",
         idempotencyKey,
-        items: [{ productId: state.product.id, quantity: 1, locationId }],
+        items: [{ productId: state.product.id, quantity: 1 }],
         customer: {
           fullName: String(fields.get("fullName")).trim(),
           phone: String(fields.get("phone")).trim(),
@@ -455,7 +450,7 @@
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
           $("[data-accept-quote]").hidden = true;
           $("[data-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No payment has been initiated.";
-          ["[data-guest-fast]", "[data-guest-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+          ["[data-guest-fast]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
           return;
         }
         $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(quote.provider || "ARFTECH delivery") + "</span><strong>" + money(quote.amount_kobo) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
