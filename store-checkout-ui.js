@@ -98,7 +98,14 @@
   `;
   document.body.append(dialog);
 
-  const state = { product: null, productLocations: [], orderId: null, accessToken: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
+  const cartButton = document.createElement("button");
+  cartButton.type = "button";
+  cartButton.className = "store-cart-launch";
+  cartButton.textContent = "Cart (0)";
+  cartButton.setAttribute("aria-label", "Open shopping cart");
+  productRoot.parentElement.insertBefore(cartButton, productRoot);
+
+  const state = { cart: [], product: null, productLocations: [], orderId: null, accessToken: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
   const $ = (selector) => dialog.querySelector(selector);
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
@@ -166,6 +173,33 @@
     return state.productLocations.some(location => location.id === id) ? id : null;
   }
 
+  function renderCart() {
+    const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
+    cartButton.textContent = "Cart (" + count + ")";
+    cartButton.disabled = count === 0;
+    cartButton.setAttribute("aria-label", "Open shopping cart with " + count + " items");
+    const lines = state.cart.map(item =>
+      '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' × ' + item.quantity + '</span><strong>' + money(Math.round(item.price * 100) * item.quantity) + '</strong></div>'
+    ).join("");
+    const subtotal = state.cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    $("[data-checkout-product]").innerHTML = lines
+      ? lines + '<div class="store-cart-line store-cart-subtotal"><strong>Cart subtotal</strong><strong>' + money(subtotal) + '</strong></div>'
+      : "Your cart is empty.";
+    const walletChoice = $("[data-wallet-checkout]");
+    if (walletChoice) {
+      walletChoice.hidden = state.cart.length > 1;
+      walletChoice.title = state.cart.length > 1 ? "Wallet checkout currently supports one product at a time." : "";
+    }
+  }
+  cartButton.addEventListener("click", () => {
+    if (!state.cart.length) return;
+    state.product = state.cart[0];
+    renderCart();
+    showPanel("choices");
+    status("Review your cart. Choose guest Paystack checkout to order all listed products together.");
+    dialog.showModal();
+  });
+
   const close = () => { stopPolling(); dialog.close(); };
   $(".store-checkout-close").addEventListener("click", close);
   dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
@@ -175,22 +209,28 @@
     if (!button || button.disabled) return;
     event.preventDefault();
     const card = button.closest(".store-product-card");
-    state.product = {
+    const product = {
       id: button.dataset.checkoutId,
       name: button.dataset.checkoutName || card?.querySelector("h3")?.textContent?.trim() || "Selected product",
       price: Number(button.dataset.checkoutPrice || 0),
       stock: Number(button.dataset.checkoutStock || 0)
     };
-    state.orderId = null;
-    state.accessToken = null;
-    state.customerToken = null;
-    state.walletQuoteAccepted = false;
-    stopPolling();
-    $("[data-checkout-product]").textContent = state.product.name + " · " + "₦" + state.product.price.toLocaleString("en-NG");
-    $("[data-wallet-product]").textContent = state.product.name;
-    $(".store-checkout-status").textContent = "";
-    showPanel("choices");
-    dialog.showModal();
+    if (!/^[0-9a-f-]{36}$/i.test(product.id) || !Number.isFinite(product.price) || product.price <= 0 || product.stock < 1) {
+      status("This product is not currently eligible for checkout.");
+      return;
+    }
+    const existing = state.cart.find(item => item.id === product.id);
+    if (existing) {
+      if (existing.quantity >= product.stock || existing.quantity >= 100) {
+        status("The available stock limit for " + product.name + " has been reached.");
+        return;
+      }
+      existing.quantity += 1;
+    } else {
+      state.cart.push({ ...product, quantity: 1 });
+    }
+    renderCart();
+    status(product.name + " added to your cart.");
   });
 
   $("[data-guest-checkout]").addEventListener("click", () => {
@@ -389,8 +429,8 @@
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
-    if (!state.product?.id || !/^[0-9a-f-]{36}$/i.test(state.product.id)) {
-      status("This product cannot be checked out because its catalogue reference is invalid.");
+    if (!state.cart.length || state.cart.some(item => !/^[0-9a-f-]{36}$/i.test(item.id) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)) {
+      status("Your cart is empty or contains an invalid product or quantity. Please review your cart.");
       return;
     }
     const fields = new FormData(form);
@@ -404,7 +444,7 @@
       const payload = {
         paymentMethod: "paystack",
         idempotencyKey,
-        items: [{ productId: state.product.id, quantity: 1 }],
+        items: state.cart.map(item => ({ productId: item.id, quantity: item.quantity })),
         customer: {
           fullName: String(fields.get("fullName")).trim(),
           phone: String(fields.get("phone")).trim(),
