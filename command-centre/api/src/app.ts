@@ -26,7 +26,7 @@ import { evaluateProductionReadiness } from "./operations/production-readiness.j
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -67,6 +67,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);
   // Private stock operations authenticate with a dedicated server-to-server secret.
   if (stockReservationRouter) app.use("/api/internal/stock", stockReservationRouter);
+
+  // Public guest checkout uses a high-entropy order capability and is mounted before the /api identity gate.
+  if (guestStoreCheckoutRouter) app.use("/api/store", guestStoreCheckoutRouter);
 
   // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
