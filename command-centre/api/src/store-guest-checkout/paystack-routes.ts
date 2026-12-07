@@ -81,7 +81,6 @@ async function settleVerifiedCharge(
   database: PaymentDatabase,
   orderId: string,
   reference: string,
-  eventId: string,
   eventType: string,
   transaction: { status: string; reference: string; amount: number; currency: string; paid_at?: string | null; customer?: { email?: string | null } | null },
 ): Promise<"paid" | "duplicate" | "reconciliation_required" | "not_ready" | "mismatch" | "not_found"> {
@@ -316,7 +315,7 @@ export function registerGuestPaystackRoutes(
         reference: order.paystack_reference, amountKobo: Number(order.grand_total_kobo), email: order.customer_email,
       })) return fail(res, 409, "paystack_transaction_not_confirmed");
       const result = await settleVerifiedCharge(database, id.data, order.paystack_reference,
-        `paystack:${order.paystack_reference}`, "server_verify", verified);
+        "server_verify", verified);
       if (result === "paid" || result === "duplicate") return res.status(200).json({ status: "paid", reference: order.paystack_reference });
       if (result === "reconciliation_required") return res.status(202).json({ status: "payment_reconciliation_required", reference: order.paystack_reference });
       return fail(res, 409, "paystack_transaction_not_confirmed");
@@ -351,7 +350,7 @@ export function registerGuestPaystackRoutes(
         reference, amountKobo: Number(order.grand_total_kobo), email: order.customer_email,
       })) return fail(res, 409, "paystack_transaction_not_confirmed");
       const result = await settleVerifiedCharge(database, order.id, reference,
-        `paystack:${reference}`, "charge.success", verified);
+        "charge.success", verified);
       if (result === "paid" || result === "duplicate") return res.status(200).json({ received: true, status: result });
       if (result === "reconciliation_required") return res.status(200).json({ received: true, status: "payment_reconciliation_required" });
       return fail(res, 409, "paystack_transaction_not_confirmed");
