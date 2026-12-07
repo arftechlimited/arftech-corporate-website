@@ -78,13 +78,17 @@ test("guest delivery quote requires its capability token and configured rate", a
     assert.equal(unavailable.status, 503);
     assert.deepEqual(await unavailable.json(), { error: "guest_checkout_database_unavailable" });
 
-    const initialize = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/paystack/initialize`, { method: "POST" });
+    const initialize = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/paystack/initialize`, {
+      method: "POST", headers: { "x-guest-order-access": validToken },
+    });
     assert.equal(initialize.status, 503);
-    assert.deepEqual(await initialize.json(), { error: "paystack_not_configured_on_cloudflare" });
+    assert.deepEqual(await initialize.json(), { error: "guest_checkout_database_unavailable" });
 
-    const verify = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/paystack/verify`, { method: "POST" });
+    const verify = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/paystack/verify`, {
+      method: "POST", headers: { "x-guest-order-access": validToken, "content-type": "application/json" }, body: "{}",
+    });
     assert.equal(verify.status, 503);
-    assert.deepEqual(await verify.json(), { error: "paystack_not_configured_on_cloudflare" });
+    assert.deepEqual(await verify.json(), { error: "guest_checkout_database_unavailable" });
   });
 });
 
