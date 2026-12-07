@@ -2,6 +2,12 @@ name: Deploy official Command Centre Worker to Cloudflare
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "command-centre/api/**"
+      - ".github/workflows/deploy-command-centre-cloudflare-production.yml"
 
 permissions:
   contents: read
