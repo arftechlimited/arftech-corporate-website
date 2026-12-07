@@ -32,7 +32,16 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: false }));
-  app.use(express.json({ limit: "100kb" }));
+  app.use(express.json({
+    limit: "100kb",
+    verify: (req, _res, buffer) => {
+      // Preserve the exact bytes for Paystack HMAC verification before JSON parsing.
+      // Other API requests do not retain an unnecessary raw-body copy.
+      if (req.originalUrl.split("?")[0] === "/api/store/paystack/webhook") {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buffer);
+      }
+    },
+  }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
   if (authenticationRouter) app.use(authenticationRouter);
