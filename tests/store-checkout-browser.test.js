@@ -223,3 +223,29 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   assert.equal(confirmation.authorization,'Bearer e2e-customer-token')
   await page.close()
 })
+
+test('browser E2E: enquiry-only and unavailable products never show checkout controls', async () => {
+  const page = await browser.newPage()
+  const products = [
+    {id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Enquiry-only product',price:null,stockQuantity:0,category:'Agriculture',description:'Enquiry-only catalogue item'},
+    {id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'Price but no stock',price:'250.00',stockQuantity:0,category:'Agriculture',description:'Temporarily unavailable item'},
+    {id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',name:'Stock but no price',price:null,stockQuantity:5,category:'Agriculture',description:'Enquiry-only item'},
+    {id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',name:'Purchasable product',price:'100.00',stockQuantity:3,category:'Agriculture',description:'Available for checkout'},
+  ]
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products})}))
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
+  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  await page.goto(base + '/store.html')
+  const card = name => page.locator('.store-product-card').filter({has:page.getByRole('heading',{name})})
+  await page.getByRole('heading',{name:'Purchasable product'}).waitFor()
+  for (const name of ['Enquiry-only product','Price but no stock','Stock but no price']) {
+    assert.equal(await card(name).locator('.store-pay-button').count(),0, name + ' must not show a checkout button')
+    assert.equal(await card(name).locator('.store-enquire-button').count(),1, name + ' must retain enquiry')
+  }
+  assert.equal(await card('Enquiry-only product').locator('.store-card-stock').count(),0,
+    'enquiry-only products must not display invented zero-stock information')
+  assert.equal(await card('Purchasable product').locator('.store-pay-button').count(),1)
+  assert.equal(await card('Purchasable product').locator('.store-enquire-button').count(),1)
+  await page.close()
+})
