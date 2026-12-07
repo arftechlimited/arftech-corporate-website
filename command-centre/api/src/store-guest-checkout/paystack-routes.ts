@@ -77,7 +77,7 @@ async function loadLockedOrder(tx: PaymentTx, orderId: string, tokenHash: string
   return result.rows[0] ?? null;
 }
 
-async function settleVerifiedCharge(
+export async function settleVerifiedCharge(
   database: PaymentDatabase,
   orderId: string,
   reference: string,
