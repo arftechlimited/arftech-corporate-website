@@ -151,7 +151,7 @@ const app = createApp(
   authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter,
 );
 
-const server = app.listen(port, "0.0.0.0", () => {
+const onListening = () => {
   process.stdout.write(`ARFTECH Command Centre API scaffold listening on ${port}\\n`);
   process.stdout.write(tokenVerifier ? "OIDC bearer verifier configured\\n" : "OIDC bearer verifier not configured\\n");
   process.stdout.write(database ? "PostgreSQL pool configured; readiness checks enabled\\n" : "Database not configured; readiness endpoint will return 503\\n");
@@ -159,7 +159,13 @@ const server = app.listen(port, "0.0.0.0", () => {
   process.stdout.write(authenticationRouter ? "OIDC browser login and logout routes enabled\\n" : "OIDC browser login disabled until provider configuration is complete\\n");
   process.stdout.write(userAdministrationRouter ? "Super-admin user administration routes enabled\\n" : "User administration disabled until PostgreSQL and OIDC issuer are configured\\n");
   process.stdout.write(auditAdministrationRouter ? "Tenant-scoped audit administration routes enabled\\n" : "Audit administration disabled until PostgreSQL is configured\\n");
-});
+};
+
+// Cloudflare Workers supports the Node HTTP server listen(port) form; the
+// host overload is retained for conventional Node.js deployments.
+export const server = process.env.CLOUDFLARE_WORKER === "true"
+  ? app.listen(port, onListening)
+  : app.listen(port, "0.0.0.0", onListening);
 
 let shuttingDown = false;
 async function shutdown(signal: string) {
