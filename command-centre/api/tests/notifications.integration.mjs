@@ -17,6 +17,15 @@ try {
   adminUrl.pathname = `/${databaseName}`;
   const connectionString = adminUrl.toString();
   pool = new Pool({ connectionString, max: 4 });
+  // DROP DATABASE ... WITH (FORCE) can report PostgreSQL shutdown (57P01)
+  // to an idle pg Pool client during cleanup. Handle that expected teardown
+  // event so it cannot become an unhandled EventEmitter error; real query
+  // failures still fail the awaited assertions above.
+  pool.on("error", error => {
+    if (error.code !== "57P01") {
+      process.stderr.write(`[notifications-test] idle PostgreSQL client error: ${error.message.slice(0, 300)}\\n`);
+    }
+  });
   await runMigrations(pool, { directory: join(process.cwd(), "migrations") });
   db = new PostgresDatabase({ connectionString, maxConnections: 4 });
   const organisationId = randomUUID(), userId = randomUUID(), accountId = randomUUID();
