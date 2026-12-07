@@ -113,6 +113,39 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         }> = [];
         for (const productId of productIds) {
           const requested = input.items.find(item => item.productId === productId)!;
+          const lockedProduct = await tx.query<{id:string}>(
+            `SELECT p.id FROM public.catalogue_products p
+             JOIN public.organisations o ON o.id=p.organisation_id
+             WHERE p.id=$1::uuid AND o.slug='arftech-limited' AND o.status='active'
+               AND p.workflow_status='approved' AND p.is_published=true
+               AND p.verified=true AND p.payment_enabled=true
+             FOR UPDATE OF p`,
+            [productId],
+          );
+          if (!lockedProduct.rows[0]) throw Object.assign(new Error("product_or_zuba_stock_unavailable"), { statusCode: 409 });
+          const expired = await tx.query<{quantity:number;location_id:string|null}>(
+            `UPDATE public.catalogue_checkout_stock_reservations
+             SET status='expired',updated_at=now()
+             WHERE product_id=$1::uuid AND status='reserved' AND expires_at<=now()
+             RETURNING quantity,location_id`,
+            [productId],
+          );
+          for (const reservation of expired.rows) {
+            if (reservation.location_id) {
+              await tx.query(
+                `UPDATE public.catalogue_product_locations
+                 SET stock_quantity=stock_quantity+$2,updated_at=now()
+                 WHERE id=$1::uuid AND product_id=$3::uuid`,
+                [reservation.location_id,Number(reservation.quantity),productId],
+              );
+            } else {
+              await tx.query(
+                `UPDATE public.catalogue_products SET stock_quantity=stock_quantity+$2,
+                 availability='in_stock',updated_at=now() WHERE id=$1::uuid`,
+                [productId,Number(reservation.quantity)],
+              );
+            }
+          }
           const result = await tx.query<{
             id: string; name: string; unit_price: string; stock_quantity: number;
             location_id: string; state: string; city: string; stock_location: string; dispatch_point: string;
@@ -130,7 +163,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
                AND (lower(l.city)='zuba' OR lower(l.stock_location) LIKE '%zuba%'
                     OR lower(l.dispatch_point) LIKE '%zuba%')
              ORDER BY CASE WHEN lower(l.city)='zuba' THEN 0 ELSE 1 END,l.id
-             LIMIT 1 FOR UPDATE OF p,l`,
+             LIMIT 1 FOR UPDATE OF l`,
             [productId],
           );
           const product = result.rows[0];
