@@ -264,10 +264,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     const id = Uuid.safeParse(req.params.orderId);
     const service = z.object({ serviceLevel: z.enum(["fast", "normal"]) }).strict().safeParse(req.body);
     if (!token.success || !id.success || !service.success) return fail(res, 400, "invalid_delivery_quote_request");
-    if (!database) return fail(res, 503, "guest_checkout_database_unavailable");
     // Fast delivery is not configured in the current rate schema. Never silently
     // substitute Normal pricing for a customer's Fast selection.
     if (service.data.serviceLevel !== "normal") return fail(res, 409, "delivery_rates_unavailable");
+    if (!database) return fail(res, 503, "guest_checkout_database_unavailable");
     try {
       const quote = await database.transaction(async tx => {
         const orderResult = await tx.query<{
