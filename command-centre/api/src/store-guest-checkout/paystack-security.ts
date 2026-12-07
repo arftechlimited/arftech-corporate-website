@@ -38,3 +38,13 @@ export function isPaystackChargeForOrder(
     && typeof charge.customer?.email === "string"
     && charge.customer.email.toLowerCase() === expected.email.toLowerCase();
 }
+
+/** Retain exact bytes only for the dedicated Paystack webhook URL. */
+export function capturePaystackWebhookRawBody(
+  request: { originalUrl: string; rawBody?: Buffer },
+  buffer: Buffer,
+): void {
+  if (request.originalUrl.split("?")[0] === "/api/store/paystack/webhook") {
+    request.rawBody = Buffer.from(buffer);
+  }
+}
