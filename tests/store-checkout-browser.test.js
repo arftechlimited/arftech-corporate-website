@@ -113,6 +113,48 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
   assert.equal('amount_kobo' in checkoutCall.body,false)
   await page.close()
 })
+test('browser E2E: Paystack return verifies payment and renders the guest receipt', async () => {
+  const page = await browser.newPage()
+  const orderId='44444444-4444-4444-8444-444444444444'
+  const token='A'.repeat(43)
+  await page.addInitScript(({id,access}) => {
+    sessionStorage.setItem('arftech-guest-order-'+id,access)
+  }, {id:orderId,access:token})
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
+  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  await page.route('https://arftech-platform-api-mc83.onrender.com/**', async route => {
+    const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
+    if(method==='OPTIONS') {
+      await route.fulfill({status:204,headers:{
+        'access-control-allow-origin':'http://127.0.0.1',
+        'access-control-allow-methods':'GET,POST,OPTIONS',
+        'access-control-allow-headers':'authorization,content-type,x-guest-order-access',
+      }});return
+    }
+    if(path==='/api/store/guest-orders/'+orderId+'/paystack/verify'&&method==='POST') {
+      assert.equal(req.headers()['x-guest-order-access'],token)
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({orderId,payment:'committed',message:'Payment verified and stock committed.'})});return
+    }
+    if(path==='/api/store/guest-orders/'+orderId&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{
+        id:orderId,order_number:'ARF-STORE-0001',payment_status:'paid',stock_commit_status:'committed',
+        subtotal_kobo:10000,delivery_total_kobo:200500,grand_total_kobo:210500,
+        items:[{product_name:'4Tree Booster',quantity:2,line_total_kobo:10000}],
+      }})});return
+    }
+    await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
+  })
+  await page.goto(base+'/store.html?store_order='+orderId+'&reference=paystack-test-reference')
+  await page.locator('[data-receipt-panel]').waitFor({state:'visible'})
+  await page.getByText(/Payment successful/).waitFor({timeout:5000})
+  assert.match(await page.locator('[data-receipt-content]').innerText(),/ARF-STORE-0001/)
+  assert.match(await page.locator('[data-receipt-content]').innerText(),/₦2,105\.00/)
+  assert.equal(new URL(page.url()).searchParams.has('store_order'),false)
+  await page.close()
+})
+
 test('browser E2E: authenticated Wallet validates balance and pays in one checkout-page action', async () => {
   const page = await openStore()
   const calls=[]
