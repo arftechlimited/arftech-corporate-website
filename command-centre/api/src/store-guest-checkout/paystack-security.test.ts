@@ -64,6 +64,7 @@ test("settlement requires accepted unexpired delivery and all live stock reserva
     { status: "reserved", expiresAt: "2026-12-07T12:06:00.000Z", quantity: 1 },
   ];
   assert.equal(isGuestOrderReadyForSettlement(order, reservations, now), true);
+  assert.equal(isGuestOrderReadyForSettlement({ ...order, paymentStatus: "processing" }, reservations, now), true);
   assert.equal(isGuestOrderReadyForSettlement({ ...order, deliveryQuoteStatus: "pending" }, reservations, now), false);
   assert.equal(isGuestOrderReadyForSettlement({ ...order, grandTotalKobo: 105001 }, reservations, now), false);
   assert.equal(isGuestOrderReadyForSettlement({ ...order, deliveryQuoteExpiresAt: "2026-12-07T11:59:59.000Z" }, reservations, now), false);
