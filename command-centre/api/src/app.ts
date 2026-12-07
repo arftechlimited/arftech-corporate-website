@@ -71,8 +71,18 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
 
+  // The public collection-point directory is read-only and limited to the two official storefront origins.
+  app.use("/api/store/collection-points", cors({
+    origin: ["https://arftech.com.ng", "https://www.arftech.com.ng"],
+    methods: ["GET", "OPTIONS"],
+    allowedHeaders: ["Accept"],
+    maxAge: 600,
+  }));
+
   // Until a real identity provider verifier is configured, protected routes fail closed.
   app.use("/api", async (req, res, next) => {
+    // The only unauthenticated API exception is a read-only, approved collection-point directory.
+    if (req.method === "GET" && req.path === "/store/collection-points") { next(); return; }
     if (req.principal) { next(); return; }
     const header = req.header("authorization");
     if (!tokenVerifier) {
