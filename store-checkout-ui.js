@@ -60,7 +60,7 @@
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
-      <p class="store-checkout-help" data-quote-status>Fast delivery is calculated automatically from ARFTECH’s dispatch location and your delivery state. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button></div>
+      <p class="store-checkout-help" data-quote-status>Choose Fast delivery to calculate the approved delivery fee from ARFTECH’s FCT dispatch origin and your delivery state. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
@@ -490,7 +490,7 @@
       showPanel("quote");
       const subtotal = Number(result.order.subtotal_kobo || 0);
       $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>Awaiting quote</strong></div><div class='total'><span>Final total</span><strong>Pending delivery quote</strong></div>";
-      status("Order " + result.order.order_number + " has been prepared. Waiting for the ARFTECH team to confirm delivery.");
+      status("Order " + result.order.order_number + " is prepared. Select Fast delivery to calculate your delivery fee and review the final total.");
       pollOrderQuote();
     } catch (error) {
       status(error.message || "We could not prepare this order. No payment was taken.");
@@ -526,7 +526,7 @@
         $("[data-accept-quote]").hidden = false;
         return;
       }
-      $("[data-quote-status]").textContent = "Waiting for ARFTECH to confirm the delivery charge. No payment has been initiated.";
+      $("[data-quote-status]").textContent = "Select Fast delivery to calculate the delivery charge. No payment has been initiated.";
       state.pollTimer = setTimeout(pollOrderQuote, 7000);
     } catch (error) {
       status(error.message || "We could not refresh the delivery quote.");
