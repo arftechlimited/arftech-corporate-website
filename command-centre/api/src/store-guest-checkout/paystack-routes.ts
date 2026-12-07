@@ -24,6 +24,8 @@ interface PaymentOrder {
   delivery_quote_expires_at: string | Date | null;
   customer_email: string;
   paystack_reference: string | null;
+  paystack_access_code?: string | null;
+  paystack_authorization_url?: string | null;
 }
 interface Reservation {
   id: string;
@@ -66,7 +68,7 @@ async function loadLockedOrder(tx: PaymentTx, orderId: string, tokenHash: string
   const result = await tx.query<PaymentOrder>(
     `SELECT id,status,payment_status,stock_commit_status,delivery_quote_status,
             subtotal_kobo,delivery_total_kobo,grand_total_kobo,delivery_quote_expires_at,
-            customer_email,paystack_reference
+            customer_email,paystack_reference,paystack_access_code,paystack_authorization_url
      FROM public.store_guest_orders
      WHERE id=$1::uuid AND guest_token_hash=$2
      FOR UPDATE`,
@@ -213,7 +215,7 @@ export function registerGuestPaystackRoutes(
            WHERE id=$1::uuid AND status='awaiting_payment' AND payment_status IN ('pending','processing')`,
           [id.data, nextReference],
         );
-        return { order: current, reference: nextReference };
+        return { order: current, reference: nextReference, authorizationUrl: current.paystack_authorization_url || null, accessCode: current.paystack_access_code || null };
       });
       order = reserved.order;
       reference = reserved.reference;
@@ -223,21 +225,23 @@ export function registerGuestPaystackRoutes(
       return fail(res, status, ["guest_order_not_found","guest_order_not_ready_for_payment","guest_order_stock_reservations_expired"].includes(message) ? message : "paystack_temporarily_unavailable");
     }
 
+    if (reserved.authorizationUrl && reserved.accessCode) {
+      return res.status(200).json({ authorization_url: reserved.authorizationUrl, access_code: reserved.accessCode, reference });
+    }
     try {
       const result = await initializePaystackTransaction({
         secretKey, email: order.customer_email, amountKobo: Number(order.grand_total_kobo),
         reference, callbackUrl: "https://arftech.com.ng/", 
       });
       await database.query(
-        `UPDATE public.store_guest_orders SET paystack_access_code=$2,updated_at=now()
-         WHERE id=$1::uuid AND paystack_reference=$3 AND payment_status='processing'`,
-        [id.data, result.access_code, reference],
+        `UPDATE public.store_guest_orders SET paystack_access_code=$2,paystack_authorization_url=$3,updated_at=now()
+         WHERE id=$1::uuid AND paystack_reference=$4 AND payment_status='processing'`,
+        [id.data, result.access_code, result.authorization_url, reference],
       );
       return res.status(200).json({ authorization_url: result.authorization_url, access_code: result.access_code, reference });
     } catch (error) {
       await database.query(
-        `UPDATE public.store_guest_orders SET payment_status='pending',paystack_reference=NULL,
-            paystack_access_code=NULL,updated_at=now()
+        `UPDATE public.store_guest_orders SET updated_at=now()
          WHERE id=$1::uuid AND paystack_reference=$2 AND payment_status='processing'`,
         [id.data, reference],
       ).catch(() => undefined);
