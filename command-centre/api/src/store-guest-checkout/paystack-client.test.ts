@@ -22,14 +22,14 @@ test("initializes a server-calculated NGN transaction and validates Paystack red
     email: "BUYER@example.com",
     amountKobo: 105000,
     reference: "ARF-ORDER-123",
-    callbackUrl: "https://arftech.com.ng/store/payment-callback",
+    callbackUrl: "https://arftech.com.ng/store.html?store_order=4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
     fetcher,
   });
   assert.equal(result.reference, "ARF-ORDER-123");
   assert.equal(authorization, "Bearer " + "sk_test_" + "x".repeat(40));
   assert.deepEqual(requestBody, {
     email: "buyer@example.com", amount: 105000, currency: "NGN",
-    reference: "ARF-ORDER-123", callback_url: "https://arftech.com.ng/store/payment-callback",
+    reference: "ARF-ORDER-123", callback_url: "https://arftech.com.ng/store.html?store_order=4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
   });
 });
 
