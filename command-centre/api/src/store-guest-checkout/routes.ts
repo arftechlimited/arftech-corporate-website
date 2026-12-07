@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
+import { registerGuestPaystackRoutes } from "./paystack-routes.js";
 
 interface GuestTx {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
@@ -395,15 +396,12 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     }
   });
 
-  router.post("/guest-orders/:orderId/paystack/initialize", async (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    return fail(res, 503, "paystack_not_configured_on_cloudflare");
-  });
-
-  router.post("/guest-orders/:orderId/paystack/verify", async (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    return fail(res, 503, "paystack_not_configured_on_cloudflare");
-  });
+  registerGuestPaystackRoutes(
+    router,
+    database,
+    process.env.PAYSTACK_SECRET_KEY,
+    process.env.PAYSTACK_WEBHOOK_SECRET,
+  );
 
   return router;
 }
