@@ -248,6 +248,10 @@
       }
       existing.quantity += 1;
     } else {
+      if (state.cart.length >= 20) {
+        status("Your cart can contain up to 20 different products. Remove an item before adding another.");
+        return;
+      }
       state.cart.push({ ...product, quantity: 1 });
     }
     renderCart();
