@@ -138,9 +138,9 @@ export function createCatalogueStockReservationRouter(
             if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
             unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
             locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point};
-          } else if (input.guestTokenHash) {
-            // Guest checkout dispatch is fixed by ARFTECH operations: Zuba, Gwagwalada, FCT.
-            // Resolve it privately; the guest payload cannot choose a location.
+          } else {
+            // ARFTECH operations selects dispatch for every checkout: Zuba, Gwagwalada, FCT.
+            // Resolve it privately for guest and authenticated orders; customers never choose a location.
             const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string}>(
               `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point
                FROM public.catalogue_product_locations
