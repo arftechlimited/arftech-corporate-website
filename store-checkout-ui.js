@@ -60,7 +60,7 @@
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
-      <p class="store-checkout-help" data-quote-status>Choose Fast delivery to calculate the approved delivery fee from ARFTECH’s FCT dispatch origin and your delivery state. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button></div>
+      <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s FCT dispatch origin. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
@@ -423,6 +423,7 @@
     }
   }
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
+  $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
   $("[data-wallet-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "wallet"));
   $("[data-wallet-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "wallet"));
 
@@ -576,7 +577,7 @@
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
           $("[data-accept-quote]").hidden = true;
           $("[data-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No payment has been initiated.";
-          ["[data-guest-fast]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+          ["[data-guest-fast]", "[data-guest-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
           return;
         }
         $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(quote.provider || "ARFTECH delivery") + "</span><strong>" + money(quote.amount_kobo) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
@@ -591,7 +592,7 @@
         $("[data-accept-quote]").hidden = false;
         return;
       }
-      $("[data-quote-status]").textContent = "Select Fast delivery to calculate the delivery charge. No payment has been initiated.";
+      $("[data-quote-status]").textContent = "Select Normal delivery to calculate the delivery charge. No payment has been initiated.";
       state.pollTimer = setTimeout(pollOrderQuote, 7000);
     } catch (error) {
       status(error.message || "We could not refresh the delivery quote.");
@@ -613,8 +614,9 @@
       const payment = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/paystack/initialize", {
         method: "POST", body: "{}"
       });
-      if (payment.payment?.authorization_url) {
-        window.location.assign(payment.payment.authorization_url);
+      const authorizationUrl = payment.authorization_url || payment.payment?.authorization_url;
+      if (typeof authorizationUrl === "string" && authorizationUrl.startsWith("https://checkout.paystack.com/")) {
+        window.location.assign(authorizationUrl);
         return;
       }
       status(payment.payment?.message || "Paystack is confirming the checkout session. Do not start another payment.");
