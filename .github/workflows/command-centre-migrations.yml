@@ -85,7 +85,7 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           try {
             const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (history.rows[0].count !== 55) throw new Error(`Expected 55 migrations, got ${history.rows[0].count}`);
+            if (history.rows[0].count !== 56) throw new Error(`Expected 56 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
                 to_regclass('public.organisations') IS NOT NULL
@@ -105,6 +105,9 @@ jobs:
                 AND to_regclass('public.store_collection_points') IS NOT NULL
                 AND to_regclass('public.store_logistics_partners') IS NOT NULL
                 AND to_regclass('public.store_delivery_agreements') IS NOT NULL
+                AND to_regclass('public.store_guest_orders') IS NOT NULL
+                AND to_regclass('public.store_guest_order_items') IS NOT NULL
+                AND to_regclass('public.store_guest_order_payment_events') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_checkout_stock_reservations' AND column_name='location_id')
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_checkout_stock_reservations' AND column_name='location_snapshot')
                 AND to_regclass('public.user_notifications') IS NOT NULL
