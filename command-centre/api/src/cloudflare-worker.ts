@@ -39,16 +39,10 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       process.env.PG_CLIENT_PER_OPERATION = "true";
       process.env.CLOUDFLARE_WORKER = "true";
 
-      const { server } = await import("./server.js");
-      console.log("cloudflare_http_server_instance", {
-        serverType: server?.constructor?.name ?? typeof server,
-        listenType: typeof server?.listen,
-        addressType: typeof server?.address,
-      });
-      const handler = httpServerHandler(server);
-      console.log("cloudflare_http_server_handler_created", {
-        handlerType: typeof handler,
-      });
+      // Import once to bootstrap the Express application and its Node HTTP server.
+      // Cloudflare's documented port adapter then supplies the Fetch handler.
+      await import("./server.js");
+      const handler = httpServerHandler({ port: API_PORT });
       if (typeof handler !== "function") {
         throw new TypeError("cloudflare_http_server_handler_not_callable");
       }
