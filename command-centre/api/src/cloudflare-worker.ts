@@ -3,10 +3,12 @@ import { httpServerHandler } from "cloudflare:node";
 interface Env {
   HYPERDRIVE: { connectionString: string };
   ASSETS: { fetch(request: Request): Promise<Response> };
+  RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
 }
 
 const API_PORT = 10000;
+type ApiRequestHandler = (request: Request) => Promise<Response>;
 
 function safeErrorDetails(error: unknown): { name: string; message: string } {
   const name = error instanceof Error ? error.name : "UnknownError";
@@ -18,17 +20,16 @@ function safeErrorDetails(error: unknown): { name: string; message: string } {
     .slice(0, 500);
   return { name: name.slice(0, 80), message };
 }
-let apiHandlerPromise: Promise<(request: Request) => Promise<Response>> | undefined;
 
-async function getApiHandler(env: Env): Promise<(request: Request) => Promise<Response>> {
+let apiHandlerPromise: Promise<ApiRequestHandler> | undefined;
+
+async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
   if (!apiHandlerPromise) {
     apiHandlerPromise = (async () => {
       if (!env.HYPERDRIVE?.connectionString) {
         throw new Error("hyperdrive_binding_missing");
       }
 
-      // The existing server bootstrap reads its configuration from process.env.
-      // Copy only string-valued Worker bindings; never stringify resource objects.
       for (const [name, value] of Object.entries(env)) {
         if (typeof value === "string") process.env[name] = value;
       }
@@ -38,10 +39,23 @@ async function getApiHandler(env: Env): Promise<(request: Request) => Promise<Re
       process.env.PG_CLIENT_PER_OPERATION = "true";
       process.env.CLOUDFLARE_WORKER = "true";
 
-      // Import only after Worker bindings have been copied into the legacy
-      // bootstrap's environment. server.ts creates the Express HTTP server.
+      // Bootstrap Express once, then normalize Cloudflare's documented adapter
+      // result. Runtime versions may expose it as a fetch function or handler object.
       await import("./server.js");
-      return httpServerHandler({ port: API_PORT });
+      const adapter = httpServerHandler({ port: API_PORT });
+      if (typeof adapter === "function") {
+        return adapter;
+      }
+      if (
+        adapter !== null &&
+        typeof adapter === "object" &&
+        "fetch" in adapter &&
+        typeof adapter.fetch === "function"
+      ) {
+        return (request: Request) => adapter.fetch(request);
+      }
+      const shape = adapter === null ? "null" : typeof adapter;
+      throw new TypeError("cloudflare_http_server_handler_invalid_shape:" + shape);
     })();
   }
   return apiHandlerPromise;
@@ -57,8 +71,6 @@ export default {
       if (response.status !== 404 || isApiPath || !["GET", "HEAD"].includes(request.method)) {
         return response;
       }
-      // The Express app deliberately skips filesystem static serving in Workers.
-      // Cloudflare Assets owns the dashboard files and immutable static assets.
       const assetResponse = await env.ASSETS.fetch(request);
       if (assetResponse.headers.get("content-type")?.includes("text/html")) {
         const headers = new Headers(assetResponse.headers);
@@ -79,10 +91,13 @@ export default {
         errorName: details.name,
         errorMessage: details.message,
       });
-      return Response.json(
-        { status: "unavailable", service: "arftech-command-centre" },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
-      );
+      const body = env.RUNTIME_DIAGNOSTICS === "true"
+        ? { status: "unavailable", service: "arftech-command-centre", diagnostic: details }
+        : { status: "unavailable", service: "arftech-command-centre" };
+      return Response.json(body, {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
     }
   },
 };
