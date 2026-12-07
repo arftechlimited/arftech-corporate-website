@@ -38,7 +38,7 @@ test("guest checkout rejects a missing or malformed capability token before data
     query: async () => { touched = true; return { rows: [] }; },
     transaction: async () => { touched = true; throw new Error("should_not_run"); },
   };
-  await withServer(database, async baseUrl => {
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
     const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -117,7 +117,7 @@ test("guest delivery acceptance commits the quoted total only with live stock re
       },
     }),
   };
-  await withServer(database, async baseUrl => {
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
     const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-guest-order-access": validToken },
@@ -146,7 +146,7 @@ test("guest delivery acceptance refuses expired or missing stock reservations", 
       },
     }),
   };
-  await withServer(database, async baseUrl => {
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
     const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-guest-order-access": validToken },
