@@ -97,7 +97,7 @@
   `;
   document.body.append(dialog);
 
-  const state = { product: null, orderId: null, accessToken: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
+  const state = { product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
   const $ = (selector) => dialog.querySelector(selector);
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
@@ -145,6 +145,7 @@
     };
     state.orderId = null;
     state.accessToken = null;
+    state.guestIdempotencyKey = null;
     state.customerToken = null;
     state.walletQuoteAccepted = false;
     stopPolling();
@@ -326,8 +327,12 @@
     submit.textContent = "Preparing secure order…";
     status("");
     try {
-      state.accessToken = randomToken();
-      const idempotencyKey = crypto.randomUUID();
+      // Reuse the same guest capability and idempotency key across retries. A stock-service
+      // cold start can time out after the order shell is persisted; reusing both values
+      // lets the API safely resume that exact order without creating another one.
+      if (!state.accessToken) state.accessToken = randomToken();
+      if (!state.guestIdempotencyKey) state.guestIdempotencyKey = crypto.randomUUID();
+      const idempotencyKey = state.guestIdempotencyKey;
       const payload = {
         paymentMethod: "paystack",
         idempotencyKey,
@@ -351,6 +356,9 @@
         headers: { "X-Guest-Order-Access": state.accessToken },
         body: JSON.stringify(payload)
       });
+      if (!result?.order?.id || !result.order.order_number) {
+        throw new Error(result?.message || "Your order is still being confirmed by the stock service. Wait a moment, then tap Prepare order again; your retry will safely reuse this checkout.");
+      }
       state.orderId = result.order.id;
       sessionStorage.setItem("arftech-guest-order-" + state.orderId, state.accessToken);
       showPanel("quote");
