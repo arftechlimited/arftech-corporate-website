@@ -19,11 +19,11 @@ function safeErrorDetails(error: unknown): { name: string; message: string } {
   return { name: name.slice(0, 80), message };
 }
 
-let apiHandlerPromise: Promise<ReturnType<typeof httpServerHandler>> | undefined;
+let apiServerPromise: Promise<void> | undefined;
 
-async function getApiHandler(env: Env): Promise<ReturnType<typeof httpServerHandler>> {
-  if (!apiHandlerPromise) {
-    apiHandlerPromise = (async () => {
+async function ensureApiServer(env: Env): Promise<void> {
+  if (!apiServerPromise) {
+    apiServerPromise = (async () => {
       if (!env.HYPERDRIVE?.connectionString) {
         throw new Error("hyperdrive_binding_missing");
       }
@@ -42,18 +42,17 @@ async function getApiHandler(env: Env): Promise<ReturnType<typeof httpServerHand
       // Import only after Worker bindings have been copied into the legacy
       // bootstrap's environment. server.ts creates the Express HTTP server.
       await import("./server.js");
-      return httpServerHandler({ port: API_PORT });
     })();
   }
-  return apiHandlerPromise;
+  return apiServerPromise;
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     try {
-      const handler = await getApiHandler(env);
-      // httpServerHandler returns a Worker handler object, not a callable function.
-      const response = await handler.fetch(request, env, ctx);
+      await ensureApiServer(env);
+      // httpServerHandler is the request handler itself; it is not a factory.
+      const response = await httpServerHandler(request, env);
       const pathname = new URL(request.url).pathname;
       const isApiPath = pathname === "/healthz" || pathname === "/readyz" || pathname.startsWith("/api/") || pathname.startsWith("/auth/");
       if (response.status !== 404 || isApiPath || !["GET", "HEAD"].includes(request.method)) {
