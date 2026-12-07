@@ -195,12 +195,16 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           const reservationId = randomUUID();
           const reservationKey = createHash("sha256").update(id + ":" + line.productId).digest("hex");
           const expiresAt = new Date(Date.now() + 15 * 60_000);
-          await tx.query(
+          const stockDebit = await tx.query<{ id: string }>(
             `UPDATE public.catalogue_product_locations
              SET stock_quantity=stock_quantity-$2,updated_at=now()
-             WHERE id=$1::uuid AND stock_quantity >= $2`,
-            [line.locationId,line.quantity],
+             WHERE id=$1::uuid AND product_id=$3::uuid AND stock_quantity >= $2
+             RETURNING id`,
+            [line.locationId,line.quantity,line.productId],
           );
+          if (!stockDebit.rows[0]) {
+            throw Object.assign(new Error("insufficient_stock"), { statusCode: 409 });
+          }
           await tx.query(
             `INSERT INTO public.catalogue_checkout_stock_reservations
              (id,product_id,order_reference,idempotency_key,customer_id,guest_token_hash,
