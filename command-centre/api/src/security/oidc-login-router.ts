@@ -161,7 +161,14 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         ? { name: error.name, message: error.message.slice(0, 160) }
         : { name: "UnknownError" };
       console.error("[oidc] login initiation failed", { stage, ...diagnostic });
-      res.status(503).json({ error: "identity_provider_temporarily_unavailable" });
+      const diagnosticCode = error instanceof Error && /^oidc_[a-z0-9_]{1,80}$/.test(error.message)
+        ? error.message
+        : diagnostic.name.toLowerCase();
+      res.status(503).json({
+        error: "identity_provider_temporarily_unavailable",
+        diagnostic_stage: stage,
+        diagnostic_code: diagnosticCode,
+      });
     }
   }
 
