@@ -68,8 +68,13 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   // Private stock operations authenticate with a dedicated server-to-server secret.
   if (stockReservationRouter) app.use("/api/internal/stock", stockReservationRouter);
 
-  // Public guest checkout uses a high-entropy order capability and is mounted before the /api identity gate.
-  if (guestStoreCheckoutRouter) app.use("/api/store", guestStoreCheckoutRouter);
+  // Public guest checkout is limited to the official storefront origins and its capability header.
+  if (guestStoreCheckoutRouter) app.use("/api/store", cors({
+    origin: ["https://arftech.com.ng", "https://www.arftech.com.ng"],
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Accept", "Content-Type", "X-Guest-Order-Access"],
+    maxAge: 600,
+  }), guestStoreCheckoutRouter);
 
   // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
