@@ -23,16 +23,24 @@ import { createContractRouter } from "./contracts/routes.js";
 import type { ContractRepository } from "./contracts/contracts.js";
 import { createNotificationRouter } from "./notifications/routes.js";
 import { evaluateProductionReadiness } from "./operations/production-readiness.js";
+import { capturePaystackWebhookRawBody } from "./store-guest-checkout/paystack-security.js";
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler) {
   const app = express();
 
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: false }));
-  app.use(express.json({ limit: "100kb" }));
+  app.use(express.json({
+    limit: "100kb",
+    verify: (req, _res, buffer) => {
+      // Preserve the exact bytes for Paystack HMAC verification before JSON parsing.
+      // Other API requests do not retain an unnecessary raw-body copy.
+      capturePaystackWebhookRawBody(req as express.Request & { rawBody?: Buffer }, Buffer.from(buffer));
+    },
+  }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
   app.use(auditRequest(auditSink));
   if (authenticationRouter) app.use(authenticationRouter);
@@ -55,7 +63,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   // Public storefront catalogue exposes approved and published products only.
   if (publicCatalogueRouter) app.use("/public", cors({
     origin: (origin, callback) => {
-      if (!origin || ["https://arftech.com.ng", "https://www.arftech.com.ng", "https://arftech-customer-preview.onrender.com"].includes(origin)) callback(null, true);
+      if (!origin || ["https://arftech.com.ng", "https://www.arftech.com.ng"].includes(origin)) callback(null, true);
       else callback(null, false);
     },
     methods: ["GET", "HEAD", "POST", "OPTIONS"],
@@ -67,6 +75,14 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);
   // Private stock operations authenticate with a dedicated server-to-server secret.
   if (stockReservationRouter) app.use("/api/internal/stock", stockReservationRouter);
+
+  // Public guest checkout is limited to the official storefront origins and its capability header.
+  if (guestStoreCheckoutRouter) app.use("/api/store", cors({
+    origin: ["https://arftech.com.ng", "https://www.arftech.com.ng"],
+    methods: ["GET", "POST", "OPTIONS"],
+    allowedHeaders: ["Accept", "Content-Type", "X-Guest-Order-Access"],
+    maxAge: 600,
+  }), guestStoreCheckoutRouter);
 
   // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);

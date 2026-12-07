@@ -24,11 +24,22 @@ CREATE INDEX IF NOT EXISTS catalogue_product_locations_product_active_idx
 ALTER TABLE public.catalogue_checkout_stock_reservations
   ADD COLUMN IF NOT EXISTS location_id uuid;
 
-ALTER TABLE public.catalogue_checkout_stock_reservations
-  ADD CONSTRAINT catalogue_checkout_stock_reservations_location_fk
-  FOREIGN KEY (product_id, location_id)
-  REFERENCES public.catalogue_product_locations(product_id, id)
-  ON DELETE RESTRICT;
+DO $migration$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid = 'public.catalogue_checkout_stock_reservations'::regclass
+      AND conname = 'catalogue_checkout_stock_reservations_location_fk'
+  ) THEN
+    ALTER TABLE public.catalogue_checkout_stock_reservations
+      ADD CONSTRAINT catalogue_checkout_stock_reservations_location_fk
+      FOREIGN KEY (product_id, location_id)
+      REFERENCES public.catalogue_product_locations(product_id, id)
+      ON DELETE RESTRICT;
+  END IF;
+END
+$migration$;
 
 CREATE INDEX IF NOT EXISTS catalogue_checkout_stock_reservations_location_expiry_idx
   ON public.catalogue_checkout_stock_reservations(location_id, expires_at)

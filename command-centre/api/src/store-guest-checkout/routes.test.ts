@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import express from "express";
+import { test } from "node:test";
+import type { AddressInfo } from "node:net";
+import { createGuestStoreCheckoutRouter } from "./routes.js";
+
+async function withServer(
+  database: Parameters<typeof createGuestStoreCheckoutRouter>[0],
+  run: (baseUrl: string) => Promise<void>,
+): Promise<void> {
+  const app = express();
+  app.use(express.json({ limit: "100kb" }));
+  app.use("/api/store", createGuestStoreCheckoutRouter(database));
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  try {
+    await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+}
+
+const validToken = "A".repeat(43);
+const validBody = {
+  paymentMethod: "paystack",
+  idempotencyKey: "2c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
+  items: [{ productId: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", quantity: 1 }],
+  customer: { fullName: "Test Customer", phone: "08000000000", email: "test@example.com" },
+  fulfilment: { method: "delivery", address: "1 Test Street", city: "Zuba", state: "FCT" },
+};
+
+test("guest checkout rejects a missing or malformed capability token before database access", async () => {
+  let touched = false;
+  const database = {
+    query: async () => { touched = true; return { rows: [] }; },
+    transaction: async () => { touched = true; throw new Error("should_not_run"); },
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(validBody),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_guest_checkout_request" });
+  });
+  assert.equal(touched, false);
+});
+
+test("guest checkout fails closed when the database is not configured", async () => {
+  await withServer(undefined, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify(validBody),
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "guest_checkout_database_unavailable" });
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  });
+});
+
+test("guest delivery quote requires its capability token and configured rate", async () => {
+  await withServer(undefined, async baseUrl => {
+    const path = `${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`;
+    const invalid = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ serviceLevel: "normal" }) });
+    assert.equal(invalid.status, 400);
+    assert.deepEqual(await invalid.json(), { error: "invalid_delivery_quote_request" });
+
+    const unavailable = await fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "normal" }),
+    });
+    assert.equal(unavailable.status, 503);
+    assert.deepEqual(await unavailable.json(), { error: "guest_checkout_database_unavailable" });
+
+    const initialize = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/paystack/initialize`, {
+      method: "POST", headers: { "x-guest-order-access": validToken },
+    });
+    assert.equal(initialize.status, 503);
+    assert.deepEqual(await initialize.json(), { error: "guest_checkout_database_unavailable" });
+
+    const verify = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/paystack/verify`, {
+      method: "POST", headers: { "x-guest-order-access": validToken, "content-type": "application/json" }, body: "{}",
+    });
+    assert.equal(verify.status, 503);
+    assert.deepEqual(await verify.json(), { error: "guest_checkout_database_unavailable" });
+  });
+});
+
+test("Fast guest delivery cannot silently fall back to a Normal rate", async () => {
+  await withServer(undefined, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "fast" }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "delivery_rates_unavailable" });
+  });
+});
+
+test("guest delivery acceptance commits the quoted total only with live stock reservations", async () => {
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            payment_status: "pending", delivery_quote_status: "quoted", delivery_quote_amount_kobo: 500,
+            delivery_quote_expires_at: new Date(Date.now() + 60_000), subtotal_kobo: 2500, stock_commit_status: "pending" }] };
+        }
+        if (sql.includes("JOIN public.catalogue_checkout_stock_reservations")) return { rows: [{ id: "reservation-1" }] };
+        if (sql.includes("count(*)")) return { rows: [{ count: 1 }] };
+        if (sql.includes("UPDATE public.store_guest_orders")) return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", grand_total_kobo: 3000 }] };
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ accept: true }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { order: {
+      id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", grand_total_kobo: 3000, currency: "NGN",
+    } });
+  });
+});
+
+test("guest delivery acceptance refuses expired or missing stock reservations", async () => {
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            payment_status: "pending", delivery_quote_status: "quoted", delivery_quote_amount_kobo: 500,
+            delivery_quote_expires_at: new Date(Date.now() + 60_000), subtotal_kobo: 2500, stock_commit_status: "pending" }] };
+        }
+        if (sql.includes("JOIN public.catalogue_checkout_stock_reservations")) return { rows: [] };
+        if (sql.includes("count(*)")) return { rows: [{ count: 1 }] };
+        throw new Error("acceptance_must_not_update_order");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ accept: true }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "guest_order_stock_reservations_expired" });
+  });
+});

@@ -78,16 +78,16 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-GUEST',subtotal_kobo:35000}})});return
     }
     if(path==='/api/store/guest-orders/'+orderId+'/delivery-quote/automatic'&&method==='POST') {
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500}})});return
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'quoted',delivery_quote_amount_kobo:300000}})});return
     }
     if(path==='/api/store/guest-orders/'+orderId&&method==='GET') {
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:35000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:2500,delivery_quote_provider:'ARFTECH',delivery_quote_expires_at:'2099-01-01T00:00:00.000Z'}})});return
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,subtotal_kobo:35000,delivery_quote_status:'quoted',delivery_quote_amount_kobo:300000,delivery_quote_provider:'ARFTECH',delivery_quote_expires_at:'2099-01-01T00:00:00.000Z'}})});return
     }
     if(path==='/api/store/guest-orders/'+orderId&&method==='POST') {
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'accepted',grand_total_kobo:37500}})});return
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'accepted',grand_total_kobo:335000}})});return
     }
     if(path==='/api/store/guest-orders/'+orderId+'/paystack/initialize'&&method==='POST') {
-      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({payment:{authorization_url:'https://checkout.paystack.test/guest-e2e'}})});return
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({payment:{authorization_url:'https://checkout.paystack.com/guest-e2e'}})});return
     }
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
@@ -99,12 +99,12 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
   await page.locator('[data-guest-form] input[name="city"]').fill('Abuja')
   await page.locator('[data-guest-form] select[name="state"]').selectOption('FCT')
   await page.locator('[data-guest-form] button[type="submit"]').click()
-  await page.locator('[data-guest-fast]').click()
+  await page.locator('[data-guest-normal]').click()
   await page.locator('[data-accept-quote]').waitFor({state:'visible'})
-  assert.match(await page.locator('[data-order-totals]').innerText(),/₦375\.00/)
-  await page.route('https://checkout.paystack.test/**', route => route.fulfill({status:200,contentType:'text/html',body:'Paystack test checkout'}))
+  assert.match(await page.locator('[data-order-totals]').innerText(),/₦3,350\.00/)
+  await page.route('https://checkout.paystack.com/**', route => route.fulfill({status:200,contentType:'text/html',body:'Paystack test checkout'}))
   await page.locator('[data-accept-quote]').click()
-  await page.waitForURL(/checkout\.paystack\.test/)
+  await page.waitForURL(/checkout\.paystack\.com/)
   const checkoutCall=calls.find(x=>x.path==='/api/store/guest-checkout'&&x.method==='POST')
   assert.ok(checkoutCall)
   assert.ok(calls.some(x=>x.path.endsWith('/paystack/initialize')&&x.method==='POST'))
