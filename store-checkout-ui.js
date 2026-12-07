@@ -233,7 +233,7 @@
 
   async function verifyReturnedGuestPayment() {
     const params = new URLSearchParams(window.location.search);
-    const returnedOrderId = params.get("store_order");
+    const returnedOrderId = params.get("store_order") || state.orderId;
     if (!returnedOrderId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(returnedOrderId)) return;
     const token = sessionStorage.getItem("arftech-guest-order-" + returnedOrderId);
     state.orderId = returnedOrderId;
