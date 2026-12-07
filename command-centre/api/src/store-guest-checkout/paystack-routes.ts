@@ -235,7 +235,7 @@ export function registerGuestPaystackRoutes(
     try {
       const result = await initializePaystackTransaction({
         secretKey, email: order.customer_email, amountKobo: Number(order.grand_total_kobo),
-        reference, callbackUrl: "https://arftech.com.ng/", 
+        reference, callbackUrl: "https://arftech.com.ng/store.html?store_order=" + encodeURIComponent(id.data), 
       });
       await database.query(
         `UPDATE public.store_guest_orders SET paystack_access_code=$2,paystack_authorization_url=$3,updated_at=now()
