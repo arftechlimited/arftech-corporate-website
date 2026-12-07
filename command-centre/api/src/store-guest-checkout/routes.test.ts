@@ -63,11 +63,20 @@ test("guest checkout fails closed when the database is not configured", async ()
   });
 });
 
-test("guest delivery quotation and Paystack endpoints remain disabled until configured", async () => {
+test("guest delivery quote requires its capability token and configured rate", async () => {
   await withServer(undefined, async baseUrl => {
-    const quote = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, { method: "POST" });
-    assert.equal(quote.status, 409);
-    assert.deepEqual(await quote.json(), { error: "delivery_rates_unavailable" });
+    const path = `${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`;
+    const invalid = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ serviceLevel: "normal" }) });
+    assert.equal(invalid.status, 400);
+    assert.deepEqual(await invalid.json(), { error: "invalid_delivery_quote_request" });
+
+    const unavailable = await fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "normal" }),
+    });
+    assert.equal(unavailable.status, 503);
+    assert.deepEqual(await unavailable.json(), { error: "guest_checkout_database_unavailable" });
 
     const initialize = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/paystack/initialize`, { method: "POST" });
     assert.equal(initialize.status, 503);
@@ -76,5 +85,17 @@ test("guest delivery quotation and Paystack endpoints remain disabled until conf
     const verify = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/paystack/verify`, { method: "POST" });
     assert.equal(verify.status, 503);
     assert.deepEqual(await verify.json(), { error: "paystack_not_configured_on_cloudflare" });
+  });
+});
+
+test("Fast guest delivery cannot silently fall back to a Normal rate", async () => {
+  await withServer(undefined, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "fast" }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "delivery_rates_unavailable" });
   });
 });
