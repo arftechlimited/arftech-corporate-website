@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Pool, PoolClient, QueryResult } from "pg";
-import { runMigrations } from "./migration-runner.js";
+import { isLegacyMigrationApplied, runMigrations } from "./migration-runner.js";
 
 function fakePool(existing: Array<{ name: string; checksum: string }> = []) {
   const calls: string[] = [];
@@ -77,4 +77,17 @@ test("migration runner refuses an empty migration directory", async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("legacy migration alias is skipped only when both checksums match the pinned production checksum", () => {
+  const legacyName = "0047_catalogue_stock_reservations.sql";
+  const currentName = "0048_catalogue_stock_reservations.sql";
+  const checksum = "0944ab999e85697be717424b63e779481c30b9515f2ef41053fd9f4db6cf4d6a";
+  const known = new Map([[legacyName, checksum]]);
+  assert.equal(isLegacyMigrationApplied(currentName, checksum, known), true);
+  assert.throws(
+    () => isLegacyMigrationApplied(currentName, "f".repeat(64), known),
+    /Legacy migration alias checksum mismatch/,
+  );
+  assert.equal(isLegacyMigrationApplied(currentName, checksum, new Map()), false);
 });
