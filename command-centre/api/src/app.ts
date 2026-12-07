@@ -23,6 +23,7 @@ import { createContractRouter } from "./contracts/routes.js";
 import type { ContractRepository } from "./contracts/contracts.js";
 import { createNotificationRouter } from "./notifications/routes.js";
 import { evaluateProductionReadiness } from "./operations/production-readiness.js";
+import { capturePaystackWebhookRawBody } from "./store-guest-checkout/paystack-security.js";
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
@@ -37,9 +38,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     verify: (req, _res, buffer) => {
       // Preserve the exact bytes for Paystack HMAC verification before JSON parsing.
       // Other API requests do not retain an unnecessary raw-body copy.
-      if (req.originalUrl.split("?")[0] === "/api/store/paystack/webhook") {
-        (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buffer);
-      }
+      capturePaystackWebhookRawBody(req as express.Request & { rawBody?: Buffer }, Buffer.from(buffer));
     },
   }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
