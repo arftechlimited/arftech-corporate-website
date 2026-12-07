@@ -60,7 +60,7 @@
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
-      <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s FCT dispatch origin. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button></div>
+      <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s FCT dispatch origin. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast disabled aria-disabled="true">Fast delivery (not available yet)</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
@@ -84,7 +84,7 @@
       <div data-wallet-quote hidden>
         <h4>Delivery quotation</h4>
         <div class="store-checkout-totals" data-wallet-totals></div>
-        <p class="store-checkout-help" data-wallet-quote-status>Choose Fast or Normal delivery. No Wallet debit will occur until you accept and confirm payment.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-wallet-fast>Fast delivery</button><button type="button" class="store-checkout-choice" data-wallet-normal>Normal delivery</button></div>
+        <p class="store-checkout-help" data-wallet-quote-status>Normal delivery is currently available. No Wallet debit will occur until you accept and confirm payment.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-wallet-fast disabled aria-disabled="true">Fast delivery (not available yet)</button><button type="button" class="store-checkout-choice" data-wallet-normal>Normal delivery</button></div>
         <button class="store-checkout-primary" type="button" data-wallet-accept hidden>Accept delivery quotation</button>
       </div>
       <div data-wallet-confirm hidden>
@@ -557,7 +557,7 @@
       showPanel("quote");
       const subtotal = Number(result.order.subtotal_kobo || 0);
       $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>Awaiting quote</strong></div><div class='total'><span>Final total</span><strong>Pending delivery quote</strong></div>";
-      status("Order " + result.order.order_number + " is prepared. Select Fast delivery to calculate your delivery fee and review the final total.");
+      status("Order " + result.order.order_number + " is prepared. Select Normal delivery to calculate your delivery fee and review the final total.");
       pollOrderQuote();
     } catch (error) {
       status(error.message || "We could not prepare this order. No payment was taken.");
