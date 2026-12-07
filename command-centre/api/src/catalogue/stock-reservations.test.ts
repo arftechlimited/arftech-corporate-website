@@ -195,3 +195,38 @@ test("public Store location feed requires the private stock-service secret and r
     assert.equal(firstLocation.stockQuantity, 4);
   } finally { server.close(); await once(server, "close"); }
 });
+
+
+test("guest reservation automatically selects the Zuba FCT dispatch location", async () => {
+  const state = fakeDatabase();
+  const { server, url } = await start(state.db);
+  try {
+    const response = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+        idempotencyKey: "c".repeat(64), guestTokenHash: "d".repeat(64), quantity: 2 }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { locationId: string; locationSnapshot: { state: string; city: string; dispatchPoint: string } };
+    assert.equal(body.locationId, locationId);
+    assert.equal(body.locationSnapshot.state, "FCT");
+    assert.equal(body.locationSnapshot.city, "Zuba");
+    assert.equal(body.locationSnapshot.dispatchPoint, "Zuba depot");
+    assert.equal(state.getLocationStock(), 4);
+    assert.equal(state.getStock(), 8);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+test("guest reservation rejects a customer-supplied dispatch location", async () => {
+  const { server, url } = await start(fakeDatabase().db);
+  try {
+    const response = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
+        idempotencyKey: "e".repeat(64), guestTokenHash: "f".repeat(64), quantity: 1 }),
+    });
+    assert.equal(response.status, 400);
+  } finally { server.close(); await once(server, "close"); }
+});
