@@ -258,11 +258,68 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     } catch { return fail(res, 503, "guest_order_temporarily_unavailable"); }
   });
 
-  router.post("/guest-orders/:orderId/delivery-quote/automatic", async (_req, res) => {
+  router.post("/guest-orders/:orderId/delivery-quote/automatic", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    // The production rate table has no active Fast rate/coverage records.
-    // Fail closed: never invent a fee or proceed to Paystack without a quote.
-    return fail(res, 409, "delivery_rates_unavailable");
+    const token = GuestToken.safeParse(req.header("x-guest-order-access") || "");
+    const id = Uuid.safeParse(req.params.orderId);
+    const service = z.object({ serviceLevel: z.enum(["fast", "normal"]) }).strict().safeParse(req.body);
+    if (!token.success || !id.success || !service.success) return fail(res, 400, "invalid_delivery_quote_request");
+    if (!database) return fail(res, 503, "guest_checkout_database_unavailable");
+    // Fast delivery is not configured in the current rate schema. Never silently
+    // substitute Normal pricing for a customer's Fast selection.
+    if (service.data.serviceLevel !== "normal") return fail(res, 409, "delivery_rates_unavailable");
+    try {
+      const quote = await database.transaction(async tx => {
+        const orderResult = await tx.query<{
+          id: string; status: string; delivery_state: string; delivery_city: string;
+          delivery_quote_status: string; payment_status: string; subtotal_kobo: string | number;
+        }>(
+          `SELECT id,status,delivery_state,delivery_city,delivery_quote_status,payment_status,subtotal_kobo
+           FROM public.store_guest_orders
+           WHERE id=$1::uuid AND guest_token_hash=$2
+           FOR UPDATE`,
+          [id.data, hashToken(token.data)],
+        );
+        const order = orderResult.rows[0];
+        if (!order) throw Object.assign(new Error("guest_order_not_found"), { statusCode: 404 });
+        if (order.status !== "awaiting_delivery_quote" || order.payment_status !== "pending"
+          || order.delivery_quote_status === "accepted") {
+          throw Object.assign(new Error("guest_order_not_eligible_for_delivery_quote"), { statusCode: 409 });
+        }
+        const rateResult = await tx.query<{ amount_kobo: string | number }>(
+          `SELECT amount_kobo
+           FROM public.store_delivery_state_rates
+           WHERE is_active=true AND service_level='normal'
+             AND lower(trim(dispatch_state)) IN ('fct','federal capital territory')
+             AND lower(trim(destination_state))=lower(trim($1))
+           LIMIT 1`,
+          [order.delivery_state],
+        );
+        const rate = rateResult.rows[0];
+        if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) {
+          throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+        }
+        const amount = Number(rate.amount_kobo);
+        const expiresAt = new Date(Date.now() + 15 * 60_000);
+        await tx.query(
+          `UPDATE public.store_guest_orders
+           SET delivery_quote_status='quoted',delivery_quote_amount_kobo=$2,
+               delivery_quote_provider='ARFTECH delivery',delivery_quote_service_level='normal',
+               delivery_quote_expires_at=$3,updated_at=now()
+           WHERE id=$1::uuid`,
+          [id.data, amount, expiresAt],
+        );
+        return { amount_kobo: amount, currency: "NGN", service_level: "normal",
+          provider: "ARFTECH delivery", expires_at: expiresAt.toISOString() };
+      });
+      return res.status(200).json({ quote });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "delivery_quote_failed";
+      const status = Number((error as { statusCode?: number })?.statusCode) || 503;
+      const safe = ["guest_order_not_found","guest_order_not_eligible_for_delivery_quote","delivery_rates_unavailable"].includes(message)
+        ? message : "delivery_quote_temporarily_unavailable";
+      return fail(res, status >= 400 && status < 500 ? status : 503, safe);
+    }
   });
 
   router.post("/guest-orders/:orderId", async (_req, res) => {
