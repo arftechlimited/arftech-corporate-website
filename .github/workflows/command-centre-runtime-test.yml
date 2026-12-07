@@ -2,6 +2,15 @@ name: Deploy isolated Command Centre adapter runtime test
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/cloudflare-node-request-handler
+    paths:
+      - 'command-centre/api/src/**'
+      - 'command-centre/api/package.json'
+      - 'command-centre/api/wrangler.runtime-test.toml'
+      - 'command-centre/web/**'
+      - '.github/workflows/command-centre-runtime-test.yml'
 
 permissions:
   contents: read
