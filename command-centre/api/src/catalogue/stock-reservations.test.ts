@@ -12,17 +12,17 @@ const customerId = "customer-user-123";
 const locationId = "33333333-3333-4333-8333-333333333333";
 const idempotencyKey = "a".repeat(64);
 
-function fakeDatabase() {
+function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6 } = {}) {
   let stock = 8;
-  let locationStock = 6;
+  let locationStock = locationStockInitial;
   const reservations = new Map<string, Record<string, unknown>>();
   const db = {
     transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: any[] }> }) => Promise<T>) =>
       work({ query: async (sql, values = []) => {
         if (sql.includes("SELECT p.id,p.name,p.price::text")) {
-          return { rows: [{ id: productId, name: "Test product", price: "1250.00", stock_quantity: stock }] };
+          return { rows: [{ id: productId, name: "Test product", price: productPrice, stock_quantity: stock }] };
         }
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("lower(state) IN")) return { rows: [{ id: locationId, unit_price: "1800.00", stock_quantity: locationStock, state: "FCT", city: "Zuba", stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot" }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("lower(state) IN")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: "FCT", city: "Zuba", stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot" }] };
         if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: "1800.00", stock_quantity: locationStock, state: "Katsina", city: "Katsina", stock_location: "Warehouse A", dispatch_point: "Katsina depot" }] };
         if (sql.includes("UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2")) { locationStock -= Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_product_locations") && sql.includes("SET stock_quantity=stock_quantity+$2")) { locationStock += Number(values[1]); return { rows: [] }; }
@@ -228,5 +228,38 @@ test("guest reservation rejects a customer-supplied dispatch location", async ()
         idempotencyKey: "e".repeat(64), guestTokenHash: "f".repeat(64), quantity: 1 }),
     });
     assert.equal(response.status, 400);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+test("reservation rejects a location with no valid selling price", async () => {
+  const state = fakeDatabase({ locationPrice: "0.00" });
+  const { server, url } = await start(state.db);
+  try {
+    const response = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+        idempotencyKey: "9".repeat(64), guestTokenHash: "8".repeat(64), quantity: 1 }),
+    });
+    assert.equal(response.status, 409);
+    assert.equal(state.getLocationStock(), 6);
+    assert.equal(state.reservations.size, 0);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+test("reservation rejects a product without a valid catalogue price", async () => {
+  const state = fakeDatabase({ productPrice: "0.00" });
+  const { server, url } = await start(state.db);
+  try {
+    const response = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+        idempotencyKey: "7".repeat(64), customerId, quantity: 1 }),
+    });
+    assert.equal(response.status, 404);
+    assert.equal(state.getStock(), 8);
+    assert.equal(state.getLocationStock(), 6);
+    assert.equal(state.reservations.size, 0);
   } finally { server.close(); await once(server, "close"); }
 });
