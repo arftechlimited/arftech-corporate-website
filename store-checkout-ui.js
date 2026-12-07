@@ -78,7 +78,6 @@
           <label>State<input name="state" autocomplete="address-level1" required maxlength="100" placeholder="e.g. FCT"></label>
         </div>
         <label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="20"></label>
-        <label>Dispatch location<select name="locationId" data-wallet-location required><option value="">Loading available dispatch locations…</option></select></label>
         <label>Delivery instructions <span>(optional)</span><textarea name="instructions" rows="2" maxlength="500"></textarea></label>
         <button class="store-checkout-primary" type="submit">Prepare Wallet order <b>↗</b></button>
       </form>
@@ -147,8 +146,7 @@
 
   async function loadProductLocations() {
     const guestSelect = $("[data-guest-location]");
-    const walletSelect = $("[data-wallet-location]");
-    [guestSelect, walletSelect].forEach(select => {
+    [guestSelect].forEach(select => {
       if (select) select.innerHTML = '<option value="">Loading available dispatch locations…</option>';
     });
     try {
@@ -160,7 +158,7 @@
         ' — ' + money(Math.round(Number(location.unitPrice) * 100)) +
         ' · ' + Number(location.stockQuantity) + ' available</option>'
       ).join("");
-      [guestSelect, walletSelect].forEach(select => {
+      [guestSelect].forEach(select => {
         if (!select) return;
         select.innerHTML = '<option value="">Choose dispatch location</option>' + options;
         select.disabled = state.productLocations.length === 0;
@@ -170,7 +168,7 @@
       }
     } catch (error) {
       state.productLocations = [];
-      [guestSelect, walletSelect].forEach(select => {
+      [guestSelect].forEach(select => {
         if (select) { select.innerHTML = '<option value="">Dispatch locations unavailable</option>'; select.disabled = true; }
       });
       status("We could not verify the product dispatch locations. Please try again later. No payment was taken.");
@@ -352,7 +350,6 @@
     state.accessToken = null;
     state.walletIdempotencyKey = crypto.randomUUID().replaceAll("-", "");
     showPanel("wallet");
-    loadProductLocations();
     $("[data-wallet-form]").hidden = false;
     $("[data-wallet-quote]").hidden = true;
     $("[data-wallet-confirm]").hidden = true;
@@ -366,8 +363,6 @@
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const fields = new FormData(form);
-    const locationId = selectedLocationId("[data-wallet-location]");
-    if (!locationId) { status("Choose an available product dispatch location before preparing the Wallet order."); return; }
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     button.textContent = "Preparing order…";
@@ -377,7 +372,7 @@
         body: JSON.stringify({
           paymentMethod: "wallet",
           idempotencyKey: state.walletIdempotencyKey,
-          items: [{ productId: state.product.id, quantity: 1, locationId }]
+          items: [{ productId: state.product.id, quantity: 1 }]
         })
       });
       state.orderId = order.order.id;
