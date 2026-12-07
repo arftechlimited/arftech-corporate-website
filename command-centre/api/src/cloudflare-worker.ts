@@ -1,4 +1,4 @@
-import { handleAsNodeRequest } from "cloudflare:node";
+import { httpServerHandler } from "cloudflare:node";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -18,11 +18,12 @@ function safeErrorDetails(error: unknown): { name: string; message: string } {
     .slice(0, 500);
   return { name: name.slice(0, 80), message };
 }
-let apiServerPromise: Promise<void> | undefined;
 
-async function ensureApiServer(env: Env): Promise<void> {
-  if (!apiServerPromise) {
-    apiServerPromise = (async () => {
+let apiHandlerPromise: Promise<ReturnType<typeof httpServerHandler>> | undefined;
+
+async function getApiHandler(env: Env): Promise<ReturnType<typeof httpServerHandler>> {
+  if (!apiHandlerPromise) {
+    apiHandlerPromise = (async () => {
       if (!env.HYPERDRIVE?.connectionString) {
         throw new Error("hyperdrive_binding_missing");
       }
@@ -41,16 +42,18 @@ async function ensureApiServer(env: Env): Promise<void> {
       // Import only after Worker bindings have been copied into the legacy
       // bootstrap's environment. server.ts creates the Express HTTP server.
       await import("./server.js");
+      return httpServerHandler({ port: API_PORT });
     })();
   }
-  return apiServerPromise;
+  return apiHandlerPromise;
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
-      await ensureApiServer(env);
-      const response = await handleAsNodeRequest(API_PORT, request);
+      const handler = await getApiHandler(env);
+      // httpServerHandler returns a Worker handler object, not a callable function.
+      const response = await handler.fetch(request, env, ctx);
       const pathname = new URL(request.url).pathname;
       const isApiPath = pathname === "/healthz" || pathname === "/readyz" || pathname.startsWith("/api/") || pathname.startsWith("/auth/");
       if (response.status !== 404 || isApiPath || !["GET", "HEAD"].includes(request.method)) {
