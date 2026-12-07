@@ -148,9 +148,9 @@ test("location reservation uses location price and release restores only that lo
     const body = await reserved.json() as { reservationReference: string; unitPrice: string; locationId: string; locationSnapshot: { state: string; city: string; stockLocation: string; dispatchPoint: string } };
     assert.equal(body.unitPrice, "1800.00");
     assert.equal(body.locationId, locationId);
-    assert.equal(body.locationSnapshot.state, "FCT");
-    assert.equal(body.locationSnapshot.city, "Zuba");
-    assert.equal(body.locationSnapshot.dispatchPoint, "Zuba depot");
+    assert.equal(body.locationSnapshot.state, "Katsina");
+    assert.equal(body.locationSnapshot.city, "Katsina");
+    assert.equal(body.locationSnapshot.dispatchPoint, "Katsina depot");
     assert.equal(state.getLocationStock(), 4);
     assert.equal(state.getStock(), 8);
     const released = await fetch(url + "/api/internal/stock/reservations", {
