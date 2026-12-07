@@ -110,6 +110,8 @@ async function settleVerifiedCharge(
        VALUES ($1::uuid,$2,$3,$4,'received',$5,$6,$7,$8::timestamptz)
        ON CONFLICT (provider_event_id) DO UPDATE
          SET provider_event_id=EXCLUDED.provider_event_id
+         WHERE store_guest_order_payment_events.order_id=EXCLUDED.order_id
+           AND store_guest_order_payment_events.paystack_reference=EXCLUDED.paystack_reference
        RETURNING id,processing_status`,
       [orderId, `paystack:${reference}`, reference, eventType, transaction.amount,
         transaction.currency, transaction.customer?.email?.toLowerCase() ?? null,
@@ -126,7 +128,6 @@ async function settleVerifiedCharge(
        WHERE order_id=$1::uuid ORDER BY product_id`,
       [orderId],
     );
-    if (productIds.rows.length === 0) return "not_ready";
     for (const row of productIds.rows) {
       await tx.query(`SELECT id FROM public.catalogue_products WHERE id=$1::uuid FOR UPDATE`, [row.product_id]);
     }
