@@ -177,10 +177,38 @@ export async function settleVerifiedCharge(
       return "reconciliation_required";
     }
 
+    // Recheck expiry using the database clock while the reservation rows are locked.
+    const liveReservations = await tx.query<{ count: number }>(
+      `SELECT count(*)::int AS count
+       FROM public.catalogue_checkout_stock_reservations
+       WHERE id = ANY($1::uuid[]) AND status='reserved' AND expires_at>now()`,
+      [reservationRows.rows.map(row => row.id)],
+    );
+    if (Number(liveReservations.rows[0]?.count ?? 0) !== reservationRows.rows.length) {
+      await tx.query(
+        `UPDATE public.store_guest_orders
+         SET payment_status='paid',status='payment_reconciliation_required',
+             payment_reconciliation_reason='stock_reservation_expired',
+             payment_reconciliation_required_at=now(),updated_at=now()
+         WHERE id=$1::uuid AND paystack_reference=$2
+           AND payment_status IN ('pending','processing')
+           AND stock_commit_status IN ('pending','released')
+           AND status='awaiting_payment'`,
+        [orderId, reference],
+      );
+      await tx.query(
+        `UPDATE public.store_guest_order_payment_events
+         SET processing_status='reconciliation_required',processed_at=now()
+         WHERE id=$1::uuid`,
+        [paymentEvent.id],
+      );
+      return "reconciliation_required";
+    }
+
     const committed = await tx.query<{ id: string }>(
       `UPDATE public.catalogue_checkout_stock_reservations
        SET status='committed',updated_at=now()
-       WHERE id = ANY($1::uuid[]) AND status='reserved' AND expires_at>now()
+       WHERE id = ANY($1::uuid[]) AND status='reserved'
        RETURNING id`,
       [reservationRows.rows.map(row => row.id)],
     );
