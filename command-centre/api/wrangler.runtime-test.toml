@@ -11,6 +11,9 @@ preview_urls = false
 binding = "HYPERDRIVE"
 id = "b0e48c58b245445a81eec5645e3f1e1d"
 
+[vars]
+RUNTIME_DIAGNOSTICS = "true"
+
 [assets]
 directory = "../web"
 binding = "ASSETS"
