@@ -48,3 +48,52 @@ export function capturePaystackWebhookRawBody(
     request.rawBody = Buffer.from(buffer);
   }
 }
+
+export interface GuestOrderSettlementSnapshot {
+  status: string;
+  paymentStatus: string;
+  stockCommitStatus: string;
+  deliveryQuoteStatus: string;
+  subtotalKobo: number;
+  deliveryTotalKobo: number;
+  grandTotalKobo: number;
+  deliveryQuoteExpiresAt: string | Date | null;
+}
+
+export interface GuestReservationSettlementSnapshot {
+  status: string;
+  expiresAt: string | Date;
+  quantity: number;
+}
+
+/**
+ * A paid webhook may commit stock only while the accepted delivery quote and
+ * every stock hold are still valid. This is a precondition, not a substitute
+ * for rechecking and locking these rows inside the settlement transaction.
+ */
+export function isGuestOrderReadyForSettlement(
+  order: GuestOrderSettlementSnapshot,
+  reservations: GuestReservationSettlementSnapshot[],
+  now: Date = new Date(),
+): boolean {
+  if (order.status !== "awaiting_payment"
+    || order.paymentStatus !== "pending"
+    || order.stockCommitStatus !== "pending"
+    || order.deliveryQuoteStatus !== "accepted"
+    || !Number.isSafeInteger(order.subtotalKobo)
+    || !Number.isSafeInteger(order.deliveryTotalKobo)
+    || !Number.isSafeInteger(order.grandTotalKobo)
+    || order.subtotalKobo <= 0
+    || order.deliveryTotalKobo < 0
+    || order.grandTotalKobo !== order.subtotalKobo + order.deliveryTotalKobo
+    || !order.deliveryQuoteExpiresAt
+    || new Date(order.deliveryQuoteExpiresAt).getTime() <= now.getTime()
+    || reservations.length === 0) return false;
+
+  return reservations.every(reservation =>
+    reservation.status === "reserved"
+    && Number.isSafeInteger(reservation.quantity)
+    && reservation.quantity > 0
+    && new Date(reservation.expiresAt).getTime() > now.getTime()
+  );
+}
