@@ -179,7 +179,11 @@
     cartButton.disabled = count === 0;
     cartButton.setAttribute("aria-label", "Open shopping cart with " + count + " items");
     const lines = state.cart.map(item =>
-      '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' × ' + item.quantity + '</span><strong>' + money(Math.round(item.price * 100) * item.quantity) + '</strong></div>'
+      '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
+      '<small class="store-cart-quantity">Qty ' + item.quantity + '</small></span><span class="store-cart-actions">' +
+      '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity">−</button>' +
+      '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
+      '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span></div>'
     ).join("");
     const subtotal = state.cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     $("[data-checkout-product]").innerHTML = lines
@@ -191,6 +195,23 @@
       walletChoice.title = state.cart.length > 1 ? "Wallet checkout currently supports one product at a time." : "";
     }
   }
+  dialog.addEventListener("click", event => {
+    const plus = event.target.closest("[data-cart-plus]");
+    const minus = event.target.closest("[data-cart-minus]");
+    const remove = event.target.closest("[data-cart-remove]");
+    const id = plus?.dataset.cartPlus || minus?.dataset.cartMinus || remove?.dataset.cartRemove;
+    if (!id) return;
+    const item = state.cart.find(entry => entry.id === id);
+    if (!item) return;
+    if (remove) state.cart = state.cart.filter(entry => entry.id !== id);
+    else if (plus && item.quantity < item.stock && item.quantity < 100) item.quantity += 1;
+    else if (minus) {
+      item.quantity -= 1;
+      if (item.quantity <= 0) state.cart = state.cart.filter(entry => entry.id !== id);
+    }
+    renderCart();
+    status(state.cart.length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
+  });
   cartButton.addEventListener("click", () => {
     if (!state.cart.length) return;
     state.product = state.cart[0];
