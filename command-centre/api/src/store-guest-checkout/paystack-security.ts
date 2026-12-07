@@ -77,7 +77,7 @@ export function isGuestOrderReadyForSettlement(
   now: Date = new Date(),
 ): boolean {
   if (order.status !== "awaiting_payment"
-    || order.paymentStatus !== "pending"
+    || !["pending", "processing"].includes(order.paymentStatus)
     || order.stockCommitStatus !== "pending"
     || order.deliveryQuoteStatus !== "accepted"
     || !Number.isSafeInteger(order.subtotalKobo)
