@@ -103,12 +103,17 @@ test("reservation decrements available stock and replays idempotently", async ()
     const firstBody = await first.json() as Record<string, unknown>;
     assert.equal(firstBody.status, "reserved");
     assert.equal(firstBody.productName, "Test product");
-    assert.equal(state.getStock(), 6);
+    assert.equal(firstBody.unitPrice, "1800.00");
+    assert.equal(firstBody.locationId, locationId);
+    assert.equal((firstBody.locationSnapshot as { city: string }).city, "Zuba");
+    assert.equal(state.getStock(), 8);
+    assert.equal(state.getLocationStock(), 4);
     const second = await send();
     assert.equal(second.status, 200);
     const secondBody = await second.json() as Record<string, unknown>;
     assert.equal(secondBody.reservationReference, firstBody.reservationReference);
-    assert.equal(state.getStock(), 6);
+    assert.equal(state.getStock(), 8);
+    assert.equal(state.getLocationStock(), 4);
   } finally { server.close(); await once(server, "close"); }
 });
 
@@ -122,15 +127,18 @@ test("release restores stock once and is idempotent", async () => {
       body: JSON.stringify({ action: "reserve", productId, orderReference: orderId, idempotencyKey, customerId, quantity: 3 }),
     });
     const body = await reserved.json() as { reservationReference: string };
-    assert.equal(state.getStock(), 5);
+    assert.equal(state.getStock(), 8);
+    assert.equal(state.getLocationStock(), 3);
     const release = () => fetch(url + "/api/internal/stock/reservations", {
       method: "POST", headers,
       body: JSON.stringify({ action: "release", reservationReference: body.reservationReference }),
     });
     assert.equal((await release()).status, 200);
     assert.equal(state.getStock(), 8);
+    assert.equal(state.getLocationStock(), 6);
     assert.equal((await release()).status, 200);
     assert.equal(state.getStock(), 8);
+    assert.equal(state.getLocationStock(), 6);
   } finally { server.close(); await once(server, "close"); }
 });
 
