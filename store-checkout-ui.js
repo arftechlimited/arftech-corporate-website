@@ -94,6 +94,13 @@
         <p class="store-checkout-help" data-wallet-balance></p>
       </div>
     </section>
+    <section data-receipt-panel hidden>
+      <h3>Order payment confirmation</h3>
+      <div class="store-checkout-totals" data-receipt-content></div>
+      <p class="store-checkout-help" data-receipt-status role="status" aria-live="polite">Checking your Paystack payment…</p>
+      <button class="store-checkout-primary" type="button" data-receipt-retry hidden>Check payment again</button>
+      <button class="store-checkout-choice" type="button" data-receipt-close>Return to Unique Store</button>
+    </section>
     <p class="store-checkout-status" role="status" aria-live="polite"></p>
   `;
   document.body.append(dialog);
@@ -116,6 +123,7 @@
     $("[data-checkout-form-panel]").hidden = name !== "form";
     $("[data-quote-panel]").hidden = name !== "quote";
     $("[data-wallet-panel]").hidden = name !== "wallet";
+    $("[data-receipt-panel]").hidden = name !== "receipt";
   };
   const randomToken = () => {
     const bytes = new Uint8Array(32);
@@ -221,6 +229,60 @@
     status("Review your cart. Choose guest Paystack checkout to order all listed products together.");
     dialog.showModal();
   });
+
+
+  async function verifyReturnedGuestPayment() {
+    const params = new URLSearchParams(window.location.search);
+    const returnedOrderId = params.get("store_order");
+    if (!returnedOrderId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(returnedOrderId)) return;
+    const token = sessionStorage.getItem("arftech-guest-order-" + returnedOrderId);
+    state.orderId = returnedOrderId;
+    state.accessToken = token;
+    showPanel("receipt");
+    dialog.showModal();
+    const message = $("[data-receipt-status]");
+    const retry = $("[data-receipt-retry]");
+    const content = $("[data-receipt-content]");
+    if (!token) {
+      message.textContent = "We could not restore the secure checkout session in this browser tab. Do not pay again. Contact info@arftech.com.ng and provide order reference " + returnedOrderId + ".";
+      return;
+    }
+    retry.hidden = true;
+    message.textContent = "Verifying your Paystack payment and stock settlement. Please do not pay again.";
+    try {
+      const payment = await request("/api/store/guest-orders/" + encodeURIComponent(returnedOrderId) + "/paystack/verify", {
+        method: "POST", body: "{}"
+      });
+      const result = await request("/api/store/guest-orders/" + encodeURIComponent(returnedOrderId));
+      const order = result.order || {};
+      const items = Array.isArray(order.items) ? order.items : [];
+      content.innerHTML = '<div><span>Order number</span><strong>' + escapeHTML(order.order_number || returnedOrderId) + '</strong></div>' +
+        items.map(item => '<div><span>' + escapeHTML(item.product_name || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo || 0)) + '</strong></div>').join("") +
+        '<div><span>Product subtotal</span><strong>' + money(order.subtotal_kobo) + '</strong></div>' +
+        '<div><span>Delivery</span><strong>' + money(order.delivery_total_kobo) + '</strong></div>' +
+        '<div class="total"><span>Order total</span><strong>' + money(order.grand_total_kobo) + '</strong></div>';
+      if (order.payment_status === "paid" && order.stock_commit_status === "committed") {
+        message.textContent = "Payment successful. Your order is confirmed and stock has been secured. ARFTECH will contact you about delivery.";
+        retry.hidden = true;
+      } else if (order.payment_status === "failed" || payment.payment === "failed") {
+        message.textContent = "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.";
+        retry.hidden = true;
+      } else {
+        message.textContent = "Payment is still being verified or stock settlement is processing. Do not pay again. You can check this same order again shortly.";
+        retry.hidden = false;
+      }
+    } catch (error) {
+      message.textContent = error.message || "We could not confirm the payment yet. Do not pay again; check this same order again shortly.";
+      retry.hidden = false;
+    }
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete("store_order");
+    cleanUrl.searchParams.delete("reference");
+    cleanUrl.searchParams.delete("trxref");
+    window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+  }
+  $("[data-receipt-retry]").addEventListener("click", verifyReturnedGuestPayment);
+  $("[data-receipt-close]").addEventListener("click", () => { stopPolling(); dialog.close(); });
 
   const close = () => { stopPolling(); dialog.close(); };
   $(".store-checkout-close").addEventListener("click", close);
@@ -567,6 +629,9 @@
       button.textContent = "Accept delivery charge and continue to Paystack ↗";
     }
   });
+
+  // Paystack returns to store.html?store_order=...; verify with the session capability.
+  verifyReturnedGuestPayment();
 
   // Restore the selected product after the customer signs in on account.html.
   try {
