@@ -162,7 +162,7 @@ const onListening = () => {
 
 // Cloudflare Workers supports the Node HTTP server listen(port) form; the
 // host overload is retained for conventional Node.js deployments.
-const server = process.env.CLOUDFLARE_WORKER === "true"
+export const server = process.env.CLOUDFLARE_WORKER === "true"
   ? app.listen(port, onListening)
   : app.listen(port, "0.0.0.0", onListening);
 
