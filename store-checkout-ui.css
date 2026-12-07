@@ -56,3 +56,8 @@
 .store-cart-launch:disabled { opacity: .55; cursor: not-allowed; }
 .store-cart-line { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid rgba(128,128,128,.22); }
 .store-cart-subtotal { margin-top: .35rem; border-bottom: 0; }
+
+.store-cart-actions { display: inline-flex; align-items: center; gap: .35rem; }
+.store-cart-actions button { min-width: 2rem; padding: .3rem .5rem; border: 1px solid rgba(128,128,128,.4); border-radius: .45rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.store-cart-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.store-cart-quantity { display: block; opacity: .7; font-size: .82em; }
