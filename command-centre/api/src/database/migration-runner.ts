@@ -23,6 +23,10 @@ export interface MigrationRunResult {
 // schema_migrations. Each pinned checksum must match BOTH the recorded legacy
 // row and the current migration file before the runner skips that file.
 export const LEGACY_MIGRATION_ALIASES: Record<string, { legacyName: string; checksum: string }> = {
+  "0044_crm_support_communications.sql": {
+    legacyName: "0043_crm_support_communications.sql",
+    checksum: "618b76c939812d4cc0debe0a596dc2bd92bd96df24ecb6a5bf29114cf1f6045f",
+  },
   "0045_crm_support_feedback.sql": {
     legacyName: "0044_crm_support_feedback.sql",
     checksum: "da860f942bf39bd6e94ec4accc0479894f0e050682ce0b7df0e0413b731cd9b4",
