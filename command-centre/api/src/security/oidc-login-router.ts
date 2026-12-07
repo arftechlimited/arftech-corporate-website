@@ -135,11 +135,14 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
 
   async function beginLogin(res: Response, invitationTokenHash?: string, returnAuthorizationUrl = false): Promise<void> {
     noStore(res);
+    let stage = "provider_discovery";
     try {
       const metadata = await discovery();
+      stage = "transaction_creation";
       const transaction = { ...createOidcLoginTransaction(), ...(invitationTokenHash ? { invitationTokenHash } : {}) };
       const browserBinding = randomBytes(32).toString("base64url");
       await options.transactionStore.create(transaction, browserBinding);
+      stage = "authorization_redirect";
       const authorizationUrl = new URL(metadata.authorization_endpoint);
       authorizationUrl.searchParams.set("client_id", options.clientId);
       authorizationUrl.searchParams.set("response_type", "code");
@@ -153,7 +156,11 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
       setCookies(res, [createOidcBindingCookie(browserBinding)]);
       if (returnAuthorizationUrl) res.status(200).json({ authorizationUrl: authorizationUrl.toString() });
       else res.redirect(302, authorizationUrl.toString());
-    } catch {
+    } catch (error) {
+      const diagnostic = error instanceof Error
+        ? { name: error.name, message: error.message.slice(0, 160) }
+        : { name: "UnknownError" };
+      console.error("[oidc] login initiation failed", { stage, ...diagnostic });
       res.status(503).json({ error: "identity_provider_temporarily_unavailable" });
     }
   }
