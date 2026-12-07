@@ -5,14 +5,15 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 preview_urls = false
 
+# Redacted diagnostics are enabled only for this isolated test Worker.
+[vars]
+RUNTIME_DIAGNOSTICS = "true"
+
 # Isolated runtime validation only: this Hyperdrive ID is the dedicated test DB.
 # No custom domains or production routes are configured.
 [[hyperdrive]]
 binding = "HYPERDRIVE"
 id = "b0e48c58b245445a81eec5645e3f1e1d"
-
-[vars]
-RUNTIME_DIAGNOSTICS = "true"
 
 [assets]
 directory = "../web"
