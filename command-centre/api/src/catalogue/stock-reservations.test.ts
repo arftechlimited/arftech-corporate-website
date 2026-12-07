@@ -142,7 +142,7 @@ test("location reservation uses location price and release restores only that lo
   try {
     const reserved = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST", headers,
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId, idempotencyKey: "b".repeat(64), customerId, quantity: 2 }),
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId, idempotencyKey: "b".repeat(64), customerId, quantity: 2 }),
     });
     assert.equal(reserved.status, 200);
     const body = await reserved.json() as { reservationReference: string; unitPrice: string; locationId: string; locationSnapshot: { state: string; city: string; stockLocation: string; dispatchPoint: string } };
