@@ -205,7 +205,7 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   await page.locator('[data-wallet-form] input[name="street"]').fill('3 Test Road')
   await page.locator('[data-wallet-form] input[name="city"]').fill('Abuja')
   await page.locator('[data-wallet-form] input[name="state"]').fill('FCT')
-  await page.locator('[data-wallet-location]').selectOption('44444444-4444-4444-8444-444444444444')
+  assert.equal(await page.locator('[data-wallet-location]').count(),0,'Wallet checkout must not ask customers to choose a dispatch location')
   await page.locator('[data-wallet-form] button[type="submit"]').click()
   await page.locator('[data-wallet-accept]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-totals]').innerText(),/₦125\.00/)
