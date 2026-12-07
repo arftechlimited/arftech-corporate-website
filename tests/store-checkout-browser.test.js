@@ -34,7 +34,7 @@ after(async () => {
   await new Promise(resolveClose => server?.close(resolveClose))
 })
 
-async function openStore() {
+async function openStore({ multi = false } = {}) {
   const page = await browser.newPage()
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
@@ -42,13 +42,20 @@ async function openStore() {
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   await page.goto(base + '/store.html')
   await page.locator('#store-products').waitFor()
-  await page.evaluate(() => {
-    const card=document.createElement('article')
-    card.className='store-product-card'
-    card.innerHTML='<h3>Browser E2E Product</h3><button class="store-pay-button" data-checkout-id="22222222-2222-4222-8222-222222222222" data-checkout-name="Browser E2E Product" data-checkout-price="100" data-checkout-stock="5">Buy now</button>'
-    document.querySelector('#store-products').append(card)
-  })
-  await page.locator('.store-pay-button').click()
+  await page.evaluate((multi) => {
+    const root=document.querySelector('#store-products')
+    const addCard=(id,name,price,stock) => {
+      const card=document.createElement('article')
+      card.className='store-product-card'
+      card.innerHTML='<h3>'+name+'</h3><button class="store-pay-button" data-checkout-id="'+id+'" data-checkout-name="'+name+'" data-checkout-price="'+price+'" data-checkout-stock="'+stock+'">Add to cart</button>'
+      root.append(card)
+    }
+    addCard('22222222-2222-4222-8222-222222222222','Browser E2E Product',100,5)
+    if (multi) addCard('33333333-3333-4333-8333-333333333333','Second E2E Product',150,4)
+  }, multi)
+  await page.locator('.store-pay-button').first().click()
+  if (multi) await page.locator('.store-pay-button').nth(1).click()
+  await page.locator('.store-cart-launch').click()
   return page
 }
 
