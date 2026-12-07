@@ -15,9 +15,9 @@ test("catalogue checkout buttons carry product identity, server price and stock 
   assert.match(store, /data-checkout-price=/);
   assert.match(store, /data-checkout-stock=/);
   assert.match(store, /const canCheckout = hasPrice && stockQuantity > 0/);
-  assert.match(store, /canCheckout \\?/);
-  assert.match(store, /stockLabel \\?/);
-  assert.doesNotMatch(store, /disabled[^\\n]*Out of stock/);
+  assert.match(store, /canCheckout \?/);
+  assert.match(store, /stockLabel \?/);
+  assert.doesNotMatch(store, /disabled[^\n]*Out of stock/);
 });
 
 test("guest checkout collects customer contact and Nigerian delivery details", () => {
