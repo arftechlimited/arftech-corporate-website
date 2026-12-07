@@ -127,7 +127,7 @@ async function settleVerifiedCharge(
       deliveryTotalKobo: Number(order.delivery_total_kobo),
       grandTotalKobo: amount,
       deliveryQuoteExpiresAt: order.delivery_quote_expires_at,
-    }, reservationRows.rows);
+    }, reservationRows.rows.map(row => ({ status: row.status, expiresAt: row.expires_at, quantity: row.quantity })));
     if (!ready || reservationRows.rows.length !== productIds.rows.length) return "not_ready";
 
     const inserted = await tx.query<{ id: string }>(
@@ -147,7 +147,7 @@ async function settleVerifiedCharge(
        RETURNING id`,
       [reservationRows.rows.map(row => row.id)],
     );
-    if (committed.rows.length !== reservationRows.length) {
+    if (committed.rows.length !== reservationRows.rows.length) {
       throw new Error("stock_reservation_commit_incomplete");
     }
     const updated = await tx.query<{ id: string }>(
