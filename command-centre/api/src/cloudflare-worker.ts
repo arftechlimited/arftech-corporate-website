@@ -30,7 +30,34 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         throw new Error("hyperdrive_binding_missing");
       }
 
-      for (const [name, value] of Object.entries(env)) {
+      // Cloudflare secret bindings are not guaranteed to be enumerable on the
+      // env object. Read required bindings by name so secrets reach Node's
+      // process.env before the API module is imported and captures its config.
+      const runtimeEnvironmentKeys = [
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "OIDC_CLIENT_ID",
+        "OIDC_CLIENT_SECRET",
+        "OIDC_ISSUER",
+        "OIDC_AUDIENCE",
+        "OIDC_JWKS_URL",
+        "OIDC_REDIRECT_URI",
+        "OIDC_POST_LOGIN_REDIRECT_URL",
+        "OIDC_TRANSACTION_ENCRYPTION_KEY",
+        "RUNTIME_DIAGNOSTICS",
+        "EMAIL_FROM",
+        "RESEND_API_KEY",
+        "ENQUIRY_NOTIFY_TO",
+        "AGRICULTURE_ENQUIRY_NOTIFY_TO",
+        "INTERNAL_STOCK_SERVICE_SECRET",
+        "PAYSTACK_PUBLIC_KEY",
+        "PAYSTACK_SECRET_KEY",
+        "PAYSTACK_WEBHOOK_SECRET",
+        "STORE_OPERATIONS_SECRET",
+        "SERVICE_PRICING_SYNC_SECRET",
+      ] as const;
+      for (const name of runtimeEnvironmentKeys) {
+        const value = env[name];
         if (typeof value === "string") process.env[name] = value;
       }
       process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
