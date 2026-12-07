@@ -322,9 +322,77 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     }
   });
 
-  router.post("/guest-orders/:orderId", async (_req, res) => {
+  router.post("/guest-orders/:orderId", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    return fail(res, 409, "delivery_quote_not_accepted");
+    const token = GuestToken.safeParse(req.header("x-guest-order-access") || "");
+    const id = Uuid.safeParse(req.params.orderId);
+    const accepted = z.object({ accept: z.literal(true) }).strict().safeParse(req.body);
+    if (!token.success || !id.success || !accepted.success) return fail(res, 400, "invalid_delivery_quote_acceptance");
+    if (!database) return fail(res, 503, "guest_checkout_database_unavailable");
+    try {
+      const order = await database.transaction(async tx => {
+        const locked = await tx.query<{
+          id: string; status: string; payment_status: string; delivery_quote_status: string;
+          delivery_quote_amount_kobo: string | number | null; delivery_quote_expires_at: string | Date | null;
+          subtotal_kobo: string | number; stock_commit_status: string;
+        }>(
+          `SELECT id,status,payment_status,delivery_quote_status,delivery_quote_amount_kobo,
+                  delivery_quote_expires_at,subtotal_kobo,stock_commit_status
+           FROM public.store_guest_orders
+           WHERE id=$1::uuid AND guest_token_hash=$2
+           FOR UPDATE`,
+          [id.data, hashToken(token.data)],
+        );
+        const current = locked.rows[0];
+        if (!current) throw Object.assign(new Error("guest_order_not_found"), { statusCode: 404 });
+        const quoteExpiry = current.delivery_quote_expires_at
+          ? new Date(current.delivery_quote_expires_at).getTime() : Number.NaN;
+        const quoteAmount = Number(current.delivery_quote_amount_kobo);
+        const subtotal = Number(current.subtotal_kobo);
+        if (current.status !== "awaiting_delivery_quote" || current.payment_status !== "pending"
+          || current.stock_commit_status !== "pending" || current.delivery_quote_status !== "quoted"
+          || !Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()
+          || !Number.isSafeInteger(quoteAmount) || quoteAmount <= 0
+          || !Number.isSafeInteger(subtotal) || subtotal <= 0
+          || !Number.isSafeInteger(subtotal + quoteAmount)) {
+          throw Object.assign(new Error("delivery_quote_not_acceptable"), { statusCode: 409 });
+        }
+        const reservations = await tx.query<{ id: string }>(
+          `SELECT r.id
+           FROM public.store_guest_order_items i
+           JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
+           WHERE i.order_id=$1::uuid AND r.status='reserved' AND r.expires_at>now()
+           FOR UPDATE OF r`,
+          [id.data],
+        );
+        const itemCount = await tx.query<{ count: string | number }>(
+          `SELECT count(*)::int AS count FROM public.store_guest_order_items WHERE order_id=$1::uuid`,
+          [id.data],
+        );
+        if (Number(itemCount.rows[0]?.count ?? 0) === 0
+          || reservations.rows.length !== Number(itemCount.rows[0]?.count ?? 0)) {
+          throw Object.assign(new Error("guest_order_stock_reservations_expired"), { statusCode: 409 });
+        }
+        const updated = await tx.query<{ id: string; grand_total_kobo: string | number }>(
+          `UPDATE public.store_guest_orders
+           SET delivery_quote_status='accepted',delivery_total_kobo=$2,
+               grand_total_kobo=subtotal_kobo+$2,status='awaiting_payment',updated_at=now()
+           WHERE id=$1::uuid AND status='awaiting_delivery_quote'
+             AND payment_status='pending' AND stock_commit_status='pending'
+           RETURNING id,grand_total_kobo`,
+          [id.data, quoteAmount],
+        );
+        if (!updated.rows[0]) throw Object.assign(new Error("delivery_quote_not_acceptable"), { statusCode: 409 });
+        return { id: updated.rows[0].id, grand_total_kobo: Number(updated.rows[0].grand_total_kobo), currency: "NGN" };
+      });
+      return res.status(200).json({ order });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "delivery_quote_acceptance_failed";
+      const status = Number((error as { statusCode?: number })?.statusCode) || 503;
+      const safe = ["guest_order_not_found", "delivery_quote_not_acceptable", "guest_order_stock_reservations_expired"].includes(message)
+        ? message : "delivery_quote_acceptance_temporarily_unavailable";
+      return fail(res, status >= 400 && status < 500 ? status : 503, safe);
+    }
   });
 
   router.post("/guest-orders/:orderId/paystack/initialize", async (_req, res) => {
