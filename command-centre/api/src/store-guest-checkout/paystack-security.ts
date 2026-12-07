@@ -87,13 +87,16 @@ export function isGuestOrderReadyForSettlement(
     || order.deliveryTotalKobo < 0
     || order.grandTotalKobo !== order.subtotalKobo + order.deliveryTotalKobo
     || !order.deliveryQuoteExpiresAt
+    || !Number.isFinite(new Date(order.deliveryQuoteExpiresAt).getTime())
     || new Date(order.deliveryQuoteExpiresAt).getTime() <= now.getTime()
     || reservations.length === 0) return false;
 
-  return reservations.every(reservation =>
-    reservation.status === "reserved"
-    && Number.isSafeInteger(reservation.quantity)
-    && reservation.quantity > 0
-    && new Date(reservation.expiresAt).getTime() > now.getTime()
-  );
+  return reservations.every(reservation => {
+    const expiresAt = new Date(reservation.expiresAt).getTime();
+    return reservation.status === "reserved"
+      && Number.isSafeInteger(reservation.quantity)
+      && reservation.quantity > 0
+      && Number.isFinite(expiresAt)
+      && expiresAt > now.getTime();
+  });
 }
