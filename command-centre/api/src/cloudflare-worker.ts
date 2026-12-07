@@ -7,6 +7,7 @@ interface Env {
 }
 
 const API_PORT = 10000;
+type ApiRequestHandler = (request: Request) => Promise<Response>;
 
 function safeErrorDetails(error: unknown): { name: string; message: string } {
   const name = error instanceof Error ? error.name : "UnknownError";
@@ -19,11 +20,11 @@ function safeErrorDetails(error: unknown): { name: string; message: string } {
   return { name: name.slice(0, 80), message };
 }
 
-let apiServerPromise: Promise<void> | undefined;
+let apiHandlerPromise: Promise<ApiRequestHandler> | undefined;
 
-async function ensureApiServer(env: Env): Promise<void> {
-  if (!apiServerPromise) {
-    apiServerPromise = (async () => {
+async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
+  if (!apiHandlerPromise) {
+    apiHandlerPromise = (async () => {
       if (!env.HYPERDRIVE?.connectionString) {
         throw new Error("hyperdrive_binding_missing");
       }
@@ -39,20 +40,25 @@ async function ensureApiServer(env: Env): Promise<void> {
       process.env.PG_CLIENT_PER_OPERATION = "true";
       process.env.CLOUDFLARE_WORKER = "true";
 
-      // Import only after Worker bindings have been copied into the legacy
-      // bootstrap's environment. server.ts creates the Express HTTP server.
+      // Import after Worker bindings are available. server.ts creates and listens
+      // on the Node HTTP server; httpServerHandler({ port }) then returns the
+      // Worker-compatible Request -> Response adapter for that listening server.
       await import("./server.js");
+      const handler = httpServerHandler({ port: API_PORT });
+      if (typeof handler !== "function") {
+        throw new TypeError("cloudflare_http_server_handler_not_callable");
+      }
+      return handler;
     })();
   }
-  return apiServerPromise;
+  return apiHandlerPromise;
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
-      await ensureApiServer(env);
-      // httpServerHandler is the request handler itself; it is not a factory.
-      const response = await httpServerHandler(request, env);
+      const handler = await getApiHandler(env);
+      const response = await handler(request);
       const pathname = new URL(request.url).pathname;
       const isApiPath = pathname === "/healthz" || pathname === "/readyz" || pathname.startsWith("/api/") || pathname.startsWith("/auth/");
       if (response.status !== 404 || isApiPath || !["GET", "HEAD"].includes(request.method)) {
