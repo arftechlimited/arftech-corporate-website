@@ -2,6 +2,8 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { z } from "zod";
 
+// Keep the production Worker aligned with the location-aware guest checkout contract.
+
 interface StockTx {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
 }
