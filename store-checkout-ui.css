@@ -35,3 +35,29 @@
 .store-checkout-totals .total strong{font-size:16px;color:#008f46}
 .store-checkout-status{color:#354238}
 @media(max-width:520px){.store-checkout-form-row{grid-template-columns:1fr}}
+
+
+/* Multi-product cart entry point */
+.store-cart-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  margin: 0 0 1.25rem;
+  padding: .8rem 1.15rem;
+  border: 1px solid #00a651;
+  border-radius: 999px;
+  background: #101612;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.store-cart-launch:disabled { opacity: .55; cursor: not-allowed; }
+.store-cart-line { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid rgba(128,128,128,.22); }
+.store-cart-subtotal { margin-top: .35rem; border-bottom: 0; }
+
+.store-cart-actions { display: inline-flex; align-items: center; gap: .35rem; }
+.store-cart-actions button { min-width: 2rem; padding: .3rem .5rem; border: 1px solid rgba(128,128,128,.4); border-radius: .45rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.store-cart-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.store-cart-quantity { display: block; opacity: .7; font-size: .82em; }

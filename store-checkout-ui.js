@@ -60,7 +60,7 @@
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
-      <p class="store-checkout-help" data-quote-status>Waiting for ARFTECH to confirm the delivery charge. No payment has been initiated.</p>
+      <p class="store-checkout-help" data-quote-status>Choose Fast delivery to calculate the approved delivery fee from ARFTECH’s FCT dispatch origin and your delivery state. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
@@ -84,7 +84,7 @@
       <div data-wallet-quote hidden>
         <h4>Delivery quotation</h4>
         <div class="store-checkout-totals" data-wallet-totals></div>
-        <p class="store-checkout-help" data-wallet-quote-status>Waiting for ARFTECH to confirm delivery.</p>
+        <p class="store-checkout-help" data-wallet-quote-status>Choose Fast or Normal delivery. No Wallet debit will occur until you accept and confirm payment.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-wallet-fast>Fast delivery</button><button type="button" class="store-checkout-choice" data-wallet-normal>Normal delivery</button></div>
         <button class="store-checkout-primary" type="button" data-wallet-accept hidden>Accept delivery quotation</button>
       </div>
       <div data-wallet-confirm hidden>
@@ -93,11 +93,25 @@
         <p class="store-checkout-help" data-wallet-balance></p>
       </div>
     </section>
+    <section data-receipt-panel hidden>
+      <h3>Order payment confirmation</h3>
+      <div class="store-checkout-totals" data-receipt-content></div>
+      <p class="store-checkout-help" data-receipt-status role="status" aria-live="polite">Checking your Paystack payment…</p>
+      <button class="store-checkout-primary" type="button" data-receipt-retry hidden>Check payment again</button>
+      <button class="store-checkout-choice" type="button" data-receipt-close>Return to Unique Store</button>
+    </section>
     <p class="store-checkout-status" role="status" aria-live="polite"></p>
   `;
   document.body.append(dialog);
 
-  const state = { product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
+  const cartButton = document.createElement("button");
+  cartButton.type = "button";
+  cartButton.className = "store-cart-launch";
+  cartButton.textContent = "Cart (0)";
+  cartButton.setAttribute("aria-label", "Open shopping cart");
+  productRoot.parentElement.insertBefore(cartButton, productRoot);
+
+  const state = { cart: [], product: null, productLocations: [], orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
   const $ = (selector) => dialog.querySelector(selector);
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
@@ -108,6 +122,7 @@
     $("[data-checkout-form-panel]").hidden = name !== "form";
     $("[data-quote-panel]").hidden = name !== "quote";
     $("[data-wallet-panel]").hidden = name !== "wallet";
+    $("[data-receipt-panel]").hidden = name !== "receipt";
   };
   const randomToken = () => {
     const bytes = new Uint8Array(32);
@@ -128,6 +143,145 @@
     return data;
   };
 
+
+  async function loadProductLocations() {
+    const guestSelect = $("[data-guest-location]");
+    [guestSelect].forEach(select => {
+      if (select) select.innerHTML = '<option value="">Loading available dispatch locations…</option>';
+    });
+    try {
+      const result = await request("/api/store/products/" + encodeURIComponent(state.product.id) + "/locations");
+      state.productLocations = Array.isArray(result.locations) ? result.locations : [];
+      const options = state.productLocations.map(location =>
+        '<option value="' + escapeHTML(location.id) + '">' +
+        escapeHTML(location.state + " · " + location.city + " · " + location.dispatchPoint) +
+        ' — ' + money(Math.round(Number(location.unitPrice) * 100)) +
+        ' · ' + Number(location.stockQuantity) + ' available</option>'
+      ).join("");
+      [guestSelect].forEach(select => {
+        if (!select) return;
+        select.innerHTML = '<option value="">Choose dispatch location</option>' + options;
+        select.disabled = state.productLocations.length === 0;
+      });
+      if (!state.productLocations.length) {
+        status("This product has no active dispatch location with available stock. Checkout is unavailable until ARFTECH records stock at a dispatch point.");
+      }
+    } catch (error) {
+      state.productLocations = [];
+      [guestSelect].forEach(select => {
+        if (select) { select.innerHTML = '<option value="">Dispatch locations unavailable</option>'; select.disabled = true; }
+      });
+      status("We could not verify the product dispatch locations. Please try again later. No payment was taken.");
+    }
+  }
+  function selectedLocationId(selector) {
+    const id = $(selector)?.value || "";
+    return state.productLocations.some(location => location.id === id) ? id : null;
+  }
+
+  function renderCart() {
+    const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
+    cartButton.textContent = "Cart (" + count + ")";
+    cartButton.disabled = count === 0;
+    cartButton.setAttribute("aria-label", "Open shopping cart with " + count + " items");
+    const lines = state.cart.map(item =>
+      '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
+      '<small class="store-cart-quantity">Qty ' + item.quantity + '</small></span><span class="store-cart-actions">' +
+      '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity">−</button>' +
+      '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
+      '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span></div>'
+    ).join("");
+    const subtotal = state.cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    $("[data-checkout-product]").innerHTML = lines
+      ? lines + '<div class="store-cart-line store-cart-subtotal"><strong>Cart subtotal</strong><strong>' + money(subtotal) + '</strong></div>'
+      : "Your cart is empty.";
+    const walletChoice = $("[data-wallet-checkout]");
+    if (walletChoice) {
+      walletChoice.hidden = state.cart.length > 1;
+      walletChoice.title = state.cart.length > 1 ? "Wallet checkout currently supports one product at a time." : "";
+    }
+  }
+  dialog.addEventListener("click", event => {
+    const plus = event.target.closest("[data-cart-plus]");
+    const minus = event.target.closest("[data-cart-minus]");
+    const remove = event.target.closest("[data-cart-remove]");
+    const id = plus?.dataset.cartPlus || minus?.dataset.cartMinus || remove?.dataset.cartRemove;
+    if (!id) return;
+    if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before changing the cart."); return; }
+    const item = state.cart.find(entry => entry.id === id);
+    if (!item) return;
+    if (remove) state.cart = state.cart.filter(entry => entry.id !== id);
+    else if (plus && item.quantity < item.stock && item.quantity < 100) item.quantity += 1;
+    else if (minus) {
+      item.quantity -= 1;
+      if (item.quantity <= 0) state.cart = state.cart.filter(entry => entry.id !== id);
+    }
+    renderCart();
+    status(state.cart.length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
+  });
+  cartButton.addEventListener("click", () => {
+    if (!state.cart.length) return;
+    state.product = state.cart[0];
+    renderCart();
+    showPanel("choices");
+    status("Review your cart. Choose guest Paystack checkout to order all listed products together.");
+    dialog.showModal();
+  });
+
+
+  async function verifyReturnedGuestPayment() {
+    const params = new URLSearchParams(window.location.search);
+    const returnedOrderId = params.get("store_order") || state.orderId;
+    if (!returnedOrderId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(returnedOrderId)) return;
+    const token = sessionStorage.getItem("arftech-guest-order-" + returnedOrderId);
+    state.orderId = returnedOrderId;
+    state.accessToken = token;
+    showPanel("receipt");
+    dialog.showModal();
+    const message = $("[data-receipt-status]");
+    const retry = $("[data-receipt-retry]");
+    const content = $("[data-receipt-content]");
+    if (!token) {
+      message.textContent = "We could not restore the secure checkout session in this browser tab. Do not pay again. Contact info@arftech.com.ng and provide order reference " + returnedOrderId + ".";
+      return;
+    }
+    retry.hidden = true;
+    message.textContent = "Verifying your Paystack payment and stock settlement. Please do not pay again.";
+    try {
+      const payment = await request("/api/store/guest-orders/" + encodeURIComponent(returnedOrderId) + "/paystack/verify", {
+        method: "POST", body: "{}"
+      });
+      const result = await request("/api/store/guest-orders/" + encodeURIComponent(returnedOrderId));
+      const order = result.order || {};
+      const items = Array.isArray(order.items) ? order.items : [];
+      content.innerHTML = '<div><span>Order number</span><strong>' + escapeHTML(order.order_number || returnedOrderId) + '</strong></div>' +
+        items.map(item => '<div><span>' + escapeHTML(item.product_name || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo || 0)) + '</strong></div>').join("") +
+        '<div><span>Product subtotal</span><strong>' + money(order.subtotal_kobo) + '</strong></div>' +
+        '<div><span>Delivery</span><strong>' + money(order.delivery_total_kobo) + '</strong></div>' +
+        '<div class="total"><span>Order total</span><strong>' + money(order.grand_total_kobo) + '</strong></div>';
+      if (order.payment_status === "paid" && order.stock_commit_status === "committed") {
+        message.textContent = "Payment successful. Your order is confirmed and stock has been secured. ARFTECH will contact you about delivery.";
+        retry.hidden = true;
+      } else if (order.payment_status === "failed" || payment.payment === "failed") {
+        message.textContent = "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.";
+        retry.hidden = true;
+      } else {
+        message.textContent = "Payment is still being verified or stock settlement is processing. Do not pay again. You can check this same order again shortly.";
+        retry.hidden = false;
+      }
+    } catch (error) {
+      message.textContent = error.message || "We could not confirm the payment yet. Do not pay again; check this same order again shortly.";
+      retry.hidden = false;
+    }
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete("store_order");
+    cleanUrl.searchParams.delete("reference");
+    cleanUrl.searchParams.delete("trxref");
+    window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+  }
+  $("[data-receipt-retry]").addEventListener("click", verifyReturnedGuestPayment);
+  $("[data-receipt-close]").addEventListener("click", () => { stopPolling(); dialog.close(); });
+
   const close = () => { stopPolling(); dialog.close(); };
   $(".store-checkout-close").addEventListener("click", close);
   dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
@@ -136,24 +290,34 @@
     const button = event.target.closest(".store-pay-button");
     if (!button || button.disabled) return;
     event.preventDefault();
+    if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before adding more products."); return; }
     const card = button.closest(".store-product-card");
-    state.product = {
+    const product = {
       id: button.dataset.checkoutId,
       name: button.dataset.checkoutName || card?.querySelector("h3")?.textContent?.trim() || "Selected product",
       price: Number(button.dataset.checkoutPrice || 0),
       stock: Number(button.dataset.checkoutStock || 0)
     };
-    state.orderId = null;
-    state.accessToken = null;
-    state.guestIdempotencyKey = null;
-    state.customerToken = null;
-    state.walletQuoteAccepted = false;
-    stopPolling();
-    $("[data-checkout-product]").textContent = state.product.name + " · " + "₦" + state.product.price.toLocaleString("en-NG");
-    $("[data-wallet-product]").textContent = state.product.name;
-    $(".store-checkout-status").textContent = "";
-    showPanel("choices");
-    dialog.showModal();
+    if (!/^[0-9a-f-]{36}$/i.test(product.id) || !Number.isFinite(product.price) || product.price <= 0 || product.stock < 1) {
+      status("This product is not currently eligible for checkout.");
+      return;
+    }
+    const existing = state.cart.find(item => item.id === product.id);
+    if (existing) {
+      if (existing.quantity >= product.stock || existing.quantity >= 100) {
+        status("The available stock limit for " + product.name + " has been reached.");
+        return;
+      }
+      existing.quantity += 1;
+    } else {
+      if (state.cart.length >= 20) {
+        status("Your cart can contain up to 20 different products. Remove an item before adding another.");
+        return;
+      }
+      state.cart.push({ ...product, quantity: 1 });
+    }
+    renderCart();
+    status(product.name + " added to your cart.");
   });
 
   $("[data-guest-checkout]").addEventListener("click", () => {
@@ -237,12 +401,44 @@
     }
   });
 
+  async function requestAutomaticDeliveryQuote(serviceLevel, checkoutType) {
+    stopPolling();
+    const buttons = checkoutType === "wallet"
+      ? ["[data-wallet-fast]", "[data-wallet-normal]"]
+      : ["[data-guest-fast]", "[data-guest-normal]"];
+    buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = true; });
+    const message = checkoutType === "wallet" ? $("[data-wallet-quote-status]") : $("[data-quote-status]");
+    message.textContent = "Calculating the " + serviceLevel + " delivery fee from the recorded dispatch location…";
+    try {
+      const path = checkoutType === "wallet"
+        ? "/api/customer/orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic"
+        : "/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic";
+      await request(path, { method: "POST", body: JSON.stringify({ serviceLevel }) });
+      message.textContent = "Delivery quote calculated. Review the amount and accept before payment.";
+      buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+      if (checkoutType === "wallet") pollAuthenticatedQuote(); else pollOrderQuote();
+    } catch (error) {
+      message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
+      buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+    }
+  }
+  $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
+  $("[data-wallet-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "wallet"));
+  $("[data-wallet-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "wallet"));
+
   async function pollAuthenticatedQuote() {
     if (!state.orderId || !state.customerToken) return;
     try {
       const result = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/store-checkout");
       const order = result.order || {};
       if (order.delivery_quote_status === "quoted" && Number(order.delivery_quote_amount_kobo) > 0) {
+        const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
+        if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
+          $("[data-wallet-accept]").hidden = true;
+          $("[data-wallet-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No Wallet debit has occurred.";
+          ["[data-wallet-fast]", "[data-wallet-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+          return;
+        }
         const subtotal = Number(order.subtotal_kobo || 0);
         const delivery = Number(order.delivery_quote_amount_kobo);
         $("[data-wallet-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(order.delivery_quote_provider || "ARFTECH delivery") + "</span><strong>" + money(delivery) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + delivery) + "</strong></div>";
@@ -317,8 +513,8 @@
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
-    if (!state.product?.id || !/^[0-9a-f-]{36}$/i.test(state.product.id)) {
-      status("This product cannot be checked out because its catalogue reference is invalid.");
+    if (!state.cart.length || state.cart.some(item => !/^[0-9a-f-]{36}$/i.test(item.id) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)) {
+      status("Your cart is empty or contains an invalid product or quantity. Please review your cart.");
       return;
     }
     const fields = new FormData(form);
@@ -327,16 +523,14 @@
     submit.textContent = "Preparing secure order…";
     status("");
     try {
-      // Reuse the same guest capability and idempotency key across retries. A stock-service
-      // cold start can time out after the order shell is persisted; reusing both values
-      // lets the API safely resume that exact order without creating another one.
-      if (!state.accessToken) state.accessToken = randomToken();
-      if (!state.guestIdempotencyKey) state.guestIdempotencyKey = crypto.randomUUID();
-      const idempotencyKey = state.guestIdempotencyKey;
+      // Keep the same guest capability and idempotency key if the network drops
+      // after the server persisted the order; retries must replay that order.
+      state.accessToken ||= randomToken();
+      state.guestIdempotencyKey ||= crypto.randomUUID();
       const payload = {
         paymentMethod: "paystack",
-        idempotencyKey,
-        items: [{ productId: state.product.id, quantity: 1 }],
+        idempotencyKey: state.guestIdempotencyKey,
+        items: state.cart.map(item => ({ productId: item.id, quantity: item.quantity })),
         customer: {
           fullName: String(fields.get("fullName")).trim(),
           phone: String(fields.get("phone")).trim(),
@@ -356,15 +550,12 @@
         headers: { "X-Guest-Order-Access": state.accessToken },
         body: JSON.stringify(payload)
       });
-      if (!result?.order?.id || !result.order.order_number) {
-        throw new Error(result?.message || "Your order is still being confirmed by the stock service. Wait a moment, then tap Prepare order again; your retry will safely reuse this checkout.");
-      }
       state.orderId = result.order.id;
       sessionStorage.setItem("arftech-guest-order-" + state.orderId, state.accessToken);
       showPanel("quote");
       const subtotal = Number(result.order.subtotal_kobo || 0);
       $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>Awaiting quote</strong></div><div class='total'><span>Final total</span><strong>Pending delivery quote</strong></div>";
-      status("Order " + result.order.order_number + " has been prepared. Waiting for the ARFTECH team to confirm delivery.");
+      status("Order " + result.order.order_number + " is prepared. Select Fast delivery to calculate your delivery fee and review the final total.");
       pollOrderQuote();
     } catch (error) {
       status(error.message || "We could not prepare this order. No payment was taken.");
@@ -381,6 +572,13 @@
       const subtotal = Number(order.subtotal_kobo || 0);
       const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider };
       if (quote.status === "quoted" && Number(quote.amount_kobo) > 0) {
+        const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
+        if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
+          $("[data-accept-quote]").hidden = true;
+          $("[data-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No payment has been initiated.";
+          ["[data-guest-fast]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+          return;
+        }
         $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(quote.provider || "ARFTECH delivery") + "</span><strong>" + money(quote.amount_kobo) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
         $("[data-quote-status]").textContent = "Delivery charge confirmed. Review the final total and accept before continuing.";
         $("[data-accept-quote]").hidden = false;
@@ -393,7 +591,7 @@
         $("[data-accept-quote]").hidden = false;
         return;
       }
-      $("[data-quote-status]").textContent = "Waiting for ARFTECH to confirm the delivery charge. No payment has been initiated.";
+      $("[data-quote-status]").textContent = "Select Fast delivery to calculate the delivery charge. No payment has been initiated.";
       state.pollTimer = setTimeout(pollOrderQuote, 7000);
     } catch (error) {
       status(error.message || "We could not refresh the delivery quote.");
@@ -426,6 +624,9 @@
       button.textContent = "Accept delivery charge and continue to Paystack ↗";
     }
   });
+
+  // Paystack returns to store.html?store_order=...; verify with the session capability.
+  verifyReturnedGuestPayment();
 
   // Restore the selected product after the customer signs in on account.html.
   try {

@@ -104,11 +104,12 @@ function openProductDetails(item) {
     return '<section class="store-detail-section"><h3>' + heading + '</h3>' + content + '</section>';
   };
   const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
-  const availability = stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
+  const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
+  const availability = !hasPrice ? "" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
   const content = detailsDialog.querySelector(".store-details-content");
   content.innerHTML =
     '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
-    '<div class="store-details-heading"><div><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div><div class="store-details-availability">' + escapeHTML(availability) + '</div></div>' +
+    '<div class="store-details-heading"><div><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div>' + (availability ? '<div class="store-details-availability">' + escapeHTML(availability) + '</div>' : "") + '</div>' +
     section("Full product description", specs.fullDescription) +
     section("Key features", specs.keyFeatures) +
     section("Key benefits", specs.keyBenefits) +
@@ -214,7 +215,9 @@ function renderStore(selectedCategory = "All categories") {
     productRoot.innerHTML = visible.map(item => {
       const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
       const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
-      const stockLabel = stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
+      const paymentEnabled = item.paymentEnabled === true;
+      const canCheckout = hasPrice && stockQuantity > 0 && paymentEnabled;
+      const stockLabel = !hasPrice ? "" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.slice(0, 3).filter(url => typeof url === "string" && url.startsWith("https://")) : [];
       const image = images[0] ? displayImageUrl(images[0]) : "";
       const video = typeof item.videoUrl === "string" ? displayVideoUrl(item.videoUrl) : "";
@@ -232,14 +235,14 @@ function renderStore(selectedCategory = "All categories") {
         ${gallery}
         <div class="store-product-copy">
           <h3>${escapeHTML(item.name)}</h3>
-          <div class="store-card-stock" data-stock-status="${escapeHTML(item.availability || "unknown")}">${escapeHTML(stockLabel)}</div>
+          ${stockLabel ? '<div class="store-card-stock" data-stock-status="' + escapeHTML(item.availability || "unknown") + '">' + escapeHTML(stockLabel) + '</div>' : ""}
           <p class="store-card-description">${escapeHTML(item.description || "")}</p>
           <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}">View full product details <span>↗</span></button>
           <div class="store-product-bottom">
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
             <div class="store-product-actions">
               <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
-              <button class="store-pay-button" type="button" data-checkout-id="${escapeHTML(item.id)}" data-checkout-name="${escapeHTML(item.name)}" data-checkout-price="${hasPrice ? Number(item.price) : 0}" data-checkout-stock="${stockQuantity}" ${!hasPrice || stockQuantity < 1 ? "disabled" : ""} title="${!hasPrice ? "Price on request" : stockQuantity < 1 ? "Out of stock" : "Choose Paystack guest checkout or sign in to use ARFTECH Wallet."}">${!hasPrice ? "Price on request" : stockQuantity < 1 ? "Out of stock" : "Checkout"}</button>
+              ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Choose Paystack guest checkout or sign in to use ARFTECH Wallet.">Add to cart</button>' : ""}
             </div>
           </div>
           ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}

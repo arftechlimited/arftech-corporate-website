@@ -1,0 +1,43 @@
+name: Unique Store checkout browser tests
+
+on:
+  push:
+    paths:
+      - "tests/store-checkout-browser.test.js"
+      - "store.html"
+      - "store.js"
+      - "store-checkout-ui.js"
+      - "store-checkout-ui.css"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/store-checkout-browser.yml"
+  pull_request:
+    paths:
+      - "tests/store-checkout-browser.test.js"
+      - "store.html"
+      - "store.js"
+      - "store-checkout-ui.js"
+      - "store-checkout-ui.css"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/store-checkout-browser.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checkout-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run Store checkout browser tests
+        run: npm run test:checkout-browser
