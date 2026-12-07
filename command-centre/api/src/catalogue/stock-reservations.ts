@@ -16,7 +16,6 @@ const ReserveSchema = z.object({
   orderReference: Uuid,
   idempotencyKey: z.string().regex(/^[0-9a-f]{64}$/),
   quantity: z.number().int().min(1).max(100000),
-  locationId: Uuid.optional(),
   customerId: z.string().min(1).max(200).optional(),
   guestTokenHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
 }).strict().superRefine((value, context) => {
@@ -129,16 +128,26 @@ export function createCatalogueStockReservationRouter(
           let availableStock = Number(product.stock_quantity);
           let locationId: string|null = null;
           let locationSnapshot: Record<string,string>|null = null;
-          if (input.locationId) {
-            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string}>(
-              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point
-               FROM public.catalogue_product_locations
-               WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true FOR UPDATE`,[input.locationId,input.productId]);
-            const location = foundLocation.rows[0];
-            if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
-            unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point};
-          }
+          // ARFTECH's dispatch origin is fixed by operations: Zuba, Gwagwalada, FCT.
+          // The customer never chooses a warehouse. Lock a deterministic matching
+          // active location (including zero-stock rows) so idempotent retries resolve
+          // to the same depot after a previous reservation has reduced its stock.
+          const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string}>(
+            `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point
+             FROM public.catalogue_product_locations
+             WHERE product_id=$1::uuid AND is_active=true
+               AND lower(state) IN ('fct','federal capital territory')
+               AND (lower(city) IN ('zuba','gwagwalada')
+                 OR lower(stock_location) LIKE '%zuba%' OR lower(stock_location) LIKE '%gwagwalada%'
+                 OR lower(dispatch_point) LIKE '%zuba%' OR lower(dispatch_point) LIKE '%gwagwalada%')
+             ORDER BY CASE WHEN lower(city)='zuba' THEN 0 ELSE 1 END,id
+             LIMIT 1 FOR UPDATE`,[input.productId]);
+          const location = foundLocation.rows[0];
+          if (!location) throw Object.assign(new Error('arftech_dispatch_location_unavailable'),{statusCode:409});
+          unitPrice=location.unit_price;
+          availableStock=Number(location.stock_quantity);
+          locationId=location.id;
+          locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point};
           const replay = await tx.query<{
             id: string; order_reference: string; quantity: number; customer_id: string | null;
             guest_token_hash: string | null; status: string; expires_at: Date | string;
@@ -186,7 +195,7 @@ export function createCatalogueStockReservationRouter(
         const status = Number((error as {statusCode?:number})?.statusCode) || 503;
         const message = error instanceof Error ? error.message : "stock_reservation_failed";
         replyError(res,status>=400&&status<500?status:503,
-          ["product_unavailable","product_location_unavailable","stock_idempotency_conflict","stock_reservation_expired","insufficient_stock"].includes(message)
+          ["product_unavailable","product_location_unavailable","arftech_dispatch_location_unavailable","stock_idempotency_conflict","stock_reservation_expired","insufficient_stock"].includes(message)
             ? message : "stock_reservation_failed");
       }
       return;
