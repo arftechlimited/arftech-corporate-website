@@ -1,0 +1,18 @@
+name = "arftech-command-centre-runtime-test"
+main = "src/cloudflare-worker.ts"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+# Isolated runtime validation only: this Hyperdrive ID is the dedicated test DB.
+# No custom domains or production routes are configured.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "b0e48c58b245445a81eec5645e3f1e1d"
+
+[assets]
+directory = "../web"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
