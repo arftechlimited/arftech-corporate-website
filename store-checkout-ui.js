@@ -229,6 +229,7 @@
   });
 
 
+  // Paystack callback includes store_order so this capability-bound receipt can be restored.
   async function verifyReturnedGuestPayment() {
     const params = new URLSearchParams(window.location.search);
     const returnedOrderId = params.get("store_order") || state.orderId;
