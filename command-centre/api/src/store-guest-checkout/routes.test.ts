@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import express from "express";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import type { AddressInfo } from "node:net";
 import { createGuestStoreCheckoutRouter } from "./routes.js";
 
