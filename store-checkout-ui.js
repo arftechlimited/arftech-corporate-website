@@ -105,7 +105,7 @@
   cartButton.setAttribute("aria-label", "Open shopping cart");
   productRoot.parentElement.insertBefore(cartButton, productRoot);
 
-  const state = { cart: [], product: null, productLocations: [], orderId: null, accessToken: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
+  const state = { cart: [], product: null, productLocations: [], orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
   const $ = (selector) => dialog.querySelector(selector);
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
@@ -464,11 +464,13 @@
     submit.textContent = "Preparing secure order…";
     status("");
     try {
-      state.accessToken = randomToken();
-      const idempotencyKey = crypto.randomUUID();
+      // Keep the same guest capability and idempotency key if the network drops
+      // after the server persisted the order; retries must replay that order.
+      state.accessToken ||= randomToken();
+      state.guestIdempotencyKey ||= crypto.randomUUID();
       const payload = {
         paymentMethod: "paystack",
-        idempotencyKey,
+        idempotencyKey: state.guestIdempotencyKey,
         items: state.cart.map(item => ({ productId: item.id, quantity: item.quantity })),
         customer: {
           fullName: String(fields.get("fullName")).trim(),
