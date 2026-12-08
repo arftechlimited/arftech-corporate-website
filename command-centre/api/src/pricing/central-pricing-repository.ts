@@ -108,6 +108,15 @@ export class CentralPricingRepository {
           [proposal.item_key,proposal.service_category,proposal.supplier_cost_kobo,proposal.markup_method,
             proposal.markup_value,proposal.customer_price_kobo,version,proposal.proposed_by,subject],
         );
+        const approvedVersionId = this.uuid();
+        await tx.query(
+          `INSERT INTO central_pricing_price_versions
+            (id,item_key,version,service_category,supplier_cost_kobo,markup_method,markup_value,
+             customer_price_kobo,approved_by,approved_at)
+           VALUES ($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,now())`,
+          [approvedVersionId,proposal.item_key,version,proposal.service_category,proposal.supplier_cost_kobo,
+            proposal.markup_method,proposal.markup_value,proposal.customer_price_kobo,subject],
+        );
         await tx.query(
           "UPDATE central_pricing_proposals SET status='approved',decided_by=$2,decided_at=now() WHERE id=$1::uuid",
           [proposalId,subject],
