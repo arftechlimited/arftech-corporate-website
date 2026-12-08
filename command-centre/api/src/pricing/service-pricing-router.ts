@@ -108,19 +108,27 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query<{
-        service_code: string; currency: string; customer_price_kobo: number | string; approved_at: Date | string;
+        item_key: string; service_category: string; currency: string;
+        customer_price_kobo: number | string; version: number; approved_at: Date | string;
       }>(
-        `SELECT DISTINCT ON (service_code) service_code, currency, customer_price_kobo, approved_at
-         FROM digital_service_price_versions
-         WHERE status = 'approved'
-         ORDER BY service_code, approved_at DESC`,
+        `SELECT DISTINCT ON (i.item_key)
+                i.item_key,i.service_category,i.currency,v.customer_price_kobo,
+                v.version,v.approved_at
+         FROM central_pricing_items i
+         JOIN central_pricing_price_versions v
+           ON v.item_key=i.item_key AND v.version=i.version
+         WHERE i.status='active'
+           AND i.service_category IN ('airtime','data','digital_service','identity','wallet_funding')
+         ORDER BY i.item_key,v.version DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
         prices: result.rows.map((row) => ({
-          service_code: row.service_code,
+          item_key: row.item_key,
+          service_category: row.service_category,
           currency: row.currency,
           customer_price_kobo: Number(row.customer_price_kobo),
+          version: Number(row.version),
           approved_at: new Date(row.approved_at).toISOString(),
         })),
       });
