@@ -3,6 +3,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { registerGuestPaystackRoutes } from "./paystack-routes.js";
+import { capturePricingSnapshot } from "../pricing/transaction-price-snapshot.js";
 
 interface GuestTx {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
@@ -50,6 +51,10 @@ function toKobo(value: string): number {
   const amount = BigInt(whole || "0") * 100n + BigInt((fraction + "00").slice(0, 2));
   if (amount <= 0n || amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("invalid_catalogue_price");
   return Number(amount);
+}
+function fromKobo(amount: number): string {
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("invalid_central_customer_price");
+  return `${Math.floor(amount / 100)}.${String(amount % 100).padStart(2, "0")}`;
 }
 function orderNumber(id: string): string {
   const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
@@ -109,7 +114,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         const productIds = input.items.map(item => item.productId).sort();
         const lines: Array<{
           productId: string; productName: string; quantity: number; unitPrice: string;
-          unitPriceKobo: number; lineTotalKobo: number; locationId: string;
+          unitPriceKobo: number; lineTotalKobo: number; priceVersionId: string; locationId: string;
           locationSnapshot: Record<string,string>;
         }> = [];
         for (const productId of productIds) {
@@ -148,13 +153,21 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
             }
           }
           const result = await tx.query<{
-            id: string; name: string; unit_price: string; stock_quantity: number;
+            id: string; name: string; customer_price_kobo: string | number; price_version_id: string; stock_quantity: number;
             location_id: string; state: string; city: string; stock_location: string; dispatch_point: string;
           }>(
-            `SELECT p.id,p.name,l.unit_price::text AS unit_price,l.stock_quantity,
+            `SELECT p.id,p.name,v.customer_price_kobo::text AS customer_price_kobo,v.id AS price_version_id,l.stock_quantity,
                     l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point
              FROM public.catalogue_products p
              JOIN public.organisations o ON o.id=p.organisation_id
+             JOIN public.central_pricing_items cpi
+               ON cpi.item_key='STORE_PRODUCT:' || upper(p.id::text) AND cpi.status='active'
+             JOIN LATERAL (
+               SELECT pv.id,pv.customer_price_kobo
+               FROM public.central_pricing_price_versions pv
+               WHERE pv.item_key=cpi.item_key
+               ORDER BY pv.version DESC LIMIT 1
+             ) v ON true
              JOIN public.catalogue_product_locations l ON l.product_id=p.id
              WHERE p.id=$1::uuid AND o.slug='arftech-limited' AND o.status='active'
                AND p.workflow_status='approved' AND p.is_published=true
@@ -169,13 +182,17 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           );
           const product = result.rows[0];
           if (!product) throw Object.assign(new Error("product_or_zuba_stock_unavailable"), { statusCode: 409 });
-          const unitPriceKobo = toKobo(product.unit_price);
+          const unitPriceKobo = Number(product.customer_price_kobo);
+          if (!Number.isSafeInteger(unitPriceKobo) || unitPriceKobo <= 0 || !product.price_version_id) {
+            throw Object.assign(new Error("approved_store_price_unavailable"), { statusCode: 409 });
+          }
+          const unitPrice = fromKobo(unitPriceKobo);
           if (!Number.isSafeInteger(Number(product.stock_quantity)) || Number(product.stock_quantity) < requested.quantity) {
             throw Object.assign(new Error("insufficient_stock"), { statusCode: 409 });
           }
           lines.push({
-            productId, productName: product.name, quantity: requested.quantity, unitPrice: product.unit_price,
-            unitPriceKobo, lineTotalKobo: unitPriceKobo * requested.quantity, locationId: product.location_id,
+            productId, productName: product.name, quantity: requested.quantity, unitPrice,
+            unitPriceKobo, lineTotalKobo: unitPriceKobo * requested.quantity, priceVersionId: product.price_version_id, locationId: product.location_id,
             locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point },
           });
         }
@@ -193,6 +210,15 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
             input.fulfilment.state,input.fulfilment.postcode || null,input.fulfilment.deliveryNote || null,subtotalKobo],
         );
         for (const line of lines) {
+          const itemKey = "STORE_PRODUCT:" + line.productId.toUpperCase();
+          const priceSnapshot = await capturePricingSnapshot(tx, {
+            transactionType: "store_order", transactionId: id, itemKey,
+            priceVersionId: line.priceVersionId, quantity: line.quantity,
+          });
+          if (priceSnapshot.unitPriceKobo !== line.unitPriceKobo
+            || priceSnapshot.totalPriceKobo !== line.lineTotalKobo) {
+            throw new Error("central_price_snapshot_mismatch");
+          }
           const reservationId = randomUUID();
           const reservationKey = createHash("sha256").update(id + ":" + line.productId).digest("hex");
           const expiresAt = new Date(Date.now() + 15 * 60_000);
@@ -215,9 +241,9 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           );
           await tx.query(
             `INSERT INTO public.store_guest_order_items
-             (order_id,product_id,product_name,quantity,unit_price,line_total_kobo,reservation_reference)
-             VALUES ($1::uuid,$2::uuid,$3,$4,$5::numeric,$6,$7::uuid)`,
-            [id,line.productId,line.productName,line.quantity,line.unitPrice,line.lineTotalKobo,reservationId],
+             (order_id,product_id,product_name,quantity,unit_price,line_total_kobo,reservation_reference,price_version_id,price_snapshot_id)
+             VALUES ($1::uuid,$2::uuid,$3,$4,$5::numeric,$6,$7::uuid,$8::uuid,$9::uuid)`,
+            [id,line.productId,line.productName,line.quantity,line.unitPrice,line.lineTotalKobo,reservationId,line.priceVersionId,priceSnapshot.snapshotId],
           );
         }
         return { id, order_number: number, subtotal_kobo: subtotalKobo, replayed: false };
@@ -226,7 +252,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     } catch (error) {
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
       const message = error instanceof Error ? error.message : "guest_checkout_failed";
-      const safe = ["guest_checkout_idempotency_conflict","product_or_zuba_stock_unavailable","insufficient_stock"].includes(message)
+      const safe = ["guest_checkout_idempotency_conflict","product_or_zuba_stock_unavailable","insufficient_stock","approved_store_price_unavailable"].includes(message)
         ? message : "guest_checkout_temporarily_unavailable";
       return fail(res, status >= 400 && status < 500 ? status : 503, safe);
     }
