@@ -93,7 +93,9 @@ test("guest and Wallet checkout load the attributed Nigeria State/LGA dataset an
 
 test("Wallet checkout automatically requests delivery pricing and hides options for verified free shipping", () => {
   assert.match(checkout, /pollAuthenticatedQuote\(\)/);
-  assert.doesNotMatch(checkout, new RegExp("requestAutomaticDeliveryQuote" + "\\(" + '"normal", "wallet"' + "\\)"));
+  assert.match(checkout, /requestAutomaticDeliveryQuote\("normal", "wallet"\)/);
+  assert.match(checkout, /\/api\/customer\/orders\//);
+  assert.match(checkout, /\/delivery-quote\/automatic/);
   assert.match(checkout, /Number\.isSafeInteger\(Number\(order\.delivery_quote_amount_kobo\)\) && Number\(order\.delivery_quote_amount_kobo\) >= 0/);
   assert.match(checkout, /const freeShipping = delivery === 0/);
   assert.match(checkout, /deliveryOptions\.hidden = freeShipping/);
