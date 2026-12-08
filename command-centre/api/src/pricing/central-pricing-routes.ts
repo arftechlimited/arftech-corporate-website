@@ -49,7 +49,8 @@ export function createCentralPricingRouter(repository?: CentralPricingRepository
     const parsed=Decision.safeParse(req.body);
     if(!parsed.success){res.status(400).json({error:"invalid_pricing_decision"});return;}
     try {
-      const result=await repository.decide(req.principal!.subject,req.params.proposalId!,parsed.data.decision,parsed.data.note);
+      const proposalId = typeof req.params.proposalId === "string" ? req.params.proposalId : "";
+      const result=await repository.decide(req.principal!.subject,proposalId,parsed.data.decision,parsed.data.note);
       res.setHeader("Cache-Control","no-store");
       res.json(result);
     } catch(error) {
