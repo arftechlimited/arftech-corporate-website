@@ -956,6 +956,15 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
           .replace(/https?:\/\/[^\s]+/gi, "[redacted-url]")
           .slice(0, 240)
       : "Unknown error";
+    const safeErrorLocation = error instanceof Error && typeof error.stack === "string"
+      ? error.stack.split("\n").slice(1, 6)
+          .map((line) => line.trim()
+            .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, "[redacted-connection-string]")
+            .replace(/https?:\/\/[^\s]+/gi, "[redacted-url]")
+            .slice(0, 180))
+          .join(" | ")
+          .slice(0, 600)
+      : undefined;
     const diagnostic = req.path === "/api/admin/email-test"
       ? {
           name: errorName.slice(0, 80),
@@ -963,6 +972,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
             ? { code: rawErrorCode }
             : {}),
           message: safeErrorMessage,
+          ...(safeErrorLocation ? { location: safeErrorLocation } : {}),
         }
       : undefined;
     res.status(status).json({
