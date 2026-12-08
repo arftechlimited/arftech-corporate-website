@@ -291,11 +291,16 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         // Every order line must be free-shipping eligible for the whole delivery to be free.
         const eligibility = await tx.query<{
           item_count: number; active_reservation_count: number; all_free_shipping: boolean | null;
+          dispatch_state_count: number; dispatch_state: string | null;
         }>(
           `SELECT count(i.id)::int AS item_count,
                   count(r.id) FILTER (WHERE r.status='reserved' AND r.expires_at>now())::int AS active_reservation_count,
                   bool_and(r.location_snapshot->>'freeShipping' = 'true')
-                    FILTER (WHERE r.id IS NOT NULL) AS all_free_shipping
+                    FILTER (WHERE r.id IS NOT NULL) AS all_free_shipping,
+                  count(DISTINCT lower(trim(r.location_snapshot->>'state')))
+                    FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL)::int AS dispatch_state_count,
+                  min(trim(r.location_snapshot->>'state'))
+                    FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL) AS dispatch_state
            FROM public.store_guest_order_items i
            LEFT JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
            WHERE i.order_id=$1::uuid`,
@@ -308,14 +313,19 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         }
         let amount = 0;
         if (eligibilityRow.all_free_shipping !== true) {
+          // A non-free order must have one verified dispatch origin. Mixed-origin
+          // baskets need an explicit multi-origin pricing policy; never guess a fee.
+          if (eligibilityRow.dispatch_state_count !== 1 || !eligibilityRow.dispatch_state) {
+            throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+          }
           const rateResult = await tx.query<{ amount_kobo: string | number }>(
             `SELECT amount_kobo
              FROM public.store_delivery_state_rates
              WHERE is_active=true AND service_level='normal'
-               AND lower(trim(dispatch_state)) IN ('fct','federal capital territory')
-               AND lower(trim(destination_state))=lower(trim($1))
+               AND lower(trim(dispatch_state))=lower(trim($1))
+               AND lower(trim(destination_state))=lower(trim($2))
              LIMIT 1`,
-            [order.delivery_state],
+            [eligibilityRow.dispatch_state, order.delivery_state],
           );
           const rate = rateResult.rows[0];
           if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) {
