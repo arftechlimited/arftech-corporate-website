@@ -33,6 +33,16 @@ export function createCentralPricingRouter(repository?: CentralPricingRepository
       res.status(message.includes("central_pricing_")?403:500).json({error:message});
     }
   });
+  router.get("/proposals", requireAnyRole("super_admin","pricing_editor","pricing_approver"), async (req,res) => {
+    try {
+      const proposals = await repository.listProposals(req.principal!.subject);
+      res.setHeader("Cache-Control","no-store");
+      res.json({proposals});
+    } catch (error) {
+      const message=error instanceof Error?error.message:"central_pricing_failed";
+      res.status(message.includes("central_pricing_")?403:500).json({error:message});
+    }
+  });
   router.post("/proposals", requireAnyRole("super_admin","pricing_editor"), async (req,res) => {
     const parsed=Proposal.safeParse(req.body);
     if(!parsed.success){res.status(400).json({error:"invalid_pricing_proposal",issues:parsed.error.issues.map(issue=>({path:issue.path,message:issue.message}))});return;}
