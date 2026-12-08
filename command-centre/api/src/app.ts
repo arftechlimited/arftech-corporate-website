@@ -47,7 +47,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     verify: (req, _res, buffer) => {
       // Preserve the exact bytes for Paystack HMAC verification before JSON parsing.
       // Other API requests do not retain an unnecessary raw-body copy.
-      capturePaystackWebhookRawBody(req as express.Request & { rawBody?: Buffer }, Buffer.from(buffer));
+      capturePaystackWebhookRawBody(req as express.Request & { rawBody?: Buffer }, buffer);
     },
   }));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
