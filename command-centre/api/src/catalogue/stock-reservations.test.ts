@@ -22,8 +22,8 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", loc
         if (sql.includes("SELECT p.id,p.name,p.price::text")) {
           return { rows: [{ id: productId, name: "Test product", price: productPrice, stock_quantity: stock }] };
         }
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("lower(state) IN")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: "FCT", city: "Zuba", stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot" }] };
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: "1800.00", stock_quantity: locationStock, state: "Katsina", city: "Katsina", stock_location: "Warehouse A", dispatch_point: "Katsina depot" }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("lower(state) IN")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: "FCT", city: "Zuba", stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot", free_shipping: true }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: "1800.00", stock_quantity: locationStock, state: "Katsina", city: "Katsina", stock_location: "Warehouse A", dispatch_point: "Katsina depot", free_shipping: false }] };
         if (sql.includes("UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2")) { locationStock -= Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_product_locations") && sql.includes("SET stock_quantity=stock_quantity+$2")) { locationStock += Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations") && sql.includes("RETURNING quantity")) {
@@ -106,6 +106,7 @@ test("authenticated Wallet reservation automatically selects Zuba and replays id
     assert.equal(firstBody.unitPrice, "1800.00");
     assert.equal(firstBody.locationId, locationId);
     assert.equal((firstBody.locationSnapshot as { city: string }).city, "Zuba");
+    assert.equal((firstBody.locationSnapshot as { freeShipping: boolean }).freeShipping, true);
     assert.equal(state.getStock(), 8);
     assert.equal(state.getLocationStock(), 4);
     const second = await send();
@@ -153,12 +154,13 @@ test("location reservation uses location price and release restores only that lo
       body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId, idempotencyKey: "b".repeat(64), customerId, quantity: 2 }),
     });
     assert.equal(reserved.status, 200);
-    const body = await reserved.json() as { reservationReference: string; unitPrice: string; locationId: string; locationSnapshot: { state: string; city: string; stockLocation: string; dispatchPoint: string } };
+    const body = await reserved.json() as { reservationReference: string; unitPrice: string; locationId: string; locationSnapshot: { state: string; city: string; stockLocation: string; dispatchPoint: string; freeShipping: boolean } };
     assert.equal(body.unitPrice, "1800.00");
     assert.equal(body.locationId, locationId);
     assert.equal(body.locationSnapshot.state, "Katsina");
     assert.equal(body.locationSnapshot.city, "Katsina");
     assert.equal(body.locationSnapshot.dispatchPoint, "Katsina depot");
+    assert.equal(body.locationSnapshot.freeShipping, false);
     assert.equal(state.getLocationStock(), 4);
     assert.equal(state.getStock(), 8);
     const released = await fetch(url + "/api/internal/stock/reservations", {
@@ -216,11 +218,12 @@ test("guest reservation automatically selects the Zuba FCT dispatch location", a
         idempotencyKey: "c".repeat(64), guestTokenHash: "d".repeat(64), quantity: 2 }),
     });
     assert.equal(response.status, 200);
-    const body = await response.json() as { locationId: string; locationSnapshot: { state: string; city: string; dispatchPoint: string } };
+    const body = await response.json() as { locationId: string; locationSnapshot: { state: string; city: string; dispatchPoint: string; freeShipping: boolean } };
     assert.equal(body.locationId, locationId);
     assert.equal(body.locationSnapshot.state, "FCT");
     assert.equal(body.locationSnapshot.city, "Zuba");
     assert.equal(body.locationSnapshot.dispatchPoint, "Zuba depot");
+    assert.equal(body.locationSnapshot.freeShipping, true);
     assert.equal(state.getLocationStock(), 4);
     assert.equal(state.getStock(), 8);
   } finally { server.close(); await once(server, "close"); }
