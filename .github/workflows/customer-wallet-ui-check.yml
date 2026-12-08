@@ -5,6 +5,7 @@ on:
     paths:
       - "account-live-20261203a.js"
       - "account.html"
+      - "customer-service-centre-20261204.js"
       - "customer-dashboard-live.html"
       - ".github/workflows/customer-wallet-ui-check.yml"
 
@@ -17,8 +18,11 @@ jobs:
         with:
           node-version: "22"
       - name: Check customer dashboard JavaScript syntax
-        run: node --check account-live-20261203a.js
+        run: |
+          node --check account-live-20261203a.js
+          node --check customer-service-centre-20261204.js
       - name: Confirm both customer entry points load the updated script
         run: |
           grep -q 'account-live-20261203a.js' account.html
           grep -q 'account-live-20261203a.js' customer-dashboard-live.html
+          grep -q 'customer-service-centre-20261204.js' account.html
