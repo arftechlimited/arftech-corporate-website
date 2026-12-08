@@ -1,6 +1,6 @@
 console.info('[ARFTECH] customer dashboard build: 2026-12-02-live-jwt-fix1');
 const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
-const PLATFORM_API_URL = "https://arftech-platform-api-mc83.onrender.com";
+const PLATFORM_API_URL = "https://api.arftech.com.ng";
 let auth;
 let authClient;
 const note = document.querySelector("#account-note");
@@ -990,6 +990,31 @@ async function loadCustomerOrders() {
 
   document.querySelector("#orders-more").hidden = orders.length < 10;
 }
+let dataCatalogueLoadPromise = null;
+function scheduleDataCatalogueLoad() {
+  const panel = document.querySelector("#data-purchase");
+  if (!panel || dataCatalogueLoadPromise) return;
+  const start = () => {
+    if (dataCatalogueLoadPromise) return;
+    dataCatalogueLoadPromise = loadCustomerDataPlans().catch((error) => {
+      showSectionNote("#data-catalogue-note", error?.message || "Data catalogues could not be loaded. Use Refresh to try again.", "error");
+    });
+  };
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        start();
+      }
+    }, { rootMargin: "240px" });
+    observer.observe(panel);
+  } else {
+    const links = [...document.querySelectorAll('a[href="#data-purchase"]')];
+    if (links.length) links.forEach((link) => link.addEventListener("click", start, { once: true }));
+    else start();
+  }
+}
+
 async function syncCustomerIdentity(user) {
   setText("#account-status", "Verifying");
 
@@ -1011,7 +1036,7 @@ async function syncCustomerIdentity(user) {
   });
   const profileTask = loadCustomerProfile();
   const walletTask = loadCustomerWallet();
-  const dataCatalogueTask = loadCustomerDataPlans();
+  scheduleDataCatalogueLoad();
 
   try {
     const result = await customerRequest("/api/customer/me");
@@ -1071,7 +1096,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     await authReady;
     const result = mode === "signup"
       ? await authClient.signUp.email({ name, email, password })
-      : await authClient.signIn.email({ email, password });
+      : await authClient.signIn.email({ email, password, rememberMe: true });
     if (result?.error) throw result.error;
     if (mode === "signup") {
       pendingVerificationEmail = email;

@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101512">
+<link rel="preconnect" href="https://esm.sh" crossorigin>
+<link rel="preconnect" href="https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech" crossorigin>
+<link rel="preconnect" href="https://api.arftech.com.ng" crossorigin>
 <title>My dashboard | ARFTECH LIMITED</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=20261205a"><link rel="stylesheet" href="account-experience-20261204.css?v=20261204l"><link rel="stylesheet" href="customer-service-centre-20261204.css?v=20261204k"><link rel="stylesheet" href="customer-my-activity-20261204.css?v=20261204j">
 <style>
@@ -186,7 +189,7 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <div id="account-links" class="account-links"><button id="forgot-password-button" type="button">Forgot password?</button></div>
 <button id="google-signin-button" class="google-signin" type="button"><svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 38.05 46.98 31.93 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.55 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.45-4.88 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
 <p id="account-note" class="account-note" role="status" aria-live="polite"></p>
-<p class="account-legal">Google sign-in only. Your customer identity is separate from ARFTECH staff administration.</p>
+<p class="account-legal">Sign in with your verified email and password or continue with Google. Your customer identity is separate from ARFTECH staff administration.</p>
 </div>
 <div id="signed-in-view" class="account-view" hidden>
 <div class="dashboard-layout">
@@ -258,10 +261,10 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <label for="data-mobile" style="display:block;font-size:.86rem;font-weight:700;color:#445249;margin-bottom:10px">Recipient phone number</label>
 <input id="data-mobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" pattern="0[789][0-9]{9}" placeholder="08012345678" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
 <div id="data-network-catalogues" class="data-network-grid" aria-live="polite" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px">
-<div class="dash-empty"><p>Loading MTN, Airtel, Glo and 9mobile plans…</p></div>
+<div class="dash-empty"><p>Data bundles will load when you open this section.</p></div>
 </div>
 <button id="data-plans-refresh" class="signout" type="button" style="margin-top:16px">Refresh all networks</button>
-<p id="data-catalogue-note" class="account-note" role="status" aria-live="polite">Loading live data catalogues…</p>
+<p id="data-catalogue-note" class="account-note" role="status" aria-live="polite">Data catalogues load when you open this section.</p>
 </div>
 <p class="account-legal">Choose a network to browse its current plans. Select a plan to purchase securely with your ARFTECH Wallet. The provider price is checked again before checkout.</p>
 </section>
@@ -302,5 +305,5 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 </main>
 <footer class="footer"><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH LIMITED. All rights reserved.</span><a href="index.html">ARFTECH.COM.NG</a></div></footer>
 <script>document.getElementById('year').textContent=new Date().getFullYear();</script>
-<script type="module" src="account-live-20261203a.js?v=20261206c"></script><script type="module" src="account-experience-20261204.js?v=20261204b"></script><script type="module" src="customer-service-centre-20261204.js?v=20261206a"></script><script defer src="customer-my-activity-20261204.js?v=20261204b"></script>
+<script type="module" src="account-live-20261203a.js?v=20261208a"></script><script type="module" src="account-experience-20261204.js?v=20261204b"></script><script type="module" src="customer-service-centre-20261204.js?v=20261206a"></script><script defer src="customer-my-activity-20261204.js?v=20261204b"></script>
 </body></html>
