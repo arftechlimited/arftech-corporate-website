@@ -76,3 +76,22 @@ test("a different administrator can approve and activate the proposal",async()=>
   assert.equal(activation.values[7],"admin-a");
   assert.equal(activation.values[8],"admin-b");
 });
+
+test("pricing roles can retrieve a bounded proposal queue with private cost fields",async()=>{
+  const {db,calls}=fakeDatabase(sql=>{
+    if(sql.includes("SELECT u.id FROM platform_users")) return [{id:"actor-db-id"}];
+    if(sql.includes("FROM central_pricing_proposals")) return [{
+      id:"44444444-4444-4444-8444-444444444444",item_key:"AIRTIME:100:50",
+      service_category:"airtime",supplier_cost_kobo:"5000",markup_method:"percentage",
+      markup_value:"200",customer_price_kobo:"5100",status:"pending",
+      proposed_by:"editor-a",decided_by:null,created_at:new Date("2026-01-01T00:00:00Z"),
+    }];
+    return [];
+  });
+  const repository=new CentralPricingRepository(db);
+  const proposals=await repository.listProposals("approver-a");
+  assert.equal(proposals.length,1);
+  assert.equal(proposals[0]?.supplierCostKobo,5000);
+  assert.equal(proposals[0]?.customerPriceKobo,5100);
+  assert.match(calls.find(call=>call.sql.includes("FROM central_pricing_proposals"))?.sql??"",/LIMIT 250/);
+});
