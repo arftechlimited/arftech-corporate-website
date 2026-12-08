@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import testRunner from "node:test";
-import { ResendInvitationEmailSender } from "./invitation-email.js";
+import { ResendInvitationEmailSender, ResendProviderError } from "./invitation-email.js";
 
 testRunner("sends a single-use HTTPS invitation with provider idempotency",async()=>{
  let request:Request|undefined;
@@ -38,6 +38,10 @@ testRunner("sends a dedicated test email without creating an invitation",async()
  assert.match(body.subject,/email delivery test/i);
  assert.match(body.text,/No user account or invitation was created/);
  assert.doesNotMatch(body.text,/acceptance|invite=/i);
+});
+testRunner("retains safe provider status and code when the test send is rejected",async()=>{
+ const sender=new ResendInvitationEmailSender("re_test_secret","ARFTECH <access@example.com>",async()=>new Response(JSON.stringify({name:"validation_error",message:"private detail"}),{status:403,headers:{"content-type":"application/json"}}));
+ await assert.rejects(sender.sendTestEmail("owner@example.com"),(error:unknown)=>error instanceof ResendProviderError&&error.providerStatus===403&&error.providerCode==="validation_error");
 });
 testRunner("rejects invalid test email recipients",async()=>{
  const sender=new ResendInvitationEmailSender("re_test_secret","ARFTECH <access@example.com>",async()=>new Response(JSON.stringify({id:"email"}),{status:200}));
