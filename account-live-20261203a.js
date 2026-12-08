@@ -110,10 +110,10 @@ function showAvatar(user) {
     else { profileAvatar.hidden = true; profileAvatar.removeAttribute("src"); }
   }
 }
-function renderOrders(orders, append = false) {
+function renderOrders(orders, append = false, serviceOrders = []) {
   const container = document.querySelector("#customer-orders");
   if (!append) container.replaceChildren();
-  if (!orders.length && !append) {
+  if (!orders.length && !serviceOrders.length && !append) {
     const empty = document.createElement("div");
     empty.className = "dash-empty";
     const heading = document.createElement("strong");
@@ -154,6 +154,33 @@ function renderOrders(orders, append = false) {
       }
       card.append(list);
     }
+    container.append(card);
+  }
+  for (const order of serviceOrders) {
+    const card = document.createElement("article");
+    card.className = "account-order";
+    const head = document.createElement("div");
+    head.className = "account-order-head";
+    const number = document.createElement("strong");
+    number.textContent = String(order.service_type || "service").toUpperCase() + " · " + (order.provider_reference || order.request_id || "Service request");
+    const status = document.createElement("span");
+    status.className = "order-status";
+    const state = String(order.status || "pending").toLowerCase();
+    status.textContent = state === "unknown" ? "Awaiting provider confirmation" : state.replaceAll("_", " ");
+    head.append(number, status);
+    const details = document.createElement("p");
+    const amount = Number(order.amount_kobo || 0) / 100;
+    const recipient = String(order.recipient_phone || "");
+    details.textContent = money(amount, order.currency || "NGN") + (recipient ? " · " + recipient : "");
+    card.append(head, details);
+    if (order.bundle_code || order.plan_name) {
+      const plan = document.createElement("p");
+      plan.textContent = String(order.plan_name || order.bundle_code);
+      card.append(plan);
+    }
+    const date = document.createElement("p");
+    date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
+    card.append(date);
     container.append(card);
   }
 }
@@ -977,14 +1004,15 @@ let totalOrdersLoaded = 0;
 async function loadCustomerOrders() {
   const result = await customerRequest("/api/customer/orders?limit=10&offset=0");
   const orders = result.orders || [];
-  renderOrders(orders);
+  const serviceOrders = result.service_orders || [];
+  renderOrders(orders, false, serviceOrders);
   orderOffset = orders.length;
-  totalOrdersLoaded = orders.length;
-  setText("#orders-count", String(orders.length));
-  setText("#welcome-orders-count", String(orders.length));
+  totalOrdersLoaded = orders.length + serviceOrders.length;
+  setText("#orders-count", String(totalOrdersLoaded));
+  setText("#welcome-orders-count", String(totalOrdersLoaded));
   setText("#welcome-transactions-count", document.querySelector("#wallet-transaction-count")?.textContent || "—");
 
-  const active = orders.filter(order => !["completed", "cancelled", "refunded", "delivered"].includes(String(order.status || "").toLowerCase())).length;
+  const active = [...orders, ...serviceOrders].filter(order => !["completed", "success", "cancelled", "refunded", "delivered", "failed"].includes(String(order.status || "").toLowerCase())).length;
   setText("#active-orders-count", String(active));
   setText("#welcome-active-count", String(active));
 
@@ -1232,9 +1260,10 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
   try {
     const result = await customerRequest("/api/customer/orders?limit=10&offset=" + orderOffset);
     const orders = result.orders || [];
-    renderOrders(orders, true);
+    const serviceOrders = result.service_orders || [];
+    renderOrders(orders, true, serviceOrders);
     orderOffset += orders.length;
-    totalOrdersLoaded += orders.length;
+    totalOrdersLoaded += orders.length + serviceOrders.length;
     setText("#orders-count", String(totalOrdersLoaded));
     button.hidden = orders.length < 10;
   } catch (error) {
