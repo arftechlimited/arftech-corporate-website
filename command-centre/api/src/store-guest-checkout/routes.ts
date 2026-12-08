@@ -45,13 +45,6 @@ const CheckoutSchema = z.object({
 function hashToken(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
 }
-function toKobo(value: string): number {
-  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(value)) throw new Error("invalid_catalogue_price");
-  const [whole, fraction = ""] = value.split(".");
-  const amount = BigInt(whole || "0") * 100n + BigInt((fraction + "00").slice(0, 2));
-  if (amount <= 0n || amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("invalid_catalogue_price");
-  return Number(amount);
-}
 function fromKobo(amount: number): string {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("invalid_central_customer_price");
   return `${Math.floor(amount / 100)}.${String(amount % 100).padStart(2, "0")}`;
