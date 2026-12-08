@@ -1004,14 +1004,16 @@ document.querySelector("#customer-profile-form").addEventListener("submit", asyn
   }
 });
 
-let orderOffset = 0;
+let storeOrderOffset = 0;
+let serviceOrderOffset = 0;
 let totalOrdersLoaded = 0;
 async function loadCustomerOrders() {
   const result = await customerRequest("/api/customer/orders?limit=10&offset=0");
   const orders = result.orders || [];
   const serviceOrders = result.service_orders || [];
   renderOrders(orders, false, serviceOrders);
-  orderOffset = orders.length;
+  storeOrderOffset = orders.length;
+  serviceOrderOffset = serviceOrders.length;
   totalOrdersLoaded = orders.length + serviceOrders.length;
   setText("#orders-count", String(totalOrdersLoaded));
   setText("#welcome-orders-count", String(totalOrdersLoaded));
@@ -1263,11 +1265,15 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    const result = await customerRequest("/api/customer/orders?limit=10&offset=" + orderOffset);
-    const orders = result.orders || [];
-    const serviceOrders = result.service_orders || [];
+    const [storeResult, serviceResult] = await Promise.all([
+      customerRequest("/api/customer/orders?limit=10&offset=" + storeOrderOffset),
+      customerRequest("/api/customer/orders?limit=10&offset=" + serviceOrderOffset),
+    ]);
+    const orders = storeResult.orders || [];
+    const serviceOrders = serviceResult.service_orders || [];
     renderOrders(orders, true, serviceOrders);
-    orderOffset += orders.length;
+    storeOrderOffset += orders.length;
+    serviceOrderOffset += serviceOrders.length;
     totalOrdersLoaded += orders.length + serviceOrders.length;
     setText("#orders-count", String(totalOrdersLoaded));
     button.hidden = orders.length < 10 && serviceOrders.length < 10;
