@@ -15,6 +15,7 @@ const pages={
  projects:["Projects","Project portfolio, ownership, milestones and delivery health."],
  tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],
  catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
+ pricing:["Central pricing","Control approved customer prices, private supplier costs and independent approvals."],
  crm:["CRM & enquiries","Enquiry pipeline, prospective clients and relationship follow-up."],
  partnerships:["Partnerships","Partner directory, opportunities and proposal management."],
  contracts:["Contracts & delivery","Contract obligations, renewal windows and delivery milestones."],
@@ -45,6 +46,7 @@ if(inviteToken){
 }
 
 function setView(key){
+ if(key==="pricing"&&!(currentUser&&currentUser.roles.some(role=>["super_admin","pricing_editor","pricing_approver"].includes(role)))){ $("#pageTitle").textContent="Restricted pricing access";$("#pageDescription").textContent="Central pricing requires an authorised pricing role." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted pricing access</h2><p class="panel-sub">Only authorised pricing editors, pricing approvers and Super Admins can access commercial pricing records.</p></section>';return;}
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
  const [title,description]=pages[key]||pages.overview;
  $("#pageTitle").textContent=title;$("#pageDescription").textContent=description;$("#crumbCurrent").textContent=title;
@@ -55,6 +57,7 @@ function setView(key){
  else if(key==="action-centre"){ view.innerHTML=actionCentreView(); loadActionCentre(); }
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
+ else if(key==="pricing"){ view.innerHTML=centralPricingView(); loadCentralPricing(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
@@ -830,6 +833,7 @@ function setAuthenticated(user){
  currentUser=user;$("#signInLink").hidden=!!user;$("#signOutButton").hidden=!user;$("#notificationTrigger").hidden=!user;
  $("#userAvatar").textContent=user?String(user.subject||"A").slice(0,1).toUpperCase():"—";
  document.querySelectorAll(".admin-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
+ document.querySelectorAll(".pricing-only").forEach(el=>el.hidden=!(user&&user.roles.some(role=>["super_admin","pricing_editor","pricing_approver"].includes(role))));
  document.querySelectorAll(".audit-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".readiness-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
@@ -954,9 +958,9 @@ function administrationView(){
  '<section class="panel admin-create"><h3>Provision an existing identity</h3><p class="panel-sub">Use the exact OIDC subject from the selected identity provider. This does not create an identity-provider account.</p>'+
  '<form id="createUserForm" class="admin-form"><label>Identity subject<input name="identitySubject" required maxlength="255" placeholder="Exact provider subject (sub)"></label>'+
  '<label>Full name<input name="displayName" required maxlength="160" placeholder="User display name"></label><label>Work email<input name="email" type="email" required maxlength="320" placeholder="name@company.com"></label>'+
- '<label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select></label>'+
+ '<label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="pricing_editor">Pricing editor</option><option value="pricing_approver">Pricing approver</option><option value="super_admin">Super administrator</option></select></label>'+
  '<label>Division ID <span class="muted">(required for division lead)</span><input name="divisionId" maxlength="120" placeholder="Existing active division ID"></label><button class="primary-button" type="submit">Provision user</button><p class="form-feedback" id="createUserFeedback" role="status"></p></form></section>'+
- '<section class="panel admin-create"><h3>Invite a team member</h3><p class="panel-sub">Create a time-limited onboarding record. If Resend is configured, the invitation email is sent automatically; otherwise the screen provides a secure manual-delivery fallback. Use a mailbox you control for the agreed delivery test.</p><form id="inviteUserForm" class="admin-form"><label>Work email<input name="email" type="email" required maxlength="320"></label><label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option></select></label><label>Division ID (required for division lead)<input name="divisionId" maxlength="120"></label><label>Validity<select name="expiresInHours"><option value="24">24 hours</option><option value="72" selected>3 days</option><option value="168">7 days</option></select></label><button class="primary-button" type="submit">Create invitation / send email</button><p class="form-feedback" id="inviteUserFeedback" role="status"></p></form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Onboarding invitations</h3><span id="invitationCount">Loading...</span></div><div id="invitationDirectory" class="directory-wrap"></div></section><section class="panel directory-panel"><div class="directory-heading"><h3>Organisation user directory</h3><span id="userCount">Loading…</span></div><div id="userDirectory" class="directory-wrap"><div class="empty-state">Loading authorised user records…</div></div></section>'+
+ '<section class="panel admin-create"><h3>Invite a team member</h3><p class="panel-sub">Create a time-limited onboarding record. If Resend is configured, the invitation email is sent automatically; otherwise the screen provides a secure manual-delivery fallback. Use a mailbox you control for the agreed delivery test.</p><form id="inviteUserForm" class="admin-form"><label>Work email<input name="email" type="email" required maxlength="320"></label><label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="pricing_editor">Pricing editor</option><option value="pricing_approver">Pricing approver</option></select></label><label>Division ID (required for division lead)<input name="divisionId" maxlength="120"></label><label>Validity<select name="expiresInHours"><option value="24">24 hours</option><option value="72" selected>3 days</option><option value="168">7 days</option></select></label><button class="primary-button" type="submit">Create invitation / send email</button><p class="form-feedback" id="inviteUserFeedback" role="status"></p></form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Onboarding invitations</h3><span id="invitationCount">Loading...</span></div><div id="invitationDirectory" class="directory-wrap"></div></section><section class="panel directory-panel"><div class="directory-heading"><h3>Organisation user directory</h3><span id="userCount">Loading…</span></div><div id="userDirectory" class="directory-wrap"><div class="empty-state">Loading authorised user records…</div></div></section>'+
  '<div class="note"><b>Security:</b> Only verified, pre-existing identity-provider accounts should be provisioned. Role changes are audited. Never assign super-admin without independent approval.</div>';
 }
 async function loadInvitations(){
@@ -1268,3 +1272,102 @@ document.addEventListener("click",event=>{
 
 
 document.addEventListener("click",event=>{const button=event.target.closest("#printExecutiveReport");if(!button)return;if(!executiveReportExportData){alert("Load the report before printing.");return;}window.print();});
+
+
+// Central Pricing workspace: all mutations remain behind the authenticated,
+// CSRF-protected Command Centre API and its independent role checks.
+const pricingMoney = value => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(Number(value||0)/100);
+function nairaInputToKobo(value){
+ const raw=String(value??"").trim();
+ if(!/^\d+(?:\.\d{1,2})?$/.test(raw))throw new Error("Enter a valid NGN amount with up to two decimal places.");
+ const [whole,fraction=""]=raw.split(".");
+ const amount=Number(whole)*100+Number((fraction+"00").slice(0,2));
+ if(!Number.isSafeInteger(amount)||amount>100000000)throw new Error("Amount is outside the permitted range.");
+ return amount;
+}
+function centralPricingView(){
+ const roles=currentUser?.roles||[];
+ const canPropose=roles.some(role=>["super_admin","pricing_editor"].includes(role));
+ const canApprove=roles.some(role=>["super_admin","pricing_approver"].includes(role));
+ return '<div class="admin-toolbar"><div><div class="eyebrow">COMMERCIAL GOVERNANCE · NGN</div><h2>Central pricing control</h2><p class="panel-sub">Supplier cost is private. Customer prices become active only after a separate authorised approval.</p></div><button class="primary-button" id="refreshCentralPricing">Refresh prices</button></div>'+
+ (canPropose?'<section class="panel admin-create"><h3>Propose a customer price</h3><p class="panel-sub">Enter a verified supplier cost and choose a percentage or fixed markup. The preview is calculated in integer kobo.</p><form id="centralPricingForm" class="admin-form pricing-form">'+
+ '<label>Canonical item key<input name="itemKey" required maxlength="120" pattern="[A-Z0-9][A-Z0-9_.:-]{1,119}" placeholder="e.g. AIRTIME:100:50"><small>Airtime: AIRTIME:100:50 (network codes 100–103; face value ₦50–₦5,000). Data: DATA:MTN-DATA:&lt;exact-provider-bundle-code&gt; (networks MTN-DATA, AIRTEL-DATA, GLO-DATA, ETISALAT-DATA). Use the live catalogue bundle code, not its display name.</small></label>'+
+ '<label>Service category<select name="category" required><option value="airtime">Airtime</option><option value="data">Data</option><option value="digital_service">Other digital service</option><option value="identity">Identity service (disabled until separately authorised)</option><option value="store_product">Store product</option><option value="wallet_funding">Wallet funding</option></select></label>'+
+ '<label>Supplier cost (NGN)<input name="supplierCost" inputmode="decimal" required placeholder="0.00"><small>Private commercial information; never shown to customers.</small></label>'+
+ '<label>Markup method<select name="method"><option value="percentage">Percentage</option><option value="fixed">Fixed NGN amount</option></select></label>'+
+ '<label id="pricingMarkupLabel">Markup percentage<input name="markup" inputmode="decimal" required value="2.00" placeholder="2.00"><small id="pricingMarkupHelp">Enter a percentage, e.g. 2.00 for 2%.</small></label>'+
+ '<div class="pricing-preview" id="pricingPreview" aria-live="polite">Enter supplier cost and markup to preview the customer price.</div>'+
+ '<button class="primary-button" type="submit">Submit for independent approval</button><p class="form-feedback" id="centralPricingFeedback" role="status"></p></form></section>':'')+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Pricing proposals</h3><span id="centralPricingProposalCount">Loading…</span></div><div id="centralPricingProposals" class="directory-wrap"><div class="empty-state">Loading proposals…</div></div></section>'+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Active approved prices</h3><span id="centralPricingItemCount">Loading…</span></div><div id="centralPricingItems" class="directory-wrap"><div class="empty-state">Loading active prices…</div></div></section>'+
+ '<div class="note"><b>Activation boundary:</b> Submitting a proposal does not change customer prices. A different authorised approver must approve it. Existing transaction price snapshots remain unchanged. BVN/NIN purchase activation is not authorised by this screen.</div>';
+}
+function centralPricingMarkupKobo(cost,method,rawMarkup){
+ if(method==="percentage"){
+  const text=String(rawMarkup??"").trim();if(!/^\d+(?:\.\d{1,2})?$/.test(text))throw new Error("Enter a valid percentage with up to two decimal places.");
+  const [whole,fraction=""]=text.split("."),bps=Number(whole)*100+Number((fraction+"00").slice(0,2));
+  if(!Number.isSafeInteger(bps)||bps>1000000)throw new Error("Percentage markup is outside the permitted range.");
+  return Number((BigInt(cost)*BigInt(bps)+5000n)/10000n);
+ }
+ return nairaInputToKobo(rawMarkup);
+}
+function updateCentralPricingPreview(){
+ const form=$("#centralPricingForm"),preview=$("#pricingPreview");if(!form||!preview)return;
+ try{
+  const cost=nairaInputToKobo(form.elements.supplierCost.value),markup=centralPricingMarkupKobo(cost,form.elements.method.value,form.elements.markup.value),total=cost+markup;
+  if(!Number.isSafeInteger(total)||total>100000000)throw new Error("Customer price exceeds the permitted limit.");
+  preview.textContent="Supplier cost: "+pricingMoney(cost)+" · Markup: "+pricingMoney(markup)+" · Proposed customer price: "+pricingMoney(total);
+ }catch(error){preview.textContent=error.message;}
+}
+async function loadCentralPricing(){
+ const proposalsTarget=$("#centralPricingProposals"),itemsTarget=$("#centralPricingItems");if(!proposalsTarget||!itemsTarget)return;
+ proposalsTarget.innerHTML='<div class="empty-state">Loading proposals…</div>';itemsTarget.innerHTML='<div class="empty-state">Loading approved prices…</div>';
+ try{
+  const [proposalData,itemData]=await Promise.all([api("/api/admin/pricing/proposals"),api("/api/admin/pricing/items")]);
+  const proposals=Array.isArray(proposalData.proposals)?proposalData.proposals:[];
+  $("#centralPricingProposalCount").textContent=proposals.length+" records";
+  if(!proposals.length)proposalsTarget.innerHTML='<div class="empty-state">No pricing proposals have been submitted.</div>';
+  else proposalsTarget.innerHTML='<table class="user-table"><thead><tr><th>Item key</th><th>Category</th><th>Supplier cost · private</th><th>Markup</th><th>Customer price</th><th>Status</th><th>Decision</th></tr></thead><tbody>'+proposals.map(p=>{
+   const markup=p.markupMethod==="percentage"?(Number(p.markupValue)/100).toFixed(2)+"%":pricingMoney(p.markupValue);
+   const actions=p.status==="pending"&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("pricing_approver"))?'<button class="small-button" data-pricing-decision="approved" data-proposal-id="'+esc(p.id)+'">Approve</button> <button class="small-button" data-pricing-decision="rejected" data-proposal-id="'+esc(p.id)+'">Reject</button>':"—";
+   return '<tr><td><code>'+esc(p.itemKey)+'</code></td><td>'+esc(p.category)+'</td><td>'+ (p.supplierCostKobo===null?"Not supplied":pricingMoney(p.supplierCostKobo))+'</td><td>'+esc(markup)+'</td><td>'+ (p.customerPriceKobo===null?"Awaiting cost":pricingMoney(p.customerPriceKobo))+'</td><td><span class="audit-outcome '+(p.status==="approved"?"success":p.status==="rejected"?"denied":"pending")+'">'+esc(p.status).toUpperCase()+'</span></td><td>'+actions+'</td></tr>';
+  }).join("")+'</tbody></table>';
+  const items=Array.isArray(itemData.items)?itemData.items:[];
+  $("#centralPricingItemCount").textContent=items.length+" records";
+  if(!items.length)itemsTarget.innerHTML='<div class="empty-state">No approved central prices are active. Customer transactions must remain blocked where an approved price is required.</div>';
+  else itemsTarget.innerHTML='<table class="user-table"><thead><tr><th>Item key</th><th>Category</th><th>Supplier cost · private</th><th>Markup</th><th>Customer price</th><th>Version</th><th>Status</th></tr></thead><tbody>'+items.map(item=>'<tr><td><code>'+esc(item.item_key)+'</code></td><td>'+esc(item.service_category)+'</td><td>'+pricingMoney(item.supplier_cost_kobo)+'</td><td>'+esc(item.markup_method==="percentage"?(Number(item.markup_value)/100).toFixed(2)+"%":pricingMoney(item.markup_value))+'</td><td>'+pricingMoney(item.customer_price_kobo)+'</td><td>'+esc(item.version)+'</td><td>'+esc(item.status)+'</td></tr>').join("")+'</tbody></table>';
+ }catch(error){
+  proposalsTarget.innerHTML='<div class="empty-state">Pricing proposals unavailable: '+esc(error.message)+'</div>';
+  itemsTarget.innerHTML='<div class="empty-state">Approved prices unavailable: '+esc(error.message)+'</div>';
+  $("#centralPricingProposalCount").textContent="Unavailable";$("#centralPricingItemCount").textContent="Unavailable";
+ }
+}
+document.addEventListener("input",event=>{if(event.target.closest("#centralPricingForm"))updateCentralPricingPreview();});
+document.addEventListener("change",event=>{
+ if(event.target.closest("#centralPricingForm")){
+  const form=$("#centralPricingForm"),fixed=form.elements.method.value==="fixed";
+  $("#pricingMarkupLabel").firstChild.textContent=fixed?"Markup amount (NGN)":"Markup percentage";
+  $("#pricingMarkupHelp").textContent=fixed?"Enter a fixed NGN amount, e.g. 5.00.":"Enter a percentage, e.g. 2.00 for 2%.";
+  updateCentralPricingPreview();
+ }
+});
+document.addEventListener("submit",async event=>{
+ if(event.target.id!=="centralPricingForm")return;
+ event.preventDefault();const form=event.target,feedback=$("#centralPricingFeedback"),submit=form.querySelector('button[type="submit"]');submit.disabled=true;feedback.textContent="Submitting proposal…";
+ try{
+  const cost=nairaInputToKobo(form.elements.supplierCost.value),method=form.elements.method.value,markup=method==="percentage"?(()=>{const text=form.elements.markup.value.trim();if(!/^\d+(?:\.\d{1,2})?$/.test(text))throw new Error("Enter a valid percentage.");const [whole,fraction=""]=text.split(".");return Number(whole)*100+Number((fraction+"00").slice(0,2));})():nairaInputToKobo(form.elements.markup.value);
+  const rule=method==="percentage"?{method:"percentage",percentageBps:markup}:{method:"fixed",fixedMarkupKobo:markup};
+  await api("/api/admin/pricing/proposals",{method:"POST",body:JSON.stringify({itemKey:form.elements.itemKey.value.trim(),category:form.elements.category.value,supplierCostKobo:cost,rule})});
+  feedback.textContent="Proposal submitted. It is not active until an independent approver approves it.";form.reset();form.elements.method.value="percentage";form.elements.markup.value="2.00";updateCentralPricingPreview();await loadCentralPricing();
+ }catch(error){feedback.textContent=error.message;}finally{submit.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const refresh=event.target.closest("#refreshCentralPricing");if(refresh){loadCentralPricing();return;}
+ const decision=event.target.closest("[data-pricing-decision]");if(!decision)return;
+ const proposalId=decision.dataset.proposalId,choice=decision.dataset.pricingDecision;
+ if(!confirm((choice==="approved"?"Approve and activate":"Reject")+" this proposed price?"))return;
+ const note=prompt("Enter the decision note (at least 3 characters):");if(note===null)return;if(note.trim().length<3){alert("A decision note of at least 3 characters is required.");return;}
+ decision.disabled=true;
+ try{await api("/api/admin/pricing/proposals/"+encodeURIComponent(proposalId)+"/decision",{method:"POST",body:JSON.stringify({decision:choice,note:note.trim()})});await loadCentralPricing();}
+ catch(error){alert(error.message);decision.disabled=false;}
+});

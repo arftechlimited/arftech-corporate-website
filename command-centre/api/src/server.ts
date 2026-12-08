@@ -27,6 +27,8 @@ import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
 import { createServicePricingRouter, createInternalServicePricingRouter } from "./pricing/service-pricing-router.js";
+import { CentralPricingRepository } from "./pricing/central-pricing-repository.js";
+import { createCentralPricingRouter } from "./pricing/central-pricing-routes.js";
 import { createStoreFulfilmentRouter } from "./store-fulfilment/routes.js";
 import { createCatalogueStockReservationRouter } from "./catalogue/stock-reservations.js";
 import { createGuestStoreCheckoutRouter } from "./store-guest-checkout/routes.js";
@@ -95,6 +97,7 @@ const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, p
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const orderRouter = database ? createOrderRouter(database) : undefined;
 const servicePricingRouter = createServicePricingRouter(database);
+const centralPricingRouter = createCentralPricingRouter(database ? new CentralPricingRepository(database) : undefined);
 const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
@@ -150,7 +153,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, centralPricingRouter,
 );
 
 const onListening = () => {

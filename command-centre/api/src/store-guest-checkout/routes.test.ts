@@ -160,3 +160,36 @@ test("guest delivery acceptance refuses expired or missing stock reservations", 
     assert.deepEqual(await response.json(), { error: "guest_order_stock_reservations_expired" });
   });
 });
+
+
+test("guest checkout fails closed when no centrally approved Store price version exists", async () => {
+  const statements: string[] = [];
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("idempotency_key")) return { rows: [] };
+        if (sql.includes("SELECT p.id FROM public.catalogue_products")) return { rows: [{ id: validBody.items[0]!.productId }] };
+        if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations")) return { rows: [] };
+        if (sql.includes("FROM public.catalogue_products p") && sql.includes("central_pricing_items")) return { rows: [] };
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify(validBody),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "product_or_zuba_stock_unavailable" });
+  });
+  const priceLookup = statements.find(sql => sql.includes("central_pricing_items"));
+  assert.ok(priceLookup);
+  assert.match(priceLookup, /central_pricing_price_versions/);
+  assert.doesNotMatch(priceLookup, /l\.unit_price/);
+  assert.equal(statements.some(sql => sql.includes("INSERT INTO public.store_guest_orders")), false);
+  assert.equal(statements.some(sql => sql.includes("UPDATE public.catalogue_product_locations")), false);
+});

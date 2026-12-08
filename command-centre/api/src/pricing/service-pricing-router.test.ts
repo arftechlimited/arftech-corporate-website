@@ -96,11 +96,15 @@ test("a different super-admin can approve a pending price", async () => {
   });
 });
 
-test("internal pricing sync requires its secret and returns only approved customer prices", async () => {
-  const db = { query: async () => ({ rows: [{
-    service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "20000",
-    approved_at: "2026-12-04T12:00:00.000Z",
-  }] }), transaction: async () => ({ rows: [] }) };
+test("internal pricing sync requires its secret and returns only centrally approved prices", async () => {
+  let sql = "";
+  const db = { query: async (statement: string) => {
+    sql = statement;
+    return { rows: [{
+      item_key: "IDENTITY:BVN_VERIFICATION", service_category: "identity", currency: "NGN",
+      customer_price_kobo: "20000", version: 3, approved_at: "2026-12-04T12:00:00.000Z",
+    }] };
+  }, transaction: async () => ({ rows: [] }) };
   await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
     const denied = await fetch(url + "/");
     assert.equal(denied.status, 401);
@@ -109,9 +113,11 @@ test("internal pricing sync requires its secret and returns only approved custom
     assert.equal(accepted.headers.get("cache-control"), "no-store");
     const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
     assert.deepEqual(body.prices[0], {
-      service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: 20000,
-      approved_at: "2026-12-04T12:00:00.000Z",
+      item_key: "IDENTITY:BVN_VERIFICATION", service_category: "identity", currency: "NGN",
+      customer_price_kobo: 20000, version: 3, approved_at: "2026-12-04T12:00:00.000Z",
     });
+    assert.match(sql, /central_pricing_price_versions/);
+    assert.match(sql, /i\.status='active'/);
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
   });
 });
