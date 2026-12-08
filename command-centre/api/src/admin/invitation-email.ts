@@ -10,6 +10,32 @@ export interface InvitationEmailSender {
   send(message: InvitationEmail): Promise<{ providerMessageId: string }>;
   sendTestEmail?(recipient: string): Promise<{ providerMessageId: string }>;
 }
+export class ResendProviderError extends Error {
+  constructor(readonly providerStatus: number, readonly providerCode: string) {
+    super("resend_provider_rejected:" + providerStatus + ":" + providerCode);
+    this.name = "ResendProviderError";
+  }
+}
+async function providerMessageId(response: Response, failureCode: string): Promise<string> {
+  if (!response.ok) {
+    let providerCode = "provider_rejected";
+    try {
+      const body = await response.json() as { name?: unknown; code?: unknown };
+      const candidate = typeof body.name === "string" ? body.name : body.code;
+      if (typeof candidate === "string" && /^[a-zA-Z0-9_.-]{1,80}$/.test(candidate)) {
+        providerCode = candidate;
+      }
+    } catch {
+      // Do not expose provider response bodies or recipient data.
+    }
+    throw new ResendProviderError(response.status, providerCode);
+  }
+  const result = await response.json() as { id?: unknown };
+  if (typeof result.id !== "string" || result.id.length < 1 || result.id.length > 256) {
+    throw new Error(failureCode + "_provider_response_invalid");
+  }
+  return result.id;
+}
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -49,12 +75,7 @@ export class ResendInvitationEmailSender implements InvitationEmailSender {
       signal: AbortSignal.timeout(10_000),
       redirect: "error",
     });
-    if (!response.ok) throw new Error("test_email_delivery_failed");
-    const result = await response.json() as { id?: unknown };
-    if (typeof result.id !== "string" || result.id.length < 1 || result.id.length > 256) {
-      throw new Error("test_email_provider_response_invalid");
-    }
-    return { providerMessageId: result.id };
+    return { providerMessageId: await providerMessageId(response, "test_email") };
   }
   async send(message: InvitationEmail): Promise<{ providerMessageId: string }> {
     const url = new URL(message.acceptanceUrl);
@@ -87,11 +108,6 @@ export class ResendInvitationEmailSender implements InvitationEmailSender {
       signal: AbortSignal.timeout(10_000),
       redirect: "error",
     });
-    if (!response.ok) throw new Error("invitation_email_delivery_failed");
-    const result = await response.json() as { id?: unknown };
-    if (typeof result.id !== "string" || result.id.length < 1 || result.id.length > 256) {
-      throw new Error("invitation_email_provider_response_invalid");
-    }
-    return { providerMessageId: result.id };
+    return { providerMessageId: await providerMessageId(response, "invitation_email") };
   }
 }
