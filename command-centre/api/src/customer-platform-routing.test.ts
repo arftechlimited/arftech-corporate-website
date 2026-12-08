@@ -6,6 +6,10 @@ test("routes the platform health endpoint through the private service binding", 
   assert.equal(isCustomerPlatformRequest(new Request("https://api.arftech.com.ng/api/health")), true);
 });
 
+test("routes the public services catalogue through the private service binding", () => {
+  assert.equal(isCustomerPlatformRequest(new Request("https://api.arftech.com.ng/api/services/catalogue")), true);
+});
+
 test("routes customer identity, orders, and wallet endpoints to the platform API", () => {
   for (const path of [
     "/api/customer/me",
