@@ -428,9 +428,9 @@
       });
       form.hidden = true;
       $("[data-wallet-quote]").hidden = false;
-      $("[data-wallet-quote-status]").textContent = "Order " + order.order.order_number + " prepared. Waiting for ARFTECH to confirm your delivery charge.";
+      $("[data-wallet-quote-status]").textContent = "Order " + order.order.order_number + " prepared. ARFTECH is verifying free-shipping eligibility and calculating delivery.";
       status("No Wallet debit has been made.");
-      pollAuthenticatedQuote();
+      requestAutomaticDeliveryQuote("normal", "wallet");
     } catch (error) {
       status(error.message || "We could not prepare the Wallet order.");
       button.disabled = false;
@@ -469,7 +469,7 @@
     try {
       const result = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/store-checkout");
       const order = result.order || {};
-      if (order.delivery_quote_status === "quoted" && Number(order.delivery_quote_amount_kobo) > 0) {
+      if (order.delivery_quote_status === "quoted" && Number.isSafeInteger(Number(order.delivery_quote_amount_kobo)) && Number(order.delivery_quote_amount_kobo) >= 0) {
         const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
           $("[data-wallet-accept]").hidden = true;
@@ -479,7 +479,10 @@
         }
         const subtotal = Number(order.subtotal_kobo || 0);
         const delivery = Number(order.delivery_quote_amount_kobo);
-        $("[data-wallet-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(order.delivery_quote_provider || "ARFTECH delivery") + "</span><strong>" + money(delivery) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + delivery) + "</strong></div>";
+        const freeShipping = delivery === 0;
+        $("[data-wallet-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + (freeShipping ? "FREE" : money(delivery)) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + delivery) + "</strong></div>";
+        const deliveryOptions = $("[data-wallet-quote] .store-checkout-delivery-options");
+        if (deliveryOptions) deliveryOptions.hidden = freeShipping;
         let balanceSummary = "Wallet balance is being checked.";
         try {
           const wallet = await request("/api/customer/wallet");
@@ -492,7 +495,7 @@
         } catch {
           balanceSummary = " Your Wallet balance could not be checked yet; payment will revalidate it before any debit.";
         }
-        $("[data-wallet-quote-status]").textContent = "Delivery quotation is ready. No money has been deducted." + balanceSummary;
+        $("[data-wallet-quote-status]").textContent = (freeShipping ? "This order qualifies for ARFTECH free shipping. No delivery fee applies. " : "Delivery quotation is ready. No money has been deducted.") + balanceSummary;
         $("[data-wallet-accept]").textContent = "Pay with ARFTECH Wallet";
         $("[data-wallet-accept]").hidden = false;
         return;
