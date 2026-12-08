@@ -339,6 +339,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]),
     stockQuantity: z.number().int().min(0).max(100000000).default(0),
     isActive: z.boolean().default(true),
+    freeShipping: z.boolean().default(false),
   });
 
   router.get("/catalogue/products/:productId/locations", requireAuthenticated, async (req, res) => {
@@ -349,7 +350,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     try {
       const rows = await db.query(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,l.unit_price::text AS unit_price,
-                l.stock_quantity,l.is_active,l.created_at,l.updated_at
+                l.stock_quantity,l.is_active,l.free_shipping,l.created_at,l.updated_at
          FROM catalogue_product_locations l
          JOIN catalogue_products p ON p.id=l.product_id
          WHERE l.product_id=$1::uuid AND p.organisation_id=$2::uuid
@@ -359,7 +360,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
       res.status(200).json({ locations: rows.rows.map((row: any) => ({
         id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
         dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
-        stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+        stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
         createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
       })) });
     } catch {
@@ -385,12 +386,12 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
         const input = parsed.data;
         const saved = await tx.query(
           `INSERT INTO catalogue_product_locations
-           (id,product_id,state,city,stock_location,dispatch_point,unit_price,stock_quantity,is_active)
-           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9)
+           (id,product_id,state,city,stock_location,dispatch_point,unit_price,stock_quantity,is_active,free_shipping)
+           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9,$10::boolean)
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
-                     stock_quantity,is_active,created_at,updated_at`,
+                     stock_quantity,is_active,free_shipping,created_at,updated_at`,
           [randomUUID(), productId, input.state, input.city, input.stockLocation, input.dispatchPoint,
-            String(input.unitPrice), input.stockQuantity, input.isActive]);
+            String(input.unitPrice), input.stockQuantity, input.isActive, input.freeShipping]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_insert_failed");
         return {
@@ -448,14 +449,14 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
              dispatch_point=COALESCE($6,dispatch_point),
              unit_price=COALESCE($7::numeric,unit_price),
              stock_quantity=COALESCE($8::integer,stock_quantity),
-             is_active=COALESCE($9::boolean,is_active), updated_at=now()
+             is_active=COALESCE($9::boolean,is_active),\n             free_shipping=COALESCE($10::boolean,free_shipping), updated_at=now()
            WHERE id=$1::uuid AND product_id=$2::uuid
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
-                     stock_quantity,is_active,created_at,updated_at`,
+                     stock_quantity,is_active,free_shipping,created_at,updated_at`,
           [locationId, productId, input.state ?? null, input.city ?? null,
             input.stockLocation ?? null, input.dispatchPoint ?? null,
             input.unitPrice === undefined ? null : String(input.unitPrice),
-            input.stockQuantity ?? null, input.isActive ?? null]);
+            input.stockQuantity ?? null, input.isActive ?? null, input.freeShipping ?? null]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_not_found");
         return {
