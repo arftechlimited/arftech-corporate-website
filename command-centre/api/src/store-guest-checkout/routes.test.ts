@@ -170,7 +170,7 @@ test("guest checkout fails closed when no centrally approved Store price version
       query: async (sql: string) => {
         statements.push(sql);
         if (sql.includes("FROM public.store_guest_orders") && sql.includes("idempotency_key")) return { rows: [] };
-        if (sql.includes("SELECT p.id FROM public.catalogue_products")) return { rows: [{ id: validBody.items[0].productId }] };
+        if (sql.includes("SELECT p.id FROM public.catalogue_products")) return { rows: [{ id: validBody.items[0]!.productId }] };
         if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations")) return { rows: [] };
         if (sql.includes("FROM public.catalogue_products p") && sql.includes("central_pricing_items")) return { rows: [] };
         throw new Error("unexpected_query");
