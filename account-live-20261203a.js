@@ -695,11 +695,27 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   const networkName = ({ "100": "Airtel", "101": "MTN", "102": "Glo", "103": "9mobile" })[network];
   if (!window.confirm("Confirm ₦" + amount.toLocaleString("en-NG") + " " + networkName + " airtime for " + mobileno + "? This will use your ARFTECH Wallet balance.")) return;
 
-  let requestId = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
-  if (!requestId) {
-    requestId = "ARFTECH-" + crypto.randomUUID().replaceAll("-", "");
-    sessionStorage.setItem(AIRTIME_REQUEST_STORAGE_KEY, requestId);
+  const fingerprint = [network, mobileno, amount].join("|");
+  const storedRequest = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
+  let pendingRequest = null;
+  try {
+    pendingRequest = storedRequest ? JSON.parse(storedRequest) : null;
+  } catch {
+    // Older sessions stored only the request ID. Preserve that ID so a reload
+    // cannot accidentally submit a second provider purchase.
+    if (storedRequest) pendingRequest = { request_id: storedRequest, fingerprint };
   }
+  if (pendingRequest && pendingRequest.fingerprint && pendingRequest.fingerprint !== fingerprint) {
+    showSectionNote("#airtime-purchase-note", "An earlier airtime request is still being retained safely. Keep its original network, phone number and amount until it is resolved.", "error");
+    return;
+  }
+  if (!pendingRequest || typeof pendingRequest.request_id !== "string" || !pendingRequest.request_id) {
+    pendingRequest = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint };
+  } else if (!pendingRequest.fingerprint) {
+    pendingRequest.fingerprint = fingerprint;
+  }
+  sessionStorage.setItem(AIRTIME_REQUEST_STORAGE_KEY, JSON.stringify(pendingRequest));
+  const requestId = pendingRequest.request_id;
   button.disabled = true;
   button.textContent = "Processing airtime…";
   showSectionNote("#airtime-purchase-note", "Submitting your request to Arewa Smart. Please do not close this page.");
@@ -713,6 +729,10 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
       sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
       showSectionNote("#airtime-purchase-note", "Airtime purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
       form.reset();
+      await loadCustomerWallet();
+    } else if (order.status === "failed") {
+      sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
+      showSectionNote("#airtime-purchase-note", result.message || "Arewa rejected the airtime request. Your wallet reservation was released.", "error");
       await loadCustomerWallet();
     } else {
       showSectionNote("#airtime-purchase-note", result.message || "Your airtime request is still being confirmed. Do not submit another purchase.", "error");
