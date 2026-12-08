@@ -5,7 +5,9 @@ export type PlatformRole =
   | "project_manager"
   | "finance"
   | "staff"
-  | "client_partner";
+  | "client_partner"
+  | "pricing_editor"
+  | "pricing_approver";
 
 export interface AuthenticatedPrincipal {
   subject: string;
