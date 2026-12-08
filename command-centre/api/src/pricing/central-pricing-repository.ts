@@ -28,7 +28,8 @@ export class CentralPricingRepository {
        JOIN organisation_memberships m ON m.user_id=u.id AND m.membership_status='active'
        JOIN user_roles r ON r.user_id=u.id AND r.role=ANY($2::text[]) AND r.division_id IS NULL
        WHERE u.identity_subject=$1 AND u.is_active=true
-       GROUP BY u.id HAVING count(DISTINCT m.organisation_id)=1
+         AND (SELECT count(*) FROM organisation_memberships active_m
+              WHERE active_m.user_id=u.id AND active_m.membership_status='active')=1
        LIMIT 1 FOR SHARE OF u`, [subject, roles],
     );
     const id = actor.rows[0]?.id;
