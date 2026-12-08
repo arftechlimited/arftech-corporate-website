@@ -70,6 +70,25 @@ test("guest checkout requires a selected LGA before database access", async () =
   assert.equal(touched, false);
 });
 
+
+test("guest checkout rejects an LGA that does not belong to the selected state", async () => {
+  let touched = false;
+  const database = {
+    query: async () => { touched = true; return { rows: [] }; },
+    transaction: async () => { touched = true; throw new Error("should_not_run"); },
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ ...validBody, fulfilment: { ...validBody.fulfilment, state: "Lagos", lga: "Gwagwalada" } }),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_guest_checkout_request" });
+  });
+  assert.equal(touched, false);
+});
+
 test("guest checkout fails closed when the database is not configured", async () => {
   await withServer(undefined, async baseUrl => {
     const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
