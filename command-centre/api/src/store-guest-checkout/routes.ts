@@ -3,6 +3,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { registerGuestPaystackRoutes } from "./paystack-routes.js";
+import { canonicalizeNigerianLga, canonicalizeNigerianState } from "./nigeria-state-lgas.js";
 
 interface GuestTx {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
@@ -39,6 +40,11 @@ const CheckoutSchema = z.object({
   const ids = value.items.map(item => item.productId);
   if (new Set(ids).size !== ids.length) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: "duplicate_product_lines_not_allowed", path: ["items"] });
+  }
+  if (!canonicalizeNigerianState(value.fulfilment.state)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "invalid_delivery_state", path: ["fulfilment", "state"] });
+  } else if (!canonicalizeNigerianLga(value.fulfilment.state, value.fulfilment.lga)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "invalid_delivery_lga", path: ["fulfilment", "lga"] });
   }
 });
 
@@ -193,7 +199,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
            VALUES ($1::uuid,$2,$3,$4::uuid,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
           [id,number,tokenHash,input.idempotencyKey,input.customer.fullName,input.customer.phone,
             input.customer.email.toLowerCase(),input.fulfilment.address,input.fulfilment.city,
-            input.fulfilment.state,input.fulfilment.lga,input.fulfilment.postcode || null,input.fulfilment.deliveryNote || null,subtotalKobo],
+            canonicalizeNigerianState(input.fulfilment.state),canonicalizeNigerianLga(input.fulfilment.state,input.fulfilment.lga),input.fulfilment.postcode || null,input.fulfilment.deliveryNote || null,subtotalKobo],
         );
         for (const line of lines) {
           const reservationId = randomUUID();
