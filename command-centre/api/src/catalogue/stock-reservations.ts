@@ -241,6 +241,10 @@ export function createCatalogueStockReservationRouter(
           return { status:"reserved",reservationReference:reservationId,productName:product.name,
             unitPrice,locationId,locationSnapshot,expiresAt:expiry.toISOString() };
         });
+        if (result.status === "expired") {
+          replyError(res,409,"stock_reservation_expired");
+          return;
+        }
         res.status(200).json(result);
       } catch (error) {
         const status = Number((error as {statusCode?:number})?.statusCode) || 503;
