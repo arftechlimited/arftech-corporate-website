@@ -63,7 +63,7 @@ export class PostgresCrmRepository implements CrmRepository, CrmMasterRepository
          AND ($3::text IS NULL OR e.division_id = $3)
          AND ($4::text IS NULL OR e.status = $4)
          AND ($5::boolean = true OR e.division_id = ANY($6::text[])
-              OR e.owner_user_id = u.id OR e.source = 'website_product_catalogue')
+              OR e.owner_user_id = u.id)
        ORDER BY e.updated_at DESC LIMIT 200`,
       [scope.organisationId, scope.actorSubject, filters.divisionId ?? null,
         filters.status ?? null, scope.organisationWide, scope.divisionIds],

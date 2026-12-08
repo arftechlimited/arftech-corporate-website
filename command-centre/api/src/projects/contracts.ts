@@ -32,6 +32,7 @@ export interface ProjectAccessScope {
   organisationId: string;
   actorSubject: string;
   divisionIds: readonly string[];
+  projectIds: readonly string[];
   organisationWide: boolean;
 }
 export interface ProjectRepository {
