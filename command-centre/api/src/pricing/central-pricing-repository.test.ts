@@ -95,3 +95,25 @@ test("pricing roles can retrieve a bounded proposal queue with private cost fiel
   assert.equal(proposals[0]?.customerPriceKobo,5100);
   assert.match(calls.find(call=>call.sql.includes("FROM central_pricing_proposals"))?.sql??"",/LIMIT 250/);
 });
+
+test("canonical airtime keys accept only provider network codes and supported face values",async()=>{
+  const {db}=fakeDatabase(sql=>sql.includes("SELECT u.id FROM platform_users")?[{id:"editor-db-id"}]:[]);
+  const repository=new CentralPricingRepository(db);
+  await assert.rejects(repository.propose("editor",{itemKey:"AIRTIME:MTN:100",category:"airtime",supplierCostKobo:10000,rule:{method:"percentage",percentageBps:200}}),/invalid_airtime_pricing_item_key/);
+  await assert.rejects(repository.propose("editor",{itemKey:"AIRTIME:100:25",category:"airtime",supplierCostKobo:2500,rule:{method:"percentage",percentageBps:200}}),/invalid_airtime_pricing_item_key/);
+  await assert.rejects(repository.propose("editor",{itemKey:"AIRTIME:104:100",category:"airtime",supplierCostKobo:10000,rule:{method:"percentage",percentageBps:200}}),/invalid_airtime_pricing_item_key/);
+});
+
+test("canonical data keys require an actual Arewa network identifier and provider bundle code",async()=>{
+  const {db}=fakeDatabase(sql=>sql.includes("SELECT u.id FROM platform_users")?[{id:"editor-db-id"}]:[]);
+  const repository=new CentralPricingRepository(db);
+  await assert.rejects(repository.propose("editor",{itemKey:"DATA:MTN:MTN-1GB",category:"data",supplierCostKobo:10000,rule:{method:"percentage",percentageBps:500}}),/invalid_data_pricing_item_key/);
+  await assert.rejects(repository.propose("editor",{itemKey:"DATA:MTN-DATA:",category:"data",supplierCostKobo:10000,rule:{method:"percentage",percentageBps:500}}),/invalid_data_pricing_item_key/);
+  await assert.rejects(repository.propose("editor",{itemKey:"DATA:MTN-DATA:MTN_1GB",category:"airtime",supplierCostKobo:10000,rule:{method:"percentage",percentageBps:500}}),/invalid_airtime_pricing_item_key/);
+});
+
+test("identity catalogue keys remain limited to the two existing verification entries",async()=>{
+  const {db}=fakeDatabase();
+  const repository=new CentralPricingRepository(db);
+  await assert.rejects(repository.propose("editor",{itemKey:"NIN_SLIP",category:"identity",supplierCostKobo:10000,rule:{method:"fixed",fixedMarkupKobo:500}}),/invalid_identity_pricing_item_key/);
+});
