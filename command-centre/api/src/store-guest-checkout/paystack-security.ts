@@ -45,7 +45,7 @@ export function capturePaystackWebhookRawBody(
   buffer: Buffer,
 ): void {
   if (request.originalUrl.split("?")[0] === "/api/store/paystack/webhook") {
-    request.rawBody = Buffer.from(buffer);
+    request.rawBody = buffer;
   }
 }
 
