@@ -39,19 +39,15 @@
           <label>City / town<input name="city" autocomplete="address-level2" required maxlength="100"></label>
           <label>State
             <select name="state" autocomplete="address-level1" required>
-              <option value="">Choose state</option>
-              <option>Abia</option><option>Adamawa</option><option>Akwa Ibom</option><option>Anambra</option>
-              <option>Bauchi</option><option>Bayelsa</option><option>Benue</option><option>Borno</option>
-              <option>Cross River</option><option>Delta</option><option>Ebonyi</option><option>Edo</option>
-              <option>Ekiti</option><option>Enugu</option><option>FCT</option><option>Gombe</option>
-              <option>Imo</option><option>Jigawa</option><option>Kaduna</option><option>Kano</option>
-              <option>Katsina</option><option>Kebbi</option><option>Kogi</option><option>Kwara</option>
-              <option>Lagos</option><option>Nasarawa</option><option>Niger</option><option>Ogun</option>
-              <option>Ondo</option><option>Osun</option><option>Oyo</option><option>Plateau</option>
-              <option>Rivers</option><option>Sokoto</option><option>Taraba</option><option>Yobe</option><option>Zamfara</option>
+              <option value="">Loading Nigerian states…</option>
             </select>
           </label>
         </div>
+        <label>Local Government Area (LGA)
+          <select name="lga" autocomplete="address-level3" required disabled>
+            <option value="">Choose a state first</option>
+          </select>
+        </label>
         <label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="16"></label>
         <label>Delivery instructions <span>(optional)</span><textarea name="deliveryNote" rows="2" maxlength="220"></textarea></label>
         <button class="store-checkout-primary" type="submit">Prepare order <b>↗</b></button>
@@ -60,7 +56,7 @@
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
-      <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s FCT dispatch origin. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast disabled aria-disabled="true">Fast delivery (not available yet)</button></div>
+      <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s verified dispatch location. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast disabled aria-disabled="true">Fast delivery (not available yet)</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
@@ -75,8 +71,13 @@
         <label>Street address<input name="street" autocomplete="street-address" required maxlength="240"></label>
         <div class="store-checkout-form-row">
           <label>City / town<input name="city" autocomplete="address-level2" required maxlength="100"></label>
-          <label>State<input name="state" autocomplete="address-level1" required maxlength="100" placeholder="e.g. FCT"></label>
+          <label>State<select name="state" autocomplete="address-level1" required><option value="">Loading Nigerian states…</option></select></label>
         </div>
+        <label>Local Government Area (LGA)
+          <select name="lga" autocomplete="address-level3" required disabled>
+            <option value="">Choose a state first</option>
+          </select>
+        </label>
         <label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="20"></label>
         <label>Delivery instructions <span>(optional)</span><textarea name="instructions" rows="2" maxlength="500"></textarea></label>
         <button class="store-checkout-primary" type="submit">Prepare Wallet order <b>↗</b></button>
@@ -116,6 +117,40 @@
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
   const escapeHTML = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  async function setupNigeriaLocationFields() {
+    const response = await fetch("/data/nigeria-state-lgas.json", { headers: { Accept: "application/json" }, cache: "force-cache" });
+    if (!response.ok) throw new Error("nigeria_location_data_unavailable");
+    const data = await response.json();
+    const lgaTotal = Array.isArray(data.states) ? data.states.reduce((sum, state) => sum + (Array.isArray(state.lgas) ? state.lgas.length : 0), 0) : 0;
+    if (data.stateCount !== 37 || data.lgaCount !== 774 || data.states.length !== 37 || lgaTotal !== 774) throw new Error("nigeria_location_data_invalid");
+    ["[data-guest-form]", "[data-wallet-form]"].forEach(selector => {
+      const form = $(selector);
+      const stateSelect = form?.elements.namedItem("state");
+      const lgaSelect = form?.elements.namedItem("lga");
+      if (!stateSelect || !lgaSelect) return;
+      stateSelect.innerHTML = '<option value="">Choose state</option>' + data.states.map(state => {
+        const value = state.name === "Federal Capital Territory" ? "FCT" : state.name;
+        const label = value === "FCT" ? "FCT (Federal Capital Territory)" : value;
+        return '<option value="' + escapeHTML(value) + '">' + escapeHTML(label) + '</option>';
+      }).join("");
+      stateSelect.addEventListener("change", () => {
+        const selectedName = stateSelect.value === "FCT" ? "Federal Capital Territory" : stateSelect.value;
+        const selected = data.states.find(state => state.name === selectedName);
+        lgaSelect.innerHTML = '<option value="">Choose LGA</option>' + (selected ? selected.lgas : []).map(lga =>
+          '<option value="' + escapeHTML(lga) + '">' + escapeHTML(lga) + '</option>'
+        ).join("");
+        lgaSelect.disabled = !selected;
+      });
+    });
+  }
+  setupNigeriaLocationFields().catch(() => {
+    ["[data-guest-form]", "[data-wallet-form]"].forEach(selector => {
+      const form = $(selector);
+      if (!form) return;
+      form.querySelectorAll('select[name="state"],select[name="lga"],button[type="submit"]').forEach(control => { control.disabled = true; });
+    });
+    status("Nigerian State/LGA data could not be verified. Checkout is paused; no order or payment was created.");
+  });
   const stopPolling = () => { if (state.pollTimer) clearTimeout(state.pollTimer); state.pollTimer = null; };
   const showPanel = (name) => {
     $("[data-checkout-choice-panel]").hidden = name !== "choices";
@@ -386,6 +421,7 @@
           street: String(fields.get("street")).trim(),
           city: String(fields.get("city")).trim(),
           state: String(fields.get("state")).trim(),
+          lga: String(fields.get("lga")).trim(),
           postcode: String(fields.get("postcode") || "").trim(),
           instructions: String(fields.get("instructions") || "").trim()
         })
