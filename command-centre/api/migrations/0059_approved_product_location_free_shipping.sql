@@ -30,8 +30,7 @@ BEGIN
 END $$;
 
 UPDATE public.catalogue_product_locations
-SET free_shipping = true,
-    updated_at = now()
+SET free_shipping = true
 WHERE (
   id = '1af609f9-ca91-423f-9dcf-7bbda74c6724'::uuid
   AND product_id = '4ca0733e-30e8-4158-be16-e124d20f4b42'::uuid
