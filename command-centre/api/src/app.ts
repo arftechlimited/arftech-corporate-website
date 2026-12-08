@@ -76,7 +76,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       else callback(null, false);
     },
     methods: ["GET", "HEAD", "POST", "OPTIONS"],
-    allowedHeaders: ["Accept", "Content-Type"],
+    allowedHeaders: ["Accept", "Content-Type", "Authorization"],
     maxAge: 600,
   }), publicCatalogueRouter);
 

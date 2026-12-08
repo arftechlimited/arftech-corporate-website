@@ -206,3 +206,40 @@ test("public agriculture product enquiries carry the saved product category to t
     await once(server, "close");
   }
 });
+
+
+test("public catalogue reports sellable stock after active reservations", async () => {
+  const database = {
+    query: async () => ({ rows: [{ ...product, reserved_quantity: 9 }] }),
+    transaction: async () => { throw new Error("not used"); },
+  };
+  const { server, url } = await startServer(database);
+  try {
+    const response = await fetch(url + "/public/catalogue/products");
+    assert.equal(response.status, 200);
+    const body = await response.json() as { products: Array<Record<string, unknown>> };
+    assert.equal(body.products[0]?.stockQuantity, 3);
+    assert.equal(body.products[0]?.availability, "in_stock");
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});
+
+test("public catalogue never reports negative available stock", async () => {
+  const database = {
+    query: async () => ({ rows: [{ ...product, reserved_quantity: 20 }] }),
+    transaction: async () => { throw new Error("not used"); },
+  };
+  const { server, url } = await startServer(database);
+  try {
+    const response = await fetch(url + "/public/catalogue/products");
+    assert.equal(response.status, 200);
+    const body = await response.json() as { products: Array<Record<string, unknown>> };
+    assert.equal(body.products[0]?.stockQuantity, 0);
+    assert.equal(body.products[0]?.availability, "out_of_stock");
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});
