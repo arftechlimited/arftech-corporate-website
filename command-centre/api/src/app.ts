@@ -946,9 +946,21 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       status,
       errorName: errorName.slice(0, 80),
     });
+    const rawErrorCode = error && typeof error === "object"
+      ? (error as { code?: unknown }).code
+      : undefined;
+    const diagnostic = req.path === "/api/admin/email-test"
+      ? {
+          name: errorName.slice(0, 80),
+          ...(typeof rawErrorCode === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(rawErrorCode)
+            ? { code: rawErrorCode }
+            : {}),
+        }
+      : undefined;
     res.status(status).json({
       error: status >= 500 ? "internal_server_error" : "request_failed",
       requestId,
+      ...(diagnostic ? { diagnostic } : {}),
     });
   };
   app.use(errorHandler);
