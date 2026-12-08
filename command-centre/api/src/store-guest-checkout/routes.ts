@@ -31,6 +31,7 @@ const CheckoutSchema = z.object({
     address: z.string().trim().min(5).max(220),
     city: z.string().trim().min(2).max(100),
     state: z.string().trim().min(2).max(100),
+    lga: z.string().trim().min(2).max(100),
     postcode: z.string().trim().max(16).optional().default(""),
     deliveryNote: z.string().trim().max(220).optional().default(""),
   }).strict(),
@@ -77,10 +78,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         const replay = await tx.query<{
           id: string; order_number: string; subtotal_kobo: string | number;
           customer_full_name: string; customer_phone: string; customer_email: string;
-          delivery_address: string; delivery_city: string; delivery_state: string;
+          delivery_address: string; delivery_city: string; delivery_state: string; delivery_lga: string;
         }>(
           `SELECT id,order_number,subtotal_kobo,customer_full_name,customer_phone,customer_email,
-                  delivery_address,delivery_city,delivery_state
+                  delivery_address,delivery_city,delivery_state,delivery_lga
            FROM public.store_guest_orders
            WHERE guest_token_hash=$1 AND idempotency_key=$2::uuid
            FOR UPDATE`,
@@ -93,7 +94,8 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
             && existing.customer_email.toLowerCase() === input.customer.email.toLowerCase()
             && existing.delivery_address === input.fulfilment.address
             && existing.delivery_city === input.fulfilment.city
-            && existing.delivery_state.toLowerCase() === input.fulfilment.state.toLowerCase();
+            && existing.delivery_state.toLowerCase() === input.fulfilment.state.toLowerCase()
+            && existing.delivery_lga.toLowerCase() === input.fulfilment.lga.toLowerCase();
           const lines = await tx.query<{ product_id: string; quantity: number }>(
             `SELECT product_id,quantity FROM public.store_guest_order_items WHERE order_id=$1::uuid ORDER BY product_id`,
             [existing.id],
@@ -187,11 +189,11 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         await tx.query(
           `INSERT INTO public.store_guest_orders
            (id,order_number,guest_token_hash,idempotency_key,customer_full_name,customer_phone,customer_email,
-            delivery_address,delivery_city,delivery_state,delivery_postcode,delivery_note,subtotal_kobo)
-           VALUES ($1::uuid,$2,$3,$4::uuid,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            delivery_address,delivery_city,delivery_state,delivery_lga,delivery_postcode,delivery_note,subtotal_kobo)
+           VALUES ($1::uuid,$2,$3,$4::uuid,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
           [id,number,tokenHash,input.idempotencyKey,input.customer.fullName,input.customer.phone,
             input.customer.email.toLowerCase(),input.fulfilment.address,input.fulfilment.city,
-            input.fulfilment.state,input.fulfilment.postcode || null,input.fulfilment.deliveryNote || null,subtotalKobo],
+            input.fulfilment.state,input.fulfilment.lga,input.fulfilment.postcode || null,input.fulfilment.deliveryNote || null,subtotalKobo],
         );
         for (const line of lines) {
           const reservationId = randomUUID();
