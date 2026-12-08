@@ -58,6 +58,11 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", loc
           if (row) row.status = "released";
           return { rows: [] };
         }
+        if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations") && sql.includes("SET status='reserved'")) {
+          const row = reservations.get(String(values[0]));
+          if (row) { row.status = "reserved"; row.expires_at = values[1]; }
+          return { rows: [] };
+        }
         if (sql.includes("UPDATE public.catalogue_products SET stock_quantity=stock_quantity+$2")) {
           stock += Number(values[1]); return { rows: [] };
         }
@@ -269,5 +274,63 @@ test("reservation rejects a product without a valid catalogue price", async () =
     assert.equal(state.getStock(), 8);
     assert.equal(state.getLocationStock(), 6);
     assert.equal(state.reservations.size, 0);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+
+test("reservation retry returns the original reservation after it consumed the final unit", async () => {
+  const state = fakeDatabase({ locationStockInitial: 2 });
+  const { server, url } = await start(state.db);
+  const payload = { action: "reserve", productId, orderReference: orderId,
+    idempotencyKey: "f".repeat(64), customerId, quantity: 2 };
+  try {
+    const send = () => fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify(payload),
+    });
+    const first = await send();
+    assert.equal(first.status, 200);
+    const firstBody = await first.json() as { reservationReference: string };
+    assert.equal(state.getLocationStock(), 0);
+
+    // Simulate a lost first response: the retry must replay the same reservation.
+    const retry = await send();
+    assert.equal(retry.status, 200);
+    const retryBody = await retry.json() as { reservationReference: string };
+    assert.equal(retryBody.reservationReference, firstBody.reservationReference);
+    assert.equal(state.getLocationStock(), 0);
+    assert.equal(state.reservations.size, 1);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+
+test("released reservation can be safely reacquired with the same checkout idempotency key", async () => {
+  const state = fakeDatabase({ locationStockInitial: 3 });
+  const { server, url } = await start(state.db);
+  const headers = { "content-type": "application/json", "x-arftech-stock-service-secret": secret };
+  const payload = { action: "reserve", productId, orderReference: orderId,
+    idempotencyKey: "9".repeat(64), customerId, quantity: 2 };
+  try {
+    const reserve = () => fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers, body: JSON.stringify(payload),
+    });
+    const first = await reserve();
+    assert.equal(first.status, 200);
+    const firstBody = await first.json() as { reservationReference: string };
+    assert.equal(state.getLocationStock(), 1);
+
+    const released = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers,
+      body: JSON.stringify({ action: "release", reservationReference: firstBody.reservationReference }),
+    });
+    assert.equal(released.status, 200);
+    assert.equal(state.getLocationStock(), 3);
+
+    const retry = await reserve();
+    assert.equal(retry.status, 200);
+    const retryBody = await retry.json() as { reservationReference: string };
+    assert.equal(retryBody.reservationReference, firstBody.reservationReference);
+    assert.equal(state.getLocationStock(), 1);
+    assert.equal(state.reservations.size, 1);
   } finally { server.close(); await once(server, "close"); }
 });
