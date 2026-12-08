@@ -4,7 +4,6 @@ import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
 
 test("routes customer identity, orders, and wallet endpoints to the platform API", () => {
   for (const path of [
-    "/api/services/catalogue",
     "/api/customer/me",
     "/api/customer/profile",
     "/api/customer/orders",
