@@ -127,7 +127,39 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     container.append(empty);
     return;
   }
-  for (const order of orders) {
+  const combinedOrders = [
+    ...orders.map(order => ({ ...order, _record_type: "store" })),
+    ...serviceOrders.map(order => ({ ...order, _record_type: "service" })),
+  ].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+  for (const order of combinedOrders) {
+    if (order._record_type === "service") {
+      const card = document.createElement("article");
+      card.className = "account-order";
+      const head = document.createElement("div");
+      head.className = "account-order-head";
+      const number = document.createElement("strong");
+      number.textContent = String(order.service_type || "service").toUpperCase() + " · " + (order.provider_reference || order.request_id || "Service request");
+      const status = document.createElement("span");
+      status.className = "order-status";
+      const state = String(order.status || "pending").toLowerCase();
+      status.textContent = state === "unknown" ? "Awaiting provider confirmation" : state.replaceAll("_", " ");
+      head.append(number, status);
+      const details = document.createElement("p");
+      const amount = Number(order.amount_kobo || 0) / 100;
+      const recipient = String(order.recipient_phone || "");
+      details.textContent = money(amount, order.currency || "NGN") + (recipient ? " · " + recipient : "");
+      card.append(head, details);
+      if (order.bundle_code || order.plan_name) {
+        const plan = document.createElement("p");
+        plan.textContent = String(order.plan_name || order.bundle_code);
+        card.append(plan);
+      }
+      const date = document.createElement("p");
+      date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
+      card.append(date);
+      container.append(card);
+      continue;
+    }
     const card = document.createElement("article");
     card.className = "account-order";
     const head = document.createElement("div");
@@ -154,33 +186,6 @@ function renderOrders(orders, append = false, serviceOrders = []) {
       }
       card.append(list);
     }
-    container.append(card);
-  }
-  for (const order of serviceOrders) {
-    const card = document.createElement("article");
-    card.className = "account-order";
-    const head = document.createElement("div");
-    head.className = "account-order-head";
-    const number = document.createElement("strong");
-    number.textContent = String(order.service_type || "service").toUpperCase() + " · " + (order.provider_reference || order.request_id || "Service request");
-    const status = document.createElement("span");
-    status.className = "order-status";
-    const state = String(order.status || "pending").toLowerCase();
-    status.textContent = state === "unknown" ? "Awaiting provider confirmation" : state.replaceAll("_", " ");
-    head.append(number, status);
-    const details = document.createElement("p");
-    const amount = Number(order.amount_kobo || 0) / 100;
-    const recipient = String(order.recipient_phone || "");
-    details.textContent = money(amount, order.currency || "NGN") + (recipient ? " · " + recipient : "");
-    card.append(head, details);
-    if (order.bundle_code || order.plan_name) {
-      const plan = document.createElement("p");
-      plan.textContent = String(order.plan_name || order.bundle_code);
-      card.append(plan);
-    }
-    const date = document.createElement("p");
-    date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
-    card.append(date);
     container.append(card);
   }
 }
@@ -1016,7 +1021,7 @@ async function loadCustomerOrders() {
   setText("#active-orders-count", String(active));
   setText("#welcome-active-count", String(active));
 
-  document.querySelector("#orders-more").hidden = orders.length < 10;
+  document.querySelector("#orders-more").hidden = orders.length < 10 && serviceOrders.length < 10;
 }
 let dataCatalogueLoadPromise = null;
 function scheduleDataCatalogueLoad() {
@@ -1265,7 +1270,7 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
     orderOffset += orders.length;
     totalOrdersLoaded += orders.length + serviceOrders.length;
     setText("#orders-count", String(totalOrdersLoaded));
-    button.hidden = orders.length < 10;
+    button.hidden = orders.length < 10 && serviceOrders.length < 10;
   } catch (error) {
     showNote(error.message || "Unable to load more orders.", "error");
   } finally { button.disabled = false; }
