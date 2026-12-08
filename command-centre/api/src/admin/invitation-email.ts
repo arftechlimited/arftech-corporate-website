@@ -12,7 +12,7 @@ export interface InvitationEmailSender {
 }
 export class ResendProviderError extends Error {
   constructor(readonly providerStatus: number, readonly providerCode: string) {
-    super("resend_provider_rejected:" + providerStatus + ":" + providerCode);
+    super("resend_delivery_failed:" + providerStatus + ":" + providerCode);
     this.name = "ResendProviderError";
   }
 }
