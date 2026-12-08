@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
+import { ResendProviderError } from "./invitation-email.js";
 import type { PlatformRole } from "../security/principal.js";
 
 interface Tx { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }
@@ -58,7 +59,14 @@ export function createInvitationAdministrationRouter(repository:PostgresInvitati
  if(!parsed.success){res.status(400).json({error:"invalid_test_email_recipient"});return;}
  if(!emailSender?.sendTestEmail){res.status(503).json({error:"email_delivery_not_configured"});return;}
  try{await emailSender.sendTestEmail(parsed.data.email.toLowerCase());res.status(200).json({status:"sent"});}
- catch{res.status(502).json({error:"test_email_delivery_failed"});}
+ catch(error){
+  if(error instanceof ResendProviderError){
+   console.error("arftech_email_test_provider_rejected",{providerStatus:error.providerStatus,providerCode:error.providerCode});
+   res.status(502).json({error:"test_email_delivery_failed",provider:{status:error.providerStatus,code:error.providerCode}});return;
+  }
+  console.error("arftech_email_test_failed",{errorName:error instanceof Error?error.name:"UnknownError"});
+  res.status(502).json({error:"test_email_delivery_failed"});
+ }
 });
 router.post("/invitations",admin,async(req:Request,res:Response)=>{const p=InviteInput.safeParse(req.body);if(!p.success){res.status(400).json({error:"invalid_invitation_input"});return;}try{
  const invitation=await repository.create(req.principal!.organisationId!,req.principal!.subject,p.data);
