@@ -49,6 +49,18 @@ export class CentralPricingRepository {
     return result.rows;
   }
 
+  async listProposals(subject: string) {
+    await this.requireRole(this.db, subject, "any_pricing");
+    const result = await this.db.query<ProposalRow>(
+      `SELECT id,item_key,service_category,supplier_cost_kobo,markup_method,markup_value,
+              customer_price_kobo,status,proposed_by,decided_by,created_at
+       FROM central_pricing_proposals
+       ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,created_at DESC
+       LIMIT 250`,
+    );
+    return result.rows.map(row => this.map(row));
+  }
+
   async propose(subject: string, input: PricingProposalInput) {
     if (!/^[A-Z0-9][A-Z0-9_.:-]{1,119}$/.test(input.itemKey)) throw new Error("invalid_pricing_item_key");
     if (input.supplierCostKobo !== null && (!Number.isSafeInteger(input.supplierCostKobo) || input.supplierCostKobo < 0)) {
