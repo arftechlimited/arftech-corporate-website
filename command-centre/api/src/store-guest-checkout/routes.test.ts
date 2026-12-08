@@ -193,3 +193,72 @@ test("guest delivery acceptance refuses expired or missing stock reservations", 
     assert.deepEqual(await response.json(), { error: "guest_order_stock_reservations_expired" });
   });
 });
+
+test("non-free guest delivery quotes use the trusted reservation dispatch state", async () => {
+  let rateValues: readonly unknown[] | undefined;
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string, values: readonly unknown[] = []) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            delivery_state: "Kano", delivery_city: "Kano", delivery_quote_status: "pending",
+            payment_status: "pending", subtotal_kobo: 2500 }] };
+        }
+        if (sql.includes("dispatch_state_count")) {
+          return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false,
+            dispatch_state_count: 1, dispatch_state: "Lagos" }] };
+        }
+        if (sql.includes("FROM public.store_delivery_state_rates")) {
+          rateValues = values;
+          return { rows: [{ amount_kobo: 550000 }] };
+        }
+        if (sql.includes("UPDATE public.store_guest_orders")) return { rows: [] };
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "normal" }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { quote: { amount_kobo: number } };
+    assert.equal(body.quote.amount_kobo, 550000);
+    assert.deepEqual(rateValues, ["Lagos", "Kano"]);
+  });
+});
+
+test("mixed dispatch-origin orders fail closed until multi-origin delivery pricing is configured", async () => {
+  const statements: string[] = [];
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            delivery_state: "Kano", delivery_city: "Kano", delivery_quote_status: "pending",
+            payment_status: "pending", subtotal_kobo: 2500 }] };
+        }
+        if (sql.includes("dispatch_state_count")) {
+          return { rows: [{ item_count: 2, active_reservation_count: 2, all_free_shipping: false,
+            dispatch_state_count: 2, dispatch_state: "Lagos" }] };
+        }
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "normal" }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "delivery_rates_unavailable" });
+    assert.equal(statements.some(sql => sql.includes("FROM public.store_delivery_state_rates")), false);
+  });
+});
