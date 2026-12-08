@@ -66,9 +66,9 @@ export function createInvitationAdministrationRouter(repository:PostgresInvitati
   }
   const errorName=error instanceof Error?error.name:"UnknownError";
   const errorMessage=error instanceof Error?error.message
-   .replace(/postgres(?:ql)?:\\/\\/[^\\s]+/gi,"[redacted-connection-string]")
-   .replace(/(password|passwd|secret|token|authorization|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+/gi,"$1=[redacted]")
-   .replace(/https?:\\/\\/[^\\s]+/gi,"[redacted-url]")
+   .replace(/postgres(?:ql)?:\/\/[^\s]+/gi,"[redacted-connection-string]")
+   .replace(/(password|passwd|secret|token|authorization|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi,"$1=[redacted]")
+   .replace(/https?:\/\/[^\s]+/gi,"[redacted-url]")
    .slice(0,240):"Unknown error";
   const errorCode=error&&typeof error==="object"?(error as {code?:unknown}).code:undefined;
   console.error("arftech_email_test_failed",{errorName,errorMessage:errorMessage.slice(0,120)});
