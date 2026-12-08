@@ -557,8 +557,8 @@
       showPanel("quote");
       const subtotal = Number(result.order.subtotal_kobo || 0);
       $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>Awaiting quote</strong></div><div class='total'><span>Final total</span><strong>Pending delivery quote</strong></div>";
-      status("Order " + result.order.order_number + " is prepared. Select Normal delivery to calculate your delivery fee and review the final total.");
-      pollOrderQuote();
+      status("Order " + result.order.order_number + " is prepared. ARFTECH is verifying the delivery entitlement and calculating the final total.");
+      requestAutomaticDeliveryQuote("normal", "guest");
     } catch (error) {
       status(error.message || "We could not prepare this order. No payment was taken.");
       submit.disabled = false;
@@ -573,7 +573,7 @@
       const order = result.order || {};
       const subtotal = Number(order.subtotal_kobo || 0);
       const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider };
-      if (quote.status === "quoted" && Number(quote.amount_kobo) > 0) {
+      if (quote.status === "quoted" && Number.isSafeInteger(Number(quote.amount_kobo)) && Number(quote.amount_kobo) >= 0) {
         const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
           $("[data-accept-quote]").hidden = true;
@@ -581,8 +581,14 @@
           ["[data-guest-fast]", "[data-guest-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
           return;
         }
-        $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery · " + escapeHTML(quote.provider || "ARFTECH delivery") + "</span><strong>" + money(quote.amount_kobo) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
-        $("[data-quote-status]").textContent = "Delivery charge confirmed. Review the final total and accept before continuing.";
+        const freeShipping = Number(quote.amount_kobo) === 0;
+        $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + (freeShipping ? "FREE" : money(quote.amount_kobo)) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
+        const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
+        if (deliveryOptions) deliveryOptions.hidden = freeShipping;
+        $("[data-quote-status]").textContent = freeShipping
+          ? "This order qualifies for ARFTECH free shipping. No delivery fee applies; only your delivery information is required."
+          : "Delivery charge confirmed. Review the final total and accept before continuing.";
+        $("[data-accept-quote]").textContent = freeShipping ? "Continue to Paystack ↗" : "Accept delivery charge and continue to Paystack ↗";
         $("[data-accept-quote]").hidden = false;
         status("Your delivery quote is ready for review.");
         return;
@@ -624,7 +630,7 @@
     } catch (error) {
       status(error.message || "We could not continue to Paystack. No new payment was started.");
       button.disabled = false;
-      button.textContent = "Accept delivery charge and continue to Paystack ↗";
+      button.textContent = "Continue to Paystack ↗";
     }
   });
 
