@@ -334,3 +334,13 @@
 .store-delivery-quote-form .form-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .store-delivery-quote-form .form-feedback{font-size:12px}
 @media(max-width:680px){.store-fulfilment-order-head{display:block}.store-fulfilment-order-head .work-status{display:inline-block;margin-top:8px}}
+
+
+/* Central pricing workspace */
+.pricing-form{margin-top:14px}
+.pricing-form label small{color:#87958b;font-size:9px;line-height:1.5}
+.pricing-preview{grid-column:1/-1;padding:13px 15px;border:1px solid #3b5140;border-radius:8px;background:#17221a;color:#cfe2d1;font-size:11px;line-height:1.6}
+.pricing-form .form-feedback{min-height:16px}
+.pricing-only[hidden]{display:none!important}
+.pricing-form .primary-button{grid-column:1/-1}
+@media(max-width:640px){.pricing-form{grid-template-columns:1fr}.pricing-preview{grid-column:1}.pricing-form .form-feedback{grid-column:1}}
