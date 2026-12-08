@@ -489,10 +489,26 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
     try {
       const rows = await db.query<ProductRow>(
         `SELECT p.id,p.category,p.name,p.description,p.specifications,p.image_urls,p.video_url,p.brochure_url,
-                p.price::text AS price,p.currency,p.availability,p.stock_quantity,p.verified,p.payment_enabled,
+                CASE WHEN cp.customer_price_kobo IS NOT NULL
+                  THEN (cp.customer_price_kobo::numeric / 100)::text ELSE NULL END AS price,
+                p.currency,p.availability,p.stock_quantity,p.verified,
+                (p.payment_enabled AND cp.customer_price_kobo IS NOT NULL) AS payment_enabled,
                 p.workflow_status,p.is_published,p.created_at,p.updated_at
          FROM catalogue_products p
          JOIN organisations o ON o.id=p.organisation_id
+         LEFT JOIN LATERAL (
+           SELECT v.customer_price_kobo
+           FROM central_pricing_items i
+           JOIN LATERAL (
+             SELECT pv.customer_price_kobo
+             FROM central_pricing_price_versions pv
+             WHERE pv.item_key=i.item_key
+             ORDER BY pv.version DESC LIMIT 1
+           ) v ON true
+           WHERE i.item_key='STORE_PRODUCT:' || upper(p.id::text)
+             AND i.status='active'
+           LIMIT 1
+         ) cp ON true
          WHERE o.slug=$1 AND o.status='active'
            AND p.workflow_status='approved' AND p.is_published=true AND p.verified=true
          ORDER BY p.category,p.published_at DESC,p.name ASC
