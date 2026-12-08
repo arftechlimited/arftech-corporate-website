@@ -28,7 +28,7 @@ export function nairaToKobo(value: string): number {
 }
 
 function quoteNairaToKobo(value: string): number {
-  if (!/^\\d{1,8}(?:\\.\\d{1,2})?$/.test(value)) throw new Error("invalid_delivery_amount");
+  if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) throw new Error("invalid_delivery_amount");
   const [whole, fraction = ""] = value.split(".");
   const kobo = BigInt(whole ?? '0') * 100n + BigInt((fraction + "00").slice(0, 2));
   if (kobo < 0n || kobo > 100_000_000n) throw new Error("invalid_delivery_amount");
