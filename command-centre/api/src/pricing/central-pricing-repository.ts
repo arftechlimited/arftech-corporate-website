@@ -9,6 +9,29 @@ export interface PricingProposalInput {
   supplierCostKobo: number | null;
   rule: PricingMarkupRule;
 }
+
+const AIRTIME_NETWORK_CODES = new Set(["100","101","102","103"]);
+const DATA_NETWORK_CODES = new Set(["MTN-DATA","AIRTEL-DATA","GLO-DATA","ETISALAT-DATA"]);
+
+function validateCanonicalItemKey(itemKey: string, category: CentralPricingCategory): void {
+  if (!/^[A-Z0-9][A-Z0-9_.:-]{1,119}$/.test(itemKey)) throw new Error("invalid_pricing_item_key");
+  if (category === "airtime") {
+    const match = /^AIRTIME:([0-9]{3}):([0-9]{2,4})$/.exec(itemKey);
+    const amount = match ? Number(match[2]) : 0;
+    if (!match || !AIRTIME_NETWORK_CODES.has(match[1]!) || !Number.isInteger(amount) || amount < 50 || amount > 5000) {
+      throw new Error("invalid_airtime_pricing_item_key");
+    }
+    return;
+  }
+  if (category === "data") {
+    const match = /^DATA:([A-Z0-9-]+):([A-Z0-9_-]{1,100})$/.exec(itemKey);
+    if (!match || !DATA_NETWORK_CODES.has(match[1]!)) throw new Error("invalid_data_pricing_item_key");
+    return;
+  }
+  if (category === "identity" && !["BVN_VERIFICATION","NIN_VERIFICATION"].includes(itemKey)) {
+    throw new Error("invalid_identity_pricing_item_key");
+  }
+}
 interface ActorRow { id: string }
 interface ProposalRow {
   id: string; item_key: string; service_category: CentralPricingCategory;
@@ -62,7 +85,7 @@ export class CentralPricingRepository {
   }
 
   async propose(subject: string, input: PricingProposalInput) {
-    if (!/^[A-Z0-9][A-Z0-9_.:-]{1,119}$/.test(input.itemKey)) throw new Error("invalid_pricing_item_key");
+    validateCanonicalItemKey(input.itemKey,input.category);
     if (input.supplierCostKobo !== null && (!Number.isSafeInteger(input.supplierCostKobo) || input.supplierCostKobo < 0)) {
       throw new Error("invalid_supplier_cost_kobo");
     }
