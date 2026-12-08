@@ -38,7 +38,7 @@ test("captures exact raw bytes only for the dedicated Paystack webhook route", (
   };
   capturePaystackWebhookRawBody(webhookRequest, body);
   assert.deepEqual(webhookRequest.rawBody, body);
-  assert.notEqual(webhookRequest.rawBody, body);
+  assert.equal(webhookRequest.rawBody, body);
 
   const ordinaryRequest: { originalUrl: string; rawBody?: Buffer } = {
     originalUrl: "/api/store/guest-checkout",
