@@ -1,11 +1,12 @@
 import express from "express";
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import type { TokenVerifier } from "./security/principal.js";
-import type { RequestHandler } from "express";
+import type { ErrorRequestHandler, RequestHandler } from "express";
 import { requireAuthenticated, requireAnyRole } from "./security/authorization.js";
 import { divisionsVisibleTo } from "./domain/divisions.js";
 import { auditRequest, type AuditSink } from "./security/audit.js";
@@ -29,6 +30,14 @@ import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, Le
 
 export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler) {
   const app = express();
+
+  // Correlate failures across the browser, API and Cloudflare without logging request bodies or credentials.
+  app.use((_req, res, next) => {
+    const requestId = randomUUID();
+    res.locals.requestId = requestId;
+    res.setHeader("X-Request-Id", requestId);
+    next();
+  });
 
   app.disable("x-powered-by");
   app.use(helmet());
@@ -915,5 +924,33 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   }
 
   app.use((_req, res) => res.status(404).json({ error: "not_found" }));
+
+  const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
+    if (res.headersSent) {
+      next(error);
+      return;
+    }
+    const candidate = error && typeof error === "object"
+      ? (error as { status?: unknown; statusCode?: unknown }).status
+        ?? (error as { statusCode?: unknown }).statusCode
+      : undefined;
+    const status = typeof candidate === "number" && Number.isInteger(candidate) && candidate >= 400 && candidate <= 599
+      ? candidate
+      : 500;
+    const requestId = typeof res.locals.requestId === "string" ? res.locals.requestId : randomUUID();
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    console.error("command_centre_api_request_failed", {
+      requestId,
+      method: req.method,
+      path: req.path,
+      status,
+      errorName: errorName.slice(0, 80),
+    });
+    res.status(status).json({
+      error: status >= 500 ? "internal_server_error" : "request_failed",
+      requestId,
+    });
+  };
+  app.use(errorHandler);
   return app;
 }
