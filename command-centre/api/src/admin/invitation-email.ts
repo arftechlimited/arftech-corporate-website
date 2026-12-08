@@ -57,7 +57,7 @@ export class ResendInvitationEmailSender implements InvitationEmailSender {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || recipient.length > 320) {
       throw new Error("invalid_test_email_recipient");
     }
-    const response = await this.fetcher("https://api.resend.com/emails", {
+    const response = await this.fetcher.call(globalThis, "https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + this.apiKey,
@@ -96,7 +96,7 @@ export class ResendInvitationEmailSender implements InvitationEmailSender {
       "You must sign in through the configured identity provider with this invited email address and a verified email claim.",
       "This link is single-use and expires automatically.",
     ].join("\n");
-    const response = await this.fetcher("https://api.resend.com/emails", {
+    const response = await this.fetcher.call(globalThis, "https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + this.apiKey,
