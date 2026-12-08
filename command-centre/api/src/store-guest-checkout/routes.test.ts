@@ -92,6 +92,39 @@ test("guest delivery quote requires its capability token and configured rate", a
   });
 });
 
+test("fully free-shipping guest orders receive a zero quote from trusted reservation snapshots", async () => {
+  const statements: string[] = [];
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            delivery_state: "FCT", delivery_city: "Zuba", delivery_quote_status: "pending",
+            payment_status: "pending", subtotal_kobo: 2500 }] };
+        }
+        if (sql.includes("bool_and(r.location_snapshot")) {
+          return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: true }] };
+        }
+        if (sql.includes("UPDATE public.store_guest_orders")) return { rows: [] };
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "normal" }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { quote: { amount_kobo: number } };
+    assert.equal(body.quote.amount_kobo, 0);
+    assert.equal(statements.some(sql => sql.includes("store_delivery_state_rates")), false);
+  });
+});
+
 test("Fast guest delivery cannot silently fall back to a Normal rate", async () => {
   await withServer(undefined, async baseUrl => {
     const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
