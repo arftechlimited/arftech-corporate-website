@@ -11,6 +11,7 @@ on:
       - "command-centre/api/src/approvals/**"
       - "command-centre/api/src/notifications/**"
       - "command-centre/api/src/security/**"
+      - "command-centre/api/src/pricing/**"
       - "command-centre/api/tests/**"
       - "command-centre/api/package.json"
       - "command-centre/api/package-lock.json"
@@ -75,7 +76,7 @@ jobs:
           set -euo pipefail
           output="$(npm run db:migrate)"
           echo "$output"
-          echo "$output" | grep -q "Applied: 0; already applied: 60."
+          echo "$output" | grep -q "Applied: 0; already applied: 61."
       - name: Verify migration history count and schema objects
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
@@ -85,7 +86,7 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           try {
             const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (history.rows[0].count !== 60) throw new Error(`Expected 60 migrations, got ${history.rows[0].count}`);
+            if (history.rows[0].count !== 61) throw new Error(`Expected 61 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
                 to_regclass('public.organisations') IS NOT NULL
@@ -129,6 +130,7 @@ jobs:
                 AND to_regclass('public.central_pricing_proposals') IS NOT NULL
                 AND to_regclass('public.central_pricing_category_defaults') IS NOT NULL
                 AND to_regclass('public.central_pricing_audit_events') IS NOT NULL
+                AND EXISTS (SELECT 1 FROM information_schema.check_constraints WHERE constraint_schema='public' AND constraint_name='user_roles_role_check' AND check_clause LIKE '%pricing_editor%' AND check_clause LIKE '%pricing_approver%')
                 AND EXISTS (SELECT 1 FROM public.central_pricing_category_defaults WHERE service_category='airtime' AND markup_method='percentage' AND markup_value=200 AND is_active=false)
                 AND EXISTS (SELECT 1 FROM public.central_pricing_category_defaults WHERE service_category='data' AND markup_method='percentage' AND markup_value=500 AND is_active=false)
                 AND EXISTS (SELECT 1 FROM public.central_pricing_category_defaults WHERE service_category='digital_service' AND markup_method='percentage' AND markup_value=500 AND is_active=false)
