@@ -12,6 +12,11 @@ keep_vars = true
 binding = "HYPERDRIVE"
 id = "d4e16d6e98624bb5a4503a604a090ef4"
 
+# Customer-platform endpoints are forwarded privately to the dedicated API Worker.
+[[services]]
+binding = "PLATFORM_API"
+service = "arftech-platform-api"
+
 [assets]
 directory = "../web"
 binding = "ASSETS"
