@@ -90,3 +90,11 @@ test("guest and Wallet checkout load the attributed Nigeria State/LGA dataset an
   assert.match(checkout, /lga: String\(fields\.get\("lga"\)\)/);
   assert.match(checkout, /nigeria_location_data_invalid/);
 });
+
+test("Wallet checkout automatically requests delivery pricing and hides options for verified free shipping", () => {
+  assert.match(checkout, /requestAutomaticDeliveryQuote\("normal", "wallet"\)/);
+  assert.match(checkout, /Number\.isSafeInteger\(Number\(order\.delivery_quote_amount_kobo\)\) && Number\(order\.delivery_quote_amount_kobo\) >= 0/);
+  assert.match(checkout, /const freeShipping = delivery === 0/);
+  assert.match(checkout, /deliveryOptions\.hidden = freeShipping/);
+  assert.match(checkout, /qualifies for ARFTECH free shipping/);
+});
