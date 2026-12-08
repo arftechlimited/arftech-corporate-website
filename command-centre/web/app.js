@@ -189,7 +189,7 @@ function catalogueView(){
  <label>Category<select name="category" required><option value="Agriculture">Agriculture</option><option value="Health and wellness">Health and wellness</option><option value="Phones and accessories">Phones and accessories</option><option value="ICT infrastructure">ICT infrastructure</option><option value="General Products &amp; Supplies">General Products &amp; Supplies</option></select></label>
  <label>Product name<input name="name" required minlength="2" maxlength="180" placeholder="e.g. HP Laptop 15"></label>
  <label class="wide-field">Short description<textarea name="description" required minlength="10" maxlength="4000" placeholder="What is it? Add a few useful details for customers." rows="3"></textarea></label>
- <label>Price in NGN (optional)<input name="price" inputmode="decimal" pattern="\\d+(\\.\\d{1,2})?" placeholder="Leave blank for price on request"></label>
+ <label>Price in NGN (optional)<input name="price" inputmode="decimal" pattern="\d+(\.\d{1,2})?" placeholder="Leave blank for price on request"></label>
  <label>Stock quantity available<input name="stockQuantity" type="number" min="0" max="100000000" step="1" value="0" required inputmode="numeric" placeholder="Enter available units"></label>
  <details class="media-entry"><summary>Optional product media (add now or later)</summary><p>Use public HTTPS links. No image or video files are uploaded to ARFTECH hosting.</p>
  <label>Image 1 URL<input name="image1" type="url" placeholder="https://…"></label><label>Image 2 URL<input name="image2" type="url" placeholder="https://…"></label><label>Image 3 URL<input name="image3" type="url" placeholder="https://…"></label><div class="media-preview-grid" id="catalogueImagePreviews"><span class="media-empty">Image previews will appear here.</span></div>
@@ -1279,7 +1279,7 @@ document.addEventListener("click",event=>{const button=event.target.closest("#pr
 const pricingMoney = value => new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN"}).format(Number(value||0)/100);
 function nairaInputToKobo(value){
  const raw=String(value??"").trim();
- if(!/^\\d+(?:\\.\\d{1,2})?$/.test(raw))throw new Error("Enter a valid NGN amount with up to two decimal places.");
+ if(!/^\d+(?:\.\d{1,2})?$/.test(raw))throw new Error("Enter a valid NGN amount with up to two decimal places.");
  const [whole,fraction=""]=raw.split(".");
  const amount=Number(whole)*100+Number((fraction+"00").slice(0,2));
  if(!Number.isSafeInteger(amount)||amount>100000000)throw new Error("Amount is outside the permitted range.");
@@ -1304,7 +1304,7 @@ function centralPricingView(){
 }
 function centralPricingMarkupKobo(cost,method,rawMarkup){
  if(method==="percentage"){
-  const text=String(rawMarkup??"").trim();if(!/^\\d+(?:\\.\\d{1,2})?$/.test(text))throw new Error("Enter a valid percentage with up to two decimal places.");
+  const text=String(rawMarkup??"").trim();if(!/^\d+(?:\.\d{1,2})?$/.test(text))throw new Error("Enter a valid percentage with up to two decimal places.");
   const [whole,fraction=""]=text.split("."),bps=Number(whole)*100+Number((fraction+"00").slice(0,2));
   if(!Number.isSafeInteger(bps)||bps>1000000)throw new Error("Percentage markup is outside the permitted range.");
   return Number((BigInt(cost)*BigInt(bps)+5000n)/10000n);
@@ -1355,7 +1355,7 @@ document.addEventListener("submit",async event=>{
  if(event.target.id!=="centralPricingForm")return;
  event.preventDefault();const form=event.target,feedback=$("#centralPricingFeedback"),submit=form.querySelector('button[type="submit"]');submit.disabled=true;feedback.textContent="Submitting proposal…";
  try{
-  const cost=nairaInputToKobo(form.elements.supplierCost.value),method=form.elements.method.value,markup=method==="percentage"?(()=>{const text=form.elements.markup.value.trim();if(!/^\\d+(?:\\.\\d{1,2})?$/.test(text))throw new Error("Enter a valid percentage.");const [whole,fraction=""]=text.split(".");return Number(whole)*100+Number((fraction+"00").slice(0,2));})():nairaInputToKobo(form.elements.markup.value);
+  const cost=nairaInputToKobo(form.elements.supplierCost.value),method=form.elements.method.value,markup=method==="percentage"?(()=>{const text=form.elements.markup.value.trim();if(!/^\d+(?:\.\d{1,2})?$/.test(text))throw new Error("Enter a valid percentage.");const [whole,fraction=""]=text.split(".");return Number(whole)*100+Number((fraction+"00").slice(0,2));})():nairaInputToKobo(form.elements.markup.value);
   const rule=method==="percentage"?{method:"percentage",percentageBps:markup}:{method:"fixed",fixedMarkupKobo:markup};
   await api("/api/admin/pricing/proposals",{method:"POST",body:JSON.stringify({itemKey:form.elements.itemKey.value.trim(),category:form.elements.category.value,supplierCostKobo:cost,rule})});
   feedback.textContent="Proposal submitted. It is not active until an independent approver approves it.";form.reset();form.elements.method.value="percentage";form.elements.markup.value="2.00";updateCentralPricingPreview();await loadCentralPricing();
