@@ -949,12 +949,20 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     const rawErrorCode = error && typeof error === "object"
       ? (error as { code?: unknown }).code
       : undefined;
+    const safeErrorMessage = error instanceof Error
+      ? error.message
+          .replace(new RegExp("postgres(?:ql)?:\\\\/\\\\/[^\\\\s]+", "gi"), "[redacted-connection-string]")
+          .replace(new RegExp("(password|passwd|secret|token|authorization|api[_-]?key)\\\\s*[:=]\\\\s*[^\\\\s,;]+", "gi"), "$1=[redacted]")
+          .replace(new RegExp("https?:\\\\/\\\\/[^\\\\s]+", "gi"), "[redacted-url]")
+          .slice(0, 240)
+      : "Unknown error";
     const diagnostic = req.path === "/api/admin/email-test"
       ? {
           name: errorName.slice(0, 80),
           ...(typeof rawErrorCode === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(rawErrorCode)
             ? { code: rawErrorCode }
             : {}),
+          message: safeErrorMessage,
         }
       : undefined;
     res.status(status).json({
