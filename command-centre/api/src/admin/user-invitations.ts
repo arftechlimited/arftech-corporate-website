@@ -64,8 +64,20 @@ export function createInvitationAdministrationRouter(repository:PostgresInvitati
    console.error("arftech_email_test_provider_rejected",{providerStatus:error.providerStatus,providerCode:error.providerCode});
    res.status(502).json({error:"test_email_delivery_failed",provider:{status:error.providerStatus,code:error.providerCode}});return;
   }
-  console.error("arftech_email_test_failed",{errorName:error instanceof Error?error.name:"UnknownError"});
-  res.status(502).json({error:"test_email_delivery_failed"});
+  const errorName=error instanceof Error?error.name:"UnknownError";
+  const rawCode=error&&typeof error==="object"?(error as {code?:unknown}).code:undefined;
+  const errorCode=typeof rawCode==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(rawCode)?rawCode:undefined;
+  const errorMessage=error instanceof Error?error.message
+    .replace(/postgres(?:ql)?:\\/\\/[^\\s]+/gi,"[redacted-connection-string]")
+    .replace(/(password|passwd|secret|token|authorization|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+/gi,"$1=[redacted]")
+    .replace(/https?:\\/\\/[^\\s]+/gi,"[redacted-url]")
+    .slice(0,180):"Unknown error";
+  console.error("arftech_email_test_failed",{errorName,errorCode,message:errorMessage});
+  res.status(502).json({error:"test_email_delivery_failed",diagnostic:{
+    name:errorName.slice(0,80),
+    ...(errorCode?{code:errorCode}:{}),
+    message:errorMessage,
+  }});
  }
 });
 router.post("/invitations",admin,async(req:Request,res:Response)=>{const p=InviteInput.safeParse(req.body);if(!p.success){res.status(400).json({error:"invalid_invitation_input"});return;}try{
