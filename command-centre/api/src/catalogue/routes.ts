@@ -397,7 +397,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
         return {
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
-          stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+          stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
           createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
