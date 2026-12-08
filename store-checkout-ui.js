@@ -430,7 +430,7 @@
       $("[data-wallet-quote]").hidden = false;
       $("[data-wallet-quote-status]").textContent = "Order " + order.order.order_number + " prepared. ARFTECH is verifying free-shipping eligibility and calculating delivery.";
       status("No Wallet debit has been made.");
-      requestAutomaticDeliveryQuote("normal", "wallet");
+      pollAuthenticatedQuote();
     } catch (error) {
       status(error.message || "We could not prepare the Wallet order.");
       button.disabled = false;
