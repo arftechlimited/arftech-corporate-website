@@ -101,7 +101,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
             && existing.delivery_address === input.fulfilment.address
             && existing.delivery_city === input.fulfilment.city
             && existing.delivery_state.toLowerCase() === input.fulfilment.state.toLowerCase()
-            && existing.delivery_lga.toLowerCase() === input.fulfilment.lga.toLowerCase();
+            && String(existing.delivery_lga ?? "").toLowerCase() === input.fulfilment.lga.toLowerCase();
           const lines = await tx.query<{ product_id: string; quantity: number }>(
             `SELECT product_id,quantity FROM public.store_guest_order_items WHERE order_id=$1::uuid ORDER BY product_id`,
             [existing.id],
