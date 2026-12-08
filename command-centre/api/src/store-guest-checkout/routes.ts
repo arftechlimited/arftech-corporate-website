@@ -110,7 +110,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         const lines: Array<{
           productId: string; productName: string; quantity: number; unitPrice: string;
           unitPriceKobo: number; lineTotalKobo: number; locationId: string;
-          locationSnapshot: Record<string,string>;
+          locationSnapshot: Record<string,unknown>;
         }> = [];
         for (const productId of productIds) {
           const requested = input.items.find(item => item.productId === productId)!;
@@ -149,10 +149,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           }
           const result = await tx.query<{
             id: string; name: string; unit_price: string; stock_quantity: number;
-            location_id: string; state: string; city: string; stock_location: string; dispatch_point: string;
+            location_id: string; state: string; city: string; stock_location: string; dispatch_point: string; free_shipping:boolean;
           }>(
             `SELECT p.id,p.name,l.unit_price::text AS unit_price,l.stock_quantity,
-                    l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point
+                    l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point,l.free_shipping
              FROM public.catalogue_products p
              JOIN public.organisations o ON o.id=p.organisation_id
              JOIN public.catalogue_product_locations l ON l.product_id=p.id
@@ -176,7 +176,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           lines.push({
             productId, productName: product.name, quantity: requested.quantity, unitPrice: product.unit_price,
             unitPriceKobo, lineTotalKobo: unitPriceKobo * requested.quantity, locationId: product.location_id,
-            locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point },
+            locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point, freeShipping: product.free_shipping },
           });
         }
         const subtotalKobo = lines.reduce((sum,line) => sum + line.lineTotalKobo, 0);
