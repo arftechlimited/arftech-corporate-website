@@ -23,18 +23,17 @@ export function createCentralPricingRouter(repository?: CentralPricingRepository
     router.use((_req,res)=>res.status(503).json({error:"central_pricing_unavailable"}));
     return router;
   }
-  router.use(requireAnyRole("super_admin"));
-  router.get("/items", async (req,res) => {
+  router.get("/items", requireAnyRole("super_admin","pricing_editor","pricing_approver"), async (req,res) => {
     try {
       const items=await repository.list(req.principal!.subject);
       res.setHeader("Cache-Control","no-store");
       res.json({items});
     } catch (error) {
       const message=error instanceof Error?error.message:"central_pricing_failed";
-      res.status(message==="central_pricing_super_admin_required"?403:500).json({error:message});
+      res.status(message.includes("central_pricing_")?403:500).json({error:message});
     }
   });
-  router.post("/proposals", async (req,res) => {
+  router.post("/proposals", requireAnyRole("super_admin","pricing_editor"), async (req,res) => {
     const parsed=Proposal.safeParse(req.body);
     if(!parsed.success){res.status(400).json({error:"invalid_pricing_proposal",issues:parsed.error.issues.map(issue=>({path:issue.path,message:issue.message}))});return;}
     try {
@@ -42,11 +41,11 @@ export function createCentralPricingRouter(repository?: CentralPricingRepository
       res.status(201).setHeader("Cache-Control","no-store").json({proposal});
     } catch(error) {
       const message=error instanceof Error?error.message:"central_pricing_failed";
-      const status=message.includes("invalid_")?400:message.includes("duplicate")||message.includes("unique")?409:403;
+      const status=message.includes("invalid_")?400:message.includes("duplicate")||message.includes("unique")?409:message.includes("central_pricing_")?403:500;
       res.status(status).json({error:message});
     }
   });
-  router.post("/proposals/:proposalId/decision", async (req,res) => {
+  router.post("/proposals/:proposalId/decision", requireAnyRole("super_admin","pricing_approver"), async (req,res) => {
     const parsed=Decision.safeParse(req.body);
     if(!parsed.success){res.status(400).json({error:"invalid_pricing_decision"});return;}
     try {
@@ -55,7 +54,7 @@ export function createCentralPricingRouter(repository?: CentralPricingRepository
       res.json(result);
     } catch(error) {
       const message=error instanceof Error?error.message:"central_pricing_failed";
-      const status=message.includes("not_found")?404:message.includes("not_pending")||message.includes("independent_approver")?409:message.includes("required")?400:403;
+      const status=message.includes("not_found")?404:message.includes("not_pending")||message.includes("independent_approver")?409:message.includes("required")?400:message.includes("central_pricing_")?403:500;
       res.status(status).json({error:message});
     }
   });
