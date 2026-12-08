@@ -7,7 +7,7 @@ import type { PlatformRole } from "../security/principal.js";
 
 interface Tx { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }
 interface Db { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>; transaction<T>(work:(tx:Tx)=>Promise<T>):Promise<T> }
-const Role=z.object({role:z.enum(["executive","division_lead","project_manager","finance","staff","client_partner"]),divisionId:z.string().min(1).max(120).optional()}).superRefine((v,c)=>{if(v.role==="division_lead"&&!v.divisionId)c.addIssue({code:"custom",message:"division_lead_requires_division"});if(v.role!=="division_lead"&&v.divisionId)c.addIssue({code:"custom",message:"division_scope_only_for_division_lead"});});
+const Role=z.object({role:z.enum(["executive","division_lead","project_manager","finance","staff","client_partner","pricing_editor","pricing_approver"]),divisionId:z.string().min(1).max(120).optional()}).superRefine((v,c)=>{if(v.role==="division_lead"&&!v.divisionId)c.addIssue({code:"custom",message:"division_lead_requires_division"});if(v.role!=="division_lead"&&v.divisionId)c.addIssue({code:"custom",message:"division_scope_only_for_division_lead"});});
 const Roles=z.array(Role).min(1).max(20).superRefine((v,c)=>{const keys=v.map(x=>x.role+":"+(x.divisionId??""));if(new Set(keys).size!==keys.length)c.addIssue({code:"custom",message:"duplicate_roles"});});
 const InviteInput=z.object({email:z.string().trim().email().max(320),roles:Roles,expiresInHours:z.number().int().min(1).max(168).default(72)}).strict();
 const Uuid=z.string().uuid();
