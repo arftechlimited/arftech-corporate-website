@@ -123,7 +123,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
              FOR UPDATE OF p`,
             [productId],
           );
-          if (!lockedProduct.rows[0]) throw Object.assign(new Error("product_or_zuba_stock_unavailable"), { statusCode: 409 });
+          if (!lockedProduct.rows[0]) throw Object.assign(new Error("arftech_dispatch_location_unavailable"), { statusCode: 409 });
           const expired = await tx.query<{quantity:number;location_id:string|null}>(
             `UPDATE public.catalogue_checkout_stock_reservations
              SET status='expired',updated_at=now()
@@ -161,14 +161,15 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
                AND p.verified=true AND p.payment_enabled=true
                AND l.is_active=true
                AND lower(l.state) IN ('fct','federal capital territory')
-               AND (lower(l.city)='zuba' OR lower(l.stock_location) LIKE '%zuba%'
-                    OR lower(l.dispatch_point) LIKE '%zuba%')
+               AND (lower(l.city) IN ('zuba','gwagwalada')
+                    OR lower(l.stock_location) LIKE '%zuba%' OR lower(l.stock_location) LIKE '%gwagwalada%'
+                    OR lower(l.dispatch_point) LIKE '%zuba%' OR lower(l.dispatch_point) LIKE '%gwagwalada%')
              ORDER BY CASE WHEN lower(l.city)='zuba' THEN 0 ELSE 1 END,l.id
              LIMIT 1 FOR UPDATE OF l`,
             [productId],
           );
           const product = result.rows[0];
-          if (!product) throw Object.assign(new Error("product_or_zuba_stock_unavailable"), { statusCode: 409 });
+          if (!product) throw Object.assign(new Error("arftech_dispatch_location_unavailable"), { statusCode: 409 });
           const unitPriceKobo = toKobo(product.unit_price);
           if (!Number.isSafeInteger(Number(product.stock_quantity)) || Number(product.stock_quantity) < requested.quantity) {
             throw Object.assign(new Error("insufficient_stock"), { statusCode: 409 });
@@ -226,7 +227,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     } catch (error) {
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
       const message = error instanceof Error ? error.message : "guest_checkout_failed";
-      const safe = ["guest_checkout_idempotency_conflict","product_or_zuba_stock_unavailable","insufficient_stock"].includes(message)
+      const safe = ["guest_checkout_idempotency_conflict","arftech_dispatch_location_unavailable","insufficient_stock"].includes(message)
         ? message : "guest_checkout_temporarily_unavailable";
       return fail(res, status >= 400 && status < 500 ? status : 503, safe);
     }
