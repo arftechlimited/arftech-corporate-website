@@ -579,6 +579,7 @@
           address: String(fields.get("address")).trim(),
           city: String(fields.get("city")).trim(),
           state: String(fields.get("state")).trim(),
+          lga: String(fields.get("lga")).trim(),
           postcode: String(fields.get("postcode") || "").trim(),
           deliveryNote: String(fields.get("deliveryNote") || "").trim()
         }
