@@ -58,7 +58,7 @@ export class PostgresPrincipalResolver implements SessionPrincipalResolver {
 
     const allowedRoles = new Set<PlatformRole>([
       "super_admin", "executive", "division_lead", "project_manager",
-      "finance", "staff", "client_partner",
+      "finance", "staff", "client_partner", "pricing_editor", "pricing_approver",
     ]);
     const roles = (row.roles ?? []).filter((role): role is PlatformRole =>
       allowedRoles.has(role as PlatformRole));
