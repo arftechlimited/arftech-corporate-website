@@ -15,5 +15,7 @@ export function canonicalizeNigerianLga(stateValue: unknown, lgaValue: unknown):
   const state = canonicalizeNigerianState(stateValue);
   if (!state || typeof lgaValue !== "string") return null;
   const input = lgaValue.trim().toLowerCase();
-  return NIGERIA_STATE_LGAS[state].find(lga => lga.toLowerCase() === input) || null;
+  const lgas = NIGERIA_STATE_LGAS[state];
+  if (!lgas) return null;
+  return lgas.find(lga => lga.toLowerCase() === input) || null;
 }
