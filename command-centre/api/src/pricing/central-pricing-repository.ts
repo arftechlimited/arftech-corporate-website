@@ -19,36 +19,33 @@ interface ProposalRow {
 export class CentralPricingRepository {
   constructor(private readonly db: ApprovalDatabase, private readonly uuid: () => string = randomUUID) {}
 
-  private async requireAdmin(tx: ApprovalTransaction, subject: string): Promise<string> {
+  private async requireRole(tx: ApprovalTransaction, subject: string, required: "pricing_editor" | "pricing_approver" | "any_pricing"): Promise<string> {
+    const roles = required === "any_pricing"
+      ? ["super_admin", "pricing_editor", "pricing_approver"]
+      : required === "pricing_editor" ? ["super_admin", "pricing_editor"] : ["super_admin", "pricing_approver"];
     const actor = await tx.query<ActorRow>(
       `SELECT u.id FROM platform_users u
-       JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
-       WHERE u.identity_subject=$1 AND u.is_active=true FOR SHARE`, [subject],
+       JOIN organisation_memberships m ON m.user_id=u.id AND m.membership_status='active'
+       JOIN user_roles r ON r.user_id=u.id AND r.role=ANY($2::text[]) AND r.division_id IS NULL
+       WHERE u.identity_subject=$1 AND u.is_active=true
+       GROUP BY u.id HAVING count(DISTINCT m.organisation_id)=1
+       LIMIT 1 FOR SHARE OF u`, [subject, roles],
     );
     const id = actor.rows[0]?.id;
-    if (!id) throw new Error("central_pricing_super_admin_required");
+    if (!id) throw new Error(required === "pricing_editor" ? "central_pricing_editor_required" : required === "pricing_approver" ? "central_pricing_approver_required" : "central_pricing_access_required");
     return id;
   }
 
   async list(subject: string) {
     // Supplier cost and markup are privileged commercial data; this repository
     // is only called from the authenticated Super Admin router.
-    await this.requireAdminOutsideTransaction(subject);
+    await this.requireRole(this.db, subject, "any_pricing");
     const result = await this.db.query(
       `SELECT item_key,service_category,currency,supplier_cost_kobo,markup_method,markup_value,
               customer_price_kobo,status,version,updated_by,approved_by,updated_at,approved_at
        FROM central_pricing_items ORDER BY service_category,item_key`,
     );
     return result.rows;
-  }
-
-  private async requireAdminOutsideTransaction(subject: string) {
-    const result = await this.db.query<ActorRow>(
-      `SELECT u.id FROM platform_users u
-       JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
-       WHERE u.identity_subject=$1 AND u.is_active=true LIMIT 1`, [subject],
-    );
-    if (!result.rows[0]) throw new Error("central_pricing_super_admin_required");
   }
 
   async propose(subject: string, input: PricingProposalInput) {
@@ -60,7 +57,7 @@ export class CentralPricingRepository {
     const method = input.rule.method;
     const value = method === "percentage" ? input.rule.percentageBps : input.rule.fixedMarkupKobo;
     return this.db.transaction(async tx => {
-      const actorId = await this.requireAdmin(tx, subject);
+      const actorId = await this.requireRole(tx, subject, "pricing_editor");
       const inserted = await tx.query<ProposalRow>(
         `INSERT INTO central_pricing_proposals
           (id,item_key,service_category,supplier_cost_kobo,markup_method,markup_value,customer_price_kobo,status,proposed_by)
@@ -82,7 +79,7 @@ export class CentralPricingRepository {
   async decide(subject: string, proposalId: string, decision: "approved" | "rejected", note: string) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(proposalId)) throw new Error("invalid_pricing_proposal_id");
     return this.db.transaction(async tx => {
-      await this.requireAdmin(tx, subject);
+      await this.requireRole(tx, subject, "pricing_approver");
       const found = await tx.query<ProposalRow>(
         "SELECT * FROM central_pricing_proposals WHERE id=$1::uuid FOR UPDATE", [proposalId],
       );
