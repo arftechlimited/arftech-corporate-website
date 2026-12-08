@@ -117,3 +117,20 @@ test("identity catalogue keys remain limited to the two existing verification en
   const repository=new CentralPricingRepository(db);
   await assert.rejects(repository.propose("editor",{itemKey:"NIN_SLIP",category:"identity",supplierCostKobo:10000,rule:{method:"fixed",fixedMarkupKobo:500}}),/invalid_identity_pricing_item_key/);
 });
+
+test("provider-backed airtime and data keys are accepted in canonical form",async()=>{
+  const {db,calls}=fakeDatabase(sql=>{
+    if(sql.includes("SELECT u.id FROM platform_users")) return [{id:"editor-db-id"}];
+    if(sql.includes("INSERT INTO central_pricing_proposals")) return [{
+      id:"55555555-5555-4555-8555-555555555555",item_key:"DATA:MTN-DATA:MTN_1GB_30D",
+      service_category:"data",supplier_cost_kobo:"10000",markup_method:"percentage",
+      markup_value:"500",customer_price_kobo:"10500",status:"pending",
+      proposed_by:"editor",decided_by:null,created_at:new Date("2026-01-01T00:00:00Z"),
+    }];
+    return [];
+  });
+  const repository=new CentralPricingRepository(db);
+  await repository.propose("editor",{itemKey:"AIRTIME:100:50",category:"airtime",supplierCostKobo:5000,rule:{method:"percentage",percentageBps:200}});
+  await repository.propose("editor",{itemKey:"DATA:MTN-DATA:MTN_1GB_30D",category:"data",supplierCostKobo:10000,rule:{method:"percentage",percentageBps:500}});
+  assert.equal(calls.filter(call=>call.sql.includes("INSERT INTO central_pricing_proposals")).length,2);
+});
