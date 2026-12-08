@@ -449,7 +449,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
              dispatch_point=COALESCE($6,dispatch_point),
              unit_price=COALESCE($7::numeric,unit_price),
              stock_quantity=COALESCE($8::integer,stock_quantity),
-             is_active=COALESCE($9::boolean,is_active),\n             free_shipping=COALESCE($10::boolean,free_shipping), updated_at=now()
+             is_active=COALESCE($9::boolean,is_active),
+             free_shipping=COALESCE($10::boolean,free_shipping), updated_at=now()
            WHERE id=$1::uuid AND product_id=$2::uuid
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
                      stock_quantity,is_active,free_shipping,created_at,updated_at`,
