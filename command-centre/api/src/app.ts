@@ -951,9 +951,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       : undefined;
     const safeErrorMessage = error instanceof Error
       ? error.message
-          .replace(new RegExp("postgres(?:ql)?:\\\\/\\\\/[^\\\\s]+", "gi"), "[redacted-connection-string]")
-          .replace(new RegExp("(password|passwd|secret|token|authorization|api[_-]?key)\\\\s*[:=]\\\\s*[^\\\\s,;]+", "gi"), "$1=[redacted]")
-          .replace(new RegExp("https?:\\\\/\\\\/[^\\\\s]+", "gi"), "[redacted-url]")
+          .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, "[redacted-connection-string]")
+          .replace(/(password|passwd|secret|token|authorization|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+          .replace(/https?:\/\/[^\s]+/gi, "[redacted-url]")
           .slice(0, 240)
       : "Unknown error";
     const diagnostic = req.path === "/api/admin/email-test"
