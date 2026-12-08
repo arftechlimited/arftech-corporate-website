@@ -1096,7 +1096,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     await authReady;
     const result = mode === "signup"
       ? await authClient.signUp.email({ name, email, password })
-      : await authClient.signIn.email({ email, password });
+      : await authClient.signIn.email({ email, password, rememberMe: true });
     if (result?.error) throw result.error;
     if (mode === "signup") {
       pendingVerificationEmail = email;
