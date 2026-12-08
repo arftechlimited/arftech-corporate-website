@@ -14,6 +14,7 @@ const CUSTOMER_PLATFORM_EXACT_PATHS = new Set([
 export function isCustomerPlatformRequest(request: Request): boolean {
   const { pathname } = new URL(request.url);
   return (
+    pathname === "/api/services/catalogue" ||
     pathname.startsWith("/api/customer/") ||
     CUSTOMER_PLATFORM_EXACT_PATHS.has(pathname) ||
     pathname.startsWith("/api/store/guest-orders/") ||
