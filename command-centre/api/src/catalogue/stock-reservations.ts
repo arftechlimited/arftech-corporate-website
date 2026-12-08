@@ -24,7 +24,7 @@ const ReserveSchema = z.object({
 }).strict().superRefine((value, context) => {
   const hasCustomer = typeof value.customerId === "string";
   const hasGuestToken = typeof value.guestTokenHash === "string";
-  if (hasCustomer === hasGuestToken || (hasGuestToken && value.locationId)) {
+  if (hasCustomer === hasGuestToken) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
       message: "exactly_one_customer_or_guest_identity_required",
