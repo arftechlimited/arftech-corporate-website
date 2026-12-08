@@ -21,7 +21,7 @@ test("catalogue checkout buttons carry product identity, server price and stock 
 });
 
 test("guest checkout collects customer contact and Nigerian delivery details", () => {
-  for (const field of ["fullName", "phone", "email", "address", "city", "state"]) {
+  for (const field of ["fullName", "phone", "email", "address", "city", "state", "lga"]) {
     assert.match(checkout, new RegExp('name="' + field + '"'));
   }
   assert.match(checkout, /\/api\/store\/guest-checkout/);
@@ -81,4 +81,12 @@ test("Wallet Add Money opens the current funding dialog after the wallet rendere
   assert.match(accountLive, /dialog && dialog.contains\(panel\)/);
   assert.match(accountLive, /dialog\.replaceChildren\(\)/);
   assert.doesNotMatch(accountLive, /wallet-funding-dialog"\)\?\.remove\(\)/);
+});
+
+test("guest and Wallet checkout load the attributed Nigeria State/LGA dataset and cascade LGA choices", () => {
+  assert.match(checkout, /data\/nigeria-state-lgas\.json/);
+  assert.match(checkout, /stateSelect\.addEventListener\("change"/);
+  assert.match(checkout, /name="lga"/);
+  assert.match(checkout, /lga: String\(fields\.get\("lga"\)\)/);
+  assert.match(checkout, /nigeria_location_data_invalid/);
 });
