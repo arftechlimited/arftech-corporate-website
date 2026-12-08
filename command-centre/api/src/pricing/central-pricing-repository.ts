@@ -16,7 +16,7 @@ const DATA_NETWORK_CODES = new Set(["MTN-DATA","AIRTEL-DATA","GLO-DATA","ETISALA
 function validateCanonicalItemKey(itemKey: string, category: CentralPricingCategory): void {
   if (!/^[A-Z0-9][A-Z0-9_.:-]{1,119}$/.test(itemKey)) throw new Error("invalid_pricing_item_key");
   if (category === "airtime") {
-    const match = /^AIRTIME:([0-9]{3}):([0-9]{2,4})$/.exec(itemKey);
+    const match = /^AIRTIME:([0-9]{3}):([1-9][0-9]{1,3})$/.exec(itemKey);
     const amount = match ? Number(match[2]) : 0;
     if (!match || !AIRTIME_NETWORK_CODES.has(match[1]!) || !Number.isInteger(amount) || amount < 50 || amount > 5000) {
       throw new Error("invalid_airtime_pricing_item_key");
@@ -24,7 +24,7 @@ function validateCanonicalItemKey(itemKey: string, category: CentralPricingCateg
     return;
   }
   if (category === "data") {
-    const match = /^DATA:([A-Z0-9-]+):([A-Z0-9_-]{1,100})$/.exec(itemKey);
+    const match = /^DATA:([A-Z0-9-]+):([A-Z0-9_.-]{1,100})$/.exec(itemKey);
     if (!match || !DATA_NETWORK_CODES.has(match[1]!)) throw new Error("invalid_data_pricing_item_key");
     return;
   }
