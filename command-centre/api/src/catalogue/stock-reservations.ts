@@ -156,7 +156,7 @@ export function createCatalogueStockReservationRouter(
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('arftech_dispatch_location_unavailable'),{statusCode:409});
             unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point};
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping};
           }
           // The actual dispatch location is authoritative for both price and stock.
           // Never reserve a product whose location has no valid selling price or stock.
