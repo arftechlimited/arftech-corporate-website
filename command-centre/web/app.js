@@ -201,15 +201,28 @@ async function loadCatalogueLocations(productId){
  panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading dispatch locations…</div>';
  try{const data=await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/locations");const locations=Array.isArray(data.locations)?data.locations:[];
  panel.innerHTML='<h4>Dispatch and stock locations</h4>'+
- (locations.length?'<div class="directory-list">'+locations.map(x=>'<div class="directory-row"><div><b>'+esc(x.state)+' · '+esc(x.city)+'</b><small>'+esc(x.stockLocation)+' · '+esc(x.dispatchPoint)+' · ₦'+Number(x.unitPrice).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+Number(x.stockQuantity)+' units · '+(x.isActive?'Active':'Inactive')+'</small></div></div>').join("")+'</div>':'<p class="empty-state">No dispatch locations recorded for this product yet.</p>')+
- '<form class="admin-form catalogue-location-form" data-product-id="'+esc(productId)+'"><label>Origin state<input name="state" maxlength="100" required placeholder="e.g. Katsina"></label><label>City<input name="city" maxlength="100" required placeholder="e.g. Katsina"></label><label>Stock location<input name="stockLocation" maxlength="180" required placeholder="Warehouse / store"></label><label>Dispatch point<input name="dispatchPoint" maxlength="180" required placeholder="Depot / dispatch address"></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0.01" step="0.01" required></label><label>Stock quantity<input name="stockQuantity" type="number" min="0" step="1" value="0" required></label><div class="form-actions"><button class="primary-button" type="submit">Save product location</button><span class="form-feedback" data-location-feedback role="status"></span></div></form>';
+ (locations.length?'<div class="directory-list">'+locations.map(x=>'<div class="directory-row"><div><b>'+esc(x.state)+' · '+esc(x.city)+'</b><small>'+esc(x.stockLocation)+' · '+esc(x.dispatchPoint)+' · ₦'+Number(x.unitPrice).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+Number(x.stockQuantity)+' units · '+(x.isActive?'Active':'Inactive')+' · '+(x.freeShipping?'Free shipping enabled':'Paid delivery')+'</small><label><input type="checkbox" data-location-free data-product-id="'+esc(productId)+'" data-location-id="'+esc(x.id)+'" '+(x.freeShipping?'checked':'')+'> Free shipping for this product at this location</label></div></div>').join("")+'</div>':'<p class="empty-state">No dispatch locations recorded for this product yet.</p>')+
+ '<form class="admin-form catalogue-location-form" data-product-id="'+esc(productId)+'"><label>Origin state<input name="state" maxlength="100" required placeholder="e.g. Katsina"></label><label>City<input name="city" maxlength="100" required placeholder="e.g. Katsina"></label><label>Stock location<input name="stockLocation" maxlength="180" required placeholder="Warehouse / store"></label><label>Dispatch point<input name="dispatchPoint" maxlength="180" required placeholder="Depot / dispatch address"></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0.01" step="0.01" required></label><label>Stock quantity<input name="stockQuantity" type="number" min="0" step="1" value="0" required></label><label><input name="freeShipping" type="checkbox"> This product qualifies for free shipping from this location</label><div class="form-actions"><button class="primary-button" type="submit">Save product location</button><span class="form-feedback" data-location-feedback role="status"></span></div></form>';
  }catch(error){panel.innerHTML='<div class="empty-state">Locations unavailable: '+esc(error.message)+'</div>';}
 }
 document.addEventListener("click",event=>{const button=event.target.closest("[data-catalogue-locations]");if(button)loadCatalogueLocations(button.dataset.catalogueLocations);});
+document.addEventListener("change",async event=>{
+ const toggle=event.target.closest("[data-location-free]");if(!toggle)return;
+ const enabled=toggle.checked;toggle.disabled=true;
+ try{
+  await api("/api/catalogue/products/"+encodeURIComponent(toggle.dataset.productId)+"/locations/"+encodeURIComponent(toggle.dataset.locationId),{method:"PATCH",body:JSON.stringify({freeShipping:enabled})});
+  await loadCatalogueLocations(toggle.dataset.productId);
+ }catch(error){
+  toggle.checked=!enabled;toggle.disabled=false;
+  const panel=toggle.closest(".catalogue-location-panel");
+  const note=document.createElement("p");note.className="form-feedback";note.setAttribute("role","status");note.textContent="Could not update free-shipping setting: "+error.message;
+  panel?.prepend(note);
+ }
+});
 document.addEventListener("submit",async event=>{
  const form=event.target.closest(".catalogue-location-form");if(!form)return;event.preventDefault();
  const feedback=form.querySelector("[data-location-feedback]"),button=form.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(form));
- const payload={state:String(v.state).trim(),city:String(v.city).trim(),stockLocation:String(v.stockLocation).trim(),dispatchPoint:String(v.dispatchPoint).trim(),unitPrice:String(v.unitPrice).trim(),stockQuantity:Number(v.stockQuantity),isActive:true};
+ const payload={state:String(v.state).trim(),city:String(v.city).trim(),stockLocation:String(v.stockLocation).trim(),dispatchPoint:String(v.dispatchPoint).trim(),unitPrice:String(v.unitPrice).trim(),stockQuantity:Number(v.stockQuantity),isActive:true,freeShipping:form.elements.freeShipping.checked};
  button.disabled=true;feedback.textContent="Saving product dispatch location…";
  try{await api("/api/catalogue/products/"+encodeURIComponent(form.dataset.productId)+"/locations",{method:"POST",body:JSON.stringify(payload)});await loadCatalogueLocations(form.dataset.productId);}
  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
