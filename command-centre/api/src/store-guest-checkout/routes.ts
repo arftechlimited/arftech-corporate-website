@@ -287,20 +287,42 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           || order.delivery_quote_status === "accepted") {
           throw Object.assign(new Error("guest_order_not_eligible_for_delivery_quote"), { statusCode: 409 });
         }
-        const rateResult = await tx.query<{ amount_kobo: string | number }>(
-          `SELECT amount_kobo
-           FROM public.store_delivery_state_rates
-           WHERE is_active=true AND service_level='normal'
-             AND lower(trim(dispatch_state)) IN ('fct','federal capital territory')
-             AND lower(trim(destination_state))=lower(trim($1))
-           LIMIT 1`,
-          [order.delivery_state],
+        // Eligibility is read only from the server-created stock reservation snapshots.
+        // Every order line must be free-shipping eligible for the whole delivery to be free.
+        const eligibility = await tx.query<{
+          item_count: number; active_reservation_count: number; all_free_shipping: boolean | null;
+        }>(
+          `SELECT count(i.id)::int AS item_count,
+                  count(r.id) FILTER (WHERE r.status='reserved' AND r.expires_at>now())::int AS active_reservation_count,
+                  bool_and(r.location_snapshot->>'freeShipping' = 'true')
+                    FILTER (WHERE r.id IS NOT NULL) AS all_free_shipping
+           FROM public.store_guest_order_items i
+           LEFT JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
+           WHERE i.order_id=$1::uuid`,
+          [id.data],
         );
-        const rate = rateResult.rows[0];
-        if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) {
-          throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+        const eligibilityRow = eligibility.rows[0];
+        if (!eligibilityRow || eligibilityRow.item_count < 1
+          || eligibilityRow.active_reservation_count !== eligibilityRow.item_count) {
+          throw Object.assign(new Error("guest_order_stock_reservations_expired"), { statusCode: 409 });
         }
-        const amount = Number(rate.amount_kobo);
+        let amount = 0;
+        if (eligibilityRow.all_free_shipping !== true) {
+          const rateResult = await tx.query<{ amount_kobo: string | number }>(
+            `SELECT amount_kobo
+             FROM public.store_delivery_state_rates
+             WHERE is_active=true AND service_level='normal'
+               AND lower(trim(dispatch_state)) IN ('fct','federal capital territory')
+               AND lower(trim(destination_state))=lower(trim($1))
+             LIMIT 1`,
+            [order.delivery_state],
+          );
+          const rate = rateResult.rows[0];
+          if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) {
+            throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+          }
+          amount = Number(rate.amount_kobo);
+        }
         const expiresAt = new Date(Date.now() + 15 * 60_000);
         await tx.query(
           `UPDATE public.store_guest_orders
@@ -317,7 +339,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "delivery_quote_failed";
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
-      const safe = ["guest_order_not_found","guest_order_not_eligible_for_delivery_quote","delivery_rates_unavailable"].includes(message)
+      const safe = ["guest_order_not_found","guest_order_not_eligible_for_delivery_quote","guest_order_stock_reservations_expired","delivery_rates_unavailable"].includes(message)
         ? message : "delivery_quote_temporarily_unavailable";
       return fail(res, status >= 400 && status < 500 ? status : 503, safe);
     }
@@ -353,7 +375,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         if (current.status !== "awaiting_delivery_quote" || current.payment_status !== "pending"
           || current.stock_commit_status !== "pending" || current.delivery_quote_status !== "quoted"
           || !Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()
-          || !Number.isSafeInteger(quoteAmount) || quoteAmount <= 0
+          || !Number.isSafeInteger(quoteAmount) || quoteAmount < 0
           || !Number.isSafeInteger(subtotal) || subtotal <= 0
           || !Number.isSafeInteger(subtotal + quoteAmount)) {
           throw Object.assign(new Error("delivery_quote_not_acceptable"), { statusCode: 409 });
