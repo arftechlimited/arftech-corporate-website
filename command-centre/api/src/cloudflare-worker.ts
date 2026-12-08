@@ -1,8 +1,10 @@
 import { httpServerHandler } from "cloudflare:node";
+import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
   ASSETS: { fetch(request: Request): Promise<Response> };
+  PLATFORM_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
 }
@@ -91,6 +93,17 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
+      // Forward only customer-platform endpoints. Existing Command Centre staff,
+      // catalogue, fulfilment, and internal stock routes remain on this Worker.
+      if (isCustomerPlatformRequest(request)) {
+        if (!env.PLATFORM_API) {
+          return Response.json({ status: "unavailable", service: "arftech-platform-api" }, {
+            status: 503,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
+        return await env.PLATFORM_API.fetch(request);
+      }
       const handler = await getApiHandler(env);
       const response = await handler(request);
       const pathname = new URL(request.url).pathname;
