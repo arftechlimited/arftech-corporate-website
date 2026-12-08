@@ -345,3 +345,23 @@ test("internal logistics partner feed returns only approved active partners", as
   assert.match(calls[0]!,/status='approved' AND is_active=true/);
   assert.match(calls[0]!,/status,is_active/);
 });
+
+test("staff may submit a zero delivery quote for backend verification of free-shipping eligibility", async () => {
+  let sent: Record<string, unknown> = {};
+  const router = createStoreFulfilmentRouter({
+    platformApiBaseUrl: "https://api.arftech.com.ng",
+    operationsSecret: "f".repeat(48),
+    fetcher: async (_input, init) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({order:{id:orderId,delivery_quote_status:"quoted"}}), {status:200});
+    },
+  });
+  await withServer(router, async base => {
+    const response = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({checkoutType:"customer",amountNaira:"0",provider:"ARFTECH",service:"Free shipping"}),
+    });
+    assert.equal(response.status,200);
+  });
+  assert.equal(sent.amountKobo,0);
+});
