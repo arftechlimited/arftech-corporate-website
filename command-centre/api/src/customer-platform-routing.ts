@@ -1,5 +1,4 @@
 const CUSTOMER_PLATFORM_EXACT_PATHS = new Set([
-  "/api/services/catalogue",
   "/api/store/guest-checkout",
   "/api/internal/store/delivery-queue",
   "/api/internal/store/orders",
