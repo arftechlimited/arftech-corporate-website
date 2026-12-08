@@ -29,7 +29,7 @@ const validBody = {
   idempotencyKey: "2c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
   items: [{ productId: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", quantity: 1 }],
   customer: { fullName: "Test Customer", phone: "08000000000", email: "test@example.com" },
-  fulfilment: { method: "delivery", address: "1 Test Street", city: "Zuba", state: "FCT" },
+  fulfilment: { method: "delivery", address: "1 Test Street", city: "Zuba", state: "FCT", lga: "Gwagwalada" },
 };
 
 test("guest checkout rejects a missing or malformed capability token before database access", async () => {
@@ -43,6 +43,26 @@ test("guest checkout rejects a missing or malformed capability token before data
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(validBody),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_guest_checkout_request" });
+  });
+  assert.equal(touched, false);
+});
+
+
+test("guest checkout requires a selected LGA before database access", async () => {
+  let touched = false;
+  const database = {
+    query: async () => { touched = true; return { rows: [] }; },
+    transaction: async () => { touched = true; throw new Error("should_not_run"); },
+  };
+  const { lga: _lga, ...withoutLga } = validBody.fulfilment;
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ ...validBody, fulfilment: withoutLga }),
     });
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: "invalid_guest_checkout_request" });
