@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
 
+test("routes the platform health endpoint through the private service binding", () => {
+  assert.equal(isCustomerPlatformRequest(new Request("https://api.arftech.com.ng/api/health")), true);
+});
+
 test("routes customer identity, orders, and wallet endpoints to the platform API", () => {
   for (const path of [
     "/api/customer/me",
