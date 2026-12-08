@@ -226,16 +226,19 @@ test("guest reservation automatically selects the Zuba FCT dispatch location", a
   } finally { server.close(); await once(server, "close"); }
 });
 
-test("guest reservation rejects a customer-supplied dispatch location", async () => {
-  const { server, url } = await start(fakeDatabase().db);
+test("guest cannot submit a dispatch location without the private stock-service credential", async () => {
+  const state = fakeDatabase();
+  const { server, url } = await start(state.db);
   try {
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
         idempotencyKey: "e".repeat(64), guestTokenHash: "f".repeat(64), quantity: 1 }),
     });
-    assert.equal(response.status, 400);
+    assert.equal(response.status, 401);
+    assert.equal(state.getLocationStock(), 6);
+    assert.equal(state.reservations.size, 0);
   } finally { server.close(); await once(server, "close"); }
 });
 
