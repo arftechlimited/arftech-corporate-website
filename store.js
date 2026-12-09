@@ -257,10 +257,10 @@ function renderStore(selectedCategory = "All categories") {
 async function loadPublicCatalogue(){
   if (!productRoot) return;
   const bases = [
-    document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\\/$/, ""),
-    document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\\/$/, "")
+    document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\/$/, ""),
+    document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "")
   ].filter(Boolean);
-  const platformBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\\/$/, "");
+  const platformBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
 
   // Show progress immediately; do not make the catalogue wait for checkout capability.
   productRoot.setAttribute("aria-live", "polite");
