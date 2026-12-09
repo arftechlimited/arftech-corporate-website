@@ -210,6 +210,9 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   assert.equal(await page.locator('[data-wallet-location]').count(),0,'Wallet checkout must not ask customers to choose a dispatch location')
   await page.locator('[data-wallet-form] button[type="submit"]').click()
   await page.locator('[data-wallet-accept]').waitFor({state:'visible'})
+  const automaticQuote=calls.find(x=>x.path.endsWith('/delivery-quote/automatic')&&x.method==='POST')
+  assert.ok(automaticQuote,'Wallet checkout must request its delivery quote automatically after delivery details are submitted')
+  assert.equal(automaticQuote.body.serviceLevel,'normal')
   assert.match(await page.locator('[data-wallet-totals]').innerText(),/₦125\.00/)
   await page.locator('[data-wallet-accept]').click()
   await page.getByText(/Payment successful/).waitFor({timeout:5000}).catch(async () => {
