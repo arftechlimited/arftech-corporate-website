@@ -2,8 +2,6 @@
 -- The column migration defaults every existing location to paid delivery.
 -- Exact IDs plus identity guards prevent widening eligibility to an entire warehouse.
 -- Empty migration-test databases safely apply this as a no-op; production records were pre-verified.
-BEGIN;
-
 UPDATE public.catalogue_product_locations
 SET free_shipping = true
 WHERE (
@@ -18,4 +16,3 @@ WHERE (
   AND dispatch_point = 'Zuba, Gwagwalada'
 );
 
-COMMIT;
