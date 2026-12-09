@@ -562,8 +562,10 @@ async function loadCustomerWallet() {
   const count = document.querySelector("#wallet-transaction-count");
   const list = document.querySelector("#wallet-transactions");
   try {
-    const result = await customerRequest("/api/customer/wallet");
+    const result = await customerRequest("/api/customer/wallet?limit=20&offset=0");
     const wallet = result?.wallet;
+    list.dataset.historyOffset = String(Array.isArray(result?.transactions) ? result.transactions.length : 0);
+    list.dataset.historyHasMore = String(result?.transaction_history?.has_more === true);
     console.info("[ARFTECH] Wallet response summary", {
       hasWallet: Boolean(wallet),
       hasBalance: wallet?.balance !== undefined && wallet?.balance !== null,
