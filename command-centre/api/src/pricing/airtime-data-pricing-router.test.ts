@@ -257,6 +257,34 @@ test("network overrides accept only the official airtime and data network keys",
   });
 });
 
+
+test("removing an override deletes the active rule and appends a deletion audit event", async () => {
+  const statements: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values) => {
+        statements.push({ sql, values });
+        if (sql.includes("SELECT markup_basis_points FROM airtime_data_markup_overrides")) {
+          return { rows: [{ markup_basis_points: 825 }] };
+        }
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const denied = await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async ordinaryUrl => {
+      const response = await fetch(ordinaryUrl + "/admin/airtime-data-pricing/markup-overrides?category=airtime&scopeType=network&scopeKey=100", { method: "DELETE" });
+      assert.equal(response.status, 403);
+    });
+    const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides?category=airtime&scopeType=network&scopeKey=100", { method: "DELETE" });
+    assert.equal(response.status, 200);
+    assert.equal(statements.some(item => item.sql.includes("DELETE FROM airtime_data_markup_overrides")), true);
+    const audit = statements.find(item => item.sql.includes("INSERT INTO airtime_data_markup_override_history"));
+    assert.match(audit?.sql || "", /'deleted'/);
+    assert.deepEqual(audit?.values, ["airtime", "network", "100", 825, creator.subject]);
+  });
+});
+
 test("exact item markup override takes precedence over network and category markup", async () => {
   let overrideSql = "";
   const db = {
