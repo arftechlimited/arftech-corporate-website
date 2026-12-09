@@ -142,13 +142,29 @@ function renderOrders(orders, append = false, serviceOrders = []) {
       const status = document.createElement("span");
       status.className = "order-status";
       const state = String(order.status || "pending").toLowerCase();
-      status.textContent = state === "unknown" ? "Awaiting provider confirmation" : state.replaceAll("_", " ");
+      const statusLabels = {
+        success: "Completed",
+        failed: "Failed",
+        pending: "Processing",
+        unknown: "Awaiting provider confirmation",
+      };
+      status.textContent = statusLabels[state] || state.replaceAll("_", " ");
       head.append(number, status);
       const details = document.createElement("p");
       const amount = Number(order.amount_kobo || 0) / 100;
       const recipient = String(order.recipient_phone || "");
-      details.textContent = money(amount, order.currency || "NGN") + (recipient ? " · " + recipient : "");
+      details.textContent = "ARFTECH Wallet charge: " + money(amount, order.currency || "NGN") + (recipient ? " · " + recipient : "");
       card.append(head, details);
+      const outcome = document.createElement("p");
+      outcome.className = "account-order-outcome";
+      outcome.textContent = state === "success"
+        ? "The provider confirmed this purchase."
+        : state === "failed"
+          ? "The provider rejected this request and the Wallet reservation was released."
+          : state === "unknown"
+            ? "The provider outcome is not yet confirmed. This Wallet amount remains reserved; do not submit the purchase again."
+            : "This request is being processed. The Wallet amount is reserved while the provider outcome is checked.";
+      card.append(outcome);
       if (order.bundle_code || order.plan_name) {
         const plan = document.createElement("p");
         plan.textContent = String(order.plan_name || order.bundle_code);
