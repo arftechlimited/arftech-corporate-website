@@ -92,7 +92,7 @@ test("independent approval assigns the next immutable item version", async () =>
       work({ query: async (sql, values) => {
         statements.push({ sql, values });
         if (sql.includes("SELECT item_key, created_by")) {
-          return { rows: [{ item_key: "airtime:mtn:500", created_by: creator.subject }] };
+          return { rows: [{ item_key: "airtime:100:500", created_by: creator.subject }] };
         }
         if (sql.includes("COALESCE(MAX(version)")) return { rows: [{ next_version: "4" }] };
         return { rows: [] };
@@ -111,7 +111,7 @@ test("independent approval assigns the next immutable item version", async () =>
 test("internal feed authenticates and publishes approved selling prices with versions only", async () => {
   const db = {
     query: async () => ({ rows: [{
-      item_key: "airtime:mtn:500", currency: "NGN", customer_price_kobo: "50000",
+      item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: "50000",
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     }] }),
     transaction: async () => ({ rows: [] }),
@@ -124,7 +124,7 @@ test("internal feed authenticates and publishes approved selling prices with ver
     assert.equal(accepted.headers.get("cache-control"), "no-store");
     const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
     assert.deepEqual(body.prices[0], {
-      item_key: "airtime:mtn:500", currency: "NGN", customer_price_kobo: 50000,
+      item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: 50000,
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     });
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
