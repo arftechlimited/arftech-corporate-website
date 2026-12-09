@@ -56,7 +56,7 @@
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
-      <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s verified dispatch location. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast disabled aria-disabled="true">Fast delivery (not available yet)</button></div>
+      <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s verified dispatch location. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options" hidden><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast disabled aria-disabled="true">Fast delivery (not available yet)</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
@@ -85,7 +85,7 @@
       <div data-wallet-quote hidden>
         <h4>Delivery quotation</h4>
         <div class="store-checkout-totals" data-wallet-totals></div>
-        <p class="store-checkout-help" data-wallet-quote-status>Normal delivery is currently available. No Wallet debit will occur until you accept and confirm payment.</p><div class="store-checkout-delivery-options"><button type="button" class="store-checkout-choice" data-wallet-fast disabled aria-disabled="true">Fast delivery (not available yet)</button><button type="button" class="store-checkout-choice" data-wallet-normal>Normal delivery</button></div>
+        <p class="store-checkout-help" data-wallet-quote-status>ARFTECH is checking your delivery entitlement and calculating the delivery charge. No Wallet debit will occur until you accept and confirm payment.</p><div class="store-checkout-delivery-options" hidden><button type="button" class="store-checkout-choice" data-wallet-fast disabled aria-disabled="true">Fast delivery (not available yet)</button><button type="button" class="store-checkout-choice" data-wallet-normal>Normal delivery</button></div>
         <button class="store-checkout-primary" type="button" data-wallet-accept hidden>Accept delivery quotation</button>
       </div>
       <div data-wallet-confirm hidden>
@@ -430,7 +430,7 @@
       $("[data-wallet-quote]").hidden = false;
       $("[data-wallet-quote-status]").textContent = "Order " + order.order.order_number + " prepared. ARFTECH is verifying free-shipping eligibility and calculating delivery.";
       status("No Wallet debit has been made.");
-      pollAuthenticatedQuote();
+      requestAutomaticDeliveryQuote("normal", "wallet");
     } catch (error) {
       status(error.message || "We could not prepare the Wallet order.");
       button.disabled = false;
@@ -457,6 +457,8 @@
     } catch (error) {
       message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
       buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+      const deliveryOptions = checkoutType === "wallet" ? $("[data-wallet-quote] .store-checkout-delivery-options") : $("[data-quote-panel] .store-checkout-delivery-options");
+      if (deliveryOptions) deliveryOptions.hidden = false;
     }
   }
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
@@ -475,6 +477,8 @@
           $("[data-wallet-accept]").hidden = true;
           $("[data-wallet-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No Wallet debit has occurred.";
           ["[data-wallet-fast]", "[data-wallet-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+          const deliveryOptions = $("[data-wallet-quote] .store-checkout-delivery-options");
+          if (deliveryOptions) deliveryOptions.hidden = false;
           return;
         }
         const subtotal = Number(order.subtotal_kobo || 0);
