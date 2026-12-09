@@ -28,7 +28,7 @@ function validOverride(category: MarkupOverride["category"], scopeType: MarkupOv
     ? /^airtime:[0-9]{1,3}:[1-9][0-9]{0,7}$/.test(scopeKey)
     : category === "data" ? /^data:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey)
     : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey);
-  if (scopeType === "network") return category === "airtime" ? /^[0-9]{1,3}$/.test(scopeKey) : category === "data" && /^[a-z0-9_-]{1,40}$/.test(scopeKey);
+  if (scopeType === "network") return category === "airtime" ? ["100", "101", "102", "103"].includes(scopeKey) : category === "data" && ["mtn-data", "airtel-data", "glo-data", "etisalat-data"].includes(scopeKey);
   return scopeType === "service" && category === "other_services" && /^[a-z0-9_-]{1,40}$/.test(scopeKey);
 }
 function scopeForItem(category: MarkupOverride["category"], itemKey: string) {
