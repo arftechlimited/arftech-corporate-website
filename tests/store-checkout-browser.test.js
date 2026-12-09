@@ -53,7 +53,7 @@ async function openStore({ multi = false } = {}) {
     const addCard=(id,name,price,stock) => {
       const card=document.createElement('article')
       card.className='store-product-card'
-      card.innerHTML='<h3>'+name+'</h3><button class="store-pay-button" data-checkout-id="'+id+'" data-checkout-name="'+name+'" data-checkout-price="'+price+'" data-checkout-stock="'+stock+'">Add to cart</button>'
+      card.innerHTML='<h3>'+name+'</h3><button class="store-pay-button" data-checkout-id="'+id+'" data-checkout-name="'+name+'" data-checkout-price="'+price+'" data-checkout-stock="'+stock+'">Add to cart</button><button class="store-pay-button store-direct-pay-button" data-checkout-direct-id="'+id+'" data-checkout-name="'+name+'" data-checkout-price="'+price+'" data-checkout-stock="'+stock+'">Checkout direct</button>'
       root.append(card)
     }
     addCard('22222222-2222-4222-8222-222222222222','Browser E2E Product',100,5)
@@ -232,6 +232,33 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   assert.ok(confirmation)
   assert.equal(confirmation.body.confirm,true)
   assert.equal(confirmation.authorization,'Bearer e2e-customer-token')
+  await page.close()
+})
+
+
+test('browser E2E: direct checkout opens one selected product without changing the cart', async () => {
+  const page = await browser.newPage()
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})}))
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
+  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  await page.goto(base + '/store.html')
+  await page.locator('#store-products').waitFor()
+  await page.waitForFunction(() => document.querySelector('[data-guest-checkout]')?.disabled === false)
+  await page.evaluate(() => {
+    const root=document.querySelector('#store-products')
+    const card=document.createElement('article')
+    card.className='store-product-card'
+    card.innerHTML='<h3>Direct Product</h3><button class="store-pay-button" data-checkout-id="22222222-2222-4222-8222-222222222222" data-checkout-name="Direct Product" data-checkout-price="100" data-checkout-stock="5">Add to cart</button><button class="store-pay-button store-direct-pay-button" data-checkout-direct-id="22222222-2222-4222-8222-222222222222" data-checkout-name="Direct Product" data-checkout-price="100" data-checkout-stock="5">Checkout direct</button>'
+    root.append(card)
+  })
+  await page.locator('[data-checkout-direct-id]').click()
+  await page.locator('[data-checkout-choice-panel]').waitFor({state:'visible'})
+  assert.match(await page.locator('[data-checkout-product]').innerText(),/Direct Product/)
+  assert.equal(await page.locator('.store-cart-launch').innerText(),'Cart (0)')
+  assert.equal(await page.locator('[data-guest-checkout]').isVisible(),true)
   await page.close()
 })
 
