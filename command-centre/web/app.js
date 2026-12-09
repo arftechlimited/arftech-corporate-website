@@ -24,7 +24,8 @@ const pages={
  reports:["Reports","Management reporting and operational performance."],
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
- "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."]
+ "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
+ "airtime-data-pricing":["Airtime & data pricing","Propose and independently approve customer prices for airtime and data services."]
 };
 const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
@@ -44,6 +45,55 @@ if(inviteToken){
  });
 }
 
+function airtimeDataPricingView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CENTRAL PRICING · NGN</div><h2>Airtime & data prices</h2><p class="panel-sub">Supplier costs stay internal. A second super-admin must approve every proposed customer price before it is published to the customer API.</p></div><button class="secondary-button" id="refreshAirtimeDataPricing" type="button">Refresh prices</button></div>'+
+ '<section class="panel admin-create"><h3>Propose a price</h3><form class="admin-form" id="airtimeDataPricingForm">'+
+ '<label>Service category<select name="category" required><option value="airtime">Airtime</option><option value="data">Data</option></select></label>'+
+ '<label>Canonical item key<input name="itemKey" required maxlength="160" placeholder="airtime:MTN:500 or data:MTN:bundle-code"></label>'+
+ '<p class="panel-sub">Use airtime:NETWORK:FACE-VALUE-NAIRA or data:NETWORK:PROVIDER-BUNDLE-CODE. The key must match the customer API service key.</p>'+
+ '<label>Supplier cost (kobo)<input name="providerCostKobo" type="number" min="1" max="100000000" step="1" required></label>'+
+ '<label>Customer selling price (kobo)<input name="customerPriceKobo" type="number" min="1" max="100000000" step="1" required></label>'+
+ '<button class="primary-button" type="submit">Submit for independent approval</button><p class="form-feedback" id="airtimeDataPricingFeedback" role="status"></p></form></section>'+
+ '<section class="panel"><div class="section-heading"><h3>Price proposals and approved versions</h3></div><div id="airtimeDataPricingRecords"><div class="empty-state">Loading pricing records…</div></div></section>';
+}
+
+async function loadAirtimeDataPricing(){
+ const target=$("#airtimeDataPricingRecords");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading pricing records…</div>';
+ try{
+  const data=await api("/admin/airtime-data-pricing");
+  const prices=Array.isArray(data.prices)?data.prices:[];
+  if(!prices.length){target.innerHTML='<div class="empty-state">No airtime or data prices have been proposed yet.</div>';return;}
+  target.innerHTML='<div class="table-wrap"><table><thead><tr><th>Item key</th><th>Supplier cost</th><th>Customer price</th><th>Version</th><th>Status</th><th>Approval</th></tr></thead><tbody>'+
+   prices.map(p=>'<tr><td><strong>'+esc(p.item_key)+'</strong><div class="panel-sub">'+esc(p.category)+'</div></td><td>₦'+(Number(p.provider_cost_kobo)/100).toFixed(2)+'</td><td>₦'+(Number(p.customer_price_kobo)/100).toFixed(2)+'</td><td>'+(p.version==null?'—':esc(String(p.version)))+'</td><td>'+esc(p.status)+'</td><td>'+(p.status==="pending"&&p.created_by!==currentUser?.subject?'<button class="small-button" type="button" data-approve-airtime-price="'+esc(p.id)+'">Approve</button>':p.status==="pending"?'Awaiting another super-admin':'<span class="panel-sub">'+esc(p.approved_by||"")+'</span>')+'</td></tr>').join('')+
+   '</tbody></table></div>';
+ }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message||"Pricing records are temporarily unavailable.")+'</div>';}
+}
+
+function bindAirtimeDataPricing(){
+ const form=$("#airtimeDataPricingForm"),target=$("#airtimeDataPricingRecords"),feedback=$("#airtimeDataPricingFeedback");
+ if(form)form.addEventListener("submit",async event=>{
+  event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;feedback.textContent="Saving pending proposal…";
+  const values=Object.fromEntries(new FormData(form).entries());
+  try{
+   await api("/admin/airtime-data-pricing",{method:"POST",body:JSON.stringify({
+    category:String(values.category),itemKey:String(values.itemKey),
+    providerCostKobo:Number(values.providerCostKobo),customerPriceKobo:Number(values.customerPriceKobo)
+   })});
+   form.reset();feedback.textContent="Proposal saved. A different super-admin must approve it before publication.";
+   await loadAirtimeDataPricing();
+  }catch(error){feedback.textContent=error.message||"Could not save this proposal.";}
+  finally{button.disabled=false;}
+ });
+ if(target)target.addEventListener("click",async event=>{
+  const button=event.target.closest("[data-approve-airtime-price]");if(!button)return;
+  button.disabled=true;
+  try{await api("/admin/airtime-data-pricing/"+encodeURIComponent(button.dataset.approveAirtimePrice)+"/approve",{method:"POST",body:"{}"});await loadAirtimeDataPricing();}
+  catch(error){button.disabled=false;alert(error.message||"Approval failed.");}
+ });
+ const refresh=$("#refreshAirtimeDataPricing");if(refresh)refresh.addEventListener("click",loadAirtimeDataPricing);
+}
+
 function setView(key){
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
  const [title,description]=pages[key]||pages.overview;
@@ -58,6 +108,7 @@ function setView(key){
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
+ else if(key==="airtime-data-pricing"){ view.innerHTML=airtimeDataPricingView(); bindAirtimeDataPricing(); loadAirtimeDataPricing(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
