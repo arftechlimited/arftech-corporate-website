@@ -38,6 +38,8 @@ async function openStore({ multi = false } = {}) {
   const page = await browser.newPage()
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   await page.goto(base + '/store.html')
