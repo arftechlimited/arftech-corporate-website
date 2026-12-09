@@ -623,6 +623,8 @@
           $("[data-accept-quote]").hidden = true;
           $("[data-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No payment has been initiated.";
           ["[data-guest-fast]", "[data-guest-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+          const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
+          if (deliveryOptions) deliveryOptions.hidden = false;
           return;
         }
         const freeShipping = Number(quote.amount_kobo) === 0;
