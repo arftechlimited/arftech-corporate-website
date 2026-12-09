@@ -249,13 +249,15 @@
     cartButton.textContent = "Cart (" + count + ")";
     cartButton.disabled = count === 0 || !checkoutModes.available;
     cartButton.setAttribute("aria-label", "Open shopping cart with " + count + " items");
-    const lines = checkoutItems.map(item =>
-      '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
-      '<small class="store-cart-quantity">Qty ' + item.quantity + '</small></span><span class="store-cart-actions">' +
-      '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity">−</button>' +
-      '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
-      '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span></div>'
-    ).join("");
+    const lines = checkoutItems.map(item => {
+      const cartActions = state.checkoutItems ? "" :
+        '<span class="store-cart-actions">' +
+        '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity">−</button>' +
+        '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
+        '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span>';
+      return '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
+        '<small class="store-cart-quantity">Qty ' + item.quantity + '</small></span>' + cartActions + '</div>';
+    }).join("");
     const subtotal = checkoutItems.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     $("[data-checkout-product]").innerHTML = lines
       ? lines + '<div class="store-cart-line store-cart-subtotal"><strong>Cart subtotal</strong><strong>' + money(subtotal) + '</strong></div>'
