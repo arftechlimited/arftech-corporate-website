@@ -62,9 +62,30 @@ test("data keys and price floor are validated before persistence", async () => {
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemKey: "data:mtn:bundle-1", category: "data", providerCostKobo: 5000, customerPriceKobo: 4500 }),
+      body: JSON.stringify({ itemKey: "data:mtn-data:bundle-1", category: "data", providerCostKobo: 5000, customerPriceKobo: 4500 }),
     });
     assert.equal(response.status, 400);
+    assert.equal(inserted, false);
+  });
+});
+
+
+test("price proposals reject network identifiers outside the official provider catalogue", async () => {
+  let inserted = false;
+  const db = {
+    query: async (sql: string) => { if (sql.includes("SELECT markup_basis_points")) return { rows: [{ markup_basis_points: 500 }] }; inserted = true; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    for (const item of [
+      { itemKey: "airtime:999:500", category: "airtime", providerCostKobo: 48000 },
+      { itemKey: "data:mtn:bundle-a", category: "data", providerCostKobo: 5000 },
+    ]) {
+      const response = await fetch(url + "/admin/airtime-data-pricing", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(item),
+      });
+      assert.equal(response.status, 400);
+    }
     assert.equal(inserted, false);
   });
 });
@@ -213,14 +234,14 @@ test("markup overrides are super-admin controlled and item scope is saved to his
   await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async url => {
     const denied = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
       method: "PUT", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ category: "data", scopeType: "item", scopeKey: "data:mtn:bundle-a", markupPercent: 8 }),
+      body: JSON.stringify({ category: "data", scopeType: "item", scopeKey: "data:mtn-data:bundle-a", markupPercent: 8 }),
     });
     assert.equal(denied.status, 403);
   });
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const saved = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
       method: "PUT", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ category: "data", scopeType: "item", scopeKey: "DATA:MTN:BUNDLE-A", markupPercent: 8.25 }),
+      body: JSON.stringify({ category: "data", scopeType: "item", scopeKey: "DATA:MTN-DATA:BUNDLE-A", markupPercent: 8.25 }),
     });
     assert.equal(saved.status, 200);
     assert.equal(statements.some(x => x.sql.includes("INSERT INTO airtime_data_markup_overrides") && x.values?.[3] === 825), true);
@@ -301,7 +322,7 @@ test("exact item markup override takes precedence over network and category mark
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemKey: "data:mtn:bundle-a", category: "data", providerCostKobo: 10000, customerPriceKobo: 10825 }),
+      body: JSON.stringify({ itemKey: "data:mtn-data:bundle-a", category: "data", providerCostKobo: 10000, customerPriceKobo: 10825 }),
     });
     assert.equal(response.status, 201);
     assert.match(overrideSql, /ORDER BY CASE scope_type/);
