@@ -58,7 +58,7 @@ test("airtime price proposals require canonical key and keep supplier cost in ad
 
 test("data keys and price floor are validated before persistence", async () => {
   let inserted = false;
-  const db = { query: async () => { inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
+  const db = { query: async (sql: string) => { if (!sql.includes("markup_overrides") && !sql.includes("markup_settings")) inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -234,11 +234,10 @@ test("markup overrides are super-admin controlled and item scope is saved to his
 });
 
 test("exact item markup override takes precedence over network and category markup", async () => {
-  let usedSql = "";
+  let overrideSql = "";
   const db = {
     query: async (sql: string) => {
-      usedSql = sql;
-      if (sql.includes("FROM airtime_data_markup_overrides")) return { rows: [{ markup_basis_points: 825 }] };
+      if (sql.includes("FROM airtime_data_markup_overrides")) { overrideSql = sql; return { rows: [{ markup_basis_points: 825 }] };
       if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{ markup_basis_points: 500 }] };
       return { rows: [] };
     },
