@@ -112,6 +112,21 @@ function bindAirtimeDataPricing(){
   catch(error){$("#airtimeMarkupFeedback").textContent=error.message||"Could not save markup settings.";}finally{button.disabled=false;}
  });
  if(settings)settings.addEventListener("input",updateAirtimeMarkupPreview);
+
+ const overrideList=$("#airtimeMarkupOverridesList");
+ if(overrideList)overrideList.addEventListener("click",async event=>{
+  const button=event.target.closest("[data-remove-airtime-override]");if(!button)return;
+  const [category,scopeType,scopeKey]=button.dataset.removeAirtimeOverride.split("|");
+  if(!window.confirm("Remove this markup override? Future proposals will use the next applicable override or category rate."))return;
+  button.disabled=true;
+  try{
+   const query=new URLSearchParams({category,scopeType,scopeKey});
+   await api("/api/admin/airtime-data-pricing/markup-overrides?"+query.toString(),{method:"DELETE"});
+   $("#airtimeMarkupOverrideFeedback").textContent="Override removed. The change was recorded in history.";
+   await loadAirtimeMarkupOverrides();updateAirtimeMarkupPreview();
+  }catch(error){$("#airtimeMarkupOverrideFeedback").textContent=error.message||"Could not remove override.";button.disabled=false;}
+ });
+
  const overrideForm=$("#airtimeMarkupOverrideForm");
  if(overrideForm)overrideForm.addEventListener("submit",async event=>{event.preventDefault();const button=overrideForm.querySelector('button[type="submit"]');button.disabled=true;
   const values=Object.fromEntries(new FormData(overrideForm).entries());
