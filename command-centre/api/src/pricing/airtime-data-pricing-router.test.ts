@@ -198,7 +198,7 @@ test("server refuses proposals when category markup has not been configured", as
       body: JSON.stringify({ itemKey: "airtime:100:500", category: "airtime", providerCostKobo: 48000 }),
     });
     assert.equal(response.status, 409);
-    assert.deepEqual(await response.json(), { error: "markup_not_configured_for_category" });
+    assert.deepEqual(await response.json(), { error: "markup_not_configured_for_category_or_override" });
     assert.equal(persisted, false);
   });
 });
