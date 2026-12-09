@@ -97,7 +97,8 @@ function updateAirtimeMarkupPreview(){
  const category=form.elements.category.value,itemKey=String(form.elements.itemKey.value||"").trim().toLowerCase(),field=$("#airtimeMarkupSettingsForm")?.elements[category],cost=Number(form.elements.providerCostKobo.value),preview=$("#airtimeMarkupCalculation"),hidden=$("#airtimeCustomerPriceKobo");
  const parts=itemKey.split(":"),network=(category==="airtime"||category==="data")?parts[1]:null,service=category==="other_services"?parts[1]:null;
  const matching=airtimeMarkupOverrides.filter(o=>o.category===category&&((o.scopeType==="item"&&o.scopeKey===itemKey)||(o.scopeType==="network"&&o.scopeKey===network)||(o.scopeType==="service"&&o.scopeKey===service)));
- matching.sort((a,b)=>({item:1,network:2,service:3}[a.scopeType]-({item:1,network:2,service:3}[b.scopeType]));
+ const scopePriority={item:1,network:2,service:3};
+ matching.sort((a,b)=>scopePriority[a.scopeType]-scopePriority[b.scopeType]);
  const override=matching[0],rate=override?Number(override.markupPercent):(field&&field.value!==""?Number(field.value):NaN);
  if(!Number.isFinite(cost)||cost<=0||!Number.isFinite(rate)){preview.textContent="Enter a supplier cost and configure a category rate or matching override to calculate a price.";hidden.value="";return;}
  const markup=Math.round(cost*rate/100),selling=cost+markup;hidden.value=String(selling);
