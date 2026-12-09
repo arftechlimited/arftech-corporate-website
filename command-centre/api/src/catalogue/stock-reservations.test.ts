@@ -12,7 +12,7 @@ const customerId = "customer-user-123";
 const locationId = "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554";
 const idempotencyKey = "a".repeat(64);
 
-function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6 } = {}) {
+function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true } = {}) {
   let stock = 8;
   let locationStock = locationStockInitial;
   const reservations = new Map<string, Record<string, unknown>>();
@@ -23,7 +23,7 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", loc
           return { rows: [{ id: productId, name: "Test product", price: productPrice, stock_quantity: stock }] };
         }
         if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("lower(state) IN")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: "FCT", city: "Zuba", stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot", free_shipping: true }] };
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: "1800.00", stock_quantity: locationStock, state: "Katsina", city: "Katsina", stock_location: "Warehouse A", dispatch_point: "Katsina depot", free_shipping: false }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: explicitLocationState, city: explicitLocationCity, stock_location: explicitLocationCity === "Zuba" ? "Zuba Warehouse" : "Warehouse A", dispatch_point: explicitDispatchPoint, free_shipping: explicitFreeShipping }] };
         if (sql.includes("UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2")) { locationStock -= Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_product_locations") && sql.includes("SET stock_quantity=stock_quantity+$2")) { locationStock += Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations") && sql.includes("RETURNING quantity")) {
@@ -145,7 +145,7 @@ test("release restores stock once and is idempotent", async () => {
 
 
 test("location reservation uses location price and release restores only that location", async () => {
-  const state = fakeDatabase();
+  const state = fakeDatabase({ explicitLocationState: "Katsina", explicitLocationCity: "Katsina", explicitDispatchPoint: "Katsina depot", explicitFreeShipping: false });
   const { server, url } = await start(state.db);
   const headers = { "content-type": "application/json", "x-arftech-stock-service-secret": secret };
   try {
