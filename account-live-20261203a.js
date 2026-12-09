@@ -130,7 +130,10 @@ function renderOrders(orders, append = false, serviceOrders = []) {
   const combinedOrders = [
     ...orders.map(order => ({ ...order, _record_type: "store" })),
     ...serviceOrders.map(order => ({ ...order, _record_type: "service" })),
-  ].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+  ].sort((a, b) => {
+    const byDate = new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    return byDate || String(b.id || "").localeCompare(String(a.id || ""));
+  });
   for (const order of combinedOrders) {
     if (order._record_type === "service") {
       const card = document.createElement("article");
@@ -142,13 +145,29 @@ function renderOrders(orders, append = false, serviceOrders = []) {
       const status = document.createElement("span");
       status.className = "order-status";
       const state = String(order.status || "pending").toLowerCase();
-      status.textContent = state === "unknown" ? "Awaiting provider confirmation" : state.replaceAll("_", " ");
+      const statusLabels = {
+        success: "Completed",
+        failed: "Failed",
+        pending: "Processing",
+        unknown: "Awaiting provider confirmation",
+      };
+      status.textContent = statusLabels[state] || state.replaceAll("_", " ");
       head.append(number, status);
       const details = document.createElement("p");
       const amount = Number(order.amount_kobo || 0) / 100;
       const recipient = String(order.recipient_phone || "");
-      details.textContent = money(amount, order.currency || "NGN") + (recipient ? " · " + recipient : "");
+      details.textContent = "ARFTECH Wallet charge: " + money(amount, order.currency || "NGN") + (recipient ? " · " + recipient : "");
       card.append(head, details);
+      const outcome = document.createElement("p");
+      outcome.className = "account-order-outcome";
+      outcome.textContent = state === "success"
+        ? "The provider confirmed this purchase."
+        : state === "failed"
+          ? "The provider rejected this request and the Wallet reservation was released."
+          : state === "unknown"
+            ? "The provider outcome is not yet confirmed. This Wallet amount remains reserved; do not submit the purchase again."
+            : "This request is being processed. The Wallet amount is reserved while the provider outcome is checked.";
+      card.append(outcome);
       if (order.bundle_code || order.plan_name) {
         const plan = document.createElement("p");
         plan.textContent = String(order.plan_name || order.bundle_code);
@@ -543,8 +562,10 @@ async function loadCustomerWallet() {
   const count = document.querySelector("#wallet-transaction-count");
   const list = document.querySelector("#wallet-transactions");
   try {
-    const result = await customerRequest("/api/customer/wallet");
+    const result = await customerRequest("/api/customer/wallet?limit=20&offset=0");
     const wallet = result?.wallet;
+    list.dataset.historyOffset = String(Array.isArray(result?.transactions) ? result.transactions.length : 0);
+    list.dataset.historyHasMore = String(result?.transaction_history?.has_more === true);
     console.info("[ARFTECH] Wallet response summary", {
       hasWallet: Boolean(wallet),
       hasBalance: wallet?.balance !== undefined && wallet?.balance !== null,
@@ -618,15 +639,49 @@ async function loadCustomerWallet() {
           const title = document.createElement("strong");
           title.textContent = String(tx.description || tx.transaction_type || "Wallet transaction");
           const amount = document.createElement("strong");
-          const sign = tx.direction === "credit" ? "+" : "−";
-          amount.textContent = sign + money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
+          const amountValue = money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
+          const statusKey = String(tx.status || "pending").toLowerCase();
+          const sign = statusKey === "failed" && tx.direction === "debit"
+            ? "Not charged · "
+            : statusKey === "reversed" && tx.direction === "debit"
+              ? "Returned +"
+              : tx.direction === "credit" ? "+" : "−";
+          amount.textContent = sign + amountValue;
           head.append(title, amount);
+          const statusLabels = {
+            posted: "Completed",
+            pending: tx.direction === "debit" ? "Reserved — processing" : "Awaiting confirmation",
+            failed: "Failed",
+            reversed: "Reversed",
+          };
+          const typeLabels = {
+            funding: "Wallet funding",
+            service_purchase: "Service purchase",
+            store_purchase: "Store purchase",
+            adjustment: "Wallet adjustment",
+          };
           const meta = document.createElement("p");
           meta.textContent = [
-            String(tx.status || "pending").replaceAll("_", " "),
+            statusLabels[statusKey] || statusKey.replaceAll("_", " "),
+            typeLabels[String(tx.transaction_type || "").toLowerCase()] || String(tx.transaction_type || "Wallet activity").replaceAll("_", " "),
             tx.created_at ? new Date(tx.created_at).toLocaleString() : ""
           ].filter(Boolean).join(" · ");
           card.append(head, meta);
+          const metadata = tx.metadata && typeof tx.metadata === "object" ? tx.metadata : {};
+          const reference = String(metadata.request_id || tx.external_reference || "").trim();
+          if (reference) {
+            const referenceLine = document.createElement("p");
+            referenceLine.className = "account-order-reference";
+            referenceLine.textContent = "Reference: " + reference;
+            referenceLine.style.cssText = "margin:6px 0 0;color:var(--dash-muted);font-size:.82rem;overflow-wrap:anywhere";
+            card.append(referenceLine);
+          }
+          if (statusKey === "pending" && tx.direction === "debit") {
+            const pendingNote = document.createElement("p");
+            pendingNote.textContent = "This amount is reserved and is not yet a completed payment.";
+            pendingNote.style.cssText = "margin:6px 0 0;color:var(--dash-muted);font-size:.82rem";
+            card.append(pendingNote);
+          }
           list.append(card);
         }
       }
@@ -693,8 +748,17 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     return;
   }
   const networkName = ({ "100": "Airtel", "101": "MTN", "102": "Glo", "103": "9mobile" })[network];
-  if (!window.confirm("Confirm ₦" + amount.toLocaleString("en-NG") + " " + networkName + " airtime for " + mobileno + "? This will use your ARFTECH Wallet balance.")) return;
-
+  let airtimeQuote;
+  try {
+    const quoteResult = await customerRequest("/api/customer/airtime/quote?network=" + encodeURIComponent(network) + "&amount=" + encodeURIComponent(amount));
+    airtimeQuote = quoteResult.quote;
+    if (!airtimeQuote || airtimeQuote.network !== network || Number(airtimeQuote.airtime_amount) !== amount ||
+        !Number.isSafeInteger(Number(airtimeQuote.selling_price_kobo)) || Number(airtimeQuote.selling_price_kobo) <= 0 ||
+        airtimeQuote.currency !== "NGN") throw new Error("A valid ARFTECH airtime price could not be confirmed.");
+  } catch (error) {
+    showSectionNote("#airtime-purchase-note", error.message || "The approved airtime price is temporarily unavailable. No wallet funds were used.", "error");
+    return;
+  }
   const fingerprint = [network, mobileno, amount].join("|");
   const storedRequest = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
   let pendingRequest = null;
@@ -709,20 +773,33 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     showSectionNote("#airtime-purchase-note", "An earlier airtime request is still being retained safely. Keep its original network, phone number and amount until it is resolved.", "error");
     return;
   }
+  if (pendingRequest && Number.isSafeInteger(Number(pendingRequest.expected_selling_price_kobo)) &&
+      Number(pendingRequest.expected_selling_price_kobo) !== Number(airtimeQuote.selling_price_kobo)) {
+    showSectionNote("#airtime-purchase-note", "This request is still pending under its original Wallet charge. The approved price has since changed, so this screen will not retry it with a different charge. Please wait for its original outcome to be resolved.", "error");
+    return;
+  }
   if (!pendingRequest || typeof pendingRequest.request_id !== "string" || !pendingRequest.request_id) {
-    pendingRequest = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint };
+    pendingRequest = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint, expected_selling_price_kobo: Number(airtimeQuote.selling_price_kobo) };
   } else if (!pendingRequest.fingerprint) {
     pendingRequest.fingerprint = fingerprint;
   }
+  if (!Number.isSafeInteger(Number(pendingRequest.expected_selling_price_kobo))) {
+    showSectionNote("#airtime-purchase-note", "An earlier airtime request has no saved confirmed Wallet price. To avoid changing its charge or duplicating a purchase, it cannot be retried from this screen. Please contact support with the original request reference.", "error");
+    return;
+  }
   sessionStorage.setItem(AIRTIME_REQUEST_STORAGE_KEY, JSON.stringify(pendingRequest));
   const requestId = pendingRequest.request_id;
+  const confirmedCharge = Number(pendingRequest.expected_selling_price_kobo);
+  const walletCharge = confirmedCharge / 100;
+  if (!window.confirm("Confirm " + networkName + " airtime of ₦" + amount.toLocaleString("en-NG") + " for " + mobileno +
+    "? Your ARFTECH Wallet will be charged ₦" + walletCharge.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ".")) return;
   button.disabled = true;
   button.textContent = "Processing airtime…";
   showSectionNote("#airtime-purchase-note", "Submitting your request to Arewa Smart. Please do not close this page.");
   try {
     const result = await customerRequest("/api/customer/airtime/purchase", {
       method: "POST",
-      body: { network, mobileno, amount, request_id: requestId },
+      body: { network, mobileno, amount, request_id: requestId, expected_selling_price_kobo: confirmedCharge },
     });
     const order = result.order || {};
     if (order.status === "success") {
@@ -855,8 +932,6 @@ function ensureDataCheckoutControls() {
       showSectionNote("#data-purchase-note", "Enter a valid 11-digit Nigerian phone number and select an available data plan.", "error");
       return;
     }
-    const description = selected.network.label + " " + selected.plan.name + " for " + mobileno;
-    if (!window.confirm("Confirm " + description + " for " + money(Number(selected.plan.amount_kobo) / 100) + "? This will use your ARFTECH Wallet balance.")) return;
     let pending;
     try { pending = JSON.parse(sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) || "null"); } catch {}
     const fingerprint = [selected.network.key, selected.plan.code, mobileno].join("|");
@@ -864,10 +939,25 @@ function ensureDataCheckoutControls() {
       showSectionNote("#data-purchase-note", "An earlier data request is still being retained safely. Complete or resolve that request before starting a different one.", "error");
       return;
     }
-    if (!pending) {
-      pending = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint };
-      sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, JSON.stringify(pending));
+    const currentSellingPriceKobo = Number(selected.plan.amount_kobo);
+    if (!Number.isSafeInteger(currentSellingPriceKobo) || currentSellingPriceKobo <= 0) {
+      showSectionNote("#data-purchase-note", "The approved ARFTECH price is unavailable. No Wallet funds were used.", "error");
+      return;
     }
+    if (pending && Number.isSafeInteger(Number(pending.expected_selling_price_kobo)) &&
+        Number(pending.expected_selling_price_kobo) !== currentSellingPriceKobo) {
+      showSectionNote("#data-purchase-note", "This data request is still pending under its original Wallet charge. The approved price has changed, so it will not be retried with a different charge. Please wait for its original outcome to be resolved.", "error");
+      return;
+    }
+    if (!pending) {
+      pending = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint, expected_selling_price_kobo: currentSellingPriceKobo };
+    } else if (!Number.isSafeInteger(Number(pending.expected_selling_price_kobo))) {
+      showSectionNote("#data-purchase-note", "An earlier data request has no saved confirmed Wallet price. To avoid changing its charge or duplicating a purchase, it cannot be retried from this screen. Please contact support with the original request reference.", "error");
+      return;
+    }
+    sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, JSON.stringify(pending));
+    const description = selected.network.label + " " + selected.plan.name + " for " + mobileno;
+    if (!window.confirm("Confirm " + description + "? Your ARFTECH Wallet will be charged " + money(Number(pending.expected_selling_price_kobo) / 100) + ".")) return;
     button.disabled = true;
     button.textContent = "Processing data…";
     showSectionNote("#data-purchase-note", "Submitting your data request to Arewa Smart. Please do not submit it again.");
@@ -879,7 +969,7 @@ function ensureDataCheckoutControls() {
           mobileno,
           bundle: selected.plan.code,
           request_id: pending.request_id,
-          expected_selling_price_kobo: Number(selected.plan.amount_kobo),
+          expected_selling_price_kobo: Number(pending.expected_selling_price_kobo),
         },
       });
       const order = result.order || {};
@@ -1030,17 +1120,16 @@ document.querySelector("#customer-profile-form").addEventListener("submit", asyn
   }
 });
 
-let storeOrderOffset = 0;
-let serviceOrderOffset = 0;
+let combinedOrderOffset = 0;
 let totalOrdersLoaded = 0;
 async function loadCustomerOrders() {
   const result = await customerRequest("/api/customer/orders?limit=10&offset=0");
-  const orders = result.orders || [];
-  const serviceOrders = result.service_orders || [];
+  const combined = Array.isArray(result.combined_orders) ? result.combined_orders : null;
+  const orders = combined ? combined.filter(order => order._record_type === "store") : (result.orders || []);
+  const serviceOrders = combined ? combined.filter(order => order._record_type === "service") : (result.service_orders || []);
   renderOrders(orders, false, serviceOrders);
-  storeOrderOffset = orders.length;
-  serviceOrderOffset = serviceOrders.length;
-  totalOrdersLoaded = orders.length + serviceOrders.length;
+  combinedOrderOffset = combined ? combined.length : orders.length + serviceOrders.length;
+  totalOrdersLoaded = combinedOrderOffset;
   setText("#orders-count", String(totalOrdersLoaded));
   setText("#welcome-orders-count", String(totalOrdersLoaded));
   setText("#welcome-transactions-count", document.querySelector("#wallet-transaction-count")?.textContent || "—");
@@ -1291,18 +1380,16 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    const [storeResult, serviceResult] = await Promise.all([
-      customerRequest("/api/customer/orders?limit=10&offset=" + storeOrderOffset),
-      customerRequest("/api/customer/orders?limit=10&offset=" + serviceOrderOffset),
-    ]);
-    const orders = storeResult.orders || [];
-    const serviceOrders = serviceResult.service_orders || [];
+    const result = await customerRequest("/api/customer/orders?limit=10&offset=" + combinedOrderOffset);
+    const combined = Array.isArray(result.combined_orders) ? result.combined_orders : null;
+    const orders = combined ? combined.filter(order => order._record_type === "store") : (result.orders || []);
+    const serviceOrders = combined ? combined.filter(order => order._record_type === "service") : (result.service_orders || []);
     renderOrders(orders, true, serviceOrders);
-    storeOrderOffset += orders.length;
-    serviceOrderOffset += serviceOrders.length;
-    totalOrdersLoaded += orders.length + serviceOrders.length;
+    const received = combined ? combined.length : orders.length + serviceOrders.length;
+    combinedOrderOffset += received;
+    totalOrdersLoaded += received;
     setText("#orders-count", String(totalOrdersLoaded));
-    button.hidden = orders.length < 10 && serviceOrders.length < 10;
+    button.hidden = received < 10;
   } catch (error) {
     showNote(error.message || "Unable to load more orders.", "error");
   } finally { button.disabled = false; }
