@@ -6,10 +6,10 @@ import type { AddressInfo } from "node:net";
 import { createCatalogueStockReservationRouter } from "./stock-reservations.js";
 
 const secret = "stock-service-test-secret-with-at-least-32-bytes";
-const productId = "11111111-1111-4111-8111-111111111111";
+const productId = "fe243086-6608-4e72-8be0-0b8d09e9af28";
 const orderId = "22222222-2222-4222-8222-222222222222";
 const customerId = "customer-user-123";
-const locationId = "33333333-3333-4333-8333-333333333333";
+const locationId = "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554";
 const idempotencyKey = "a".repeat(64);
 
 function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6 } = {}) {
@@ -89,10 +89,10 @@ test("stock reservation endpoint rejects missing internal credentials", async ()
   } finally { server.close(); await once(server, "close"); }
 });
 
-test("authenticated Wallet reservation automatically selects Zuba and replays idempotently", async () => {
+test("authenticated Wallet reservation uses the explicit Zuba location and replays idempotently", async () => {
   const state = fakeDatabase();
   const { server, url } = await start(state.db);
-  const payload = { action: "reserve", productId, orderReference: orderId, idempotencyKey, customerId, quantity: 2 };
+  const payload = { action: "reserve", productId, locationId, orderReference: orderId, idempotencyKey, customerId, quantity: 2 };
   try {
     const send = () => fetch(url + "/api/internal/stock/reservations", {
       method: "POST", headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
@@ -125,7 +125,7 @@ test("release restores stock once and is idempotent", async () => {
   try {
     const reserved = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST", headers,
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId, idempotencyKey, customerId, quantity: 3 }),
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId, idempotencyKey, customerId, quantity: 3 }),
     });
     const body = await reserved.json() as { reservationReference: string };
     assert.equal(state.getStock(), 8);
@@ -207,14 +207,14 @@ test("public Store location feed requires the private stock-service secret and r
 });
 
 
-test("guest reservation automatically selects the Zuba FCT dispatch location", async () => {
+test("guest reservation uses the explicit approved Zuba dispatch location", async () => {
   const state = fakeDatabase();
   const { server, url } = await start(state.db);
   try {
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
       headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
         idempotencyKey: "c".repeat(64), guestTokenHash: "d".repeat(64), quantity: 2 }),
     });
     assert.equal(response.status, 200);
@@ -252,7 +252,7 @@ test("reservation rejects a location with no valid selling price", async () => {
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
       headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
         idempotencyKey: "9".repeat(64), guestTokenHash: "8".repeat(64), quantity: 1 }),
     });
     assert.equal(response.status, 409);
@@ -268,7 +268,7 @@ test("reservation rejects a product without a valid catalogue price", async () =
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
       headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
         idempotencyKey: "7".repeat(64), customerId, quantity: 1 }),
     });
     assert.equal(response.status, 404);
