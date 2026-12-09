@@ -221,6 +221,8 @@ async function startAuthorizedCatalogueServer(roles: string[]) {
       organisationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       subject: "staff-subject",
       roles: roles as never,
+      divisionIds: [],
+      projectIds: [],
     };
     next();
   });
