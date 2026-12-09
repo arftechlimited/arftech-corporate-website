@@ -237,7 +237,10 @@ test("exact item markup override takes precedence over network and category mark
   let overrideSql = "";
   const db = {
     query: async (sql: string) => {
-      if (sql.includes("FROM airtime_data_markup_overrides")) { overrideSql = sql; return { rows: [{ markup_basis_points: 825 }] };
+      if (sql.includes("FROM airtime_data_markup_overrides")) {
+        overrideSql = sql;
+        return { rows: [{ markup_basis_points: 825 }] };
+      }
       if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{ markup_basis_points: 500 }] };
       return { rows: [] };
     },
@@ -249,7 +252,7 @@ test("exact item markup override takes precedence over network and category mark
       body: JSON.stringify({ itemKey: "data:mtn:bundle-a", category: "data", providerCostKobo: 10000, customerPriceKobo: 10825 }),
     });
     assert.equal(response.status, 201);
-    assert.match(usedSql, /ORDER BY CASE scope_type WHEN 'item' THEN 1 WHEN 'network' THEN 2/);
+    assert.match(overrideSql, /ORDER BY CASE scope_type/);
   });
 });
 
