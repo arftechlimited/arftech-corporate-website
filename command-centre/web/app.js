@@ -46,17 +46,20 @@ if(inviteToken){
 }
 
 function airtimeDataPricingView(){
- return '<div class="admin-toolbar"><div><div class="eyebrow">CENTRAL PRICING · NGN</div><h2>Airtime & data prices</h2><p class="panel-sub">Supplier costs stay internal. A second super-admin must approve every proposed customer price before it is published to the customer API.</p></div><button class="secondary-button" id="refreshAirtimeDataPricing" type="button">Refresh prices</button></div>'+
- '<section class="panel admin-create"><h3>Propose a price</h3><form class="admin-form" id="airtimeDataPricingForm">'+
- '<label>Service category<select name="category" required><option value="airtime">Airtime</option><option value="data">Data</option></select></label>'+
- '<label>Canonical item key<input name="itemKey" required maxlength="160" placeholder="airtime:100:500 or data:mtn-data:bundle-code"></label>'+
- '<p class="panel-sub">Use the exact customer API identifiers: airtime:100:500 (network code + face value in naira) or data:mtn-data:PROVIDER-BUNDLE-CODE. Data bundle code must exactly match the provider variation code.</p>'+
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CENTRAL PRICING · NGN</div><h2>Airtime & digital services pricing</h2><p class="panel-sub">Set markup-on-cost percentages. No rates are preselected. Supplier costs stay internal; a second super-admin approves each proposal.</p></div><button class="secondary-button" id="refreshAirtimeDataPricing" type="button">Refresh prices</button></div>'+
+ '<section class="panel admin-create"><h3>Markup settings</h3><p class="panel-sub">Rates apply to future proposals only. Existing approved prices are unchanged.</p><form class="admin-form" id="airtimeMarkupSettingsForm">'+
+ '<label>Airtime markup (%)<input name="airtime" type="number" min="0" max="1000" step="0.01" placeholder="Enter percentage" required></label>'+
+ '<label>Data markup (%)<input name="data" type="number" min="0" max="1000" step="0.01" placeholder="Enter percentage" required></label>'+
+ '<label>Other digital services markup (%)<input name="other_services" type="number" min="0" max="1000" step="0.01" placeholder="Enter percentage" required></label>'+
+ '<button class="primary-button" type="submit">Save markup settings</button><p class="form-feedback" id="airtimeMarkupFeedback" role="status"></p></form></section>'+
+ '<section class="panel admin-create"><h3>Calculate a price proposal</h3><form class="admin-form" id="airtimeDataPricingForm">'+
+ '<label>Service category<select name="category" required><option value="airtime">Airtime</option><option value="data">Data</option><option value="other_services">Other digital services</option></select></label>'+
+ '<label>Canonical item key<input name="itemKey" required maxlength="160" placeholder="airtime:100:500 · data:mtn-data:bundle-code · service:electricity:token"></label>'+
  '<label>Supplier cost (kobo)<input name="providerCostKobo" type="number" min="1" max="100000000" step="1" required></label>'+
- '<label>Customer selling price (kobo)<input name="customerPriceKobo" type="number" min="1" max="100000000" step="1" required></label>'+
- '<button class="primary-button" type="submit">Submit for independent approval</button><p class="form-feedback" id="airtimeDataPricingFeedback" role="status"></p></form></section>'+
+ '<div id="airtimeMarkupCalculation" aria-live="polite" class="pricing-calculation">Enter a supplier cost and save the markup settings to preview the price.</div><input name="customerPriceKobo" id="airtimeCustomerPriceKobo" type="hidden">'+
+ '<button class="primary-button" type="submit">Submit calculated price for independent approval</button><p class="form-feedback" id="airtimeDataPricingFeedback" role="status"></p></form></section>'+
  '<section class="panel"><div class="section-heading"><h3>Price proposals and approved versions</h3></div><div id="airtimeDataPricingRecords"><div class="empty-state">Loading pricing records…</div></div></section>';
 }
-
 async function loadAirtimeDataPricing(){
  const target=$("#airtimeDataPricingRecords");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading pricing records…</div>';
@@ -70,30 +73,36 @@ async function loadAirtimeDataPricing(){
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message||"Pricing records are temporarily unavailable.")+'</div>';}
 }
 
-function bindAirtimeDataPricing(){
- const form=$("#airtimeDataPricingForm"),target=$("#airtimeDataPricingRecords"),feedback=$("#airtimeDataPricingFeedback");
- if(form)form.addEventListener("submit",async event=>{
-  event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;feedback.textContent="Saving pending proposal…";
-  const values=Object.fromEntries(new FormData(form).entries());
-  try{
-   await api("/api/admin/airtime-data-pricing",{method:"POST",body:JSON.stringify({
-    category:String(values.category),itemKey:String(values.itemKey),
-    providerCostKobo:Number(values.providerCostKobo),customerPriceKobo:Number(values.customerPriceKobo)
-   })});
-   form.reset();feedback.textContent="Proposal saved. A different super-admin must approve it before publication.";
-   await loadAirtimeDataPricing();
-  }catch(error){feedback.textContent=error.message||"Could not save this proposal.";}
-  finally{button.disabled=false;}
- });
- if(target)target.addEventListener("click",async event=>{
-  const button=event.target.closest("[data-approve-airtime-price]");if(!button)return;
-  button.disabled=true;
-  try{await api("/api/admin/airtime-data-pricing/"+encodeURIComponent(button.dataset.approveAirtimePrice)+"/approve",{method:"POST",body:"{}"});await loadAirtimeDataPricing();}
-  catch(error){button.disabled=false;alert(error.message||"Approval failed.");}
- });
- const refresh=$("#refreshAirtimeDataPricing");if(refresh)refresh.addEventListener("click",loadAirtimeDataPricing);
+async function loadAirtimeMarkupSettings(){
+ const form=$("#airtimeMarkupSettingsForm");if(!form)return;
+ try{const data=await api("/api/admin/airtime-data-pricing/markup-settings");for(const item of data.settings||[]){const field=form.elements[item.category];if(field)field.value=String(item.markupPercent);}}
+ catch(error){$("#airtimeMarkupFeedback").textContent=error.message||"Markup settings could not be loaded.";}
 }
-
+function updateAirtimeMarkupPreview(){
+ const form=$("#airtimeDataPricingForm");if(!form)return;
+ const category=form.elements.category.value,field=$("#airtimeMarkupSettingsForm")?.elements[category],cost=Number(form.elements.providerCostKobo.value),rate=field&&field.value!==""?Number(field.value):NaN,preview=$("#airtimeMarkupCalculation"),hidden=$("#airtimeCustomerPriceKobo");
+ if(!Number.isFinite(cost)||cost<=0||!Number.isFinite(rate)){preview.textContent="Enter a supplier cost and save a markup percentage for this category to calculate a price.";hidden.value="";return;}
+ const markup=Math.round(cost*rate/100),selling=cost+markup;hidden.value=String(selling);
+ preview.innerHTML='<strong>Supplier cost:</strong> ₦'+(cost/100).toFixed(2)+'<br><strong>Markup:</strong> '+rate.toFixed(2)+'% · ₦'+(markup/100).toFixed(2)+'<br><strong>Calculated customer price:</strong> ₦'+(selling/100).toFixed(2)+'<br><strong>Expected profit:</strong> ₦'+(markup/100).toFixed(2);
+}
+function bindAirtimeDataPricing(){
+ const form=$("#airtimeDataPricingForm"),target=$("#airtimeDataPricingRecords"),feedback=$("#airtimeDataPricingFeedback"),settings=$("#airtimeMarkupSettingsForm");
+ if(settings)settings.addEventListener("submit",async event=>{event.preventDefault();const button=settings.querySelector('button[type="submit"]');button.disabled=true;
+  const payload={settings:["airtime","data","other_services"].map(category=>({category,markupPercent:Number(settings.elements[category].value)}))};
+  try{await api("/api/admin/airtime-data-pricing/markup-settings",{method:"PUT",body:JSON.stringify(payload)});$("#airtimeMarkupFeedback").textContent="Markup settings saved for future proposals. Existing approved prices are unchanged.";updateAirtimeMarkupPreview();}
+  catch(error){$("#airtimeMarkupFeedback").textContent=error.message||"Could not save markup settings.";}finally{button.disabled=false;}
+ });
+ if(settings)settings.addEventListener("input",updateAirtimeMarkupPreview);
+ if(form){["input","change"].forEach(name=>form.addEventListener(name,updateAirtimeMarkupPreview));form.addEventListener("submit",async event=>{
+  event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;feedback.textContent="Saving pending proposal…";
+  const values=Object.fromEntries(new FormData(form).entries()),price=Number(values.customerPriceKobo);
+  if(!Number.isSafeInteger(price)||price<=0){feedback.textContent="Save a markup setting and enter supplier cost before submitting.";button.disabled=false;return;}
+  try{await api("/api/admin/airtime-data-pricing",{method:"POST",body:JSON.stringify({category:String(values.category),itemKey:String(values.itemKey),providerCostKobo:Number(values.providerCostKobo),customerPriceKobo:price})});form.reset();feedback.textContent="Calculated proposal saved. A different super-admin must approve it.";updateAirtimeMarkupPreview();await loadAirtimeDataPricing();}
+  catch(error){feedback.textContent=error.message||"Could not save this proposal.";}finally{button.disabled=false;}
+ });}
+ if(target)target.addEventListener("click",async event=>{const button=event.target.closest("[data-approve-airtime-price]");if(!button)return;button.disabled=true;try{await api("/api/admin/airtime-data-pricing/"+encodeURIComponent(button.dataset.approveAirtimePrice)+"/approve",{method:"POST",body:"{}"});await loadAirtimeDataPricing();}catch(error){button.disabled=false;alert(error.message||"Approval failed.");}});
+ const refresh=$("#refreshAirtimeDataPricing");if(refresh)refresh.addEventListener("click",()=>{loadAirtimeDataPricing();loadAirtimeMarkupSettings();});
+}
 function setView(key){
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
  const [title,description]=pages[key]||pages.overview;
@@ -108,7 +117,7 @@ function setView(key){
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
- else if(key==="airtime-data-pricing"){ view.innerHTML=airtimeDataPricingView(); bindAirtimeDataPricing(); loadAirtimeDataPricing(); }
+ else if(key==="airtime-data-pricing"){ view.innerHTML=airtimeDataPricingView(); bindAirtimeDataPricing(); loadAirtimeDataPricing(); loadAirtimeMarkupSettings(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
