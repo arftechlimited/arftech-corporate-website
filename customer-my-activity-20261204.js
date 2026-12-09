@@ -97,6 +97,50 @@
       new MutationObserver(renderPreview).observe(list,{childList:true,subtree:true,characterData:true});
     }
     renderPreview();
+    let more=$("#wallet-history-load-more");
+    if(!more){
+      more=make("button",{id:"wallet-history-load-more",type:"button"},"Load older transactions");
+      more.style.cssText="display:none;width:100%;min-height:46px;margin:12px 0 0;padding:10px 14px;border:1px solid #dce7df;border-radius:10px;background:#fff;color:#176b43;font:inherit;font-size:.84rem;font-weight:750;cursor:pointer";
+      list.insertAdjacentElement("afterend",more);
+      more.addEventListener("click",async()=>{
+        const offset=Number(list.dataset.historyOffset||list.querySelectorAll(":scope > .account-order").length||0);
+        more.disabled=true;more.textContent="Loading…";
+        try{
+          const result=await customerRequest("/api/customer/wallet?limit=20&offset="+encodeURIComponent(offset));
+          const items=Array.isArray(result?.transactions)?result.transactions:[];
+          items.forEach(tx=>{
+            const card=make("article",{class:"account-order"});
+            const head=make("div",{class:"account-order-head"});
+            const typeLabels={funding:"Wallet funding",service_purchase:"Service purchase",store_purchase:"Store purchase",adjustment:"Wallet adjustment",airtime_purchase:"Airtime purchase",data_purchase:"Data purchase"};
+            const statusKey=String(tx.status||"pending").toLowerCase();
+            const statusLabels={posted:"Completed",pending:tx.direction==="debit"?"Reserved — processing":"Awaiting confirmation",failed:"Failed",reversed:"Reversed"};
+            const title=make("strong",{},typeLabels[String(tx.transaction_type||"").toLowerCase()]||String(tx.transaction_type||"Wallet activity").replaceAll("_"," "));
+            const amount=make("strong");
+            const amountValue=money(Number(tx.amount_kobo||0)/100,tx.currency||"NGN");
+            amount.textContent=statusKey==="failed"&&tx.direction==="debit"?"Not charged · "+amountValue:statusKey==="reversed"&&tx.direction==="debit"?"Returned +"+amountValue:(tx.direction==="credit"?"+":"−")+amountValue;
+            head.append(title,amount);
+            const meta=make("p",{},[statusLabels[statusKey]||statusKey.replaceAll("_"," "),tx.created_at?new Date(tx.created_at).toLocaleString():""].filter(Boolean).join(" · "));
+            card.append(head,meta);
+            const metadata=tx.metadata&&typeof tx.metadata==="object"?tx.metadata:{};
+            const reference=String(metadata.request_id||tx.external_reference||"").trim();
+            if(reference)card.append(make("p",{class:"account-order-reference"},"Reference: "+reference));
+            if(statusKey==="pending"&&tx.direction==="debit")card.append(make("p",{},"This amount is reserved and is not yet a completed payment."));
+            list.append(card);
+          });
+          list.dataset.historyOffset=String(offset+items.length);
+          list.dataset.historyHasMore=String(result?.transaction_history?.has_more===true);
+          renderPreview();
+        }catch(error){
+          more.textContent=error?.message||"Could not load older transactions. Try again.";
+          more.disabled=false;
+          return;
+        }
+        more.disabled=false;
+        more.textContent="Load older transactions";
+        more.style.display=list.dataset.historyHasMore==="true"?"block":"none";
+      });
+    }
+    more.style.display=list.dataset.historyHasMore==="true"?"block":"none";
     return true;
   }
   function showDetail(card){
