@@ -693,7 +693,20 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     return;
   }
   const networkName = ({ "100": "Airtel", "101": "MTN", "102": "Glo", "103": "9mobile" })[network];
-  if (!window.confirm("Confirm ₦" + amount.toLocaleString("en-NG") + " " + networkName + " airtime for " + mobileno + "? This will use your ARFTECH Wallet balance.")) return;
+  let airtimeQuote;
+  try {
+    const quoteResult = await customerRequest("/api/customer/airtime/quote?network=" + encodeURIComponent(network) + "&amount=" + encodeURIComponent(amount));
+    airtimeQuote = quoteResult.quote;
+    if (!airtimeQuote || airtimeQuote.network !== network || Number(airtimeQuote.airtime_amount) !== amount ||
+        !Number.isSafeInteger(Number(airtimeQuote.selling_price_kobo)) || Number(airtimeQuote.selling_price_kobo) <= 0 ||
+        airtimeQuote.currency !== "NGN") throw new Error("A valid ARFTECH airtime price could not be confirmed.");
+  } catch (error) {
+    showSectionNote("#airtime-purchase-note", error.message || "The approved airtime price is temporarily unavailable. No wallet funds were used.", "error");
+    return;
+  }
+  const walletCharge = Number(airtimeQuote.selling_price_kobo) / 100;
+  if (!window.confirm("Confirm " + networkName + " airtime of ₦" + amount.toLocaleString("en-NG") + " for " + mobileno +
+    "? Your ARFTECH Wallet will be charged ₦" + walletCharge.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ".")) return;
 
   const fingerprint = [network, mobileno, amount].join("|");
   const storedRequest = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
@@ -722,7 +735,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   try {
     const result = await customerRequest("/api/customer/airtime/purchase", {
       method: "POST",
-      body: { network, mobileno, amount, request_id: requestId },
+      body: { network, mobileno, amount, request_id: requestId, expected_selling_price_kobo: Number(airtimeQuote.selling_price_kobo) },
     });
     const order = result.order || {};
     if (order.status === "success") {
