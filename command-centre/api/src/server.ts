@@ -27,6 +27,7 @@ import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
 import { createServicePricingRouter, createInternalServicePricingRouter } from "./pricing/service-pricing-router.js";
+import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createStoreFulfilmentRouter } from "./store-fulfilment/routes.js";
 import { createCatalogueStockReservationRouter } from "./catalogue/stock-reservations.js";
 import { createGuestStoreCheckoutRouter } from "./store-guest-checkout/routes.js";
@@ -96,6 +97,8 @@ const quotationRouter = database ? createQuotationRouter(database, quotationEmai
 const orderRouter = database ? createOrderRouter(database) : undefined;
 const servicePricingRouter = createServicePricingRouter(database);
 const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
+const airtimeDataPricingRouter = createAirtimeDataPricingRouter(database);
+const internalAirtimeDataPricingRouter = createInternalAirtimeDataPricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
   operationsSecret: process.env.STORE_OPERATIONS_SECRET,
@@ -151,6 +154,7 @@ const app = createApp(
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
   authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter,
+  airtimeDataPricingRouter, internalAirtimeDataPricingRouter,
 );
 
 const onListening = () => {
