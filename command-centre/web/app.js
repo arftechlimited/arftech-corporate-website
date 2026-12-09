@@ -49,8 +49,8 @@ function airtimeDataPricingView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">CENTRAL PRICING · NGN</div><h2>Airtime & data prices</h2><p class="panel-sub">Supplier costs stay internal. A second super-admin must approve every proposed customer price before it is published to the customer API.</p></div><button class="secondary-button" id="refreshAirtimeDataPricing" type="button">Refresh prices</button></div>'+
  '<section class="panel admin-create"><h3>Propose a price</h3><form class="admin-form" id="airtimeDataPricingForm">'+
  '<label>Service category<select name="category" required><option value="airtime">Airtime</option><option value="data">Data</option></select></label>'+
- '<label>Canonical item key<input name="itemKey" required maxlength="160" placeholder="airtime:MTN:500 or data:MTN:bundle-code"></label>'+
- '<p class="panel-sub">Use airtime:NETWORK:FACE-VALUE-NAIRA or data:NETWORK:PROVIDER-BUNDLE-CODE. The key must match the customer API service key.</p>'+
+ '<label>Canonical item key<input name="itemKey" required maxlength="160" placeholder="airtime:100:500 or data:mtn-data:bundle-code"></label>'+
+ '<p class="panel-sub">Use the exact customer API identifiers: airtime:100:500 (network code + face value in naira) or data:mtn-data:PROVIDER-BUNDLE-CODE. Data bundle code must exactly match the provider variation code.</p>'+
  '<label>Supplier cost (kobo)<input name="providerCostKobo" type="number" min="1" max="100000000" step="1" required></label>'+
  '<label>Customer selling price (kobo)<input name="customerPriceKobo" type="number" min="1" max="100000000" step="1" required></label>'+
  '<button class="primary-button" type="submit">Submit for independent approval</button><p class="form-feedback" id="airtimeDataPricingFeedback" role="status"></p></form></section>'+
