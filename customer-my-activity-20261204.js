@@ -116,7 +116,7 @@
     const strongs=[...card.querySelectorAll(".account-order-head strong")];
     const meta=card.querySelector(".account-order-head + p");
     const referenceLine=card.querySelector(".account-order-reference");
-    const reference=String(referenceLine?.textContent||"").replace(/^Reference:\\s*/i,"").trim();
+    const reference=String(referenceLine?.textContent||"").replace(/^Reference:\s*/i,"").trim();
     const rows=[["Description",strongs[0]?.textContent||"Wallet transaction"],["Amount",strongs[1]?.textContent||"—"],["Status",meta?.textContent.split(" · ")[0]||"—"],["Date",meta?.textContent.split(" · ").slice(1).join(" · ")||"—"]];
     if(reference)rows.push(["Support reference",reference]);
     detail.append(heading);
