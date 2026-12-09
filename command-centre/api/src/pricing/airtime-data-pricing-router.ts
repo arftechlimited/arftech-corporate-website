@@ -12,8 +12,8 @@ const PriceInput = z.object({
   itemKey: z.string().trim().min(1).max(160),
   category: z.enum(["airtime", "data", "other_services"]),
   providerCostKobo: z.number().int().positive().max(100_000_000),
-  customerPriceKobo: z.number().int().positive().max(100_000_000),
-}).refine(value => value.customerPriceKobo >= value.providerCostKobo, {
+  customerPriceKobo: z.number().int().positive().max(100_000_000).optional(),
+}).refine(value => value.customerPriceKobo === undefined || value.customerPriceKobo >= value.providerCostKobo, {
   message: "Customer price cannot be below supplier cost",
 }).refine(value => {
   const key = value.itemKey.toLowerCase();
@@ -90,14 +90,33 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     if (!input.success) return res.status(400).json({ error: "invalid_airtime_data_price" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const id = randomUUID();
       const key = input.data.itemKey.toLowerCase();
+      const configured = await db.query<{ markup_basis_points: number | string }>(
+        "SELECT markup_basis_points FROM airtime_data_markup_settings WHERE category = $1",
+        [input.data.category],
+      );
+      const setting = configured.rows[0];
+      if (!setting) return res.status(409).json({ error: "markup_not_configured_for_category" });
+      const basisPoints = Number(setting.markup_basis_points);
+      if (!Number.isSafeInteger(basisPoints) || basisPoints < 0 || basisPoints > 100000) {
+        return res.status(503).json({ error: "invalid_saved_markup_setting" });
+      }
+      const markupKobo = Math.floor((input.data.providerCostKobo * basisPoints + 5000) / 10000);
+      const calculatedCustomerPriceKobo = input.data.providerCostKobo + markupKobo;
+      if (input.data.customerPriceKobo !== undefined
+          && input.data.customerPriceKobo !== calculatedCustomerPriceKobo) {
+        return res.status(409).json({ error: "customer_price_does_not_match_saved_markup" });
+      }
+      if (calculatedCustomerPriceKobo > 100_000_000) {
+        return res.status(400).json({ error: "calculated_customer_price_exceeds_limit" });
+      }
+      const id = randomUUID();
       await db.query(
         `INSERT INTO airtime_data_price_versions
           (id, item_key, category, provider_cost_kobo, customer_price_kobo, created_by)
          VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
         [id, key, input.data.category, input.data.providerCostKobo,
-          input.data.customerPriceKobo, req.principal!.subject],
+          calculatedCustomerPriceKobo, req.principal!.subject],
       );
       return res.status(201).json({ id, itemKey: key, status: "pending" });
     } catch {
