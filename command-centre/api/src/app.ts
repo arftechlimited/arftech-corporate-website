@@ -84,7 +84,6 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);
   // Airtime/data prices are deliberately isolated from the existing NIN/BVN feed.
   if (internalAirtimeDataPricingRouter) app.use("/api/internal/airtime-data-pricing", internalAirtimeDataPricingRouter);
-  if (airtimeDataPricingRouter) app.use(airtimeDataPricingRouter);
   // Private stock operations authenticate with a dedicated server-to-server secret.
   if (stockReservationRouter) app.use("/api/internal/stock", stockReservationRouter);
 
@@ -150,6 +149,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (quotationRouter) app.use("/api", quotationRouter);
   if (orderRouter) app.use("/api", orderRouter);
   if (servicePricingRouter) app.use("/api", servicePricingRouter);
+  if (airtimeDataPricingRouter) app.use("/api", airtimeDataPricingRouter);
 
   app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
   app.use("/api", createPartnershipRouter(partnershipRepository));
