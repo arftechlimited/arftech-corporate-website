@@ -10,7 +10,7 @@ interface PricingQuery {
 
 const PriceInput = z.object({
   itemKey: z.string().trim().min(1).max(160),
-  category: z.enum(["airtime", "data"]),
+  category: z.enum(["airtime", "data", "other_services"]),
   providerCostKobo: z.number().int().positive().max(100_000_000),
   customerPriceKobo: z.number().int().positive().max(100_000_000),
 }).refine(value => value.customerPriceKobo >= value.providerCostKobo, {
@@ -19,7 +19,7 @@ const PriceInput = z.object({
   const key = value.itemKey.toLowerCase();
   return value.category === "airtime"
     ? /^airtime:[0-9]{1,3}:[1-9][0-9]{0,7}$/.test(key)
-    : /^data:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
+    : value.category === "data" ? /^data:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
 }, { message: "Item key must be a canonical airtime or data key" });
 
 function secretMatches(expected: string, supplied: string | undefined): boolean {
@@ -32,7 +32,44 @@ function secretMatches(expected: string, supplied: string | undefined): boolean 
 export function createAirtimeDataPricingRouter(db?: PricingQuery) {
   const router = Router();
 
-  router.get("/admin/airtime-data-pricing", requireAnyRole("super_admin"), async (_req, res) => {
+
+  router.get("/admin/airtime-data-pricing/markup-settings", requireAnyRole("super_admin"), async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query<{ category: string; markup_basis_points: number | string; updated_by: string; updated_at: Date | string }>(
+        `SELECT category, markup_basis_points, updated_by, updated_at FROM airtime_data_markup_settings ORDER BY category`,
+      );
+      return res.status(200).json({ settings: result.rows.map(row => ({
+        category: row.category, markupPercent: Number(row.markup_basis_points) / 100,
+        updatedBy: row.updated_by, updatedAt: new Date(row.updated_at).toISOString(),
+      })) });
+    } catch { return res.status(503).json({ error: "markup_settings_unavailable" }); }
+  });
+
+  router.put("/admin/airtime-data-pricing/markup-settings", requireAnyRole("super_admin"), async (req, res) => {
+    const schema = z.object({ settings: z.array(z.object({
+      category: z.enum(["airtime", "data", "other_services"]),
+      markupPercent: z.number().finite().min(0).max(1000),
+    })).length(3) }).refine(value => new Set(value.settings.map(item => item.category)).size === 3);
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_markup_settings" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      await db.transaction(async tx => {
+        for (const setting of parsed.data.settings) {
+          const points = Math.round(setting.markupPercent * 100);
+          await tx.query(`INSERT INTO airtime_data_markup_settings (category, markup_basis_points, updated_by)
+            VALUES ($1, $2, $3) ON CONFLICT (category) DO UPDATE SET
+            markup_basis_points = EXCLUDED.markup_basis_points, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+            [setting.category, points, req.principal!.subject]);
+          await tx.query(`INSERT INTO airtime_data_markup_setting_history (category, markup_basis_points, changed_by)
+            VALUES ($1, $2, $3)`, [setting.category, points, req.principal!.subject]);
+        }
+      });
+      return res.status(200).json({ status: "saved_for_future_proposals" });
+    } catch { return res.status(503).json({ error: "markup_settings_save_failed" }); }
+  });
+\n  router.get("/admin/airtime-data-pricing", requireAnyRole("super_admin"), async (_req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query(
