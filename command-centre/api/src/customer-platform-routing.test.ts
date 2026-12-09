@@ -23,6 +23,10 @@ test("routes customer identity, orders, and wallet endpoints to the platform API
   }
 });
 
+test("routes public Store checkout status through the platform API", () => {
+  assert.equal(isCustomerPlatformRequest(new Request("https://api.arftech.com.ng/api/store/checkout/status")), true);
+});
+
 test("routes guest checkout, guest order, and Paystack webhook endpoints", () => {
   for (const path of [
     "/api/store/guest-checkout",
