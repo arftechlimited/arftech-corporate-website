@@ -35,13 +35,13 @@ test("airtime/data pricing is restricted to super-admins", async () => {
 test("airtime price proposals require canonical key and keep supplier cost in admin record", async () => {
   let inserted: readonly unknown[] = [];
   const db = {
-    query: async (_sql: string, values: readonly unknown[] = []) => { inserted = values; return { rows: [] }; },
+    query: async (sql: string, values: readonly unknown[] = []) => { if (sql.includes("SELECT markup_basis_points")) return { rows: [{ markup_basis_points: 500 }] }; inserted = values; return { rows: [] }; },
     transaction: async () => ({ rows: [] }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const invalid = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemKey: "MTN-500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50000 }),
+      body: JSON.stringify({ itemKey: "MTN-500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50400 }),
     });
     assert.equal(invalid.status, 400);
     const response = await fetch(url + "/admin/airtime-data-pricing", {
@@ -51,7 +51,7 @@ test("airtime price proposals require canonical key and keep supplier cost in ad
     assert.equal(response.status, 201);
     assert.equal(inserted[1], "airtime:100:500");
     assert.equal(inserted[3], 48000);
-    assert.equal(inserted[4], 50000);
+    assert.equal(inserted[4], 50400);
     assert.equal(inserted[5], creator.subject);
   });
 });
@@ -152,7 +152,7 @@ test("markup settings are super-admin controlled and every category change is re
     const read = await fetch(url + "/admin/airtime-data-pricing/markup-settings");
     assert.equal(read.status, 200);
     const body = await read.json() as { settings: Array<{ category: string; markupPercent: number }> };
-    assert.equal(body.settings[0].markupPercent, 5);
+    assert.equal(body.settings[0]?.markupPercent, 5);
     const saved = await fetch(url + "/admin/airtime-data-pricing/markup-settings", {
       method: "PUT", headers: { "content-type": "application/json" },
       body: JSON.stringify({ settings: [
