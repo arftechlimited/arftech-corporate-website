@@ -115,11 +115,29 @@
     heading.append(label,close);
     const strongs=[...card.querySelectorAll(".account-order-head strong")];
     const meta=card.querySelector(".account-order-head + p");
+    const referenceLine=card.querySelector(".account-order-reference");
+    const reference=String(referenceLine?.textContent||"").replace(/^Reference:\\s*/i,"").trim();
     const rows=[["Description",strongs[0]?.textContent||"Wallet transaction"],["Amount",strongs[1]?.textContent||"—"],["Status",meta?.textContent.split(" · ")[0]||"—"],["Date",meta?.textContent.split(" · ").slice(1).join(" · ")||"—"]];
+    if(reference)rows.push(["Support reference",reference]);
     detail.append(heading);
     const dl=make("dl",{class:"transaction-detail-list"});
     rows.forEach(([term,value])=>dl.append(make("dt",{},term),make("dd",{},value)));
-    detail.append(dl,make("p",{class:"transaction-detail-footnote"},"This view is read-only. It does not change your wallet or transaction status."));
+    detail.append(dl);
+    if(reference){
+      const copy=make("button",{type:"button",class:"account-action"},"Copy support reference");
+      copy.style.cssText="min-height:44px;padding:10px 14px;border:1px solid #dce7df;border-radius:10px;background:#f4faf5;color:#176b43;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer";
+      copy.addEventListener("click",async()=>{
+        try{
+          if(!navigator.clipboard?.writeText)throw new Error("clipboard_unavailable");
+          await navigator.clipboard.writeText(reference);
+          copy.textContent="Reference copied";
+        }catch{
+          copy.textContent="Copy unavailable on this device";
+        }
+      });
+      detail.append(copy);
+    }
+    detail.append(make("p",{class:"transaction-detail-footnote"},"This view is read-only. It does not change your wallet or transaction status."));
     detail.showModal();
   }
   let attempts=0;
