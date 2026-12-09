@@ -46,10 +46,10 @@ test("airtime price proposals require canonical key and keep supplier cost in ad
     assert.equal(invalid.status, 400);
     const response = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemKey: "AIRTIME:MTN:500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50000 }),
+      body: JSON.stringify({ itemKey: "AIRTIME:100:500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50000 }),
     });
     assert.equal(response.status, 201);
-    assert.equal(inserted[1], "airtime:mtn:500");
+    assert.equal(inserted[1], "airtime:100:500");
     assert.equal(inserted[3], 48000);
     assert.equal(inserted[4], 50000);
     assert.equal(inserted[5], creator.subject);
@@ -74,7 +74,7 @@ test("creator cannot approve own price proposal", async () => {
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async () => ({ rows: [{ item_key: "airtime:mtn:500", created_by: creator.subject }] }) }),
+      work({ query: async () => ({ rows: [{ item_key: "airtime:100:500", created_by: creator.subject }] }) }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const response = await fetch(url + `/admin/airtime-data-pricing/${id}/approve`, { method: "POST" });
