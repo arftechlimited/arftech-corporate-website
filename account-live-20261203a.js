@@ -722,10 +722,18 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     showSectionNote("#airtime-purchase-note", "An earlier airtime request is still being retained safely. Keep its original network, phone number and amount until it is resolved.", "error");
     return;
   }
+  if (pendingRequest && Number.isSafeInteger(Number(pendingRequest.expected_selling_price_kobo)) &&
+      Number(pendingRequest.expected_selling_price_kobo) !== Number(airtimeQuote.selling_price_kobo)) {
+    showSectionNote("#airtime-purchase-note", "This request is still pending under its original Wallet charge. The approved price has since changed, so this screen will not retry it with a different charge. Please wait for its original outcome to be resolved.", "error");
+    return;
+  }
   if (!pendingRequest || typeof pendingRequest.request_id !== "string" || !pendingRequest.request_id) {
-    pendingRequest = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint };
+    pendingRequest = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint, expected_selling_price_kobo: Number(airtimeQuote.selling_price_kobo) };
   } else if (!pendingRequest.fingerprint) {
     pendingRequest.fingerprint = fingerprint;
+  }
+  if (!Number.isSafeInteger(Number(pendingRequest.expected_selling_price_kobo))) {
+    pendingRequest.expected_selling_price_kobo = Number(airtimeQuote.selling_price_kobo);
   }
   sessionStorage.setItem(AIRTIME_REQUEST_STORAGE_KEY, JSON.stringify(pendingRequest));
   const requestId = pendingRequest.request_id;
