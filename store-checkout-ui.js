@@ -245,7 +245,7 @@
   function renderCart() {
     const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
     cartButton.textContent = "Cart (" + count + ")";
-    cartButton.disabled = count === 0;
+    cartButton.disabled = count === 0 || !checkoutModes.available;
     cartButton.setAttribute("aria-label", "Open shopping cart with " + count + " items");
     const lines = state.cart.map(item =>
       '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
@@ -260,7 +260,7 @@
       : "Your cart is empty.";
     const walletChoice = $("[data-wallet-checkout]");
     if (walletChoice) {
-      walletChoice.hidden = state.cart.length > 1;
+      walletChoice.hidden = !checkoutModes.wallet || state.cart.length > 1;
       walletChoice.title = state.cart.length > 1 ? "Wallet checkout currently supports one product at a time." : "";
     }
   }
