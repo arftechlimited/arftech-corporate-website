@@ -134,3 +134,48 @@ test("internal feed authenticates and publishes approved selling prices with ver
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
   });
 });
+
+test("markup settings are super-admin controlled and every category change is recorded", async () => {
+  const statements: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  const db = {
+    query: async () => ({ rows: [
+      { category: "airtime", markup_basis_points: 500, updated_by: creator.subject, updated_at: "2026-12-09T00:00:00.000Z" },
+    ] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values) => { statements.push({ sql, values }); return { rows: [] }; } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async url => {
+    const denied = await fetch(url + "/admin/airtime-data-pricing/markup-settings");
+    assert.equal(denied.status, 403);
+  });
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const read = await fetch(url + "/admin/airtime-data-pricing/markup-settings");
+    assert.equal(read.status, 200);
+    const body = await read.json() as { settings: Array<{ category: string; markupPercent: number }> };
+    assert.equal(body.settings[0].markupPercent, 5);
+    const saved = await fetch(url + "/admin/airtime-data-pricing/markup-settings", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ settings: [
+        { category: "airtime", markupPercent: 5.25 },
+        { category: "data", markupPercent: 7 },
+        { category: "other_services", markupPercent: 3.5 },
+      ] }),
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(statements.filter(item => item.sql.includes("INSERT INTO airtime_data_markup_setting_history")).length, 3);
+    assert.equal(statements.some(item => item.values?.[0] === "airtime" && item.values?.[1] === 525), true);
+  });
+});
+
+test("other digital service prices accept canonical service keys", async () => {
+  let inserted = false;
+  const db = { query: async () => { inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "service:electricity:abuja-prepaid", category: "other_services", providerCostKobo: 10000, customerPriceKobo: 10350 }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(inserted, true);
+  });
+});
