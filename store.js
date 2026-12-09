@@ -257,38 +257,46 @@ function renderStore(selectedCategory = "All categories") {
 async function loadPublicCatalogue(){
   if (!productRoot) return;
   const bases = [
-    document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\/$/, ""),
-    document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "")
+    document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\\/$/, ""),
+    document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\\/$/, "")
   ].filter(Boolean);
-  const platformBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
-  let checkoutAvailable = false;
-  if (platformBase) {
+  const platformBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\\/$/, "");
+
+  // Show progress immediately; do not make the catalogue wait for checkout capability.
+  productRoot.setAttribute("aria-live", "polite");
+  productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Loading the ARFTECH collection…</h3><p>Connecting to the live product catalogue. This should only take a moment.</p></div>';
+
+  const availabilityPromise = (async () => {
+    if (!platformBase) return false;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
     try {
       const response = await fetch(platformBase + "/api/store/checkout/status", {
-        headers: { Accept: "application/json" }, cache: "no-store"
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller.signal
       });
       const availability = await response.json().catch(() => ({}));
       const guestEnabled = availability.guestEnabled === true;
       const walletEnabled = availability.walletEnabled === true;
-      checkoutAvailable = response.ok && availability.available === true && (guestEnabled || walletEnabled);
+      return response.ok && availability.available === true && (guestEnabled || walletEnabled);
     } catch {
-      checkoutAvailable = false;
+      return false;
+    } finally {
+      clearTimeout(timer);
     }
-  }
-  const endpoints = [...new Set(bases)].map(base => base + "/public/catalogue/products");
-  if (!endpoints.length) {
+  })();
+
+  if (!bases.length) {
     productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';
     return;
   }
 
-  productRoot.setAttribute("aria-live", "polite");
-  productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Loading the ARFTECH collection…</h3><p>Connecting to the live product catalogue. This should only take a moment.</p></div>';
-
-  const requestCatalogue = async (url) => {
+  const requestCatalogue = async (base) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12000);
     try {
-      const response = await fetch(url, {
+      const response = await fetch(base + "/public/catalogue/products", {
         headers: { Accept: "application/json" },
         cache: "no-store",
         signal: controller.signal
@@ -297,31 +305,35 @@ async function loadPublicCatalogue(){
       const data = await response.json();
       if (!Array.isArray(data.products)) throw new Error("Catalogue response format was invalid");
       if (data.products.length === 0) throw new Error("Catalogue currently returned no published products");
-      return data.products.map(item => ({
-        ...item,
-        // The platform API is the single public authority for whether any
-        // customer checkout path is enabled. Catalogue payment flags alone
-        // must never make checkout appear available during a closed release.
-        paymentEnabled: checkoutAvailable && item.paymentEnabled === true
-      }));
+      return data.products;
     } finally {
       clearTimeout(timer);
     }
   };
 
-  let lastError;
-  for (const endpoint of endpoints) {
-    try {
-      storeItems = await requestCatalogue(endpoint);
-      renderStore();
-      return;
-    } catch (error) {
-      lastError = error;
-    }
+  let products;
+  try {
+    // Try the configured catalogue and API origins concurrently. A slow first
+    // origin must not hold up a healthy fallback for another 12 seconds.
+    products = await Promise.any([...new Set(bases)].map(requestCatalogue));
+  } catch (error) {
+    console.warn("ARFTECH catalogue could not be loaded from configured production endpoints.", error);
+    productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>The product catalogue is temporarily unavailable.</h3><p>The page is still working. Please try again shortly, or contact <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a> for the current product list.</p><button class="store-enquire-button" type="button" id="store-retry">Retry catalogue</button></div>';
+    return;
   }
 
-  console.warn("ARFTECH catalogue could not be loaded from configured production endpoints.", lastError);
-  productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>The product catalogue is temporarily unavailable.</h3><p>The page is still working. Please try again shortly, or contact <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a> for the current product list.</p><button class="store-enquire-button" type="button" id="store-retry">Retry catalogue</button></div>';
+  // Display products as soon as catalogue data arrives. Checkout buttons remain
+  // hidden until the independent production capability check has succeeded.
+  storeItems = products.map(item => ({ ...item, paymentEnabled: false }));
+  renderStore();
+
+  const checkoutAvailable = await availabilityPromise;
+  storeItems = products.map(item => ({
+    ...item,
+    paymentEnabled: checkoutAvailable && item.paymentEnabled === true
+  }));
+  const activeCategory = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
+  renderStore(activeCategory);
 }
 sortSelect?.addEventListener("change", () => {
   const active = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
