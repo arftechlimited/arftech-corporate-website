@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import type { TokenVerifier } from "./security/principal.js";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { requireAuthenticated, requireAnyRole } from "./security/authorization.js";
@@ -50,7 +50,19 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       capturePaystackWebhookRawBody(req as express.Request & { rawBody?: Buffer }, buffer);
     },
   }));
-  app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", identifier: "arftech-command-centre", keyGenerator: (req) => req.ip ?? req.get("cf-connecting-ip") ?? req.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown", legacyHeaders: false }));
+  app.use(rateLimit({
+    windowMs: 60_000,
+    limit: 120,
+    standardHeaders: "draft-8",
+    identifier: "arftech-command-centre",
+    keyGenerator: (req) => {
+      const clientIp = req.ip ?? req.get("cf-connecting-ip") ??
+        req.get("x-forwarded-for")?.split(",")[0]?.trim();
+      // express-rate-limit requires IPv6 subnet normalization for custom keys.
+      return clientIp ? ipKeyGenerator(clientIp) : "unknown";
+    },
+    legacyHeaders: false,
+  }));
   app.use(auditRequest(auditSink));
   if (authenticationRouter) app.use(authenticationRouter);
 
