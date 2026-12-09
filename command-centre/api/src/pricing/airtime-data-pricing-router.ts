@@ -69,7 +69,8 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
       return res.status(200).json({ status: "saved_for_future_proposals" });
     } catch { return res.status(503).json({ error: "markup_settings_save_failed" }); }
   });
-\n  router.get("/admin/airtime-data-pricing", requireAnyRole("super_admin"), async (_req, res) => {
+
+  router.get("/admin/airtime-data-pricing", requireAnyRole("super_admin"), async (_req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query(
