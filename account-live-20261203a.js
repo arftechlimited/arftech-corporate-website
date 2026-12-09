@@ -876,8 +876,6 @@ function ensureDataCheckoutControls() {
       showSectionNote("#data-purchase-note", "Enter a valid 11-digit Nigerian phone number and select an available data plan.", "error");
       return;
     }
-    const description = selected.network.label + " " + selected.plan.name + " for " + mobileno;
-    if (!window.confirm("Confirm " + description + " for " + money(Number(selected.plan.amount_kobo) / 100) + "? This will use your ARFTECH Wallet balance.")) return;
     let pending;
     try { pending = JSON.parse(sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) || "null"); } catch {}
     const fingerprint = [selected.network.key, selected.plan.code, mobileno].join("|");
@@ -885,10 +883,24 @@ function ensureDataCheckoutControls() {
       showSectionNote("#data-purchase-note", "An earlier data request is still being retained safely. Complete or resolve that request before starting a different one.", "error");
       return;
     }
-    if (!pending) {
-      pending = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint };
-      sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, JSON.stringify(pending));
+    const currentSellingPriceKobo = Number(selected.plan.amount_kobo);
+    if (!Number.isSafeInteger(currentSellingPriceKobo) || currentSellingPriceKobo <= 0) {
+      showSectionNote("#data-purchase-note", "The approved ARFTECH price is unavailable. No Wallet funds were used.", "error");
+      return;
     }
+    if (pending && Number.isSafeInteger(Number(pending.expected_selling_price_kobo)) &&
+        Number(pending.expected_selling_price_kobo) !== currentSellingPriceKobo) {
+      showSectionNote("#data-purchase-note", "This data request is still pending under its original Wallet charge. The approved price has changed, so it will not be retried with a different charge. Please wait for its original outcome to be resolved.", "error");
+      return;
+    }
+    if (!pending) {
+      pending = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint, expected_selling_price_kobo: currentSellingPriceKobo };
+    } else if (!Number.isSafeInteger(Number(pending.expected_selling_price_kobo))) {
+      pending.expected_selling_price_kobo = currentSellingPriceKobo;
+    }
+    sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, JSON.stringify(pending));
+    const description = selected.network.label + " " + selected.plan.name + " for " + mobileno;
+    if (!window.confirm("Confirm " + description + "? Your ARFTECH Wallet will be charged " + money(Number(pending.expected_selling_price_kobo) / 100) + ".")) return;
     button.disabled = true;
     button.textContent = "Processing data…";
     showSectionNote("#data-purchase-note", "Submitting your data request to Arewa Smart. Please do not submit it again.");
@@ -900,7 +912,7 @@ function ensureDataCheckoutControls() {
           mobileno,
           bundle: selected.plan.code,
           request_id: pending.request_id,
-          expected_selling_price_kobo: Number(selected.plan.amount_kobo),
+          expected_selling_price_kobo: Number(pending.expected_selling_price_kobo),
         },
       });
       const order = result.order || {};
