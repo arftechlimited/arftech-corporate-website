@@ -450,6 +450,20 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
           [locationId, productId, principal.organisationId]);
         if (!found.rows[0]) throw new Error("product_location_not_found");
         const input = parsed.data;
+        let entitlementActorId: string | null = null;
+        if (input.freeShipping !== undefined) {
+          const actor = await tx.query<{ id: string }>(
+            `SELECT u.id FROM platform_users u
+             JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+             JOIN organisations o ON o.id=m.organisation_id
+             WHERE u.identity_subject=$2 AND u.is_active=true
+               AND m.membership_status='active' AND o.status='active'
+               AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='super_admin')
+             LIMIT 1 FOR SHARE OF u,m`,
+            [principal.organisationId, principal.subject]);
+          entitlementActorId = actor.rows[0]?.id || null;
+          if (!entitlementActorId) throw new Error("catalogue_permission_denied");
+        }
         if (input.stockQuantity !== undefined) {
           const active = await tx.query<{ count: string }>(
             `SELECT count(*)::text AS count
@@ -476,6 +490,15 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
             input.stockQuantity ?? null, input.isActive ?? null, input.freeShipping ?? null]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_not_found");
+        if (input.freeShipping !== undefined && entitlementActorId) {
+          await tx.query(
+            `INSERT INTO audit_events
+             (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+             VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.location_free_shipping_updated',
+               'catalogue_product_location',$4,'success',$5,$6::jsonb)`,
+            [randomUUID(), principal.organisationId, entitlementActorId, row.id, randomUUID(),
+              JSON.stringify({ productId, locationId, freeShipping: row.free_shipping === true })]);
+        }
         return {
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
@@ -491,6 +514,9 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
       }
       if (error instanceof Error && error.message === "location_has_active_reservations") {
         res.status(409).json({ error: "location_has_active_reservations" }); return;
+      }
+      if (error instanceof Error && error.message === "catalogue_permission_denied") {
+        res.status(403).json({ error: "catalogue_permission_denied" }); return;
       }
       res.status(503).json({ error: "product_location_update_temporarily_unavailable" });
     }
