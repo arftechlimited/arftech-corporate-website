@@ -130,7 +130,10 @@ function renderOrders(orders, append = false, serviceOrders = []) {
   const combinedOrders = [
     ...orders.map(order => ({ ...order, _record_type: "store" })),
     ...serviceOrders.map(order => ({ ...order, _record_type: "service" })),
-  ].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+  ].sort((a, b) => {
+    const byDate = new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    return byDate || String(b.id || "").localeCompare(String(a.id || ""));
+  });
   for (const order of combinedOrders) {
     if (order._record_type === "service") {
       const card = document.createElement("article");
@@ -1081,17 +1084,16 @@ document.querySelector("#customer-profile-form").addEventListener("submit", asyn
   }
 });
 
-let storeOrderOffset = 0;
-let serviceOrderOffset = 0;
+let combinedOrderOffset = 0;
 let totalOrdersLoaded = 0;
 async function loadCustomerOrders() {
   const result = await customerRequest("/api/customer/orders?limit=10&offset=0");
-  const orders = result.orders || [];
-  const serviceOrders = result.service_orders || [];
+  const combined = Array.isArray(result.combined_orders) ? result.combined_orders : null;
+  const orders = combined ? combined.filter(order => order._record_type === "store") : (result.orders || []);
+  const serviceOrders = combined ? combined.filter(order => order._record_type === "service") : (result.service_orders || []);
   renderOrders(orders, false, serviceOrders);
-  storeOrderOffset = orders.length;
-  serviceOrderOffset = serviceOrders.length;
-  totalOrdersLoaded = orders.length + serviceOrders.length;
+  combinedOrderOffset = combined ? combined.length : orders.length + serviceOrders.length;
+  totalOrdersLoaded = combinedOrderOffset;
   setText("#orders-count", String(totalOrdersLoaded));
   setText("#welcome-orders-count", String(totalOrdersLoaded));
   setText("#welcome-transactions-count", document.querySelector("#wallet-transaction-count")?.textContent || "—");
@@ -1342,18 +1344,16 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    const [storeResult, serviceResult] = await Promise.all([
-      customerRequest("/api/customer/orders?limit=10&offset=" + storeOrderOffset),
-      customerRequest("/api/customer/orders?limit=10&offset=" + serviceOrderOffset),
-    ]);
-    const orders = storeResult.orders || [];
-    const serviceOrders = serviceResult.service_orders || [];
+    const result = await customerRequest("/api/customer/orders?limit=10&offset=" + combinedOrderOffset);
+    const combined = Array.isArray(result.combined_orders) ? result.combined_orders : null;
+    const orders = combined ? combined.filter(order => order._record_type === "store") : (result.orders || []);
+    const serviceOrders = combined ? combined.filter(order => order._record_type === "service") : (result.service_orders || []);
     renderOrders(orders, true, serviceOrders);
-    storeOrderOffset += orders.length;
-    serviceOrderOffset += serviceOrders.length;
-    totalOrdersLoaded += orders.length + serviceOrders.length;
+    const received = combined ? combined.length : orders.length + serviceOrders.length;
+    combinedOrderOffset += received;
+    totalOrdersLoaded += received;
     setText("#orders-count", String(totalOrdersLoaded));
-    button.hidden = orders.length < 10 && serviceOrders.length < 10;
+    button.hidden = received < 10;
   } catch (error) {
     showNote(error.message || "Unable to load more orders.", "error");
   } finally { button.disabled = false; }
