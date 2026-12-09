@@ -9,7 +9,7 @@ CREATE TABLE airtime_data_markup_overrides (
  updated_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY (category, scope_type, scope_key),
  CHECK (
-  (scope_type='network' AND ((category='airtime' AND scope_key ~ '^[0-9]{1,3}$') OR (category='data' AND scope_key ~ '^[a-z0-9_-]{1,40}$')))
+  (scope_type='network' AND ((category='airtime' AND scope_key IN ('100','101','102','103')) OR (category='data' AND scope_key IN ('mtn-data','airtel-data','glo-data','etisalat-data'))))
   OR (scope_type='service' AND category='other_services' AND scope_key ~ '^[a-z0-9_-]{1,40}$')
   OR (scope_type='item' AND (
     (category='airtime' AND scope_key ~ '^airtime:[0-9]{1,3}:[1-9][0-9]{0,7}$') OR
