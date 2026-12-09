@@ -167,6 +167,42 @@ test("markup settings are super-admin controlled and every category change is re
   });
 });
 
+test("server rejects browser price values that do not match the saved markup", async () => {
+  let persisted = false;
+  const db = {
+    query: async (sql: string) => sql.includes("SELECT markup_basis_points")
+      ? ({ rows: [{ markup_basis_points: 500 }] })
+      : (persisted = true, { rows: [] }),
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "airtime:100:500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50000 }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "customer_price_does_not_match_saved_markup" });
+    assert.equal(persisted, false);
+  });
+});
+
+test("server refuses proposals when category markup has not been configured", async () => {
+  let persisted = false;
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "airtime:100:500", category: "airtime", providerCostKobo: 48000 }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "markup_not_configured_for_category" });
+    assert.equal(persisted, false);
+  });
+});
+
 test("other digital service prices accept canonical service keys", async () => {
   let inserted = false;
   const db = { query: async () => { inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
