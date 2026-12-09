@@ -637,10 +637,15 @@ async function loadCustomerWallet() {
           const title = document.createElement("strong");
           title.textContent = String(tx.description || tx.transaction_type || "Wallet transaction");
           const amount = document.createElement("strong");
-          const sign = tx.direction === "credit" ? "+" : "−";
-          amount.textContent = sign + money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
-          head.append(title, amount);
+          const amountValue = money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
           const statusKey = String(tx.status || "pending").toLowerCase();
+          const sign = statusKey === "failed" && tx.direction === "debit"
+            ? "Not charged · "
+            : statusKey === "reversed" && tx.direction === "debit"
+              ? "Returned +"
+              : tx.direction === "credit" ? "+" : "−";
+          amount.textContent = sign + amountValue;
+          head.append(title, amount);
           const statusLabels = {
             posted: "Completed",
             pending: tx.direction === "debit" ? "Reserved — processing" : "Awaiting confirmation",
