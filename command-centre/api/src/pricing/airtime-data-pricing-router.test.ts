@@ -203,6 +203,57 @@ test("server refuses proposals when category markup has not been configured", as
   });
 });
 
+test("markup overrides are super-admin controlled and item scope is saved to history", async () => {
+  const statements: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values) => { statements.push({ sql, values }); return { rows: [] }; } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async url => {
+    const denied = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ category: "data", scopeType: "item", scopeKey: "data:mtn:bundle-a", markupPercent: 8 }),
+    });
+    assert.equal(denied.status, 403);
+  });
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const saved = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ category: "data", scopeType: "item", scopeKey: "DATA:MTN:BUNDLE-A", markupPercent: 8.25 }),
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(statements.some(x => x.sql.includes("INSERT INTO airtime_data_markup_overrides") && x.values?.[3] === 825), true);
+    assert.equal(statements.some(x => x.sql.includes("INSERT INTO airtime_data_markup_override_history")), true);
+    const invalid = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ category: "other_services", scopeType: "network", scopeKey: "mtn", markupPercent: 8 }),
+    });
+    assert.equal(invalid.status, 400);
+  });
+});
+
+test("exact item markup override takes precedence over network and category markup", async () => {
+  let usedSql = "";
+  const db = {
+    query: async (sql: string) => {
+      usedSql = sql;
+      if (sql.includes("FROM airtime_data_markup_overrides")) return { rows: [{ markup_basis_points: 825 }] };
+      if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{ markup_basis_points: 500 }] };
+      return { rows: [] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "data:mtn:bundle-a", category: "data", providerCostKobo: 10000, customerPriceKobo: 10825 }),
+    });
+    assert.equal(response.status, 201);
+    assert.match(usedSql, /ORDER BY CASE scope_type WHEN 'item' THEN 1 WHEN 'network' THEN 2/);
+  });
+});
+
 test("other digital service prices accept canonical service keys", async () => {
   let inserted = false;
   const db = { query: async (sql: string) => { if (sql.includes("SELECT markup_basis_points")) return { rows: [{ markup_basis_points: 350 }] }; inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
