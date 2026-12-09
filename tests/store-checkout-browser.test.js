@@ -44,6 +44,10 @@ async function openStore({ multi = false } = {}) {
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   await page.goto(base + '/store.html')
   await page.locator('#store-products').waitFor()
+  await page.waitForFunction(() => {
+    const guest = document.querySelector('[data-guest-checkout]')
+    return guest instanceof HTMLButtonElement && !guest.disabled
+  })
   await page.evaluate((multi) => {
     const root=document.querySelector('#store-products')
     const addCard=(id,name,price,stock) => {
