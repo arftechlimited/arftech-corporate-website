@@ -2,6 +2,7 @@ const CUSTOMER_PLATFORM_EXACT_PATHS = new Set([
   "/api/health",
   "/api/services/catalogue",
   "/api/store/guest-checkout",
+  "/api/store/checkout/status",
   "/api/internal/store/delivery-queue",
   "/api/internal/store/orders",
   "/api/payments/paystack/webhook",
