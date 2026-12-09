@@ -272,7 +272,7 @@ test("removing an override deletes the active rule and appends a deletion audit 
       } }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
-    const denied = await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async ordinaryUrl => {
+    await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async ordinaryUrl => {
       const response = await fetch(ordinaryUrl + "/admin/airtime-data-pricing/markup-overrides?category=airtime&scopeType=network&scopeKey=100", { method: "DELETE" });
       assert.equal(response.status, 403);
     });
