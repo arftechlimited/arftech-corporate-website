@@ -83,6 +83,31 @@ test("creator cannot approve own price proposal", async () => {
   });
 });
 
+test("independent approval assigns the next immutable item version", async () => {
+  const id = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const statements: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values) => {
+        statements.push({ sql, values });
+        if (sql.includes("SELECT item_key, created_by")) {
+          return { rows: [{ item_key: "airtime:mtn:500", created_by: creator.subject }] };
+        }
+        if (sql.includes("COALESCE(MAX(version)")) return { rows: [{ next_version: "4" }] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + `/admin/airtime-data-pricing/${id}/approve`, { method: "POST" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { id, status: "approved" });
+    const versionUpdate = statements.find(item => item.sql.includes("SET status = 'approved'"));
+    assert.deepEqual(versionUpdate?.values, [id, 4, approver.subject]);
+    assert.equal(statements.some(item => item.sql.includes("pg_advisory_xact_lock")), true);
+  });
+});
+
 test("internal feed authenticates and publishes approved selling prices with versions only", async () => {
   const db = {
     query: async () => ({ rows: [{
