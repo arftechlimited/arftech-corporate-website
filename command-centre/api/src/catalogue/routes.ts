@@ -375,6 +375,11 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
     const parsed = ProductLocationSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "invalid_product_location", details: parsed.error.flatten() }); return; }
+    // A newly created location cannot inherit an approved entitlement: only the
+    // two pre-approved product/location ID pairs may ever carry free shipping.
+    if (parsed.data.freeShipping === true) {
+      res.status(403).json({ error: "free_shipping_entitlement_requires_approved_location" }); return;
+    }
     try {
       const location = await db.transaction(async tx => {
         const product = await tx.query<{ id: string }>(
@@ -421,6 +426,17 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     const parsed = ProductLocationSchema.partial().safeParse(req.body);
     if (!parsed.success || Object.keys(parsed.data || {}).length === 0) {
       res.status(400).json({ error: "invalid_product_location_update", details: parsed.success ? undefined : parsed.error.flatten() }); return;
+    }
+    if (parsed.data.freeShipping !== undefined) {
+      if (!principal.roles.includes("super_admin")) {
+        res.status(403).json({ error: "free_shipping_entitlement_requires_super_admin" }); return;
+      }
+      const approvedPair =
+        (productId === "4ca0733e-30e8-4158-be16-e124d20f4b42" && locationId === "1af609f9-ca91-423f-9dcf-7bbda74c6724") ||
+        (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554");
+      if (parsed.data.freeShipping === true && !approvedPair) {
+        res.status(403).json({ error: "free_shipping_product_location_pair_not_approved" }); return;
+      }
     }
     try {
       const location = await db.transaction(async tx => {
