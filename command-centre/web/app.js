@@ -56,7 +56,7 @@ function airtimeDataPricingView(){
  '<section class="panel admin-create"><h3>Optional network, bundle and service overrides</h3><p class="panel-sub">A specific bundle or service override takes priority over a network override, which takes priority over the category rate.</p><form class="admin-form" id="airtimeMarkupOverrideForm">'+
  '<label>Category<select name="category"><option value="airtime">Airtime</option><option value="data">Data</option><option value="other_services">Other digital services</option></select></label>'+
  '<label>Override level<select name="scopeType"><option value="network">Network</option><option value="item">Specific bundle / item</option><option value="service">Individual service</option></select></label>'+
- '<label>Network, service or canonical item key<input name="scopeKey" maxlength="160" required placeholder="e.g. mtn, 100, or data:mtn:bundle-code"></label>'+
+ '<label>Network, service or canonical item key<input name="scopeKey" maxlength="160" required placeholder="e.g. 100, mtn-data, or data:mtn-data:plan-code"></label>'+
  '<label>Override markup (%)<input name="markupPercent" type="number" min="0" max="1000" step="0.01" required placeholder="Enter percentage"></label>'+
  '<button class="primary-button" type="submit">Save override</button><p class="form-feedback" id="airtimeMarkupOverrideFeedback" role="status"></p></form><div id="airtimeMarkupOverridesList" class="panel-sub">Loading overrides…</div></section>'+
  '<section class="panel admin-create"><h3>Calculate a price proposal</h3><form class="admin-form" id="airtimeDataPricingForm">'+
