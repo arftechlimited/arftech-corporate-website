@@ -61,3 +61,6 @@
 .store-cart-actions button { min-width: 2rem; padding: .3rem .5rem; border: 1px solid rgba(128,128,128,.4); border-radius: .45rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .store-cart-actions button:disabled { opacity: .4; cursor: not-allowed; }
 .store-cart-quantity { display: block; opacity: .7; font-size: .82em; }
+
+/* Author CSS display rules must not override the native hidden state. */
+.store-checkout-dialog [hidden] { display: none !important; }

@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { once } from "node:events";
 import express from "express";
 import type { AddressInfo } from "node:net";
-import { createPublicCatalogueRouter, ProductInputSchema } from "./routes.js";
+import { createCatalogueRouter, createPublicCatalogueRouter, ProductInputSchema } from "./routes.js";
 import type { PublicEnquiryNotifier } from "./public-enquiry-notifier.js";
 
 const product = {
@@ -205,4 +205,68 @@ test("public agriculture product enquiries carry the saved product category to t
     server.close();
     await once(server, "close");
   }
+});
+
+
+async function startAuthorizedCatalogueServer(roles: string[]) {
+  let transactions = 0;
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async () => { transactions += 1; throw new Error("unexpected_database_write"); },
+  };
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as typeof req & { principal?: unknown }).principal = {
+      organisationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      subject: "staff-subject",
+      roles: roles as never,
+      divisionIds: [],
+      projectIds: [],
+    };
+    next();
+  });
+  app.use(createCatalogueRouter(database as never));
+  const server = app.listen(0);
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${address.port}`, transactions: () => transactions };
+}
+
+test("ordinary staff cannot create a dispatch location with free shipping", async () => {
+  const app = await startAuthorizedCatalogueServer(["staff"]);
+  try {
+    const response = await fetch(app.url + "/catalogue/products/fe243086-6608-4e72-8be0-0b8d09e9af28/locations", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ state: "FCT", city: "Zuba", stockLocation: "Zuba warehouse",
+        dispatchPoint: "Zuba depot", unitPrice: "1000.00", stockQuantity: 5,
+        isActive: true, freeShipping: true }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(app.transactions(), 0);
+  } finally { app.server.close(); await once(app.server, "close"); }
+});
+
+test("ordinary staff cannot change an existing free-shipping entitlement", async () => {
+  const app = await startAuthorizedCatalogueServer(["staff"]);
+  try {
+    const response = await fetch(app.url + "/catalogue/products/fe243086-6608-4e72-8be0-0b8d09e9af28/locations/46cef4ea-20ba-4dfd-9f22-d3b0e03fc554", {
+      method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ freeShipping: false }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(app.transactions(), 0);
+  } finally { app.server.close(); await once(app.server, "close"); }
+});
+
+test("super-admin cannot enable free shipping for an unapproved product-location pair", async () => {
+  const app = await startAuthorizedCatalogueServer(["super_admin"]);
+  try {
+    const response = await fetch(app.url + "/catalogue/products/fe243086-6608-4e72-8be0-0b8d09e9af28/locations/33333333-3333-4333-8333-333333333333", {
+      method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ freeShipping: true }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(app.transactions(), 0);
+  } finally { app.server.close(); await once(app.server, "close"); }
 });

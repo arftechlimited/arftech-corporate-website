@@ -27,6 +27,14 @@ export function nairaToKobo(value: string): number {
   return Number(kobo);
 }
 
+function quoteNairaToKobo(value: string): number {
+  if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) throw new Error("invalid_delivery_amount");
+  const [whole, fraction = ""] = value.split(".");
+  const kobo = BigInt(whole ?? '0') * 100n + BigInt((fraction + "00").slice(0, 2));
+  if (kobo < 0n || kobo > 100_000_000n) throw new Error("invalid_delivery_amount");
+  return Number(kobo);
+}
+
 function platformBaseUrl(value: string | undefined): string | null {
   if (!value) return null;
   try {
@@ -173,7 +181,7 @@ export function createStoreFulfilmentRouter(options: {
       return;
     }
     let amountKobo: number;
-    try { amountKobo = nairaToKobo(input.amountNaira); }
+    try { amountKobo = quoteNairaToKobo(input.amountNaira); }
     catch { res.status(400).json({ error: "invalid_delivery_amount" }); return; }
 
     const target = input.checkoutType === "guest"

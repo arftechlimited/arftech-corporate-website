@@ -6,13 +6,13 @@ import type { AddressInfo } from "node:net";
 import { createCatalogueStockReservationRouter } from "./stock-reservations.js";
 
 const secret = "stock-service-test-secret-with-at-least-32-bytes";
-const productId = "11111111-1111-4111-8111-111111111111";
+const productId = "fe243086-6608-4e72-8be0-0b8d09e9af28";
 const orderId = "22222222-2222-4222-8222-222222222222";
 const customerId = "customer-user-123";
-const locationId = "33333333-3333-4333-8333-333333333333";
+const locationId = "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554";
 const idempotencyKey = "a".repeat(64);
 
-function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6 } = {}) {
+function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true } = {}) {
   let stock = 8;
   let locationStock = locationStockInitial;
   const reservations = new Map<string, Record<string, unknown>>();
@@ -22,8 +22,8 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", loc
         if (sql.includes("SELECT p.id,p.name,p.price::text")) {
           return { rows: [{ id: productId, name: "Test product", price: productPrice, stock_quantity: stock }] };
         }
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("lower(state) IN")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: "FCT", city: "Zuba", stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot" }] };
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: "1800.00", stock_quantity: locationStock, state: "Katsina", city: "Katsina", stock_location: "Warehouse A", dispatch_point: "Katsina depot" }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("lower(state) IN")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: "FCT", city: "Zuba", stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot", free_shipping: true }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: explicitLocationState, city: explicitLocationCity, stock_location: explicitLocationCity === "Zuba" ? "Zuba Warehouse" : "Warehouse A", dispatch_point: explicitDispatchPoint, free_shipping: explicitFreeShipping }] };
         if (sql.includes("UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2")) { locationStock -= Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_product_locations") && sql.includes("SET stock_quantity=stock_quantity+$2")) { locationStock += Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations") && sql.includes("RETURNING quantity")) {
@@ -89,10 +89,10 @@ test("stock reservation endpoint rejects missing internal credentials", async ()
   } finally { server.close(); await once(server, "close"); }
 });
 
-test("authenticated Wallet reservation automatically selects Zuba and replays idempotently", async () => {
+test("authenticated Wallet reservation uses the explicit Zuba location and replays idempotently", async () => {
   const state = fakeDatabase();
   const { server, url } = await start(state.db);
-  const payload = { action: "reserve", productId, orderReference: orderId, idempotencyKey, customerId, quantity: 2 };
+  const payload = { action: "reserve", productId, locationId, orderReference: orderId, idempotencyKey, customerId, quantity: 2 };
   try {
     const send = () => fetch(url + "/api/internal/stock/reservations", {
       method: "POST", headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
@@ -106,6 +106,7 @@ test("authenticated Wallet reservation automatically selects Zuba and replays id
     assert.equal(firstBody.unitPrice, "1800.00");
     assert.equal(firstBody.locationId, locationId);
     assert.equal((firstBody.locationSnapshot as { city: string }).city, "Zuba");
+    assert.equal((firstBody.locationSnapshot as { freeShipping: boolean }).freeShipping, true);
     assert.equal(state.getStock(), 8);
     assert.equal(state.getLocationStock(), 4);
     const second = await send();
@@ -124,7 +125,7 @@ test("release restores stock once and is idempotent", async () => {
   try {
     const reserved = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST", headers,
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId, idempotencyKey, customerId, quantity: 3 }),
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId, idempotencyKey, customerId, quantity: 3 }),
     });
     const body = await reserved.json() as { reservationReference: string };
     assert.equal(state.getStock(), 8);
@@ -144,7 +145,7 @@ test("release restores stock once and is idempotent", async () => {
 
 
 test("location reservation uses location price and release restores only that location", async () => {
-  const state = fakeDatabase();
+  const state = fakeDatabase({ explicitLocationState: "Katsina", explicitLocationCity: "Katsina", explicitDispatchPoint: "Katsina depot", explicitFreeShipping: false });
   const { server, url } = await start(state.db);
   const headers = { "content-type": "application/json", "x-arftech-stock-service-secret": secret };
   try {
@@ -153,12 +154,13 @@ test("location reservation uses location price and release restores only that lo
       body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId, idempotencyKey: "b".repeat(64), customerId, quantity: 2 }),
     });
     assert.equal(reserved.status, 200);
-    const body = await reserved.json() as { reservationReference: string; unitPrice: string; locationId: string; locationSnapshot: { state: string; city: string; stockLocation: string; dispatchPoint: string } };
+    const body = await reserved.json() as { reservationReference: string; unitPrice: string; locationId: string; locationSnapshot: { state: string; city: string; stockLocation: string; dispatchPoint: string; freeShipping: boolean } };
     assert.equal(body.unitPrice, "1800.00");
     assert.equal(body.locationId, locationId);
     assert.equal(body.locationSnapshot.state, "Katsina");
     assert.equal(body.locationSnapshot.city, "Katsina");
     assert.equal(body.locationSnapshot.dispatchPoint, "Katsina depot");
+    assert.equal(body.locationSnapshot.freeShipping, false);
     assert.equal(state.getLocationStock(), 4);
     assert.equal(state.getStock(), 8);
     const released = await fetch(url + "/api/internal/stock/reservations", {
@@ -205,37 +207,41 @@ test("public Store location feed requires the private stock-service secret and r
 });
 
 
-test("guest reservation automatically selects the Zuba FCT dispatch location", async () => {
+test("guest reservation uses the explicit approved Zuba dispatch location", async () => {
   const state = fakeDatabase();
   const { server, url } = await start(state.db);
   try {
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
       headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
         idempotencyKey: "c".repeat(64), guestTokenHash: "d".repeat(64), quantity: 2 }),
     });
     assert.equal(response.status, 200);
-    const body = await response.json() as { locationId: string; locationSnapshot: { state: string; city: string; dispatchPoint: string } };
+    const body = await response.json() as { locationId: string; locationSnapshot: { state: string; city: string; dispatchPoint: string; freeShipping: boolean } };
     assert.equal(body.locationId, locationId);
     assert.equal(body.locationSnapshot.state, "FCT");
     assert.equal(body.locationSnapshot.city, "Zuba");
     assert.equal(body.locationSnapshot.dispatchPoint, "Zuba depot");
+    assert.equal(body.locationSnapshot.freeShipping, true);
     assert.equal(state.getLocationStock(), 4);
     assert.equal(state.getStock(), 8);
   } finally { server.close(); await once(server, "close"); }
 });
 
-test("guest reservation rejects a customer-supplied dispatch location", async () => {
-  const { server, url } = await start(fakeDatabase().db);
+test("guest cannot submit a dispatch location without the private stock-service credential", async () => {
+  const state = fakeDatabase();
+  const { server, url } = await start(state.db);
   try {
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
         idempotencyKey: "e".repeat(64), guestTokenHash: "f".repeat(64), quantity: 1 }),
     });
-    assert.equal(response.status, 400);
+    assert.equal(response.status, 401);
+    assert.equal(state.getLocationStock(), 6);
+    assert.equal(state.reservations.size, 0);
   } finally { server.close(); await once(server, "close"); }
 });
 
@@ -246,7 +252,7 @@ test("reservation rejects a location with no valid selling price", async () => {
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
       headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
         idempotencyKey: "9".repeat(64), guestTokenHash: "8".repeat(64), quantity: 1 }),
     });
     assert.equal(response.status, 409);
@@ -262,7 +268,7 @@ test("reservation rejects a product without a valid catalogue price", async () =
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
       headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
-      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+      body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
         idempotencyKey: "7".repeat(64), customerId, quantity: 1 }),
     });
     assert.equal(response.status, 404);

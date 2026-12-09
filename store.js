@@ -260,6 +260,19 @@ async function loadPublicCatalogue(){
     document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\/$/, ""),
     document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "")
   ].filter(Boolean);
+  const platformBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
+  let checkoutAvailable = false;
+  if (platformBase) {
+    try {
+      const response = await fetch(platformBase + "/api/store/checkout/status", {
+        headers: { Accept: "application/json" }, cache: "no-store"
+      });
+      const availability = await response.json().catch(() => ({}));
+      checkoutAvailable = response.ok && availability.available === true;
+    } catch {
+      checkoutAvailable = false;
+    }
+  }
   const endpoints = [...new Set(bases)].map(base => base + "/public/catalogue/products");
   if (!endpoints.length) {
     productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';
@@ -282,7 +295,13 @@ async function loadPublicCatalogue(){
       const data = await response.json();
       if (!Array.isArray(data.products)) throw new Error("Catalogue response format was invalid");
       if (data.products.length === 0) throw new Error("Catalogue currently returned no published products");
-      return data.products;
+      return data.products.map(item => ({
+        ...item,
+        // The platform API is the single public authority for whether any
+        // customer checkout path is enabled. Catalogue payment flags alone
+        // must never make checkout appear available during a closed release.
+        paymentEnabled: checkoutAvailable && item.paymentEnabled === true
+      }));
     } finally {
       clearTimeout(timer);
     }

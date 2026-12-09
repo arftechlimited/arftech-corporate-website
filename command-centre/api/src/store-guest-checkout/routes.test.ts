@@ -29,7 +29,7 @@ const validBody = {
   idempotencyKey: "2c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
   items: [{ productId: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", quantity: 1 }],
   customer: { fullName: "Test Customer", phone: "08000000000", email: "test@example.com" },
-  fulfilment: { method: "delivery", address: "1 Test Street", city: "Zuba", state: "FCT" },
+  fulfilment: { method: "delivery", address: "1 Test Street", city: "Zuba", state: "FCT", lga: "Gwagwalada" },
 };
 
 test("guest checkout rejects a missing or malformed capability token before database access", async () => {
@@ -43,6 +43,45 @@ test("guest checkout rejects a missing or malformed capability token before data
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(validBody),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_guest_checkout_request" });
+  });
+  assert.equal(touched, false);
+});
+
+
+test("guest checkout requires a selected LGA before database access", async () => {
+  let touched = false;
+  const database = {
+    query: async () => { touched = true; return { rows: [] }; },
+    transaction: async () => { touched = true; throw new Error("should_not_run"); },
+  };
+  const { lga: _lga, ...withoutLga } = validBody.fulfilment;
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ ...validBody, fulfilment: withoutLga }),
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "invalid_guest_checkout_request" });
+  });
+  assert.equal(touched, false);
+});
+
+
+test("guest checkout rejects an LGA that does not belong to the selected state", async () => {
+  let touched = false;
+  const database = {
+    query: async () => { touched = true; return { rows: [] }; },
+    transaction: async () => { touched = true; throw new Error("should_not_run"); },
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-checkout`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ ...validBody, fulfilment: { ...validBody.fulfilment, state: "Lagos", lga: "Gwagwalada" } }),
     });
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: "invalid_guest_checkout_request" });
@@ -89,6 +128,39 @@ test("guest delivery quote requires its capability token and configured rate", a
     });
     assert.equal(verify.status, 503);
     assert.deepEqual(await verify.json(), { error: "guest_checkout_database_unavailable" });
+  });
+});
+
+test("fully free-shipping guest orders receive a zero quote from trusted reservation snapshots", async () => {
+  const statements: string[] = [];
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            delivery_state: "FCT", delivery_city: "Zuba", delivery_quote_status: "pending",
+            payment_status: "pending", subtotal_kobo: 2500 }] };
+        }
+        if (sql.includes("bool_and(r.location_snapshot")) {
+          return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: true }] };
+        }
+        if (sql.includes("UPDATE public.store_guest_orders")) return { rows: [] };
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "normal" }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { quote: { amount_kobo: number } };
+    assert.equal(body.quote.amount_kobo, 0);
+    assert.equal(statements.some(sql => sql.includes("store_delivery_state_rates")), false);
   });
 });
 
@@ -158,5 +230,104 @@ test("guest delivery acceptance refuses expired or missing stock reservations", 
     });
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(), { error: "guest_order_stock_reservations_expired" });
+  });
+});
+
+test("zero delivery quote acceptance revalidates every reservation free-shipping entitlement", async () => {
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            payment_status: "pending", delivery_quote_status: "quoted", delivery_quote_amount_kobo: 0,
+            delivery_quote_expires_at: new Date(Date.now() + 60_000), subtotal_kobo: 2500, stock_commit_status: "pending" }] };
+        }
+        if (sql.includes("JOIN public.catalogue_checkout_stock_reservations")) return { rows: [{ id: "reservation-1" }] };
+        if (sql.includes("count(*)")) return { rows: [{ count: 1 }] };
+        if (sql.includes("bool_and(r.location_snapshot")) {
+          return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false }] };
+        }
+        throw new Error("zero_quote_must_not_be_accepted");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ accept: true }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "guest_order_free_shipping_entitlement_invalid" });
+  });
+});
+
+test("non-free guest delivery quotes use the trusted reservation dispatch state", async () => {
+  let rateValues: readonly unknown[] | undefined;
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string, values: readonly unknown[] = []) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            delivery_state: "Kano", delivery_city: "Kano", delivery_quote_status: "pending",
+            payment_status: "pending", subtotal_kobo: 2500 }] };
+        }
+        if (sql.includes("dispatch_state_count")) {
+          return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false,
+            dispatch_state_count: 1, dispatch_state: "Lagos" }] };
+        }
+        if (sql.includes("FROM public.store_delivery_state_rates")) {
+          rateValues = values;
+          return { rows: [{ amount_kobo: 550000 }] };
+        }
+        if (sql.includes("UPDATE public.store_guest_orders")) return { rows: [] };
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "normal" }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { quote: { amount_kobo: number } };
+    assert.equal(body.quote.amount_kobo, 550000);
+    assert.deepEqual(rateValues, ["Lagos", "Kano"]);
+  });
+});
+
+test("mixed dispatch-origin orders fail closed until multi-origin delivery pricing is configured", async () => {
+  const statements: string[] = [];
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            delivery_state: "Kano", delivery_city: "Kano", delivery_quote_status: "pending",
+            payment_status: "pending", subtotal_kobo: 2500 }] };
+        }
+        if (sql.includes("dispatch_state_count")) {
+          return { rows: [{ item_count: 2, active_reservation_count: 2, all_free_shipping: false,
+            dispatch_state_count: 2, dispatch_state: "Lagos" }] };
+        }
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "normal" }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "delivery_rates_unavailable" });
+    assert.equal(statements.some(sql => sql.includes("FROM public.store_delivery_state_rates")), false);
   });
 });

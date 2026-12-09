@@ -3,6 +3,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { registerGuestPaystackRoutes } from "./paystack-routes.js";
+import { canonicalizeNigerianLga, canonicalizeNigerianState } from "./nigeria-state-lgas.js";
 
 interface GuestTx {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
@@ -31,6 +32,7 @@ const CheckoutSchema = z.object({
     address: z.string().trim().min(5).max(220),
     city: z.string().trim().min(2).max(100),
     state: z.string().trim().min(2).max(100),
+    lga: z.string().trim().min(2).max(100),
     postcode: z.string().trim().max(16).optional().default(""),
     deliveryNote: z.string().trim().max(220).optional().default(""),
   }).strict(),
@@ -38,6 +40,11 @@ const CheckoutSchema = z.object({
   const ids = value.items.map(item => item.productId);
   if (new Set(ids).size !== ids.length) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: "duplicate_product_lines_not_allowed", path: ["items"] });
+  }
+  if (!canonicalizeNigerianState(value.fulfilment.state)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "invalid_delivery_state", path: ["fulfilment", "state"] });
+  } else if (!canonicalizeNigerianLga(value.fulfilment.state, value.fulfilment.lga)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "invalid_delivery_lga", path: ["fulfilment", "lga"] });
   }
 });
 
@@ -77,10 +84,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         const replay = await tx.query<{
           id: string; order_number: string; subtotal_kobo: string | number;
           customer_full_name: string; customer_phone: string; customer_email: string;
-          delivery_address: string; delivery_city: string; delivery_state: string;
+          delivery_address: string; delivery_city: string; delivery_state: string; delivery_lga: string;
         }>(
           `SELECT id,order_number,subtotal_kobo,customer_full_name,customer_phone,customer_email,
-                  delivery_address,delivery_city,delivery_state
+                  delivery_address,delivery_city,delivery_state,delivery_lga
            FROM public.store_guest_orders
            WHERE guest_token_hash=$1 AND idempotency_key=$2::uuid
            FOR UPDATE`,
@@ -93,7 +100,8 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
             && existing.customer_email.toLowerCase() === input.customer.email.toLowerCase()
             && existing.delivery_address === input.fulfilment.address
             && existing.delivery_city === input.fulfilment.city
-            && existing.delivery_state.toLowerCase() === input.fulfilment.state.toLowerCase();
+            && existing.delivery_state.toLowerCase() === input.fulfilment.state.toLowerCase()
+            && String(existing.delivery_lga ?? "").toLowerCase() === input.fulfilment.lga.toLowerCase();
           const lines = await tx.query<{ product_id: string; quantity: number }>(
             `SELECT product_id,quantity FROM public.store_guest_order_items WHERE order_id=$1::uuid ORDER BY product_id`,
             [existing.id],
@@ -110,7 +118,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         const lines: Array<{
           productId: string; productName: string; quantity: number; unitPrice: string;
           unitPriceKobo: number; lineTotalKobo: number; locationId: string;
-          locationSnapshot: Record<string,string>;
+          locationSnapshot: Record<string,unknown>;
         }> = [];
         for (const productId of productIds) {
           const requested = input.items.find(item => item.productId === productId)!;
@@ -123,7 +131,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
              FOR UPDATE OF p`,
             [productId],
           );
-          if (!lockedProduct.rows[0]) throw Object.assign(new Error("product_or_zuba_stock_unavailable"), { statusCode: 409 });
+          if (!lockedProduct.rows[0]) throw Object.assign(new Error("arftech_dispatch_location_unavailable"), { statusCode: 409 });
           const expired = await tx.query<{quantity:number;location_id:string|null}>(
             `UPDATE public.catalogue_checkout_stock_reservations
              SET status='expired',updated_at=now()
@@ -149,10 +157,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           }
           const result = await tx.query<{
             id: string; name: string; unit_price: string; stock_quantity: number;
-            location_id: string; state: string; city: string; stock_location: string; dispatch_point: string;
+            location_id: string; state: string; city: string; stock_location: string; dispatch_point: string; free_shipping:boolean;
           }>(
             `SELECT p.id,p.name,l.unit_price::text AS unit_price,l.stock_quantity,
-                    l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point
+                    l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point,l.free_shipping
              FROM public.catalogue_products p
              JOIN public.organisations o ON o.id=p.organisation_id
              JOIN public.catalogue_product_locations l ON l.product_id=p.id
@@ -161,14 +169,15 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
                AND p.verified=true AND p.payment_enabled=true
                AND l.is_active=true
                AND lower(l.state) IN ('fct','federal capital territory')
-               AND (lower(l.city)='zuba' OR lower(l.stock_location) LIKE '%zuba%'
-                    OR lower(l.dispatch_point) LIKE '%zuba%')
+               AND (lower(l.city) IN ('zuba','gwagwalada')
+                    OR lower(l.stock_location) LIKE '%zuba%' OR lower(l.stock_location) LIKE '%gwagwalada%'
+                    OR lower(l.dispatch_point) LIKE '%zuba%' OR lower(l.dispatch_point) LIKE '%gwagwalada%')
              ORDER BY CASE WHEN lower(l.city)='zuba' THEN 0 ELSE 1 END,l.id
              LIMIT 1 FOR UPDATE OF l`,
             [productId],
           );
           const product = result.rows[0];
-          if (!product) throw Object.assign(new Error("product_or_zuba_stock_unavailable"), { statusCode: 409 });
+          if (!product) throw Object.assign(new Error("arftech_dispatch_location_unavailable"), { statusCode: 409 });
           const unitPriceKobo = toKobo(product.unit_price);
           if (!Number.isSafeInteger(Number(product.stock_quantity)) || Number(product.stock_quantity) < requested.quantity) {
             throw Object.assign(new Error("insufficient_stock"), { statusCode: 409 });
@@ -176,7 +185,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           lines.push({
             productId, productName: product.name, quantity: requested.quantity, unitPrice: product.unit_price,
             unitPriceKobo, lineTotalKobo: unitPriceKobo * requested.quantity, locationId: product.location_id,
-            locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point },
+            locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point, freeShipping: product.free_shipping },
           });
         }
         const subtotalKobo = lines.reduce((sum,line) => sum + line.lineTotalKobo, 0);
@@ -186,11 +195,11 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         await tx.query(
           `INSERT INTO public.store_guest_orders
            (id,order_number,guest_token_hash,idempotency_key,customer_full_name,customer_phone,customer_email,
-            delivery_address,delivery_city,delivery_state,delivery_postcode,delivery_note,subtotal_kobo)
-           VALUES ($1::uuid,$2,$3,$4::uuid,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            delivery_address,delivery_city,delivery_state,delivery_lga,delivery_postcode,delivery_note,subtotal_kobo)
+           VALUES ($1::uuid,$2,$3,$4::uuid,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
           [id,number,tokenHash,input.idempotencyKey,input.customer.fullName,input.customer.phone,
             input.customer.email.toLowerCase(),input.fulfilment.address,input.fulfilment.city,
-            input.fulfilment.state,input.fulfilment.postcode || null,input.fulfilment.deliveryNote || null,subtotalKobo],
+            canonicalizeNigerianState(input.fulfilment.state),canonicalizeNigerianLga(input.fulfilment.state,input.fulfilment.lga),input.fulfilment.postcode || null,input.fulfilment.deliveryNote || null,subtotalKobo],
         );
         for (const line of lines) {
           const reservationId = randomUUID();
@@ -226,7 +235,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     } catch (error) {
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
       const message = error instanceof Error ? error.message : "guest_checkout_failed";
-      const safe = ["guest_checkout_idempotency_conflict","product_or_zuba_stock_unavailable","insufficient_stock"].includes(message)
+      const safe = ["guest_checkout_idempotency_conflict","arftech_dispatch_location_unavailable","insufficient_stock"].includes(message)
         ? message : "guest_checkout_temporarily_unavailable";
       return fail(res, status >= 400 && status < 500 ? status : 503, safe);
     }
@@ -287,20 +296,52 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           || order.delivery_quote_status === "accepted") {
           throw Object.assign(new Error("guest_order_not_eligible_for_delivery_quote"), { statusCode: 409 });
         }
-        const rateResult = await tx.query<{ amount_kobo: string | number }>(
-          `SELECT amount_kobo
-           FROM public.store_delivery_state_rates
-           WHERE is_active=true AND service_level='normal'
-             AND lower(trim(dispatch_state)) IN ('fct','federal capital territory')
-             AND lower(trim(destination_state))=lower(trim($1))
-           LIMIT 1`,
-          [order.delivery_state],
+        // Eligibility is read only from the server-created stock reservation snapshots.
+        // Every order line must be free-shipping eligible for the whole delivery to be free.
+        const eligibility = await tx.query<{
+          item_count: number; active_reservation_count: number; all_free_shipping: boolean | null;
+          dispatch_state_count: number; dispatch_state: string | null;
+        }>(
+          `SELECT count(i.id)::int AS item_count,
+                  count(r.id) FILTER (WHERE r.status='reserved' AND r.expires_at>now())::int AS active_reservation_count,
+                  bool_and(r.location_snapshot->>'freeShipping' = 'true')
+                    FILTER (WHERE r.id IS NOT NULL) AS all_free_shipping,
+                  count(DISTINCT lower(trim(r.location_snapshot->>'state')))
+                    FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL)::int AS dispatch_state_count,
+                  min(trim(r.location_snapshot->>'state'))
+                    FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL) AS dispatch_state
+           FROM public.store_guest_order_items i
+           LEFT JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
+           WHERE i.order_id=$1::uuid`,
+          [id.data],
         );
-        const rate = rateResult.rows[0];
-        if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) {
-          throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+        const eligibilityRow = eligibility.rows[0];
+        if (!eligibilityRow || eligibilityRow.item_count < 1
+          || eligibilityRow.active_reservation_count !== eligibilityRow.item_count) {
+          throw Object.assign(new Error("guest_order_stock_reservations_expired"), { statusCode: 409 });
         }
-        const amount = Number(rate.amount_kobo);
+        let amount = 0;
+        if (eligibilityRow.all_free_shipping !== true) {
+          // A non-free order must have one verified dispatch origin. Mixed-origin
+          // baskets need an explicit multi-origin pricing policy; never guess a fee.
+          if (eligibilityRow.dispatch_state_count !== 1 || !eligibilityRow.dispatch_state) {
+            throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+          }
+          const rateResult = await tx.query<{ amount_kobo: string | number }>(
+            `SELECT amount_kobo
+             FROM public.store_delivery_state_rates
+             WHERE is_active=true AND service_level='normal'
+               AND lower(trim(dispatch_state))=lower(trim($1))
+               AND lower(trim(destination_state))=lower(trim($2))
+             LIMIT 1`,
+            [eligibilityRow.dispatch_state, order.delivery_state],
+          );
+          const rate = rateResult.rows[0];
+          if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) {
+            throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+          }
+          amount = Number(rate.amount_kobo);
+        }
         const expiresAt = new Date(Date.now() + 15 * 60_000);
         await tx.query(
           `UPDATE public.store_guest_orders
@@ -317,7 +358,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "delivery_quote_failed";
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
-      const safe = ["guest_order_not_found","guest_order_not_eligible_for_delivery_quote","delivery_rates_unavailable"].includes(message)
+      const safe = ["guest_order_not_found","guest_order_not_eligible_for_delivery_quote","guest_order_stock_reservations_expired","delivery_rates_unavailable"].includes(message)
         ? message : "delivery_quote_temporarily_unavailable";
       return fail(res, status >= 400 && status < 500 ? status : 503, safe);
     }
@@ -353,7 +394,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         if (current.status !== "awaiting_delivery_quote" || current.payment_status !== "pending"
           || current.stock_commit_status !== "pending" || current.delivery_quote_status !== "quoted"
           || !Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()
-          || !Number.isSafeInteger(quoteAmount) || quoteAmount <= 0
+          || !Number.isSafeInteger(quoteAmount) || quoteAmount < 0
           || !Number.isSafeInteger(subtotal) || subtotal <= 0
           || !Number.isSafeInteger(subtotal + quoteAmount)) {
           throw Object.assign(new Error("delivery_quote_not_acceptable"), { statusCode: 409 });
@@ -374,6 +415,29 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           || reservations.rows.length !== Number(itemCount.rows[0]?.count ?? 0)) {
           throw Object.assign(new Error("guest_order_stock_reservations_expired"), { statusCode: 409 });
         }
+        if (quoteAmount === 0) {
+          // Revalidate the trusted entitlement at acceptance, not only when the quote was created.
+          // Reservation rows are already locked above; every order line must still be free-shipping eligible.
+          const freeShipping = await tx.query<{
+            item_count: number; active_reservation_count: number; all_free_shipping: boolean | null;
+          }>(
+            `SELECT count(i.id)::int AS item_count,
+                    count(r.id) FILTER (WHERE r.status='reserved' AND r.expires_at>now())::int AS active_reservation_count,
+                    bool_and(r.location_snapshot->>'freeShipping' = 'true')
+                      FILTER (WHERE r.id IS NOT NULL) AS all_free_shipping
+             FROM public.store_guest_order_items i
+             LEFT JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
+             WHERE i.order_id=$1::uuid`,
+            [id.data],
+          );
+          const eligibility = freeShipping.rows[0];
+          if (!eligibility
+            || eligibility.item_count < 1
+            || eligibility.active_reservation_count !== eligibility.item_count
+            || eligibility.all_free_shipping !== true) {
+            throw Object.assign(new Error("guest_order_free_shipping_entitlement_invalid"), { statusCode: 409 });
+          }
+        }
         const updated = await tx.query<{ id: string; grand_total_kobo: string | number }>(
           `UPDATE public.store_guest_orders
            SET delivery_quote_status='accepted',delivery_total_kobo=$2,
@@ -390,7 +454,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "delivery_quote_acceptance_failed";
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
-      const safe = ["guest_order_not_found", "delivery_quote_not_acceptable", "guest_order_stock_reservations_expired"].includes(message)
+      const safe = ["guest_order_not_found", "delivery_quote_not_acceptable", "guest_order_stock_reservations_expired", "guest_order_free_shipping_entitlement_invalid"].includes(message)
         ? message : "delivery_quote_acceptance_temporarily_unavailable";
       return fail(res, status >= 400 && status < 500 ? status : 503, safe);
     }

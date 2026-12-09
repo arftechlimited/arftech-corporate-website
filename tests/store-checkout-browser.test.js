@@ -38,10 +38,16 @@ async function openStore({ multi = false } = {}) {
   const page = await browser.newPage()
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   await page.goto(base + '/store.html')
   await page.locator('#store-products').waitFor()
+  await page.waitForFunction(() => {
+    const guest = document.querySelector('[data-guest-checkout]')
+    return guest instanceof HTMLButtonElement && !guest.disabled
+  })
   await page.evaluate((multi) => {
     const root=document.querySelector('#store-products')
     const addCard=(id,name,price,stock) => {
@@ -64,7 +70,7 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
   const calls=[]
   const orderId='11111111-1111-4111-8111-111111111111'
   await page.locator('[data-cart-plus="22222222-2222-4222-8222-222222222222"]').click()
-  await page.route('https://arftech-platform-api-mc83.onrender.com/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(), url=new URL(req.url()), path=url.pathname, method=req.method()
     calls.push({path,method,body:req.postDataJSON?.()})
     if(method==='OPTIONS') {
@@ -98,6 +104,7 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
   await page.locator('[data-guest-form] input[name="address"]').fill('2 Test Road')
   await page.locator('[data-guest-form] input[name="city"]').fill('Abuja')
   await page.locator('[data-guest-form] select[name="state"]').selectOption('FCT')
+  await page.locator('[data-guest-form] select[name="lga"]').selectOption('Abuja Municipal')
   await page.locator('[data-guest-form] button[type="submit"]').click()
   await page.locator('[data-guest-normal]').click()
   await page.locator('[data-accept-quote]').waitFor({state:'visible'})
@@ -125,7 +132,7 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
-  await page.route('https://arftech-platform-api-mc83.onrender.com/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
@@ -162,7 +169,7 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   const orderId='33333333-3333-4333-8333-333333333333'
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
     route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
-  await page.route('https://arftech-platform-api-mc83.onrender.com/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization']})
     if(method==='OPTIONS') {
@@ -204,10 +211,14 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   await page.locator('[data-wallet-form] input[name="email"]').fill('wallet-e2e@example.invalid')
   await page.locator('[data-wallet-form] input[name="street"]').fill('3 Test Road')
   await page.locator('[data-wallet-form] input[name="city"]').fill('Abuja')
-  await page.locator('[data-wallet-form] input[name="state"]').fill('FCT')
+  await page.locator('[data-wallet-form] select[name="state"]').selectOption('FCT')
+  await page.locator('[data-wallet-form] select[name="lga"]').selectOption('Abuja Municipal')
   assert.equal(await page.locator('[data-wallet-location]').count(),0,'Wallet checkout must not ask customers to choose a dispatch location')
   await page.locator('[data-wallet-form] button[type="submit"]').click()
   await page.locator('[data-wallet-accept]').waitFor({state:'visible'})
+  const automaticQuote=calls.find(x=>x.path.endsWith('/delivery-quote/automatic')&&x.method==='POST')
+  assert.ok(automaticQuote,'Wallet checkout must request its delivery quote automatically after delivery details are submitted')
+  assert.equal(automaticQuote.body.serviceLevel,'normal')
   assert.match(await page.locator('[data-wallet-totals]').innerText(),/₦125\.00/)
   await page.locator('[data-wallet-accept]').click()
   await page.getByText(/Payment successful/).waitFor({timeout:5000}).catch(async () => {
@@ -235,6 +246,8 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   ]
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products})}))
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   await page.goto(base + '/store.html')
@@ -248,5 +261,26 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
     'enquiry-only products must not display invented zero-stock information')
   assert.equal(await card('Purchasable product').locator('.store-pay-button').count(),1)
   assert.equal(await card('Purchasable product').locator('.store-enquire-button').count(),1)
+  await page.close()
+})
+
+test('browser E2E: public checkout controls stay hidden while the platform release switch is off', async () => {
+  const page = await browser.newPage()
+  const products = [{
+    id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Available but checkout paused',
+    price:'100.00',stockQuantity:8,paymentEnabled:true,category:'Agriculture',
+    description:'A published product with stock and price'
+  }]
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products})}))
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:false,walletEnabled:false,available:false})}))
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
+  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  await page.goto(base + '/store.html')
+  const card=page.locator('.store-product-card').filter({has:page.getByRole('heading',{name:'Available but checkout paused'})})
+  await card.waitFor()
+  assert.equal(await card.locator('.store-pay-button').count(),0)
+  assert.equal(await card.locator('.store-enquire-button').count(),1)
   await page.close()
 })

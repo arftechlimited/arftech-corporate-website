@@ -21,7 +21,7 @@ test("catalogue checkout buttons carry product identity, server price and stock 
 });
 
 test("guest checkout collects customer contact and Nigerian delivery details", () => {
-  for (const field of ["fullName", "phone", "email", "address", "city", "state"]) {
+  for (const field of ["fullName", "phone", "email", "address", "city", "state", "lga"]) {
     assert.match(checkout, new RegExp('name="' + field + '"'));
   }
   assert.match(checkout, /\/api\/store\/guest-checkout/);
@@ -64,7 +64,8 @@ test("authenticated Wallet checkout checks balance and completes from one checko
 
 test("checkout UI points to the official ARFTECH platform API without changing catalogue API", () => {
   assert.match(html, /arftech-platform-api-base/);
-  assert.match(html, /https:\/\/arftech-platform-api-mc83\.onrender\.com/);
+  assert.match(html, /https:\/\/api\.arftech\.com\.ng/);
+  assert.doesNotMatch(html, /onrender\.com/i);
   assert.match(html, /arftech-catalogue-api-base/);
 });
 
@@ -81,4 +82,23 @@ test("Wallet Add Money opens the current funding dialog after the wallet rendere
   assert.match(accountLive, /dialog && dialog.contains\(panel\)/);
   assert.match(accountLive, /dialog\.replaceChildren\(\)/);
   assert.doesNotMatch(accountLive, /wallet-funding-dialog"\)\?\.remove\(\)/);
+});
+
+test("guest and Wallet checkout load the attributed Nigeria State/LGA dataset and cascade LGA choices", () => {
+  assert.match(checkout, /data\/nigeria-state-lgas\.json/);
+  assert.match(checkout, /stateSelect\.addEventListener\("change"/);
+  assert.match(checkout, /name="lga"/);
+  assert.match(checkout, /lga: String\(fields\.get\("lga"\)\)/);
+  assert.match(checkout, /nigeria_location_data_invalid/);
+});
+
+test("Wallet checkout automatically requests delivery pricing and hides options for verified free shipping", () => {
+  assert.match(checkout, /pollAuthenticatedQuote\(\)/);
+  assert.match(checkout, /requestAutomaticDeliveryQuote\("normal", "wallet"\)/);
+  assert.match(checkout, /\/api\/customer\/orders\//);
+  assert.match(checkout, /\/delivery-quote\/automatic/);
+  assert.match(checkout, /Number\.isSafeInteger\(Number\(order\.delivery_quote_amount_kobo\)\) && Number\(order\.delivery_quote_amount_kobo\) >= 0/);
+  assert.match(checkout, /const freeShipping = delivery === 0/);
+  assert.match(checkout, /deliveryOptions\.hidden = freeShipping/);
+  assert.match(checkout, /qualifies for ARFTECH free shipping/);
 });

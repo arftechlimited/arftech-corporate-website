@@ -339,6 +339,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]),
     stockQuantity: z.number().int().min(0).max(100000000).default(0),
     isActive: z.boolean().default(true),
+    freeShipping: z.boolean().default(false),
   });
 
   router.get("/catalogue/products/:productId/locations", requireAuthenticated, async (req, res) => {
@@ -349,7 +350,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     try {
       const rows = await db.query(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,l.unit_price::text AS unit_price,
-                l.stock_quantity,l.is_active,l.created_at,l.updated_at
+                l.stock_quantity,l.is_active,l.free_shipping,l.created_at,l.updated_at
          FROM catalogue_product_locations l
          JOIN catalogue_products p ON p.id=l.product_id
          WHERE l.product_id=$1::uuid AND p.organisation_id=$2::uuid
@@ -359,7 +360,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
       res.status(200).json({ locations: rows.rows.map((row: any) => ({
         id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
         dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
-        stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+        stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
         createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
       })) });
     } catch {
@@ -374,6 +375,11 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
     const parsed = ProductLocationSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "invalid_product_location", details: parsed.error.flatten() }); return; }
+    // A newly created location cannot inherit an approved entitlement: only the
+    // two pre-approved product/location ID pairs may ever carry free shipping.
+    if (parsed.data.freeShipping === true) {
+      res.status(403).json({ error: "free_shipping_entitlement_requires_approved_location" }); return;
+    }
     try {
       const location = await db.transaction(async tx => {
         const product = await tx.query<{ id: string }>(
@@ -385,18 +391,18 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
         const input = parsed.data;
         const saved = await tx.query(
           `INSERT INTO catalogue_product_locations
-           (id,product_id,state,city,stock_location,dispatch_point,unit_price,stock_quantity,is_active)
-           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9)
+           (id,product_id,state,city,stock_location,dispatch_point,unit_price,stock_quantity,is_active,free_shipping)
+           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9,$10::boolean)
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
-                     stock_quantity,is_active,created_at,updated_at`,
+                     stock_quantity,is_active,free_shipping,created_at,updated_at`,
           [randomUUID(), productId, input.state, input.city, input.stockLocation, input.dispatchPoint,
-            String(input.unitPrice), input.stockQuantity, input.isActive]);
+            String(input.unitPrice), input.stockQuantity, input.isActive, input.freeShipping]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_insert_failed");
         return {
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
-          stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+          stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
           createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
@@ -421,6 +427,17 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     if (!parsed.success || Object.keys(parsed.data || {}).length === 0) {
       res.status(400).json({ error: "invalid_product_location_update", details: parsed.success ? undefined : parsed.error.flatten() }); return;
     }
+    if (parsed.data.freeShipping !== undefined) {
+      if (!principal.roles.includes("super_admin")) {
+        res.status(403).json({ error: "free_shipping_entitlement_requires_super_admin" }); return;
+      }
+      const approvedPair =
+        (productId === "4ca0733e-30e8-4158-be16-e124d20f4b42" && locationId === "1af609f9-ca91-423f-9dcf-7bbda74c6724") ||
+        (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554");
+      if (parsed.data.freeShipping === true && !approvedPair) {
+        res.status(403).json({ error: "free_shipping_product_location_pair_not_approved" }); return;
+      }
+    }
     try {
       const location = await db.transaction(async tx => {
         const found = await tx.query<{ id: string }>(
@@ -433,6 +450,20 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
           [locationId, productId, principal.organisationId]);
         if (!found.rows[0]) throw new Error("product_location_not_found");
         const input = parsed.data;
+        let entitlementActorId: string | null = null;
+        if (input.freeShipping !== undefined) {
+          const actor = await tx.query<{ id: string }>(
+            `SELECT u.id FROM platform_users u
+             JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+             JOIN organisations o ON o.id=m.organisation_id
+             WHERE u.identity_subject=$2 AND u.is_active=true
+               AND m.membership_status='active' AND o.status='active'
+               AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='super_admin')
+             LIMIT 1 FOR SHARE OF u,m`,
+            [principal.organisationId, principal.subject]);
+          entitlementActorId = actor.rows[0]?.id || null;
+          if (!entitlementActorId) throw new Error("catalogue_permission_denied");
+        }
         if (input.stockQuantity !== undefined) {
           const active = await tx.query<{ count: string }>(
             `SELECT count(*)::text AS count
@@ -448,20 +479,30 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
              dispatch_point=COALESCE($6,dispatch_point),
              unit_price=COALESCE($7::numeric,unit_price),
              stock_quantity=COALESCE($8::integer,stock_quantity),
-             is_active=COALESCE($9::boolean,is_active), updated_at=now()
+             is_active=COALESCE($9::boolean,is_active),
+             free_shipping=COALESCE($10::boolean,free_shipping), updated_at=now()
            WHERE id=$1::uuid AND product_id=$2::uuid
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
-                     stock_quantity,is_active,created_at,updated_at`,
+                     stock_quantity,is_active,free_shipping,created_at,updated_at`,
           [locationId, productId, input.state ?? null, input.city ?? null,
             input.stockLocation ?? null, input.dispatchPoint ?? null,
             input.unitPrice === undefined ? null : String(input.unitPrice),
-            input.stockQuantity ?? null, input.isActive ?? null]);
+            input.stockQuantity ?? null, input.isActive ?? null, input.freeShipping ?? null]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_not_found");
+        if (input.freeShipping !== undefined && entitlementActorId) {
+          await tx.query(
+            `INSERT INTO audit_events
+             (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+             VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.location_free_shipping_updated',
+               'catalogue_product_location',$4,'success',$5,$6::jsonb)`,
+            [randomUUID(), principal.organisationId, entitlementActorId, row.id, randomUUID(),
+              JSON.stringify({ productId, locationId, freeShipping: row.free_shipping === true })]);
+        }
         return {
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
-          stockQuantity: Number(row.stock_quantity), isActive: row.is_active,
+          stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
           createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
@@ -473,6 +514,9 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
       }
       if (error instanceof Error && error.message === "location_has_active_reservations") {
         res.status(409).json({ error: "location_has_active_reservations" }); return;
+      }
+      if (error instanceof Error && error.message === "catalogue_permission_denied") {
+        res.status(403).json({ error: "catalogue_permission_denied" }); return;
       }
       res.status(503).json({ error: "product_location_update_temporarily_unavailable" });
     }

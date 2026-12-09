@@ -12,19 +12,23 @@ interface StockDatabase {
   transaction<T>(work: (tx: StockTx) => Promise<T>): Promise<T>;
 }
 const Uuid = z.string().uuid();
+function isApprovedFreeShippingPair(productId: string, locationId: string): boolean {
+  return (productId === "4ca0733e-30e8-4158-be16-e124d20f4b42" && locationId === "1af609f9-ca91-423f-9dcf-7bbda74c6724") ||
+    (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554");
+}
 const ReserveSchema = z.object({
   action: z.literal("reserve"),
   productId: Uuid,
   orderReference: Uuid,
   idempotencyKey: z.string().regex(/^[0-9a-f]{64}$/),
   quantity: z.number().int().min(1).max(100000),
-  locationId: Uuid.optional(),
+  locationId: Uuid,
   customerId: z.string().min(1).max(200).optional(),
   guestTokenHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
 }).strict().superRefine((value, context) => {
   const hasCustomer = typeof value.customerId === "string";
   const hasGuestToken = typeof value.guestTokenHash === "string";
-  if (hasCustomer === hasGuestToken || (hasGuestToken && value.locationId)) {
+  if (hasCustomer === hasGuestToken) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
       message: "exactly_one_customer_or_guest_identity_required",
@@ -130,21 +134,21 @@ export function createCatalogueStockReservationRouter(
           let unitPrice = product.price;
           let availableStock = Number(product.stock_quantity);
           let locationId: string|null = null;
-          let locationSnapshot: Record<string,string>|null = null;
+          let locationSnapshot: Record<string,unknown>|null = null;
           if (input.locationId) {
-            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string}>(
-              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point
+            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string;free_shipping:boolean}>(
+              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping
                FROM public.catalogue_product_locations
                WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true FOR UPDATE`,[input.locationId,input.productId]);
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
             unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point};
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};
           } else {
             // ARFTECH operations selects dispatch for every checkout: Zuba, Gwagwalada, FCT.
             // Resolve it privately for guest and authenticated orders; customers never choose a location.
-            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string}>(
-              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point
+            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string;free_shipping:boolean}>(
+              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping
                FROM public.catalogue_product_locations
                WHERE product_id=$1::uuid AND is_active=true
                  AND lower(state) IN ('fct','federal capital territory')
@@ -156,7 +160,7 @@ export function createCatalogueStockReservationRouter(
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('arftech_dispatch_location_unavailable'),{statusCode:409});
             unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point};
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};;
           }
           // The actual dispatch location is authoritative for both price and stock.
           // Never reserve a product whose location has no valid selling price or stock.
@@ -167,7 +171,7 @@ export function createCatalogueStockReservationRouter(
           const replay = await tx.query<{
             id: string; order_reference: string; quantity: number; customer_id: string | null;
             guest_token_hash: string | null; status: string; expires_at: Date | string;
-            product_name: string; unit_price: string; location_id:string|null; location_snapshot:Record<string,string>|null;
+            product_name: string; unit_price: string; location_id:string|null; location_snapshot:Record<string,unknown>|null;
           }>(
             `SELECT id,order_reference,quantity,customer_id,guest_token_hash,status,expires_at,
                     product_name,unit_price::text AS unit_price,location_id,location_snapshot
