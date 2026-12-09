@@ -133,7 +133,7 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
         prices: result.rows.map(row => ({
           item_key: row.item_key,
           currency: row.currency,
-          selling_price_kobo: Number(row.customer_price_kobo),
+          customer_price_kobo: Number(row.customer_price_kobo),
           version: Number(row.version),
           approved_at: new Date(row.approved_at).toISOString(),
         })),
