@@ -125,6 +125,44 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     } catch { return res.status(503).json({ error: "markup_override_save_failed" }); }
   });
 
+
+  router.delete("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (req, res) => {
+    const schema = z.object({
+      category: z.enum(["airtime", "data", "other_services"]),
+      scopeType: z.enum(["network", "item", "service"]),
+      scopeKey: z.string().trim().min(1).max(160).transform(value => value.toLowerCase()),
+    });
+    const parsed = schema.safeParse(req.query);
+    if (!parsed.success || !validOverride(parsed.data.category, parsed.data.scopeType, parsed.data.scopeKey)) {
+      return res.status(400).json({ error: "invalid_markup_override_scope" });
+    }
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const removed = await db.transaction(async tx => {
+        const current = await tx.query<{ markup_basis_points: number | string }>(
+          `SELECT markup_basis_points FROM airtime_data_markup_overrides
+           WHERE category=$1 AND scope_type=$2 AND scope_key=$3 FOR UPDATE`,
+          [parsed.data.category, parsed.data.scopeType, parsed.data.scopeKey],
+        );
+        if (!current.rows[0]) return false;
+        await tx.query(
+          `DELETE FROM airtime_data_markup_overrides WHERE category=$1 AND scope_type=$2 AND scope_key=$3`,
+          [parsed.data.category, parsed.data.scopeType, parsed.data.scopeKey],
+        );
+        await tx.query(
+          `INSERT INTO airtime_data_markup_override_history
+           (category, scope_type, scope_key, markup_basis_points, changed_by, action)
+           VALUES ($1,$2,$3,$4,$5,'deleted')`,
+          [parsed.data.category, parsed.data.scopeType, parsed.data.scopeKey,
+            Number(current.rows[0].markup_basis_points), req.principal!.subject],
+        );
+        return true;
+      });
+      if (!removed) return res.status(404).json({ error: "markup_override_not_found" });
+      return res.status(200).json({ status: "override_removed_category_rate_will_apply" });
+    } catch { return res.status(503).json({ error: "markup_override_remove_failed" }); }
+  });
+
   router.get("/admin/airtime-data-pricing", requireAnyRole("super_admin"), async (_req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
