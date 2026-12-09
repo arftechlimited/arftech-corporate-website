@@ -113,7 +113,35 @@
   productRoot.parentElement.insertBefore(cartButton, productRoot);
 
   const state = { cart: [], product: null, productLocations: [], orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
+  const checkoutModes = { guest: false, wallet: false, available: false };
   const $ = (selector) => dialog.querySelector(selector);
+  const guestChoice = $("[data-guest-checkout]");
+  const walletChoice = $("[data-wallet-checkout]");
+  guestChoice.disabled = true;
+  walletChoice.disabled = true;
+  cartButton.disabled = true;
+  async function loadCheckoutAvailability() {
+    if (!apiBase) return;
+    try {
+      const response = await fetch(apiBase + "/api/store/checkout/status", {
+        headers: { Accept: "application/json" }, cache: "no-store"
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) return;
+      checkoutModes.guest = result.guestEnabled === true;
+      checkoutModes.wallet = result.walletEnabled === true;
+      checkoutModes.available = result.available === true && (checkoutModes.guest || checkoutModes.wallet);
+    } catch {
+      // Fail closed: no purchase route is shown without the platform's live switch.
+    }
+    guestChoice.hidden = !checkoutModes.guest;
+    walletChoice.hidden = !checkoutModes.wallet;
+    guestChoice.disabled = !checkoutModes.guest;
+    walletChoice.disabled = !checkoutModes.wallet;
+    cartButton.disabled = !checkoutModes.available || state.cart.length === 0;
+    if (!checkoutModes.available) cartButton.hidden = true;
+  }
+  void loadCheckoutAvailability();
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
   const escapeHTML = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -255,7 +283,7 @@
     status(state.cart.length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
   });
   cartButton.addEventListener("click", () => {
-    if (!state.cart.length) return;
+    if (!checkoutModes.available || !state.cart.length) return;
     state.product = state.cart[0];
     renderCart();
     showPanel("choices");
@@ -326,6 +354,7 @@
     const button = event.target.closest(".store-pay-button");
     if (!button || button.disabled) return;
     event.preventDefault();
+    if (!checkoutModes.available) { status("Checkout is currently unavailable. You can still enquire about this product."); return; }
     if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before adding more products."); return; }
     const card = button.closest(".store-product-card");
     const product = {
