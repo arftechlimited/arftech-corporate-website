@@ -7,7 +7,7 @@ CREATE TABLE airtime_data_price_versions (
   item_key text NOT NULL CHECK (item_key = lower(item_key)),
   category text NOT NULL CHECK (category IN ('airtime', 'data')),
   CHECK (
-    (category = 'airtime' AND item_key ~ '^airtime:[0-9]{1,3}:[1-9][0-9]{0,7}
+    (category = 'airtime' AND item_key ~ '^airtime:[0-9]{1,3}:[1-9][0-9]{0,7}$')
     OR
     (category = 'data' AND item_key ~ '^data:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$')
   ),
