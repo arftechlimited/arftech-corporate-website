@@ -220,7 +220,7 @@ async function startAuthorizedCatalogueServer(roles: string[]) {
     (req as typeof req & { principal?: unknown }).principal = {
       organisationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       subject: "staff-subject",
-      roles,
+      roles: roles as never,
     };
     next();
   });
