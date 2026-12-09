@@ -704,10 +704,6 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     showSectionNote("#airtime-purchase-note", error.message || "The approved airtime price is temporarily unavailable. No wallet funds were used.", "error");
     return;
   }
-  const walletCharge = Number(airtimeQuote.selling_price_kobo) / 100;
-  if (!window.confirm("Confirm " + networkName + " airtime of ₦" + amount.toLocaleString("en-NG") + " for " + mobileno +
-    "? Your ARFTECH Wallet will be charged ₦" + walletCharge.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ".")) return;
-
   const fingerprint = [network, mobileno, amount].join("|");
   const storedRequest = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
   let pendingRequest = null;
@@ -733,17 +729,22 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     pendingRequest.fingerprint = fingerprint;
   }
   if (!Number.isSafeInteger(Number(pendingRequest.expected_selling_price_kobo))) {
-    pendingRequest.expected_selling_price_kobo = Number(airtimeQuote.selling_price_kobo);
+    showSectionNote("#airtime-purchase-note", "An earlier airtime request has no saved confirmed Wallet price. To avoid changing its charge or duplicating a purchase, it cannot be retried from this screen. Please contact support with the original request reference.", "error");
+    return;
   }
   sessionStorage.setItem(AIRTIME_REQUEST_STORAGE_KEY, JSON.stringify(pendingRequest));
   const requestId = pendingRequest.request_id;
+  const confirmedCharge = Number(pendingRequest.expected_selling_price_kobo);
+  const walletCharge = confirmedCharge / 100;
+  if (!window.confirm("Confirm " + networkName + " airtime of ₦" + amount.toLocaleString("en-NG") + " for " + mobileno +
+    "? Your ARFTECH Wallet will be charged ₦" + walletCharge.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ".")) return;
   button.disabled = true;
   button.textContent = "Processing airtime…";
   showSectionNote("#airtime-purchase-note", "Submitting your request to Arewa Smart. Please do not close this page.");
   try {
     const result = await customerRequest("/api/customer/airtime/purchase", {
       method: "POST",
-      body: { network, mobileno, amount, request_id: requestId, expected_selling_price_kobo: Number(airtimeQuote.selling_price_kobo) },
+      body: { network, mobileno, amount, request_id: requestId, expected_selling_price_kobo: confirmedCharge },
     });
     const order = result.order || {};
     if (order.status === "success") {
@@ -896,7 +897,8 @@ function ensureDataCheckoutControls() {
     if (!pending) {
       pending = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint, expected_selling_price_kobo: currentSellingPriceKobo };
     } else if (!Number.isSafeInteger(Number(pending.expected_selling_price_kobo))) {
-      pending.expected_selling_price_kobo = currentSellingPriceKobo;
+      showSectionNote("#data-purchase-note", "An earlier data request has no saved confirmed Wallet price. To avoid changing its charge or duplicating a purchase, it cannot be retried from this screen. Please contact support with the original request reference.", "error");
+      return;
     }
     sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, JSON.stringify(pending));
     const description = selected.network.label + " " + selected.plan.name + " for " + mobileno;
