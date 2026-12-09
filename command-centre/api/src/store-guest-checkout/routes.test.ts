@@ -233,6 +233,36 @@ test("guest delivery acceptance refuses expired or missing stock reservations", 
   });
 });
 
+test("zero delivery quote acceptance revalidates every reservation free-shipping entitlement", async () => {
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            payment_status: "pending", delivery_quote_status: "quoted", delivery_quote_amount_kobo: 0,
+            delivery_quote_expires_at: new Date(Date.now() + 60_000), subtotal_kobo: 2500, stock_commit_status: "pending" }] };
+        }
+        if (sql.includes("JOIN public.catalogue_checkout_stock_reservations")) return { rows: [{ id: "reservation-1" }] };
+        if (sql.includes("count(*)")) return { rows: [{ count: 1 }] };
+        if (sql.includes("bool_and(r.location_snapshot")) {
+          return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false }] };
+        }
+        throw new Error("zero_quote_must_not_be_accepted");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ accept: true }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "guest_order_free_shipping_entitlement_invalid" });
+  });
+});
+
 test("non-free guest delivery quotes use the trusted reservation dispatch state", async () => {
   let rateValues: readonly unknown[] | undefined;
   const database = {
