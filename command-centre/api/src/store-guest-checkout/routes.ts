@@ -415,6 +415,29 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
           || reservations.rows.length !== Number(itemCount.rows[0]?.count ?? 0)) {
           throw Object.assign(new Error("guest_order_stock_reservations_expired"), { statusCode: 409 });
         }
+        if (quoteAmount === 0) {
+          // Revalidate the trusted entitlement at acceptance, not only when the quote was created.
+          // Reservation rows are already locked above; every order line must still be free-shipping eligible.
+          const freeShipping = await tx.query<{
+            item_count: number; active_reservation_count: number; all_free_shipping: boolean | null;
+          }>(
+            `SELECT count(i.id)::int AS item_count,
+                    count(r.id) FILTER (WHERE r.status='reserved' AND r.expires_at>now())::int AS active_reservation_count,
+                    bool_and(r.location_snapshot->>'freeShipping' = 'true')
+                      FILTER (WHERE r.id IS NOT NULL) AS all_free_shipping
+             FROM public.store_guest_order_items i
+             LEFT JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
+             WHERE i.order_id=$1::uuid`,
+            [id.data],
+          );
+          const eligibility = freeShipping.rows[0];
+          if (!eligibility
+            || eligibility.item_count < 1
+            || eligibility.active_reservation_count !== eligibility.item_count
+            || eligibility.all_free_shipping !== true) {
+            throw Object.assign(new Error("guest_order_free_shipping_entitlement_invalid"), { statusCode: 409 });
+          }
+        }
         const updated = await tx.query<{ id: string; grand_total_kobo: string | number }>(
           `UPDATE public.store_guest_orders
            SET delivery_quote_status='accepted',delivery_total_kobo=$2,
@@ -431,7 +454,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "delivery_quote_acceptance_failed";
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
-      const safe = ["guest_order_not_found", "delivery_quote_not_acceptable", "guest_order_stock_reservations_expired"].includes(message)
+      const safe = ["guest_order_not_found", "delivery_quote_not_acceptable", "guest_order_stock_reservations_expired", "guest_order_free_shipping_entitlement_invalid"].includes(message)
         ? message : "delivery_quote_acceptance_temporarily_unavailable";
       return fail(res, status >= 400 && status < 500 ? status : 503, safe);
     }
