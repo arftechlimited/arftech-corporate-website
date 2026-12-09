@@ -18,7 +18,7 @@ const PriceInput = z.object({
 }).refine(value => {
   const key = value.itemKey.toLowerCase();
   return value.category === "airtime"
-    ? /^airtime:[a-z0-9_-]+:[1-9][0-9]{0,7}$/.test(key)
+    ? /^airtime:(?:[0-9]{1,3}|[a-z0-9_-]+):[1-9][0-9]{0,7}$/.test(key)
     : /^data:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
 }, { message: "Item key must be a canonical airtime or data key" });
 
