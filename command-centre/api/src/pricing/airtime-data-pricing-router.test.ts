@@ -116,10 +116,14 @@ test("internal feed authenticates and publishes approved selling prices with ver
     }] }),
     transaction: async () => ({ rows: [] }),
   };
-  await withServer(createInternalAirtimeDataPricingRouter(db as never, "sync-secret"), undefined, async url => {
+  await withServer(createInternalAirtimeDataPricingRouter(db as never, "short-secret"), undefined, async url => {
+    const response = await fetch(url + "/", { headers: { "x-arftech-pricing-key": "short-secret" } });
+    assert.equal(response.status, 401);
+  });
+  await withServer(createInternalAirtimeDataPricingRouter(db as never, "sync-secret-that-is-at-least-32-chars"), undefined, async url => {
     const denied = await fetch(url + "/");
     assert.equal(denied.status, 401);
-    const accepted = await fetch(url + "/", { headers: { "x-arftech-pricing-key": "sync-secret" } });
+    const accepted = await fetch(url + "/", { headers: { "x-arftech-pricing-key": "sync-secret-that-is-at-least-32-chars" } });
     assert.equal(accepted.status, 200);
     assert.equal(accepted.headers.get("cache-control"), "no-store");
     const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
