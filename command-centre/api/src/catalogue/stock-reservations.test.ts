@@ -229,6 +229,28 @@ test("guest reservation uses the explicit approved Zuba dispatch location", asyn
   } finally { server.close(); await once(server, "close"); }
 });
 
+test("guest reservation selects the authorised Zuba dispatch location when locationId is omitted", async () => {
+  const state = fakeDatabase();
+  const { server, url } = await start(state.db);
+  try {
+    const response = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+        idempotencyKey: "d".repeat(64), guestTokenHash: "c".repeat(64), quantity: 1 }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { locationId: string; locationSnapshot: { state: string; city: string; dispatchPoint: string; freeShipping: boolean } };
+    assert.equal(body.locationId, locationId);
+    assert.equal(body.locationSnapshot.state, "FCT");
+    assert.equal(body.locationSnapshot.city, "Zuba");
+    assert.equal(body.locationSnapshot.dispatchPoint, "Zuba depot");
+    assert.equal(body.locationSnapshot.freeShipping, true);
+    assert.equal(state.getLocationStock(), 5);
+    assert.equal(state.getStock(), 8);
+  } finally { server.close(); await once(server, "close"); }
+});
+
 test("guest cannot submit a dispatch location without the private stock-service credential", async () => {
   const state = fakeDatabase();
   const { server, url } = await start(state.db);
