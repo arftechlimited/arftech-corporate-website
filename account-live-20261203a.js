@@ -874,7 +874,13 @@ function ensureDataCheckoutControls() {
     try {
       const result = await customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(selected.network.key), {
         method: "POST",
-        body: { network: selected.network.key, mobileno, bundle: selected.plan.code, request_id: pending.request_id },
+        body: {
+          network: selected.network.key,
+          mobileno,
+          bundle: selected.plan.code,
+          request_id: pending.request_id,
+          expected_selling_price_kobo: Number(selected.plan.amount_kobo),
+        },
       });
       const order = result.order || {};
       if (order.status === "success") {
@@ -891,7 +897,7 @@ function ensureDataCheckoutControls() {
       }
     } catch (error) {
       const message = error.message || "Data purchase could not be completed.";
-      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable|arewa rejected the data purchase|data purchase was rejected|wallet reservation has been released/i.test(message)) {
+      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable|service_price_changed|invalid_expected_service_price|arewa rejected the data purchase|data purchase was rejected|wallet reservation has been released/i.test(message)) {
         sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
       }
       showSectionNote("#data-purchase-note", message + (sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
