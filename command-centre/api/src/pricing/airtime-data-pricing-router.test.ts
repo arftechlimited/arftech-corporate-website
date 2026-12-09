@@ -46,7 +46,7 @@ test("airtime price proposals require canonical key and keep supplier cost in ad
     assert.equal(invalid.status, 400);
     const response = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemKey: "AIRTIME:100:500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50000 }),
+      body: JSON.stringify({ itemKey: "AIRTIME:100:500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50400 }),
     });
     assert.equal(response.status, 201);
     assert.equal(inserted[1], "airtime:100:500");
@@ -205,7 +205,7 @@ test("server refuses proposals when category markup has not been configured", as
 
 test("other digital service prices accept canonical service keys", async () => {
   let inserted = false;
-  const db = { query: async () => { inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
+  const db = { query: async (sql: string) => { if (sql.includes("SELECT markup_basis_points")) return { rows: [{ markup_basis_points: 350 }] }; inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
