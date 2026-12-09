@@ -61,7 +61,7 @@ async function loadAirtimeDataPricing(){
  const target=$("#airtimeDataPricingRecords");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading pricing records…</div>';
  try{
-  const data=await api("/admin/airtime-data-pricing");
+  const data=await api("/api/admin/airtime-data-pricing");
   const prices=Array.isArray(data.prices)?data.prices:[];
   if(!prices.length){target.innerHTML='<div class="empty-state">No airtime or data prices have been proposed yet.</div>';return;}
   target.innerHTML='<div class="table-wrap"><table><thead><tr><th>Item key</th><th>Supplier cost</th><th>Customer price</th><th>Version</th><th>Status</th><th>Approval</th></tr></thead><tbody>'+
@@ -76,7 +76,7 @@ function bindAirtimeDataPricing(){
   event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;feedback.textContent="Saving pending proposal…";
   const values=Object.fromEntries(new FormData(form).entries());
   try{
-   await api("/admin/airtime-data-pricing",{method:"POST",body:JSON.stringify({
+   await api("/api/admin/airtime-data-pricing",{method:"POST",body:JSON.stringify({
     category:String(values.category),itemKey:String(values.itemKey),
     providerCostKobo:Number(values.providerCostKobo),customerPriceKobo:Number(values.customerPriceKobo)
    })});
@@ -88,7 +88,7 @@ function bindAirtimeDataPricing(){
  if(target)target.addEventListener("click",async event=>{
   const button=event.target.closest("[data-approve-airtime-price]");if(!button)return;
   button.disabled=true;
-  try{await api("/admin/airtime-data-pricing/"+encodeURIComponent(button.dataset.approveAirtimePrice)+"/approve",{method:"POST",body:"{}"});await loadAirtimeDataPricing();}
+  try{await api("/api/admin/airtime-data-pricing/"+encodeURIComponent(button.dataset.approveAirtimePrice)+"/approve",{method:"POST",body:"{}"});await loadAirtimeDataPricing();}
   catch(error){button.disabled=false;alert(error.message||"Approval failed.");}
  });
  const refresh=$("#refreshAirtimeDataPricing");if(refresh)refresh.addEventListener("click",loadAirtimeDataPricing);
