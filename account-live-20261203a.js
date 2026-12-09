@@ -640,12 +640,41 @@ async function loadCustomerWallet() {
           const sign = tx.direction === "credit" ? "+" : "−";
           amount.textContent = sign + money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
           head.append(title, amount);
+          const statusKey = String(tx.status || "pending").toLowerCase();
+          const statusLabels = {
+            posted: "Completed",
+            pending: tx.direction === "debit" ? "Reserved — processing" : "Awaiting confirmation",
+            failed: "Failed",
+            reversed: "Reversed",
+          };
+          const typeLabels = {
+            funding: "Wallet funding",
+            service_purchase: "Service purchase",
+            store_purchase: "Store purchase",
+            adjustment: "Wallet adjustment",
+          };
           const meta = document.createElement("p");
           meta.textContent = [
-            String(tx.status || "pending").replaceAll("_", " "),
+            statusLabels[statusKey] || statusKey.replaceAll("_", " "),
+            typeLabels[String(tx.transaction_type || "").toLowerCase()] || String(tx.transaction_type || "Wallet activity").replaceAll("_", " "),
             tx.created_at ? new Date(tx.created_at).toLocaleString() : ""
           ].filter(Boolean).join(" · ");
           card.append(head, meta);
+          const metadata = tx.metadata && typeof tx.metadata === "object" ? tx.metadata : {};
+          const reference = String(metadata.request_id || tx.external_reference || "").trim();
+          if (reference) {
+            const referenceLine = document.createElement("p");
+            referenceLine.className = "account-order-reference";
+            referenceLine.textContent = "Reference: " + reference;
+            referenceLine.style.cssText = "margin:6px 0 0;color:var(--dash-muted);font-size:.82rem;overflow-wrap:anywhere";
+            card.append(referenceLine);
+          }
+          if (statusKey === "pending" && tx.direction === "debit") {
+            const pendingNote = document.createElement("p");
+            pendingNote.textContent = "This amount is reserved and is not yet a completed payment.";
+            pendingNote.style.cssText = "margin:6px 0 0;color:var(--dash-muted);font-size:.82rem";
+            card.append(pendingNote);
+          }
           list.append(card);
         }
       }
