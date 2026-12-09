@@ -98,7 +98,7 @@ const orderRouter = database ? createOrderRouter(database) : undefined;
 const servicePricingRouter = createServicePricingRouter(database);
 const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const airtimeDataPricingRouter = createAirtimeDataPricingRouter(database);
-const internalAirtimeDataPricingRouter = createInternalAirtimeDataPricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
+const internalAirtimeDataPricingRouter = createInternalAirtimeDataPricingRouter(database, process.env.AIRTIME_DATA_PRICING_SYNC_SECRET);
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
   operationsSecret: process.env.STORE_OPERATIONS_SECRET,
