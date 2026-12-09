@@ -12,13 +12,17 @@ interface StockDatabase {
   transaction<T>(work: (tx: StockTx) => Promise<T>): Promise<T>;
 }
 const Uuid = z.string().uuid();
+function isApprovedFreeShippingPair(productId: string, locationId: string): boolean {
+  return (productId === "4ca0733e-30e8-4158-be16-e124d20f4b42" && locationId === "1af609f9-ca91-423f-9dcf-7bbda74c6724") ||
+    (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554");
+}
 const ReserveSchema = z.object({
   action: z.literal("reserve"),
   productId: Uuid,
   orderReference: Uuid,
   idempotencyKey: z.string().regex(/^[0-9a-f]{64}$/),
   quantity: z.number().int().min(1).max(100000),
-  locationId: Uuid.optional(),
+  locationId: Uuid,
   customerId: z.string().min(1).max(200).optional(),
   guestTokenHash: z.string().regex(/^[0-9a-f]{64}$/).optional(),
 }).strict().superRefine((value, context) => {
@@ -139,7 +143,7 @@ export function createCatalogueStockReservationRouter(
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
             unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping};
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};
           } else {
             // ARFTECH operations selects dispatch for every checkout: Zuba, Gwagwalada, FCT.
             // Resolve it privately for guest and authenticated orders; customers never choose a location.
