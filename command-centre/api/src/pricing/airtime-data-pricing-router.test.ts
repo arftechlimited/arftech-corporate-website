@@ -233,6 +233,30 @@ test("markup overrides are super-admin controlled and item scope is saved to his
   });
 });
 
+test("network overrides accept only the official airtime and data network keys", async () => {
+  const writes: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (_sql, values) => { writes.push([...(values || [])]); return { rows: [] }; } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    for (const [category, scopeKey] of [["airtime","100"],["airtime","101"],["airtime","102"],["airtime","103"],["data","mtn-data"],["data","airtel-data"],["data","glo-data"],["data","etisalat-data"]]) {
+      const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
+        method: "PUT", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ category, scopeType: "network", scopeKey, markupPercent: 7.5 }),
+      });
+      assert.equal(response.status, 200, category + ":" + scopeKey);
+    }
+    const invalid = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ category: "airtime", scopeType: "network", scopeKey: "999", markupPercent: 7.5 }),
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal(writes.length, 16);
+  });
+});
+
 test("exact item markup override takes precedence over network and category markup", async () => {
   let overrideSql = "";
   const db = {
