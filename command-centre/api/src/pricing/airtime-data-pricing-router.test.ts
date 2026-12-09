@@ -99,7 +99,7 @@ test("internal feed authenticates and publishes approved selling prices with ver
     assert.equal(accepted.headers.get("cache-control"), "no-store");
     const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
     assert.deepEqual(body.prices[0], {
-      item_key: "airtime:mtn:500", currency: "NGN", selling_price_kobo: 50000,
+      item_key: "airtime:mtn:500", currency: "NGN", customer_price_kobo: 50000,
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     });
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
