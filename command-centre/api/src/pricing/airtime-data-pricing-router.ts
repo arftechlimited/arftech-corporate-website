@@ -113,7 +113,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
 export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSecret?: string) {
   const router = Router();
   router.get("/", async (req, res) => {
-    if (!syncSecret || !secretMatches(syncSecret, req.header("x-arftech-pricing-key"))) {
+    if (!syncSecret || syncSecret.length < 32 || !secretMatches(syncSecret, req.header("x-arftech-pricing-key"))) {
       return res.status(401).json({ error: "invalid_service_pricing_credentials" });
     }
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
