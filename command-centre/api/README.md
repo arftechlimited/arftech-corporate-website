@@ -354,6 +354,17 @@ The CRM quotation workflow is available under each customer enquiry:
 - Communication history is organisation-, division- and ticket-access-scoped. Entries are append-only; staff add a correction as a new note rather than overwriting an earlier record.
 - Migration \`0043_crm_support_communications.sql\` creates the append-only communication history table and tenant-matched ticket foreign key. Apply after \`0042\` through the approved backup and migration process; it has not been applied automatically.
 
+## Airtime, data and digital-service pricing feed
+
+- The private server-to-server feed is mounted at `GET /api/internal/airtime-data-pricing`. It is not a customer-facing endpoint.
+- Configure `AIRTIME_DATA_PRICING_SYNC_SECRET` as a dedicated secret of at least 32 characters in the API runtime. Do not reuse `SERVICE_PRICING_SYNC_SECRET`, customer credentials, or staff session credentials. Never commit the secret or place it in browser code.
+- Callers must send the secret in the `x-arftech-pricing-key` request header. Missing, short, or incorrect credentials are rejected with HTTP 401. Responses use `Cache-Control: no-store`.
+- The feed returns only the latest approved version per item: `item_key`, `currency`, `customer_price_kobo`, `version`, and `approved_at`. Supplier/provider cost, markup, proposal data, and approver identity are not part of the response.
+- No markup defaults are seeded. A price is not published by this feed until an authorised approval has created an approved version.
+- Cloudflare Worker deployments must also define the same secret binding; the Worker forwards it to the API runtime by name.
+- This feed is intended for trusted server-to-server consumption only. A customer-platform adapter must keep the credential server-side, call this endpoint from its backend, and expose only approved customer prices through its own authenticated/public customer API. Do not call this endpoint directly from browser JavaScript.
+- The production customer-platform consumer has not yet been verified as connected to this feed. Do not treat pricing as live on the storefront until that integration is implemented and separately tested.
+
 ## Customer support and service desk
 
 - Authenticated staff can create support tickets for general, product, service, technical, billing, delivery or other customer requests.
