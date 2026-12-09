@@ -89,7 +89,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
   router.get("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (_req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const result = await db.query("SELECT category, scope_type, scope_key, markup_basis_points, updated_by, updated_at FROM airtime_data_markup_overrides ORDER BY category, scope_type, scope_key");
+      const result = await db.query<{ category: string; scope_type: string; scope_key: string; markup_basis_points: number | string; updated_by: string; updated_at: Date | string }>("SELECT category, scope_type, scope_key, markup_basis_points, updated_by, updated_at FROM airtime_data_markup_overrides ORDER BY category, scope_type, scope_key");
       return res.status(200).json({ overrides: result.rows.map((row: any) => ({
         category: row.category, scopeType: row.scope_type, scopeKey: row.scope_key,
         markupPercent: Number(row.markup_basis_points) / 100, updatedBy: row.updated_by,
