@@ -64,7 +64,7 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
   const calls=[]
   const orderId='11111111-1111-4111-8111-111111111111'
   await page.locator('[data-cart-plus="22222222-2222-4222-8222-222222222222"]').click()
-  await page.route('https://arftech-platform-api-mc83.onrender.com/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(), url=new URL(req.url()), path=url.pathname, method=req.method()
     calls.push({path,method,body:req.postDataJSON?.()})
     if(method==='OPTIONS') {
@@ -126,7 +126,7 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
-  await page.route('https://arftech-platform-api-mc83.onrender.com/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
@@ -163,7 +163,7 @@ test('browser E2E: authenticated Wallet validates balance and pays in one checko
   const orderId='33333333-3333-4333-8333-333333333333'
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
     route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
-  await page.route('https://arftech-platform-api-mc83.onrender.com/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization']})
     if(method==='OPTIONS') {
