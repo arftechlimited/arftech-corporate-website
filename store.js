@@ -242,7 +242,7 @@ function renderStore(selectedCategory = "All categories") {
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
             <div class="store-product-actions">
               <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
-              ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Choose Paystack guest checkout or sign in to use ARFTECH Wallet.">Add to cart</button>' : ""}
+              ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Add this product to your shopping cart.">Add to cart</button><button class="store-pay-button store-direct-pay-button" type="button" data-checkout-direct-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Go straight to checkout with this product.">Checkout direct</button>' : ""}
             </div>
           </div>
           ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}
@@ -268,7 +268,9 @@ async function loadPublicCatalogue(){
         headers: { Accept: "application/json" }, cache: "no-store"
       });
       const availability = await response.json().catch(() => ({}));
-      checkoutAvailable = response.ok && availability.available === true;
+      const guestEnabled = availability.guestEnabled === true;
+      const walletEnabled = availability.walletEnabled === true;
+      checkoutAvailable = response.ok && availability.available === true && (guestEnabled || walletEnabled);
     } catch {
       checkoutAvailable = false;
     }

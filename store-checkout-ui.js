@@ -112,7 +112,7 @@
   cartButton.setAttribute("aria-label", "Open shopping cart");
   productRoot.parentElement.insertBefore(cartButton, productRoot);
 
-  const state = { cart: [], product: null, productLocations: [], orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
+  const state = { cart: [], checkoutItems: null, product: null, productLocations: [], orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
   const checkoutModes = { guest: false, wallet: false, available: false };
   const $ = (selector) => dialog.querySelector(selector);
   const guestChoice = $("[data-guest-checkout]");
@@ -242,26 +242,30 @@
     return state.productLocations.some(location => location.id === id) ? id : null;
   }
 
+  const activeCheckoutItems = () => state.checkoutItems || state.cart;
   function renderCart() {
     const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
+    const checkoutItems = activeCheckoutItems();
     cartButton.textContent = "Cart (" + count + ")";
     cartButton.disabled = count === 0 || !checkoutModes.available;
     cartButton.setAttribute("aria-label", "Open shopping cart with " + count + " items");
-    const lines = state.cart.map(item =>
-      '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
-      '<small class="store-cart-quantity">Qty ' + item.quantity + '</small></span><span class="store-cart-actions">' +
-      '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity">−</button>' +
-      '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
-      '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span></div>'
-    ).join("");
-    const subtotal = state.cart.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    const lines = checkoutItems.map(item => {
+      const cartActions = state.checkoutItems ? "" :
+        '<span class="store-cart-actions">' +
+        '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity">−</button>' +
+        '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
+        '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span>';
+      return '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
+        '<small class="store-cart-quantity">Qty ' + item.quantity + '</small></span>' + cartActions + '</div>';
+    }).join("");
+    const subtotal = checkoutItems.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     $("[data-checkout-product]").innerHTML = lines
       ? lines + '<div class="store-cart-line store-cart-subtotal"><strong>Cart subtotal</strong><strong>' + money(subtotal) + '</strong></div>'
       : "Your cart is empty.";
     const walletChoice = $("[data-wallet-checkout]");
     if (walletChoice) {
-      walletChoice.hidden = !checkoutModes.wallet || state.cart.length > 1;
-      walletChoice.title = state.cart.length > 1 ? "Wallet checkout currently supports one product at a time." : "";
+      walletChoice.hidden = !checkoutModes.wallet || checkoutItems.length > 1;
+      walletChoice.title = checkoutItems.length > 1 ? "Wallet checkout currently supports one product at a time." : "";
     }
   }
   dialog.addEventListener("click", event => {
@@ -284,6 +288,7 @@
   });
   cartButton.addEventListener("click", () => {
     if (!checkoutModes.available || !state.cart.length) return;
+    state.checkoutItems = null;
     state.product = state.cart[0];
     renderCart();
     showPanel("choices");
@@ -346,19 +351,27 @@
   $("[data-receipt-retry]").addEventListener("click", verifyReturnedGuestPayment);
   $("[data-receipt-close]").addEventListener("click", () => { stopPolling(); dialog.close(); });
 
-  const close = () => { stopPolling(); dialog.close(); };
+  const close = () => {
+    stopPolling();
+    if (!state.orderId) {
+      state.checkoutItems = null;
+      renderCart();
+    }
+    dialog.close();
+  };
   $(".store-checkout-close").addEventListener("click", close);
   dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
 
   productRoot.addEventListener("click", event => {
-    const button = event.target.closest(".store-pay-button");
+    const directButton = event.target.closest("[data-checkout-direct-id]");
+    const button = directButton || event.target.closest(".store-pay-button");
     if (!button || button.disabled) return;
     event.preventDefault();
     if (!checkoutModes.available) { status("Checkout is currently unavailable. You can still enquire about this product."); return; }
-    if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before adding more products."); return; }
+    if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before starting another."); return; }
     const card = button.closest(".store-product-card");
     const product = {
-      id: button.dataset.checkoutId,
+      id: directButton ? button.dataset.checkoutDirectId : button.dataset.checkoutId,
       name: button.dataset.checkoutName || card?.querySelector("h3")?.textContent?.trim() || "Selected product",
       price: Number(button.dataset.checkoutPrice || 0),
       stock: Number(button.dataset.checkoutStock || 0)
@@ -367,6 +380,16 @@
       status("This product is not currently eligible for checkout.");
       return;
     }
+    if (directButton) {
+      state.checkoutItems = [{ ...product, quantity: 1 }];
+      state.product = product;
+      renderCart();
+      showPanel("choices");
+      status("Direct checkout: review this product, then choose guest Paystack or ARFTECH Wallet. Your shopping cart remains unchanged.");
+      dialog.showModal();
+      return;
+    }
+    state.checkoutItems = null;
     const existing = state.cart.find(item => item.id === product.id);
     if (existing) {
       if (existing.quantity >= product.stock || existing.quantity >= 100) {
@@ -587,7 +610,8 @@
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
-    if (!state.cart.length || state.cart.some(item => !/^[0-9a-f-]{36}$/i.test(item.id) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)) {
+    const checkoutItems = activeCheckoutItems();
+    if (!checkoutItems.length || checkoutItems.some(item => !/^[0-9a-f-]{36}$/i.test(item.id) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)) {
       status("Your cart is empty or contains an invalid product or quantity. Please review your cart.");
       return;
     }
@@ -604,7 +628,7 @@
       const payload = {
         paymentMethod: "paystack",
         idempotencyKey: state.guestIdempotencyKey,
-        items: state.cart.map(item => ({ productId: item.id, quantity: item.quantity })),
+        items: activeCheckoutItems().map(item => ({ productId: item.id, quantity: item.quantity })),
         customer: {
           fullName: String(fields.get("fullName")).trim(),
           phone: String(fields.get("phone")).trim(),
