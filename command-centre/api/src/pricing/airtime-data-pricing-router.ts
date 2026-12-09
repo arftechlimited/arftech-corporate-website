@@ -22,6 +22,22 @@ const PriceInput = z.object({
     : value.category === "data" ? /^data:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
 }, { message: "Item key must be a canonical airtime or data key" });
 
+type MarkupOverride = { category: "airtime" | "data" | "other_services"; scopeType: "network" | "item" | "service"; scopeKey: string; markupPercent: number };
+function validOverride(category: MarkupOverride["category"], scopeType: MarkupOverride["scopeType"], scopeKey: string): boolean {
+  if (scopeType === "item") return category === "airtime"
+    ? /^airtime:[0-9]{1,3}:[1-9][0-9]{0,7}$/.test(scopeKey)
+    : category === "data" ? /^data:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey)
+    : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey);
+  if (scopeType === "network") return category === "airtime" ? /^[0-9]{1,3}$/.test(scopeKey) : category === "data" && /^[a-z0-9_-]{1,40}$/.test(scopeKey);
+  return scopeType === "service" && category === "other_services" && /^[a-z0-9_-]{1,40}$/.test(scopeKey);
+}
+function scopeForItem(category: MarkupOverride["category"], itemKey: string) {
+  const parts = itemKey.split(":");
+  return category === "airtime" || category === "data"
+    ? { network: parts[1], service: null }
+    : { network: null, service: parts[1] };
+}
+
 function secretMatches(expected: string, supplied: string | undefined): boolean {
   if (!supplied) return false;
   const a = Buffer.from(expected);
@@ -70,6 +86,45 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     } catch { return res.status(503).json({ error: "markup_settings_save_failed" }); }
   });
 
+  router.get("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query("SELECT category, scope_type, scope_key, markup_basis_points, updated_by, updated_at FROM airtime_data_markup_overrides ORDER BY category, scope_type, scope_key");
+      return res.status(200).json({ overrides: result.rows.map((row: any) => ({
+        category: row.category, scopeType: row.scope_type, scopeKey: row.scope_key,
+        markupPercent: Number(row.markup_basis_points) / 100, updatedBy: row.updated_by,
+        updatedAt: new Date(row.updated_at).toISOString(),
+      })) });
+    } catch { return res.status(503).json({ error: "markup_overrides_unavailable" }); }
+  });
+
+  router.put("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (req, res) => {
+    const schema = z.object({
+      category: z.enum(["airtime", "data", "other_services"]),
+      scopeType: z.enum(["network", "item", "service"]),
+      scopeKey: z.string().trim().min(1).max(160).transform(value => value.toLowerCase()),
+      markupPercent: z.number().finite().min(0).max(1000),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success || !validOverride(parsed.data.category, parsed.data.scopeType, parsed.data.scopeKey)) {
+      return res.status(400).json({ error: "invalid_markup_override_scope" });
+    }
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const points = Math.round(parsed.data.markupPercent * 100);
+      await db.transaction(async tx => {
+        await tx.query(`INSERT INTO airtime_data_markup_overrides (category, scope_type, scope_key, markup_basis_points, updated_by)
+          VALUES ($1,$2,$3,$4,$5) ON CONFLICT (category, scope_type, scope_key) DO UPDATE SET
+          markup_basis_points=EXCLUDED.markup_basis_points, updated_by=EXCLUDED.updated_by, updated_at=now()`,
+          [parsed.data.category, parsed.data.scopeType, parsed.data.scopeKey, points, req.principal!.subject]);
+        await tx.query(`INSERT INTO airtime_data_markup_override_history (category, scope_type, scope_key, markup_basis_points, changed_by)
+          VALUES ($1,$2,$3,$4,$5)`,
+          [parsed.data.category, parsed.data.scopeType, parsed.data.scopeKey, points, req.principal!.subject]);
+      });
+      return res.status(200).json({ status: "override_saved_for_future_proposals" });
+    } catch { return res.status(503).json({ error: "markup_override_save_failed" }); }
+  });
+
   router.get("/admin/airtime-data-pricing", requireAnyRole("super_admin"), async (_req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
@@ -91,12 +146,23 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const key = input.data.itemKey.toLowerCase();
-      const configured = await db.query<{ markup_basis_points: number | string }>(
-        "SELECT markup_basis_points FROM airtime_data_markup_settings WHERE category = $1",
-        [input.data.category],
+      const scopes = scopeForItem(input.data.category, key);
+      const override = await db.query<{ markup_basis_points: number | string }>(
+        `SELECT markup_basis_points FROM airtime_data_markup_overrides
+         WHERE category = $1 AND (
+           (scope_type = 'item' AND scope_key = $2) OR
+           (scope_type = 'network' AND scope_key = $3) OR
+           (scope_type = 'service' AND scope_key = $4)
+         )
+         ORDER BY CASE scope_type WHEN 'item' THEN 1 WHEN 'network' THEN 2 WHEN 'service' THEN 3 ELSE 4 END
+         LIMIT 1`,
+        [input.data.category, key, scopes.network, scopes.service],
+      );
+      const configured = override.rows[0] ? { rows: override.rows } : await db.query<{ markup_basis_points: number | string }>(
+        "SELECT markup_basis_points FROM airtime_data_markup_settings WHERE category = $1", [input.data.category],
       );
       const setting = configured.rows[0];
-      if (!setting) return res.status(409).json({ error: "markup_not_configured_for_category" });
+      if (!setting) return res.status(409).json({ error: "markup_not_configured_for_category_or_override" });
       const basisPoints = Number(setting.markup_basis_points);
       if (!Number.isSafeInteger(basisPoints) || basisPoints < 0 || basisPoints > 100000) {
         return res.status(503).json({ error: "invalid_saved_markup_setting" });
