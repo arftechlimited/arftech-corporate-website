@@ -263,3 +263,24 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   assert.equal(await card('Purchasable product').locator('.store-enquire-button').count(),1)
   await page.close()
 })
+
+test('browser E2E: public checkout controls stay hidden while the platform release switch is off', async () => {
+  const page = await browser.newPage()
+  const products = [{
+    id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Available but checkout paused',
+    price:'100.00',stockQuantity:8,paymentEnabled:true,category:'Agriculture',
+    description:'A published product with stock and price'
+  }]
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products})}))
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:false,walletEnabled:false,available:false})}))
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
+  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  await page.goto(base + '/store.html')
+  const card=page.locator('.store-product-card').filter({has:page.getByRole('heading',{name:'Available but checkout paused'})})
+  await card.waitFor()
+  assert.equal(await card.locator('.store-pay-button').count(),0)
+  assert.equal(await card.locator('.store-enquire-button').count(),1)
+  await page.close()
+})
