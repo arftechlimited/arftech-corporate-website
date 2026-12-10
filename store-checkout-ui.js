@@ -197,8 +197,7 @@
   const request = async (path, options = {}) => {
     if (!apiBase) throw new Error("The ARFTECH payment service address is not configured.");
     const response = await fetch(apiBase + path, {
-      ...options,
-      headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(state.customerToken ? { Authorization: "Bearer " + state.customerToken } : {}), ...(!state.customerToken && state.accessToken ? { "X-Guest-Order-Access": state.accessToken } : {}), ...(options.headers || {}) },
+      ...options,      headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(state.customerToken ? { Authorization: "Bearer " + state.customerToken } : {}), ...(!state.customerToken && state.accessToken ? { "X-Guest-Order-Access": state.accessToken } : {}), ...(options.headers || {}) },
       cache: "no-store"
     });
     const data = await response.json().catch(() => ({}));
@@ -397,8 +396,7 @@
         return;
       }
       existing.quantity += 1;
-    } else {
-      if (state.cart.length >= 20) {
+    } else {      if (state.cart.length >= 20) {
         status("Your cart can contain up to 20 different products. Remove an item before adding another.");
         return;
       }
@@ -509,8 +507,11 @@
     } catch (error) {
       message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
       buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+      // Only offer a manual service choice when the API explicitly reports that
+      // a delivery rate is unavailable. A network/runtime failure is not evidence
+      // that the order is chargeable; keep the choices hidden while retrying.
       const deliveryOptions = checkoutType === "wallet" ? $("[data-wallet-quote] .store-checkout-delivery-options") : $("[data-quote-panel] .store-checkout-delivery-options");
-      if (deliveryOptions) deliveryOptions.hidden = false;
+      if (deliveryOptions) deliveryOptions.hidden = error.message !== "delivery_rates_unavailable";
     }
   }
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
@@ -648,107 +649,3 @@
         method: "POST",
         headers: { "X-Guest-Order-Access": state.accessToken },
         body: JSON.stringify(payload)
-      });
-      state.orderId = result.order.id;
-      sessionStorage.setItem("arftech-guest-order-" + state.orderId, state.accessToken);
-      showPanel("quote");
-      const subtotal = Number(result.order.subtotal_kobo || 0);
-      $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>Awaiting quote</strong></div><div class='total'><span>Final total</span><strong>Pending delivery quote</strong></div>";
-      status("Order " + result.order.order_number + " is prepared. ARFTECH is verifying the delivery entitlement and calculating the final total.");
-      requestAutomaticDeliveryQuote("normal", "guest");
-    } catch (error) {
-      status(error.message || "We could not prepare this order. No payment was taken.");
-      submit.disabled = false;
-      submit.textContent = "Prepare order ↗";
-    }
-  });
-
-  async function pollOrderQuote() {
-    if (!state.orderId || !state.accessToken) return;
-    try {
-      const result = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId));
-      const order = result.order || {};
-      const subtotal = Number(order.subtotal_kobo || 0);
-      const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider };
-      if (quote.status === "quoted" && Number.isSafeInteger(Number(quote.amount_kobo)) && Number(quote.amount_kobo) >= 0) {
-        const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
-        if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
-          $("[data-accept-quote]").hidden = true;
-          $("[data-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No payment has been initiated.";
-          ["[data-guest-fast]", "[data-guest-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
-          const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
-          if (deliveryOptions) deliveryOptions.hidden = false;
-          return;
-        }
-        const freeShipping = Number(quote.amount_kobo) === 0;
-        $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + (freeShipping ? "FREE" : money(quote.amount_kobo)) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
-        const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
-        if (deliveryOptions) deliveryOptions.hidden = freeShipping;
-        $("[data-quote-status]").textContent = freeShipping
-          ? "This order qualifies for ARFTECH free shipping. No delivery fee applies; only your delivery information is required."
-          : "Delivery charge confirmed. Review the final total and accept before continuing.";
-        $("[data-accept-quote]").textContent = freeShipping ? "Continue to Paystack ↗" : "Accept delivery charge and continue to Paystack ↗";
-        $("[data-accept-quote]").hidden = false;
-        status("Your delivery quote is ready for review.");
-        return;
-      }
-      if (quote.status === "accepted" && Number(order.grand_total_kobo) > 0) {
-        $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + money(order.delivery_total_kobo) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(order.grand_total_kobo) + "</strong></div>";
-        $("[data-quote-status]").textContent = "Delivery charge accepted.";
-        $("[data-accept-quote]").hidden = false;
-        return;
-      }
-      $("[data-quote-status]").textContent = "Select Normal delivery to calculate the delivery charge. No payment has been initiated.";
-      state.pollTimer = setTimeout(pollOrderQuote, 7000);
-    } catch (error) {
-      status(error.message || "We could not refresh the delivery quote.");
-      state.pollTimer = setTimeout(pollOrderQuote, 12000);
-    }
-  }
-
-  $("[data-accept-quote]").addEventListener("click", async () => {
-    const button = $("[data-accept-quote]");
-    button.disabled = true;
-    button.textContent = "Confirming delivery total…";
-    try {
-      const current = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId));
-      if (current.order?.delivery_quote_status !== "accepted") {
-        await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId), {
-          method: "POST", body: JSON.stringify({ accept: true })
-        });
-      }
-      const payment = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/paystack/initialize", {
-        method: "POST", body: "{}"
-      });
-      const authorizationUrl = payment.authorization_url || payment.payment?.authorization_url;
-      if (typeof authorizationUrl === "string" && authorizationUrl.startsWith("https://checkout.paystack.com/")) {
-        window.location.assign(authorizationUrl);
-        return;
-      }
-      status(payment.payment?.message || "Paystack is confirming the checkout session. Do not start another payment.");
-    } catch (error) {
-      status(error.message || "We could not continue to Paystack. No new payment was started.");
-      button.disabled = false;
-      button.textContent = "Continue to Paystack ↗";
-    }
-  });
-
-  // Paystack returns to store.html?store_order=...; verify with the session capability.
-  verifyReturnedGuestPayment();
-
-  // Restore the selected product after the customer signs in on account.html.
-  try {
-    const savedProduct = JSON.parse(sessionStorage.getItem("arftech-wallet-store-product") || "null");
-    if (savedProduct && typeof savedProduct.id === "string" && /^[0-9a-f-]{36}$/i.test(savedProduct.id)) {
-      sessionStorage.removeItem("arftech-wallet-store-product");
-      state.product = savedProduct;
-      $("[data-checkout-product]").textContent = state.product.name + " · " + "₦" + Number(state.product.price || 0).toLocaleString("en-NG");
-      $("[data-wallet-product]").textContent = state.product.name;
-      showPanel("choices");
-      dialog.showModal();
-      beginWalletCheckout();
-    }
-  } catch {
-    sessionStorage.removeItem("arftech-wallet-store-product");
-  }
-})();
