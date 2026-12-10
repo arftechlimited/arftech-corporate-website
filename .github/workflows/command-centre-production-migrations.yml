@@ -35,6 +35,7 @@ jobs:
         working-directory: command-centre/api
     steps:
       - name: Validate official production database target
+        working-directory: .
         env:
           DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
           EXPECTED_NEON_HOST: ${{ secrets.NEON_PRODUCTION_HOST }}
@@ -54,8 +55,8 @@ jobs:
           if (database !== "arftech_command_centre") {
             throw new Error("Database name is not the official ARFTECH Command Centre database.");
           }
-          if (!parsed.searchParams.has("sslmode")) {
-            throw new Error("Production database URL must explicitly configure sslmode.");
+          if (parsed.searchParams.get("sslmode")?.toLowerCase() !== "verify-full") {
+            throw new Error("Production database URL must use sslmode=verify-full for certificate and hostname verification.");
           }
           console.log("Official production Neon host and database name verified.");
           NODE
