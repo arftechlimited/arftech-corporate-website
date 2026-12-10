@@ -271,12 +271,12 @@ test("non-free guest delivery quotes use the trusted reservation dispatch state"
       query: async (sql: string, values: readonly unknown[] = []) => {
         if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
           return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
-            delivery_state: "Kano", delivery_city: "Kano", delivery_quote_status: "pending",
+            delivery_state: "Kano", delivery_city: "Kano", delivery_lga: "Kano", delivery_quote_status: "pending",
             payment_status: "pending", subtotal_kobo: 2500 }] };
         }
         if (sql.includes("dispatch_state_count")) {
           return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false,
-            dispatch_state_count: 1, dispatch_state: "Lagos" }] };
+            dispatch_state_count: 1, dispatch_state: "Lagos", dispatch_lga: "Ikeja" }] };
         }
         if (sql.includes("FROM public.store_delivery_state_rates")) {
           rateValues = values;
@@ -296,7 +296,7 @@ test("non-free guest delivery quotes use the trusted reservation dispatch state"
     assert.equal(response.status, 200);
     const body = await response.json() as { quote: { amount_kobo: number } };
     assert.equal(body.quote.amount_kobo, 550000);
-    assert.deepEqual(rateValues, ["Lagos", "Kano"]);
+    assert.deepEqual(rateValues, ["Lagos", "Kano", "Ikeja", "Kano"]);
   });
 });
 

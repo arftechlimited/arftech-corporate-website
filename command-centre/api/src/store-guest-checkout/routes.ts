@@ -281,10 +281,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     try {
       const quote = await database.transaction(async tx => {
         const orderResult = await tx.query<{
-          id: string; status: string; delivery_state: string; delivery_city: string;
+          id: string; status: string; delivery_state: string; delivery_city: string; delivery_lga: string | null;
           delivery_quote_status: string; payment_status: string; subtotal_kobo: string | number;
         }>(
-          `SELECT id,status,delivery_state,delivery_city,delivery_quote_status,payment_status,subtotal_kobo
+          `SELECT id,status,delivery_state,delivery_city,delivery_lga,delivery_quote_status,payment_status,subtotal_kobo
            FROM public.store_guest_orders
            WHERE id=$1::uuid AND guest_token_hash=$2
            FOR UPDATE`,
@@ -300,7 +300,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         // Every order line must be free-shipping eligible for the whole delivery to be free.
         const eligibility = await tx.query<{
           item_count: number; active_reservation_count: number; all_free_shipping: boolean | null;
-          dispatch_state_count: number; dispatch_state: string | null;
+          dispatch_state_count: number; dispatch_state: string | null; dispatch_lga: string | null;
         }>(
           `SELECT count(i.id)::int AS item_count,
                   count(r.id) FILTER (WHERE r.status='reserved' AND r.expires_at>now())::int AS active_reservation_count,
@@ -309,7 +309,9 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
                   count(DISTINCT lower(trim(r.location_snapshot->>'state')))
                     FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL)::int AS dispatch_state_count,
                   min(trim(r.location_snapshot->>'state'))
-                    FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL) AS dispatch_state
+                    FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL) AS dispatch_state,
+                  min(trim(r.location_snapshot->>'city'))
+                    FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'city'),'') IS NOT NULL) AS dispatch_lga
            FROM public.store_guest_order_items i
            LEFT JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
            WHERE i.order_id=$1::uuid`,
@@ -333,8 +335,11 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
              WHERE is_active=true AND service_level='normal'
                AND lower(trim(dispatch_state))=lower(trim($1))
                AND lower(trim(destination_state))=lower(trim($2))
+               AND (dispatch_lga IS NULL OR lower(trim(dispatch_lga))=lower(trim($3)))
+               AND (destination_lga IS NULL OR lower(trim(destination_lga))=lower(trim($4)))
+             ORDER BY (dispatch_lga IS NOT NULL)::int + (destination_lga IS NOT NULL)::int DESC
              LIMIT 1`,
-            [eligibilityRow.dispatch_state, order.delivery_state],
+            [eligibilityRow.dispatch_state, order.delivery_state, eligibilityRow.dispatch_lga || "", order.delivery_lga || ""],
           );
           const rate = rateResult.rows[0];
           if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) {

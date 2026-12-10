@@ -133,7 +133,7 @@ async function loadStoreGovernance(){
     const remove=senior&&item.is_active===false&&item.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="'+path+'" data-record-id="'+esc(item.id)+'">Delete</button>':'';
     const editor=!senior?'':collection?
      '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="collection-points" data-record-id="'+esc(item.id)+'"><label>Name<input name="name" required value="'+esc(item.name)+'"></label><label>State<input name="state" required value="'+esc(item.state)+'"></label><label>City<input name="city" required value="'+esc(item.city)+'"></label><label>Postcode<input name="postcode" value="'+esc(item.postcode||'')+'"></label><label class="wide-field">Address<input name="address" required value="'+esc(item.address)+'"></label><label>Contact name<input name="contactName" value="'+esc(item.contact_name||'')+'"></label><label>Contact phone<input name="contactPhone" value="'+esc(item.contact_phone||'')+'"></label><label class="wide-field">Operating hours<input name="operatingHours" value="'+esc(item.operating_hours||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>':
-     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="logistics-partners" data-record-id="'+esc(item.id)+'"><label>Legal name<input name="legalName" required value="'+esc(item.legal_name)+'"></label><label>Display name<input name="displayName" required value="'+esc(item.display_name)+'"></label><label>Service areas<input name="serviceAreas" required value="'+esc((item.service_areas||[]).join(', '))+'"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal" '+((item.service_levels||[]).includes("normal")?"selected":"")+'>Normal</option><option value="fast" '+((item.service_levels||[]).includes("fast")?"selected":"")+'>Fast</option><option value="free" '+((item.service_levels||[]).includes("free")?"selected":"")+'>Free</option></select></label><label>Contact name<input name="contactName" required value="'+esc(item.contact_name||'')+'"></label><label>Contact email<input name="contactEmail" type="email" value="'+esc(item.contact_email||'')+'"></label><label>Contact phone<input name="contactPhone" required value="'+esc(item.contact_phone||'')+'"></label><label>Agreement reference<input name="agreementReference" value="'+esc(item.agreement_reference||'')+'"></label><label>Insurance reference<input name="insuranceReference" value="'+esc(item.insurance_reference||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="logistics-partners" data-record-id="'+esc(item.id)+'" data-service-lgas="'+esc(JSON.stringify(item.service_lgas||[]))+'"><label>Legal name<input name="legalName" required value="'+esc(item.legal_name)+'"></label><label>Display name<input name="displayName" required value="'+esc(item.display_name)+'"></label><label>Service areas<input name="serviceAreas" required value="'+esc((item.service_areas||[]).join(', '))+'"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal" '+((item.service_levels||[]).includes("normal")?"selected":"")+'>Normal</option><option value="fast" '+((item.service_levels||[]).includes("fast")?"selected":"")+'>Fast</option><option value="free" '+((item.service_levels||[]).includes("free")?"selected":"")+'>Free</option></select></label><label>Contact name<input name="contactName" required value="'+esc(item.contact_name||'')+'"></label><label>Contact email<input name="contactEmail" type="email" value="'+esc(item.contact_email||'')+'"></label><label>Contact phone<input name="contactPhone" required value="'+esc(item.contact_phone||'')+'"></label><label>Agreement reference<input name="agreementReference" value="'+esc(item.agreement_reference||'')+'"></label><label>Insurance reference<input name="insuranceReference" value="'+esc(item.insurance_reference||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
     return '<div class="directory-row"><div><b>'+esc(name||label)+'</b><small>'+esc(detail)+' · '+esc(status)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
    }).join("")+'</div>':'<div class="empty-state">No '+label+' records registered.</div>';
   }catch(error){target.innerHTML='<div class="empty-state">'+esc(label)+' records unavailable: '+esc(error.message)+'</div>';}
@@ -155,7 +155,7 @@ async function loadDeliveryAgreements(){
    const controls=senior&&a.status!=="approved"?'<button class="small-button" type="button" data-store-governance="delivery-agreements" data-governance-id="'+esc(a.id)+'" data-governance-status="approved">Approve</button>':'';
    const suspend=senior&&a.status==="approved"?'<button class="small-button" type="button" data-store-governance="delivery-agreements" data-governance-id="'+esc(a.id)+'" data-governance-status="suspended">Suspend</button>':'';
    const remove=senior&&a.is_active===false&&a.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="delivery-agreements" data-record-id="'+esc(a.id)+'">Delete</button>':'';
-   const editor=!senior?'':'<details class="store-record-editor"><summary>Edit agreement</summary><form class="admin-form" data-store-record-edit="delivery-agreements" data-record-id="'+esc(a.id)+'"><label>Agreement code<input name="agreementCode" required value="'+esc(a.agreement_code)+'"></label><label>Customer reference<input name="customerReference" required value="'+esc(a.customer_reference)+'"></label><label>Customer name<input name="customerName" required value="'+esc(a.customer_name)+'"></label><label>Dispatch state<input name="dispatchState" required value="'+esc(a.dispatch_state)+'"></label><label>Destination state<input name="destinationState" required value="'+esc(a.destination_state)+'"></label><label>Service level<select name="serviceLevel"><option value="normal" '+(a.service_level==="normal"?"selected":"")+'>Normal</option><option value="fast" '+(a.service_level==="fast"?"selected":"")+'>Fast</option><option value="free" '+(a.service_level==="free"?"selected":"")+'>Free</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" required value="'+esc(a.minimum_units)+'"></label><label>Maximum units<input name="maximumUnits" type="number" min="1" value="'+esc(a.maximum_units??"")+'"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" required value="'+(Number(a.rate_per_unit_kobo)/100).toFixed(2)+'"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" required value="'+(Number(a.fixed_fee_kobo||0)/100).toFixed(2)+'"></label><label>Valid from<input name="validFrom" type="date" required value="'+esc(String(a.valid_from).slice(0,10))+'"></label><label>Valid until<input name="validUntil" type="date" required value="'+esc(String(a.valid_until).slice(0,10))+'"></label><label class="wide-field">Notes<input name="notes" value="'+esc(a.notes||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+   const editor=!senior?'':'<details class="store-record-editor"><summary>Edit agreement</summary><form class="admin-form" data-store-record-edit="delivery-agreements" data-record-id="'+esc(a.id)+'" data-dispatch-lga="'+esc(a.dispatch_lga||"")+'" data-destination-lga="'+esc(a.destination_lga||"")+'"><label>Agreement code<input name="agreementCode" required value="'+esc(a.agreement_code)+'"></label><label>Customer reference<input name="customerReference" required value="'+esc(a.customer_reference)+'"></label><label>Customer name<input name="customerName" required value="'+esc(a.customer_name)+'"></label><label>Dispatch state<input name="dispatchState" required value="'+esc(a.dispatch_state)+'"></label><label>Destination state<input name="destinationState" required value="'+esc(a.destination_state)+'"></label><label>Service level<select name="serviceLevel"><option value="normal" '+(a.service_level==="normal"?"selected":"")+'>Normal</option><option value="fast" '+(a.service_level==="fast"?"selected":"")+'>Fast</option><option value="free" '+(a.service_level==="free"?"selected":"")+'>Free</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" required value="'+esc(a.minimum_units)+'"></label><label>Maximum units<input name="maximumUnits" type="number" min="1" value="'+esc(a.maximum_units??"")+'"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" required value="'+(Number(a.rate_per_unit_kobo)/100).toFixed(2)+'"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" required value="'+(Number(a.fixed_fee_kobo||0)/100).toFixed(2)+'"></label><label>Valid from<input name="validFrom" type="date" required value="'+esc(String(a.valid_from).slice(0,10))+'"></label><label>Valid until<input name="validUntil" type="date" required value="'+esc(String(a.valid_until).slice(0,10))+'"></label><label class="wide-field">Notes<input name="notes" value="'+esc(a.notes||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
    return '<div class="directory-row"><div><b>'+esc(a.agreement_code)+' · '+esc(status)+'</b><small>'+esc(detail)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
   }).join("")+'</div>':'<div class="empty-state">No delivery agreements registered.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Delivery agreements unavailable: '+esc(error.message)+'</div>';}
@@ -168,7 +168,7 @@ async function loadDeliveryRates(){
  target.innerHTML=rates.length?'<div class="directory-list">'+rates.map(rate=>{
   const remove=!rate.is_active?'<button class="small-button danger-button" type="button" data-store-delete="delivery-rates" data-record-id="'+esc(rate.id)+'">Delete</button>':'';
   const statusButton='<button class="small-button" type="button" data-store-rate-status data-record-id="'+esc(rate.id)+'" data-active="'+String(!rate.is_active)+'">'+(rate.is_active?'Deactivate':'Activate')+'</button>';
-  const editor='<details class="store-record-editor"><summary>Edit rate</summary><form class="admin-form" data-store-record-edit="delivery-rates" data-record-id="'+esc(rate.id)+'"><label>Dispatch state<input name="dispatchState" readonly value="'+esc(rate.dispatch_state)+'"></label><label>Destination state<input name="destinationState" readonly value="'+esc(rate.destination_state)+'"></label><label>Delivery fee (₦)<input name="amountNaira" type="number" min="0" step="0.01" required value="'+(Number(rate.amount_kobo)/100).toFixed(2)+'"></label><label>ETA label<input name="etaLabel" value="'+esc(rate.eta_label||"")+'"></label><label class="wide-field">ETA evidence<input name="etaEvidence" value="'+esc(rate.eta_evidence||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+  const editor='<details class="store-record-editor"><summary>Edit rate</summary><form class="admin-form" data-store-record-edit="delivery-rates" data-record-id="'+esc(rate.id)+'" data-dispatch-lga="'+esc(rate.dispatch_lga||"")+'" data-destination-lga="'+esc(rate.destination_lga||"")+'"><label>Dispatch state<input name="dispatchState" readonly value="'+esc(rate.dispatch_state)+'"></label><label>Destination state<input name="destinationState" readonly value="'+esc(rate.destination_state)+'"></label><label>Delivery fee (₦)<input name="amountNaira" type="number" min="0" step="0.01" required value="'+(Number(rate.amount_kobo)/100).toFixed(2)+'"></label><label>ETA label<input name="etaLabel" value="'+esc(rate.eta_label||"")+'"></label><label class="wide-field">ETA evidence<input name="etaEvidence" value="'+esc(rate.eta_evidence||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
   return '<div class="directory-row"><div><b>'+esc(rate.dispatch_state)+' → '+esc(rate.destination_state)+'</b><small>'+storeFulfilmentMoney(rate.amount_kobo)+' · '+(rate.eta_verified&&rate.eta_label?esc(rate.eta_label):'ETA not verified')+' · '+(rate.is_active?'ACTIVE':'INACTIVE')+'</small>'+editor+'</div><div class="task-update">'+statusButton+remove+'</div></div>';
  }).join("")+'</div>':'<div class="empty-state">No Normal delivery state-pair rates configured yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Rates unavailable: '+esc(error.message)+'</div>';}
@@ -794,7 +794,8 @@ document.addEventListener("submit",async event=>{
    v.minimumUnits=Number(v.minimumUnits);v.maximumUnits=v.maximumUnits?Number(v.maximumUnits):null;
   }
   if(recordEdit.dataset.storeRecordEdit==="logistics-partners"){
-   v.serviceAreas=String(v.serviceAreas||"").split(",").map(x=>x.trim()).filter(Boolean);
+   v.serviceAreas=Array.from(recordEdit.elements.serviceAreas.selectedOptions).map(x=>x.value);
+   v.serviceLgas=Array.from(recordEdit.elements.serviceLgas.selectedOptions).map(x=>x.value);
    v.serviceLevels=Array.from(recordEdit.elements.serviceLevels.selectedOptions).map(x=>x.value);
   }
   button.disabled=true;feedback.textContent="Saving changes…";
@@ -835,7 +836,8 @@ document.addEventListener("submit",async event=>{
  const partnerForm=event.target.closest("#logisticsPartnerForm");
  if(partnerForm){
   event.preventDefault();const feedback=$("#logisticsPartnerFeedback"),button=partnerForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(partnerForm));
-  v.serviceAreas=String(v.serviceAreas||"").split(",").map(s=>s.trim()).filter(Boolean);
+  v.serviceAreas=Array.from(partnerForm.elements.serviceAreas.selectedOptions).map(o=>o.value);
+  v.serviceLgas=Array.from(partnerForm.elements.serviceLgas.selectedOptions).map(o=>o.value);
   v.serviceLevels=Array.from(partnerForm.elements.serviceLevels.selectedOptions).map(o=>o.value);
   button.disabled=true;feedback.textContent="Registering inactive logistics partner…";
   try{await api("/api/store-fulfilment/logistics-partners",{method:"POST",body:JSON.stringify(v)});feedback.textContent="Registered pending executive approval.";partnerForm.reset();await loadStoreGovernance();}
@@ -848,7 +850,7 @@ document.addEventListener("submit",async event=>{
    const eta=String(v.etaLabel||"").trim(),evidence=String(v.etaEvidence||"").trim();
    if(Boolean(eta)!==Boolean(evidence)){feedback.textContent="Provide evidence whenever you add an ETA.";return;}
    button.disabled=true;feedback.textContent="Saving rate securely…";
-   try{await api("/api/store-fulfilment/delivery-rates",{method:"POST",body:JSON.stringify({dispatchState:String(v.dispatchState).trim(),destinationState:String(v.destinationState).trim(),amountNaira:String(v.amountNaira).trim(),etaLabel:eta||undefined,etaEvidence:evidence||undefined})});feedback.textContent="Rate saved.";rateForm.reset();await loadDeliveryRates();}
+   try{await api("/api/store-fulfilment/delivery-rates",{method:"POST",body:JSON.stringify({dispatchState:String(v.dispatchState).trim(),destinationState:String(v.destinationState).trim(),dispatchLga:String(v.dispatchLga||"").trim(),destinationLga:String(v.destinationLga||"").trim(),amountNaira:String(v.amountNaira).trim(),etaLabel:eta||undefined,etaEvidence:evidence||undefined})});feedback.textContent="Rate saved.";rateForm.reset();await loadDeliveryRates();}
    catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
    return;
   }
@@ -1365,3 +1367,90 @@ document.addEventListener("click",event=>{
 
 
 document.addEventListener("click",event=>{const button=event.target.closest("#printExecutiveReport");if(!button)return;if(!executiveReportExportData){alert("Load the report before printing.");return;}window.print();});
+
+
+// Nigeria-wide fulfilment location selectors (37 states / 774 LGAs).
+let nigeriaLocationsCache = null;
+async function enhanceFulfilmentLocationFields(root=document){
+ const forms = root.querySelectorAll ? root.querySelectorAll("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#bulkDeliveryQuoteForm,#logisticsPartnerForm,[data-store-record-edit]") : [];
+ if(!forms.length)return;
+ if(!nigeriaLocationsCache){
+  try{const response=await fetch("./nigeria-locations.json",{cache:"force-cache"});if(!response.ok)throw new Error("Location list unavailable");nigeriaLocationsCache=await response.json();}
+  catch(error){console.warn("Nigeria location selectors unavailable",error);return;}
+ }
+ const states=nigeriaLocationsCache.states||[];
+ const stateValue=name=>name==="Federal Capital Territory"?"FCT":name;
+
+ const stateOptions=(current)=>'<option value="">Select state</option>'+states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(nigeriaStateName(current)===s.name?"selected":"")+'>'+(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":esc(s.name))+'</option>').join("");
+ for(const form of forms){
+  for(const fieldName of ["state","dispatchState","destinationState"]){
+   const field=form.querySelector('[name="'+fieldName+'"]');
+   if(field && field.tagName!=="SELECT"){
+    const select=document.createElement("select");select.name=fieldName;select.required=field.required;select.innerHTML=stateOptions(field.value);select.dataset.ngState="true";field.replaceWith(select);
+   }
+  }
+  for(const [stateName,lgaName] of [["dispatchState","dispatchLga"],["destinationState","destinationLga"]]){
+   const state=form.querySelector('[name="'+stateName+'"]');
+   if(state && !form.querySelector('[name="'+lgaName+'"]')){
+    const label=document.createElement("label");label.textContent=(stateName==="dispatchState"?"Dispatch":"Destination")+" local government area (optional)";
+    const select=document.createElement("select");select.name=lgaName;select.innerHTML='<option value="">Any LGA / state-wide</option>';label.append(select);state.closest("label")?.insertAdjacentElement("afterend",label);
+    const fill=()=>{const chosen=nigeriaStateName(state.value),items=statesForLga(chosen);select.innerHTML='<option value="">Any LGA / state-wide</option>'+items.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");};
+    fill();select.value=stateName==="dispatchState"?(form.dataset.dispatchLga||""):(form.dataset.destinationLga||"");state.addEventListener("change",()=>{fill();});
+   }
+  }
+  const stateField=form.querySelector('[name="state"]'), cityField=form.querySelector('[name="city"]');
+  if(stateField && cityField && cityField.tagName!=="SELECT"){
+   const select=document.createElement("select");select.name="city";select.required=cityField.required;select.dataset.ngLga="true";
+   const selectedState=nigeriaStateName(stateField.value);
+   const lg=states.find(s=>s.name===selectedState)?.lgas||[];
+   select.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'" '+(v.toLowerCase()===String(cityField.value||"").toLowerCase()?"selected":"")+'>'+esc(v)+'</option>').join("");
+   cityField.replaceWith(select);
+  }
+  const areas=form.querySelector('[name="serviceAreas"]');
+  if(areas && areas.tagName!=="SELECT"){
+   const select=document.createElement("select");select.name="serviceAreas";select.multiple=true;select.required=true;select.size=7;select.dataset.ngStates="true";
+   const existing=String(areas.value||"").split(",").map(v=>nigeriaStateName(v)).filter(Boolean);
+   select.innerHTML=states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(existing.includes(s.name)?"selected":"")+'>'+esc(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":s.name)+'</option>').join("");
+   areas.replaceWith(select);
+  }
+  if(areas && areas.tagName==="SELECT" && !form.querySelector('[name="serviceLgas"]')){
+   const label=document.createElement("label");label.textContent="Service LGAs (optional; choose after selecting service states)";
+   const lgaSelect=document.createElement("select");lgaSelect.name="serviceLgas";lgaSelect.multiple=true;lgaSelect.size=8;label.append(lgaSelect);
+   areas.closest("label")?.insertAdjacentElement("afterend",label);
+   let saved=[];try{saved=JSON.parse(form.dataset.serviceLgas||"[]");}catch{}
+   const refresh=()=>{const chosen=Array.from(areas.selectedOptions).map(o=>nigeriaStateName(o.value)).filter(Boolean);
+    const valid=states.filter(s=>chosen.includes(s.name)).flatMap(s=>s.lgas.map(lga=>({value:s.name+"|"+lga,label:(s.name==="Federal Capital Territory"?"FCT":s.name)+" — "+lga})));
+    lgaSelect.innerHTML=valid.map(x=>'<option value="'+esc(x.value)+'" '+(saved.includes(x.value)?"selected":"")+'>'+esc(x.label)+'</option>').join("");
+    saved=Array.from(lgaSelect.selectedOptions).map(o=>o.value);
+   };
+   refresh();areas.addEventListener("change",refresh);
+  }
+  form.querySelectorAll('select[name="serviceLevel"]').forEach(sel=>{
+   if(sel.dataset.levelHelp)return;sel.dataset.levelHelp="true";
+   const help=document.createElement("small");help.className="panel-sub";help.dataset.serviceLevelHelp="true";
+   help.textContent=sel.value==="free"?"Free: ₦0.00 only; requires approved entitlement or executive-approved zero-fee agreement.":sel.value==="fast"?"Fast: priority service; only use an approved partner and verified route.":"Normal: standard delivery; a configured route rate is required.";
+   sel.insertAdjacentElement("afterend",help);
+  });
+ }
+}
+document.addEventListener("change",event=>{
+ const field=event.target;
+ if(field.matches('select[data-ng-state]')){
+  const form=field.closest("form"),state=nigeriaStateName(field.value),lgas=statesForLga(state);
+  const collectionLga=form?.querySelector('select[data-ng-lga]');
+  if(collectionLga)collectionLga.innerHTML='<option value="">Select local government area</option>'+lgas.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
+  for(const [stateName,lgaName] of [["dispatchState","dispatchLga"],["destinationState","destinationLga"]]){
+   if(field.name!==stateName)continue;
+   const lga=form?.querySelector('select[name="'+lgaName+'"]');
+   if(lga)lga.innerHTML='<option value="">Any LGA / state-wide</option>'+lgas.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
+  }
+ }
+ if(field.matches('select[name="serviceLevel"]')){
+  const help=field.parentElement.querySelector('[data-service-level-help]');if(help)help.textContent=field.value==="free"?"Free: ₦0.00 only; requires approved entitlement or executive-approved zero-fee agreement.":field.value==="fast"?"Fast: priority service; only use an approved partner and verified route.":"Normal: standard delivery; a configured route rate is required.";
+ }
+});
+function nigeriaStateName(value){const v=String(value||"").trim().toUpperCase();return v==="FCT"||v==="FCT ABUJA"||v==="FEDERAL CAPITAL TERRITORY"?"Federal Capital Territory":(nigeriaLocationsCache?.states||[]).find(s=>s.name.toUpperCase()===v)?.name||"";}
+function statesForLga(name){return (nigeriaLocationsCache?.states||[]).find(s=>s.name===name)?.lgas||[];}
+const fulfilmentLocationObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#bulkDeliveryQuoteForm,#logisticsPartnerForm,[data-store-record-edit]")||node.querySelector?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#bulkDeliveryQuoteForm,#logisticsPartnerForm,[data-store-record-edit]"))enhanceFulfilmentLocationFields(node.parentElement||document);}});
+fulfilmentLocationObserver.observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("DOMContentLoaded",()=>enhanceFulfilmentLocationFields());
