@@ -24,7 +24,8 @@ const pages={
  reports:["Reports","Management reporting and operational performance."],
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
- "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."]
+ "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
+ "digital-pricing":["Digital Services Price Control","Versioned supplier costs, customer prices and independent approval."]
 };
 const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
@@ -57,6 +58,7 @@ function setView(key){
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); }
+ else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadDigitalServicePricing(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
@@ -422,6 +424,61 @@ document.addEventListener("click",async event=>{
  button.disabled=true;
  try{await api("/api/catalogue/products/"+encodeURIComponent(id)+"/"+action,{method:"POST",body:JSON.stringify(note?{note}:{})});await loadCatalogue();}
  catch(error){alert(error.message);button.disabled=false;}
+});
+
+
+const digitalServiceLabels={
+ NIN_VERIFICATION:"NIN verification",
+ BVN_VERIFICATION:"BVN verification"
+};
+const nairaFromKobo=value=>(Number(value||0)/100).toLocaleString("en-NG",{style:"currency",currency:"NGN",minimumFractionDigits:2});
+function digitalPricingView(){
+ if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · COMMERCIAL CONTROL</div><h2>Price versions & approval</h2><p class="panel-sub">Create a proposed supplier-cost and customer-price version. Approved versions are the only versions exposed by the private pricing feed.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh prices</button></div>'+
+ '<section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
+ '<form class="admin-form" id="digitalPricingForm"><label>Service<select name="serviceCode" required><option value="NIN_VERIFICATION">NIN verification</option><option value="BVN_VERIFICATION">BVN verification</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form></section>'+
+ '<section class="panel"><div class="directory-heading"><h3>Price history</h3><span id="digitalPricingCount">Loading…</span></div><div id="digitalPricingRows" class="directory-wrap"><div class="empty-state">Loading approved and pending price versions…</div></div></section>'+
+ '<p class="note">Current supported price codes are NIN_VERIFICATION and BVN_VERIFICATION only. Airtime, data, electricity, cable TV, exam PINs, TIN/CAC and other services are not enabled here until their live supplier integrations, service codes and customer-catalogue handling are verified. This page does not initiate supplier purchases or change customer balances.</p>';
+}
+async function loadDigitalServicePricing(){
+ const target=$("#digitalPricingRows"),count=$("#digitalPricingCount");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading price versions…</div>';if(count)count.textContent="Loading…";
+ try{
+  const data=await api("/api/admin/service-pricing");
+  const rows=Array.isArray(data.prices)?data.prices:[];
+  if(count)count.textContent=rows.length+" version"+(rows.length===1?"":"s");
+  if(!rows.length){target.innerHTML='<div class="empty-state">No price versions have been recorded. Submit a proposal above to begin.</div>';return;}
+  target.innerHTML='<div class="pricing-version-list">'+rows.map(row=>{
+   const cost=Number(row.provider_cost_kobo),price=Number(row.customer_price_kobo),profit=price-cost;
+   const margin=price>0?(profit/price*100):0,markup=cost>0?(profit/cost*100):0;
+   const createdBy=String(row.created_by||"");
+   const canApprove=row.status==="pending"&&createdBy!==String(currentUser?.subject||"");
+   const status=String(row.status||"unknown");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(digitalServiceLabels[row.service_code]||row.service_code)+'</b><small>'+esc(new Date(row.created_at).toLocaleString("en-NG"))+' · '+esc(String(row.id||""))+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Supplier cost</small><b>'+esc(nairaFromKobo(cost))+'</b></div><div><small>Customer price</small><b>'+esc(nairaFromKobo(price))+'</b></div><div><small>Gross profit</small><b>'+esc(nairaFromKobo(profit))+'</b></div><div><small>Gross margin / markup</small><b>'+esc(margin.toFixed(2))+'% / '+esc(markup.toFixed(2))+'%</b></div></div><div class="pricing-version-foot"><span>Proposed by '+esc(createdBy)+'</span><span>'+(row.approved_by?'Approved by '+esc(String(row.approved_by)):'Not approved')+'</span></div>'+(canApprove?'<button type="button" class="small-button" data-approve-digital-price="'+esc(row.id)+'">Approve this version</button>':status==="pending"&&createdBy===String(currentUser?.subject||"")?'<p class="note">Independent super-admin approval required; you cannot approve your own proposal.</p>':'')+'</article>';
+  }).join("")+'</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Price versions unavailable: '+esc(error.message)+'</div>';if(count)count.textContent="Unavailable";}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("#digitalPricingForm");if(!form)return;
+ event.preventDefault();const feedback=$("#digitalPricingFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
+ const cost=Number(values.providerCostNaira),price=Number(values.customerPriceNaira);
+ if(!Number.isFinite(cost)||!Number.isFinite(price)||cost<=0||price<cost){feedback.textContent="Customer price must be equal to or above supplier cost.";return;}
+ const toKobo=value=>Math.round(value*100);
+ button.disabled=true;feedback.textContent="Submitting pending price proposal…";
+ try{
+  await api("/api/admin/service-pricing/"+encodeURIComponent(values.serviceCode),{method:"POST",body:JSON.stringify({providerCostKobo:toKobo(cost),customerPriceKobo:toKobo(price)})});
+  feedback.textContent="Proposal saved as pending. A different super administrator must approve it.";
+  form.reset();await loadDigitalServicePricing();
+ }catch(error){feedback.textContent="Could not save proposal: "+error.message;}
+ finally{button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();return;}
+ const approve=event.target.closest("[data-approve-digital-price]");if(!approve)return;
+ if(!confirm("Approve this price version? The previously approved version for this service will be superseded."))return;
+ approve.disabled=true;
+ try{await api("/api/admin/service-pricing/"+encodeURIComponent(approve.dataset.approveDigitalPrice)+"/approve",{method:"POST"});await loadDigitalServicePricing();}
+ catch(error){alert("Approval failed: "+error.message);approve.disabled=false;}
 });
 
 function overview(){return `
@@ -925,6 +982,7 @@ function setAuthenticated(user){
  document.querySelectorAll(".readiness-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".store-fulfilment-only").forEach(el=>el.hidden=!(user&&user.roles.some(r=>["super_admin","executive","division_lead","staff"].includes(r))));
+ document.querySelectorAll(".pricing-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
 }
 async function refreshIdentity(){
  try{
