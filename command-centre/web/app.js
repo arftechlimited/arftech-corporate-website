@@ -435,11 +435,11 @@ const nairaFromKobo=value=>(Number(value||0)/100).toLocaleString("en-NG",{style:
 function supplierCatalogueQualityIssues(name,code,amount,category){
  const issues=[];
  if(String(category||"").toLowerCase().includes("data")){
-  const capacity=value=>{const match=String(value||"").match(/(\\d+(?:\\.\\d+)?)\\s*(gb|mb)\\b/i);return match?{value:Number(match[1]),unit:match[2].toLowerCase()}:null;};
+  const capacity=value=>{const match=String(value||"").match(/(\d+(?:\.\d+)?)\s*(gb|mb)\b/i);return match?{value:Number(match[1]),unit:match[2].toLowerCase()}:null;};
   const named=capacity(name),coded=capacity(code);
   if(named&&coded&&named.unit===coded.unit&&named.value!==coded.value)issues.push("Plan capacity in item name differs from supplier code");
  }
- const namedPrice=String(name||"").match(/(?:₦|\\bN\\s*)([\\d,]+(?:\\.\\d{1,2})?)/i);
+ const namedPrice=String(name||"").match(/(?:₦|\bN\s*)([\d,]+(?:\.\d{1,2})?)/i);
  const supplierPrice=Number(amount);
  if(namedPrice&&Number.isFinite(supplierPrice)){
   const stated=Number(namedPrice[1].replace(/,/g,""));
