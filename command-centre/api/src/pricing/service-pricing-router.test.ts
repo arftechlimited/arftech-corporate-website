@@ -133,6 +133,6 @@ test("internal pricing sync requires its secret and filters out services not ind
     assert.match(sql, /INNER JOIN digital_service_catalog/);
     assert.match(sql, /s.status = 'approved'/);
     assert.match(sql, /s.provider_readiness_status = 'verified'/);
-    assert.match(sql, /c.status = 'approved'/);
+    assert.match(sql, /c.approved_at IS NOT NULL/);
   });
 });
