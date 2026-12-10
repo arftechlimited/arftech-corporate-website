@@ -71,7 +71,7 @@ export function createStoreFulfilmentRouter(options: {
     if (!database) return res.status(503).json({ error: "delivery_rate_database_unavailable" });
     try {
       const result = await database.query(
-        `SELECT id, dispatch_state, destination_state, amount_kobo, eta_label,
+        `SELECT id, dispatch_state, destination_state, amount_kobo, eta_label, eta_evidence,
                 eta_verified, is_active, updated_at
          FROM public.store_delivery_state_rates
          WHERE service_level = 'normal'
@@ -114,6 +114,45 @@ export function createStoreFulfilmentRouter(options: {
     }
   });
 
+  router.patch("/store-fulfilment/delivery-rates/:id", requireAnyRole(...RateManagerRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const id=UuidSchema.safeParse(req.params.id), parsed=DeliveryRateInputSchema.safeParse(req.body);
+    if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_delivery_rate_update"});
+    if(!database)return res.status(503).json({error:"delivery_rate_database_unavailable"});
+    let amount:number;try{amount=nairaToKobo(parsed.data.amountNaira);}catch{return res.status(400).json({error:"invalid_delivery_amount"});}
+    try{
+      const result=await database.query(
+        `UPDATE public.store_delivery_state_rates SET amount_kobo=$2,eta_label=$3,eta_evidence=$4,
+          eta_verified=$5,updated_at=now() WHERE id=$1 AND service_level='normal'
+          RETURNING id,dispatch_state,destination_state,amount_kobo,eta_label,eta_verified,is_active,updated_at`,
+        [id.data,amount,parsed.data.etaLabel||null,parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence)]);
+      if(!result.rows[0])return res.status(404).json({error:"delivery_rate_not_found"});
+      return res.status(200).json({rate:result.rows[0]});
+    }catch{return res.status(503).json({error:"delivery_rate_update_failed"});}
+  });
+  router.patch("/store-fulfilment/delivery-rates/:id/status", requireAnyRole(...RateManagerRoles), async (req,res)=>{
+    res.setHeader("Cache-Control","no-store");
+    const id=UuidSchema.safeParse(req.params.id),active=z.boolean().safeParse(req.body?.isActive);
+    if(!id.success||!active.success)return res.status(400).json({error:"invalid_delivery_rate_status"});
+    if(!database)return res.status(503).json({error:"delivery_rate_database_unavailable"});
+    try{const result=await database.query(
+      `UPDATE public.store_delivery_state_rates SET is_active=$2,updated_at=now()
+       WHERE id=$1 AND service_level='normal' RETURNING id,is_active,updated_at`,[id.data,active.data]);
+      if(!result.rows[0])return res.status(404).json({error:"delivery_rate_not_found"});
+      return res.status(200).json({rate:result.rows[0]});
+    }catch{return res.status(503).json({error:"delivery_rate_status_update_failed"});}
+  });
+  router.delete("/store-fulfilment/delivery-rates/:id", requireAnyRole(...RateManagerRoles), async (req,res)=>{
+    res.setHeader("Cache-Control","no-store");
+    const id=UuidSchema.safeParse(req.params.id);if(!id.success)return res.status(400).json({error:"invalid_delivery_rate_id"});
+    if(!database)return res.status(503).json({error:"delivery_rate_database_unavailable"});
+    try{const result=await database.query(
+      `DELETE FROM public.store_delivery_state_rates WHERE id=$1 AND service_level='normal' AND is_active=false RETURNING id`,[id.data]);
+      if(!result.rows[0])return res.status(409).json({error:"only_inactive_delivery_rates_can_be_deleted"});
+      return res.status(200).json({deleted:true,id:id.data});
+    }catch{return res.status(503).json({error:"delivery_rate_delete_failed"});}
+  });
+
   router.get("/internal/store/delivery-rates", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const supplied = req.header("x-arftech-store-operations-secret") || "";
@@ -135,6 +174,27 @@ export function createStoreFulfilmentRouter(options: {
     } catch {
       return res.status(503).json({ error: "delivery_rates_unavailable" });
     }
+  });
+
+  router.get("/store-fulfilment/free-delivery-entitlements", requireAnyRole("super_admin"), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const organisationId = req.principal?.organisationId;
+    if (!database || !organisationId) return res.status(503).json({ error: "free_delivery_entitlements_unavailable" });
+    try {
+      const result = await database.query(
+        `SELECT p.id AS product_id,p.name AS product_name,p.verified,p.workflow_status,p.is_published,
+                l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point,l.stock_quantity,
+                l.is_active,l.free_shipping
+         FROM public.catalogue_product_locations l
+         JOIN public.catalogue_products p ON p.id=l.product_id
+         WHERE p.organisation_id=$1::uuid
+           AND ((p.id='4ca0733e-30e8-4158-be16-e124d20f4b42'::uuid AND l.id='1af609f9-ca91-423f-9dcf-7bbda74c6724'::uuid)
+             OR (p.id='fe243086-6608-4e72-8be0-0b8d09e9af28'::uuid AND l.id='46cef4ea-20ba-4dfd-9f22-d3b0e03fc554'::uuid))
+         ORDER BY p.name`,
+        [organisationId],
+      );
+      return res.status(200).json({ entitlements: result.rows, checkedAt: new Date().toISOString() });
+    } catch { return res.status(503).json({ error: "free_delivery_entitlements_unavailable" }); }
   });
 
   router.get("/store-fulfilment/orders", requireAnyRole(...StaffRoles), async (_req, res) => {
@@ -234,7 +294,7 @@ export function createStoreFulfilmentRouter(options: {
     legalName: z.string().trim().min(2).max(160),
     displayName: z.string().trim().min(2).max(120),
     serviceAreas: z.array(z.string().trim().min(2).max(80)).min(1).max(37),
-    serviceLevels: z.array(z.enum(["fast", "normal"])).min(1).max(2),
+    serviceLevels: z.array(z.enum(["fast", "normal", "free"])).min(1).max(3),
     contactName: z.string().trim().min(2).max(120),
     contactEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
     contactPhone: z.string().trim().min(7).max(40),
@@ -250,7 +310,7 @@ export function createStoreFulfilmentRouter(options: {
     customerName: z.string().trim().min(2).max(160),
     dispatchState: z.string().trim().min(2).max(80),
     destinationState: z.string().trim().min(2).max(80),
-    serviceLevel: z.enum(["fast", "normal"]),
+    serviceLevel: z.enum(["fast", "normal", "free"]),
     minimumUnits: z.number().int().min(1).max(1000000),
     maximumUnits: z.number().int().min(1).max(1000000).nullable().optional(),
     ratePerUnitNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
@@ -265,7 +325,7 @@ export function createStoreFulfilmentRouter(options: {
     customerReference: z.string().trim().min(2).max(160),
     dispatchState: z.string().trim().min(2).max(80),
     destinationState: z.string().trim().min(2).max(80),
-    serviceLevel: z.enum(["fast", "normal"]),
+    serviceLevel: z.enum(["fast", "normal", "free"]),
     quantity: z.number().int().min(1).max(1000000),
   }).strict();
 
@@ -320,6 +380,31 @@ export function createStoreFulfilmentRouter(options: {
       if (!result.rows[0]) return res.status(404).json({ error: "collection_point_not_found" });
       return res.status(200).json({ collectionPoint: result.rows[0] });
     } catch { return res.status(503).json({ error: "collection_point_decision_failed" }); }
+  });
+
+  router.patch("/store-fulfilment/collection-points/:id", requireAnyRole(...RateManagerRoles), async (req,res)=>{
+    res.setHeader("Cache-Control","no-store");
+    const id=UuidSchema.safeParse(req.params.id),p=CollectionPointInputSchema.safeParse(req.body);
+    if(!id.success||!p.success)return res.status(400).json({error:"invalid_collection_point_update"});
+    if(!database)return res.status(503).json({error:"collection_point_database_unavailable"});
+    try{const v=p.data;const result=await database.query(
+      `UPDATE public.store_collection_points SET name=$2,address=$3,city=$4,state=$5,postcode=$6,
+       contact_name=$7,contact_phone=$8,operating_hours=$9,updated_at=now()
+       WHERE id=$1 RETURNING id,name,address,city,state,postcode,contact_name,contact_phone,operating_hours,status,is_active,updated_at`,
+      [id.data,v.name,v.address,v.city,v.state.toUpperCase(),v.postcode||null,v.contactName||null,v.contactPhone||null,v.operatingHours||null]);
+      if(!result.rows[0])return res.status(404).json({error:"collection_point_not_found"});
+      return res.status(200).json({collectionPoint:result.rows[0]});
+    }catch{return res.status(503).json({error:"collection_point_update_failed"});}
+  });
+  router.delete("/store-fulfilment/collection-points/:id", requireAnyRole(...RateManagerRoles), async (req,res)=>{
+    res.setHeader("Cache-Control","no-store");const id=UuidSchema.safeParse(req.params.id);
+    if(!id.success)return res.status(400).json({error:"invalid_collection_point_id"});
+    if(!database)return res.status(503).json({error:"collection_point_database_unavailable"});
+    try{const result=await database.query(
+      `DELETE FROM public.store_collection_points WHERE id=$1 AND is_active=false AND status IN ('pending_approval','rejected','suspended') RETURNING id`,[id.data]);
+      if(!result.rows[0])return res.status(409).json({error:"only_inactive_unapproved_collection_points_can_be_deleted"});
+      return res.status(200).json({deleted:true,id:id.data});
+    }catch{return res.status(503).json({error:"collection_point_delete_failed"});}
   });
 
   router.get("/store-fulfilment/logistics-partners", requireAnyRole(...StaffRoles), async (_req, res) => {
@@ -379,6 +464,30 @@ export function createStoreFulfilmentRouter(options: {
   });
 
 
+  router.patch("/store-fulfilment/logistics-partners/:id", requireAnyRole(...RateManagerRoles), async (req,res)=>{
+    res.setHeader("Cache-Control","no-store");const id=UuidSchema.safeParse(req.params.id),p=LogisticsPartnerInputSchema.safeParse(req.body);
+    if(!id.success||!p.success)return res.status(400).json({error:"invalid_logistics_partner_update"});
+    if(!database)return res.status(503).json({error:"logistics_partner_database_unavailable"});
+    try{const v=p.data;const result=await database.query(
+      `UPDATE public.store_logistics_partners SET legal_name=$2,display_name=$3,service_areas=$4,service_levels=$5,
+       contact_name=$6,contact_email=$7,contact_phone=$8,agreement_reference=$9,insurance_reference=$10,updated_at=now()
+       WHERE id=$1 RETURNING id,legal_name,display_name,service_areas,service_levels,contact_name,contact_email,contact_phone,agreement_reference,insurance_reference,status,is_active,updated_at`,
+      [id.data,v.legalName,v.displayName,v.serviceAreas,v.serviceLevels,v.contactName,v.contactEmail||null,v.contactPhone,v.agreementReference||null,v.insuranceReference||null]);
+      if(!result.rows[0])return res.status(404).json({error:"logistics_partner_not_found"});
+      return res.status(200).json({logisticsPartner:result.rows[0]});
+    }catch{return res.status(503).json({error:"logistics_partner_update_failed"});}
+  });
+  router.delete("/store-fulfilment/logistics-partners/:id", requireAnyRole(...RateManagerRoles), async (req,res)=>{
+    res.setHeader("Cache-Control","no-store");const id=UuidSchema.safeParse(req.params.id);
+    if(!id.success)return res.status(400).json({error:"invalid_logistics_partner_id"});
+    if(!database)return res.status(503).json({error:"logistics_partner_database_unavailable"});
+    try{const result=await database.query(
+      `DELETE FROM public.store_logistics_partners WHERE id=$1 AND is_active=false AND status IN ('pending_approval','rejected','suspended') RETURNING id`,[id.data]);
+      if(!result.rows[0])return res.status(409).json({error:"only_inactive_unapproved_logistics_partners_can_be_deleted"});
+      return res.status(200).json({deleted:true,id:id.data});
+    }catch{return res.status(503).json({error:"logistics_partner_delete_failed"});}
+  });
+
   router.get("/store-fulfilment/delivery-agreements", requireAnyRole(...StaffRoles), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
@@ -386,7 +495,7 @@ export function createStoreFulfilmentRouter(options: {
       const result = await database.query(
         `SELECT id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
                 service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
-                valid_from,valid_until,status,is_active,approved_at,created_at,updated_at
+                valid_from,valid_until,notes,status,is_active,approved_at,created_at,updated_at
          FROM public.store_delivery_agreements ORDER BY created_at DESC`,
       );
       return res.status(200).json({ agreements: result.rows });
@@ -399,8 +508,9 @@ export function createStoreFulfilmentRouter(options: {
     if (!parsed.success) return res.status(400).json({ error: "invalid_delivery_agreement" });
     if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
     let rate: number, fixed: number;
-    try { rate=nairaToKobo(parsed.data.ratePerUnitNaira); fixed=parsed.data.fixedFeeNaira==="0"?0:nairaToKobo(parsed.data.fixedFeeNaira); }
+    try { rate=quoteNairaToKobo(parsed.data.ratePerUnitNaira); fixed=quoteNairaToKobo(parsed.data.fixedFeeNaira); }
     catch { return res.status(400).json({ error: "invalid_delivery_agreement_amount" }); }
+    if ((parsed.data.serviceLevel === "free" && (rate !== 0 || fixed !== 0)) || (parsed.data.serviceLevel !== "free" && rate === 0)) return res.status(400).json({ error: "free_delivery_agreement_requires_zero_fees" });
     const p=parsed.data;
     const dispatch=p.dispatchState.replace(/\s+/g," ").toUpperCase();
     const destination=p.destinationState.replace(/\s+/g," ").toUpperCase();
@@ -439,6 +549,36 @@ export function createStoreFulfilmentRouter(options: {
       if (!result.rows[0]) return res.status(404).json({ error: "delivery_agreement_not_found" });
       return res.status(200).json({ agreement: result.rows[0] });
     } catch { return res.status(503).json({ error: "delivery_agreement_decision_failed" }); }
+  });
+
+  router.patch("/store-fulfilment/delivery-agreements/:id", requireAnyRole(...RateManagerRoles), async (req,res)=>{
+    res.setHeader("Cache-Control","no-store");const id=UuidSchema.safeParse(req.params.id),p=DeliveryAgreementInputSchema.safeParse(req.body);
+    if(!id.success||!p.success)return res.status(400).json({error:"invalid_delivery_agreement_update"});
+    if(!database)return res.status(503).json({error:"delivery_agreement_database_unavailable"});
+    let rate:number,fixed:number;try{rate=quoteNairaToKobo(p.data.ratePerUnitNaira);fixed=quoteNairaToKobo(p.data.fixedFeeNaira);}catch{return res.status(400).json({error:"invalid_delivery_agreement_amount"});}
+    if ((p.data.serviceLevel === "free" && (rate !== 0 || fixed !== 0)) || (p.data.serviceLevel !== "free" && rate === 0)) return res.status(400).json({error:"free_delivery_agreement_requires_zero_fees"});
+    const v=p.data;
+    try{const result=await database.query(
+      `UPDATE public.store_delivery_agreements SET agreement_code=$2,customer_reference=$3,customer_name=$4,
+       dispatch_state=$5,destination_state=$6,service_level=$7,minimum_units=$8,maximum_units=$9,
+       rate_per_unit_kobo=$10,fixed_fee_kobo=$11,valid_from=$12::date,valid_until=$13::date,notes=$14,
+       status=CASE WHEN status='approved' THEN 'pending_approval' ELSE status END,is_active=false,
+       approved_by=NULL,approved_at=NULL,updated_at=now()
+       WHERE id=$1 RETURNING id,agreement_code,status,is_active,updated_at`,
+      [id.data,v.agreementCode,v.customerReference,v.customerName,v.dispatchState.toUpperCase(),v.destinationState.toUpperCase(),v.serviceLevel,v.minimumUnits,v.maximumUnits??null,rate,fixed,v.validFrom,v.validUntil,v.notes||null]);
+      if(!result.rows[0])return res.status(404).json({error:"delivery_agreement_not_found"});
+      return res.status(200).json({agreement:result.rows[0]});
+    }catch{return res.status(503).json({error:"delivery_agreement_update_failed"});}
+  });
+  router.delete("/store-fulfilment/delivery-agreements/:id", requireAnyRole(...RateManagerRoles), async (req,res)=>{
+    res.setHeader("Cache-Control","no-store");const id=UuidSchema.safeParse(req.params.id);
+    if(!id.success)return res.status(400).json({error:"invalid_delivery_agreement_id"});
+    if(!database)return res.status(503).json({error:"delivery_agreement_database_unavailable"});
+    try{const result=await database.query(
+      `DELETE FROM public.store_delivery_agreements WHERE id=$1 AND is_active=false AND status IN ('pending_approval','rejected','suspended') RETURNING id`,[id.data]);
+      if(!result.rows[0])return res.status(409).json({error:"only_inactive_unapproved_delivery_agreements_can_be_deleted"});
+      return res.status(200).json({deleted:true,id:id.data});
+    }catch{return res.status(503).json({error:"delivery_agreement_delete_failed"});}
   });
 
   router.post("/store-fulfilment/bulk-delivery-quote", requireAnyRole(...StaffRoles), async (req, res) => {

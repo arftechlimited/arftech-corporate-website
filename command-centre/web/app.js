@@ -56,7 +56,7 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
- else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); }
+ else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
@@ -100,16 +100,17 @@ function storeFulfilmentView(){
  '<section class="panel" id="deliveryRateManager"><h3>Normal delivery state rates</h3><p class="panel-sub">Only super administrators and executives can change rates. Enter exact amounts in naira; changes apply to new quotes.</p>'+
  (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="deliveryRateForm"><label>Dispatch state<input name="dispatchState" maxlength="100" required placeholder="e.g. Katsina"></label><label>Destination state<input name="destinationState" maxlength="100" required placeholder="e.g. Kano"></label><label>Delivery fee (NGN)<input name="amountNaira" type="number" min="0" max="1000000" step="0.01" required></label><label>Verified ETA (optional)<input name="etaLabel" maxlength="120" placeholder="e.g. 2–3 business days"></label><label class="wide-field">ETA evidence (required when ETA is supplied)<input name="etaEvidence" maxlength="300" placeholder="Carrier route confirmation / reference"></label><div class="form-actions"><button class="primary-button" type="submit">Save state rate</button><span class="form-feedback" id="deliveryRateFeedback" role="status"></span></div></form>':'<p class="note">Rate editing is restricted to super administrators and executives.</p>')+
  '<div id="deliveryRateList" class="store-fulfilment-orders"><div class="empty-state">Loading configured rates…</div></div></section>'+
+  '<section class="panel" id="freeDeliveryEntitlementPanel"><h3>Approved free-delivery options</h3><p class="panel-sub">Free delivery is controlled per approved product and dispatch location. Only super administrators can change these entitlements. Other routes remain chargeable or require a separate approved quote.</p><div id="freeDeliveryEntitlements" class="store-fulfilment-orders"><div class="empty-state">Loading approved free-delivery options…</div></div></section>'+
  '<section class="panel"><h3>Collection points</h3><p class="panel-sub">New collection points remain unavailable to customers until approved by a super administrator or executive.</p>'+
  (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="collectionPointForm"><label>Point name<input name="name" required maxlength="120"></label><label>State<input name="state" required maxlength="80"></label><label>City<input name="city" required maxlength="100"></label><label>Postcode<input name="postcode" maxlength="20"></label><label class="wide-field">Street address<input name="address" required maxlength="300"></label><label>Contact name<input name="contactName" maxlength="120"></label><label>Contact phone<input name="contactPhone" maxlength="40"></label><label class="wide-field">Operating hours<input name="operatingHours" maxlength="160"></label><div class="form-actions"><button class="primary-button" type="submit">Register collection point</button><span class="form-feedback" id="collectionPointFeedback" role="status"></span></div></form>':'')+
  '<div id="collectionPointList" class="store-fulfilment-orders"><div class="empty-state">Loading collection points…</div></div></section>'+
  '<section class="panel"><h3>Logistics partners</h3><p class="panel-sub">Partner registration does not authorise dispatch. Approval and documented coverage are required.</p>'+
- (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="logisticsPartnerForm"><label>Legal name<input name="legalName" required maxlength="160"></label><label>Display name<input name="displayName" required maxlength="120"></label><label>Service areas (comma-separated states)<input name="serviceAreas" required placeholder="Kaduna, Kano"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal">Normal</option><option value="fast">Fast</option></select></label><label>Contact name<input name="contactName" required maxlength="120"></label><label>Contact email<input name="contactEmail" type="email" maxlength="254"></label><label>Contact phone<input name="contactPhone" required maxlength="40"></label><label>Agreement reference<input name="agreementReference" maxlength="120"></label><label>Insurance reference<input name="insuranceReference" maxlength="120"></label><div class="form-actions"><button class="primary-button" type="submit">Register logistics partner</button><span class="form-feedback" id="logisticsPartnerFeedback" role="status"></span></div></form>':'')+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="logisticsPartnerForm"><label>Legal name<input name="legalName" required maxlength="160"></label><label>Display name<input name="displayName" required maxlength="120"></label><label>Service areas (comma-separated states)<input name="serviceAreas" required placeholder="Kaduna, Kano"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Contact name<input name="contactName" required maxlength="120"></label><label>Contact email<input name="contactEmail" type="email" maxlength="254"></label><label>Contact phone<input name="contactPhone" required maxlength="40"></label><label>Agreement reference<input name="agreementReference" maxlength="120"></label><label>Insurance reference<input name="insuranceReference" maxlength="120"></label><div class="form-actions"><button class="primary-button" type="submit">Register logistics partner</button><span class="form-feedback" id="logisticsPartnerFeedback" role="status"></span></div></form>':'')+
  '<div id="logisticsPartnerList" class="store-fulfilment-orders"><div class="empty-state">Loading logistics partners…</div></div></section>'+
- '<section class="panel"><h3>Bulk and agreement delivery</h3><p class="panel-sub">Negotiated rates are customer-, route-, service- and quantity-specific. Agreements require executive approval before they can be quoted.</p>'+
- (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="deliveryAgreementForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Customer name<input name="customerName" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" max="1000000" required></label><label>Maximum units (optional)<input name="maximumUnits" type="number" min="1" max="1000000"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" inputmode="decimal" required placeholder="e.g. 250"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" inputmode="decimal" value="0"></label><label>Valid from<input name="validFrom" type="date" required></label><label>Valid until<input name="validUntil" type="date" required></label><label class="wide-field">Notes<input name="notes" maxlength="500"></label><div class="form-actions"><button class="primary-button" type="submit">Register agreement</button><span class="form-feedback" id="deliveryAgreementFeedback" role="status"></span></div></form>':'')+
+ '<section class="panel"><h3>Bulk and agreement delivery</h3><p class="panel-sub">Negotiated rates are customer-, route-, service- and quantity-specific. Choose Normal, Fast or Free. Free agreements must have ₦0.00 per unit and ₦0.00 fixed fee, and require executive approval before they can be quoted.</p>'+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="deliveryAgreementForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Customer name<input name="customerName" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" max="1000000" required></label><label>Maximum units (optional)<input name="maximumUnits" type="number" min="1" max="1000000"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" inputmode="decimal" required placeholder="e.g. 250"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" inputmode="decimal" value="0"></label><label>Valid from<input name="validFrom" type="date" required></label><label>Valid until<input name="validUntil" type="date" required></label><label class="wide-field">Notes<input name="notes" maxlength="500"></label><div class="form-actions"><button class="primary-button" type="submit">Register agreement</button><span class="form-feedback" id="deliveryAgreementFeedback" role="status"></span></div></form>':'')+
  '<div id="deliveryAgreementList" class="store-fulfilment-orders"><div class="empty-state">Loading delivery agreements…</div></div>'+
- '<form class="admin-form" id="bulkDeliveryQuoteForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option></select></label><label>Quantity<input name="quantity" type="number" min="1" max="1000000" required></label><div class="form-actions"><button class="primary-button" type="submit">Calculate contract quote</button><span class="form-feedback" id="bulkDeliveryQuoteFeedback" role="status"></span></div></form></section>'+
+ '<form class="admin-form" id="bulkDeliveryQuoteForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Quantity<input name="quantity" type="number" min="1" max="1000000" required></label><div class="form-actions"><button class="primary-button" type="submit">Calculate contract quote</button><span class="form-feedback" id="bulkDeliveryQuoteFeedback" role="status"></span></div></form></section>'+
  '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
 }
 
@@ -126,9 +127,14 @@ async function loadStoreGovernance(){
     const collection=key==="collectionPoints",name=collection?item.name:item.display_name;
     const detail=collection?[item.address,item.city,item.state].filter(Boolean).join(", "):(Array.isArray(item.service_areas)?item.service_areas.join(", "):"");
     const status=String(item.status||"pending").toUpperCase();
-    const controls=senior&&item.status!=="approved"?'<button class="small-button" type="button" data-store-governance="'+(collection?"collection-points":"logistics-partners")+'" data-governance-id="'+esc(item.id)+'" data-governance-status="approved">Approve</button>':'';
-    const suspend=senior&&item.status==="approved"?'<button class="small-button" type="button" data-store-governance="'+(collection?"collection-points":"logistics-partners")+'" data-governance-id="'+esc(item.id)+'" data-governance-status="suspended">Suspend</button>':'';
-    return '<div class="directory-row"><div><b>'+esc(name||label)+'</b><small>'+esc(detail)+' · '+esc(status)+'</small></div><div class="task-update">'+controls+suspend+'</div></div>';
+    const path=collection?"collection-points":"logistics-partners";
+    const controls=senior&&item.status!=="approved"?'<button class="small-button" type="button" data-store-governance="'+path+'" data-governance-id="'+esc(item.id)+'" data-governance-status="approved">Approve</button>':'';
+    const suspend=senior&&item.status==="approved"?'<button class="small-button" type="button" data-store-governance="'+path+'" data-governance-id="'+esc(item.id)+'" data-governance-status="suspended">Suspend</button>':'';
+    const remove=senior&&item.is_active===false&&item.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="'+path+'" data-record-id="'+esc(item.id)+'">Delete</button>':'';
+    const editor=!senior?'':collection?
+     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="collection-points" data-record-id="'+esc(item.id)+'"><label>Name<input name="name" required value="'+esc(item.name)+'"></label><label>State<input name="state" required value="'+esc(item.state)+'"></label><label>City<input name="city" required value="'+esc(item.city)+'"></label><label>Postcode<input name="postcode" value="'+esc(item.postcode||'')+'"></label><label class="wide-field">Address<input name="address" required value="'+esc(item.address)+'"></label><label>Contact name<input name="contactName" value="'+esc(item.contact_name||'')+'"></label><label>Contact phone<input name="contactPhone" value="'+esc(item.contact_phone||'')+'"></label><label class="wide-field">Operating hours<input name="operatingHours" value="'+esc(item.operating_hours||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>':
+     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="logistics-partners" data-record-id="'+esc(item.id)+'"><label>Legal name<input name="legalName" required value="'+esc(item.legal_name)+'"></label><label>Display name<input name="displayName" required value="'+esc(item.display_name)+'"></label><label>Service areas<input name="serviceAreas" required value="'+esc((item.service_areas||[]).join(', '))+'"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal" '+((item.service_levels||[]).includes("normal")?"selected":"")+'>Normal</option><option value="fast" '+((item.service_levels||[]).includes("fast")?"selected":"")+'>Fast</option><option value="free" '+((item.service_levels||[]).includes("free")?"selected":"")+'>Free</option></select></label><label>Contact name<input name="contactName" required value="'+esc(item.contact_name||'')+'"></label><label>Contact email<input name="contactEmail" type="email" value="'+esc(item.contact_email||'')+'"></label><label>Contact phone<input name="contactPhone" required value="'+esc(item.contact_phone||'')+'"></label><label>Agreement reference<input name="agreementReference" value="'+esc(item.agreement_reference||'')+'"></label><label>Insurance reference<input name="insuranceReference" value="'+esc(item.insurance_reference||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+    return '<div class="directory-row"><div><b>'+esc(name||label)+'</b><small>'+esc(detail)+' · '+esc(status)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
    }).join("")+'</div>':'<div class="empty-state">No '+label+' records registered.</div>';
   }catch(error){target.innerHTML='<div class="empty-state">'+esc(label)+' records unavailable: '+esc(error.message)+'</div>';}
  }
@@ -148,7 +154,9 @@ async function loadDeliveryAgreements(){
     a.valid_from+" to "+a.valid_until].join(" · ");
    const controls=senior&&a.status!=="approved"?'<button class="small-button" type="button" data-store-governance="delivery-agreements" data-governance-id="'+esc(a.id)+'" data-governance-status="approved">Approve</button>':'';
    const suspend=senior&&a.status==="approved"?'<button class="small-button" type="button" data-store-governance="delivery-agreements" data-governance-id="'+esc(a.id)+'" data-governance-status="suspended">Suspend</button>':'';
-   return '<div class="directory-row"><div><b>'+esc(a.agreement_code)+' · '+esc(status)+'</b><small>'+esc(detail)+'</small></div><div class="task-update">'+controls+suspend+'</div></div>';
+   const remove=senior&&a.is_active===false&&a.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="delivery-agreements" data-record-id="'+esc(a.id)+'">Delete</button>':'';
+   const editor=!senior?'':'<details class="store-record-editor"><summary>Edit agreement</summary><form class="admin-form" data-store-record-edit="delivery-agreements" data-record-id="'+esc(a.id)+'"><label>Agreement code<input name="agreementCode" required value="'+esc(a.agreement_code)+'"></label><label>Customer reference<input name="customerReference" required value="'+esc(a.customer_reference)+'"></label><label>Customer name<input name="customerName" required value="'+esc(a.customer_name)+'"></label><label>Dispatch state<input name="dispatchState" required value="'+esc(a.dispatch_state)+'"></label><label>Destination state<input name="destinationState" required value="'+esc(a.destination_state)+'"></label><label>Service level<select name="serviceLevel"><option value="normal" '+(a.service_level==="normal"?"selected":"")+'>Normal</option><option value="fast" '+(a.service_level==="fast"?"selected":"")+'>Fast</option><option value="free" '+(a.service_level==="free"?"selected":"")+'>Free</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" required value="'+esc(a.minimum_units)+'"></label><label>Maximum units<input name="maximumUnits" type="number" min="1" value="'+esc(a.maximum_units??"")+'"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" required value="'+(Number(a.rate_per_unit_kobo)/100).toFixed(2)+'"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" required value="'+(Number(a.fixed_fee_kobo||0)/100).toFixed(2)+'"></label><label>Valid from<input name="validFrom" type="date" required value="'+esc(String(a.valid_from).slice(0,10))+'"></label><label>Valid until<input name="validUntil" type="date" required value="'+esc(String(a.valid_until).slice(0,10))+'"></label><label class="wide-field">Notes<input name="notes" value="'+esc(a.notes||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+   return '<div class="directory-row"><div><b>'+esc(a.agreement_code)+' · '+esc(status)+'</b><small>'+esc(detail)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
   }).join("")+'</div>':'<div class="empty-state">No delivery agreements registered.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Delivery agreements unavailable: '+esc(error.message)+'</div>';}
 }
@@ -157,8 +165,28 @@ async function loadDeliveryRates(){
  const target=$("#deliveryRateList");if(!target)return;
  if(!currentUser||!currentUser.roles.some(r=>["super_admin","executive"].includes(r))){target.innerHTML='<div class="note">Configured rate visibility is restricted to super administrators and executives.</div>';return;}
  try{const data=await api("/api/store-fulfilment/delivery-rates");const rates=Array.isArray(data.rates)?data.rates:[];
- target.innerHTML=rates.length?'<div class="directory-list">'+rates.map(rate=>'<div class="directory-row"><div><b>'+esc(rate.dispatch_state)+' → '+esc(rate.destination_state)+'</b><small>'+storeFulfilmentMoney(rate.amount_kobo)+' · '+(rate.eta_verified&&rate.eta_label?esc(rate.eta_label):'ETA not verified')+'</small></div></div>').join("")+'</div>':'<div class="empty-state">No Normal delivery state-pair rates configured yet.</div>';
+ target.innerHTML=rates.length?'<div class="directory-list">'+rates.map(rate=>{
+  const remove=!rate.is_active?'<button class="small-button danger-button" type="button" data-store-delete="delivery-rates" data-record-id="'+esc(rate.id)+'">Delete</button>':'';
+  const statusButton='<button class="small-button" type="button" data-store-rate-status data-record-id="'+esc(rate.id)+'" data-active="'+String(!rate.is_active)+'">'+(rate.is_active?'Deactivate':'Activate')+'</button>';
+  const editor='<details class="store-record-editor"><summary>Edit rate</summary><form class="admin-form" data-store-record-edit="delivery-rates" data-record-id="'+esc(rate.id)+'"><label>Dispatch state<input name="dispatchState" readonly value="'+esc(rate.dispatch_state)+'"></label><label>Destination state<input name="destinationState" readonly value="'+esc(rate.destination_state)+'"></label><label>Delivery fee (₦)<input name="amountNaira" type="number" min="0" step="0.01" required value="'+(Number(rate.amount_kobo)/100).toFixed(2)+'"></label><label>ETA label<input name="etaLabel" value="'+esc(rate.eta_label||"")+'"></label><label class="wide-field">ETA evidence<input name="etaEvidence" value="'+esc(rate.eta_evidence||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+  return '<div class="directory-row"><div><b>'+esc(rate.dispatch_state)+' → '+esc(rate.destination_state)+'</b><small>'+storeFulfilmentMoney(rate.amount_kobo)+' · '+(rate.eta_verified&&rate.eta_label?esc(rate.eta_label):'ETA not verified')+' · '+(rate.is_active?'ACTIVE':'INACTIVE')+'</small>'+editor+'</div><div class="task-update">'+statusButton+remove+'</div></div>';
+ }).join("")+'</div>':'<div class="empty-state">No Normal delivery state-pair rates configured yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Rates unavailable: '+esc(error.message)+'</div>';}
+}
+async function loadFreeDeliveryEntitlements(){
+ const target=$("#freeDeliveryEntitlements");if(!target)return;
+ if(!currentUser||!currentUser.roles.includes("super_admin")){target.innerHTML='<div class="note">Free-delivery entitlements are visible to super administrators only.</div>';return;}
+ try{
+  const data=await api("/api/store-fulfilment/free-delivery-entitlements");
+  const rows=Array.isArray(data.entitlements)?data.entitlements:[];
+  target.innerHTML=rows.length?'<div class="directory-list">'+rows.map(x=>{
+   const state=String(x.workflow_status||"").toUpperCase();
+   const ready=x.verified===true&&x.is_published===true&&["approved","published"].includes(x.workflow_status)&&x.is_active===true&&Number(x.stock_quantity)>0;
+   const checked=x.free_shipping===true;
+   const detail=[x.stock_location,x.dispatch_point,x.city,x.state].filter(Boolean).join(" · ");
+   return '<div class="directory-row"><div><b>'+esc(x.product_name)+'</b><small>'+esc(detail)+' · '+Number(x.stock_quantity)+' units · '+esc(state)+' · '+(ready?'Eligible for customer free delivery':'Not currently customer-ready')+'</small><label><input type="checkbox" data-free-delivery-entitlement data-product-id="'+esc(x.product_id)+'" data-location-id="'+esc(x.location_id)+'" '+(checked?'checked':'')+' '+(ready?'':'disabled')+'> Free delivery for this approved product/location</label></div></div>';
+  }).join("")+'</div>':'<div class="empty-state">No approved free-delivery product/location options are configured.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Free-delivery options unavailable: '+esc(error.message)+'</div>';}
 }
 function storeFulfilmentMoney(kobo){
  return '₦'+(Number(kobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -205,6 +233,19 @@ async function loadCatalogueLocations(productId){
  '<form class="admin-form catalogue-location-form" data-product-id="'+esc(productId)+'"><label>Origin state<input name="state" maxlength="100" required placeholder="e.g. Katsina"></label><label>City<input name="city" maxlength="100" required placeholder="e.g. Katsina"></label><label>Stock location<input name="stockLocation" maxlength="180" required placeholder="Warehouse / store"></label><label>Dispatch point<input name="dispatchPoint" maxlength="180" required placeholder="Depot / dispatch address"></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0.01" step="0.01" required></label><label>Stock quantity<input name="stockQuantity" type="number" min="0" step="1" value="0" required></label><label><input name="freeShipping" type="checkbox"> This product qualifies for free shipping from this location</label><div class="form-actions"><button class="primary-button" type="submit">Save product location</button><span class="form-feedback" data-location-feedback role="status"></span></div></form>';
  }catch(error){panel.innerHTML='<div class="empty-state">Locations unavailable: '+esc(error.message)+'</div>';}
 }
+document.addEventListener("change",async event=>{
+ const toggle=event.target.closest("[data-free-delivery-entitlement]");if(!toggle)return;
+ const enabled=toggle.checked,productId=toggle.dataset.productId,locationId=toggle.dataset.locationId;
+ toggle.disabled=true;
+ try{
+  await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/locations/"+encodeURIComponent(locationId),{method:"PATCH",body:JSON.stringify({freeShipping:enabled})});
+  await loadFreeDeliveryEntitlements();
+ }catch(error){
+  toggle.checked=!enabled;toggle.disabled=false;
+  const note=document.createElement("p");note.className="form-feedback";note.setAttribute("role","status");note.textContent="Could not update free delivery: "+error.message;
+  toggle.closest(".directory-row")?.append(note);
+ }
+});
 document.addEventListener("click",event=>{const button=event.target.closest("[data-catalogue-locations]");if(button)loadCatalogueLocations(button.dataset.catalogueLocations);});
 document.addEventListener("change",async event=>{
  const toggle=event.target.closest("[data-location-free]");if(!toggle)return;
@@ -744,6 +785,28 @@ document.addEventListener("submit",async event=>{const form=event.target;if(form
 document.addEventListener("change",event=>{if(event.target.matches('#createTaskForm select[name="divisionId"]'))refreshTaskProjectOptions();if(event.target.id==="taskStatusFilter")renderTaskDirectory();});
 document.addEventListener("click",async event=>{const button=event.target.closest("button");if(!button)return;if(button.id==="refreshProjects"){loadProjectsWorkspace();return;}if(button.id==="refreshTasks"){loadTasksWorkspace();return;}if(button.classList.contains("task-save")){const id=button.dataset.taskId,select=document.querySelector('[data-task-status="'+CSS.escape(id)+'"]');if(!select)return;button.disabled=true;try{await api("/api/tasks/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:select.value})});await loadTasksWorkspace();if(currentUser?.roles?.some(r=>["super_admin","executive"].includes(r)))await loadExecutiveOverview();}catch(error){alert(error.message);}finally{button.disabled=false;}}});
 document.addEventListener("submit",async event=>{
+ const recordEdit=event.target.closest("[data-store-record-edit]");
+ if(recordEdit){
+  event.preventDefault();const feedback=recordEdit.querySelector(".form-feedback"),button=recordEdit.querySelector('button[type="submit"]');
+  const v=Object.fromEntries(new FormData(recordEdit));
+  if(recordEdit.dataset.storeRecordEdit==="delivery-rates"){v.amountNaira=String(v.amountNaira).trim();}
+  if(recordEdit.dataset.storeRecordEdit==="delivery-agreements"){
+   v.minimumUnits=Number(v.minimumUnits);v.maximumUnits=v.maximumUnits?Number(v.maximumUnits):null;
+  }
+  if(recordEdit.dataset.storeRecordEdit==="logistics-partners"){
+   v.serviceAreas=String(v.serviceAreas||"").split(",").map(x=>x.trim()).filter(Boolean);
+   v.serviceLevels=Array.from(recordEdit.elements.serviceLevels.selectedOptions).map(x=>x.value);
+  }
+  button.disabled=true;feedback.textContent="Saving changes…";
+  try{
+   await api("/api/store-fulfilment/"+recordEdit.dataset.storeRecordEdit+"/"+encodeURIComponent(recordEdit.dataset.recordId),{method:"PATCH",body:JSON.stringify(v)});
+   feedback.textContent="Changes saved.";
+   if(recordEdit.dataset.storeRecordEdit==="delivery-rates")await loadDeliveryRates();
+   else if(recordEdit.dataset.storeRecordEdit==="delivery-agreements")await loadDeliveryAgreements();
+   else await loadStoreGovernance();
+  }catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
  const agreementForm=event.target.closest("#deliveryAgreementForm");
  if(agreementForm){
   event.preventDefault();const feedback=$("#deliveryAgreementFeedback"),button=agreementForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(agreementForm));
@@ -1215,7 +1278,28 @@ document.addEventListener("submit",event=>{
 });
 document.addEventListener("click",async event=>{
  const button=event.target.closest("button");if(!button)return;
- if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadStoreGovernance();loadDeliveryAgreements();loadStoreFulfilment();return;}
+ if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadFreeDeliveryEntitlements();loadStoreGovernance();loadDeliveryAgreements();loadStoreFulfilment();return;}
+ const deleteControl=button.closest("[data-store-delete]");
+ if(deleteControl){
+  const path=deleteControl.dataset.storeDelete,id=deleteControl.dataset.recordId;
+  if(!confirm("Permanently delete this inactive, unapproved "+({ "collection-points":"collection point","logistics-partners":"logistics partner","delivery-agreements":"delivery agreement","delivery-rates":"delivery rate"}[path]||"record")+"?"))return;
+  deleteControl.disabled=true;
+  try{
+   await api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id),{method:"DELETE"});
+   if(path==="delivery-rates")await loadDeliveryRates();
+   else if(path==="delivery-agreements")await loadDeliveryAgreements();
+   else await loadStoreGovernance();
+  }catch(error){alert(error.message);}finally{deleteControl.disabled=false;}
+  return;
+ }
+ const rateStatus=button.closest("[data-store-rate-status]");
+ if(rateStatus){
+  const id=rateStatus.dataset.recordId,isActive=rateStatus.dataset.active==="true";
+  rateStatus.disabled=true;
+  try{await api("/api/store-fulfilment/delivery-rates/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({isActive})});await loadDeliveryRates();}
+  catch(error){alert(error.message);}finally{rateStatus.disabled=false;}
+  return;
+ }
  const governanceControl=button.closest("[data-store-governance]");
  if(governanceControl){
   const path=governanceControl.dataset.storeGovernance,id=governanceControl.dataset.governanceId,status=governanceControl.dataset.governanceStatus;
