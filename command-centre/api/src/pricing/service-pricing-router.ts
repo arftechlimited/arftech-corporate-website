@@ -161,7 +161,11 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         );
         const row = pending.rows[0];
         if (!row) return "not_found";
-        if (row.proposed_by === req.principal!.subject) return "separation_of_duties";
+        // Category markup is a commercial policy decision. ARFTECH may operate
+        // with one super administrator, so that administrator may approve their
+        // own markup proposal. proposed_by, approved_by and timestamps preserve
+        // the actor and approval event for audit. Provider, price-version and
+        // service-activation approvals retain their separate controls.
         await tx.query(
           `UPDATE digital_service_categories
            SET markup_percent = proposed_markup_percent, proposed_markup_percent = NULL,
