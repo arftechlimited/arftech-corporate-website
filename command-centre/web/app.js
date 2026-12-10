@@ -848,7 +848,7 @@ document.addEventListener("submit",async event=>{
    const eta=String(v.etaLabel||"").trim(),evidence=String(v.etaEvidence||"").trim();
    if(Boolean(eta)!==Boolean(evidence)){feedback.textContent="Provide evidence whenever you add an ETA.";return;}
    button.disabled=true;feedback.textContent="Saving rate securely…";
-   try{await api("/api/store-fulfilment/delivery-rates",{method:"POST",body:JSON.stringify({dispatchState:String(v.dispatchState).trim(),destinationState:String(v.destinationState).trim(),amountNaira:String(v.amountNaira).trim(),etaLabel:eta||undefined,etaEvidence:evidence||undefined})});feedback.textContent="Rate saved.";rateForm.reset();await loadDeliveryRates();}
+   try{await api("/api/store-fulfilment/delivery-rates",{method:"POST",body:JSON.stringify({dispatchState:String(v.dispatchState).trim(),destinationState:String(v.destinationState).trim(),dispatchLga:String(v.dispatchLga||"").trim(),destinationLga:String(v.destinationLga||"").trim(),amountNaira:String(v.amountNaira).trim(),etaLabel:eta||undefined,etaEvidence:evidence||undefined})});feedback.textContent="Rate saved.";rateForm.reset();await loadDeliveryRates();}
    catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
    return;
   }
@@ -1422,8 +1422,14 @@ async function enhanceFulfilmentLocationFields(root=document){
 document.addEventListener("change",event=>{
  const field=event.target;
  if(field.matches('select[data-ng-state]')){
-  const form=field.closest("form"),lga=form?.querySelector('select[data-ng-lga]');
-  if(lga){const state=nigeriaStateName(field.value),lg=statesForLga(state);lga.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");}
+  const form=field.closest("form"),state=nigeriaStateName(field.value),lgas=statesForLga(state);
+  const collectionLga=form?.querySelector('select[data-ng-lga]');
+  if(collectionLga)collectionLga.innerHTML='<option value="">Select local government area</option>'+lgas.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
+  for(const [stateName,lgaName] of [["dispatchState","dispatchLga"],["destinationState","destinationLga"]]){
+   if(field.name!==stateName)continue;
+   const lga=form?.querySelector('select[name="'+lgaName+'"]');
+   if(lga)lga.innerHTML='<option value="">Any LGA / state-wide</option>'+lgas.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
+  }
  }
  if(field.matches('select[name="serviceLevel"]')){
   const help=field.parentElement.querySelector('[data-service-level-help]');if(help)help.textContent=field.value==="free"?"Free: ₦0.00 only; requires approved entitlement or executive-approved zero-fee agreement.":field.value==="fast"?"Fast: priority service; only use an approved partner and verified route.":"Normal: standard delivery; a configured route rate is required.";
