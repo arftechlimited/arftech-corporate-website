@@ -119,16 +119,25 @@ test("a different super-admin can approve a pending price", async () => {
   });
 });
 
-test("category markup proposer cannot approve their own proposal", async () => {
+test("sole super-admin can approve their own category markup and approval actor is recorded", async () => {
+  const statements: string[] = [];
+  const valuesSeen: unknown[][] = [];
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async () => ({ rows: [{ proposed_by: creator.subject }] }) }),
+      work({ query: async (sql, values = []) => {
+        statements.push(sql); valuesSeen.push([...values]);
+        return { rows: [{ proposed_by: creator.subject }] };
+      } }),
   };
   await withServer(createServicePricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/service-categories/AIRTIME/approve", { method: "POST" });
-    assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { categoryCode: "AIRTIME", status: "approved" });
+    assert.match(statements[0]!, /proposed_markup_percent IS NOT NULL FOR UPDATE/);
+    assert.match(statements[1]!, /markup_percent = proposed_markup_percent/);
+    assert.match(statements[1]!, /approved_by = \$2/);
+    assert.equal(valuesSeen[1]![1], creator.subject);
   });
 });
 
