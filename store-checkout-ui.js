@@ -497,7 +497,7 @@
       : ["[data-guest-fast]", "[data-guest-normal]"];
     buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = true; });
     const message = checkoutType === "wallet" ? $("[data-wallet-quote-status]") : $("[data-quote-status]");
-    message.textContent = "Calculating the " + serviceLevel + " delivery fee from the recorded dispatch location…";
+    message.textContent = "Checking free-delivery eligibility and calculating any delivery charge…";
     try {
       const path = checkoutType === "wallet"
         ? "/api/customer/orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic"
@@ -509,8 +509,11 @@
     } catch (error) {
       message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
       buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+      // Delivery service selection is never a customer fallback. The server
+      // must apply verified free shipping or calculate the applicable rate.
+      // Keep choices hidden for every error, including rate and transport errors.
       const deliveryOptions = checkoutType === "wallet" ? $("[data-wallet-quote] .store-checkout-delivery-options") : $("[data-quote-panel] .store-checkout-delivery-options");
-      if (deliveryOptions) deliveryOptions.hidden = false;
+      if (deliveryOptions) deliveryOptions.hidden = true;
     }
   }
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
@@ -527,10 +530,10 @@
         const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
           $("[data-wallet-accept]").hidden = true;
-          $("[data-wallet-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No Wallet debit has occurred.";
+          $("[data-wallet-quote-status]").textContent = "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No Wallet debit has occurred.";
           ["[data-wallet-fast]", "[data-wallet-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
           const deliveryOptions = $("[data-wallet-quote] .store-checkout-delivery-options");
-          if (deliveryOptions) deliveryOptions.hidden = false;
+          if (deliveryOptions) deliveryOptions.hidden = true;
           return;
         }
         const subtotal = Number(order.subtotal_kobo || 0);
@@ -674,10 +677,10 @@
         const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
           $("[data-accept-quote]").hidden = true;
-          $("[data-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No payment has been initiated.";
+          $("[data-quote-status]").textContent = "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No payment has been initiated.";
           ["[data-guest-fast]", "[data-guest-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
           const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
-          if (deliveryOptions) deliveryOptions.hidden = false;
+          if (deliveryOptions) deliveryOptions.hidden = true;
           return;
         }
         const freeShipping = Number(quote.amount_kobo) === 0;
