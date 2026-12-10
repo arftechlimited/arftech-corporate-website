@@ -493,7 +493,20 @@ async function loadServiceCategories(){
    const services=Array.isArray(category.services)?category.services:[];
    const pending=category.status==="pending";
    const canApprove=pending&&String(category.proposed_by||"")!==String(currentUser?.subject||"");
-   const serviceRows=services.map(service=>'<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(service.provider_readiness_status||"unverified")+'</small>'+(service.status==="disabled"&&service.provider_readiness_status==="verified"?'<button type="button" class="small-button" data-request-service-activation="'+esc(service.service_code)+'">Request activation</button>':service.status==="pending"?'<button type="button" class="small-button" data-approve-service-activation="'+esc(service.service_code)+'">Approve activation</button>':'')+'</div>').join("");
+   const serviceRows=services.map(service=>{
+    const readiness=String(service.provider_readiness_status||"unverified");
+    const proposedBy=String(service.provider_readiness_proposed_by||"");
+    const canReview=readiness==="pending_review"&&proposedBy!==String(currentUser?.subject||"");
+    const reviewMeta=readiness==="pending_review"?' · Review proposed by '+esc(proposedBy)+' · Evidence '+esc(String(service.provider_evidence_reference||"—")):"";
+    const readinessAction=service.status==="disabled"&&(readiness==="unverified"||readiness==="rejected")
+      ?'<button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'">Submit provider for verification</button>'
+      :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button><button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>'
+      :readiness==="pending_review"&&proposedBy===String(currentUser?.subject||"")?'<small>Awaiting a different super administrator to review this provider.</small>':"";
+    const activationAction=service.status==="disabled"&&readiness==="verified"
+      ?'<button type="button" class="small-button" data-request-service-activation="'+esc(service.service_code)+'">Request activation</button>'
+      :service.status==="pending"?'<button type="button" class="small-button" data-approve-service-activation="'+esc(service.service_code)+'">Approve activation</button>':"";
+    return '<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(readiness)+reviewMeta+'</small>'+readinessAction+activationAction+'</div>';
+   }).join("");
    return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>':pending?'<p class="note">Independent super-admin approval required.</p>':'')+'</article>';
   }).join("")+'</div>':'<div class="empty-state">No service categories are configured yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Category settings unavailable: '+esc(error.message)+'</div>';}
@@ -507,6 +520,34 @@ document.addEventListener("submit",async event=>{
  finally{button.disabled=false;}
 });
 document.addEventListener("click",async event=>{
+ const providerRequest=event.target.closest("[data-request-provider-review]");
+ if(providerRequest){
+  const providerCode=prompt("Enter the exact provider code configured for this service (for example, the contracted provider identifier):");
+  if(!providerCode)return;
+  const evidenceReference=prompt("Enter the internal contract/onboarding evidence reference. Do not enter passwords, API keys, NIN or BVN:");
+  if(!evidenceReference)return;
+  providerRequest.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerRequest.dataset.requestProviderReview)+"/request-provider-review",{method:"POST",body:JSON.stringify({providerCode:providerCode.trim(),evidenceReference:evidenceReference.trim()})});await loadServiceCategories();}
+  catch(error){alert("Provider review request failed: "+error.message);providerRequest.disabled=false;}
+  return;
+ }
+ const providerApproval=event.target.closest("[data-approve-provider-review]");
+ if(providerApproval){
+  if(!confirm("Confirm provider readiness only after checking the referenced contract/onboarding evidence outside this screen. This does not activate the service."))return;
+  providerApproval.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerApproval.dataset.approveProviderReview)+"/approve-provider-review",{method:"POST"});await loadServiceCategories();}
+  catch(error){alert("Provider verification failed: "+error.message);providerApproval.disabled=false;}
+  return;
+ }
+ const providerRejection=event.target.closest("[data-reject-provider-review]");
+ if(providerRejection){
+  const note=prompt("Enter the reason for rejecting this provider review:");
+  if(!note)return;
+  providerRejection.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerRejection.dataset.rejectProviderReview)+"/reject-provider-review",{method:"POST",body:JSON.stringify({note:note.trim()})});await loadServiceCategories();}
+  catch(error){alert("Provider review rejection failed: "+error.message);providerRejection.disabled=false;}
+  return;
+ }
  const request=event.target.closest("[data-request-service-activation]");
  if(request){
   if(!confirm("Request activation? Provider readiness must already be verified."))return;
