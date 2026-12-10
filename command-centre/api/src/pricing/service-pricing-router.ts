@@ -294,7 +294,8 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
          FROM digital_service_categories c
          WHERE s.service_code = $1 AND s.category_code = c.category_code
            AND s.status = 'disabled' AND s.provider_code IS NOT NULL
-           AND s.provider_readiness_status = 'verified' AND c.approved_at IS NOT NULL
+           AND s.provider_readiness_status = 'verified' AND c.status = 'approved'
+           AND c.approved_at IS NOT NULL
            AND EXISTS (
              SELECT 1 FROM digital_service_price_versions p
              WHERE p.service_code = s.service_code AND p.status = 'approved'
