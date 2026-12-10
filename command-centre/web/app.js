@@ -1387,6 +1387,15 @@ async function enhanceFulfilmentLocationFields(root=document){
     const select=document.createElement("select");select.name=fieldName;select.required=field.required;select.innerHTML=stateOptions(field.value);select.dataset.ngState="true";field.replaceWith(select);
    }
   }
+  for(const [stateName,lgaName] of [["dispatchState","dispatchLga"],["destinationState","destinationLga"]]){
+   const state=form.querySelector('[name="'+stateName+'"]');
+   if(state && !form.querySelector('[name="'+lgaName+'"]')){
+    const label=document.createElement("label");label.textContent=(stateName==="dispatchState"?"Dispatch":"Destination")+" local government area (optional)";
+    const select=document.createElement("select");select.name=lgaName;select.innerHTML='<option value="">Any LGA / state-wide</option>';label.append(select);state.closest("label")?.insertAdjacentElement("afterend",label);
+    const fill=()=>{const chosen=nigeriaStateName(state.value),items=statesForLga(chosen);select.innerHTML='<option value="">Any LGA / state-wide</option>'+items.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");};
+    fill();state.addEventListener("change",fill);
+   }
+  }
   const stateField=form.querySelector('[name="state"]'), cityField=form.querySelector('[name="city"]');
   if(stateField && cityField && cityField.tagName!=="SELECT"){
    const select=document.createElement("select");select.name="city";select.required=cityField.required;select.dataset.ngLga="true";
