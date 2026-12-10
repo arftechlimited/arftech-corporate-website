@@ -12,6 +12,7 @@ import type { FinanceRepository } from "./finance/contracts.js";
 import type { HrRepository } from "./hr/contracts.js";
 import type { RequestHandler } from "express";
 import { createSessionAuthenticationMiddleware } from "./security/session-authentication.js";
+import { createStoreFulfilmentRouter } from "./store-fulfilment/routes.js";
 
 async function withServer(
   verifier: TokenVerifier | undefined,
@@ -828,4 +829,37 @@ test("approval authority policies are super-admin controlled and validated", asy
   const valid=await fetch(base+"/api/approvals/policies",{method:"PUT",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({approvalType:"purchase",approverRoles:["finance","executive"],escalationHours:24,active:true})});
   assert.equal(valid.status,200);assert.equal(saved,true);
  },undefined,undefined,undefined,undefined,repository);
+});
+
+test("private delivery-rate feed passes only its exact GET path to the mandatory operations-secret check", async () => {
+  const secret = "d".repeat(48);
+  const database = {
+    query: async <Row = Record<string, unknown>>(sql: string): Promise<{ rows: Row[] }> => {
+      assert.match(sql, /is_active = true/);
+      assert.match(sql, /service_level = 'normal'/);
+      return { rows: [{ dispatch_state: "FCT", destination_state: "KADUNA", amount_kobo: 250000 }] as Row[] };
+    },
+  };
+  const router = createStoreFulfilmentRouter({ database, operationsSecret: secret });
+  const app = createApp(...([...Array(24).fill(undefined), router] as Parameters<typeof createApp>));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address() as AddressInfo;
+  try {
+    const url = `http://127.0.0.1:${address.port}/api/internal/store/delivery-rates`;
+    const missing = await fetch(url);
+    assert.equal(missing.status, 401);
+    assert.deepEqual(await missing.json(), { error: "invalid_store_operations_credentials" });
+    const wrong = await fetch(url, { headers: { "x-arftech-store-operations-secret": "w".repeat(48) } });
+    assert.equal(wrong.status, 401);
+    const valid = await fetch(url, { headers: { "x-arftech-store-operations-secret": secret } });
+    assert.equal(valid.status, 200);
+    const body = await valid.json() as { rates: Array<{ amount_kobo: number }> };
+    assert.equal(body.rates[0]?.amount_kobo, 250000);
+    const post = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(post.status, 503);
+    assert.deepEqual(await post.json(), { error: "identity_provider_not_configured" });
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });
