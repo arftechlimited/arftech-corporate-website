@@ -108,7 +108,7 @@ test("service activation cannot be requested before provider readiness and categ
     assert.deepEqual(await response.json(), { error: "provider_or_category_not_ready" });
     assert.match(sql, /provider_readiness_status = 'verified'/);
     assert.match(sql, /provider_code IS NOT NULL/);
-    assert.match(sql, /c.status = 'approved'/);
+    assert.match(sql, /c.approved_at IS NOT NULL/);
   });
 });
 
