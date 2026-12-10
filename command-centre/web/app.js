@@ -133,7 +133,7 @@ async function loadStoreGovernance(){
     const remove=senior&&item.is_active===false&&item.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="'+path+'" data-record-id="'+esc(item.id)+'">Delete</button>':'';
     const editor=!senior?'':collection?
      '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="collection-points" data-record-id="'+esc(item.id)+'"><label>Name<input name="name" required value="'+esc(item.name)+'"></label><label>State<input name="state" required value="'+esc(item.state)+'"></label><label>City<input name="city" required value="'+esc(item.city)+'"></label><label>Postcode<input name="postcode" value="'+esc(item.postcode||'')+'"></label><label class="wide-field">Address<input name="address" required value="'+esc(item.address)+'"></label><label>Contact name<input name="contactName" value="'+esc(item.contact_name||'')+'"></label><label>Contact phone<input name="contactPhone" value="'+esc(item.contact_phone||'')+'"></label><label class="wide-field">Operating hours<input name="operatingHours" value="'+esc(item.operating_hours||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>':
-     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="logistics-partners" data-record-id="'+esc(item.id)+'"><label>Legal name<input name="legalName" required value="'+esc(item.legal_name)+'"></label><label>Display name<input name="displayName" required value="'+esc(item.display_name)+'"></label><label>Service areas<input name="serviceAreas" required value="'+esc((item.service_areas||[]).join(', '))+'"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal" '+((item.service_levels||[]).includes("normal")?"selected":"")+'>Normal</option><option value="fast" '+((item.service_levels||[]).includes("fast")?"selected":"")+'>Fast</option><option value="free" '+((item.service_levels||[]).includes("free")?"selected":"")+'>Free</option></select></label><label>Contact name<input name="contactName" required value="'+esc(item.contact_name||'')+'"></label><label>Contact email<input name="contactEmail" type="email" value="'+esc(item.contact_email||'')+'"></label><label>Contact phone<input name="contactPhone" required value="'+esc(item.contact_phone||'')+'"></label><label>Agreement reference<input name="agreementReference" value="'+esc(item.agreement_reference||'')+'"></label><label>Insurance reference<input name="insuranceReference" value="'+esc(item.insurance_reference||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="logistics-partners" data-record-id="'+esc(item.id)+'" data-service-lgas="'+esc(JSON.stringify(item.service_lgas||[]))+'"><label>Legal name<input name="legalName" required value="'+esc(item.legal_name)+'"></label><label>Display name<input name="displayName" required value="'+esc(item.display_name)+'"></label><label>Service areas<input name="serviceAreas" required value="'+esc((item.service_areas||[]).join(', '))+'"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal" '+((item.service_levels||[]).includes("normal")?"selected":"")+'>Normal</option><option value="fast" '+((item.service_levels||[]).includes("fast")?"selected":"")+'>Fast</option><option value="free" '+((item.service_levels||[]).includes("free")?"selected":"")+'>Free</option></select></label><label>Contact name<input name="contactName" required value="'+esc(item.contact_name||'')+'"></label><label>Contact email<input name="contactEmail" type="email" value="'+esc(item.contact_email||'')+'"></label><label>Contact phone<input name="contactPhone" required value="'+esc(item.contact_phone||'')+'"></label><label>Agreement reference<input name="agreementReference" value="'+esc(item.agreement_reference||'')+'"></label><label>Insurance reference<input name="insuranceReference" value="'+esc(item.insurance_reference||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
     return '<div class="directory-row"><div><b>'+esc(name||label)+'</b><small>'+esc(detail)+' · '+esc(status)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
    }).join("")+'</div>':'<div class="empty-state">No '+label+' records registered.</div>';
   }catch(error){target.innerHTML='<div class="empty-state">'+esc(label)+' records unavailable: '+esc(error.message)+'</div>';}
@@ -795,6 +795,7 @@ document.addEventListener("submit",async event=>{
   }
   if(recordEdit.dataset.storeRecordEdit==="logistics-partners"){
    v.serviceAreas=Array.from(recordEdit.elements.serviceAreas.selectedOptions).map(x=>x.value);
+   v.serviceLgas=Array.from(recordEdit.elements.serviceLgas.selectedOptions).map(x=>x.value);
    v.serviceLevels=Array.from(recordEdit.elements.serviceLevels.selectedOptions).map(x=>x.value);
   }
   button.disabled=true;feedback.textContent="Saving changes…";
@@ -836,6 +837,7 @@ document.addEventListener("submit",async event=>{
  if(partnerForm){
   event.preventDefault();const feedback=$("#logisticsPartnerFeedback"),button=partnerForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(partnerForm));
   v.serviceAreas=Array.from(partnerForm.elements.serviceAreas.selectedOptions).map(o=>o.value);
+  v.serviceLgas=Array.from(partnerForm.elements.serviceLgas.selectedOptions).map(o=>o.value);
   v.serviceLevels=Array.from(partnerForm.elements.serviceLevels.selectedOptions).map(o=>o.value);
   button.disabled=true;feedback.textContent="Registering inactive logistics partner…";
   try{await api("/api/store-fulfilment/logistics-partners",{method:"POST",body:JSON.stringify(v)});feedback.textContent="Registered pending executive approval.";partnerForm.reset();await loadStoreGovernance();}
@@ -1410,6 +1412,18 @@ async function enhanceFulfilmentLocationFields(root=document){
    const existing=String(areas.value||"").split(",").map(v=>nigeriaStateName(v)).filter(Boolean);
    select.innerHTML=states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(existing.includes(s.name)?"selected":"")+'>'+esc(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":s.name)+'</option>').join("");
    areas.replaceWith(select);
+  }
+  if(areas && areas.tagName==="SELECT" && !form.querySelector('[name="serviceLgas"]')){
+   const label=document.createElement("label");label.textContent="Service LGAs (optional; choose after selecting service states)";
+   const lgaSelect=document.createElement("select");lgaSelect.name="serviceLgas";lgaSelect.multiple=true;lgaSelect.size=8;label.append(lgaSelect);
+   areas.closest("label")?.insertAdjacentElement("afterend",label);
+   let saved=[];try{saved=JSON.parse(form.dataset.serviceLgas||"[]");}catch{}
+   const refresh=()=>{const chosen=Array.from(areas.selectedOptions).map(o=>nigeriaStateName(o.value)).filter(Boolean);
+    const valid=states.filter(s=>chosen.includes(s.name)).flatMap(s=>s.lgas.map(lga=>({value:s.name+"|"+lga,label:(s.name==="Federal Capital Territory"?"FCT":s.name)+" — "+lga})));
+    lgaSelect.innerHTML=valid.map(x=>'<option value="'+esc(x.value)+'" '+(saved.includes(x.value)?"selected":"")+'>'+esc(x.label)+'</option>').join("");
+    saved=Array.from(lgaSelect.selectedOptions).map(o=>o.value);
+   };
+   refresh();areas.addEventListener("change",refresh);
   }
   form.querySelectorAll('select[name="serviceLevel"]').forEach(sel=>{
    if(sel.dataset.levelHelp)return;sel.dataset.levelHelp="true";
