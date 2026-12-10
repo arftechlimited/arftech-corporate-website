@@ -68,6 +68,92 @@ interface AppliedMigration {
 const HISTORICAL_APPROVAL_POLICIES_CHECKSUM =
   "6d2566c4cee17cb4b43394f5900266e8785460b9c5debcfe46c6d4ccf12aeeb8";
 
+const HISTORICAL_APPROVAL_STAGES_CHECKSUM =
+  "de095a0613a97051089e62fdfbd8ef72fa0d77370e73f7f54e1ba641146cef51";
+
+async function isHistoricalApprovalStagesSchemaPresent(client: PoolClient): Promise<boolean> {
+  const result = await client.query<{
+    matching_columns: number;
+    matching_indexes: number;
+    matching_constraints: number;
+  }>(`
+    WITH expected_columns(table_name, column_name, data_type, is_nullable) AS (
+      VALUES
+        ('approval_policy_stages', 'id', 'uuid', 'NO'),
+        ('approval_policy_stages', 'organisation_id', 'uuid', 'NO'),
+        ('approval_policy_stages', 'approval_type', 'text', 'NO'),
+        ('approval_policy_stages', 'stage_number', 'integer', 'NO'),
+        ('approval_policy_stages', 'approver_roles', 'ARRAY', 'NO'),
+        ('approval_policy_stages', 'assigned_to_user_id', 'uuid', 'YES'),
+        ('approval_stages', 'id', 'uuid', 'NO'),
+        ('approval_stages', 'organisation_id', 'uuid', 'NO'),
+        ('approval_stages', 'approval_id', 'uuid', 'NO'),
+        ('approval_stages', 'stage_number', 'integer', 'NO'),
+        ('approval_stages', 'approver_roles', 'ARRAY', 'NO'),
+        ('approval_stages', 'assigned_to_user_id', 'uuid', 'YES'),
+        ('approval_stages', 'decision', 'text', 'YES'),
+        ('approval_stages', 'note', 'text', 'YES'),
+        ('approval_stages', 'decided_by_user_id', 'uuid', 'YES'),
+        ('approval_stages', 'decided_at', 'timestamp with time zone', 'YES')
+    )
+    SELECT
+      (SELECT count(*)::int
+       FROM information_schema.columns actual
+       JOIN expected_columns expected
+         ON expected.table_name = actual.table_name
+        AND expected.column_name = actual.column_name
+        AND expected.data_type = actual.data_type
+        AND expected.is_nullable = actual.is_nullable
+       WHERE actual.table_schema = 'public') AS matching_columns,
+      (SELECT count(*)::int
+       FROM pg_indexes
+       WHERE schemaname = 'public'
+         AND (
+           (tablename = 'approval_policy_stages' AND indexname = ANY($1::text[])) OR
+           (tablename = 'approval_stages' AND indexname = ANY($2::text[]))
+         )) AS matching_indexes,
+      (SELECT count(*)::int
+       FROM pg_constraint
+       WHERE connamespace = 'public'::regnamespace
+         AND conname = ANY($3::text[])) AS matching_constraints
+  `, [
+    [
+      "approval_policy_stages_pkey",
+      "approval_policy_stages_organisation_id_approval_type_stage__key",
+    ],
+    [
+      "approval_stages_pkey",
+      "approval_stages_organisation_id_approval_id_stage_number_key",
+      "idx_approval_stages_current",
+    ],
+    [
+      "approval_policy_stages_pkey",
+      "approval_policy_stages_organisation_id_approval_type_stage__key",
+      "approval_policy_stages_stage_number_check",
+      "approval_policy_stages_approver_roles_check",
+      "approval_policy_stages_organisation_id_approval_type_fkey",
+      "approval_policy_stages_organisation_id_assigned_to_user_id_fkey",
+      "approval_stages_pkey",
+      "approval_stages_organisation_id_approval_id_stage_number_key",
+      "approval_stages_stage_number_check",
+      "approval_stages_approver_roles_check",
+      "approval_stages_decision_check",
+      "approval_stages_check",
+      "approval_stages_approval_id_organisation_id_fkey",
+      "approval_stages_organisation_id_assigned_to_user_id_fkey",
+      "approval_stages_organisation_id_decided_by_user_id_fkey",
+    ],
+  ]);
+
+  const schema = result.rows[0];
+  return Boolean(
+    schema &&
+    schema.matching_columns === 16 &&
+    schema.matching_indexes === 5 &&
+    schema.matching_constraints === 15
+  );
+}
+
 async function isHistoricalApprovalPoliciesSchemaPresent(client: PoolClient): Promise<boolean> {
   const result = await client.query<{
     matching_columns: number;
@@ -181,6 +267,14 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
             name === "0017_approval_policies.sql" &&
             previous === HISTORICAL_APPROVAL_POLICIES_CHECKSUM &&
             await isHistoricalApprovalPoliciesSchemaPresent(client)
+          ) {
+            alreadyApplied.push(name);
+            continue;
+          }
+          if (
+            name === "0018_approval_stages.sql" &&
+            previous === HISTORICAL_APPROVAL_STAGES_CHECKSUM &&
+            await isHistoricalApprovalStagesSchemaPresent(client)
           ) {
             alreadyApplied.push(name);
             continue;
