@@ -271,7 +271,7 @@ test("non-free guest delivery quotes use the trusted reservation dispatch state"
       query: async (sql: string, values: readonly unknown[] = []) => {
         if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
           return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
-            delivery_state: "Kano", delivery_city: "Kano", delivery_quote_status: "pending",
+            delivery_state: "Kano", delivery_city: "Kano", delivery_lga: "Kano", delivery_quote_status: "pending",
             payment_status: "pending", subtotal_kobo: 2500 }] };
         }
         if (sql.includes("dispatch_state_count")) {
