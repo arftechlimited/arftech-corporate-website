@@ -45,8 +45,13 @@ export const ProductInputSchema = z.object({
   imageUrls: z.array(httpsUrl).max(3).default([]),
   videoUrl: httpsUrl.optional().or(z.literal("")),
   brochureUrl: httpsUrl.optional().or(z.literal("")),
+  originState: z.string().trim().max(100).optional().or(z.literal("")),
+  sellerType: z.enum(["arftech_direct", "b2b_partner"]).default("arftech_direct"),
+  supplierBusinessName: z.string().trim().max(180).optional().or(z.literal("")),
   price: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]).optional(),
   stockQuantity: z.number().int().min(0).max(100000000).default(0),
+}).refine(value => value.sellerType !== "b2b_partner" || Boolean(value.supplierBusinessName?.trim()), {
+  message: "Enter the approved B2B supplier or business name.", path: ["supplierBusinessName"],
 });
 type ProductInput = z.infer<typeof ProductInputSchema>;
 
@@ -60,8 +65,12 @@ interface ProductRow {
 const productSelect = `id,category,name,description,specifications,image_urls,video_url,brochure_url,
   price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,created_at,updated_at`;
 function present(row: ProductRow) {
+  const specifications = row.specifications && typeof row.specifications === "object" ? row.specifications : {};
   return { id: row.id, category: row.category, name: row.name, description: row.description,
-    specifications: row.specifications, imageUrls: row.image_urls, videoUrl: row.video_url,
+    specifications, originState: typeof specifications.originState === "string" ? specifications.originState : null,
+    sellerType: specifications.sellerType === "b2b_partner" ? "b2b_partner" : "arftech_direct",
+    supplierBusinessName: typeof specifications.supplierBusinessName === "string" ? specifications.supplierBusinessName : null,
+    imageUrls: row.image_urls, videoUrl: row.video_url,
     brochureUrl: row.brochure_url, price: row.price, currency: row.currency,
     stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock", verified: row.verified, paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status, isPublished: row.is_published,
@@ -110,7 +119,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
              VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb,$7::text[],$8,$9,$10::numeric,CASE WHEN $11::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,$11::integer,$12::uuid,$12::uuid)
              RETURNING ${productSelect}`,
             [randomUUID(), principal.organisationId, input.category, input.name, input.description,
-              JSON.stringify(input.specifications), input.imageUrls, input.videoUrl || null,
+              JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }), input.imageUrls, input.videoUrl || null,
               input.brochureUrl || null, input.price === undefined ? null : String(input.price),
               input.stockQuantity, actorId]);
           const row = saved.rows[0];
@@ -150,7 +159,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
         const input = parsed.data;
         const saved = await tx.query<ProductRow>(
           `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
-          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify(input.specifications),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),actorId]);
+          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),actorId]);
         const row = saved.rows[0];
         if (!row) throw new Error("catalogue_edit_not_allowed");
         await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.product_updated','catalogue_product',$4,'success',$5,$6::jsonb)`,
@@ -164,6 +173,49 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
       res.status(503).json({ error: "product_update_temporarily_unavailable" });
     }
   });
+  router.delete("/catalogue/products/:productId", requireAnyRole(...decisionRoles), async (req, res) => {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    if (!productIdPattern.test(productId)) { res.status(400).json({ error: "invalid_product_id" }); return; }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    try {
+      await db.transaction(async tx => {
+        const found = await tx.query<{ id: string; name: string }>(
+          `SELECT id,name FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid FOR UPDATE`,
+          [productId, principal.organisationId]);
+        if (!found.rows[0]) throw new Error("catalogue_product_not_found");
+        const refs = await tx.query<{ locations: string; enquiries: string; stockReservations: string; checkoutReservations: string; orders: string }>(
+          `SELECT
+            (SELECT count(*)::text FROM catalogue_product_locations WHERE product_id=$1::uuid) AS locations,
+            (SELECT count(*)::text FROM enquiries WHERE catalogue_product_id=$1::uuid) AS enquiries,
+            (SELECT count(*)::text FROM catalogue_stock_reservations WHERE product_id=$1::uuid) AS "stockReservations",
+            (SELECT count(*)::text FROM catalogue_checkout_stock_reservations WHERE product_id=$1::uuid) AS "checkoutReservations",
+            (SELECT count(*)::text FROM store_guest_order_items WHERE product_id=$1::uuid) AS orders`,
+          [productId]);
+        const refsRow = refs.rows[0]!;
+        if (Object.values(refsRow).some(value => Number(value) > 0)) throw new Error("catalogue_product_has_history");
+        const actor = await tx.query<{ id: string }>(
+          `SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+           WHERE u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active'
+             AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='super_admin')
+           LIMIT 1 FOR SHARE OF u,m`, [principal.organisationId, principal.subject]);
+        const actorId = actor.rows[0]?.id;
+        if (!actorId) throw new Error("catalogue_permission_denied");
+        await tx.query(
+          `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.product_deleted','catalogue_product',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(),principal.organisationId,actorId,productId,randomUUID(),JSON.stringify({name:found.rows[0].name})]);
+        await tx.query(`DELETE FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid`,[productId,principal.organisationId]);
+      });
+      res.status(200).json({ deleted: true, productId });
+    } catch (error) {
+      if (error instanceof Error && error.message === "catalogue_product_not_found") { res.status(404).json({ error: "catalogue_product_not_found" }); return; }
+      if (error instanceof Error && error.message === "catalogue_product_has_history") { res.status(409).json({ error: "catalogue_product_has_history", message: "This product has locations, enquiries, reservations or orders. Archive it to preserve business history." }); return; }
+      if (error instanceof Error && error.message === "catalogue_permission_denied") { res.status(403).json({ error: "catalogue_permission_denied" }); return; }
+      res.status(503).json({ error: "catalogue_product_delete_temporarily_unavailable" });
+    }
+  });
+
   router.patch("/catalogue/products/:productId/stock", requireAnyRole(...roles), async (req, res) => {
     const principal = req.principal!;
     const productId = typeof req.params.productId === "string" ? req.params.productId : "";
@@ -375,10 +427,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
     const parsed = ProductLocationSchema.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: "invalid_product_location", details: parsed.error.flatten() }); return; }
-    // A newly created location cannot inherit an approved entitlement: only the
-    // two pre-approved product/location ID pairs may ever carry free shipping.
-    if (parsed.data.freeShipping === true) {
-      res.status(403).json({ error: "free_shipping_entitlement_requires_approved_location" }); return;
+    if (parsed.data.freeShipping === true && !principal.roles.includes("super_admin")) {
+      res.status(403).json({ error: "free_shipping_entitlement_requires_super_admin" }); return;
     }
     try {
       const location = await db.transaction(async tx => {
@@ -431,12 +481,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
       if (!principal.roles.includes("super_admin")) {
         res.status(403).json({ error: "free_shipping_entitlement_requires_super_admin" }); return;
       }
-      const approvedPair =
-        (productId === "4ca0733e-30e8-4158-be16-e124d20f4b42" && locationId === "1af609f9-ca91-423f-9dcf-7bbda74c6724") ||
-        (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554");
-      if (parsed.data.freeShipping === true && !approvedPair) {
-        res.status(403).json({ error: "free_shipping_product_location_pair_not_approved" }); return;
-      }
+
     }
     try {
       const location = await db.transaction(async tx => {
@@ -519,6 +564,44 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
         res.status(403).json({ error: "catalogue_permission_denied" }); return;
       }
       res.status(503).json({ error: "product_location_update_temporarily_unavailable" });
+    }
+  });
+
+  router.delete("/catalogue/products/:productId/locations/:locationId", requireAnyRole(...decisionRoles), async (req, res) => {
+    const principal = req.principal!;
+    const productId = typeof req.params.productId === "string" ? req.params.productId : "";
+    const locationId = typeof req.params.locationId === "string" ? req.params.locationId : "";
+    if (!productIdPattern.test(productId) || !productIdPattern.test(locationId)) { res.status(400).json({ error: "invalid_product_or_location_id" }); return; }
+    if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
+    try {
+      await db.transaction(async tx => {
+        const found = await tx.query<{ id: string }>(
+          `SELECT l.id FROM catalogue_product_locations l JOIN catalogue_products p ON p.id=l.product_id
+           WHERE l.id=$1::uuid AND l.product_id=$2::uuid AND p.organisation_id=$3::uuid FOR UPDATE OF l`,
+          [locationId,productId,principal.organisationId]);
+        if (!found.rows[0]) throw new Error("product_location_not_found");
+        const refs = await tx.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM catalogue_checkout_stock_reservations WHERE location_id=$1::uuid`,
+          [locationId]);
+        if (Number(refs.rows[0]?.count || 0) > 0) throw new Error("location_has_history");
+        const actor = await tx.query<{ id: string }>(
+          `SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+           WHERE u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active'
+             AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='super_admin')
+           LIMIT 1 FOR SHARE OF u,m`, [principal.organisationId,principal.subject]);
+        const actorId=actor.rows[0]?.id;if(!actorId)throw new Error("catalogue_permission_denied");
+        await tx.query(
+          `INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.product_location_deleted','catalogue_product_location',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(),principal.organisationId,actorId,locationId,randomUUID(),JSON.stringify({productId})]);
+        await tx.query(`DELETE FROM catalogue_product_locations WHERE id=$1::uuid AND product_id=$2::uuid`,[locationId,productId]);
+      });
+      res.status(200).json({deleted:true,locationId});
+    } catch(error) {
+      if(error instanceof Error && error.message==="product_location_not_found"){res.status(404).json({error:"product_location_not_found"});return;}
+      if(error instanceof Error && error.message==="location_has_history"){res.status(409).json({error:"location_has_history",message:"This location has reservation history and cannot be deleted. Mark it inactive instead."});return;}
+      if(error instanceof Error && error.message==="catalogue_permission_denied"){res.status(403).json({error:"catalogue_permission_denied"});return;}
+      res.status(503).json({error:"product_location_delete_temporarily_unavailable"});
     }
   });
 
