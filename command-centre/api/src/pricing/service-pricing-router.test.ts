@@ -119,6 +119,59 @@ test("a different super-admin can approve a pending price", async () => {
   });
 });
 
+test("provider review request records a provider code and evidence reference but does not verify it", async () => {
+  let sql = "", values: readonly unknown[] = [];
+  const db = {
+    query: async (statement: string, params: readonly unknown[] = []) => {
+      sql = statement; values = params;
+      return { rows: [{ service_code: "MTN_AIRTIME", provider_readiness_status: "pending_review" }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/request-provider-review", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCode: "PAYMENT_PARTNER_A", evidenceReference: "CONTRACT-REF-2026-001" }),
+    });
+    assert.equal(response.status, 202);
+    assert.match(sql, /provider_readiness_status = 'pending_review'/);
+    assert.match(sql, /provider_readiness_status IN \('unverified','rejected'\)/);
+    assert.equal(values[0], "MTN_AIRTIME");
+    assert.equal(values[1], "PAYMENT_PARTNER_A");
+    assert.equal(values[2], creator.subject);
+    assert.equal(values[3], "CONTRACT-REF-2026-001");
+  });
+});
+
+test("provider review cannot be approved by its proposer", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async () => ({ rows: [{ provider_readiness_proposed_by: creator.subject }] }) }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/approve-provider-review", { method: "POST" });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
+  });
+});
+
+test("a different super-admin can verify a pending provider review", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => { statements.push(sql); return { rows: [{ provider_readiness_proposed_by: creator.subject }] }; } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/approve-provider-review", { method: "POST" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { serviceCode: "MTN_AIRTIME", providerReadinessStatus: "verified" });
+    assert.match(statements[1], /provider_readiness_status = 'verified'/);
+    assert.match(statements[1], /provider_readiness_verified_by = \$2/);
+  });
+});
+
 test("service activation cannot be requested before provider readiness and category approval", async () => {
   let sql = "";
   const db = {
