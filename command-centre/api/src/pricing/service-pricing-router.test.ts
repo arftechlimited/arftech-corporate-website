@@ -96,11 +96,28 @@ test("a different super-admin can approve a pending price", async () => {
   });
 });
 
-test("internal pricing sync requires its secret and returns only approved customer prices", async () => {
-  const db = { query: async () => ({ rows: [{
+test("service activation cannot be requested before provider readiness and category approval", async () => {
+  let sql = "";
+  const db = {
+    query: async (statement: string) => { sql = statement; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/BVN_VERIFICATION/request-activation", { method: "POST" });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "provider_or_category_not_ready" });
+    assert.match(sql, /provider_readiness_status = 'verified'/);
+    assert.match(sql, /provider_code IS NOT NULL/);
+    assert.match(sql, /c.status = 'approved'/);
+  });
+});
+
+test("internal pricing sync requires its secret and filters out services not independently activated", async () => {
+  let sql = "";
+  const db = { query: async (statement: string) => { sql = statement; return { rows: [{
     service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "20000",
     approved_at: "2026-12-04T12:00:00.000Z",
-  }] }), transaction: async () => ({ rows: [] }) };
+  }] }; }, transaction: async () => ({ rows: [] }) };
   await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
     const denied = await fetch(url + "/");
     assert.equal(denied.status, 401);
@@ -113,5 +130,9 @@ test("internal pricing sync requires its secret and returns only approved custom
       approved_at: "2026-12-04T12:00:00.000Z",
     });
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
+    assert.match(sql, /INNER JOIN digital_service_catalog/);
+    assert.match(sql, /s.status = 'approved'/);
+    assert.match(sql, /s.provider_readiness_status = 'verified'/);
+    assert.match(sql, /c.status = 'approved'/);
   });
 });
