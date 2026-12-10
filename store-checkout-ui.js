@@ -530,7 +530,7 @@
         const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
           $("[data-wallet-accept]").hidden = true;
-          $("[data-wallet-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No Wallet debit has occurred.";
+          $("[data-wallet-quote-status]").textContent = "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No Wallet debit has occurred.";
           ["[data-wallet-fast]", "[data-wallet-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
           const deliveryOptions = $("[data-wallet-quote] .store-checkout-delivery-options");
           if (deliveryOptions) deliveryOptions.hidden = true;
@@ -677,7 +677,7 @@
         const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
           $("[data-accept-quote]").hidden = true;
-          $("[data-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No payment has been initiated.";
+          $("[data-quote-status]").textContent = "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No payment has been initiated.";
           ["[data-guest-fast]", "[data-guest-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
           const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
           if (deliveryOptions) deliveryOptions.hidden = true;
