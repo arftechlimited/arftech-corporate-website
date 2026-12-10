@@ -105,7 +105,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                 c.approved_by, c.approved_at,
                 COALESCE(json_agg(json_build_object(
                   'service_code', s.service_code, 'display_name', s.display_name,
-                  'status', s.status
+                  'status', s.status, 'provider_readiness_status', s.provider_readiness_status
                 ) ORDER BY s.display_name) FILTER (WHERE s.service_code IS NOT NULL), '[]'::json) AS services
          FROM digital_service_categories c
          LEFT JOIN digital_service_catalog s ON s.category_code = c.category_code
@@ -170,6 +170,63 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
 
+  // Service activation is independent from category markup approval.
+  // It remains blocked until a provider is configured and readiness is verified.
+  router.post("/admin/service-catalog/:serviceCode/request-activation", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
+    if (!code.success) return res.status(400).json({ error: "invalid_service_code" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `UPDATE digital_service_catalog s
+         SET status = 'pending', activation_proposed_by = $2, activation_proposed_at = now(), updated_at = now()
+         FROM digital_service_categories c
+         WHERE s.service_code = $1 AND s.category_code = c.category_code
+           AND s.status = 'disabled' AND s.provider_code IS NOT NULL
+           AND s.provider_readiness_status = 'verified' AND c.status = 'approved'
+         RETURNING s.service_code, s.status`,
+        [code.data, req.principal!.subject],
+      );
+      if (!result.rows[0]) return res.status(409).json({ error: "provider_or_category_not_ready" });
+      return res.status(202).json(result.rows[0]);
+    } catch {
+      return res.status(503).json({ error: "service_activation_request_failed" });
+    }
+  });
+
+  router.post("/admin/service-catalog/:serviceCode/approve-activation", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
+    if (!code.success) return res.status(400).json({ error: "invalid_service_code" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const pending = await tx.query<{ activation_proposed_by: string }>(
+          `SELECT activation_proposed_by FROM digital_service_catalog
+           WHERE service_code = $1 AND status = 'pending'
+             AND provider_code IS NOT NULL AND provider_readiness_status = 'verified'
+           FOR UPDATE`, [code.data],
+        );
+        const row = pending.rows[0];
+        if (!row) return "not_found";
+        if (row.activation_proposed_by === req.principal!.subject) return "separation_of_duties";
+        await tx.query(
+          `UPDATE digital_service_catalog
+           SET status = 'approved', activation_approved_by = $2,
+               activation_approved_at = now(), updated_at = now()
+           WHERE service_code = $1 AND status = 'pending'`,
+          [code.data, req.principal!.subject],
+        );
+        return "approved";
+      });
+      if (result === "not_found") return res.status(409).json({ error: "service_not_ready_or_not_pending" });
+      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+      return res.status(200).json({ serviceCode: code.data, status: "approved" });
+    } catch {
+      return res.status(503).json({ error: "service_activation_approval_failed" });
+    }
+  });
+
+
 
   return router;
 }
@@ -186,10 +243,14 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
       const result = await db.query<{
         service_code: string; currency: string; customer_price_kobo: number | string; approved_at: Date | string;
       }>(
-        `SELECT DISTINCT ON (service_code) service_code, currency, customer_price_kobo, approved_at
-         FROM digital_service_price_versions
-         WHERE status = 'approved'
-         ORDER BY service_code, approved_at DESC`,
+        `SELECT DISTINCT ON (p.service_code) p.service_code, p.currency, p.customer_price_kobo, p.approved_at
+         FROM digital_service_price_versions p
+         INNER JOIN digital_service_catalog s ON s.service_code = p.service_code
+         INNER JOIN digital_service_categories c ON c.category_code = s.category_code
+         WHERE p.status = 'approved' AND s.status = 'approved'
+           AND s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'
+           AND c.status = 'approved'
+         ORDER BY p.service_code, p.approved_at DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
