@@ -1,0 +1,89 @@
+import { Router } from "express";
+import { requireAnyRole } from "../security/authorization.js";
+
+type ProviderStatus = "available" | "not_configured" | "unavailable";
+
+async function readJson(url: string, token: string, paystack = false): Promise<unknown> {
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new Error("provider_unavailable");
+  const body: unknown = await response.json();
+  if (paystack && (!body || typeof body !== "object" || (body as { status?: unknown }).status !== true)) {
+    throw new Error("provider_unavailable");
+  }
+  return body;
+}
+
+function finiteAmount(value: unknown): string | null {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? String(amount) : null;
+}
+
+export function createProviderAccountsRouter(paystackSecret?: string, arewaSmartKey?: string) {
+  const router = Router();
+
+  router.get("/admin/provider-accounts", requireAnyRole("super_admin", "executive", "finance"), async (_req, res) => {
+    const checkedAt = new Date().toISOString();
+    const [paystackResult, arewaResult] = await Promise.all([
+      (async () => {
+        if (!paystackSecret) return { status: "not_configured" as ProviderStatus, balances: [] };
+        try {
+          const body = await readJson("https://api.paystack.co/balance", paystackSecret, true) as {
+            data?: Array<{ currency?: unknown; balance?: unknown }>;
+          };
+          const balances = Array.isArray(body.data) ? body.data.flatMap((row) => {
+            const balanceKobo = finiteAmount(row.balance);
+            return balanceKobo === null ? [] : [{
+              currency: typeof row.currency === "string" ? row.currency : "NGN",
+              balanceKobo,
+              balance: (Number(balanceKobo) / 100).toFixed(2),
+            }];
+          }) : [];
+          if (!balances.length) return { status: "unavailable" as ProviderStatus, balances: [] };
+          return { status: "available" as ProviderStatus, balances };
+        } catch {
+          return { status: "unavailable" as ProviderStatus, balances: [] };
+        }
+      })(),
+      (async () => {
+        if (!arewaSmartKey) return { status: "not_configured" as ProviderStatus };
+        try {
+          const body = await readJson("https://api.arewasmart.com.ng/api/v1/wallet/balance", arewaSmartKey) as {
+            data?: Record<string, unknown>;
+          };
+          const data = body && typeof body === "object" && body.data && typeof body.data === "object"
+            ? body.data : body as unknown as Record<string, unknown>;
+          const balance = finiteAmount(data.balance);
+          if (balance === null) return { status: "unavailable" as ProviderStatus };
+          return {
+            status: "available" as ProviderStatus,
+            currency: typeof data.currency === "string" ? data.currency : "NGN",
+            balance,
+            bonus: finiteAmount(data.bonus),
+            referralBonus: finiteAmount(data.ref_bonus),
+            heldAmount: finiteAmount(data.hold_amount),
+            accountStatus: typeof data.status === "string" ? data.status : "unknown",
+          };
+        } catch {
+          return { status: "unavailable" as ProviderStatus };
+        }
+      })(),
+    ]);
+
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+    return res.status(200).json({
+      checkedAt,
+      disclaimer: "Provider balances are not ARFTECH company cash or customer wallet balances.",
+      paystack: paystackResult,
+      arewaSmart: arewaResult,
+    });
+  });
+
+  return router;
+}
