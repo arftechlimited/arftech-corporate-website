@@ -438,7 +438,30 @@ function digitalPricingView(){
  '<section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
  '<form class="admin-form" id="digitalPricingForm"><label>Service<select name="serviceCode" required><option value="NIN_VERIFICATION">NIN verification</option><option value="BVN_VERIFICATION">BVN verification</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form></section>'+
  '<section class="panel"><div class="directory-heading"><h3>Price history</h3><span id="digitalPricingCount">Loading…</span></div><div id="digitalPricingRows" class="directory-wrap"><div class="empty-state">Loading approved and pending price versions…</div></div></section>'+
- '<p class="note">Current supported price codes are NIN_VERIFICATION and BVN_VERIFICATION only. Airtime, data, electricity, cable TV, exam PINs, TIN/CAC and other services are not enabled here until their live supplier integrations, service codes and customer-catalogue handling are verified. This page does not initiate supplier purchases or change customer balances.</p>';
+ '<section class="panel"><div class="directory-heading"><div><h3>Live supplier catalogue</h3><p class="panel-sub">Read-only Arewa Smart catalogue. Supplier prices are reference costs, not customer prices.</p></div><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
+ '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Customer pricing remains limited to the verified NIN_VERIFICATION and BVN_VERIFICATION proposal codes and still requires independent approval. Airtime, exam PINs, TIN/CAC and bulk SMS are not enabled by this catalogue view. No supplier purchases or customer balance changes are initiated here.</p>';
+}
+async function loadSupplierCatalogue(){
+ const target=$("#supplierCatalogueRows"),checked=$("#supplierCatalogueCheckedAt");if(!target)return;
+ target.innerHTML='<div class="empty-state">Reading supplier catalogue…</div>';
+ try{
+  const data=await api("/api/admin/supplier-catalogue");
+  if(checked)checked.textContent="Last checked: "+new Date(data.checkedAt).toLocaleString("en-NG")+" · Read-only";
+  const sources=Array.isArray(data.sources)?data.sources:[];
+  if(!sources.length){target.innerHTML='<div class="empty-state">No supplier catalogue sources returned.</div>';return;}
+  target.innerHTML='<div class="pricing-version-list">'+sources.map(source=>{
+   const items=Array.isArray(source.items)?source.items:[];
+   const status=String(source.status||"unavailable");
+   const rows=items.map(item=>{
+    const name=item.name||item.plan_name||item.plan||item.description||item.title||item.service||"Catalogue item";
+    const code=item.code||item.variation_code||item.bundle||item.data_id||item.serviceID||item.service_id||"";
+    const amount=item.price??item.amount??item.variation_amount??item.cost;
+    const active=item.is_active===true?"Active":item.is_active===false?"Inactive":(item.status||"Supplier status not stated");
+    return '<div class="pricing-numbers"><div><small>Item</small><b>'+esc(String(name))+'</b></div><div><small>Supplier code</small><b>'+esc(String(code||"—"))+'</b></div><div><small>Supplier price</small><b>'+esc(amount===undefined?"Not supplied":("₦"+Number(amount).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})))+'</b></div><div><small>Supplier status</small><b>'+esc(String(active))+'</b></div></div>';
+   }).join("");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(String(source.label||source.category||source.key))+'</b><small>'+esc(String(source.category||""))+' · '+items.length+' item(s)</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.replaceAll("_"," ").toUpperCase())+'</span></div>'+(rows||'<div class="empty-state">'+(status==="available"?"No item rows were returned by this supplier endpoint.":"Supplier catalogue unavailable or not configured.")+'</div>')+'</article>';
+  }).join("")+'</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Supplier catalogue unavailable: '+esc(error.message)+'</div>';if(checked)checked.textContent="Refresh failed.";}
 }
 async function loadDigitalServicePricing(){
  const target=$("#digitalPricingRows"),count=$("#digitalPricingCount");if(!target)return;
@@ -474,6 +497,7 @@ document.addEventListener("submit",async event=>{
 });
 document.addEventListener("click",async event=>{
  if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();return;}
+ if(event.target.closest("#refreshSupplierCatalogue")){loadSupplierCatalogue();return;}
  const approve=event.target.closest("[data-approve-digital-price]");if(!approve)return;
  if(!confirm("Approve this price version? The previously approved version for this service will be superseded."))return;
  approve.disabled=true;
