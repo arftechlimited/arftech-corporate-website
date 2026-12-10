@@ -25,9 +25,31 @@ CREATE TABLE IF NOT EXISTS digital_service_catalog (
   category_code text NOT NULL REFERENCES digital_service_categories(category_code),
   display_name text NOT NULL,
   provider_code text,
+  provider_readiness_status text NOT NULL DEFAULT 'unverified'
+    CHECK (provider_readiness_status IN ('unverified','pending_review','verified','rejected')),
+  provider_readiness_verified_by text,
+  provider_readiness_verified_at timestamptz,
   status text NOT NULL DEFAULT 'disabled' CHECK (status IN ('disabled','pending','approved')),
+  activation_proposed_by text,
+  activation_proposed_at timestamptz,
+  activation_approved_by text,
+  activation_approved_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (
+    (provider_readiness_status = 'verified'
+      AND provider_readiness_verified_by IS NOT NULL
+      AND provider_readiness_verified_at IS NOT NULL)
+    OR provider_readiness_status <> 'verified'
+  ),
+  CHECK (
+    (status = 'pending' AND activation_proposed_by IS NOT NULL AND activation_proposed_at IS NOT NULL)
+    OR status <> 'pending'
+  ),
+  CHECK (
+    (status = 'approved' AND activation_approved_by IS NOT NULL AND activation_approved_at IS NOT NULL)
+    OR status <> 'approved'
+  )
 );
 
 INSERT INTO digital_service_categories (category_code, display_name, description) VALUES
