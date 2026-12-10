@@ -81,6 +81,7 @@ jobs:
           MIGRATIONS_ALLOW_APPLY: "true"
           MIGRATIONS_BACKUP_CONFIRMED: "true"
           MIGRATIONS_ALLOW_PRODUCTION: "true"
+          PGSSL: "true"
           NODE_ENV: production
         run: npm run db:migrate
 
