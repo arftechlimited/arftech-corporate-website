@@ -1365,3 +1365,55 @@ document.addEventListener("click",event=>{
 
 
 document.addEventListener("click",event=>{const button=event.target.closest("#printExecutiveReport");if(!button)return;if(!executiveReportExportData){alert("Load the report before printing.");return;}window.print();});
+
+
+// Nigeria-wide fulfilment location selectors (37 states / 774 LGAs).
+let nigeriaLocationsCache = null;
+async function enhanceFulfilmentLocationFields(root=document){
+ const forms = root.querySelectorAll ? root.querySelectorAll("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,[data-store-record-edit]") : [];
+ if(!forms.length)return;
+ if(!nigeriaLocationsCache){
+  try{const response=await fetch("./nigeria-locations.json",{cache:"force-cache"});if(!response.ok)throw new Error("Location list unavailable");nigeriaLocationsCache=await response.json();}
+  catch(error){console.warn("Nigeria location selectors unavailable",error);return;}
+ }
+ const states=nigeriaLocationsCache.states||[];
+ const stateValue=name=>name==="Federal Capital Territory"?"FCT":name;
+ const stateName=value=>String(value||"").toUpperCase()==="FCT"||String(value||"").toUpperCase()==="FCT ABUJA"?"Federal Capital Territory":states.find(s=>s.name.toUpperCase()===String(value||"").trim().toUpperCase())?.name||"";
+ const stateOptions=(current)=>'<option value="">Select state</option>'+states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(stateName(current)===s.name?"selected":"")+'>'+(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":esc(s.name))+'</option>').join("");
+ for(const form of forms){
+  for(const fieldName of ["state","dispatchState","destinationState"]){
+   const field=form.querySelector('[name="'+fieldName+'"]');
+   if(field && field.tagName!=="SELECT"){
+    const select=document.createElement("select");select.name=fieldName;select.required=field.required;select.innerHTML=stateOptions(field.value);select.dataset.ngState="true";field.replaceWith(select);
+   }
+  }
+  const stateField=form.querySelector('[name="state"]'), cityField=form.querySelector('[name="city"]');
+  if(stateField && cityField && cityField.tagName!=="SELECT"){
+   const select=document.createElement("select");select.name="city";select.required=cityField.required;select.dataset.ngLga="true";
+   const selectedState=stateName(stateField.value);
+   const lg=states.find(s=>s.name===selectedState)?.lgas||[];
+   select.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'" '+(v.toLowerCase()===String(cityField.value||"").toLowerCase()?"selected":"")+'>'+esc(v)+'</option>').join("");
+   cityField.replaceWith(select);
+  }
+  form.querySelectorAll('select[name="serviceLevel"]').forEach(sel=>{
+   if(sel.dataset.levelHelp)return;sel.dataset.levelHelp="true";
+   const help=document.createElement("small");help.className="panel-sub";help.dataset.serviceLevelHelp="true";
+   help.textContent=sel.value==="free"?"Free: ₦0.00 only; requires approved entitlement or executive-approved zero-fee agreement.":sel.value==="fast"?"Fast: priority service; only use an approved partner and verified route.":"Normal: standard delivery; a configured route rate is required.";
+   sel.insertAdjacentElement("afterend",help);
+  });
+ }
+}
+document.addEventListener("change",event=>{
+ const field=event.target;
+ if(field.matches('select[data-ng-state]')){
+  const form=field.closest("form"),lga=form?.querySelector('select[data-ng-lga]');
+  if(lga){const state=stateName(field.value),lg=statesForLga(state);lga.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");}
+ }
+ if(field.matches('select[name="serviceLevel"]')){
+  const help=field.parentElement.querySelector('[data-service-level-help]');if(help)help.textContent=field.value==="free"?"Free: ₦0.00 only; requires approved entitlement or executive-approved zero-fee agreement.":field.value==="fast"?"Fast: priority service; only use an approved partner and verified route.":"Normal: standard delivery; a configured route rate is required.";
+ }
+});
+function statesForLga(name){return (nigeriaLocationsCache?.states||[]).find(s=>s.name===name)?.lgas||[];}
+const fulfilmentLocationObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,[data-store-record-edit]")||node.querySelector?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,[data-store-record-edit]"))enhanceFulfilmentLocationFields(node.parentElement||document);}});
+fulfilmentLocationObserver.observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("DOMContentLoaded",()=>enhanceFulfilmentLocationFields());
