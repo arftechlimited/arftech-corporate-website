@@ -294,7 +294,7 @@ export function createStoreFulfilmentRouter(options: {
     legalName: z.string().trim().min(2).max(160),
     displayName: z.string().trim().min(2).max(120),
     serviceAreas: z.array(z.string().trim().min(2).max(80)).min(1).max(37),
-    serviceLevels: z.array(z.enum(["fast", "normal"])).min(1).max(2),
+    serviceLevels: z.array(z.enum(["fast", "normal", "free"])).min(1).max(3),
     contactName: z.string().trim().min(2).max(120),
     contactEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
     contactPhone: z.string().trim().min(7).max(40),
@@ -310,7 +310,7 @@ export function createStoreFulfilmentRouter(options: {
     customerName: z.string().trim().min(2).max(160),
     dispatchState: z.string().trim().min(2).max(80),
     destinationState: z.string().trim().min(2).max(80),
-    serviceLevel: z.enum(["fast", "normal"]),
+    serviceLevel: z.enum(["fast", "normal", "free"]),
     minimumUnits: z.number().int().min(1).max(1000000),
     maximumUnits: z.number().int().min(1).max(1000000).nullable().optional(),
     ratePerUnitNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
@@ -325,7 +325,7 @@ export function createStoreFulfilmentRouter(options: {
     customerReference: z.string().trim().min(2).max(160),
     dispatchState: z.string().trim().min(2).max(80),
     destinationState: z.string().trim().min(2).max(80),
-    serviceLevel: z.enum(["fast", "normal"]),
+    serviceLevel: z.enum(["fast", "normal", "free"]),
     quantity: z.number().int().min(1).max(1000000),
   }).strict();
 
@@ -508,8 +508,9 @@ export function createStoreFulfilmentRouter(options: {
     if (!parsed.success) return res.status(400).json({ error: "invalid_delivery_agreement" });
     if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
     let rate: number, fixed: number;
-    try { rate=nairaToKobo(parsed.data.ratePerUnitNaira); fixed=parsed.data.fixedFeeNaira==="0"?0:nairaToKobo(parsed.data.fixedFeeNaira); }
+    try { rate=quoteNairaToKobo(parsed.data.ratePerUnitNaira); fixed=quoteNairaToKobo(parsed.data.fixedFeeNaira); }
     catch { return res.status(400).json({ error: "invalid_delivery_agreement_amount" }); }
+    if ((parsed.data.serviceLevel === "free" && (rate !== 0 || fixed !== 0)) || (parsed.data.serviceLevel !== "free" && rate === 0)) return res.status(400).json({ error: "free_delivery_agreement_requires_zero_fees" });
     const p=parsed.data;
     const dispatch=p.dispatchState.replace(/\s+/g," ").toUpperCase();
     const destination=p.destinationState.replace(/\s+/g," ").toUpperCase();
@@ -554,7 +555,8 @@ export function createStoreFulfilmentRouter(options: {
     res.setHeader("Cache-Control","no-store");const id=UuidSchema.safeParse(req.params.id),p=DeliveryAgreementInputSchema.safeParse(req.body);
     if(!id.success||!p.success)return res.status(400).json({error:"invalid_delivery_agreement_update"});
     if(!database)return res.status(503).json({error:"delivery_agreement_database_unavailable"});
-    let rate:number,fixed:number;try{rate=nairaToKobo(p.data.ratePerUnitNaira);fixed=quoteNairaToKobo(p.data.fixedFeeNaira);}catch{return res.status(400).json({error:"invalid_delivery_agreement_amount"});}
+    let rate:number,fixed:number;try{rate=quoteNairaToKobo(p.data.ratePerUnitNaira);fixed=quoteNairaToKobo(p.data.fixedFeeNaira);}catch{return res.status(400).json({error:"invalid_delivery_agreement_amount"});}
+    if ((p.data.serviceLevel === "free" && (rate !== 0 || fixed !== 0)) || (p.data.serviceLevel !== "free" && rate === 0)) return res.status(400).json({error:"free_delivery_agreement_requires_zero_fees"});
     const v=p.data;
     try{const result=await database.query(
       `UPDATE public.store_delivery_agreements SET agreement_code=$2,customer_reference=$3,customer_name=$4,
