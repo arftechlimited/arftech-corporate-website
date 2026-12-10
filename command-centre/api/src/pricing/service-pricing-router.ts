@@ -249,7 +249,7 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
          INNER JOIN digital_service_categories c ON c.category_code = s.category_code
          WHERE p.status = 'approved' AND s.status = 'approved'
            AND s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'
-           AND c.status = 'approved'
+           AND c.approved_at IS NOT NULL
          ORDER BY p.service_code, p.approved_at DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
