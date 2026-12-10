@@ -432,6 +432,21 @@ const digitalServiceLabels={
  BVN_VERIFICATION:"BVN verification"
 };
 const nairaFromKobo=value=>(Number(value||0)/100).toLocaleString("en-NG",{style:"currency",currency:"NGN",minimumFractionDigits:2});
+function supplierCatalogueQualityIssues(name,code,amount,category){
+ const issues=[];
+ if(String(category||"").toLowerCase().includes("data")){
+  const capacity=value=>{const match=String(value||"").match(/(\d+(?:\.\d+)?)\s*(gb|mb)\b/i);return match?{value:Number(match[1]),unit:match[2].toLowerCase()}:null;};
+  const named=capacity(name),coded=capacity(code);
+  if(named&&coded&&named.unit===coded.unit&&named.value!==coded.value)issues.push("Plan capacity in item name differs from supplier code");
+ }
+ const namedPrice=String(name||"").match(/(?:₦|\bN\s*)([\d,]+(?:\.\d{1,2})?)/i);
+ const supplierPrice=Number(amount);
+ if(namedPrice&&Number.isFinite(supplierPrice)){
+  const stated=Number(namedPrice[1].replace(/,/g,""));
+  if(Number.isFinite(stated)&&Math.abs(stated-supplierPrice)>0.009)issues.push("Price stated in item name differs from supplier price");
+ }
+ return issues;
+}
 function digitalPricingView(){
  if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
  return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · COMMERCIAL CONTROL</div><h2>Price versions & approval</h2><p class="panel-sub">Create a proposed supplier-cost and customer-price version. Approved versions are the only versions exposed by the private pricing feed.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh prices</button></div>'+
@@ -457,7 +472,9 @@ async function loadSupplierCatalogue(){
     const code=item.code||item.variation_code||item.bundle||item.data_id||item.serviceID||item.service_id||"";
     const amount=item.price??item.amount??item.variation_amount??item.cost;
     const active=item.is_active===true?"Active":item.is_active===false?"Inactive":(item.status||"Supplier status not stated");
-    return '<div class="pricing-numbers"><div><small>Item</small><b>'+esc(String(name))+'</b></div><div><small>Supplier code</small><b>'+esc(String(code||"—"))+'</b></div><div><small>Supplier price</small><b>'+esc(amount===undefined?"Not supplied":("₦"+Number(amount).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})))+'</b></div><div><small>Supplier status</small><b>'+esc(String(active))+'</b></div></div>';
+    const qualityIssues=supplierCatalogueQualityIssues(name,code,amount,source.category);
+    const qualityNote=qualityIssues.length?'<div class="note" role="status"><b>Review required — possible catalogue mismatch</b><ul>'+qualityIssues.map(issue=>'<li>'+esc(issue)+'</li>').join("")+'</ul>Confirm the exact supplier variation before considering this item for customer pricing.</div>':"";
+    return '<div class="pricing-numbers"><div><small>Item</small><b>'+esc(String(name))+'</b></div><div><small>Supplier code</small><b>'+esc(String(code||"—"))+'</b></div><div><small>Supplier price</small><b>'+esc(amount===undefined?"Not supplied":("₦"+Number(amount).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})))+'</b></div><div><small>Supplier status</small><b>'+esc(String(active))+'</b></div></div>'+qualityNote;
    }).join("");
    return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(String(source.label||source.category||source.key))+'</b><small>'+esc(String(source.category||""))+' · '+items.length+' item(s)</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.replaceAll("_"," ").toUpperCase())+'</span></div>'+(rows||'<div class="empty-state">'+(status==="available"?"No item rows were returned by this supplier endpoint.":"Supplier catalogue unavailable or not configured.")+'</div>')+'</article>';
   }).join("")+'</div>';
