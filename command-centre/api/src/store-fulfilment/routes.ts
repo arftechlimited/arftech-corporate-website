@@ -190,6 +190,8 @@ export function createStoreFulfilmentRouter(options: {
          FROM public.catalogue_product_locations l
          JOIN public.catalogue_products p ON p.id=l.product_id
          WHERE p.organisation_id=$1::uuid
+           AND p.verified=true AND p.workflow_status='approved' AND p.is_published=true
+           AND l.is_active=true AND l.stock_quantity>0 AND l.free_shipping=true
            AND ((p.id='4ca0733e-30e8-4158-be16-e124d20f4b42'::uuid AND l.id='1af609f9-ca91-423f-9dcf-7bbda74c6724'::uuid)
              OR (p.id='fe243086-6608-4e72-8be0-0b8d09e9af28'::uuid AND l.id='46cef4ea-20ba-4dfd-9f22-d3b0e03fc554'::uuid))
          ORDER BY p.name`,
