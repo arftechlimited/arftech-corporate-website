@@ -497,7 +497,7 @@
       : ["[data-guest-fast]", "[data-guest-normal]"];
     buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = true; });
     const message = checkoutType === "wallet" ? $("[data-wallet-quote-status]") : $("[data-quote-status]");
-    message.textContent = "Calculating the " + serviceLevel + " delivery fee from the recorded dispatch location…";
+    message.textContent = "Checking free-delivery eligibility and calculating any delivery charge…";
     try {
       const path = checkoutType === "wallet"
         ? "/api/customer/orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic"
@@ -509,11 +509,11 @@
     } catch (error) {
       message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
       buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
-      // Only offer a manual service choice when the API explicitly reports that
-      // a delivery rate is unavailable. A network/runtime failure is not evidence
-      // that the order is chargeable; keep the choices hidden while retrying.
+      // Delivery service selection is never a customer fallback. The server
+      // must apply verified free shipping or calculate the applicable rate.
+      // Keep choices hidden for every error, including rate and transport errors.
       const deliveryOptions = checkoutType === "wallet" ? $("[data-wallet-quote] .store-checkout-delivery-options") : $("[data-quote-panel] .store-checkout-delivery-options");
-      if (deliveryOptions) deliveryOptions.hidden = error.message !== "delivery_rates_unavailable";
+      if (deliveryOptions) deliveryOptions.hidden = true;
     }
   }
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
@@ -533,7 +533,7 @@
           $("[data-wallet-quote-status]").textContent = "This delivery quote has expired. Choose Fast or Normal delivery again to request a fresh quote. No Wallet debit has occurred.";
           ["[data-wallet-fast]", "[data-wallet-normal]"].forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
           const deliveryOptions = $("[data-wallet-quote] .store-checkout-delivery-options");
-          if (deliveryOptions) deliveryOptions.hidden = false;
+          if (deliveryOptions) deliveryOptions.hidden = true;
           return;
         }
         const subtotal = Number(order.subtotal_kobo || 0);
