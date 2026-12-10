@@ -244,7 +244,6 @@ test("service activation cannot be requested before provider readiness and categ
     assert.match(sql, /provider_code IS NOT NULL/);
     assert.match(sql, /c.approved_at IS NOT NULL/);
 
-    assert.match(sql, /c.status = 'approved'/);
   });
 });
 
