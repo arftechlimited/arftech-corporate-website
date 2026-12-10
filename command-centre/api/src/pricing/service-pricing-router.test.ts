@@ -132,7 +132,7 @@ test("service activation cannot be requested before provider readiness and categ
     assert.match(sql, /provider_readiness_status = 'verified'/);
     assert.match(sql, /provider_code IS NOT NULL/);
     assert.match(sql, /c.approved_at IS NOT NULL/);
-    assert.match(sql, /ROUND\\(p.provider_cost_kobo \\* \\(1 \\+ c.markup_percent \\/ 100.0\\)\\)::bigint/);
+    assert.ok(sql.includes("ROUND(p.provider_cost_kobo * (1 + c.markup_percent / 100.0))::bigint"));
     assert.match(sql, /c.status = 'approved'/);
   });
 });
