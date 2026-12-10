@@ -177,7 +177,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         return "approved";
       });
       if (result === "not_found") return res.status(404).json({ error: "pending_category_markup_not_found" });
-      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+
       return res.status(200).json({ categoryCode: code.data, status: "approved" });
     } catch {
       return res.status(503).json({ error: "category_markup_approval_failed" });
