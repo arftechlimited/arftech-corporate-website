@@ -7,12 +7,15 @@ interface PricingDatabase {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
   transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>): Promise<T>;
 }
-const ServiceCode = z.enum(["NIN_VERIFICATION", "BVN_VERIFICATION"]);
+const ServiceCode = z.string().regex(/^[A-Z0-9_]{2,60}$/);
 const PriceInput = z.object({
   providerCostKobo: z.number().int().positive().max(100_000_000),
-  customerPriceKobo: z.number().int().positive().max(100_000_000),
-}).refine((price) => price.customerPriceKobo >= price.providerCostKobo, {
-  message: "Customer price cannot be below supplier cost",
+  pricingMode: z.enum(["category_markup", "fixed_override"]).default("fixed_override"),
+  customerPriceKobo: z.number().int().positive().max(100_000_000).optional(),
+}).refine((price) => price.pricingMode === "category_markup"
+  ? price.customerPriceKobo === undefined
+  : price.customerPriceKobo !== undefined && price.customerPriceKobo >= price.providerCostKobo, {
+  message: "Category markup requires no fixed price; fixed override must be at least supplier cost",
 });
 const serviceCode = (value: string) => ServiceCode.safeParse(value);
 function secretMatches(expected: string, supplied: string | undefined): boolean {
@@ -49,11 +52,12 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
       const id = randomUUID();
       await db.query(
         `INSERT INTO digital_service_price_versions
-          (id, service_code, provider_cost_kobo, customer_price_kobo, created_by)
-         VALUES ($1::uuid, $2, $3, $4, $5)`,
-        [id, code.data, input.data.providerCostKobo, input.data.customerPriceKobo, req.principal!.subject],
+          (id, service_code, provider_cost_kobo, customer_price_kobo, pricing_mode, created_by)
+         VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
+        [id, code.data, input.data.providerCostKobo, input.data.customerPriceKobo ?? null,
+          input.data.pricingMode, req.principal!.subject],
       );
-      return res.status(201).json({ id, serviceCode: code.data, status: "pending" });
+      return res.status(201).json({ id, serviceCode: code.data, pricingMode: input.data.pricingMode, status: "pending" });
     } catch {
       return res.status(503).json({ error: "pricing_save_failed" });
     }
@@ -243,13 +247,21 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
       const result = await db.query<{
         service_code: string; currency: string; customer_price_kobo: number | string; approved_at: Date | string;
       }>(
-        `SELECT DISTINCT ON (p.service_code) p.service_code, p.currency, p.customer_price_kobo, p.approved_at
+        `SELECT DISTINCT ON (p.service_code) p.service_code, p.currency,
+                CASE
+                  WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo
+                  WHEN p.pricing_mode = 'category_markup' THEN
+                    ROUND(p.provider_cost_kobo * (1 + c.markup_percent / 100.0))::bigint
+                END AS customer_price_kobo,
+                p.approved_at
          FROM digital_service_price_versions p
          INNER JOIN digital_service_catalog s ON s.service_code = p.service_code
          INNER JOIN digital_service_categories c ON c.category_code = s.category_code
          WHERE p.status = 'approved' AND s.status = 'approved'
            AND s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'
-           AND c.approved_at IS NOT NULL
+           AND c.status = 'approved' AND c.approved_at IS NOT NULL
+           AND (p.pricing_mode = 'fixed_override'
+             OR (p.pricing_mode = 'category_markup' AND c.markup_percent IS NOT NULL))
          ORDER BY p.service_code, p.approved_at DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
