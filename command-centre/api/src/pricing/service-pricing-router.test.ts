@@ -146,9 +146,9 @@ test("a different super-admin can approve a pending category markup", async () =
     const response = await fetch(url + "/admin/service-categories/AIRTIME/approve", { method: "POST" });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { categoryCode: "AIRTIME", status: "approved" });
-    assert.match(statements[1], /markup_percent = proposed_markup_percent/);
-    assert.match(statements[1], /status = 'approved'/);
-    assert.match(statements[1], /approved_by = \$2/);
+    assert.match(statements[1]!, /markup_percent = proposed_markup_percent/);
+    assert.match(statements[1]!, /status = 'approved'/);
+    assert.match(statements[1]!, /approved_by = \$2/);
   });
 });
 
@@ -202,8 +202,8 @@ test("a different super-admin can verify a pending provider review", async () =>
     const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/approve-provider-review", { method: "POST" });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { serviceCode: "MTN_AIRTIME", providerReadinessStatus: "verified" });
-    assert.match(statements[1], /provider_readiness_status = 'verified'/);
-    assert.match(statements[1], /provider_readiness_verified_by = \$2/);
+    assert.match(statements[1]!, /provider_readiness_status = 'verified'/);
+    assert.match(statements[1]!, /provider_readiness_verified_by = \$2/);
   });
 });
 
@@ -224,9 +224,9 @@ test("provider review rejection requires a different super-admin and records the
     });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { serviceCode: "MTN_AIRTIME", providerReadinessStatus: "rejected" });
-    assert.match(statements[1], /provider_readiness_status = 'rejected'/);
-    assert.match(statements[1], /provider_readiness_rejected_by = \$2/);
-    assert.match(statements[1], /provider_readiness_review_note = \$3/);
+    assert.match(statements[1]!, /provider_readiness_status = 'rejected'/);
+    assert.match(statements[1]!, /provider_readiness_rejected_by = \$2/);
+    assert.match(statements[1]!, /provider_readiness_review_note = \$3/);
   });
 });
 
