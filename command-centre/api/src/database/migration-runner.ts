@@ -299,6 +299,106 @@ async function isHistoricalApprovalFinancialLimitsSchemaPresent(client: PoolClie
   );
 }
 
+const HISTORICAL_APPROVAL_FINANCIAL_TIERS_CHECKSUM =
+  "d703d73e29225cfc8d7b881fc12eff9bbff2174a30921f7d363e8cf5ad0cfd98";
+
+async function isHistoricalApprovalFinancialTiersSchemaPresent(client: PoolClient): Promise<boolean> {
+  // The historical migration copies legacy limits into tiers and then deletes
+  // the legacy rows. Only skip when both tables are already empty and the
+  // complete tier schema/comment match the intended post-migration state.
+  if (!(await isHistoricalApprovalFinancialLimitsSchemaPresent(client))) return false;
+  const result = await client.query<{
+    matching_columns: number;
+    matching_indexes: number;
+    matching_constraints: number;
+    legacy_rows: string;
+    tier_rows: string;
+    table_comment: string | null;
+  }>(`
+    WITH expected_columns(column_name, data_type, is_nullable) AS (
+      VALUES
+        ('id', 'uuid', 'NO'),
+        ('organisation_id', 'uuid', 'NO'),
+        ('approval_type', 'text', 'NO'),
+        ('currency', 'character', 'NO'),
+        ('tier_number', 'smallint', 'NO'),
+        ('max_amount', 'numeric', 'NO'),
+        ('required_roles', 'ARRAY', 'NO'),
+        ('created_by_user_id', 'uuid', 'NO'),
+        ('updated_by_user_id', 'uuid', 'NO'),
+        ('created_at', 'timestamp with time zone', 'NO'),
+        ('updated_at', 'timestamp with time zone', 'NO')
+    )
+    SELECT
+      (SELECT count(*)::int
+       FROM information_schema.columns actual
+       JOIN expected_columns expected
+         ON expected.column_name = actual.column_name
+        AND expected.data_type = actual.data_type
+        AND expected.is_nullable = actual.is_nullable
+       WHERE actual.table_schema = 'public'
+         AND actual.table_name = 'approval_policy_financial_tiers'
+         AND (actual.column_name <> 'max_amount' OR
+              (actual.numeric_precision = 20 AND actual.numeric_scale = 2))
+         AND (actual.column_name <> 'currency' OR actual.character_maximum_length = 3)
+         AND (actual.column_name <> 'tier_number' OR actual.numeric_precision = 16)
+      ) AS matching_columns,
+      (SELECT count(*)::int
+       FROM pg_indexes
+       WHERE schemaname = 'public'
+         AND tablename = 'approval_policy_financial_tiers'
+         AND indexname = ANY($1::text[])) AS matching_indexes,
+      (SELECT count(*)::int
+       FROM pg_constraint
+       WHERE conrelid = to_regclass('public.approval_policy_financial_tiers')
+         AND conname = ANY($2::text[])) AS matching_constraints,
+      (SELECT count(*)::text FROM public.approval_policy_financial_limits) AS legacy_rows,
+      (SELECT count(*)::text FROM public.approval_policy_financial_tiers) AS tier_rows,
+      obj_description('public.approval_policy_financial_tiers'::regclass, 'pg_class') AS table_comment
+  `, [
+    [
+      "approval_policy_financial_tiers_pkey",
+      "approval_policy_financial_tie_organisation_id_approval_type_key",
+      "approval_policy_financial_tie_organisation_id_approval_typ_key1",
+      "idx_approval_policy_financial_tiers_lookup",
+    ],
+    [
+      "approval_policy_financial_tie_organisation_id_approval_typ_fkey",
+      "approval_policy_financial_tie_organisation_id_approval_typ_key1",
+      "approval_policy_financial_tie_organisation_id_approval_type_key",
+      "approval_policy_financial_tie_organisation_id_created_by_u_fkey",
+      "approval_policy_financial_tie_organisation_id_updated_by_u_fkey",
+      "approval_policy_financial_tiers_approval_type_not_null",
+      "approval_policy_financial_tiers_created_at_not_null",
+      "approval_policy_financial_tiers_created_by_user_id_not_null",
+      "approval_policy_financial_tiers_currency_check",
+      "approval_policy_financial_tiers_currency_not_null",
+      "approval_policy_financial_tiers_id_not_null",
+      "approval_policy_financial_tiers_max_amount_check",
+      "approval_policy_financial_tiers_max_amount_not_null",
+      "approval_policy_financial_tiers_organisation_id_not_null",
+      "approval_policy_financial_tiers_pkey",
+      "approval_policy_financial_tiers_required_roles_check",
+      "approval_policy_financial_tiers_required_roles_not_null",
+      "approval_policy_financial_tiers_tier_number_check",
+      "approval_policy_financial_tiers_tier_number_not_null",
+      "approval_policy_financial_tiers_updated_at_not_null",
+      "approval_policy_financial_tiers_updated_by_user_id_not_null",
+    ],
+  ]);
+  const schema = result.rows[0];
+  return Boolean(
+    schema &&
+    schema.matching_columns === 11 &&
+    schema.matching_indexes === 4 &&
+    schema.matching_constraints === 21 &&
+    schema.legacy_rows === "0" &&
+    schema.tier_rows === "0" &&
+    schema.table_comment ===
+      "Ordered monetary authority bands. A request uses the first ceiling at or above its amount and requires one listed role."
+  );
+}
+
 export async function runMigrations(pool: Pick<Pool, "connect">, options: MigrationRunOptions): Promise<MigrationRunResult> {
   if (options.environment === "production" &&
       (!options.backupConfirmed || !options.allowProduction)) {
@@ -364,6 +464,14 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
             name === "0019_approval_financial_limits.sql" &&
             previous === HISTORICAL_APPROVAL_FINANCIAL_LIMITS_CHECKSUM &&
             await isHistoricalApprovalFinancialLimitsSchemaPresent(client)
+          ) {
+            alreadyApplied.push(name);
+            continue;
+          }
+          if (
+            name === "0020_approval_financial_tiers.sql" &&
+            previous === HISTORICAL_APPROVAL_FINANCIAL_TIERS_CHECKSUM &&
+            await isHistoricalApprovalFinancialTiersSchemaPresent(client)
           ) {
             alreadyApplied.push(name);
             continue;
