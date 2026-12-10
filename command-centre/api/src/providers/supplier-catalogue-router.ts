@@ -22,20 +22,38 @@ const SOURCES: CatalogueSource[] = [
   })),
 ];
 
+const ALLOWED_CATALOGUE_FIELDS = new Set([
+  "name", "plan_name", "plan", "description", "title", "service",
+  "code", "variation_code", "bundle", "data_id", "serviceID", "service_id",
+  "price", "amount", "variation_amount", "cost",
+  "is_active", "status",
+]);
+
 function safeRows(body: unknown): Array<Record<string, string | number | boolean | null>> {
   const rows: Array<Record<string, string | number | boolean | null>> = [];
   const visit = (value: unknown): void => {
-    if (Array.isArray(value)) { value.forEach(visit); return; }
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
     if (!value || typeof value !== "object") return;
+
+    const source = value as Record<string, unknown>;
     const row: Record<string, string | number | boolean | null> = {};
-    for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
-      if (["string", "number", "boolean"].includes(typeof field) || field === null) {
+    for (const [key, field] of Object.entries(source)) {
+      if (ALLOWED_CATALOGUE_FIELDS.has(key) &&
+          (["string", "number", "boolean"].includes(typeof field) || field === null)) {
         row[key] = field as string | number | boolean | null;
       }
     }
-    if (Object.keys(row).length) rows.push(row);
-    else Object.values(value as Record<string, unknown>).forEach(visit);
+
+    if (Object.keys(row).length) {
+      rows.push(row);
+      return;
+    }
+    Object.values(source).forEach(visit);
   };
+
   if (!body || typeof body !== "object") return rows;
   const root = body as Record<string, unknown>;
   visit(root.data ?? body);
