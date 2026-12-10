@@ -273,14 +273,16 @@ test("ordinary staff cannot change an existing free-shipping entitlement", async
   } finally { app.server.close(); await once(app.server, "close"); }
 });
 
-test("super-admin cannot enable free shipping for an unapproved product-location pair", async () => {
+test("super-admin free-shipping updates are validated against the actual product location", async () => {
   const app = await startAuthorizedCatalogueServer(["super_admin"]);
   try {
     const response = await fetch(app.url + "/catalogue/products/fe243086-6608-4e72-8be0-0b8d09e9af28/locations/33333333-3333-4333-8333-333333333333", {
       method: "PATCH", headers: { "content-type": "application/json" },
       body: JSON.stringify({ freeShipping: true }),
     });
-    assert.equal(response.status, 403);
-    assert.equal(app.transactions(), 0);
+    // The test database has no such location. The request must reach the
+    // database-backed existence check rather than an obsolete hard-coded allowlist.
+    assert.equal(response.status, 404);
+    assert.equal(app.transactions(), 1);
   } finally { app.server.close(); await once(app.server, "close"); }
 });
