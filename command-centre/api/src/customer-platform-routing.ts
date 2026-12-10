@@ -13,8 +13,8 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 /**
  * Keep the customer platform API isolated from Command Centre endpoints.
- * The automatic guest delivery quote stays on the Command Centre Worker,
- * which obtains the quote and calls the platform's protected internal route.
+ * Guest order and automatic delivery quote workflows stay on the customer
+ * platform API, which owns guest orders and trusted reservation snapshots.
  */
 export function isCustomerPlatformRequest(request: Request): boolean {
   const { pathname } = new URL(request.url);
@@ -22,6 +22,7 @@ export function isCustomerPlatformRequest(request: Request): boolean {
     pathname.startsWith("/api/customer/") ||
     CUSTOMER_PLATFORM_EXACT_PATHS.has(pathname) ||
     new RegExp("^/api/store/guest-orders/" + UUID + "$", "i").test(pathname) ||
+    new RegExp("^/api/store/guest-orders/" + UUID + "/delivery-quote/automatic$", "i").test(pathname) ||
     new RegExp("^/api/store/guest-orders/" + UUID + "/paystack/(initialize|verify)$", "i").test(pathname) ||
     new RegExp("^/api/internal/store/customer-orders/" + UUID + "/(reconcile-stock|delivery-quote)$", "i").test(pathname) ||
     new RegExp("^/api/internal/store/orders/" + UUID + "/(reconcile-stock|delivery-quote)$", "i").test(pathname)
