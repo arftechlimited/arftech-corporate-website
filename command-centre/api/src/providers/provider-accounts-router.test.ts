@@ -47,6 +47,7 @@ test("provider endpoint reads balances only and never returns credentials", asyn
   const calls: Array<{ url: string; method: string; authorization: string | null }> = [];
   globalThis.fetch = (async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = String(input);
+    if (url.startsWith("http://127.0.0.1:")) return originalFetch(input, init);
     calls.push({ url, method: init?.method || "GET", authorization: new Headers(init?.headers).get("authorization") });
     const payload = url.includes("paystack")
       ? { status: true, data: [{ currency: "NGN", balance: 1234567 }] }
