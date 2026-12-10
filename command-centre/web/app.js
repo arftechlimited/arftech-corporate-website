@@ -154,7 +154,9 @@ async function loadDeliveryAgreements(){
     a.valid_from+" to "+a.valid_until].join(" · ");
    const controls=senior&&a.status!=="approved"?'<button class="small-button" type="button" data-store-governance="delivery-agreements" data-governance-id="'+esc(a.id)+'" data-governance-status="approved">Approve</button>':'';
    const suspend=senior&&a.status==="approved"?'<button class="small-button" type="button" data-store-governance="delivery-agreements" data-governance-id="'+esc(a.id)+'" data-governance-status="suspended">Suspend</button>':'';
-   return '<div class="directory-row"><div><b>'+esc(a.agreement_code)+' · '+esc(status)+'</b><small>'+esc(detail)+'</small></div><div class="task-update">'+controls+suspend+'</div></div>';
+   const remove=senior&&a.is_active===false&&a.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="delivery-agreements" data-record-id="'+esc(a.id)+'">Delete</button>':'';
+   const editor=!senior?'':'<details class="store-record-editor"><summary>Edit agreement</summary><form class="admin-form" data-store-record-edit="delivery-agreements" data-record-id="'+esc(a.id)+'"><label>Agreement code<input name="agreementCode" required value="'+esc(a.agreement_code)+'"></label><label>Customer reference<input name="customerReference" required value="'+esc(a.customer_reference)+'"></label><label>Customer name<input name="customerName" required value="'+esc(a.customer_name)+'"></label><label>Dispatch state<input name="dispatchState" required value="'+esc(a.dispatch_state)+'"></label><label>Destination state<input name="destinationState" required value="'+esc(a.destination_state)+'"></label><label>Service level<select name="serviceLevel"><option value="normal" '+(a.service_level==="normal"?"selected":"")+'>Normal</option><option value="fast" '+(a.service_level==="fast"?"selected":"")+'>Fast</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" required value="'+esc(a.minimum_units)+'"></label><label>Maximum units<input name="maximumUnits" type="number" min="1" value="'+esc(a.maximum_units??"")+'"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" required value="'+(Number(a.rate_per_unit_kobo)/100).toFixed(2)+'"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" required value="'+(Number(a.fixed_fee_kobo||0)/100).toFixed(2)+'"></label><label>Valid from<input name="validFrom" type="date" required value="'+esc(String(a.valid_from).slice(0,10))+'"></label><label>Valid until<input name="validUntil" type="date" required value="'+esc(String(a.valid_until).slice(0,10))+'"></label><label class="wide-field">Notes<input name="notes" value="'+esc(a.notes||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+   return '<div class="directory-row"><div><b>'+esc(a.agreement_code)+' · '+esc(status)+'</b><small>'+esc(detail)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
   }).join("")+'</div>':'<div class="empty-state">No delivery agreements registered.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Delivery agreements unavailable: '+esc(error.message)+'</div>';}
 }
@@ -782,6 +784,9 @@ document.addEventListener("submit",async event=>{
  if(recordEdit){
   event.preventDefault();const feedback=recordEdit.querySelector(".form-feedback"),button=recordEdit.querySelector('button[type="submit"]');
   const v=Object.fromEntries(new FormData(recordEdit));
+  if(recordEdit.dataset.storeRecordEdit==="delivery-agreements"){
+   v.minimumUnits=Number(v.minimumUnits);v.maximumUnits=v.maximumUnits?Number(v.maximumUnits):null;
+  }
   if(recordEdit.dataset.storeRecordEdit==="logistics-partners"){
    v.serviceAreas=String(v.serviceAreas||"").split(",").map(x=>x.trim()).filter(Boolean);
    v.serviceLevels=Array.from(recordEdit.elements.serviceLevels.selectedOptions).map(x=>x.value);
