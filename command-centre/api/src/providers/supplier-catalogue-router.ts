@@ -19,20 +19,23 @@ const SOURCES: CatalogueSource[] = [
 ];
 
 function safeRows(body: unknown): Array<Record<string, string | number | boolean | null>> {
-  if (!body || typeof body !== "object") return [];
-  const root = body as Record<string, unknown>;
-  const data = root.data && typeof root.data === "object" ? root.data : root;
-  const candidates = Array.isArray(data) ? data : Object.values(data as Record<string, unknown>);
-  return candidates.flatMap((candidate) => {
-    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
+  const rows: Array<Record<string, string | number | boolean | null>> = [];
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    if (!value || typeof value !== "object") return;
     const row: Record<string, string | number | boolean | null> = {};
-    for (const [key, value] of Object.entries(candidate as Record<string, unknown>)) {
-      if (["string", "number", "boolean"].includes(typeof value) || value === null) {
-        row[key] = value as string | number | boolean | null;
+    for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
+      if (["string", "number", "boolean"].includes(typeof field) || field === null) {
+        row[key] = field as string | number | boolean | null;
       }
     }
-    return Object.keys(row).length ? [row] : [];
-  });
+    if (Object.keys(row).length) rows.push(row);
+    else Object.values(value as Record<string, unknown>).forEach(visit);
+  };
+  if (!body || typeof body !== "object") return rows;
+  const root = body as Record<string, unknown>;
+  visit(root.data ?? body);
+  return rows;
 }
 
 export function createSupplierCatalogueRouter(apiKey?: string, fetcher: Fetcher = fetch) {
