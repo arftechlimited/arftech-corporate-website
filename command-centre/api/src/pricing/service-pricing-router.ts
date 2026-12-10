@@ -185,8 +185,9 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
 
-  // Provider verification is a two-person review. A reference is an internal
-  // contract/onboarding record identifier, not a credential or identity number.
+  // Provider verification is a two-person review. Evidence may be an internal
+  // contract/onboarding record identifier or an official supplier documentation URL;
+  // never store credentials or identity numbers in this field.
   router.post("/admin/service-catalog/:serviceCode/request-provider-review", requireAnyRole("super_admin"), async (req, res) => {
     const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
     const providerCode = z.string().trim().min(2).max(80).regex(/^[A-Za-z0-9_.-]+$/).safeParse(req.body?.providerCode);
