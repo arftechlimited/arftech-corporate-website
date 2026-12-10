@@ -119,11 +119,45 @@ export class PostgresFinanceRepository implements FinanceRepository {
       const approvalReference = input.referenceCode;
       await tx.query(
         `INSERT INTO approvals
-          (id, organisation_id, requested_by_user_id, approval_type, resource_type, resource_id, summary)
-         VALUES ($1::uuid, $2::uuid, $3::uuid, 'procurement', 'purchase_requisition', $4, $5)`,
+          (id, organisation_id, requested_by_user_id, approval_type, resource_type, resource_id, summary, amount, currency)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, 'procurement', 'purchase_requisition', $4, $5, $6::numeric, $7)`,
         [approvalId, scope.organisationId, userId, requisitionId,
-          `Purchase requisition ${approvalReference}: ${input.title}`],
+          `Purchase requisition ${approvalReference}: ${input.title}`, input.amount, input.currency],
       );
+      const configuredStages = await tx.query<{ stage_number: number; approver_roles: string[]; assigned_to_user_id: string | null }>(
+        `SELECT s.stage_number, s.approver_roles, s.assigned_to_user_id
+         FROM approval_policy_stages s
+         JOIN approval_policies p
+           ON p.organisation_id = s.organisation_id
+          AND p.approval_type = s.approval_type
+          AND p.active = true
+         WHERE s.organisation_id = $1::uuid AND s.approval_type = 'procurement'
+         ORDER BY s.stage_number`,
+        [scope.organisationId],
+      );
+      const stageDefinitions = configuredStages.rows.length ? configuredStages.rows :
+        [{ stage_number: 1, approver_roles: ["super_admin", "executive", "finance", "division_lead"], assigned_to_user_id: null }];
+      for (const stage of stageDefinitions) {
+        if (stage.assigned_to_user_id) {
+          const eligible = await tx.query<{ id: string }>(
+            `SELECT u.id FROM platform_users u
+             JOIN organisation_memberships m ON m.user_id = u.id
+             JOIN user_roles r ON r.user_id = u.id
+             WHERE m.organisation_id = $1::uuid AND m.user_id = $2::uuid
+               AND m.membership_status = 'active' AND u.is_active = true
+               AND r.role = ANY($3::text[]) LIMIT 1`,
+            [scope.organisationId, stage.assigned_to_user_id, stage.approver_roles],
+          );
+          if (!eligible.rows[0]) throw new Error("approval_stage_assignee_not_eligible");
+        }
+        await tx.query(
+          `INSERT INTO approval_stages
+            (id, organisation_id, approval_id, stage_number, approver_roles, assigned_to_user_id)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::text[], $6::uuid)`,
+          [this.uuid(), scope.organisationId, approvalId, stage.stage_number,
+            stage.approver_roles, stage.assigned_to_user_id],
+        );
+      }
       const inserted = await tx.query<RequisitionRow>(
         `INSERT INTO purchase_requisitions
           (id, organisation_id, reference_code, division_id, supplier_id, title, justification,
