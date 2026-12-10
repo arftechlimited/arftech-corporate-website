@@ -104,7 +104,9 @@ test("Wallet checkout automatically requests delivery pricing and hides options 
 });
 
 
-test("guest and Wallet checkout do not expose delivery speed choices after a network/runtime quote failure", () => {
-  assert.match(checkout, /deliveryOptions\.hidden = error\.message !== "delivery_rates_unavailable"/);
-  assert.match(checkout, /Only offer a manual service choice when the API explicitly reports that/);
+test("guest and Wallet checkout never expose manual delivery speed choices", () => {
+  assert.match(checkout, /Checking free-delivery eligibility and calculating any delivery charge/);
+  assert.match(checkout, /if \\(deliveryOptions\\) deliveryOptions\\.hidden = true/);
+  assert.doesNotMatch(checkout, /deliveryOptions\\.hidden = false/);
+  assert.doesNotMatch(checkout, /deliveryOptions\\.hidden = error\\.message/);
 });
