@@ -554,7 +554,7 @@ export function createStoreFulfilmentRouter(options: {
     res.setHeader("Cache-Control","no-store");const id=UuidSchema.safeParse(req.params.id),p=DeliveryAgreementInputSchema.safeParse(req.body);
     if(!id.success||!p.success)return res.status(400).json({error:"invalid_delivery_agreement_update"});
     if(!database)return res.status(503).json({error:"delivery_agreement_database_unavailable"});
-    let rate:number,fixed:number;try{rate=nairaToKobo(p.data.ratePerUnitNaira);fixed=nairaToKobo(p.data.fixedFeeNaira);}catch{return res.status(400).json({error:"invalid_delivery_agreement_amount"});}
+    let rate:number,fixed:number;try{rate=nairaToKobo(p.data.ratePerUnitNaira);fixed=p.data.fixedFeeNaira==="0"?0:nairaToKobo(p.data.fixedFeeNaira);}catch{return res.status(400).json({error:"invalid_delivery_agreement_amount"});}
     const v=p.data;
     try{const result=await database.query(
       `UPDATE public.store_delivery_agreements SET agreement_code=$2,customer_reference=$3,customer_name=$4,
