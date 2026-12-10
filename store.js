@@ -237,6 +237,8 @@ function renderStore(selectedCategory = "All categories") {
           <h3>${escapeHTML(item.name)}</h3>
           ${stockLabel ? '<div class="store-card-stock" data-stock-status="' + escapeHTML(item.availability || "unknown") + '">' + escapeHTML(stockLabel) + '</div>' : ""}
           <p class="store-card-description">${escapeHTML(item.description || "")}</p>
+          ${item.originState ? '<div class="store-card-origin">Product origin: ' + escapeHTML(item.originState) + '</div>' : ""}
+          ${item.sellerType === "b2b_partner" && item.supplierBusinessName ? '<div class="store-card-origin">Supplier: ' + escapeHTML(item.supplierBusinessName) + '</div>' : ""}
           <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}">View full product details <span>↗</span></button>
           <div class="store-product-bottom">
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
