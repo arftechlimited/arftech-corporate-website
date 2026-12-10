@@ -51,6 +51,20 @@ test("product input accepts ordinary NGN prices and price-on-request drafts", ()
   assert.equal(ProductInputSchema.safeParse({ ...base, price: "25,000" }).success, false);
 });
 
+test("product input supports optional Nigerian origin and approved B2B supplier listings", () => {
+  const base = {
+    category: "Agriculture",
+    name: "Bag of rice",
+    description: "Quality rice supplied from a verified Nigerian origin.",
+    originState: "Kano",
+    stockQuantity: 10,
+  };
+  assert.equal(ProductInputSchema.safeParse(base).success, true);
+  assert.equal(ProductInputSchema.safeParse({ ...base, sellerType: "b2b_partner" }).success, false);
+  assert.equal(ProductInputSchema.safeParse({ ...base, sellerType: "b2b_partner", supplierBusinessName: "Kano Grains Limited" }).success, true);
+  assert.equal(ProductInputSchema.safeParse({ ...base, originState: "Not a real state" }).success, true);
+});
+
 test("public catalogue returns only the configured tenant's approved product projection", async () => {
   let queryText = "";
   let queryValues: readonly unknown[] = [];
