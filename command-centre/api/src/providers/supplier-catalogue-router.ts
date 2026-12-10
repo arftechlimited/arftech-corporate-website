@@ -1,0 +1,72 @@
+import { Router } from "express";
+import { requireAnyRole } from "../security/authorization.js";
+
+type Fetcher = typeof fetch;
+type SourceStatus = "available" | "unavailable" | "not_configured";
+type CatalogueSource = {
+  key: string;
+  label: string;
+  path: string;
+  category: string;
+};
+
+const SOURCES: CatalogueSource[] = [
+  { key: "servicePrices", label: "Identity and verification prices", path: "/prices", category: "Identity & verification" },
+  { key: "dataPlans", label: "Direct data bundles", path: "/data/variations", category: "Data bundles" },
+  { key: "smeDataPlans", label: "SME and corporate data plans", path: "/sme-data/variations", category: "SME data" },
+  { key: "electricityDiscos", label: "Electricity distribution companies", path: "/electricity/variations", category: "Electricity" },
+  { key: "tvBouquets", label: "Cable TV bouquets", path: "/tv/variations", category: "Cable TV" },
+];
+
+function safeRows(body: unknown): Array<Record<string, string | number | boolean | null>> {
+  if (!body || typeof body !== "object") return [];
+  const root = body as Record<string, unknown>;
+  const data = root.data && typeof root.data === "object" ? root.data : root;
+  const candidates = Array.isArray(data) ? data : Object.values(data as Record<string, unknown>);
+  return candidates.flatMap((candidate) => {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return [];
+    const row: Record<string, string | number | boolean | null> = {};
+    for (const [key, value] of Object.entries(candidate as Record<string, unknown>)) {
+      if (["string", "number", "boolean"].includes(typeof value) || value === null) {
+        row[key] = value as string | number | boolean | null;
+      }
+    }
+    return Object.keys(row).length ? [row] : [];
+  });
+}
+
+export function createSupplierCatalogueRouter(apiKey?: string, fetcher: Fetcher = fetch) {
+  const router = Router();
+  router.get("/admin/supplier-catalogue", requireAnyRole("super_admin"), async (_req, res) => {
+    const checkedAt = new Date().toISOString();
+    const results = await Promise.all(SOURCES.map(async (source) => {
+      if (!apiKey) return { ...source, status: "not_configured" as SourceStatus, items: [] };
+      try {
+        const response = await fetcher("https://api.arewasmart.com.ng/api/v1" + source.path, {
+          method: "GET",
+          headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!response.ok) return { ...source, status: "unavailable" as SourceStatus, items: [] };
+        const body: unknown = await response.json();
+        const rows = safeRows(body);
+        const root = body && typeof body === "object" ? body as Record<string, unknown> : {};
+        const successful = root.status === "success" || root.status === true || rows.length > 0;
+        return { ...source, status: successful ? "available" as SourceStatus : "unavailable" as SourceStatus, items: successful ? rows : [] };
+      } catch {
+        return { ...source, status: "unavailable" as SourceStatus, items: [] };
+      }
+    }));
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+    return res.status(200).json({
+      checkedAt,
+      supplier: "Arewa Smart",
+      mode: "read_only_catalogue",
+      disclaimer: "Supplier catalogue data is reference information only. It does not set customer prices, approve services, initiate purchases, or change balances.",
+      sources: results,
+    });
+  });
+  return router;
+}
