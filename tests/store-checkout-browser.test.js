@@ -46,7 +46,7 @@ async function openStore({ multi = false } = {}) {
     response.url().startsWith('https://catalogue-api.arftech.com.ng/'))
   await page.goto(base + '/store.html')
   await catalogueLoaded
-  await page.getByRole('heading',{name:'Our catalogue is being updated.'}).waitFor()
+  await page.getByRole('heading',{name:'The product catalogue is temporarily unavailable.'}).waitFor()
   await page.waitForFunction(() => {
     const guest = document.querySelector('[data-guest-checkout]')
     return guest instanceof HTMLButtonElement && !guest.disabled
