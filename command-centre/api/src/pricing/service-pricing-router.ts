@@ -94,6 +94,82 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
 
+  // Category markup is proposed and independently approved. It is not a provider
+  // activation switch and does not itself publish a customer-facing service.
+  router.get("/admin/service-categories", requireAnyRole("super_admin"), async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `SELECT c.category_code, c.display_name, c.description, c.markup_percent,
+                c.status, c.proposed_markup_percent, c.proposed_by, c.proposed_at,
+                c.approved_by, c.approved_at,
+                COALESCE(json_agg(json_build_object(
+                  'service_code', s.service_code, 'display_name', s.display_name,
+                  'status', s.status
+                ) ORDER BY s.display_name) FILTER (WHERE s.service_code IS NOT NULL), '[]'::json) AS services
+         FROM digital_service_categories c
+         LEFT JOIN digital_service_catalog s ON s.category_code = c.category_code
+         GROUP BY c.category_code ORDER BY c.display_name`,
+      );
+      return res.status(200).json({ categories: result.rows });
+    } catch {
+      return res.status(503).json({ error: "service_categories_unavailable" });
+    }
+  });
+
+  router.post("/admin/service-categories/:categoryCode/markup", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.string().regex(/^[A-Z_]{2,40}$/).safeParse(String(req.params.categoryCode ?? ""));
+    const markup = z.number().finite().min(0).max(500).safeParse(req.body?.markupPercent);
+    if (!code.success || !markup.success) return res.status(400).json({ error: "invalid_category_markup" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `UPDATE digital_service_categories
+         SET proposed_markup_percent = $2, proposed_by = $3, proposed_at = now(),
+             status = 'pending', updated_at = now()
+         WHERE category_code = $1
+         RETURNING category_code, proposed_markup_percent, status`,
+        [code.data, markup.data, req.principal!.subject],
+      );
+      if (!result.rows[0]) return res.status(404).json({ error: "service_category_not_found" });
+      return res.status(201).json({ ...result.rows[0] });
+    } catch {
+      return res.status(503).json({ error: "category_markup_proposal_failed" });
+    }
+  });
+
+  router.post("/admin/service-categories/:categoryCode/approve", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.string().regex(/^[A-Z_]{2,40}$/).safeParse(String(req.params.categoryCode ?? ""));
+    if (!code.success) return res.status(400).json({ error: "invalid_service_category" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const pending = await tx.query<{ proposed_by: string }>(
+          `SELECT proposed_by FROM digital_service_categories
+           WHERE category_code = $1 AND status = 'pending' FOR UPDATE`, [code.data],
+        );
+        const row = pending.rows[0];
+        if (!row) return "not_found";
+        if (row.proposed_by === req.principal!.subject) return "separation_of_duties";
+        await tx.query(
+          `UPDATE digital_service_categories
+           SET markup_percent = proposed_markup_percent, proposed_markup_percent = NULL,
+               status = 'approved', approved_by = $2, approved_at = now(),
+               updated_at = now()
+           WHERE category_code = $1 AND status = 'pending'`,
+          [code.data, req.principal!.subject],
+        );
+        return "approved";
+      });
+      if (result === "not_found") return res.status(404).json({ error: "pending_category_markup_not_found" });
+      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+      return res.status(200).json({ categoryCode: code.data, status: "approved" });
+    } catch {
+      return res.status(503).json({ error: "category_markup_approval_failed" });
+    }
+  });
+
+
 
   return router;
 }
