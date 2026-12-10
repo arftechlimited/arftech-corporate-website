@@ -11,8 +11,7 @@ ALTER TABLE digital_service_price_versions
   FOREIGN KEY (service_code) REFERENCES digital_service_catalog(service_code);
 
 ALTER TABLE digital_service_price_versions
-  ADD COLUMN pricing_mode text NOT NULL DEFAULT 'fixed_override'
-    CHECK (pricing_mode IN ('category_markup','fixed_override'));
+  ADD COLUMN pricing_mode text NOT NULL DEFAULT 'fixed_override';
 
 ALTER TABLE digital_service_price_versions
   ALTER COLUMN customer_price_kobo DROP NOT NULL;
