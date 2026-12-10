@@ -31,6 +31,7 @@ const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
 let executiveReportExportData = null;
 let editingCatalogueProductId = null;
+let digitalServiceCategories = [];
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");
 if(inviteToken){
  history.replaceState(null,"",location.pathname+location.search);
@@ -452,8 +453,8 @@ function supplierCatalogueQualityIssues(name,code,amount,category){
 function digitalPricingView(){
  if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
  return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · COMMERCIAL CONTROL</div><h2>Price versions & approval</h2><p class="panel-sub">Create a proposed supplier-cost and customer-price version. Approved versions are the only versions exposed by the private pricing feed.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh prices</button></div>'+
- '<section class="panel"><h3>Category markup & approval</h3><p class="panel-sub">Set one percentage for a whole category. A different super administrator must approve the proposal. Category approval does not activate providers or identity services.</p><form class="admin-form" id="serviceCategoryMarkupForm"><label>Service category<select name="categoryCode" required><option value="AIRTIME">Airtime</option><option value="DATA">Data bundles</option><option value="VOICE_SMS">Voice & SMS bundles</option><option value="ELECTRICITY">Electricity</option><option value="CABLE_TV">Cable TV</option><option value="EXAM_PINS">Examination PINs</option><option value="IDENTITY">Identity services</option><option value="GOV_BUSINESS">Government & business</option><option value="BULK_MESSAGING">Bulk messaging</option><option value="INTERNET">Internet subscriptions</option></select></label><label>Markup percentage (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit category markup</button><span class="form-feedback" id="serviceCategoryMarkupFeedback" role="status"></span></div></form><div id="serviceCategoryRows" class="directory-wrap">Loading service categories…</div></section><section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
- '<form class="admin-form" id="digitalPricingForm"><label>Service<select name="serviceCode" required><option value="MTN_AIRTIME">MTN airtime</option><option value="AIRTEL_AIRTIME">Airtel airtime</option><option value="GLO_AIRTIME">Glo airtime</option><option value="NINE_MOBILE_AIRTIME">9mobile airtime</option><option value="MTN_DATA">MTN data</option><option value="AIRTEL_DATA">Airtel data</option><option value="GLO_DATA">Glo data</option><option value="NINE_MOBILE_DATA">9mobile data</option><option value="MTN_VOICE_SMS">MTN voice & SMS</option><option value="AIRTEL_VOICE_SMS">Airtel voice & SMS</option><option value="GLO_VOICE_SMS">Glo voice & SMS</option><option value="NINE_MOBILE_VOICE_SMS">9mobile voice & SMS</option><option value="ELECTRICITY_PREPAID">Electricity prepaid</option><option value="ELECTRICITY_POSTPAID">Electricity postpaid</option><option value="DSTV">DStv</option><option value="GOTV">GOtv</option><option value="STARTIMES">StarTimes</option><option value="JAMB_PIN">JAMB PIN</option><option value="WAEC_PIN">WAEC PIN</option><option value="NECO_PIN">NECO PIN</option><option value="NABTEB_PIN">NABTEB PIN</option><option value="NIN_VERIFICATION">NIN verification</option><option value="NIN_MODIFICATION">NIN modification</option><option value="BVN_VERIFICATION">BVN verification</option><option value="BVN_MODIFICATION">BVN modification</option><option value="TIN_SERVICES">TIN services</option><option value="CAC_SERVICES">CAC services</option><option value="BULK_SMS">Bulk SMS</option><option value="SMILE_INTERNET">Smile internet</option><option value="SPECTRANET_INTERNET">Spectranet internet</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Pricing method<select name="pricingMode" required><option value="category_markup">Approved category markup</option><option value="fixed_override">Fixed customer-price override</option></select></label><label id="fixedCustomerPriceField" hidden>Fixed customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01"></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form><p class="note">For category markup, enter the actual supplier cost only. The customer price is calculated after the category markup is independently approved. Fixed overrides require a separate customer price.</p></section>'+
+ '<section class="panel"><h3>Category markup & approval</h3><p class="panel-sub">Set one percentage for a whole category. A different super administrator must approve the proposal. Category approval does not activate providers or identity services.</p><form class="admin-form" id="serviceCategoryMarkupForm"><label>Service category<select name="categoryCode" required><option value="">Choose a category</option></select></label><label>Markup percentage (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit category markup</button><span class="form-feedback" id="serviceCategoryMarkupFeedback" role="status"></span></div></form><div id="serviceCategoryRows" class="directory-wrap">Loading service categories…</div></section><section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
+ '<form class="admin-form" id="digitalPricingForm"><label>Service category<select name="serviceCategoryCode" required><option value="">Choose a category</option></select></label><label>Service<select name="serviceCode" required disabled><option value="">Choose a category first</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Pricing method<select name="pricingMode" required><option value="category_markup">Approved category markup</option><option value="fixed_override">Fixed customer-price override</option></select></label><label id="fixedCustomerPriceField" hidden>Fixed customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01"></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form><p class="note">For category markup, enter the actual supplier cost only. The customer price is calculated after the category markup is independently approved. Fixed overrides require a separate customer price.</p></section>'+
  '<section class="panel"><div class="directory-heading"><h3>Price history</h3><span id="digitalPricingCount">Loading…</span></div><div id="digitalPricingRows" class="directory-wrap"><div class="empty-state">Loading approved and pending price versions…</div></div></section>'+
  '<section class="panel"><div class="directory-heading"><div><h3>Live supplier catalogue</h3><p class="panel-sub">Read-only Arewa Smart catalogue. Supplier prices are reference costs, not customer prices.</p></div><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
  '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Individual service prices still require independent approval. Category markup is a separate commercial rule; provider activation and customer visibility remain separate controls. No supplier purchases or customer balance changes are initiated here.</p>';
@@ -489,6 +490,14 @@ async function loadServiceCategories(){
  try{
   const data=await api("/api/admin/service-categories");
   const categories=Array.isArray(data.categories)?data.categories:[];
+  digitalServiceCategories=categories;
+  const categoryOptions='<option value="">Choose a category</option>'+categories.map(category=>'<option value="'+esc(category.category_code)+'">'+esc(category.display_name)+'</option>').join("");
+  const markupCategorySelect=$('#serviceCategoryMarkupForm select[name="categoryCode"]');
+  const priceCategorySelect=$('#digitalPricingForm select[name="serviceCategoryCode"]');
+  const priceServiceSelect=$('#digitalPricingForm select[name="serviceCode"]');
+  if(markupCategorySelect)markupCategorySelect.innerHTML=categoryOptions;
+  if(priceCategorySelect)priceCategorySelect.innerHTML=categoryOptions;
+  if(priceServiceSelect){priceServiceSelect.innerHTML='<option value="">Choose a category first</option>';priceServiceSelect.disabled=true;}
   target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
    const services=Array.isArray(category.services)?category.services:[];
    const pending=category.proposed_markup_percent!==null&&category.proposed_markup_percent!==undefined;
@@ -590,6 +599,15 @@ async function loadDigitalServicePricing(){
  }catch(error){target.innerHTML='<div class="empty-state">Price versions unavailable: '+esc(error.message)+'</div>';if(count)count.textContent="Unavailable";}
 }
 document.addEventListener("change",event=>{
+ if(event.target.matches('#digitalPricingForm select[name="serviceCategoryCode"]')){
+  const category=digitalServiceCategories.find(item=>item.category_code===event.target.value);
+  const serviceSelect=$('#digitalPricingForm select[name="serviceCode"]');
+  if(serviceSelect){
+   const services=Array.isArray(category?.services)?category.services:[];
+   serviceSelect.innerHTML='<option value="">Choose a service</option>'+services.map(service=>'<option value="'+esc(service.service_code)+'">'+esc(service.display_name)+'</option>').join("");
+   serviceSelect.disabled=!category||services.length===0;
+  }
+ }
  if(event.target.matches('#digitalPricingForm select[name="pricingMode"]')){
   const field=$("#fixedCustomerPriceField"),input=field?.querySelector("input");
   const isFixed=event.target.value==="fixed_override";
@@ -614,6 +632,9 @@ document.addEventListener("submit",async event=>{
   const fixedField=$("#fixedCustomerPriceField"),fixedInput=fixedField?.querySelector("input");
   if(fixedField)fixedField.hidden=true;
   if(fixedInput){fixedInput.required=false;fixedInput.value="";}
+  const categorySelect=$("#digitalPricingForm select[name=\"serviceCategoryCode\"]"),serviceSelect=$("#digitalPricingForm select[name=\"serviceCode\"]");
+  if(categorySelect)categorySelect.value="";
+  if(serviceSelect){serviceSelect.innerHTML='<option value="">Choose a category first</option>';serviceSelect.disabled=true;}
   await loadDigitalServicePricing();
  }catch(error){feedback.textContent="Could not save proposal: "+error.message;}
  finally{button.disabled=false;}
