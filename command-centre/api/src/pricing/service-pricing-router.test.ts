@@ -136,6 +136,8 @@ test("provider review request records a provider code and evidence reference but
     assert.equal(response.status, 202);
     assert.match(sql, /provider_readiness_status = 'pending_review'/);
     assert.match(sql, /provider_readiness_status IN \('unverified','rejected'\)/);
+    assert.match(sql, /provider_readiness_rejected_by = NULL/);
+    assert.match(sql, /provider_readiness_rejected_at = NULL/);
     assert.equal(values[0], "MTN_AIRTIME");
     assert.equal(values[1], "PAYMENT_PARTNER_A");
     assert.equal(values[2], creator.subject);
