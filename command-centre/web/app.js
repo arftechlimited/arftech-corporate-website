@@ -276,6 +276,7 @@ document.addEventListener("submit",async event=>{
 });
 async function loadCatalogue(){
  const target=$("#catalogueRecords");if(!target)return;
+ await populateNigeriaSelects(document.querySelector("#viewContent"));
  try{const data=await api("/api/catalogue/products");const products=data.products||[];$("#catalogueCount").textContent=products.length+" records";
  if(!products.length){target.innerHTML='<div class="empty-state">No products have been added yet. Create the first product draft above.</div>';return;}
  const isAdmin=currentUser&&currentUser.roles.includes("super_admin");
