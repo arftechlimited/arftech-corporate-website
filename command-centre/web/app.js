@@ -1273,6 +1273,7 @@ async function loadExecutiveOverview(){
   executiveOverviewData=data;
   if($("#viewContent")&&$("#viewContent").querySelector("[data-overview-value]"))renderExecutiveOverview(data);
   loadExecutiveFinanceSnapshot();
+  loadExecutiveProviderBalances();
  }catch(error){
   executiveOverviewData=null;
   const delivery=$("#deliveryOverview");
@@ -1299,6 +1300,31 @@ async function loadExecutiveFinanceSnapshot(){
  }catch(error){
   document.querySelectorAll("[data-finance-value]").forEach(el=>{el.textContent="Unavailable";el.classList.remove("placeholder");});
   document.querySelectorAll("[data-finance-note]").forEach(el=>el.textContent="Finance summary could not be verified for this session.");
+ }
+}
+async function loadExecutiveProviderBalances(){
+ const target=document.querySelector('[data-finance-status="arewa"]');
+ const note=target?.parentElement?.querySelector(".metric-note");
+ if(!target)return;
+ try{
+  const response=await api("/api/admin/provider-accounts");
+  const provider=response.arewaSmart||{};
+  if(provider.status==="available"&&provider.balance!==undefined&&provider.balance!==null){
+   const amount=Number(provider.balance);
+   if(!Number.isFinite(amount)||amount<0)throw new Error("invalid_provider_balance");
+   const currency=typeof provider.currency==="string"?provider.currency:"NGN";
+   target.textContent=new Intl.NumberFormat("en-NG",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
+   if(note)note.textContent="Verified read-only Arewa Smart wallet balance · "+(provider.accountStatus||"status unknown");
+  }else if(provider.status==="not_configured"){
+   target.textContent="Credential not configured";
+   if(note)note.textContent="The production API did not receive the Arewa Smart credential.";
+  }else{
+   target.textContent="Unavailable";
+   if(note)note.textContent="Arewa Smart wallet balance could not be verified. Catalogue access does not confirm wallet access.";
+  }
+ }catch(error){
+  target.textContent="Unavailable";
+  if(note)note.textContent="Read-only supplier balance check failed for this session.";
  }
 }
 function administrationView(){
