@@ -137,7 +137,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
       const result = await db.query(
         `UPDATE digital_service_categories
          SET proposed_markup_percent = $2, proposed_by = $3, proposed_at = now(),
-             status = 'pending', updated_at = now()
+             status = CASE WHEN status = 'approved' THEN 'approved' ELSE 'pending' END, updated_at = now()
          WHERE category_code = $1
          RETURNING category_code, proposed_markup_percent, status`,
         [code.data, markup.data, req.principal!.subject],
@@ -157,7 +157,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
       const result = await db.transaction(async (tx) => {
         const pending = await tx.query<{ proposed_by: string }>(
           `SELECT proposed_by FROM digital_service_categories
-           WHERE category_code = $1 AND status = 'pending' FOR UPDATE`, [code.data],
+           WHERE category_code = $1 AND proposed_markup_percent IS NOT NULL FOR UPDATE`, [code.data],
         );
         const row = pending.rows[0];
         if (!row) return "not_found";
@@ -167,7 +167,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
            SET markup_percent = proposed_markup_percent, proposed_markup_percent = NULL,
                status = 'approved', approved_by = $2, approved_at = now(),
                updated_at = now()
-           WHERE category_code = $1 AND status = 'pending'`,
+           WHERE category_code = $1 AND proposed_markup_percent IS NOT NULL`,
           [code.data, req.principal!.subject],
         );
         return "approved";
