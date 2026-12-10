@@ -47,6 +47,8 @@ function platformBaseUrl(value: string | undefined): string | null {
 const DeliveryRateInputSchema = z.object({
   dispatchState: z.string().trim().min(2).max(80),
   destinationState: z.string().trim().min(2).max(80),
+  dispatchLga: z.string().trim().max(100).optional().default(""),
+  destinationLga: z.string().trim().max(100).optional().default(""),
   amountNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
   etaLabel: z.string().trim().max(120).optional().default(""),
   etaEvidence: z.string().trim().max(300).optional().default(""),
@@ -71,7 +73,7 @@ export function createStoreFulfilmentRouter(options: {
     if (!database) return res.status(503).json({ error: "delivery_rate_database_unavailable" });
     try {
       const result = await database.query(
-        `SELECT id, dispatch_state, destination_state, amount_kobo, eta_label, eta_evidence,
+        `SELECT id, dispatch_state, destination_state, dispatch_lga, destination_lga, amount_kobo, eta_label, eta_evidence,
                 eta_verified, is_active, updated_at
          FROM public.store_delivery_state_rates
          WHERE service_level = 'normal'
@@ -96,16 +98,16 @@ export function createStoreFulfilmentRouter(options: {
     try {
       const result = await database.query(
         `INSERT INTO public.store_delivery_state_rates
-          (dispatch_state, destination_state, service_level, amount_kobo,
+          (dispatch_state, destination_state, dispatch_lga, destination_lga, service_level, amount_kobo,
            eta_label, eta_evidence, eta_verified, is_active, updated_at)
-         VALUES ($1, $2, 'normal', $3, $4, $5, $6, true, now())
-         ON CONFLICT (dispatch_state, destination_state, service_level)
+         VALUES ($1, $2, NULLIF($3,''), NULLIF($4,''), 'normal', $5, $6, $7, $8, true, now())
+         ON CONFLICT (lower(trim(dispatch_state)), lower(trim(destination_state)), coalesce(lower(trim(dispatch_lga)), ''), coalesce(lower(trim(destination_lga)), ''), service_level)
          DO UPDATE SET amount_kobo = EXCLUDED.amount_kobo,
            eta_label = EXCLUDED.eta_label, eta_evidence = EXCLUDED.eta_evidence,
            eta_verified = EXCLUDED.eta_verified, is_active = true, updated_at = now()
-         RETURNING id, dispatch_state, destination_state, amount_kobo,
+         RETURNING id, dispatch_state, destination_state, dispatch_lga, destination_lga, amount_kobo,
                    eta_label, eta_verified, is_active, updated_at`,
-        [dispatchState, destinationState, amountKobo, parsed.data.etaLabel || null,
+        [dispatchState, destinationState, parsed.data.dispatchLga || "", parsed.data.destinationLga || "", amountKobo, parsed.data.etaLabel || null,
           parsed.data.etaEvidence || null, Boolean(parsed.data.etaLabel && parsed.data.etaEvidence)],
       );
       return res.status(200).json({ rate: result.rows[0] });
@@ -122,10 +124,10 @@ export function createStoreFulfilmentRouter(options: {
     let amount:number;try{amount=nairaToKobo(parsed.data.amountNaira);}catch{return res.status(400).json({error:"invalid_delivery_amount"});}
     try{
       const result=await database.query(
-        `UPDATE public.store_delivery_state_rates SET amount_kobo=$2,eta_label=$3,eta_evidence=$4,
-          eta_verified=$5,updated_at=now() WHERE id=$1 AND service_level='normal'
-          RETURNING id,dispatch_state,destination_state,amount_kobo,eta_label,eta_verified,is_active,updated_at`,
-        [id.data,amount,parsed.data.etaLabel||null,parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence)]);
+        `UPDATE public.store_delivery_state_rates SET dispatch_lga=NULLIF($2,''),destination_lga=NULLIF($3,''),amount_kobo=$4,eta_label=$5,eta_evidence=$6,
+          eta_verified=$7,updated_at=now() WHERE id=$1 AND service_level='normal'
+          RETURNING id,dispatch_state,destination_state,dispatch_lga,destination_lga,amount_kobo,eta_label,eta_verified,is_active,updated_at`,
+        [id.data,parsed.data.dispatchLga||"",parsed.data.destinationLga||"",amount,parsed.data.etaLabel||null,parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence)]);
       if(!result.rows[0])return res.status(404).json({error:"delivery_rate_not_found"});
       return res.status(200).json({rate:result.rows[0]});
     }catch{return res.status(503).json({error:"delivery_rate_update_failed"});}
@@ -310,6 +312,8 @@ export function createStoreFulfilmentRouter(options: {
     customerName: z.string().trim().min(2).max(160),
     dispatchState: z.string().trim().min(2).max(80),
     destinationState: z.string().trim().min(2).max(80),
+    dispatchLga: z.string().trim().max(100).optional().default(""),
+    destinationLga: z.string().trim().max(100).optional().default(""),
     serviceLevel: z.enum(["fast", "normal", "free"]),
     minimumUnits: z.number().int().min(1).max(1000000),
     maximumUnits: z.number().int().min(1).max(1000000).nullable().optional(),
@@ -325,6 +329,8 @@ export function createStoreFulfilmentRouter(options: {
     customerReference: z.string().trim().min(2).max(160),
     dispatchState: z.string().trim().min(2).max(80),
     destinationState: z.string().trim().min(2).max(80),
+    dispatchLga: z.string().trim().max(100).optional().default(""),
+    destinationLga: z.string().trim().max(100).optional().default(""),
     serviceLevel: z.enum(["fast", "normal", "free"]),
     quantity: z.number().int().min(1).max(1000000),
   }).strict();
@@ -493,7 +499,7 @@ export function createStoreFulfilmentRouter(options: {
     if (!database) return res.status(503).json({ error: "delivery_agreement_database_unavailable" });
     try {
       const result = await database.query(
-        `SELECT id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
+        `SELECT id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,dispatch_lga,destination_lga,
                 service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
                 valid_from,valid_until,notes,status,is_active,approved_at,created_at,updated_at
          FROM public.store_delivery_agreements ORDER BY created_at DESC`,
@@ -517,14 +523,14 @@ export function createStoreFulfilmentRouter(options: {
     try {
       const result=await database.query(
         `INSERT INTO public.store_delivery_agreements
-          (agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
+          (agreement_code,customer_reference,customer_name,dispatch_state,destination_state,dispatch_lga,destination_lga,
            service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
            valid_from,valid_until,notes,created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13,$14)
-         RETURNING id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
+         VALUES ($1,$2,$3,$4,$5,NULLIF($6,''),NULLIF($7,''),$8,$9,$10,$11,$12,$13::date,$14::date,$15,$16)
+         RETURNING id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,dispatch_lga,destination_lga,
                    service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
                    valid_from,valid_until,status,is_active,created_at`,
-        [p.agreementCode,p.customerReference,p.customerName,dispatch,destination,p.serviceLevel,
+        [p.agreementCode,p.customerReference,p.customerName,dispatch,destination,p.dispatchLga||"",p.destinationLga||"",p.serviceLevel,
           p.minimumUnits,p.maximumUnits ?? null,rate,fixed,p.validFrom,p.validUntil,p.notes || null,
           String(req.principal?.subject || "unknown").slice(0,200)],
       );
@@ -560,12 +566,12 @@ export function createStoreFulfilmentRouter(options: {
     const v=p.data;
     try{const result=await database.query(
       `UPDATE public.store_delivery_agreements SET agreement_code=$2,customer_reference=$3,customer_name=$4,
-       dispatch_state=$5,destination_state=$6,service_level=$7,minimum_units=$8,maximum_units=$9,
-       rate_per_unit_kobo=$10,fixed_fee_kobo=$11,valid_from=$12::date,valid_until=$13::date,notes=$14,
+       dispatch_state=$5,destination_state=$6,dispatch_lga=NULLIF($7,''),destination_lga=NULLIF($8,''),service_level=$9,minimum_units=$10,maximum_units=$11,
+       rate_per_unit_kobo=$12,fixed_fee_kobo=$13,valid_from=$14::date,valid_until=$15::date,notes=$16,
        status=CASE WHEN status='approved' THEN 'pending_approval' ELSE status END,is_active=false,
        approved_by=NULL,approved_at=NULL,updated_at=now()
        WHERE id=$1 RETURNING id,agreement_code,status,is_active,updated_at`,
-      [id.data,v.agreementCode,v.customerReference,v.customerName,v.dispatchState.toUpperCase(),v.destinationState.toUpperCase(),v.serviceLevel,v.minimumUnits,v.maximumUnits??null,rate,fixed,v.validFrom,v.validUntil,v.notes||null]);
+      [id.data,v.agreementCode,v.customerReference,v.customerName,v.dispatchState.toUpperCase(),v.destinationState.toUpperCase(),v.dispatchLga||"",v.destinationLga||"",v.serviceLevel,v.minimumUnits,v.maximumUnits??null,rate,fixed,v.validFrom,v.validUntil,v.notes||null]);
       if(!result.rows[0])return res.status(404).json({error:"delivery_agreement_not_found"});
       return res.status(200).json({agreement:result.rows[0]});
     }catch{return res.status(503).json({error:"delivery_agreement_update_failed"});}
@@ -591,17 +597,20 @@ export function createStoreFulfilmentRouter(options: {
       const result=await database.query(
         `SELECT id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
                 service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
-                (rate_per_unit_kobo * $6::bigint + fixed_fee_kobo) AS total_kobo,
+                (rate_per_unit_kobo * $8::bigint + fixed_fee_kobo) AS total_kobo,
                 valid_from,valid_until
          FROM public.store_delivery_agreements
          WHERE agreement_code=$1 AND customer_reference=$2
-           AND dispatch_state=$3 AND destination_state=$4 AND service_level=$5
+           AND dispatch_state=$3 AND destination_state=$4
+           AND (dispatch_lga IS NULL OR lower(trim(dispatch_lga))=lower(trim($5)))
+           AND (destination_lga IS NULL OR lower(trim(destination_lga))=lower(trim($6)))
+           AND service_level=$7
            AND status='approved' AND is_active=true
            AND CURRENT_DATE BETWEEN valid_from AND valid_until
-           AND $6 >= minimum_units AND (maximum_units IS NULL OR $6 <= maximum_units)
+           AND $8 >= minimum_units AND (maximum_units IS NULL OR $8 <= maximum_units)
          LIMIT 2`,
         [p.agreementCode,p.customerReference,p.dispatchState.replace(/\s+/g," ").toUpperCase(),
-          p.destinationState.replace(/\s+/g," ").toUpperCase(),p.serviceLevel,p.quantity],
+          p.destinationState.replace(/\s+/g," ").toUpperCase(),p.dispatchLga||"",p.destinationLga||"",p.serviceLevel,p.quantity],
       );
       if (result.rows.length===0) return res.status(409).json({ error: "no_matching_approved_delivery_agreement" });
       if (result.rows.length!==1) return res.status(409).json({ error: "ambiguous_delivery_agreement" });
