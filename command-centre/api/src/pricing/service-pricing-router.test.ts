@@ -46,7 +46,30 @@ test("pricing proposal records supplier cost privately and remains pending", asy
     assert.equal(saved[1], "BVN_VERIFICATION");
     assert.equal(saved[2], 10000);
     assert.equal(saved[3], 20000);
-    assert.equal(saved[4], creator.subject);
+    assert.equal(saved[4], "fixed_override");
+    assert.equal(saved[5], creator.subject);
+  });
+});
+
+
+test("category-markup proposal stores supplier cost without a fixed customer price", async () => {
+  let saved: unknown[] = [];
+  const db = {
+    query: async (_sql: string, values: readonly unknown[] = []) => { saved = [...values]; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-pricing/MTN_AIRTIME", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 9500, pricingMode: "category_markup" }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json() as { pricingMode: string }).pricingMode, "category_markup");
+    assert.equal(saved[1], "MTN_AIRTIME");
+    assert.equal(saved[2], 9500);
+    assert.equal(saved[3], null);
+    assert.equal(saved[4], "category_markup");
+    assert.equal(saved[5], creator.subject);
   });
 });
 
@@ -109,6 +132,8 @@ test("service activation cannot be requested before provider readiness and categ
     assert.match(sql, /provider_readiness_status = 'verified'/);
     assert.match(sql, /provider_code IS NOT NULL/);
     assert.match(sql, /c.approved_at IS NOT NULL/);
+    assert.match(sql, /ROUND\\(p.provider_cost_kobo \\* \\(1 \\+ c.markup_percent \\/ 100.0\\)\\)::bigint/);
+    assert.match(sql, /c.status = 'approved'/);
   });
 });
 
