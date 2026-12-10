@@ -247,8 +247,11 @@ test('browser E2E: direct checkout opens one selected product without changing t
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  const catalogueLoaded = page.waitForResponse(response =>
+    response.url().startsWith('https://catalogue-api.arftech.com.ng/'))
   await page.goto(base + '/store.html')
-  await page.locator('#store-products').waitFor()
+  await catalogueLoaded
+  await page.getByRole('heading',{name:'The product catalogue is temporarily unavailable.'}).waitFor()
   await page.waitForFunction(() => document.querySelector('[data-guest-checkout]')?.disabled === false)
   await page.evaluate(() => {
     const root=document.querySelector('#store-products')
