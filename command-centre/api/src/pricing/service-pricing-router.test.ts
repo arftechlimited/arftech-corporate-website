@@ -46,7 +46,30 @@ test("pricing proposal records supplier cost privately and remains pending", asy
     assert.equal(saved[1], "BVN_VERIFICATION");
     assert.equal(saved[2], 10000);
     assert.equal(saved[3], 20000);
-    assert.equal(saved[4], creator.subject);
+    assert.equal(saved[4], "fixed_override");
+    assert.equal(saved[5], creator.subject);
+  });
+});
+
+
+test("category-markup proposal stores supplier cost without a fixed customer price", async () => {
+  let saved: unknown[] = [];
+  const db = {
+    query: async (_sql: string, values: readonly unknown[] = []) => { saved = [...values]; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-pricing/MTN_AIRTIME", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 9500, pricingMode: "category_markup" }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json() as { pricingMode: string }).pricingMode, "category_markup");
+    assert.equal(saved[1], "MTN_AIRTIME");
+    assert.equal(saved[2], 9500);
+    assert.equal(saved[3], null);
+    assert.equal(saved[4], "category_markup");
+    assert.equal(saved[5], creator.subject);
   });
 });
 
@@ -96,11 +119,157 @@ test("a different super-admin can approve a pending price", async () => {
   });
 });
 
-test("internal pricing sync requires its secret and returns only approved customer prices", async () => {
-  const db = { query: async () => ({ rows: [{
+test("category markup proposer cannot approve their own proposal", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async () => ({ rows: [{ proposed_by: creator.subject }] }) }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/AIRTIME/approve", { method: "POST" });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
+  });
+});
+
+test("a new markup proposal preserves an already-approved category until independent approval", async () => {
+  let sql = "";
+  const db = { query: async (statement: string) => { sql = statement; return { rows: [{ category_code: "AIRTIME", status: "approved" }] }; }, transaction: async () => ({ rows: [] }) };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/AIRTIME/markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 12.5 }),
+    });
+    assert.equal(response.status, 201);
+    assert.match(sql, /status = CASE WHEN status = 'approved' THEN 'approved' ELSE 'pending' END/);
+  });
+});
+
+test("a different super-admin can approve a pending category markup proposal", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => {
+        statements.push(sql);
+        return { rows: [{ proposed_by: creator.subject }] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/service-categories/AIRTIME/approve", { method: "POST" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { categoryCode: "AIRTIME", status: "approved" });
+    assert.match(statements[0]!, /proposed_markup_percent IS NOT NULL FOR UPDATE/);
+    assert.match(statements[1]!, /markup_percent = proposed_markup_percent/);
+    assert.match(statements[1]!, /proposed_markup_percent IS NOT NULL/);
+    assert.match(statements[1]!, /status = 'approved'/);
+    assert.match(statements[1]!, /approved_by = \$2/);
+  });
+});
+
+test("provider review request records a provider code and evidence reference but does not verify it", async () => {
+  let sql = "", values: readonly unknown[] = [];
+  const db = {
+    query: async (statement: string, params: readonly unknown[] = []) => {
+      sql = statement; values = params;
+      return { rows: [{ service_code: "MTN_AIRTIME", provider_readiness_status: "pending_review" }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/request-provider-review", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCode: "PAYMENT_PARTNER_A", evidenceReference: "CONTRACT-REF-2026-001" }),
+    });
+    assert.equal(response.status, 202);
+    assert.match(sql, /provider_readiness_status = 'pending_review'/);
+    assert.match(sql, /provider_readiness_status IN \('unverified','rejected'\)/);
+    assert.match(sql, /provider_readiness_rejected_by = NULL/);
+    assert.match(sql, /provider_readiness_rejected_at = NULL/);
+    assert.equal(values[0], "MTN_AIRTIME");
+    assert.equal(values[1], "PAYMENT_PARTNER_A");
+    assert.equal(values[2], creator.subject);
+    assert.equal(values[3], "CONTRACT-REF-2026-001");
+  });
+});
+
+test("provider review cannot be approved by its proposer", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async () => ({ rows: [{ provider_readiness_proposed_by: creator.subject }] }) }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/approve-provider-review", { method: "POST" });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
+  });
+});
+
+test("a different super-admin can verify a pending provider review", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => { statements.push(sql); return { rows: [{ provider_readiness_proposed_by: creator.subject }] }; } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/approve-provider-review", { method: "POST" });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { serviceCode: "MTN_AIRTIME", providerReadinessStatus: "verified" });
+    assert.match(statements[1]!, /provider_readiness_status = 'verified'/);
+    assert.match(statements[1]!, /provider_readiness_verified_by = \$2/);
+  });
+});
+
+test("provider review rejection requires a different super-admin and records the reason", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => {
+        statements.push(sql);
+        return { rows: [{ provider_readiness_proposed_by: creator.subject }] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/reject-provider-review", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ note: "Contract evidence could not be confirmed." }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { serviceCode: "MTN_AIRTIME", providerReadinessStatus: "rejected" });
+    assert.match(statements[1]!, /provider_readiness_status = 'rejected'/);
+    assert.match(statements[1]!, /provider_readiness_rejected_by = \$2/);
+    assert.match(statements[1]!, /provider_readiness_review_note = \$3/);
+  });
+});
+
+test("service activation cannot be requested before provider readiness, category approval and an approved price", async () => {
+  let sql = "";
+  const db = {
+    query: async (statement: string) => { sql = statement; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/BVN_VERIFICATION/request-activation", { method: "POST" });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "provider_or_category_not_ready" });
+    assert.match(sql, /provider_readiness_status = 'verified'/);
+    assert.match(sql, /provider_code IS NOT NULL/);
+    assert.match(sql, /c.status = 'approved'/);
+    assert.match(sql, /c.approved_at IS NOT NULL/);
+    assert.match(sql, /EXISTS \(\s*SELECT 1 FROM digital_service_price_versions p\s*WHERE p.service_code = s.service_code AND p.status = 'approved'/);
+
+  });
+});
+
+test("internal pricing sync requires its secret and filters out services not independently activated", async () => {
+  let sql = "";
+  const db = { query: async (statement: string) => { sql = statement; return { rows: [{
     service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "20000",
     approved_at: "2026-12-04T12:00:00.000Z",
-  }] }), transaction: async () => ({ rows: [] }) };
+  }] }; }, transaction: async () => ({ rows: [] }) };
   await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
     const denied = await fetch(url + "/");
     assert.equal(denied.status, 401);
@@ -113,5 +282,12 @@ test("internal pricing sync requires its secret and returns only approved custom
       approved_at: "2026-12-04T12:00:00.000Z",
     });
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
+    assert.match(sql, /INNER JOIN digital_service_catalog/);
+    assert.match(sql, /s.status = 'approved'/);
+    assert.match(sql, /s.provider_readiness_status = 'verified'/);
+    assert.match(sql, /c.approved_at IS NOT NULL/);
+    assert.ok(sql.includes("ROUND(p.provider_cost_kobo * (1 + c.markup_percent / 100.0))::bigint"));
+    assert.match(sql, /WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo/);
+    assert.match(sql, /WHEN p.pricing_mode = 'category_markup' THEN/);
   });
 });

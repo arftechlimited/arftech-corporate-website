@@ -58,7 +58,7 @@ function setView(key){
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); }
- else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadDigitalServicePricing(); }
+ else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadDigitalServicePricing(); loadServiceCategories(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
@@ -428,8 +428,10 @@ document.addEventListener("click",async event=>{
 
 
 const digitalServiceLabels={
- NIN_VERIFICATION:"NIN verification",
- BVN_VERIFICATION:"BVN verification"
+ NIN_VERIFICATION:"NIN verification", BVN_VERIFICATION:"BVN verification",
+ NIN_MODIFICATION:"NIN modification", BVN_MODIFICATION:"BVN modification",
+ TIN_SERVICES:"TIN services", CAC_SERVICES:"CAC services", NABTEB_PIN:"NABTEB PIN",
+ MTN_AIRTIME:"MTN airtime", AIRTEL_AIRTIME:"Airtel airtime", GLO_AIRTIME:"Glo airtime", NINE_MOBILE_AIRTIME:"9mobile airtime"
 };
 const nairaFromKobo=value=>(Number(value||0)/100).toLocaleString("en-NG",{style:"currency",currency:"NGN",minimumFractionDigits:2});
 function supplierCatalogueQualityIssues(name,code,amount,category){
@@ -450,11 +452,11 @@ function supplierCatalogueQualityIssues(name,code,amount,category){
 function digitalPricingView(){
  if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
  return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · COMMERCIAL CONTROL</div><h2>Price versions & approval</h2><p class="panel-sub">Create a proposed supplier-cost and customer-price version. Approved versions are the only versions exposed by the private pricing feed.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh prices</button></div>'+
- '<section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
- '<form class="admin-form" id="digitalPricingForm"><label>Service<select name="serviceCode" required><option value="NIN_VERIFICATION">NIN verification</option><option value="BVN_VERIFICATION">BVN verification</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form></section>'+
+ '<section class="panel"><h3>Category markup & approval</h3><p class="panel-sub">Set one percentage for a whole category. A different super administrator must approve the proposal. Category approval does not activate providers or identity services.</p><form class="admin-form" id="serviceCategoryMarkupForm"><label>Service category<select name="categoryCode" required><option value="AIRTIME">Airtime</option><option value="DATA">Data bundles</option><option value="VOICE_SMS">Voice & SMS bundles</option><option value="ELECTRICITY">Electricity</option><option value="CABLE_TV">Cable TV</option><option value="EXAM_PINS">Examination PINs</option><option value="IDENTITY">Identity services</option><option value="GOV_BUSINESS">Government & business</option><option value="BULK_MESSAGING">Bulk messaging</option><option value="INTERNET">Internet subscriptions</option></select></label><label>Markup percentage (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit category markup</button><span class="form-feedback" id="serviceCategoryMarkupFeedback" role="status"></span></div></form><div id="serviceCategoryRows" class="directory-wrap">Loading service categories…</div></section><section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
+ '<form class="admin-form" id="digitalPricingForm"><label>Service<select name="serviceCode" required><option value="MTN_AIRTIME">MTN airtime</option><option value="AIRTEL_AIRTIME">Airtel airtime</option><option value="GLO_AIRTIME">Glo airtime</option><option value="NINE_MOBILE_AIRTIME">9mobile airtime</option><option value="MTN_DATA">MTN data</option><option value="AIRTEL_DATA">Airtel data</option><option value="GLO_DATA">Glo data</option><option value="NINE_MOBILE_DATA">9mobile data</option><option value="MTN_VOICE_SMS">MTN voice & SMS</option><option value="AIRTEL_VOICE_SMS">Airtel voice & SMS</option><option value="GLO_VOICE_SMS">Glo voice & SMS</option><option value="NINE_MOBILE_VOICE_SMS">9mobile voice & SMS</option><option value="ELECTRICITY_PREPAID">Electricity prepaid</option><option value="ELECTRICITY_POSTPAID">Electricity postpaid</option><option value="DSTV">DStv</option><option value="GOTV">GOtv</option><option value="STARTIMES">StarTimes</option><option value="JAMB_PIN">JAMB PIN</option><option value="WAEC_PIN">WAEC PIN</option><option value="NECO_PIN">NECO PIN</option><option value="NABTEB_PIN">NABTEB PIN</option><option value="NIN_VERIFICATION">NIN verification</option><option value="NIN_MODIFICATION">NIN modification</option><option value="BVN_VERIFICATION">BVN verification</option><option value="BVN_MODIFICATION">BVN modification</option><option value="TIN_SERVICES">TIN services</option><option value="CAC_SERVICES">CAC services</option><option value="BULK_SMS">Bulk SMS</option><option value="SMILE_INTERNET">Smile internet</option><option value="SPECTRANET_INTERNET">Spectranet internet</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Pricing method<select name="pricingMode" required><option value="category_markup">Approved category markup</option><option value="fixed_override">Fixed customer-price override</option></select></label><label id="fixedCustomerPriceField" hidden>Fixed customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01"></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form><p class="note">For category markup, enter the actual supplier cost only. The customer price is calculated after the category markup is independently approved. Fixed overrides require a separate customer price.</p></section>'+
  '<section class="panel"><div class="directory-heading"><h3>Price history</h3><span id="digitalPricingCount">Loading…</span></div><div id="digitalPricingRows" class="directory-wrap"><div class="empty-state">Loading approved and pending price versions…</div></div></section>'+
  '<section class="panel"><div class="directory-heading"><div><h3>Live supplier catalogue</h3><p class="panel-sub">Read-only Arewa Smart catalogue. Supplier prices are reference costs, not customer prices.</p></div><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
- '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Customer pricing remains limited to the verified NIN_VERIFICATION and BVN_VERIFICATION proposal codes and still requires independent approval. Airtime, exam PINs, TIN/CAC and bulk SMS are not enabled by this catalogue view. No supplier purchases or customer balance changes are initiated here.</p>';
+ '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Individual service prices still require independent approval. Category markup is a separate commercial rule; provider activation and customer visibility remain separate controls. No supplier purchases or customer balance changes are initiated here.</p>';
 }
 async function loadSupplierCatalogue(){
  const target=$("#supplierCatalogueRows"),checked=$("#supplierCatalogueCheckedAt");if(!target)return;
@@ -480,6 +482,94 @@ async function loadSupplierCatalogue(){
   }).join("")+'</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Supplier catalogue unavailable: '+esc(error.message)+'</div>';if(checked)checked.textContent="Refresh failed.";}
 }
+
+async function loadServiceCategories(){
+ const target=$("#serviceCategoryRows");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading category settings…</div>';
+ try{
+  const data=await api("/api/admin/service-categories");
+  const categories=Array.isArray(data.categories)?data.categories:[];
+  target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
+   const services=Array.isArray(category.services)?category.services:[];
+   const pending=category.proposed_markup_percent!==null&&category.proposed_markup_percent!==undefined;
+   const canApprove=pending&&String(category.proposed_by||"")!==String(currentUser?.subject||"");
+   const serviceRows=services.map(service=>{
+    const readiness=String(service.provider_readiness_status||"unverified");
+    const proposedBy=String(service.provider_readiness_proposed_by||"");
+    const canReview=readiness==="pending_review"&&proposedBy!==String(currentUser?.subject||"");
+    const reviewMeta=readiness==="pending_review"?' · Review proposed by '+esc(proposedBy)+' · Evidence '+esc(String(service.provider_evidence_reference||"—")):"";
+    const readinessAction=service.status==="disabled"&&(readiness==="unverified"||readiness==="rejected")
+      ?'<button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'">Submit provider for verification</button>'
+      :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button><button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>'
+      :readiness==="pending_review"&&proposedBy===String(currentUser?.subject||"")?'<small>Awaiting a different super administrator to review this provider.</small>':"";
+    const activationAction=service.status==="disabled"&&readiness==="verified"
+      ?'<button type="button" class="small-button" data-request-service-activation="'+esc(service.service_code)+'">Request activation</button>'
+      :service.status==="pending"?'<button type="button" class="small-button" data-approve-service-activation="'+esc(service.service_code)+'">Approve activation</button>':"";
+    return '<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(readiness)+reviewMeta+'</small>'+readinessAction+activationAction+'</div>';
+   }).join("");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>':pending?'<p class="note">Independent super-admin approval required.</p>':'')+'</article>';
+  }).join("")+'</div>':'<div class="empty-state">No service categories are configured yet.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Category settings unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("#serviceCategoryMarkupForm");if(!form)return;
+ event.preventDefault();const feedback=$("#serviceCategoryMarkupFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
+ button.disabled=true;feedback.textContent="Submitting for independent approval…";
+ try{await api("/api/admin/service-categories/"+encodeURIComponent(values.categoryCode)+"/markup",{method:"POST",body:JSON.stringify({markupPercent:Number(values.markupPercent)})});feedback.textContent="Markup proposal saved as pending approval.";form.reset();await loadServiceCategories();}
+ catch(error){feedback.textContent="Could not submit markup: "+error.message;}
+ finally{button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const providerRequest=event.target.closest("[data-request-provider-review]");
+ if(providerRequest){
+  const providerCode=prompt("Enter the exact provider code configured for this service (for example, the contracted provider identifier):");
+  if(!providerCode)return;
+  const evidenceReference=prompt("Enter the internal contract/onboarding evidence reference. Do not enter passwords, API keys, NIN or BVN:");
+  if(!evidenceReference)return;
+  providerRequest.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerRequest.dataset.requestProviderReview)+"/request-provider-review",{method:"POST",body:JSON.stringify({providerCode:providerCode.trim(),evidenceReference:evidenceReference.trim()})});await loadServiceCategories();}
+  catch(error){alert("Provider review request failed: "+error.message);providerRequest.disabled=false;}
+  return;
+ }
+ const providerApproval=event.target.closest("[data-approve-provider-review]");
+ if(providerApproval){
+  if(!confirm("Confirm provider readiness only after checking the referenced contract/onboarding evidence outside this screen. This does not activate the service."))return;
+  providerApproval.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerApproval.dataset.approveProviderReview)+"/approve-provider-review",{method:"POST"});await loadServiceCategories();}
+  catch(error){alert("Provider verification failed: "+error.message);providerApproval.disabled=false;}
+  return;
+ }
+ const providerRejection=event.target.closest("[data-reject-provider-review]");
+ if(providerRejection){
+  const note=prompt("Enter the reason for rejecting this provider review:");
+  if(!note)return;
+  providerRejection.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerRejection.dataset.rejectProviderReview)+"/reject-provider-review",{method:"POST",body:JSON.stringify({note:note.trim()})});await loadServiceCategories();}
+  catch(error){alert("Provider review rejection failed: "+error.message);providerRejection.disabled=false;}
+  return;
+ }
+ const request=event.target.closest("[data-request-service-activation]");
+ if(request){
+  if(!confirm("Request activation? Provider readiness must already be verified."))return;
+  request.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(request.dataset.requestServiceActivation)+"/request-activation",{method:"POST"});await loadServiceCategories();}
+  catch(error){alert("Activation request blocked: "+error.message);request.disabled=false;}
+  return;
+ }
+ const serviceApproval=event.target.closest("[data-approve-service-activation]");
+ if(serviceApproval){
+  if(!confirm("Approve this service activation? It will become eligible for customer visibility only when pricing is also approved."))return;
+  serviceApproval.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(serviceApproval.dataset.approveServiceActivation)+"/approve-activation",{method:"POST"});await loadServiceCategories();}
+  catch(error){alert("Service activation approval failed: "+error.message);serviceApproval.disabled=false;}
+  return;
+ }
+ const approve=event.target.closest("[data-approve-category]");if(!approve)return;
+ if(!confirm("Approve this category markup? This does not activate its services."))return;
+ approve.disabled=true;
+ try{await api("/api/admin/service-categories/"+encodeURIComponent(approve.dataset.approveCategory)+"/approve",{method:"POST"});await loadServiceCategories();}
+ catch(error){alert("Category approval failed: "+error.message);approve.disabled=false;}
+});
 async function loadDigitalServicePricing(){
  const target=$("#digitalPricingRows"),count=$("#digitalPricingCount");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading price versions…</div>';if(count)count.textContent="Loading…";
@@ -489,31 +579,47 @@ async function loadDigitalServicePricing(){
   if(count)count.textContent=rows.length+" version"+(rows.length===1?"":"s");
   if(!rows.length){target.innerHTML='<div class="empty-state">No price versions have been recorded. Submit a proposal above to begin.</div>';return;}
   target.innerHTML='<div class="pricing-version-list">'+rows.map(row=>{
-   const cost=Number(row.provider_cost_kobo),price=Number(row.customer_price_kobo),profit=price-cost;
-   const margin=price>0?(profit/price*100):0,markup=cost>0?(profit/cost*100):0;
+   const cost=Number(row.provider_cost_kobo),price=row.customer_price_kobo===null?null:Number(row.customer_price_kobo),profit=price===null?null:price-cost;
+   const margin=price>0?(profit/price*100):0,markup=price!==null&&cost>0?(profit/cost*100):0;
+   const pricingMode=row.pricing_mode==="category_markup"?"Category markup":"Fixed override";
    const createdBy=String(row.created_by||"");
    const canApprove=row.status==="pending"&&createdBy!==String(currentUser?.subject||"");
    const status=String(row.status||"unknown");
-   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(digitalServiceLabels[row.service_code]||row.service_code)+'</b><small>'+esc(new Date(row.created_at).toLocaleString("en-NG"))+' · '+esc(String(row.id||""))+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Supplier cost</small><b>'+esc(nairaFromKobo(cost))+'</b></div><div><small>Customer price</small><b>'+esc(nairaFromKobo(price))+'</b></div><div><small>Gross profit</small><b>'+esc(nairaFromKobo(profit))+'</b></div><div><small>Gross margin / markup</small><b>'+esc(margin.toFixed(2))+'% / '+esc(markup.toFixed(2))+'%</b></div></div><div class="pricing-version-foot"><span>Proposed by '+esc(createdBy)+'</span><span>'+(row.approved_by?'Approved by '+esc(String(row.approved_by)):'Not approved')+'</span></div>'+(canApprove?'<button type="button" class="small-button" data-approve-digital-price="'+esc(row.id)+'">Approve this version</button>':status==="pending"&&createdBy===String(currentUser?.subject||"")?'<p class="note">Independent super-admin approval required; you cannot approve your own proposal.</p>':'')+'</article>';
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(digitalServiceLabels[row.service_code]||row.service_code)+'</b><small>'+esc(new Date(row.created_at).toLocaleString("en-NG"))+' · '+esc(String(row.id||""))+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Supplier cost</small><b>'+esc(nairaFromKobo(cost))+'</b></div><div><small>Pricing method</small><b>'+esc(pricingMode)+'</b></div><div><small>Customer price</small><b>'+esc(price===null?"Calculated from approved category markup":nairaFromKobo(price))+'</b></div><div><small>Gross profit</small><b>'+esc(profit===null?"Calculated at publication":nairaFromKobo(profit))+'</b></div><div><small>Gross margin / markup</small><b>'+esc(price===null?"Calculated at publication":margin.toFixed(2)+"% / "+markup.toFixed(2)+"%")+'</b></div></div><div class="pricing-version-foot"><span>Proposed by '+esc(createdBy)+'</span><span>'+(row.approved_by?'Approved by '+esc(String(row.approved_by)):'Not approved')+'</span></div>'+(canApprove?'<button type="button" class="small-button" data-approve-digital-price="'+esc(row.id)+'">Approve this version</button>':status==="pending"&&createdBy===String(currentUser?.subject||"")?'<p class="note">Independent super-admin approval required; you cannot approve your own proposal.</p>':'')+'</article>';
   }).join("")+'</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Price versions unavailable: '+esc(error.message)+'</div>';if(count)count.textContent="Unavailable";}
 }
+document.addEventListener("change",event=>{
+ if(event.target.matches('#digitalPricingForm select[name="pricingMode"]')){
+  const field=$("#fixedCustomerPriceField"),input=field?.querySelector("input");
+  const isFixed=event.target.value==="fixed_override";
+  if(field)field.hidden=!isFixed;
+  if(input)input.required=isFixed;
+ }
+});
 document.addEventListener("submit",async event=>{
  const form=event.target.closest("#digitalPricingForm");if(!form)return;
  event.preventDefault();const feedback=$("#digitalPricingFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
- const cost=Number(values.providerCostNaira),price=Number(values.customerPriceNaira);
- if(!Number.isFinite(cost)||!Number.isFinite(price)||cost<=0||price<cost){feedback.textContent="Customer price must be equal to or above supplier cost.";return;}
+ const cost=Number(values.providerCostNaira),price=Number(values.customerPriceNaira),mode=values.pricingMode;
+ if(!Number.isFinite(cost)||cost<=0){feedback.textContent="Enter a valid supplier cost.";return;}
+ if(mode==="fixed_override"&&(!Number.isFinite(price)||price<cost)){feedback.textContent="Fixed customer price must be equal to or above supplier cost.";return;}
  const toKobo=value=>Math.round(value*100);
  button.disabled=true;feedback.textContent="Submitting pending price proposal…";
  try{
-  await api("/api/admin/service-pricing/"+encodeURIComponent(values.serviceCode),{method:"POST",body:JSON.stringify({providerCostKobo:toKobo(cost),customerPriceKobo:toKobo(price)})});
+  const payload={providerCostKobo:toKobo(cost),pricingMode:mode};
+  if(mode==="fixed_override")payload.customerPriceKobo=toKobo(price);
+  await api("/api/admin/service-pricing/"+encodeURIComponent(values.serviceCode),{method:"POST",body:JSON.stringify(payload)});
   feedback.textContent="Proposal saved as pending. A different super administrator must approve it.";
-  form.reset();await loadDigitalServicePricing();
+  form.reset();
+  const fixedField=$("#fixedCustomerPriceField"),fixedInput=fixedField?.querySelector("input");
+  if(fixedField)fixedField.hidden=true;
+  if(fixedInput){fixedInput.required=false;fixedInput.value="";}
+  await loadDigitalServicePricing();
  }catch(error){feedback.textContent="Could not save proposal: "+error.message;}
  finally{button.disabled=false;}
 });
 document.addEventListener("click",async event=>{
- if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();return;}
+ if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();loadServiceCategories();return;}
  if(event.target.closest("#refreshSupplierCatalogue")){loadSupplierCatalogue();return;}
  const approve=event.target.closest("[data-approve-digital-price]");if(!approve)return;
  if(!confirm("Approve this price version? The previously approved version for this service will be superseded."))return;
