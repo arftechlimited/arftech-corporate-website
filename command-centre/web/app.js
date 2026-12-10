@@ -428,8 +428,10 @@ document.addEventListener("click",async event=>{
 
 
 const digitalServiceLabels={
- NIN_VERIFICATION:"NIN verification",
- BVN_VERIFICATION:"BVN verification"
+ NIN_VERIFICATION:"NIN verification", BVN_VERIFICATION:"BVN verification",
+ NIN_MODIFICATION:"NIN modification", BVN_MODIFICATION:"BVN modification",
+ TIN_SERVICES:"TIN services", CAC_SERVICES:"CAC services",
+ MTN_AIRTIME:"MTN airtime", AIRTEL_AIRTIME:"Airtel airtime", GLO_AIRTIME:"Glo airtime", NINE_MOBILE_AIRTIME:"9mobile airtime"
 };
 const nairaFromKobo=value=>(Number(value||0)/100).toLocaleString("en-NG",{style:"currency",currency:"NGN",minimumFractionDigits:2});
 function supplierCatalogueQualityIssues(name,code,amount,category){
@@ -450,11 +452,11 @@ function supplierCatalogueQualityIssues(name,code,amount,category){
 function digitalPricingView(){
  if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
  return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · COMMERCIAL CONTROL</div><h2>Price versions & approval</h2><p class="panel-sub">Create a proposed supplier-cost and customer-price version. Approved versions are the only versions exposed by the private pricing feed.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh prices</button></div>'+
- '<section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
+ '<section class="panel"><h3>Category markup & approval</h3><p class="panel-sub">Set one percentage for a whole category. A different super administrator must approve the proposal. Category approval does not activate providers or identity services.</p><form class="admin-form" id="serviceCategoryMarkupForm"><label>Service category<select name="categoryCode" required><option value="AIRTIME">Airtime</option><option value="DATA">Data bundles</option><option value="VOICE_SMS">Voice & SMS bundles</option><option value="ELECTRICITY">Electricity</option><option value="CABLE_TV">Cable TV</option><option value="EXAM_PINS">Examination PINs</option><option value="IDENTITY">Identity services</option><option value="GOV_BUSINESS">Government & business</option><option value="BULK_MESSAGING">Bulk messaging</option><option value="INTERNET">Internet subscriptions</option></select></label><label>Markup percentage (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit category markup</button><span class="form-feedback" id="serviceCategoryMarkupFeedback" role="status"></span></div></form><div id="serviceCategoryRows" class="directory-wrap">Loading service categories…</div></section><section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
  '<form class="admin-form" id="digitalPricingForm"><label>Service<select name="serviceCode" required><option value="NIN_VERIFICATION">NIN verification</option><option value="BVN_VERIFICATION">BVN verification</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form></section>'+
  '<section class="panel"><div class="directory-heading"><h3>Price history</h3><span id="digitalPricingCount">Loading…</span></div><div id="digitalPricingRows" class="directory-wrap"><div class="empty-state">Loading approved and pending price versions…</div></div></section>'+
  '<section class="panel"><div class="directory-heading"><div><h3>Live supplier catalogue</h3><p class="panel-sub">Read-only Arewa Smart catalogue. Supplier prices are reference costs, not customer prices.</p></div><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
- '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Customer pricing remains limited to the verified NIN_VERIFICATION and BVN_VERIFICATION proposal codes and still requires independent approval. Airtime, exam PINs, TIN/CAC and bulk SMS are not enabled by this catalogue view. No supplier purchases or customer balance changes are initiated here.</p>';
+ '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Individual service prices still require independent approval. Category markup is a separate commercial rule; provider activation and customer visibility remain separate controls. No supplier purchases or customer balance changes are initiated here.</p>';
 }
 async function loadSupplierCatalogue(){
  const target=$("#supplierCatalogueRows"),checked=$("#supplierCatalogueCheckedAt");if(!target)return;
@@ -480,6 +482,36 @@ async function loadSupplierCatalogue(){
   }).join("")+'</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Supplier catalogue unavailable: '+esc(error.message)+'</div>';if(checked)checked.textContent="Refresh failed.";}
 }
+
+async function loadServiceCategories(){
+ const target=$("#serviceCategoryRows");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading category settings…</div>';
+ try{
+  const data=await api("/api/admin/service-categories");
+  const categories=Array.isArray(data.categories)?data.categories:[];
+  target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
+   const services=Array.isArray(category.services)?category.services:[];
+   const pending=category.status==="pending";
+   const canApprove=pending&&String(category.proposed_by||"")!==String(currentUser?.subject||"");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="muted-text">'+services.map(service=>esc(service.display_name)+" · "+esc(service.status)).join(" | ")+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>':pending?'<p class="note">Independent super-admin approval required.</p>':'')+'</article>';
+  }).join("")+'</div>':'<div class="empty-state">No service categories are configured yet.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Category settings unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("#serviceCategoryMarkupForm");if(!form)return;
+ event.preventDefault();const feedback=$("#serviceCategoryMarkupFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
+ button.disabled=true;feedback.textContent="Submitting for independent approval…";
+ try{await api("/api/admin/service-categories/"+encodeURIComponent(values.categoryCode)+"/markup",{method:"POST",body:JSON.stringify({markupPercent:Number(values.markupPercent)})});feedback.textContent="Markup proposal saved as pending approval.";form.reset();await loadServiceCategories();}
+ catch(error){feedback.textContent="Could not submit markup: "+error.message;}
+ finally{button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const approve=event.target.closest("[data-approve-category]");if(!approve)return;
+ if(!confirm("Approve this category markup? This does not activate its services."))return;
+ approve.disabled=true;
+ try{await api("/api/admin/service-categories/"+encodeURIComponent(approve.dataset.approveCategory)+"/approve",{method:"POST"});await loadServiceCategories();}
+ catch(error){alert("Category approval failed: "+error.message);approve.disabled=false;}
+});
 async function loadDigitalServicePricing(){
  const target=$("#digitalPricingRows"),count=$("#digitalPricingCount");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading price versions…</div>';if(count)count.textContent="Loading…";
@@ -513,7 +545,7 @@ document.addEventListener("submit",async event=>{
  finally{button.disabled=false;}
 });
 document.addEventListener("click",async event=>{
- if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();return;}
+ if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();loadServiceCategories();return;}
  if(event.target.closest("#refreshSupplierCatalogue")){loadSupplierCatalogue();return;}
  const approve=event.target.closest("[data-approve-digital-price]");if(!approve)return;
  if(!confirm("Approve this price version? The previously approved version for this service will be superseded."))return;
