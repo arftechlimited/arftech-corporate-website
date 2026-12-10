@@ -281,10 +281,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     try {
       const quote = await database.transaction(async tx => {
         const orderResult = await tx.query<{
-          id: string; status: string; delivery_state: string; delivery_city: string;
+          id: string; status: string; delivery_state: string; delivery_city: string; delivery_lga: string | null;
           delivery_quote_status: string; payment_status: string; subtotal_kobo: string | number;
         }>(
-          `SELECT id,status,delivery_state,delivery_city,delivery_quote_status,payment_status,subtotal_kobo
+          `SELECT id,status,delivery_state,delivery_city,delivery_lga,delivery_quote_status,payment_status,subtotal_kobo
            FROM public.store_guest_orders
            WHERE id=$1::uuid AND guest_token_hash=$2
            FOR UPDATE`,
