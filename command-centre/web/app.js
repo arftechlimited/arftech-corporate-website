@@ -632,6 +632,9 @@ document.addEventListener("submit",async event=>{
   const fixedField=$("#fixedCustomerPriceField"),fixedInput=fixedField?.querySelector("input");
   if(fixedField)fixedField.hidden=true;
   if(fixedInput){fixedInput.required=false;fixedInput.value="";}
+  const categorySelect=$("#digitalPricingForm select[name=\"serviceCategoryCode\"]"),serviceSelect=$("#digitalPricingForm select[name=\"serviceCode\"]");
+  if(categorySelect)categorySelect.value="";
+  if(serviceSelect){serviceSelect.innerHTML='<option value="">Choose a category first</option>';serviceSelect.disabled=true;}
   await loadDigitalServicePricing();
  }catch(error){feedback.textContent="Could not save proposal: "+error.message;}
  finally{button.disabled=false;}
