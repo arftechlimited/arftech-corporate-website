@@ -276,7 +276,7 @@ test("non-free guest delivery quotes use the trusted reservation dispatch state"
         }
         if (sql.includes("dispatch_state_count")) {
           return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false,
-            dispatch_state_count: 1, dispatch_state: "Lagos" }] };
+            dispatch_state_count: 1, dispatch_state: "Lagos", dispatch_lga: "Ikeja" }] };
         }
         if (sql.includes("FROM public.store_delivery_state_rates")) {
           rateValues = values;
@@ -296,7 +296,7 @@ test("non-free guest delivery quotes use the trusted reservation dispatch state"
     assert.equal(response.status, 200);
     const body = await response.json() as { quote: { amount_kobo: number } };
     assert.equal(body.quote.amount_kobo, 550000);
-    assert.deepEqual(rateValues, ["Lagos", "Kano"]);
+    assert.deepEqual(rateValues, ["Lagos", "Kano", "Ikeja", "Kano"]);
   });
 });
 
