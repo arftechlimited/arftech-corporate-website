@@ -52,8 +52,8 @@ jobs:
           if (!actualHost.endsWith(".neon.tech") || actualHost !== expectedHost) {
             throw new Error("Database host does not exactly match the approved Neon production host.");
           }
-          if (database !== "arftech_command_centre") {
-            throw new Error("Database name is not the official ARFTECH Command Centre database.");
+          if (database !== "neondb") {
+            throw new Error("Database name does not match the verified production database (neondb).");
           }
           if (parsed.searchParams.get("sslmode")?.toLowerCase() !== "verify-full") {
             throw new Error("Production database URL must use sslmode=verify-full for certificate and hostname verification.");
