@@ -42,8 +42,11 @@ async function openStore({ multi = false } = {}) {
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  const catalogueLoaded = page.waitForResponse(response =>
+    response.url().startsWith('https://catalogue-api.arftech.com.ng/'))
   await page.goto(base + '/store.html')
-  await page.locator('#store-products').waitFor()
+  await catalogueLoaded
+  await page.locator('#store-products .store-empty-state').waitFor({state:'visible'})
   await page.waitForFunction(() => {
     const guest = document.querySelector('[data-guest-checkout]')
     return guest instanceof HTMLButtonElement && !guest.disabled
@@ -59,8 +62,8 @@ async function openStore({ multi = false } = {}) {
     addCard('22222222-2222-4222-8222-222222222222','Browser E2E Product',100,5)
     if (multi) addCard('33333333-3333-4333-8333-333333333333','Second E2E Product',150,4)
   }, multi)
-  await page.locator('.store-pay-button').first().click()
-  if (multi) await page.locator('.store-pay-button').nth(1).click()
+  await page.locator('[data-checkout-id="22222222-2222-4222-8222-222222222222"]').click()
+  if (multi) await page.locator('[data-checkout-id="33333333-3333-4333-8333-333333333333"]').click()
   await page.locator('.store-cart-launch').click()
   return page
 }
@@ -286,7 +289,10 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   }
   assert.equal(await card('Enquiry-only product').locator('.store-card-stock').count(),0,
     'enquiry-only products must not display invented zero-stock information')
-  assert.equal(await card('Purchasable product').locator('.store-pay-button').count(),1)
+  assert.equal(await card('Purchasable product').locator('.store-pay-button').count(),2,
+    'purchasable products must offer Add to cart and direct Checkout')
+  assert.equal(await card('Purchasable product').locator('[data-checkout-id]').count(),1)
+  assert.equal(await card('Purchasable product').locator('[data-checkout-direct-id]').count(),1)
   assert.equal(await card('Purchasable product').locator('.store-enquire-button').count(),1)
   await page.close()
 })
