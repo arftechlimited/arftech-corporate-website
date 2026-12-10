@@ -37,7 +37,11 @@ test("catalogue refresh performs only authenticated GET requests and omits suppl
     return new Response(JSON.stringify({
       status: "success",
       user: { name: "Do not expose", email: "private@example.com" },
-      data: { plans: [{ name: "MTN 1GB", price: 300, code: "mtn-1gb" }] },
+      data: { plans: [{
+        name: "MTN 1GB", price: 300, code: "mtn-1gb", status: "enabled",
+        customer_email: "customer@example.com", account_number: "1234567890",
+        nested_private: { access_token: "supplier-private-token" },
+      }] },
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
   await withServer(createSupplierCatalogueRouter("hidden-token", fetcher), admin, async url => {
@@ -49,6 +53,12 @@ test("catalogue refresh performs only authenticated GET requests and omits suppl
     assert.ok(body.sources.every(source => source.status === "available" && source.items.length === 1));
     assert.equal(JSON.stringify(body).includes("private@example.com"), false);
     assert.equal(JSON.stringify(body).includes("Do not expose"), false);
+    assert.equal(JSON.stringify(body).includes("customer@example.com"), false);
+    assert.equal(JSON.stringify(body).includes("1234567890"), false);
+    assert.equal(JSON.stringify(body).includes("supplier-private-token"), false);
+    assert.deepEqual(body.sources[0].items[0], {
+      name: "MTN 1GB", price: 300, code: "mtn-1gb", status: "enabled",
+    });
   });
   assert.equal(methods.length, 11);
   assert.ok(methods.every(method => method === "GET"));
