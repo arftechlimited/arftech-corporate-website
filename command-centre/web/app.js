@@ -127,9 +127,14 @@ async function loadStoreGovernance(){
     const collection=key==="collectionPoints",name=collection?item.name:item.display_name;
     const detail=collection?[item.address,item.city,item.state].filter(Boolean).join(", "):(Array.isArray(item.service_areas)?item.service_areas.join(", "):"");
     const status=String(item.status||"pending").toUpperCase();
-    const controls=senior&&item.status!=="approved"?'<button class="small-button" type="button" data-store-governance="'+(collection?"collection-points":"logistics-partners")+'" data-governance-id="'+esc(item.id)+'" data-governance-status="approved">Approve</button>':'';
-    const suspend=senior&&item.status==="approved"?'<button class="small-button" type="button" data-store-governance="'+(collection?"collection-points":"logistics-partners")+'" data-governance-id="'+esc(item.id)+'" data-governance-status="suspended">Suspend</button>':'';
-    return '<div class="directory-row"><div><b>'+esc(name||label)+'</b><small>'+esc(detail)+' · '+esc(status)+'</small></div><div class="task-update">'+controls+suspend+'</div></div>';
+    const path=collection?"collection-points":"logistics-partners";
+    const controls=senior&&item.status!=="approved"?'<button class="small-button" type="button" data-store-governance="'+path+'" data-governance-id="'+esc(item.id)+'" data-governance-status="approved">Approve</button>':'';
+    const suspend=senior&&item.status==="approved"?'<button class="small-button" type="button" data-store-governance="'+path+'" data-governance-id="'+esc(item.id)+'" data-governance-status="suspended">Suspend</button>':'';
+    const remove=senior&&item.is_active===false&&item.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="'+path+'" data-record-id="'+esc(item.id)+'">Delete</button>':'';
+    const editor=!senior?'':collection?
+     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="collection-points" data-record-id="'+esc(item.id)+'"><label>Name<input name="name" required value="'+esc(item.name)+'"></label><label>State<input name="state" required value="'+esc(item.state)+'"></label><label>City<input name="city" required value="'+esc(item.city)+'"></label><label>Postcode<input name="postcode" value="'+esc(item.postcode||'')+'"></label><label class="wide-field">Address<input name="address" required value="'+esc(item.address)+'"></label><label>Contact name<input name="contactName" value="'+esc(item.contact_name||'')+'"></label><label>Contact phone<input name="contactPhone" value="'+esc(item.contact_phone||'')+'"></label><label class="wide-field">Operating hours<input name="operatingHours" value="'+esc(item.operating_hours||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>':
+     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="logistics-partners" data-record-id="'+esc(item.id)+'"><label>Legal name<input name="legalName" required value="'+esc(item.legal_name)+'"></label><label>Display name<input name="displayName" required value="'+esc(item.display_name)+'"></label><label>Service areas<input name="serviceAreas" required value="'+esc((item.service_areas||[]).join(', '))+'"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal" '+((item.service_levels||[]).includes("normal")?"selected":"")+'>Normal</option><option value="fast" '+((item.service_levels||[]).includes("fast")?"selected":"")+'>Fast</option></select></label><label>Contact name<input name="contactName" required value="'+esc(item.contact_name||'')+'"></label><label>Contact email<input name="contactEmail" type="email" value="'+esc(item.contact_email||'')+'"></label><label>Contact phone<input name="contactPhone" required value="'+esc(item.contact_phone||'')+'"></label><label>Agreement reference<input name="agreementReference" value="'+esc(item.agreement_reference||'')+'"></label><label>Insurance reference<input name="insuranceReference" value="'+esc(item.insurance_reference||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+    return '<div class="directory-row"><div><b>'+esc(name||label)+'</b><small>'+esc(detail)+' · '+esc(status)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
    }).join("")+'</div>':'<div class="empty-state">No '+label+' records registered.</div>';
   }catch(error){target.innerHTML='<div class="empty-state">'+esc(label)+' records unavailable: '+esc(error.message)+'</div>';}
  }
@@ -773,6 +778,19 @@ document.addEventListener("submit",async event=>{const form=event.target;if(form
 document.addEventListener("change",event=>{if(event.target.matches('#createTaskForm select[name="divisionId"]'))refreshTaskProjectOptions();if(event.target.id==="taskStatusFilter")renderTaskDirectory();});
 document.addEventListener("click",async event=>{const button=event.target.closest("button");if(!button)return;if(button.id==="refreshProjects"){loadProjectsWorkspace();return;}if(button.id==="refreshTasks"){loadTasksWorkspace();return;}if(button.classList.contains("task-save")){const id=button.dataset.taskId,select=document.querySelector('[data-task-status="'+CSS.escape(id)+'"]');if(!select)return;button.disabled=true;try{await api("/api/tasks/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:select.value})});await loadTasksWorkspace();if(currentUser?.roles?.some(r=>["super_admin","executive"].includes(r)))await loadExecutiveOverview();}catch(error){alert(error.message);}finally{button.disabled=false;}}});
 document.addEventListener("submit",async event=>{
+ const recordEdit=event.target.closest("[data-store-record-edit]");
+ if(recordEdit){
+  event.preventDefault();const feedback=recordEdit.querySelector(".form-feedback"),button=recordEdit.querySelector('button[type="submit"]');
+  const v=Object.fromEntries(new FormData(recordEdit));
+  if(recordEdit.dataset.storeRecordEdit==="logistics-partners"){
+   v.serviceAreas=String(v.serviceAreas||"").split(",").map(x=>x.trim()).filter(Boolean);
+   v.serviceLevels=Array.from(recordEdit.elements.serviceLevels.selectedOptions).map(x=>x.value);
+  }
+  button.disabled=true;feedback.textContent="Saving changes…";
+  try{await api("/api/store-fulfilment/"+recordEdit.dataset.storeRecordEdit+"/"+encodeURIComponent(recordEdit.dataset.recordId),{method:"PATCH",body:JSON.stringify(v)});feedback.textContent="Changes saved.";await loadStoreGovernance();}
+  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
  const agreementForm=event.target.closest("#deliveryAgreementForm");
  if(agreementForm){
   event.preventDefault();const feedback=$("#deliveryAgreementFeedback"),button=agreementForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(agreementForm));
@@ -1245,6 +1263,15 @@ document.addEventListener("submit",event=>{
 document.addEventListener("click",async event=>{
  const button=event.target.closest("button");if(!button)return;
  if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadFreeDeliveryEntitlements();loadStoreGovernance();loadDeliveryAgreements();loadStoreFulfilment();return;}
+ const deleteControl=button.closest("[data-store-delete]");
+ if(deleteControl){
+  const path=deleteControl.dataset.storeDelete,id=deleteControl.dataset.recordId;
+  if(!confirm("Permanently delete this inactive, unapproved "+(path==="collection-points"?"collection point":"logistics partner")+"?"))return;
+  deleteControl.disabled=true;
+  try{await api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id),{method:"DELETE"});await loadStoreGovernance();}
+  catch(error){alert(error.message);}finally{deleteControl.disabled=false;}
+  return;
+ }
  const governanceControl=button.closest("[data-store-governance]");
  if(governanceControl){
   const path=governanceControl.dataset.storeGovernance,id=governanceControl.dataset.governanceId,status=governanceControl.dataset.governanceStatus;
