@@ -12,6 +12,7 @@ interface CatalogueDatabase {
   transaction<T>(work: (tx: ApprovalTransaction) => Promise<T>): Promise<T>;
 }
 const roles = ["super_admin", "executive", "division_lead", "project_manager", "staff"] as const;
+const decisionRoles = ["super_admin"] as const;
 const categories = ["Agriculture", "Health and wellness", "Phones and accessories", "ICT infrastructure", "General Products & Supplies"] as const;
 
 function safeHttpsUrl(value: string): boolean {
@@ -264,7 +265,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
   });
 
   const productIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-  const decisionRoles = ["super_admin"] as const;
+
 
   async function transition(req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], action: "submit" | "approve" | "reject" | "publish" | "unpublish" | "archive") {
     const principal = req.principal!;
