@@ -2,8 +2,6 @@
 BEGIN;
 
 ALTER TABLE digital_service_catalog
-  ADD COLUMN IF NOT EXISTS provider_readiness_status text NOT NULL DEFAULT 'unverified'
-    CHECK (provider_readiness_status IN ('unverified','review_pending','verified','rejected')),
   ADD COLUMN IF NOT EXISTS activation_proposed_by text,
   ADD COLUMN IF NOT EXISTS activation_proposed_at timestamptz,
   ADD COLUMN IF NOT EXISTS activation_approved_by text,
