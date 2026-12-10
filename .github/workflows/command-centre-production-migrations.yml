@@ -1,0 +1,112 @@
+name: ARFTECH Command Centre production migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production_migration:
+        description: "Confirm this run is authorised for the official production database"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+      backup_confirmed:
+        description: "Confirm a current, restorable production backup exists"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arftech-command-centre-production-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate-production:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production_migration == 'yes' && inputs.backup_confirmed == 'yes'
+    runs-on: ubuntu-latest
+    environment: command-centre-production
+    defaults:
+      run:
+        working-directory: command-centre/api
+    steps:
+      - name: Validate official production database target
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+          EXPECTED_NEON_HOST: ${{ secrets.NEON_PRODUCTION_HOST }}
+        run: |
+          set -euo pipefail
+          test -n "${DATABASE_URL}" || { echo "::error::Missing NEON_PRODUCTION_DATABASE_URL in the protected production environment."; exit 1; }
+          test -n "${EXPECTED_NEON_HOST}" || { echo "::error::Missing NEON_PRODUCTION_HOST in the protected production environment."; exit 1; }
+          node --input-type=module <<'NODE'
+          const raw = process.env.DATABASE_URL;
+          const expectedHost = process.env.EXPECTED_NEON_HOST.trim().toLowerCase();
+          const parsed = new URL(raw);
+          const actualHost = parsed.hostname.toLowerCase();
+          const database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+          if (!actualHost.endsWith(".neon.tech") || actualHost !== expectedHost) {
+            throw new Error("Database host does not exactly match the approved Neon production host.");
+          }
+          if (database !== "arftech_command_centre") {
+            throw new Error("Database name is not the official ARFTECH Command Centre database.");
+          }
+          if (!parsed.searchParams.has("sslmode")) {
+            throw new Error("Production database URL must explicitly configure sslmode.");
+          }
+          console.log("Official production Neon host and database name verified.");
+          NODE
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: command-centre/api/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build migration CLI
+        run: npm run build
+
+      - name: Apply migrations through the guarded application runner
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+          MIGRATIONS_ALLOW_APPLY: "true"
+          MIGRATIONS_BACKUP_CONFIRMED: "true"
+          MIGRATIONS_ALLOW_PRODUCTION: "true"
+          NODE_ENV: production
+        run: npm run db:migrate
+
+      - name: Verify digital services schema
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({
+            connectionString: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const result = await pool.query(`
+              SELECT
+                to_regclass('public.digital_service_price_versions') IS NOT NULL AS price_versions,
+                to_regclass('public.digital_service_categories') IS NOT NULL AS categories,
+                to_regclass('public.digital_service_catalog') IS NOT NULL AS catalog
+            `);
+            const state = result.rows[0];
+            if (!state.price_versions || !state.categories || !state.catalog) {
+              throw new Error("Digital services schema verification failed; one or more required tables are absent.");
+            }
+            console.log("Digital services schema tables verified.");
+          } finally {
+            await pool.end();
+          }
+          NODE
