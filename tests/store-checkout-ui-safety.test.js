@@ -106,7 +106,7 @@ test("Wallet checkout automatically requests delivery pricing and hides options 
 
 test("guest and Wallet checkout never expose manual delivery speed choices", () => {
   assert.match(checkout, /Checking free-delivery eligibility and calculating any delivery charge/);
-  assert.match(checkout, /if \\(deliveryOptions\\) deliveryOptions\\.hidden = true/);
-  assert.doesNotMatch(checkout, /deliveryOptions\\.hidden = false/);
-  assert.doesNotMatch(checkout, /deliveryOptions\\.hidden = error\\.message/);
+  assert.match(checkout, /if \(deliveryOptions\) deliveryOptions\.hidden = true/);
+  assert.doesNotMatch(checkout, /deliveryOptions\.hidden = false/);
+  assert.doesNotMatch(checkout, /deliveryOptions\.hidden = error\.message/);
 });
