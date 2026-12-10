@@ -608,8 +608,8 @@ export function createStoreFulfilmentRouter(options: {
            AND service_level=$7
            AND status='approved' AND is_active=true
            AND CURRENT_DATE BETWEEN valid_from AND valid_until
-         ORDER BY (dispatch_lga IS NOT NULL)::int + (destination_lga IS NOT NULL)::int DESC
            AND $8 >= minimum_units AND (maximum_units IS NULL OR $8 <= maximum_units)
+         ORDER BY (dispatch_lga IS NOT NULL)::int + (destination_lga IS NOT NULL)::int DESC
          LIMIT 2`,
         [p.agreementCode,p.customerReference,p.dispatchState.replace(/\s+/g," ").toUpperCase(),
           p.destinationState.replace(/\s+/g," ").toUpperCase(),p.dispatchLga||"",p.destinationLga||"",p.serviceLevel,p.quantity],
