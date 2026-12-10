@@ -218,6 +218,87 @@ async function isHistoricalApprovalPoliciesSchemaPresent(client: PoolClient): Pr
   );
 }
 
+const HISTORICAL_APPROVAL_FINANCIAL_LIMITS_CHECKSUM =
+  "071bc5ae5bda3df6871c335f2a9b5cdf60135bd8395508053e5e9b5e66d45f6b";
+
+async function isHistoricalApprovalFinancialLimitsSchemaPresent(client: PoolClient): Promise<boolean> {
+  const result = await client.query<{
+    matching_columns: number;
+    matching_constraints: number;
+    matching_indexes: number;
+  }>(`
+    WITH expected_columns(table_name, column_name, data_type, is_nullable) AS (
+      VALUES
+        ('approvals', 'amount', 'numeric', 'YES'),
+        ('approvals', 'currency', 'character', 'YES'),
+        ('approval_policy_financial_limits', 'id', 'uuid', 'NO'),
+        ('approval_policy_financial_limits', 'organisation_id', 'uuid', 'NO'),
+        ('approval_policy_financial_limits', 'approval_type', 'text', 'NO'),
+        ('approval_policy_financial_limits', 'currency', 'character', 'NO'),
+        ('approval_policy_financial_limits', 'max_amount', 'numeric', 'NO'),
+        ('approval_policy_financial_limits', 'required_roles', 'ARRAY', 'NO'),
+        ('approval_policy_financial_limits', 'created_by_user_id', 'uuid', 'NO'),
+        ('approval_policy_financial_limits', 'updated_by_user_id', 'uuid', 'NO'),
+        ('approval_policy_financial_limits', 'created_at', 'timestamp with time zone', 'NO'),
+        ('approval_policy_financial_limits', 'updated_at', 'timestamp with time zone', 'NO')
+    )
+    SELECT
+      (SELECT count(*)::int
+       FROM information_schema.columns actual
+       JOIN expected_columns expected
+         ON expected.table_name = actual.table_name
+        AND expected.column_name = actual.column_name
+        AND expected.data_type = actual.data_type
+        AND expected.is_nullable = actual.is_nullable
+       WHERE actual.table_schema = 'public'
+         AND (actual.table_name = 'approvals' OR actual.table_name = 'approval_policy_financial_limits')
+         AND (actual.column_name IN ('amount', 'currency') OR actual.table_name = 'approval_policy_financial_limits')
+         AND (actual.column_name <> 'amount' OR (actual.numeric_precision = 20 AND actual.numeric_scale = 2))
+         AND (actual.column_name <> 'max_amount' OR (actual.numeric_precision = 20 AND actual.numeric_scale = 2))
+         AND (actual.column_name <> 'currency' OR actual.character_maximum_length = 3)
+      ) AS matching_columns,
+      (SELECT count(*)::int
+       FROM pg_constraint
+       WHERE connamespace = 'public'::regnamespace
+         AND conname = ANY($1::text[])
+         AND (
+           conrelid = 'public.approvals'::regclass OR
+           conrelid = 'public.approval_policy_financial_limits'::regclass
+         )) AS matching_constraints,
+      (SELECT count(*)::int
+       FROM pg_indexes
+       WHERE schemaname = 'public'
+         AND tablename = 'approval_policy_financial_limits'
+         AND indexname = ANY($2::text[])) AS matching_indexes
+  `, [
+    [
+      "ck_approvals_amount_currency_pair",
+      "ck_approvals_amount_positive",
+      "ck_approvals_currency_code",
+      "approval_policy_financial_lim_organisation_id_approval_typ_fkey",
+      "approval_policy_financial_lim_organisation_id_created_by_u_fkey",
+      "approval_policy_financial_lim_organisation_id_updated_by_u_fkey",
+      "approval_policy_financial_lim_organisation_id_approval_type_key",
+      "approval_policy_financial_limits_currency_check",
+      "approval_policy_financial_limits_max_amount_check",
+      "approval_policy_financial_limits_required_roles_check",
+      "approval_policy_financial_limits_pkey",
+    ],
+    [
+      "approval_policy_financial_lim_organisation_id_approval_type_key",
+      "approval_policy_financial_limits_pkey",
+      "idx_approval_policy_financial_limits_org",
+    ],
+  ]);
+  const schema = result.rows[0];
+  return Boolean(
+    schema &&
+    schema.matching_columns === 12 &&
+    schema.matching_constraints === 11 &&
+    schema.matching_indexes === 3
+  );
+}
+
 export async function runMigrations(pool: Pick<Pool, "connect">, options: MigrationRunOptions): Promise<MigrationRunResult> {
   if (options.environment === "production" &&
       (!options.backupConfirmed || !options.allowProduction)) {
@@ -275,6 +356,14 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
             name === "0018_approval_stages.sql" &&
             previous === HISTORICAL_APPROVAL_STAGES_CHECKSUM &&
             await isHistoricalApprovalStagesSchemaPresent(client)
+          ) {
+            alreadyApplied.push(name);
+            continue;
+          }
+          if (
+            name === "0019_approval_financial_limits.sql" &&
+            previous === HISTORICAL_APPROVAL_FINANCIAL_LIMITS_CHECKSUM &&
+            await isHistoricalApprovalFinancialLimitsSchemaPresent(client)
           ) {
             alreadyApplied.push(name);
             continue;
