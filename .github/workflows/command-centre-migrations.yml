@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           output="$(npm run db:migrate)"
           echo "$output"
-          echo "$output" | grep -q "Applied: 0; already applied: 65."
+          echo "$output" | grep -q "Applied: 0; already applied: 66."
       - name: Verify migration history count and schema objects
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
