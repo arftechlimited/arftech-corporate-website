@@ -372,6 +372,26 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5::uuid, $6, $7::jsonb)`,
         [this.uuid(), scope.organisationId, approvalId, input.decision, actorId, input.note, JSON.stringify({ assignedToUserId: pending.assigned_to_user_id })],
       );
+      // Keep the originating procurement record in step with the terminal approval decision.
+      // This runs in the same transaction, so a failed sync rolls back the approval decision too.
+      if (pending.resource_type === "purchase_requisition") {
+        const requisition = await tx.query<{ id: string }>(
+          `UPDATE purchase_requisitions
+           SET status = $1
+           WHERE organisation_id = $2::uuid AND id = $3::uuid
+             AND approval_id = $4::uuid AND status = 'submitted'
+           RETURNING id`,
+          [input.decision, scope.organisationId, pending.resource_id, approvalId],
+        );
+        if (!requisition.rows[0]) throw new Error("purchase_requisition_sync_failed");
+        await tx.query(
+          `INSERT INTO audit_events
+            (id, organisation_id, actor_user_id, action, resource_type, resource_id, outcome, request_id, metadata)
+           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, 'purchase_requisition', $5, 'success', $6, $7::jsonb)`,
+          [this.uuid(), scope.organisationId, actorId, `procurement.requisition_${input.decision}`,
+            pending.resource_id, this.uuid(), JSON.stringify({ approvalId, note: input.note })],
+        );
+      }
       if (pending.requested_by_user_id !== actorId) {
         await tx.query(
           `INSERT INTO user_notifications
