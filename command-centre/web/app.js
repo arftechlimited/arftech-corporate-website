@@ -1378,8 +1378,8 @@ async function enhanceFulfilmentLocationFields(root=document){
  }
  const states=nigeriaLocationsCache.states||[];
  const stateValue=name=>name==="Federal Capital Territory"?"FCT":name;
- const stateName=value=>String(value||"").toUpperCase()==="FCT"||String(value||"").toUpperCase()==="FCT ABUJA"?"Federal Capital Territory":states.find(s=>s.name.toUpperCase()===String(value||"").trim().toUpperCase())?.name||"";
- const stateOptions=(current)=>'<option value="">Select state</option>'+states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(stateName(current)===s.name?"selected":"")+'>'+(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":esc(s.name))+'</option>').join("");
+
+ const stateOptions=(current)=>'<option value="">Select state</option>'+states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(nigeriaStateName(current)===s.name?"selected":"")+'>'+(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":esc(s.name))+'</option>').join("");
  for(const form of forms){
   for(const fieldName of ["state","dispatchState","destinationState"]){
    const field=form.querySelector('[name="'+fieldName+'"]');
@@ -1390,7 +1390,7 @@ async function enhanceFulfilmentLocationFields(root=document){
   const stateField=form.querySelector('[name="state"]'), cityField=form.querySelector('[name="city"]');
   if(stateField && cityField && cityField.tagName!=="SELECT"){
    const select=document.createElement("select");select.name="city";select.required=cityField.required;select.dataset.ngLga="true";
-   const selectedState=stateName(stateField.value);
+   const selectedState=nigeriaStateName(stateField.value);
    const lg=states.find(s=>s.name===selectedState)?.lgas||[];
    select.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'" '+(v.toLowerCase()===String(cityField.value||"").toLowerCase()?"selected":"")+'>'+esc(v)+'</option>').join("");
    cityField.replaceWith(select);
@@ -1407,12 +1407,13 @@ document.addEventListener("change",event=>{
  const field=event.target;
  if(field.matches('select[data-ng-state]')){
   const form=field.closest("form"),lga=form?.querySelector('select[data-ng-lga]');
-  if(lga){const state=stateName(field.value),lg=statesForLga(state);lga.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");}
+  if(lga){const state=nigeriaStateName(field.value),lg=statesForLga(state);lga.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");}
  }
  if(field.matches('select[name="serviceLevel"]')){
   const help=field.parentElement.querySelector('[data-service-level-help]');if(help)help.textContent=field.value==="free"?"Free: ₦0.00 only; requires approved entitlement or executive-approved zero-fee agreement.":field.value==="fast"?"Fast: priority service; only use an approved partner and verified route.":"Normal: standard delivery; a configured route rate is required.";
  }
 });
+function nigeriaStateName(value){const v=String(value||"").trim().toUpperCase();return v==="FCT"||v==="FCT ABUJA"||v==="FEDERAL CAPITAL TERRITORY"?"Federal Capital Territory":(nigeriaLocationsCache?.states||[]).find(s=>s.name.toUpperCase()===v)?.name||"";}
 function statesForLga(name){return (nigeriaLocationsCache?.states||[]).find(s=>s.name===name)?.lgas||[];}
 const fulfilmentLocationObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,[data-store-record-edit]")||node.querySelector?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,[data-store-record-edit]"))enhanceFulfilmentLocationFields(node.parentElement||document);}});
 fulfilmentLocationObserver.observe(document.documentElement,{childList:true,subtree:true});
