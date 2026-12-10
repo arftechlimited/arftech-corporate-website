@@ -257,7 +257,7 @@ test("ordinary staff cannot create a dispatch location with free shipping", asyn
         isActive: true, freeShipping: true }),
     });
     assert.equal(response.status, 403);
-    assert.equal(app.transactions(), 1);
+    assert.equal(app.transactions(), 0);
   } finally { app.server.close(); await once(app.server, "close"); }
 });
 
@@ -281,6 +281,6 @@ test("free-shipping location updates fail closed when the database transaction f
       body: JSON.stringify({ freeShipping: true }),
     });
     assert.equal(response.status, 503);
-    assert.equal(app.transactions(), 0);
+    assert.equal(app.transactions(), 1);
   } finally { app.server.close(); await once(app.server, "close"); }
 });
