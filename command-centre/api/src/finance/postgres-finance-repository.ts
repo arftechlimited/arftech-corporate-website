@@ -119,10 +119,10 @@ export class PostgresFinanceRepository implements FinanceRepository {
       const approvalReference = input.referenceCode;
       await tx.query(
         `INSERT INTO approvals
-          (id, organisation_id, requested_by_user_id, approval_type, resource_type, resource_id, summary)
-         VALUES ($1::uuid, $2::uuid, $3::uuid, 'procurement', 'purchase_requisition', $4, $5)`,
+          (id, organisation_id, requested_by_user_id, approval_type, resource_type, resource_id, summary, amount, currency)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, 'procurement', 'purchase_requisition', $4, $5, $6::numeric, $7)`,
         [approvalId, scope.organisationId, userId, requisitionId,
-          `Purchase requisition ${approvalReference}: ${input.title}`],
+          `Purchase requisition ${approvalReference}: ${input.title}`, input.amount, input.currency],
       );
       const inserted = await tx.query<RequisitionRow>(
         `INSERT INTO purchase_requisitions
