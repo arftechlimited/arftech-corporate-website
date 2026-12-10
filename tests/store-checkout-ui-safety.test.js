@@ -102,3 +102,9 @@ test("Wallet checkout automatically requests delivery pricing and hides options 
   assert.match(checkout, /deliveryOptions\.hidden = freeShipping/);
   assert.match(checkout, /qualifies for ARFTECH free shipping/);
 });
+
+
+test("guest and Wallet checkout do not expose delivery speed choices after a network/runtime quote failure", () => {
+  assert.match(checkout, /deliveryOptions\.hidden = error\.message !== "delivery_rates_unavailable"/);
+  assert.match(checkout, /Only offer a manual service choice when the API explicitly reports that/);
+});
