@@ -136,7 +136,7 @@ test("sole super-admin can approve their own category markup and approval actor 
     assert.deepEqual(await response.json(), { categoryCode: "AIRTIME", status: "approved" });
     assert.match(statements[0]!, /proposed_markup_percent IS NOT NULL FOR UPDATE/);
     assert.match(statements[1]!, /markup_percent = proposed_markup_percent/);
-    assert.match(statements[1]!, /approved_by = \\$2/);
+    assert.match(statements[1]!, /approved_by = \$2/);
     assert.equal(valuesSeen[1]![1], creator.subject);
   });
 });
