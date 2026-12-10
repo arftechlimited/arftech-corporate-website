@@ -85,6 +85,8 @@
       specifications: collectSpecifications(form, form._catalogueExistingSpecifications),
       imageUrls: [v.image1, v.image2, v.image3].map(x => String(x || "").trim()).filter(Boolean),
       videoUrl: String(v.videoUrl || "").trim(), brochureUrl: String(v.brochureUrl || "").trim(),
+      sellerType: String(v.sellerType || "arftech_direct"), supplierBusinessName: String(v.supplierBusinessName || "").trim(),
+      originState: String(v.originState || "").trim(),
       stockQuantity: Number(productId ? form.dataset.richStockQuantity : v.stockQuantity)
     };
     if (v.price) payload.price = String(v.price).trim();
