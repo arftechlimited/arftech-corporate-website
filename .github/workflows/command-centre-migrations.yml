@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           output="$(npm run db:migrate)"
           echo "$output"
-          echo "$output" | grep -q "Applied: 0; already applied: 66."
+          echo "$output" | grep -q "Applied: 0; already applied: 70."
       - name: Verify migration history count and schema objects
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
@@ -85,7 +85,7 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           try {
             const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (history.rows[0].count !== 66) throw new Error(`Expected 66 migrations, got ${history.rows[0].count}`);
+            if (history.rows[0].count !== 70) throw new Error(`Expected 70 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
                 to_regclass('public.organisations') IS NOT NULL
