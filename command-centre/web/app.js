@@ -50,7 +50,7 @@ function setView(key){
  $("#pageTitle").textContent=title;$("#pageDescription").textContent=description;$("#crumbCurrent").textContent=title;
  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===key));
  const view=$("#viewContent");
- if(key==="overview"){ view.innerHTML=overview(); if(executiveOverviewData) renderExecutiveOverview(executiveOverviewData); }
+ if(key==="overview"){ view.innerHTML=overview(); if(executiveOverviewData) renderExecutiveOverview(executiveOverviewData); loadProviderAccounts(); }
  else if(key==="notifications"){ view.innerHTML=notificationsView(); loadNotifications(false); loadNotificationPreferences(); }
  else if(key==="action-centre"){ view.innerHTML=actionCentreView(); loadActionCentre(); }
  else if(key==="divisions") view.innerHTML=divisionView();
@@ -432,6 +432,7 @@ function overview(){return `
  <div class="section-head"><h2>Operational intelligence</h2><span>LIVE · ORGANISATION SCOPED</span></div>
  <div class="overview-grid"><section class="panel"><h3>Delivery overview</h3><p class="panel-sub">Projects and tasks across authorised divisions</p><div class="empty-state" id="deliveryOverview">Live delivery metrics will load after secure sign-in.</div></section>
  <section class="panel"><h3>Executive actions</h3><p class="panel-sub">Items requiring leadership attention</p><div class="empty-state" id="executiveActions">Checking pending approvals…</div></section></div>
+ <div class="section-head"><h2>Provider account balances</h2><span>LIVE · READ ONLY</span><button class="small-button" id="refreshProviderAccounts" type="button">Refresh balances</button></div><div id="providerAccountsPanel" class="provider-accounts-grid"><div class="panel empty-state">Provider balances load securely after sign-in.</div></div><p class="provider-balance-disclaimer">Provider balances are separate from ARFTECH company cash and customer ARFTECH Wallet balances. This panel is read-only; it cannot fund, transfer or purchase.</p>
  <div class="section-head"><h2>Eight operating divisions</h2><span>APPROVED BUSINESS STRUCTURE</span></div><div class="division-grid">${divisionCards()}</div>`;}
 function divisionCards(){return divisions.map(d=>`<article class="division-card"><div class="division-number">${d[0]}</div><div><h3>${d[1]}</h3><p>${d[2]}</p></div></article>`).join("");}
 function divisionView(){return `<div class="section-head"><h2>Division directory</h2><span>8 DIVISIONS</span></div><div class="division-grid">${divisionCards()}</div><div class="note">Division data visibility will be filtered by the signed-in user's assigned permissions. Executive access and division-level access are enforced by the API, not by this interface.</div>`;}
@@ -1026,6 +1027,25 @@ function renderExecutiveOverview(data){
   actions.textContent=data.organisation.pendingApprovals===0?"No pending approvals are currently recorded.":data.organisation.pendingApprovals+" approval(s) are awaiting a decision.";
  }
 }
+async function loadProviderAccounts(){
+ const panel=$("#providerAccountsPanel");if(!panel)return;
+ if(!(currentUser&&currentUser.roles.some(role=>["super_admin","executive","finance"].includes(role)))){
+  panel.innerHTML='<div class="panel empty-state">Provider balances are restricted to finance leadership roles.</div>';return;
+ }
+ panel.innerHTML='<div class="panel empty-state">Checking provider balances securely…</div>';
+ try{
+  const data=await api("/api/admin/provider-accounts");
+  const money=(value,currency="NGN")=>new Intl.NumberFormat("en-NG",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value));
+  const status=(value)=>value==="available"?"Connected":value==="not_configured"?"Not configured":"Temporarily unavailable";
+  const paystack=data.paystack||{},arewa=data.arewaSmart||{};
+  const paystackRows=Array.isArray(paystack.balances)?paystack.balances:[];
+  panel.innerHTML='<section class="panel provider-balance-card"><div class="provider-balance-head"><h3>Paystack</h3><span class="provider-state '+(paystack.status==="available"?"connected":"")+'">'+esc(status(paystack.status))+'</span></div><p class="panel-sub">Available merchant balance</p>'+(paystackRows.length?paystackRows.map(row=>'<div class="provider-balance-amount">'+esc(money(row.balance,row.currency||"NGN"))+'</div>').join(""):'<div class="provider-balance-amount muted">—</div>')+'<small>Read from the Paystack balance API. Amounts are returned in provider currency.</small></section>'+
+  '<section class="panel provider-balance-card"><div class="provider-balance-head"><h3>Arewa Smart</h3><span class="provider-state '+(arewa.status==="available"?"connected":"")+'">'+esc(status(arewa.status))+'</span></div><p class="panel-sub">Supplier wallet balance</p><div class="provider-balance-amount">'+(arewa.status==="available"?esc(money(arewa.balance,arewa.currency||"NGN")):'—')+'</div>'+(arewa.status==="available"?'<div class="provider-balance-details"><span>Bonus <b>'+esc(arewa.bonus===null||arewa.bonus===undefined?"—":money(arewa.bonus,arewa.currency||"NGN"))+'</b></span><span>Referral bonus <b>'+esc(arewa.referralBonus===null||arewa.referralBonus===undefined?"—":money(arewa.referralBonus,arewa.currency||"NGN"))+'</b></span><span>Held funds <b>'+esc(arewa.heldAmount===null||arewa.heldAmount===undefined?"—":money(arewa.heldAmount,arewa.currency||"NGN"))+'</b></span><span>Account status <b>'+esc(arewa.accountStatus||"Unknown")+'</b></span></div>':'')+'<small>Read-only supplier wallet check. No funding or purchase request is made.</small></section>';
+ }catch(error){
+  panel.innerHTML='<div class="panel empty-state">'+(error.status===403?'Provider balances are restricted to finance leadership roles.':'Provider balances are temporarily unavailable. No provider action was taken.')+'</div>';
+ }
+}
+document.addEventListener("click",event=>{if(event.target.closest("#refreshProviderAccounts"))loadProviderAccounts();});
 async function loadExecutiveOverview(){
  try{
   const data=await api("/api/executive/overview");
