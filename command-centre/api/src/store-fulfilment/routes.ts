@@ -296,6 +296,7 @@ export function createStoreFulfilmentRouter(options: {
     legalName: z.string().trim().min(2).max(160),
     displayName: z.string().trim().min(2).max(120),
     serviceAreas: z.array(z.string().trim().min(2).max(80)).min(1).max(37),
+    serviceLgas: z.array(z.string().trim().min(3).max(180)).max(774).optional().default([]),
     serviceLevels: z.array(z.enum(["fast", "normal", "free"])).min(1).max(3),
     contactName: z.string().trim().min(2).max(120),
     contactEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
@@ -418,7 +419,7 @@ export function createStoreFulfilmentRouter(options: {
     if (!database) return res.status(503).json({ error: "logistics_partner_database_unavailable" });
     try {
       const result = await database.query(
-        `SELECT id,legal_name,display_name,service_areas,service_levels,contact_name,
+        `SELECT id,legal_name,display_name,service_areas,service_lgas,service_levels,contact_name,
                 contact_email,contact_phone,agreement_reference,insurance_reference,
                 status,is_active,approved_at,created_at,updated_at
          FROM public.store_logistics_partners ORDER BY created_at DESC`,
@@ -436,12 +437,12 @@ export function createStoreFulfilmentRouter(options: {
       const p = parsed.data;
       const result = await database.query(
         `INSERT INTO public.store_logistics_partners
-          (legal_name,display_name,service_areas,service_levels,contact_name,contact_email,
+          (legal_name,display_name,service_areas,service_lgas,service_levels,contact_name,contact_email,
            contact_phone,agreement_reference,insurance_reference,created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         RETURNING id,legal_name,display_name,service_areas,service_levels,contact_name,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         RETURNING id,legal_name,display_name,service_areas,service_lgas,service_levels,contact_name,
                    contact_email,contact_phone,agreement_reference,insurance_reference,status,is_active,created_at`,
-        [p.legalName,p.displayName,p.serviceAreas,p.serviceLevels,p.contactName,p.contactEmail || null,
+        [p.legalName,p.displayName,p.serviceAreas,p.serviceLgas,p.serviceLevels,p.contactName,p.contactEmail || null,
           p.contactPhone,p.agreementReference || null,p.insuranceReference || null,
           String(req.principal?.subject || "unknown").slice(0,200)],
       );
@@ -475,10 +476,10 @@ export function createStoreFulfilmentRouter(options: {
     if(!id.success||!p.success)return res.status(400).json({error:"invalid_logistics_partner_update"});
     if(!database)return res.status(503).json({error:"logistics_partner_database_unavailable"});
     try{const v=p.data;const result=await database.query(
-      `UPDATE public.store_logistics_partners SET legal_name=$2,display_name=$3,service_areas=$4,service_levels=$5,
-       contact_name=$6,contact_email=$7,contact_phone=$8,agreement_reference=$9,insurance_reference=$10,updated_at=now()
-       WHERE id=$1 RETURNING id,legal_name,display_name,service_areas,service_levels,contact_name,contact_email,contact_phone,agreement_reference,insurance_reference,status,is_active,updated_at`,
-      [id.data,v.legalName,v.displayName,v.serviceAreas,v.serviceLevels,v.contactName,v.contactEmail||null,v.contactPhone,v.agreementReference||null,v.insuranceReference||null]);
+      `UPDATE public.store_logistics_partners SET legal_name=$2,display_name=$3,service_areas=$4,service_lgas=$5,service_levels=$6,
+       contact_name=$7,contact_email=$8,contact_phone=$9,agreement_reference=$10,insurance_reference=$11,updated_at=now()
+       WHERE id=$1 RETURNING id,legal_name,display_name,service_areas,service_lgas,service_levels,contact_name,contact_email,contact_phone,agreement_reference,insurance_reference,status,is_active,updated_at`,
+      [id.data,v.legalName,v.displayName,v.serviceAreas,v.serviceLgas,v.serviceLevels,v.contactName,v.contactEmail||null,v.contactPhone,v.agreementReference||null,v.insuranceReference||null]);
       if(!result.rows[0])return res.status(404).json({error:"logistics_partner_not_found"});
       return res.status(200).json({logisticsPartner:result.rows[0]});
     }catch{return res.status(503).json({error:"logistics_partner_update_failed"});}
