@@ -230,7 +230,7 @@ test("provider review rejection requires a different super-admin and records the
   });
 });
 
-test("service activation cannot be requested before provider readiness and category approval", async () => {
+test("service activation cannot be requested before provider readiness, category approval and an approved price", async () => {
   let sql = "";
   const db = {
     query: async (statement: string) => { sql = statement; return { rows: [] }; },
@@ -243,6 +243,7 @@ test("service activation cannot be requested before provider readiness and categ
     assert.match(sql, /provider_readiness_status = 'verified'/);
     assert.match(sql, /provider_code IS NOT NULL/);
     assert.match(sql, /c.approved_at IS NOT NULL/);
+    assert.match(sql, /EXISTS \(\s*SELECT 1 FROM digital_service_price_versions p\s*WHERE p.service_code = s.service_code AND p.status = 'approved'/);
 
   });
 });
