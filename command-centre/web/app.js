@@ -610,7 +610,11 @@ document.addEventListener("submit",async event=>{
   if(mode==="fixed_override")payload.customerPriceKobo=toKobo(price);
   await api("/api/admin/service-pricing/"+encodeURIComponent(values.serviceCode),{method:"POST",body:JSON.stringify(payload)});
   feedback.textContent="Proposal saved as pending. A different super administrator must approve it.";
-  form.reset();await loadDigitalServicePricing();
+  form.reset();
+  const fixedField=$("#fixedCustomerPriceField"),fixedInput=fixedField?.querySelector("input");
+  if(fixedField)fixedField.hidden=true;
+  if(fixedInput){fixedInput.required=false;fixedInput.value="";}
+  await loadDigitalServicePricing();
  }catch(error){feedback.textContent="Could not save proposal: "+error.message;}
  finally{button.disabled=false;}
 });
