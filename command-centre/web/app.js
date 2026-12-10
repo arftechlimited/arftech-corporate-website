@@ -169,7 +169,7 @@ async function loadFreeDeliveryEntitlements(){
   const rows=Array.isArray(data.entitlements)?data.entitlements:[];
   target.innerHTML=rows.length?'<div class="directory-list">'+rows.map(x=>{
    const state=String(x.workflow_status||"").toUpperCase();
-   const ready=x.verified===true&&x.is_published===true&&x.workflow_status==="published"&&x.is_active===true&&Number(x.stock_quantity)>0;
+   const ready=x.verified===true&&x.is_published===true&&["approved","published"].includes(x.workflow_status)&&x.is_active===true&&Number(x.stock_quantity)>0;
    const checked=x.free_shipping===true;
    const detail=[x.stock_location,x.dispatch_point,x.city,x.state].filter(Boolean).join(" · ");
    return '<div class="directory-row"><div><b>'+esc(x.product_name)+'</b><small>'+esc(detail)+' · '+Number(x.stock_quantity)+' units · '+esc(state)+' · '+(ready?'Eligible for customer free delivery':'Not currently customer-ready')+'</small><label><input type="checkbox" data-free-delivery-entitlement data-product-id="'+esc(x.product_id)+'" data-location-id="'+esc(x.location_id)+'" '+(checked?'checked':'')+' '+(ready?'':'disabled')+'> Free delivery for this approved product/location</label></div></div>';
