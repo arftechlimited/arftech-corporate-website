@@ -140,7 +140,9 @@ test("senior staff can manage Normal state-pair rates in integer kobo", async ()
   assert.match(calls[1]!.sql,/ON CONFLICT/);
   assert.equal(calls[1]!.values[0],"KATSINA");
   assert.equal(calls[1]!.values[1],"KANO");
-  assert.equal(calls[1]!.values[2],325000);
+  assert.equal(calls[1]!.values[2],"");
+  assert.equal(calls[1]!.values[3],"");
+  assert.equal(calls[1]!.values[4],325000);
 });
 
 test("Normal delivery rate writes reject unverified ETA and non-senior roles", async () => {
@@ -270,7 +272,7 @@ test("bulk delivery agreements require approval and exact customer, route, servi
   assert.match(calls[1]!.sql,/approved_by=CASE WHEN/);
   assert.match(calls[2]!.sql,/status='approved' AND is_active=true/);
   assert.match(calls[2]!.sql,/CURRENT_DATE BETWEEN valid_from AND valid_until/);
-  assert.deepEqual(calls[2]!.values,["AGR-NORTH-01","CUSTOMER-ACME","KADUNA","KANO","normal",10]);
+  assert.deepEqual(calls[2]!.values,["AGR-NORTH-01","CUSTOMER-ACME","KADUNA","KANO","","","normal",10]);
 });
 
 test("bulk delivery quote fails closed when no approved agreement matches", async () => {
