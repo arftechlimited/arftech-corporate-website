@@ -71,7 +71,7 @@ export function createStoreFulfilmentRouter(options: {
     if (!database) return res.status(503).json({ error: "delivery_rate_database_unavailable" });
     try {
       const result = await database.query(
-        `SELECT id, dispatch_state, destination_state, amount_kobo, eta_label,
+        `SELECT id, dispatch_state, destination_state, amount_kobo, eta_label, eta_evidence,
                 eta_verified, is_active, updated_at
          FROM public.store_delivery_state_rates
          WHERE service_level = 'normal'
@@ -495,7 +495,7 @@ export function createStoreFulfilmentRouter(options: {
       const result = await database.query(
         `SELECT id,agreement_code,customer_reference,customer_name,dispatch_state,destination_state,
                 service_level,minimum_units,maximum_units,rate_per_unit_kobo,fixed_fee_kobo,
-                valid_from,valid_until,status,is_active,approved_at,created_at,updated_at
+                valid_from,valid_until,notes,status,is_active,approved_at,created_at,updated_at
          FROM public.store_delivery_agreements ORDER BY created_at DESC`,
       );
       return res.status(200).json({ agreements: result.rows });
