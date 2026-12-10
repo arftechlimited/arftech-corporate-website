@@ -12,10 +12,14 @@ type CatalogueSource = {
 
 const SOURCES: CatalogueSource[] = [
   { key: "servicePrices", label: "Identity and verification prices", path: "/prices", category: "Identity & verification" },
-  { key: "dataPlans", label: "Direct data bundles", path: "/data/variations", category: "Data bundles" },
-  { key: "smeDataPlans", label: "SME and corporate data plans", path: "/sme-data/variations", category: "SME data" },
+  { key: "dataPlans", label: "All direct data bundles", path: "/data/variations", category: "Data bundles" },
+  ...["MTN", "AIRTEL", "GLO", "9MOBILE"].map((network) => ({
+    key: "smeData" + network, label: network + " SME and corporate data", path: "/sme-data/variations?network=" + network, category: "SME data",
+  })),
   { key: "electricityDiscos", label: "Electricity distribution companies", path: "/electricity/variations", category: "Electricity" },
-  { key: "tvBouquets", label: "Cable TV bouquets", path: "/tv/variations", category: "Cable TV" },
+  ...["dstv", "gotv", "startimes", "showmax"].map((provider) => ({
+    key: "tv" + provider, label: provider.toUpperCase() + " bouquets", path: "/tv/variations?service_id=" + provider, category: "Cable TV",
+  })),
 ];
 
 function safeRows(body: unknown): Array<Record<string, string | number | boolean | null>> {
