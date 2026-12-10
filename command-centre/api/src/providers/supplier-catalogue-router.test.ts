@@ -45,14 +45,14 @@ test("catalogue refresh performs only authenticated GET requests and omits suppl
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-store");
     const body = await response.json() as { sources: Array<{ status: string; items: Array<Record<string, unknown>> }> };
-    assert.equal(body.sources.length, 10);
+    assert.equal(body.sources.length, 11);
     assert.ok(body.sources.every(source => source.status === "available" && source.items.length === 1));
     assert.equal(JSON.stringify(body).includes("private@example.com"), false);
     assert.equal(JSON.stringify(body).includes("Do not expose"), false);
   });
-  assert.equal(methods.length, 10);
+  assert.equal(methods.length, 11);
   assert.ok(methods.every(method => method === "GET"));
-  assert.equal(urls.length, 10);
+  assert.equal(urls.length, 11);
 });
 
 test("missing supplier key is reported without making outbound requests", async () => {
