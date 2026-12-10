@@ -533,7 +533,7 @@ document.addEventListener("click",async event=>{
  if(providerRequest){
   const providerCode=prompt("Enter the exact provider code configured for this service (for example, the contracted provider identifier):");
   if(!providerCode)return;
-  const evidenceReference=prompt("Enter the internal contract/onboarding evidence reference. Do not enter passwords, API keys, NIN or BVN:");
+  const evidenceReference=prompt("Enter an evidence reference OR the official supplier documentation URL (for example, https://api.arewasmart.com.ng/docs/airtime). Do not enter passwords, API keys, NIN or BVN:");
   if(!evidenceReference)return;
   providerRequest.disabled=true;
   try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerRequest.dataset.requestProviderReview)+"/request-provider-review",{method:"POST",body:JSON.stringify({providerCode:providerCode.trim(),evidenceReference:evidenceReference.trim()})});await loadServiceCategories();}
