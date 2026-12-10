@@ -489,6 +489,21 @@ function overview(){return `
  <div class="section-head"><h2>Operational intelligence</h2><span>LIVE · ORGANISATION SCOPED</span></div>
  <div class="overview-grid"><section class="panel"><h3>Delivery overview</h3><p class="panel-sub">Projects and tasks across authorised divisions</p><div class="empty-state" id="deliveryOverview">Live delivery metrics will load after secure sign-in.</div></section>
  <section class="panel"><h3>Executive actions</h3><p class="panel-sub">Items requiring leadership attention</p><div class="empty-state" id="executiveActions">Checking pending approvals…</div></section></div>
+ <div class="section-head"><h2>Financial position & provider balances</h2><span>READ-ONLY · VERIFIED SOURCES ONLY</span></div>
+ <section class="panel"><p class="panel-sub">Company cash, payment-provider funds and customer wallet liabilities are separate records. Unknown values are shown as unavailable, never as zero.</p>
+ <div class="metric-grid finance-position-grid">
+ <article class="metric-card"><div class="metric-label">Company cash balance</div><div class="metric-value" data-finance-status="company-cash">Not reconciled</div><div class="metric-note">Requires verified company bank and cash ledger.</div></article>
+ <article class="metric-card"><div class="metric-label">Company inflow / outflow</div><div class="metric-value" data-finance-status="company-flow">Unavailable</div><div class="metric-note">Requires a reconciled company-wide accounting period.</div></article>
+ <article class="metric-card"><div class="metric-label">Digital Services inflow / outflow</div><div class="metric-value" data-finance-status="digital-flow">Not connected</div><div class="metric-note">Requires service transactions matched to provider settlement and costs.</div></article>
+ <article class="metric-card"><div class="metric-label">Paystack merchant balance</div><div class="metric-value" data-finance-status="paystack">Connection pending</div><div class="metric-note">Read-only provider balance; not company cash.</div></article>
+ <article class="metric-card"><div class="metric-label">Arewa Smart provider wallet</div><div class="metric-value" data-finance-status="arewa">Credential pending</div><div class="metric-note">Separate supplier funding balance; no funding action here.</div></article>
+ </div><p class="note">Customer ARFTECH Wallet balances are customer liabilities and are excluded from company cash and provider balances.</p></section>
+ <div class="section-head"><h2>Finance & procurement controls</h2><span>LIVE FINANCE RECORDS · NGN</span></div>
+ <div class="metric-grid">
+ <article class="metric-card"><div class="metric-label">Pending requisitions</div><div class="metric-value placeholder" data-finance-value="pendingRequisitions">—</div><div class="metric-note" data-finance-note="pendingRequisitions">Loading verified finance records…</div></article>
+ <article class="metric-card"><div class="metric-label">Approved commitments</div><div class="metric-value placeholder" data-finance-value="approvedCommitments">—</div><div class="metric-note" data-finance-note="approvedCommitments">Loading verified finance records…</div></article>
+ <article class="metric-card"><div class="metric-label">Recorded paid expenses</div><div class="metric-value placeholder" data-finance-value="recordedSpend">—</div><div class="metric-note" data-finance-note="recordedSpend">Loading verified finance records…</div></article>
+ </div>
  <div class="section-head"><h2>Eight operating divisions</h2><span>APPROVED BUSINESS STRUCTURE</span></div><div class="division-grid">${divisionCards()}</div>`;}
 function divisionCards(){return divisions.map(d=>`<article class="division-card"><div class="division-number">${d[0]}</div><div><h3>${d[1]}</h3><p>${d[2]}</p></div></article>`).join("");}
 function divisionView(){return `<div class="section-head"><h2>Division directory</h2><span>8 DIVISIONS</span></div><div class="division-grid">${divisionCards()}</div><div class="note">Division data visibility will be filtered by the signed-in user's assigned permissions. Executive access and division-level access are enforced by the API, not by this interface.</div>`;}
@@ -1089,6 +1104,7 @@ async function loadExecutiveOverview(){
   const data=await api("/api/executive/overview");
   executiveOverviewData=data;
   if($("#viewContent")&&$("#viewContent").querySelector("[data-overview-value]"))renderExecutiveOverview(data);
+  loadExecutiveFinanceSnapshot();
  }catch(error){
   executiveOverviewData=null;
   const delivery=$("#deliveryOverview");
@@ -1096,6 +1112,25 @@ async function loadExecutiveOverview(){
   const actions=$("#executiveActions");
   if(actions)actions.textContent="Executive metrics are temporarily unavailable. Refresh after checking your secure session.";
   document.querySelectorAll("[data-overview-note]").forEach(el=>el.textContent="Live data unavailable");
+ }
+}
+async function loadExecutiveFinanceSnapshot(){
+ const values=document.querySelectorAll("[data-finance-value]");
+ if(!values.length)return;
+ try{
+  const response=await api("/api/finance/summary?currency=NGN");
+  const summary=response.summary||{};
+  const money=value=>"₦"+Number(value||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const rows={pendingRequisitions:String(summary.pendingRequisitions??0),approvedCommitments:money(summary.approvedCommitments),recordedSpend:money(summary.recordedSpend)};
+  Object.entries(rows).forEach(([key,value])=>{
+   const target=document.querySelector('[data-finance-value="'+key+'"]');
+   const note=document.querySelector('[data-finance-note="'+key+'"]');
+   if(target){target.textContent=value;target.classList.remove("placeholder");}
+   if(note)note.textContent="Verified organisation-scoped finance records";
+  });
+ }catch(error){
+  document.querySelectorAll("[data-finance-value]").forEach(el=>{el.textContent="Unavailable";el.classList.remove("placeholder");});
+  document.querySelectorAll("[data-finance-note]").forEach(el=>el.textContent="Finance summary could not be verified for this session.");
  }
 }
 function administrationView(){
