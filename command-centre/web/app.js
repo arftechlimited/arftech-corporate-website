@@ -165,7 +165,12 @@ async function loadDeliveryRates(){
  const target=$("#deliveryRateList");if(!target)return;
  if(!currentUser||!currentUser.roles.some(r=>["super_admin","executive"].includes(r))){target.innerHTML='<div class="note">Configured rate visibility is restricted to super administrators and executives.</div>';return;}
  try{const data=await api("/api/store-fulfilment/delivery-rates");const rates=Array.isArray(data.rates)?data.rates:[];
- target.innerHTML=rates.length?'<div class="directory-list">'+rates.map(rate=>'<div class="directory-row"><div><b>'+esc(rate.dispatch_state)+' → '+esc(rate.destination_state)+'</b><small>'+storeFulfilmentMoney(rate.amount_kobo)+' · '+(rate.eta_verified&&rate.eta_label?esc(rate.eta_label):'ETA not verified')+'</small></div></div>').join("")+'</div>':'<div class="empty-state">No Normal delivery state-pair rates configured yet.</div>';
+ target.innerHTML=rates.length?'<div class="directory-list">'+rates.map(rate=>{
+  const remove=!rate.is_active?'<button class="small-button danger-button" type="button" data-store-delete="delivery-rates" data-record-id="'+esc(rate.id)+'">Delete</button>':'';
+  const statusButton='<button class="small-button" type="button" data-store-rate-status data-record-id="'+esc(rate.id)+'" data-active="'+String(!rate.is_active)+'">'+(rate.is_active?'Deactivate':'Activate')+'</button>';
+  const editor='<details class="store-record-editor"><summary>Edit rate</summary><form class="admin-form" data-store-record-edit="delivery-rates" data-record-id="'+esc(rate.id)+'"><label>Dispatch state<input name="dispatchState" required value="'+esc(rate.dispatch_state)+'"></label><label>Destination state<input name="destinationState" required value="'+esc(rate.destination_state)+'"></label><label>Delivery fee (₦)<input name="amountNaira" type="number" min="0" step="0.01" required value="'+(Number(rate.amount_kobo)/100).toFixed(2)+'"></label><label>ETA label<input name="etaLabel" value="'+esc(rate.eta_label||"")+'"></label><label class="wide-field">ETA evidence<input name="etaEvidence" value="'+esc(rate.eta_evidence||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+  return '<div class="directory-row"><div><b>'+esc(rate.dispatch_state)+' → '+esc(rate.destination_state)+'</b><small>'+storeFulfilmentMoney(rate.amount_kobo)+' · '+(rate.eta_verified&&rate.eta_label?esc(rate.eta_label):'ETA not verified')+' · '+(rate.is_active?'ACTIVE':'INACTIVE')+'</small>'+editor+'</div><div class="task-update">'+statusButton+remove+'</div></div>';
+ }).join("")+'</div>':'<div class="empty-state">No Normal delivery state-pair rates configured yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Rates unavailable: '+esc(error.message)+'</div>';}
 }
 async function loadFreeDeliveryEntitlements(){
@@ -784,6 +789,7 @@ document.addEventListener("submit",async event=>{
  if(recordEdit){
   event.preventDefault();const feedback=recordEdit.querySelector(".form-feedback"),button=recordEdit.querySelector('button[type="submit"]');
   const v=Object.fromEntries(new FormData(recordEdit));
+  if(recordEdit.dataset.storeRecordEdit==="delivery-rates"){v.amountNaira=String(v.amountNaira).trim();}
   if(recordEdit.dataset.storeRecordEdit==="delivery-agreements"){
    v.minimumUnits=Number(v.minimumUnits);v.maximumUnits=v.maximumUnits?Number(v.maximumUnits):null;
   }
@@ -1271,10 +1277,18 @@ document.addEventListener("click",async event=>{
  const deleteControl=button.closest("[data-store-delete]");
  if(deleteControl){
   const path=deleteControl.dataset.storeDelete,id=deleteControl.dataset.recordId;
-  if(!confirm("Permanently delete this inactive, unapproved "+(path==="collection-points"?"collection point":"logistics partner")+"?"))return;
+  if(!confirm("Permanently delete this inactive, unapproved "+({ "collection-points":"collection point","logistics-partners":"logistics partner","delivery-agreements":"delivery agreement","delivery-rates":"delivery rate"}[path]||"record")+"?"))return;
   deleteControl.disabled=true;
   try{await api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id),{method:"DELETE"});await loadStoreGovernance();}
   catch(error){alert(error.message);}finally{deleteControl.disabled=false;}
+  return;
+ }
+ const rateStatus=button.closest("[data-store-rate-status]");
+ if(rateStatus){
+  const id=rateStatus.dataset.recordId,isActive=rateStatus.dataset.active==="true";
+  rateStatus.disabled=true;
+  try{await api("/api/store-fulfilment/delivery-rates/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({isActive})});await loadDeliveryRates();}
+  catch(error){alert(error.message);}finally{rateStatus.disabled=false;}
   return;
  }
  const governanceControl=button.closest("[data-store-governance]");
