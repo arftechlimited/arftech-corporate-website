@@ -65,6 +65,73 @@ interface AppliedMigration {
   checksum: string;
 }
 
+const HISTORICAL_APPROVAL_POLICIES_CHECKSUM =
+  "6d2566c4cee17cb4b43394f5900266e8785460b9c5debcfe46c6d4ccf12aeeb8";
+
+async function isHistoricalApprovalPoliciesSchemaPresent(client: PoolClient): Promise<boolean> {
+  const result = await client.query<{
+    matching_columns: number;
+    matching_indexes: number;
+    matching_constraints: number;
+  }>(`
+    WITH expected_columns(column_name, data_type, is_nullable) AS (
+      VALUES
+        ('id', 'uuid', 'NO'),
+        ('organisation_id', 'uuid', 'NO'),
+        ('approval_type', 'text', 'NO'),
+        ('approver_roles', 'ARRAY', 'NO'),
+        ('escalation_hours', 'integer', 'NO'),
+        ('active', 'boolean', 'NO'),
+        ('created_by_user_id', 'uuid', 'NO'),
+        ('updated_by_user_id', 'uuid', 'NO'),
+        ('created_at', 'timestamp with time zone', 'NO'),
+        ('updated_at', 'timestamp with time zone', 'NO')
+    )
+    SELECT
+      (SELECT count(*)::int
+       FROM information_schema.columns actual
+       JOIN expected_columns expected
+         ON expected.column_name = actual.column_name
+        AND expected.data_type = actual.data_type
+        AND expected.is_nullable = actual.is_nullable
+       WHERE actual.table_schema = 'public'
+         AND actual.table_name = 'approval_policies') AS matching_columns,
+      (SELECT count(*)::int
+       FROM pg_indexes
+       WHERE schemaname = 'public'
+         AND tablename = 'approval_policies'
+         AND indexname = ANY($1::text[])) AS matching_indexes,
+      (SELECT count(*)::int
+       FROM pg_constraint
+       WHERE conrelid = to_regclass('public.approval_policies')
+         AND conname = ANY($2::text[])) AS matching_constraints
+  `, [
+    [
+      "approval_policies_pkey",
+      "approval_policies_organisation_id_approval_type_key",
+      "idx_approval_policies_org_active",
+    ],
+    [
+      "approval_policies_approval_type_check",
+      "approval_policies_approver_roles_check",
+      "approval_policies_escalation_hours_check",
+      "approval_policies_pkey",
+      "approval_policies_organisation_id_approval_type_key",
+      "approval_policies_organisation_id_fkey",
+      "approval_policies_organisation_id_created_by_user_id_fkey",
+      "approval_policies_organisation_id_updated_by_user_id_fkey",
+    ],
+  ]);
+
+  const schema = result.rows[0];
+  return Boolean(
+    schema &&
+    schema.matching_columns === 10 &&
+    schema.matching_indexes === 3 &&
+    schema.matching_constraints === 8
+  );
+}
+
 export async function runMigrations(pool: Pick<Pool, "connect">, options: MigrationRunOptions): Promise<MigrationRunResult> {
   if (options.environment === "production" &&
       (!options.backupConfirmed || !options.allowProduction)) {
@@ -109,7 +176,17 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
       }
 
       if (previous) {
-        if (previous !== checksum) throw new Error(`Migration checksum mismatch: ${name}`);
+        if (previous !== checksum) {
+          if (
+            name === "0017_approval_policies.sql" &&
+            previous === HISTORICAL_APPROVAL_POLICIES_CHECKSUM &&
+            await isHistoricalApprovalPoliciesSchemaPresent(client)
+          ) {
+            alreadyApplied.push(name);
+            continue;
+          }
+          throw new Error(`Migration checksum mismatch: ${name}`);
+        }
         alreadyApplied.push(name);
         continue;
       }
