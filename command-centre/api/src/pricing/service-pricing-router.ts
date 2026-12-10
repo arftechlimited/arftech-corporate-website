@@ -196,8 +196,9 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         `UPDATE digital_service_catalog
          SET provider_code = $2, provider_readiness_status = 'pending_review',
              provider_readiness_proposed_by = $3, provider_readiness_proposed_at = now(),
-             provider_evidence_reference = $4, provider_readiness_review_note = NULL,
-             updated_at = now()
+             provider_evidence_reference = $4,
+             provider_readiness_rejected_by = NULL, provider_readiness_rejected_at = NULL,
+             provider_readiness_review_note = NULL, updated_at = now()
          WHERE service_code = $1 AND status = 'disabled'
            AND provider_readiness_status IN ('unverified','rejected')
          RETURNING service_code, provider_code, provider_readiness_status,
