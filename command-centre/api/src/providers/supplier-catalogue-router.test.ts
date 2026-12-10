@@ -56,7 +56,11 @@ test("catalogue refresh performs only authenticated GET requests and omits suppl
     assert.equal(JSON.stringify(body).includes("customer@example.com"), false);
     assert.equal(JSON.stringify(body).includes("1234567890"), false);
     assert.equal(JSON.stringify(body).includes("supplier-private-token"), false);
-    assert.deepEqual(body.sources[0].items[0], {
+    const firstSource = body.sources.at(0);
+    assert.ok(firstSource, "first supplier source should exist");
+    const firstItem = firstSource.items.at(0);
+    assert.ok(firstItem, "first supplier item should exist");
+    assert.deepEqual(firstItem, {
       name: "MTN 1GB", price: 300, code: "mtn-1gb", status: "enabled",
     });
   });
