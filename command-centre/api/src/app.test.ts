@@ -841,7 +841,7 @@ test("private delivery-rate feed passes only its exact GET path to the mandatory
     },
   };
   const router = createStoreFulfilmentRouter({ database, operationsSecret: secret });
-  const app = createApp(...([...Array(24).fill(undefined), router] as Parameters<typeof createApp>));
+  const app = createApp(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, router);
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address() as AddressInfo;
