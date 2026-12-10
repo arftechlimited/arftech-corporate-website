@@ -32,7 +32,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query(
-        `SELECT id, service_code, currency, provider_cost_kobo, customer_price_kobo,
+        `SELECT id, service_code, currency, provider_cost_kobo, customer_price_kobo, pricing_mode,
                 status, created_by, approved_by, created_at, approved_at
          FROM digital_service_price_versions
          ORDER BY service_code, created_at DESC LIMIT 100`,
