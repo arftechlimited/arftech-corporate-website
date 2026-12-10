@@ -403,7 +403,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
     try {
       const rows = await db.query(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,l.unit_price::text AS unit_price,
-                l.stock_quantity,l.is_active,l.free_shipping,l.created_at,l.updated_at
+                l.stock_quantity,l.is_active,l.free_shipping,l.created_at,l.updated_at,
+                 (SELECT count(*)::text FROM catalogue_checkout_stock_reservations r WHERE r.location_id=l.id) AS reservation_count
          FROM catalogue_product_locations l
          JOIN catalogue_products p ON p.id=l.product_id
          WHERE l.product_id=$1::uuid AND p.organisation_id=$2::uuid
@@ -414,6 +415,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
         id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
         dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
         stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
+        reservationCount: Number(row.reservation_count || 0),
         createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
       })) });
     } catch {
