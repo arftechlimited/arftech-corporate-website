@@ -1432,6 +1432,22 @@ async function enhanceFulfilmentLocationFields(root=document){
    sel.insertAdjacentElement("afterend",help);
   });
  }
+
+  for(const select of form.querySelectorAll('select[multiple][name="serviceAreas"],select[multiple][name="serviceLgas"]')){
+   if(select.dataset.coverageSearchReady)continue;
+   select.dataset.coverageSearchReady="true";
+   select.size=6;
+   select.setAttribute("aria-label",select.name==="serviceAreas"?"Choose states covered by this partner":"Choose specific local government areas covered by this partner");
+   const tools=document.createElement("div");tools.className="coverage-picker-tools";
+   const search=document.createElement("input");search.type="search";search.placeholder=select.name==="serviceAreas"?"Search all 37 states…":"Search selected states' LGAs…";search.setAttribute("aria-label","Search coverage options");
+   const count=document.createElement("span");count.className="coverage-picker-count";
+   const clear=document.createElement("button");clear.type="button";clear.className="small-button";clear.textContent="Clear selection";
+   const updateCount=()=>{const selected=Array.from(select.selectedOptions).length;count.textContent=selected+" selected";};
+   search.addEventListener("input",()=>{const q=search.value.trim().toLocaleLowerCase();Array.from(select.options).forEach(option=>{option.hidden=!!q&&!option.textContent.toLocaleLowerCase().includes(q);});});
+   clear.addEventListener("click",()=>{Array.from(select.options).forEach(option=>option.selected=false);select.dispatchEvent(new Event("change",{bubbles:true}));updateCount();});
+   select.addEventListener("change",updateCount);
+   tools.append(search,count,clear);select.insertAdjacentElement("beforebegin",tools);updateCount();
+  }
 }
 document.addEventListener("change",event=>{
  const field=event.target;
