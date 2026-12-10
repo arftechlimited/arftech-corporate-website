@@ -1150,7 +1150,9 @@ document.addEventListener("click",async event=>{
  }
  if(button.classList.contains("role-save")){
   const role=row.querySelector(".role-choice").value,divisionId=row.querySelector(".division-choice").value.trim();
+  if(!role){alert("Choose a role before updating this user.");return;}
   if(role==="division_lead"&&!divisionId){alert("Enter the active division ID for a division lead.");return;}
+  if(role!=="division_lead"&&divisionId){alert("Clear the Division ID unless the selected role is Division lead.");return;}
   if(!confirm("Replace this user's current role assignments with the selected role?"))return;
   try{await api("/api/admin/users/"+encodeURIComponent(id)+"/roles",{method:"PUT",body:JSON.stringify({roles:[{role,...(divisionId?{divisionId}:{})}]})});await loadUsers();}catch(error){alert(error.message);}
  }
