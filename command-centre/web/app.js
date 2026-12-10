@@ -798,8 +798,13 @@ document.addEventListener("submit",async event=>{
    v.serviceLevels=Array.from(recordEdit.elements.serviceLevels.selectedOptions).map(x=>x.value);
   }
   button.disabled=true;feedback.textContent="Saving changes…";
-  try{await api("/api/store-fulfilment/"+recordEdit.dataset.storeRecordEdit+"/"+encodeURIComponent(recordEdit.dataset.recordId),{method:"PATCH",body:JSON.stringify(v)});feedback.textContent="Changes saved.";await loadStoreGovernance();}
-  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  try{
+   await api("/api/store-fulfilment/"+recordEdit.dataset.storeRecordEdit+"/"+encodeURIComponent(recordEdit.dataset.recordId),{method:"PATCH",body:JSON.stringify(v)});
+   feedback.textContent="Changes saved.";
+   if(recordEdit.dataset.storeRecordEdit==="delivery-rates")await loadDeliveryRates();
+   else if(recordEdit.dataset.storeRecordEdit==="delivery-agreements")await loadDeliveryAgreements();
+   else await loadStoreGovernance();
+  }catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
   return;
  }
  const agreementForm=event.target.closest("#deliveryAgreementForm");
@@ -1279,8 +1284,12 @@ document.addEventListener("click",async event=>{
   const path=deleteControl.dataset.storeDelete,id=deleteControl.dataset.recordId;
   if(!confirm("Permanently delete this inactive, unapproved "+({ "collection-points":"collection point","logistics-partners":"logistics partner","delivery-agreements":"delivery agreement","delivery-rates":"delivery rate"}[path]||"record")+"?"))return;
   deleteControl.disabled=true;
-  try{await api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id),{method:"DELETE"});await loadStoreGovernance();}
-  catch(error){alert(error.message);}finally{deleteControl.disabled=false;}
+  try{
+   await api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id),{method:"DELETE"});
+   if(path==="delivery-rates")await loadDeliveryRates();
+   else if(path==="delivery-agreements")await loadDeliveryAgreements();
+   else await loadStoreGovernance();
+  }catch(error){alert(error.message);}finally{deleteControl.disabled=false;}
   return;
  }
  const rateStatus=button.closest("[data-store-rate-status]");
