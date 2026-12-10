@@ -109,7 +109,14 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                 c.approved_by, c.approved_at,
                 COALESCE(json_agg(json_build_object(
                   'service_code', s.service_code, 'display_name', s.display_name,
-                  'status', s.status, 'provider_readiness_status', s.provider_readiness_status
+                  'status', s.status, 'provider_code', s.provider_code,
+                  'provider_readiness_status', s.provider_readiness_status,
+                  'provider_readiness_proposed_by', s.provider_readiness_proposed_by,
+                  'provider_readiness_proposed_at', s.provider_readiness_proposed_at,
+                  'provider_evidence_reference', s.provider_evidence_reference,
+                  'provider_readiness_verified_by', s.provider_readiness_verified_by,
+                  'provider_readiness_verified_at', s.provider_readiness_verified_at,
+                  'provider_readiness_review_note', s.provider_readiness_review_note
                 ) ORDER BY s.display_name) FILTER (WHERE s.service_code IS NOT NULL), '[]'::json) AS services
          FROM digital_service_categories c
          LEFT JOIN digital_service_catalog s ON s.category_code = c.category_code
@@ -174,6 +181,105 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
 
+  // Provider verification is a two-person review. A reference is an internal
+  // contract/onboarding record identifier, not a credential or identity number.
+  router.post("/admin/service-catalog/:serviceCode/request-provider-review", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
+    const providerCode = z.string().trim().min(2).max(80).regex(/^[A-Za-z0-9_.-]+$/).safeParse(req.body?.providerCode);
+    const evidenceReference = z.string().trim().min(3).max(300).safeParse(req.body?.evidenceReference);
+    if (!code.success || !providerCode.success || !evidenceReference.success) {
+      return res.status(400).json({ error: "invalid_provider_review_request" });
+    }
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `UPDATE digital_service_catalog
+         SET provider_code = $2, provider_readiness_status = 'pending_review',
+             provider_readiness_proposed_by = $3, provider_readiness_proposed_at = now(),
+             provider_evidence_reference = $4, provider_readiness_review_note = NULL,
+             updated_at = now()
+         WHERE service_code = $1 AND status = 'disabled'
+           AND provider_readiness_status IN ('unverified','rejected')
+         RETURNING service_code, provider_code, provider_readiness_status,
+                   provider_readiness_proposed_at`,
+        [code.data, providerCode.data, req.principal!.subject, evidenceReference.data],
+      );
+      if (!result.rows[0]) return res.status(409).json({ error: "service_not_eligible_for_provider_review" });
+      return res.status(202).json(result.rows[0]);
+    } catch {
+      return res.status(503).json({ error: "provider_review_request_failed" });
+    }
+  });
+
+  router.post("/admin/service-catalog/:serviceCode/approve-provider-review", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
+    if (!code.success) return res.status(400).json({ error: "invalid_service_code" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const pending = await tx.query<{ provider_readiness_proposed_by: string }>(
+          `SELECT provider_readiness_proposed_by FROM digital_service_catalog
+           WHERE service_code = $1 AND status = 'disabled'
+             AND provider_readiness_status = 'pending_review'
+           FOR UPDATE`, [code.data],
+        );
+        const row = pending.rows[0];
+        if (!row) return "not_found";
+        if (row.provider_readiness_proposed_by === req.principal!.subject) return "separation_of_duties";
+        await tx.query(
+          `UPDATE digital_service_catalog
+           SET provider_readiness_status = 'verified',
+               provider_readiness_verified_by = $2, provider_readiness_verified_at = now(),
+               provider_readiness_review_note = NULL, updated_at = now()
+           WHERE service_code = $1 AND status = 'disabled'
+             AND provider_readiness_status = 'pending_review'`,
+          [code.data, req.principal!.subject],
+        );
+        return "verified";
+      });
+      if (result === "not_found") return res.status(409).json({ error: "provider_review_not_pending" });
+      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+      return res.status(200).json({ serviceCode: code.data, providerReadinessStatus: "verified" });
+    } catch {
+      return res.status(503).json({ error: "provider_review_approval_failed" });
+    }
+  });
+
+  router.post("/admin/service-catalog/:serviceCode/reject-provider-review", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
+    const note = z.string().trim().min(3).max(500).safeParse(req.body?.note);
+    if (!code.success || !note.success) return res.status(400).json({ error: "invalid_provider_review_rejection" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const pending = await tx.query<{ provider_readiness_proposed_by: string }>(
+          `SELECT provider_readiness_proposed_by FROM digital_service_catalog
+           WHERE service_code = $1 AND status = 'disabled'
+             AND provider_readiness_status = 'pending_review'
+           FOR UPDATE`, [code.data],
+        );
+        const row = pending.rows[0];
+        if (!row) return "not_found";
+        if (row.provider_readiness_proposed_by === req.principal!.subject) return "separation_of_duties";
+        await tx.query(
+          `UPDATE digital_service_catalog
+           SET provider_readiness_status = 'rejected',
+               provider_readiness_rejected_by = $2, provider_readiness_rejected_at = now(),
+               provider_readiness_review_note = $3, updated_at = now()
+           WHERE service_code = $1 AND status = 'disabled'
+             AND provider_readiness_status = 'pending_review'`,
+          [code.data, req.principal!.subject, note.data],
+        );
+        return "rejected";
+      });
+      if (result === "not_found") return res.status(409).json({ error: "provider_review_not_pending" });
+      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+      return res.status(200).json({ serviceCode: code.data, providerReadinessStatus: "rejected" });
+    } catch {
+      return res.status(503).json({ error: "provider_review_rejection_failed" });
+    }
+  });
+
   // Service activation is independent from category markup approval.
   // It remains blocked until a provider is configured and readiness is verified.
   router.post("/admin/service-catalog/:serviceCode/request-activation", requireAnyRole("super_admin"), async (req, res) => {
@@ -205,10 +311,12 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     try {
       const result = await db.transaction(async (tx) => {
         const pending = await tx.query<{ activation_proposed_by: string }>(
-          `SELECT activation_proposed_by FROM digital_service_catalog
-           WHERE service_code = $1 AND status = 'pending'
-             AND provider_code IS NOT NULL AND provider_readiness_status = 'verified'
-           FOR UPDATE`, [code.data],
+          `SELECT s.activation_proposed_by FROM digital_service_catalog s
+           INNER JOIN digital_service_categories c ON c.category_code = s.category_code
+           WHERE s.service_code = $1 AND s.status = 'pending'
+             AND s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'
+             AND c.status = 'approved' AND c.approved_at IS NOT NULL
+           FOR UPDATE OF s`, [code.data],
         );
         const row = pending.rows[0];
         if (!row) return "not_found";
