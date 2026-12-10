@@ -39,9 +39,9 @@ test("routes guest checkout, guest order, and Paystack webhook endpoints", () =>
   }
 });
 
-test("keeps automatic guest delivery quote on the Command Centre Worker", () => {
+test("routes automatic guest delivery quote to the customer platform order owner", () => {
   const path = "/api/store/guest-orders/11111111-1111-4111-8111-111111111111/delivery-quote/automatic";
-  assert.equal(isCustomerPlatformRequest(new Request("https://api.arftech.com.ng" + path)), false, path);
+  assert.equal(isCustomerPlatformRequest(new Request("https://api.arftech.com.ng" + path)), true, path);
 });
 
 test("routes only the platform's internal guest/customer order operations", () => {
