@@ -501,7 +501,7 @@ async function loadServiceCategories(){
   target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
    const services=Array.isArray(category.services)?category.services:[];
    const pending=category.proposed_markup_percent!==null&&category.proposed_markup_percent!==undefined;
-   const canApprove=pending&&String(category.proposed_by||"")!==String(currentUser?.subject||"");
+   const canApprove=pending;
    const serviceRows=services.map(service=>{
     const readiness=String(service.provider_readiness_status||"unverified");
     const proposedBy=String(service.provider_readiness_proposed_by||"");
@@ -516,7 +516,7 @@ async function loadServiceCategories(){
       :service.status==="pending"?'<button type="button" class="small-button" data-approve-service-activation="'+esc(service.service_code)+'">Approve activation</button>':"";
     return '<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(readiness)+reviewMeta+'</small>'+readinessAction+activationAction+'</div>';
    }).join("");
-   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>':pending?'<p class="note">Independent super-admin approval required.</p>':'')+'</article>';
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>': '')+(pending&&String(category.proposed_by||"")===String(currentUser?.subject||"")?'<p class="note">Sole super-admin approval is recorded under your account. Provider verification and service activation remain separate.</p>':'')+'</article>';
   }).join("")+'</div>':'<div class="empty-state">No service categories are configured yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Category settings unavailable: '+esc(error.message)+'</div>';}
 }
@@ -574,7 +574,7 @@ document.addEventListener("click",async event=>{
   return;
  }
  const approve=event.target.closest("[data-approve-category]");if(!approve)return;
- if(!confirm("Approve this category markup? This does not activate its services."))return;
+ if(!confirm("Approve this category markup under your super-admin account? Your proposal and approval will both be recorded. This does not verify providers or activate services."))return;
  approve.disabled=true;
  try{await api("/api/admin/service-categories/"+encodeURIComponent(approve.dataset.approveCategory)+"/approve",{method:"POST"});await loadServiceCategories();}
  catch(error){alert("Category approval failed: "+error.message);approve.disabled=false;}
