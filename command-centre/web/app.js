@@ -794,7 +794,7 @@ document.addEventListener("submit",async event=>{
    v.minimumUnits=Number(v.minimumUnits);v.maximumUnits=v.maximumUnits?Number(v.maximumUnits):null;
   }
   if(recordEdit.dataset.storeRecordEdit==="logistics-partners"){
-   v.serviceAreas=String(v.serviceAreas||"").split(",").map(x=>x.trim()).filter(Boolean);
+   v.serviceAreas=Array.from(recordEdit.elements.serviceAreas.selectedOptions).map(x=>x.value);
    v.serviceLevels=Array.from(recordEdit.elements.serviceLevels.selectedOptions).map(x=>x.value);
   }
   button.disabled=true;feedback.textContent="Saving changes…";
@@ -835,7 +835,7 @@ document.addEventListener("submit",async event=>{
  const partnerForm=event.target.closest("#logisticsPartnerForm");
  if(partnerForm){
   event.preventDefault();const feedback=$("#logisticsPartnerFeedback"),button=partnerForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(partnerForm));
-  v.serviceAreas=String(v.serviceAreas||"").split(",").map(s=>s.trim()).filter(Boolean);
+  v.serviceAreas=Array.from(partnerForm.elements.serviceAreas.selectedOptions).map(o=>o.value);
   v.serviceLevels=Array.from(partnerForm.elements.serviceLevels.selectedOptions).map(o=>o.value);
   button.disabled=true;feedback.textContent="Registering inactive logistics partner…";
   try{await api("/api/store-fulfilment/logistics-partners",{method:"POST",body:JSON.stringify(v)});feedback.textContent="Registered pending executive approval.";partnerForm.reset();await loadStoreGovernance();}
@@ -1370,7 +1370,7 @@ document.addEventListener("click",event=>{const button=event.target.closest("#pr
 // Nigeria-wide fulfilment location selectors (37 states / 774 LGAs).
 let nigeriaLocationsCache = null;
 async function enhanceFulfilmentLocationFields(root=document){
- const forms = root.querySelectorAll ? root.querySelectorAll("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,[data-store-record-edit]") : [];
+ const forms = root.querySelectorAll ? root.querySelectorAll("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#logisticsPartnerForm,[data-store-record-edit]") : [];
  if(!forms.length)return;
  if(!nigeriaLocationsCache){
   try{const response=await fetch("./nigeria-locations.json",{cache:"force-cache"});if(!response.ok)throw new Error("Location list unavailable");nigeriaLocationsCache=await response.json();}
@@ -1395,6 +1395,13 @@ async function enhanceFulfilmentLocationFields(root=document){
    select.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'" '+(v.toLowerCase()===String(cityField.value||"").toLowerCase()?"selected":"")+'>'+esc(v)+'</option>').join("");
    cityField.replaceWith(select);
   }
+  const areas=form.querySelector('[name="serviceAreas"]');
+  if(areas && areas.tagName!=="SELECT"){
+   const select=document.createElement("select");select.name="serviceAreas";select.multiple=true;select.required=true;select.size=7;select.dataset.ngStates="true";
+   const existing=String(areas.value||"").split(",").map(v=>nigeriaStateName(v)).filter(Boolean);
+   select.innerHTML=states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(existing.includes(s.name)?"selected":"")+'>'+esc(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":s.name)+'</option>').join("");
+   areas.replaceWith(select);
+  }
   form.querySelectorAll('select[name="serviceLevel"]').forEach(sel=>{
    if(sel.dataset.levelHelp)return;sel.dataset.levelHelp="true";
    const help=document.createElement("small");help.className="panel-sub";help.dataset.serviceLevelHelp="true";
@@ -1415,6 +1422,6 @@ document.addEventListener("change",event=>{
 });
 function nigeriaStateName(value){const v=String(value||"").trim().toUpperCase();return v==="FCT"||v==="FCT ABUJA"||v==="FEDERAL CAPITAL TERRITORY"?"Federal Capital Territory":(nigeriaLocationsCache?.states||[]).find(s=>s.name.toUpperCase()===v)?.name||"";}
 function statesForLga(name){return (nigeriaLocationsCache?.states||[]).find(s=>s.name===name)?.lgas||[];}
-const fulfilmentLocationObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,[data-store-record-edit]")||node.querySelector?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,[data-store-record-edit]"))enhanceFulfilmentLocationFields(node.parentElement||document);}});
+const fulfilmentLocationObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#logisticsPartnerForm,[data-store-record-edit]")||node.querySelector?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#logisticsPartnerForm,[data-store-record-edit]"))enhanceFulfilmentLocationFields(node.parentElement||document);}});
 fulfilmentLocationObserver.observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener("DOMContentLoaded",()=>enhanceFulfilmentLocationFields());
