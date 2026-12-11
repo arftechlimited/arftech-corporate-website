@@ -50,3 +50,12 @@ test("rejects receipt totals that do not reconcile with the verified Paystack ch
     async () => { throw new Error("provider_must_not_be_called"); });
   await assert.rejects(() => sender.send({ ...receipt, chargedKobo: 10000 }), /invalid_store_receipt/);
 });
+
+
+test("reports only the Resend HTTP status when the provider rejects a receipt", async () => {
+  const sender = new ResendGuestStoreReceiptSender("re_test_" + "x".repeat(30), "info@arftech.com.ng",
+    async () => new Response(JSON.stringify({ message: "sender not verified" }), {
+      status: 403, headers: { "content-type": "application/json" },
+    }));
+  await assert.rejects(() => sender.send(receipt), /store_receipt_provider_rejected_403/);
+});
