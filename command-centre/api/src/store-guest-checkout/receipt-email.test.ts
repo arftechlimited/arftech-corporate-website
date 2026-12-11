@@ -36,7 +36,7 @@ test("sends a branded ARFTECH receipt with line items, fee breakdown and idempot
   const result = await sender.send(receipt);
   assert.equal(result.providerMessageId, "resend-message-123");
   assert.equal(requestUrl, "https://api.resend.com/emails");
-  assert.equal(requestHeaders.get("Idempotency-Key"), "arftech-store-receipt-" + receipt.orderId);
+  assert.equal(requestHeaders.get("Idempotency-Key"), "arftech-store-receipt-" + receipt.orderId + "-customer");
   assert.equal(requestBody.from, "info@arftech.com.ng");
   assert.deepEqual(requestBody.to, ["buyer@example.com"]);
   assert.match(String(requestBody.subject), /ARF-20261211-4C0F2B6A/);
