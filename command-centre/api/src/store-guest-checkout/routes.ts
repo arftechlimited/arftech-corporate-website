@@ -120,8 +120,11 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
     try {
       const sent = await receiptSender.send(receipt);
       return res.status(200).json({ status: "sent", providerMessageId: sent.providerMessageId });
-    } catch {
-      return fail(res, 503, "receipt_delivery_temporarily_unavailable");
+    } catch (error) {
+      const code = error instanceof Error && /^store_receipt_provider_rejected_[1-5][0-9]{2}$/.test(error.message)
+        ? error.message : "store_receipt_delivery_failed";
+      console.error("arftech_guest_store_receipt_email_failed", { receiptType: receipt.receiptType, code });
+      return fail(res, 503, code);
     }
   });
 
