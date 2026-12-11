@@ -150,7 +150,7 @@
     const delivery = Number(order.delivery_total_kobo || 0);
     const fee = Number(order.paystack_fees_kobo ?? order.provider_fee_kobo ?? 0);
     const charged = Number(order.paystack_amount_kobo ?? order.provider_amount_kobo ?? (subtotal + delivery + fee));
-    if (order.payment_status !== "paid" || order.stock_commit_status !== "committed" ||
+    if (order.payment_status !== "paid" ||
         !Number.isSafeInteger(charged) || charged <= 0 ||
         charged !== subtotal + delivery + fee || !items.length) {
       throw new Error("A verified paid order is required before downloading its receipt.");
