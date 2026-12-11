@@ -3,6 +3,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { registerGuestPaystackRoutes } from "./paystack-routes.js";
+import type { GuestStoreReceiptSender } from "./receipt-email.js";
 import { canonicalizeNigerianLga, canonicalizeNigerianState } from "./nigeria-state-lgas.js";
 
 interface GuestTx {
@@ -66,7 +67,7 @@ function fail(res: express.Response, status: number, error: string) {
   return res.status(status).json({ error });
 }
 
-export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
+export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender) {
   const router = express.Router();
   router.use(rateLimit({ windowMs: 60_000, limit: 12, standardHeaders: "draft-8", legacyHeaders: false }));
 
@@ -255,6 +256,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
         `SELECT o.id,o.order_number,o.subtotal_kobo,o.delivery_total_kobo,o.grand_total_kobo,
                 o.delivery_quote_status,o.delivery_quote_amount_kobo,o.delivery_quote_provider,
                 o.delivery_quote_expires_at,o.payment_status,o.stock_commit_status,o.status,
+                o.paystack_reference,o.paystack_amount_kobo,o.paystack_fees_kobo,o.paystack_paid_at,
                 o.created_at,
                 COALESCE(json_agg(json_build_object(
                   'product_name',i.product_name,'quantity',i.quantity,
@@ -473,6 +475,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     database,
     process.env.PAYSTACK_SECRET_KEY,
     process.env.PAYSTACK_WEBHOOK_SECRET,
+    receiptSender,
   );
 
   return router;

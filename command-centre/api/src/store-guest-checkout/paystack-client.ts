@@ -2,6 +2,9 @@ export interface PaystackTransaction {
   status: string;
   reference: string;
   amount: number;
+  requested_amount: number;
+  fees: number;
+  paid_at?: string | null;
   currency: string;
   customer?: { email?: string | null } | null;
 }
@@ -91,6 +94,8 @@ export async function verifyPaystackTransaction(input: {
   });
   const data = await readPaystackResponse<PaystackTransaction>(response);
   if (!data || data.reference !== input.reference || !Number.isSafeInteger(data.amount)
+    || !Number.isSafeInteger(data.requested_amount) || !Number.isSafeInteger(data.fees)
+    || data.fees < 0 || data.amount !== data.requested_amount + data.fees
     || typeof data.status !== "string" || typeof data.currency !== "string") {
     throw new Error("paystack_invalid_verification_result");
   }

@@ -19,6 +19,8 @@ export interface PaystackSuccessfulCharge {
   status: string;
   reference: string;
   amount: number;
+  requested_amount: number;
+  fees: number;
   currency: string;
   paid_at?: string | null;
   customer?: { email?: string | null } | null;
@@ -33,7 +35,11 @@ export function isPaystackChargeForOrder(
     && typeof charge.reference === "string"
     && charge.reference === expected.reference
     && Number.isSafeInteger(charge.amount)
-    && charge.amount === expected.amountKobo
+    && Number.isSafeInteger(charge.requested_amount)
+    && Number.isSafeInteger(charge.fees)
+    && charge.requested_amount === expected.amountKobo
+    && charge.fees >= 0
+    && charge.amount === charge.requested_amount + charge.fees
     && charge.currency === "NGN"
     && typeof charge.customer?.email === "string"
     && charge.customer.email.toLowerCase() === expected.email.toLowerCase();
