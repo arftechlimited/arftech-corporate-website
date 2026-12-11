@@ -336,6 +336,9 @@
       if (order.payment_status === "paid" && order.stock_commit_status === "committed") {
         message.textContent = "Payment successful. Your order is confirmed and stock has been secured. Your ARFTECH receipt will be sent to your checkout email. ARFTECH will contact you about delivery.";
         retry.hidden = true;
+      } else if (order.payment_status === "paid") {
+        message.textContent = "Paystack has confirmed your payment. This order needs a delivery or stock review before fulfilment. Your payment receipt will be sent to your checkout email. Do not pay again; ARFTECH will follow up."; 
+        retry.hidden = true;
       } else if (order.payment_status === "failed" || payment.payment === "failed") {
         message.textContent = "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.";
         retry.hidden = true;
