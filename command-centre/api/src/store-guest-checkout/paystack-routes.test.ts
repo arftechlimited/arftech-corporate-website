@@ -45,6 +45,7 @@ function reconciliationDatabase(options: { quoteExpiresAt?: Date; reservationExp
           if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations")) {
             return { rows: [{ id: "6c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a" }] };
           }
+          if (sql.includes("INSERT INTO public.store_guest_order_receipts")) return { rows: [] };
           if (sql.includes("INSERT INTO public.store_guest_order_payment_events")) {
             return { rows: [{ id: "7c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", processing_status: "received" }] };
           }
@@ -122,4 +123,5 @@ test("valid verified Paystack charge commits stock and marks the payment event p
   assert.ok(calls.some(call => call.sql.includes("UPDATE public.catalogue_checkout_stock_reservations")));
   assert.ok(calls.some(call => call.sql.includes("SET payment_status='paid',stock_commit_status='committed',status='paid'")));
   assert.ok(calls.some(call => call.sql.includes("processing_status='processed'")));
+  assert.ok(calls.some(call => call.sql.includes("INSERT INTO public.store_guest_order_receipts")));
 });
