@@ -1,6 +1,10 @@
 -- Durable, idempotent email receipts for verified guest-store payments.
 BEGIN;
 
+ALTER TABLE public.store_guest_order_payment_events
+  ADD COLUMN IF NOT EXISTS verified_requested_amount_kobo bigint,
+  ADD COLUMN IF NOT EXISTS verified_fees_kobo bigint;
+
 ALTER TABLE public.store_guest_orders
   ADD COLUMN IF NOT EXISTS paystack_amount_kobo bigint,
   ADD COLUMN IF NOT EXISTS paystack_fees_kobo bigint NOT NULL DEFAULT 0,
@@ -11,6 +15,12 @@ ALTER TABLE public.store_guest_orders
     CHECK (paystack_amount_kobo IS NULL OR paystack_amount_kobo > 0),
   ADD CONSTRAINT store_guest_orders_paystack_fees_check
     CHECK (paystack_fees_kobo >= 0);
+
+ALTER TABLE public.store_guest_order_payment_events
+  ADD CONSTRAINT store_guest_payment_events_requested_amount_check
+    CHECK (verified_requested_amount_kobo IS NULL OR verified_requested_amount_kobo > 0),
+  ADD CONSTRAINT store_guest_payment_events_fees_check
+    CHECK (verified_fees_kobo IS NULL OR verified_fees_kobo >= 0);
 
 CREATE TABLE IF NOT EXISTS public.store_guest_order_receipts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
