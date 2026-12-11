@@ -404,6 +404,40 @@ test("existing Store payment recovery is super-admin-only and sends only fixed r
   assert.equal(sentHeaders?.get("x-arftech-store-operator"),"staff-e2e");
 });
 
+test("existing paid payments recover expired stock reservations through the platform stock endpoint", async () => {
+  const calls: Array<{url:string; body:unknown}> = [];
+  const secret = "x".repeat(48);
+  const router = createStoreFulfilmentRouter({
+    platformApiBaseUrl: "https://api.arftech.com.ng",
+    operationsSecret: secret,
+    fetcher: async (input, init) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({url,body});
+      if (url.endsWith("/api/internal/store/payments/reconcile")) {
+        return new Response(JSON.stringify({results:[
+          {reference_suffix:"f322b15b",status:"error",error:"paid_order_requires_stock_reconciliation"},
+          {reference_suffix:"7f8e9052",status:"error",error:"paid_order_requires_stock_reconciliation"},
+        ]}), {status:200});
+      }
+      return new Response(JSON.stringify({status:"committed"}), {status:200});
+    },
+  });
+  await withServer(router, async base => {
+    const response = await fetch(base + "/api/store-fulfilment/payments/reconcile-existing", {
+      method:"POST",headers:{"content-type":"application/json"},body:"{}",
+    });
+    assert.equal(response.status,200);
+    const payload = await response.json() as {results:Array<{status:string;stock?:string}>};
+    assert.deepEqual(payload.results.map(row=>row.stock),["committed","committed"]);
+  }, ["super_admin"]);
+  assert.equal(calls.length,3);
+  assert.equal(calls[1]!.url,"https://api.arftech.com.ng/api/internal/store/orders/67320431-3b9d-4dc4-bedf-d5aeb2df8dc4/reconcile-stock");
+  assert.deepEqual(calls[1]!.body,{orderId:"67320431-3b9d-4dc4-bedf-d5aeb2df8dc4"});
+  assert.equal(calls[2]!.url,"https://api.arftech.com.ng/api/internal/store/orders/260c8aa5-1717-4592-a6b7-198d938dda4d/reconcile-stock");
+  assert.deepEqual(calls[2]!.body,{orderId:"260c8aa5-1717-4592-a6b7-198d938dda4d"});
+});
+
 test("ordinary staff cannot trigger existing Store payment recovery", async () => {
   let providerCalls = 0;
   const router = createStoreFulfilmentRouter({
