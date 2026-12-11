@@ -265,11 +265,94 @@ export async function settleVerifiedCharge(
   });
 }
 
+
+async function deliverGuestStoreReceipt(
+  database: PaymentDatabase,
+  reference: string,
+  sender?: GuestStoreReceiptSender,
+): Promise<void> {
+  if (!sender) return;
+  let receiptId: string | undefined;
+  try {
+    const claimed = await database.query<{ id: string; order_id: string; recipient_email: string }>(
+      `UPDATE public.store_guest_order_receipts
+       SET status='sending',attempts=attempts+1,updated_at=now()
+       WHERE paystack_reference=$1 AND attempts<5
+         AND ((status IN ('pending','failed') AND next_attempt_at<=now())
+           OR (status='sending' AND updated_at<now()-interval '5 minutes'))
+       RETURNING id,order_id,recipient_email`,
+      [reference],
+    );
+    const outbox = claimed.rows[0];
+    if (!outbox) return;
+    receiptId = outbox.id;
+    const result = await database.query<{
+      order_id: string; order_number: string; customer_full_name: string; customer_phone: string;
+      delivery_address: string; delivery_city: string; delivery_state: string;
+      subtotal_kobo: string | number; delivery_total_kobo: string | number;
+      paystack_fees_kobo: string | number; paystack_amount_kobo: string | number;
+      paystack_paid_at: string | Date | null; paystack_reference: string;
+      lines: Array<{ productName: string; quantity: number; unitPriceKobo: number; lineTotalKobo: number }>;
+    }>(
+      `SELECT o.id AS order_id,o.order_number,o.customer_full_name,o.customer_phone,
+              o.delivery_address,o.delivery_city,o.delivery_state,o.subtotal_kobo,o.delivery_total_kobo,
+              o.paystack_fees_kobo,o.paystack_amount_kobo,o.paystack_paid_at,o.paystack_reference,
+              COALESCE(json_agg(json_build_object(
+                'productName',i.product_name,'quantity',i.quantity,
+                'unitPriceKobo',(i.unit_price*100)::bigint,'lineTotalKobo',i.line_total_kobo
+              ) ORDER BY i.created_at) FILTER (WHERE i.id IS NOT NULL),'[]'::json) AS lines
+       FROM public.store_guest_orders o
+       LEFT JOIN public.store_guest_order_items i ON i.order_id=o.id
+       WHERE o.id=$1::uuid AND o.paystack_reference=$2
+         AND o.payment_status='paid' AND o.status IN ('paid','payment_reconciliation_required')
+       GROUP BY o.id`,
+      [outbox.order_id, reference],
+    );
+    const row = result.rows[0];
+    if (!row || !row.paystack_amount_kobo) throw new Error("verified_receipt_order_unavailable");
+    const receipt: GuestStoreReceipt = {
+      orderId: row.order_id,
+      orderNumber: row.order_number,
+      recipient: outbox.recipient_email,
+      customerName: row.customer_full_name,
+      phone: row.customer_phone,
+      deliveryAddress: row.delivery_address,
+      deliveryCity: row.delivery_city,
+      deliveryState: row.delivery_state,
+      subtotalKobo: Number(row.subtotal_kobo),
+      deliveryKobo: Number(row.delivery_total_kobo),
+      paystackFeeKobo: Number(row.paystack_fees_kobo),
+      chargedKobo: Number(row.paystack_amount_kobo),
+      reference: row.paystack_reference,
+      paidAt: row.paystack_paid_at ? new Date(row.paystack_paid_at).toISOString() : null,
+      lines: row.lines,
+    };
+    const sent = await sender.send(receipt);
+    await database.query(
+      `UPDATE public.store_guest_order_receipts
+       SET status='sent',provider_message_id=$2,last_error_code=NULL,sent_at=now(),updated_at=now()
+       WHERE id=$1::uuid AND status='sending'`,
+      [receiptId, sent.providerMessageId],
+    );
+  } catch {
+    if (receiptId) {
+      await database.query(
+        `UPDATE public.store_guest_order_receipts
+         SET status='failed',last_error_code='provider_delivery_failed',
+             next_attempt_at=now()+interval '5 minutes',updated_at=now()
+         WHERE id=$1::uuid AND status='sending'`,
+        [receiptId],
+      ).catch(() => undefined);
+    }
+  }
+}
+
 export function registerGuestPaystackRoutes(
   router: Router,
   database: PaymentDatabase | undefined,
   secretKey: string | undefined,
   webhookSecret: string | undefined,
+  receiptSender?: GuestStoreReceiptSender,
 ): void {
   router.post("/guest-orders/:orderId/paystack/initialize", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -376,8 +459,14 @@ export function registerGuestPaystackRoutes(
       })) return fail(res, 409, "paystack_transaction_not_confirmed");
       const result = await settleVerifiedCharge(database, id.data, order.paystack_reference,
         "server_verify", verified);
-      if (result === "paid" || result === "duplicate") return res.status(200).json({ status: "paid", reference: order.paystack_reference });
-      if (result === "reconciliation_required") return res.status(202).json({ status: "payment_reconciliation_required", reference: order.paystack_reference });
+      if (result === "paid" || result === "duplicate") {
+        await deliverGuestStoreReceipt(database, order.paystack_reference, receiptSender);
+        return res.status(200).json({ status: "paid", reference: order.paystack_reference });
+      }
+      if (result === "reconciliation_required") {
+        await deliverGuestStoreReceipt(database, order.paystack_reference, receiptSender);
+        return res.status(202).json({ status: "payment_reconciliation_required", reference: order.paystack_reference });
+      }
       return fail(res, 409, "paystack_transaction_not_confirmed");
     } catch {
       return fail(res, 503, "paystack_verification_temporarily_unavailable");
@@ -411,8 +500,14 @@ export function registerGuestPaystackRoutes(
       })) return fail(res, 409, "paystack_transaction_not_confirmed");
       const result = await settleVerifiedCharge(database, order.id, reference,
         "charge.success", verified);
-      if (result === "paid" || result === "duplicate") return res.status(200).json({ received: true, status: result });
-      if (result === "reconciliation_required") return res.status(200).json({ received: true, status: "payment_reconciliation_required" });
+      if (result === "paid" || result === "duplicate") {
+        await deliverGuestStoreReceipt(database, reference, receiptSender);
+        return res.status(200).json({ received: true, status: result });
+      }
+      if (result === "reconciliation_required") {
+        await deliverGuestStoreReceipt(database, reference, receiptSender);
+        return res.status(200).json({ received: true, status: "payment_reconciliation_required" });
+      }
       return fail(res, 409, "paystack_transaction_not_confirmed");
     } catch {
       return fail(res, 503, "paystack_webhook_temporarily_unavailable");
