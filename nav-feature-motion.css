@@ -262,3 +262,19 @@ main > .header-shortcuts .header-shortcut:focus-visible{outline:3px solid #fff;o
 @media(prefers-reduced-motion:reduce){
   main > .header-shortcuts .header-shortcut{transition:none}
 }
+
+
+/* Bring the homepage hero introduction closer to the sticky customer shortcuts. */
+@media (min-width: 641px) {
+  main#main-content > .hero .hero-content {
+    transform: translateY(-30px);
+  }
+}
+@media (max-width: 640px) {
+  main#main-content > .hero {
+    padding-top: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main#main-content > .hero .hero-content { transform: none; }
+}
