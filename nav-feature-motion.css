@@ -304,3 +304,65 @@ main > .header-shortcuts .header-shortcut-digital{
 @media(max-width:480px){
   main > .header-shortcuts{top:2px;margin-top:2px}
 }
+
+
+/* Center the full brand descriptor and frame it with matching separator dots. */
+#main-content > .hero .hero-content > .eyebrow{
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  flex-wrap:wrap;
+  margin-inline:auto;
+  letter-spacing:.13em;
+}
+
+/* Matched ARFTECH green glow and gentle moving sheen for both sticky shortcuts. */
+main > .header-shortcuts .header-shortcut,
+main > .header-shortcuts .header-shortcut-digital{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:linear-gradient(120deg,#087a43 0%,#075c36 52%,#087a43 100%);
+  border:1px solid rgba(116,255,174,.9);
+  box-shadow:0 0 10px rgba(0,210,105,.28),0 0 22px rgba(0,210,105,.16),
+    inset 0 1px 0 rgba(255,255,255,.2);
+  animation:arf-shortcut-glow 3.2s ease-in-out infinite;
+}
+main > .header-shortcuts .header-shortcut-digital{
+  animation-delay:-1.6s;
+}
+main > .header-shortcuts .header-shortcut:before,
+main > .header-shortcuts .header-shortcut-digital:before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-1px;
+  pointer-events:none;
+  background:linear-gradient(105deg,transparent 28%,rgba(255,255,255,.32) 48%,transparent 68%);
+  transform:translateX(-140%);
+  animation:arf-shortcut-glow-sheen 4.8s ease-in-out infinite;
+}
+main > .header-shortcuts .header-shortcut-digital:before{animation-delay:-2.4s}
+main > .header-shortcuts .header-shortcut:hover,
+main > .header-shortcuts .header-shortcut-digital:hover{
+  transform:translateY(-3px) scale(1.025);
+  border-color:#c5ffdc;
+  box-shadow:0 0 14px rgba(0,255,128,.55),0 0 32px rgba(0,210,105,.3),
+    inset 0 1px 0 rgba(255,255,255,.26);
+}
+@keyframes arf-shortcut-glow{
+  0%,100%{box-shadow:0 0 8px rgba(0,210,105,.24),0 0 18px rgba(0,210,105,.13),inset 0 1px 0 rgba(255,255,255,.18)}
+  50%{box-shadow:0 0 15px rgba(0,255,128,.48),0 0 30px rgba(0,210,105,.27),inset 0 1px 0 rgba(255,255,255,.25)}
+}
+@keyframes arf-shortcut-glow-sheen{
+  0%,62%{transform:translateX(-140%)}
+  84%,100%{transform:translateX(140%)}
+}
+@media(prefers-reduced-motion:reduce){
+  main > .header-shortcuts .header-shortcut,
+  main > .header-shortcuts .header-shortcut-digital,
+  main > .header-shortcuts .header-shortcut:before,
+  main > .header-shortcuts .header-shortcut-digital:before{animation:none}
+}
