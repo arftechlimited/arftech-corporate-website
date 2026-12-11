@@ -61,14 +61,16 @@ test("verifies a transaction server-side and returns only a matching reference r
       requestedUrl = String(url);
       authorization = new Headers(init?.headers).get("authorization") || "";
       return response({ status: true, data: {
-        status: "success", reference: "ARF-ORDER-123", amount: 105000,
-        currency: "NGN", customer: { email: "buyer@example.com" },
+        status: "success", reference: "ARF-ORDER-123", amount: 106530,
+        requested_amount: 105000, fees: 1530, currency: "NGN", customer: { email: "buyer@example.com" },
       } });
     },
   });
   assert.equal(requestedUrl, "https://api.paystack.co/transaction/verify/ARF-ORDER-123");
   assert.equal(authorization, "Bearer sk_live_" + "y".repeat(40));
-  assert.equal(result.amount, 105000);
+  assert.equal(result.amount, 106530);
+  assert.equal(result.requested_amount, 105000);
+  assert.equal(result.fees, 1530);
 });
 
 test("rejects invalid references, provider errors, and reference substitution", async () => {
@@ -83,7 +85,7 @@ test("rejects invalid references, provider errors, and reference substitution", 
   await assert.rejects(() => verifyPaystackTransaction({
     secretKey: "sk_live_" + "y".repeat(40), reference: "ARF-1",
     fetcher: async () => response({ status: true, data: {
-      status: "success", reference: "OTHER", amount: 100, currency: "NGN",
+      status: "success", reference: "OTHER", amount: 100, requested_amount: 100, fees: 0, currency: "NGN",
     } }),
   }), /paystack_invalid_verification_result/);
 });
