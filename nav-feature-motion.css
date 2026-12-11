@@ -1,0 +1,36 @@
+/* ARFTECH primary destination navigation: distinctive, restrained motion and accessible focus states. */
+.site-header .nav .nav-feature.nav-store,
+.site-header .nav .nav-feature.nav-digital{
+  position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;
+  gap:13px;min-height:43px;padding:0 17px;border:1px solid rgba(49,200,120,.48);
+  border-radius:7px;background:linear-gradient(115deg,rgba(0,166,81,.19),rgba(0,166,81,.055));
+  color:#f7fff9;font-weight:700;letter-spacing:.01em;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(0,166,81,.04),0 7px 22px rgba(0,0,0,.12);
+  transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease,background .25s ease;
+}
+.site-header .nav .nav-feature.nav-store:before,
+.site-header .nav .nav-feature.nav-digital:before{
+  content:"";position:absolute;z-index:-1;inset:0;transform:translateX(-130%) skewX(-18deg);
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);
+  animation:arf-nav-sheen 5.8s ease-in-out infinite;
+}
+.site-header .nav .nav-feature.nav-digital{border-color:rgba(135,196,255,.42);background:linear-gradient(115deg,rgba(38,112,171,.22),rgba(0,166,81,.07));}
+.site-header .nav .nav-feature.nav-store b,.site-header .nav .nav-feature.nav-digital b{color:#55e69a;font-size:17px;transition:transform .25s ease}
+.site-header .nav .nav-feature.nav-digital b{color:#9bd2ff}
+.site-header .nav .nav-feature.nav-store:hover,.site-header .nav .nav-feature.nav-digital:hover{
+  color:#fff;transform:translateY(-3px);border-color:#48dc8d;
+  background:linear-gradient(115deg,rgba(0,166,81,.34),rgba(0,166,81,.12));
+  box-shadow:0 10px 28px rgba(0,166,81,.18),0 0 0 1px rgba(49,200,120,.15);
+}
+.site-header .nav .nav-feature.nav-digital:hover{border-color:#9bd2ff;box-shadow:0 10px 28px rgba(38,112,171,.2),0 0 0 1px rgba(155,210,255,.14)}
+.site-header .nav .nav-feature.nav-store:hover b,.site-header .nav .nav-feature.nav-digital:hover b{transform:translate(3px,-2px)}
+.site-header .nav .nav-feature.nav-store:focus-visible,.site-header .nav .nav-feature.nav-digital:focus-visible{outline:3px solid #8af0b5;outline-offset:4px}
+@keyframes arf-nav-sheen{0%,62%{transform:translateX(-130%) skewX(-18deg)}82%,100%{transform:translateX(130%) skewX(-18deg)}}
+@media(max-width:1100px) and (min-width:901px){.nav{gap:17px}.nav .nav-feature.nav-store,.nav .nav-feature.nav-digital{padding-inline:12px;gap:8px}}
+@media(max-width:900px){
+ .site-header .nav .nav-feature.nav-store,.site-header .nav .nav-feature.nav-digital{width:100%;min-height:50px;justify-content:space-between;padding:0 18px;border-radius:8px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+ .site-header .nav .nav-feature.nav-store:before,.site-header .nav .nav-feature.nav-digital:before{animation:none}
+ .site-header .nav .nav-feature.nav-store,.site-header .nav .nav-feature.nav-digital,.site-header .nav .nav-feature b{transition:none}
+}
