@@ -114,7 +114,6 @@ function storeFulfilmentView(){
  (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="deliveryAgreementForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Customer name<input name="customerName" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" max="1000000" required></label><label>Maximum units (optional)<input name="maximumUnits" type="number" min="1" max="1000000"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" inputmode="decimal" required placeholder="e.g. 250"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" inputmode="decimal" value="0"></label><label>Valid from<input name="validFrom" type="date" required></label><label>Valid until<input name="validUntil" type="date" required></label><label class="wide-field">Notes<input name="notes" maxlength="500"></label><div class="form-actions"><button class="primary-button" type="submit">Register agreement</button><span class="form-feedback" id="deliveryAgreementFeedback" role="status"></span></div></form>':'')+
  '<div id="deliveryAgreementList" class="store-fulfilment-orders"><div class="empty-state">Loading delivery agreements…</div></div>'+
  '<form class="admin-form" id="bulkDeliveryQuoteForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Quantity<input name="quantity" type="number" min="1" max="1000000" required></label><div class="form-actions"><button class="primary-button" type="submit">Calculate contract quote</button><span class="form-feedback" id="bulkDeliveryQuoteFeedback" role="status"></span></div></form></section>'+
- (currentUser&&currentUser.roles.includes("super_admin")?'<section class="panel"><h3>Existing payment recovery</h3><p class="panel-sub">Re-check the two existing successful Paystack transactions directly with Paystack. This action does not accept a customer-supplied payment status and does not initiate a new charge.</p><button type="button" class="primary-button" id="reconcileExistingStorePayments">Verify existing payments</button><span class="form-feedback" id="storePaymentRecoveryFeedback" role="status"></span></section>':'')+
  '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section>' +
  '<section class="panel"><div class="admin-toolbar"><div><h3>Customer payment receipts</h3><p class="panel-sub">Receipt delivery status from the live customer-platform order records. Failed jobs retry automatically; repeated failures require manual review.</p></div><button class="secondary-button" id="refreshStoreReceipts" type="button">Refresh receipts</button></div><div id="storeReceiptStatus" class="store-fulfilment-orders"><div class="empty-state">Loading receipt delivery status…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
 }
@@ -1153,21 +1152,10 @@ document.addEventListener("submit",async event=>{
   await loadStoreFulfilment();
  }catch(error){feedback.textContent=error.message;submit.disabled=false;}
 });
-document.addEventListener("click",async event=>{
- if(event.target.closest("#reconcileExistingStorePayments")){
-  const button=event.target.closest("#reconcileExistingStorePayments"),feedback=$("#storePaymentRecoveryFeedback");
-  if(!button||!feedback)return;
-  button.disabled=true;feedback.textContent="Contacting Paystack to verify the existing transactions…";
-  try{
-   const result=await api("/api/store-fulfilment/payments/reconcile-existing",{method:"POST",body:"{}"});
-   const rows=Array.isArray(result.results)?result.results:[];
-   feedback.textContent=rows.length?rows.map(row=>"…"+String(row.reference_suffix||"").slice(-8)+": "+String(row.status||"unknown")+(row.error? " ("+String(row.error)+")":"")).join(" · "):"No reconciliation results were returned.";
-   await loadStoreFulfilment();
-  }catch(error){feedback.textContent=error.message;}
-  finally{button.disabled=false;}
- }
- if(event.target.closest("#refreshStoreFulfilment"))loadStoreFulfilment();
+document.addEventListener("click",event=>{
+ if(event.target.closest("#refreshStoreFulfilment")){loadStoreFulfilment();loadStoreReceiptStatus();}
 });
+
 document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-NG",{weekday:"short",day:"numeric",month:"short",year:"numeric"}).format(new Date());
