@@ -14,6 +14,7 @@ interface StockDatabase {
 const Uuid = z.string().uuid();
 function isApprovedFreeShippingPair(productId: string, locationId: string): boolean {
   return (productId === "4ca0733e-30e8-4158-be16-e124d20f4b42" && locationId === "1af609f9-ca91-423f-9dcf-7bbda74c6724") ||
+    (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "0e01296a-404a-4c1b-b27b-4c7e5471be42") ||
     (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554");
 }
 const ReserveSchema = z.object({
@@ -76,10 +77,10 @@ export function createCatalogueStockReservationRouter(
     try {
       const result = await db.query<{
         id:string; state:string; city:string; stock_location:string; dispatch_point:string;
-        unit_price:string; stock_quantity:number;
+        unit_price:string; stock_quantity:number; free_shipping:boolean;
       }>(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,
-                l.unit_price::text AS unit_price,l.stock_quantity
+                l.unit_price::text AS unit_price,l.stock_quantity,l.free_shipping
          FROM public.catalogue_product_locations l
          JOIN public.catalogue_products p ON p.id=l.product_id
          JOIN public.organisations o ON o.id=p.organisation_id
@@ -93,6 +94,7 @@ export function createCatalogueStockReservationRouter(
       res.status(200).json({ locations: result.rows.map(row => ({
         id:row.id,state:row.state,city:row.city,stockLocation:row.stock_location,
         dispatchPoint:row.dispatch_point,unitPrice:row.unit_price,stockQuantity:Number(row.stock_quantity),
+        freeShipping:row.free_shipping === true && isApprovedFreeShippingPair(productId, row.id),
       })) });
     } catch {
       replyError(res, 503, "product_locations_temporarily_unavailable");
