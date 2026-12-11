@@ -31,8 +31,6 @@ interface PaymentOrder {
   delivery_address?: string;
   delivery_city?: string;
   delivery_state?: string;
-  subtotal_kobo?: string | number;
-  delivery_total_kobo?: string | number;
   paystack_fees_kobo?: string | number;
   paystack_amount_kobo?: string | number;
   paystack_paid_at?: string | Date | null;
