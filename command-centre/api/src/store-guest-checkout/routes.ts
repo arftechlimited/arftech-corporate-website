@@ -172,7 +172,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
                AND (lower(l.city) IN ('zuba','gwagwalada')
                     OR lower(l.stock_location) LIKE '%zuba%' OR lower(l.stock_location) LIKE '%gwagwalada%'
                     OR lower(l.dispatch_point) LIKE '%zuba%' OR lower(l.dispatch_point) LIKE '%gwagwalada%')
-             ORDER BY CASE WHEN lower(l.city)='zuba' THEN 0 ELSE 1 END,l.id
+             ORDER BY
+               CASE WHEN l.id='0e01296a-404a-4c1b-b27b-4c7e5471be42'::uuid THEN 0 ELSE 1 END,
+               CASE WHEN l.free_shipping=true THEN 0 ELSE 1 END,
+               l.stock_quantity DESC,l.id
              LIMIT 1 FOR UPDATE OF l`,
             [productId],
           );
