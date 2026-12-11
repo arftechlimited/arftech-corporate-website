@@ -177,7 +177,7 @@
       "Your order is confirmed and stock has been secured.",
       "ARFTECH LIMITED - Building practical technology for a connected world"
     ];
-    const safe = value => String(value).normalize("NFKD").replace(/[^\\x20-\\x7E]/g, " ").replace(/\\\\/g, "\\\\\\\\").replace(/\\(/g, "\\\\(").replace(/\\)/g, "\\\\)");
+    const safe = value => String(value).normalize("NFKD").replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
     const wrapped = lines.flatMap(line => {
       const value = String(line);
       if (value.length <= 82) return [value];
@@ -194,22 +194,22 @@
     chunks.forEach((chunk, index) => {
       const pageId = 4 + index * 2;
       const contentId = pageId + 1;
-      const stream = "BT\\n/F1 11 Tf\\n50 790 Td\\n" + chunk.map((line, lineIndex) =>
-        (lineIndex ? "0 -15 Td\\n" : "") + "(" + safe(line) + ") Tj"
-      ).join("\\n") + "\\nET";
+      const stream = "BT\n/F1 11 Tf\n50 790 Td\n" + chunk.map((line, lineIndex) =>
+        (lineIndex ? "0 -15 Td\n" : "") + "(" + safe(line) + ") Tj"
+      ).join("\n") + "\nET";
       objects[pageId] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>";
-      objects[contentId] = "<< /Length " + new TextEncoder().encode(stream).length + " >>\\nstream\\n" + stream + "\\nendstream";
+      objects[contentId] = "<< /Length " + new TextEncoder().encode(stream).length + " >>\nstream\n" + stream + "\nendstream";
     });
-    let pdf = "%PDF-1.4\\n";
+    let pdf = "%PDF-1.4\n";
     const offsets = [0];
     for (let id = 1; id < objects.length; id++) {
       offsets[id] = new TextEncoder().encode(pdf).length;
-      pdf += id + " 0 obj\\n" + objects[id] + "\\nendobj\\n";
+      pdf += id + " 0 obj\n" + objects[id] + "\nendobj\n";
     }
     const xrefOffset = new TextEncoder().encode(pdf).length;
-    pdf += "xref\\n0 " + objects.length + "\\n0000000000 65535 f \\n";
-    for (let id = 1; id < objects.length; id++) pdf += String(offsets[id]).padStart(10, "0") + " 00000 n \\n";
-    pdf += "trailer\\n<< /Size " + objects.length + " /Root 1 0 R >>\\nstartxref\\n" + xrefOffset + "\\n%%EOF";
+    pdf += "xref\n0 " + objects.length + "\n0000000000 65535 f \n";
+    for (let id = 1; id < objects.length; id++) pdf += String(offsets[id]).padStart(10, "0") + " 00000 n \n";
+    pdf += "trailer\n<< /Size " + objects.length + " /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF";
     return new Blob([pdf], { type: "application/pdf" });
   }
   function downloadReceiptPdf(order) {
