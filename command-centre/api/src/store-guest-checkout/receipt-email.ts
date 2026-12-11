@@ -118,7 +118,7 @@ export class ResendGuestStoreReceiptSender implements GuestStoreReceiptSender {
       signal: AbortSignal.timeout(10_000),
       redirect: "error",
     });
-    if (!response.ok) throw new Error("store_receipt_provider_rejected");
+    if (!response.ok) throw new Error("store_receipt_provider_rejected_" + response.status);
     const body = await response.json() as { id?: unknown };
     if (typeof body.id !== "string" || !body.id || body.id.length > 256) {
       throw new Error("store_receipt_provider_response_invalid");
