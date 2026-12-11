@@ -96,3 +96,59 @@
 @media(prefers-reduced-motion:reduce){
  .site-header .header-shortcuts .header-shortcut,.site-header .header-shortcuts .header-shortcut:before{animation:none;transition:none}
 }
+
+
+/* Persistent, equal-size destination shortcuts with truly centered labels. */
+.site-header .header-shortcuts{
+  position:fixed;z-index:1000;left:50%;bottom:max(16px,env(safe-area-inset-bottom));
+  width:min(620px,calc(100vw - 28px));margin:0;padding:0;
+  display:flex;align-items:stretch;justify-content:center;gap:12px;
+  transform:translateX(-50%);pointer-events:none;
+}
+.site-header .header-shortcuts .header-shortcut,
+.site-header .header-shortcuts .header-shortcut-digital{
+  box-sizing:border-box;position:relative;flex:1 1 0;width:0;min-width:0;
+  min-height:58px;height:58px;padding:8px 42px;
+  display:flex;align-items:center;justify-content:center;
+  text-align:center;border-radius:12px;font-size:14px;line-height:1.12;
+  pointer-events:auto;
+}
+.site-header .header-shortcuts .header-shortcut span{
+  display:block;width:100%;margin:0;text-align:center;
+  white-space:normal;overflow-wrap:anywhere;
+}
+.site-header .header-shortcuts .header-shortcut svg{
+  position:absolute;left:15px;top:50%;transform:translateY(-50%);
+  width:19px;height:19px;margin:0;
+}
+.site-header .header-shortcuts .header-shortcut:hover{
+  transform:translateY(-4px) scale(1.015);
+}
+.site-header .header-shortcuts .header-shortcut:active{
+  transform:translateY(-1px) scale(.985);
+}
+body{padding-bottom:92px}
+@media(max-width:640px){
+  .site-header .header-shortcuts{
+    width:calc(100vw - 24px);gap:8px;
+    bottom:max(12px,env(safe-area-inset-bottom));
+  }
+  .site-header .header-shortcuts .header-shortcut,
+  .site-header .header-shortcuts .header-shortcut-digital{
+    min-height:54px;height:54px;padding:7px 34px;
+    border-radius:11px;font-size:12px;gap:0;
+  }
+  .site-header .header-shortcuts .header-shortcut svg{
+    left:10px;width:17px;height:17px;
+  }
+}
+@media(max-width:360px){
+  .site-header .header-shortcuts{gap:6px;width:calc(100vw - 18px)}
+  .site-header .header-shortcuts .header-shortcut,
+  .site-header .header-shortcuts .header-shortcut-digital{padding-inline:28px;font-size:11px}
+  .site-header .header-shortcuts .header-shortcut svg{left:7px;width:15px;height:15px}
+}
+@media(prefers-reduced-motion:reduce){
+  .site-header .header-shortcuts .header-shortcut,
+  .site-header .header-shortcuts .header-shortcut:before{animation:none;transition:none}
+}
