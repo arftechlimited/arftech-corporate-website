@@ -235,7 +235,7 @@ export function createStoreFulfilmentRouter(options: {
       // commits through the catalogue stock service; it never edits stock rows.
       const orderByReferenceSuffix: Record<string, string> = {
         f322b15b: "67320431-3b9d-4dc4-bedf-d5aeb2df8dc4",
-        7f8e9052: "260c8aa5-1717-4592-a6b7-198d938dda4d",
+        "7f8e9052": "260c8aa5-1717-4592-a6b7-198d938dda4d",
       };
       const results = await Promise.all(data.results.map(async result => {
         if (result.status !== "error" || result.error !== "paid_order_requires_stock_reconciliation") return result;
