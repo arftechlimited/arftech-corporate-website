@@ -152,11 +152,12 @@ export function createCatalogueStockReservationRouter(
               `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping
                FROM public.catalogue_product_locations
                WHERE product_id=$1::uuid AND is_active=true
+                 AND stock_quantity > 0 AND unit_price > 0
                  AND lower(state) IN ('fct','federal capital territory')
                  AND (lower(city) IN ('zuba','gwagwalada')
                    OR lower(stock_location) LIKE '%zuba%' OR lower(stock_location) LIKE '%gwagwalada%'
                    OR lower(dispatch_point) LIKE '%zuba%' OR lower(dispatch_point) LIKE '%gwagwalada%')
-               ORDER BY CASE WHEN lower(city)='zuba' THEN 0 ELSE 1 END,id
+               ORDER BY stock_quantity DESC, CASE WHEN lower(city)='zuba' THEN 0 ELSE 1 END,id
                LIMIT 1 FOR UPDATE`,[input.productId]);
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('arftech_dispatch_location_unavailable'),{statusCode:409});
