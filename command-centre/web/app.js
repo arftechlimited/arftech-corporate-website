@@ -1133,7 +1133,7 @@ document.addEventListener("submit",async event=>{
   await loadStoreFulfilment();
  }catch(error){feedback.textContent=error.message;submit.disabled=false;}
 });
-document.addEventListener("click",event=>{
+document.addEventListener("click",async event=>{
  if(event.target.closest("#reconcileExistingStorePayments")){
   const button=event.target.closest("#reconcileExistingStorePayments"),feedback=$("#storePaymentRecoveryFeedback");
   if(!button||!feedback)return;
