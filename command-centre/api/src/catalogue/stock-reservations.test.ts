@@ -9,7 +9,7 @@ const secret = "stock-service-test-secret-with-at-least-32-bytes";
 const productId = "fe243086-6608-4e72-8be0-0b8d09e9af28";
 const orderId = "22222222-2222-4222-8222-222222222222";
 const customerId = "customer-user-123";
-const locationId = "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554";
+const locationId = "0e01296a-404a-4c1b-b27b-4c7e5471be42";
 const idempotencyKey = "a".repeat(64);
 
 function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true } = {}) {
