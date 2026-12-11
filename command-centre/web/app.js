@@ -58,7 +58,7 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
- else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); }
+ else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadDigitalServicePricing(); loadServiceCategories(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
@@ -115,7 +115,8 @@ function storeFulfilmentView(){
  '<div id="deliveryAgreementList" class="store-fulfilment-orders"><div class="empty-state">Loading delivery agreements…</div></div>'+
  '<form class="admin-form" id="bulkDeliveryQuoteForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Quantity<input name="quantity" type="number" min="1" max="1000000" required></label><div class="form-actions"><button class="primary-button" type="submit">Calculate contract quote</button><span class="form-feedback" id="bulkDeliveryQuoteFeedback" role="status"></span></div></form></section>'+
  (currentUser&&currentUser.roles.includes("super_admin")?'<section class="panel"><h3>Existing payment recovery</h3><p class="panel-sub">Re-check the two existing successful Paystack transactions directly with Paystack. This action does not accept a customer-supplied payment status and does not initiate a new charge.</p><button type="button" class="primary-button" id="reconcileExistingStorePayments">Verify existing payments</button><span class="form-feedback" id="storePaymentRecoveryFeedback" role="status"></span></section>':'')+
- '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
+ '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section>' +
+ '<section class="panel"><div class="admin-toolbar"><div><h3>Customer payment receipts</h3><p class="panel-sub">Receipt delivery status from the live customer-platform order records. Failed jobs retry automatically; repeated failures require manual review.</p></div><button class="secondary-button" id="refreshStoreReceipts" type="button">Refresh receipts</button></div><div id="storeReceiptStatus" class="store-fulfilment-orders"><div class="empty-state">Loading receipt delivery status…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
 }
 
 async function loadStoreGovernance(){
@@ -195,6 +196,25 @@ async function loadFreeDeliveryEntitlements(){
 function storeFulfilmentMoney(kobo){
  return '₦'+(Number(kobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
 }
+
+async function loadStoreReceiptStatus(){
+ const target=$("#storeReceiptStatus");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading receipt delivery status…</div>';
+ try{
+  const data=await api("/api/store-fulfilment/receipt-status");
+  const receipts=Array.isArray(data.receipts)?data.receipts:[];
+  if(!receipts.length){target.innerHTML='<div class="empty-state">No customer-platform receipt jobs yet. Receipts are queued after verified payment and stock commitment.</div>';return;}
+  const labels={sent:"SENT",pending:"PENDING",sending:"SENDING",failed:"RETRY QUEUED",manual_review:"MANUAL REVIEW"};
+  target.innerHTML=receipts.map(item=>{
+   const kind=item.receiptType==="company"?"Company copy":"Customer copy";
+   const status=String(item.status||"unknown");
+   const sent=item.sentAt?" · Sent "+new Date(item.sentAt).toLocaleString():"";
+   const error=item.lastErrorCode?" · "+item.lastErrorCode:"";
+   return '<article class="directory-row"><div><b>'+esc(item.orderNumber||"Store order")+' · '+esc(kind)+'</b><small>'+esc(item.recipientEmail||"")+' · Attempts: '+Number(item.attempts||0)+esc(sent)+esc(error)+'</small></div><span class="work-status '+esc(status)+'">'+esc(labels[status]||status.toUpperCase())+'</span></article>';
+  }).join("");
+ }catch(error){target.innerHTML='<div class="empty-state">Receipt status unavailable: '+esc(error.message)+'</div>';}
+}
+
 async function loadStoreFulfilment(){
  const target=$("#storeFulfilmentOrders");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading pending Store orders…</div>';
@@ -1644,7 +1664,8 @@ document.addEventListener("submit",event=>{
 });
 document.addEventListener("click",async event=>{
  const button=event.target.closest("button");if(!button)return;
- if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadFreeDeliveryEntitlements();loadStoreGovernance();loadDeliveryAgreements();loadStoreFulfilment();return;}
+ if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadFreeDeliveryEntitlements();loadStoreGovernance();loadDeliveryAgreements();loadStoreFulfilment();loadStoreReceiptStatus();return;}
+ if(button.id==="refreshStoreReceipts"){loadStoreReceiptStatus();return;}
  const deleteControl=button.closest("[data-store-delete]");
  if(deleteControl){
   const path=deleteControl.dataset.storeDelete,id=deleteControl.dataset.recordId;
