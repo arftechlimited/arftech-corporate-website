@@ -3,6 +3,7 @@ import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { registerGuestPaystackRoutes } from "./paystack-routes.js";
+import type { GuestStoreReceiptSender } from "./receipt-email.js";
 import { canonicalizeNigerianLga, canonicalizeNigerianState } from "./nigeria-state-lgas.js";
 
 interface GuestTx {
@@ -66,7 +67,7 @@ function fail(res: express.Response, status: number, error: string) {
   return res.status(status).json({ error });
 }
 
-export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
+export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender) {
   const router = express.Router();
   router.use(rateLimit({ windowMs: 60_000, limit: 12, standardHeaders: "draft-8", legacyHeaders: false }));
 
@@ -473,6 +474,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase) {
     database,
     process.env.PAYSTACK_SECRET_KEY,
     process.env.PAYSTACK_WEBHOOK_SECRET,
+    receiptSender,
   );
 
   return router;
