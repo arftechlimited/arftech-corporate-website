@@ -70,6 +70,19 @@ test("customer-platform receipt bridge sends only reconciled signed receipts", a
   }, sender as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[1], "s".repeat(40));
 });
 
+test("customer-platform receipt bridge returns a safe provider failure code for outbox retries", async () => {
+  const sender = { send: async () => { throw new Error("store_receipt_provider_rejected_403"); } };
+  await withServer(undefined, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/internal/customer-platform-receipt`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-store-operations-secret": "s".repeat(40) },
+      body: JSON.stringify(internalReceipt),
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "store_receipt_provider_rejected_403" });
+  }, sender as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[1], "s".repeat(40));
+});
+
 test("customer-platform company receipt is restricted to the ARFTECH information address", async () => {
   const sender = { send: async () => ({ providerMessageId: "must-not-send" }) };
   await withServer(undefined, async baseUrl => {
