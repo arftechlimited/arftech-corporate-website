@@ -14,6 +14,7 @@ interface StockDatabase {
 const Uuid = z.string().uuid();
 function isApprovedFreeShippingPair(productId: string, locationId: string): boolean {
   return (productId === "4ca0733e-30e8-4158-be16-e124d20f4b42" && locationId === "1af609f9-ca91-423f-9dcf-7bbda74c6724") ||
+    (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "0e01296a-404a-4c1b-b27b-4c7e5471be42") ||
     (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554");
 }
 const ReserveSchema = z.object({
