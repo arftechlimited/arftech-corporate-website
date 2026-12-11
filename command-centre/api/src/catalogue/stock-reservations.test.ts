@@ -183,7 +183,7 @@ test("public Store location feed requires the private stock-service secret and r
       return { rows: [{
         id: locationId, state: "Katsina", city: "Katsina",
         stock_location: "Warehouse A", dispatch_point: "Katsina depot",
-        unit_price: "1800.00", stock_quantity: 4,
+        unit_price: "1800.00", stock_quantity: 4, free_shipping: true,
       }] };
     },
     transaction: async () => { throw new Error("not_used"); },
@@ -196,13 +196,14 @@ test("public Store location feed requires the private stock-service secret and r
       headers: { "x-arftech-stock-service-secret": secret },
     });
     assert.equal(response.status, 200);
-    const body = await response.json() as { locations: Array<{id:string;state:string;stockQuantity:number}> };
+    const body = await response.json() as { locations: Array<{id:string;state:string;stockQuantity:number;freeShipping:boolean}> };
     assert.equal(body.locations.length, 1);
     const firstLocation = body.locations[0];
     assert.ok(firstLocation);
     assert.equal(firstLocation.id, locationId);
     assert.equal(firstLocation.state, "Katsina");
     assert.equal(firstLocation.stockQuantity, 4);
+    assert.equal(firstLocation.freeShipping, true);
   } finally { server.close(); await once(server, "close"); }
 });
 
