@@ -34,3 +34,65 @@
  .site-header .nav .nav-feature.nav-store:before,.site-header .nav .nav-feature.nav-digital:before{animation:none}
  .site-header .nav .nav-feature.nav-store,.site-header .nav .nav-feature.nav-digital,.site-header .nav .nav-feature b{transition:none}
 }
+
+
+/* Independent customer destination buttons: each link owns its surface and motion. */
+.site-header .header-shortcuts{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  flex:0 0 auto;margin-inline:clamp(10px,2vw,26px);
+}
+.site-header .header-shortcuts .header-shortcut{
+  position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;
+  gap:9px;min-height:46px;min-width:112px;padding:7px 13px;
+  border:1px solid rgba(65,220,137,.52);border-radius:9px;
+  color:#f7fff9;text-decoration:none;font-size:12px;font-weight:750;line-height:1.15;
+  background:linear-gradient(135deg,rgba(0,166,81,.22),rgba(0,166,81,.07));
+  box-shadow:0 7px 20px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.07);
+  overflow:hidden;transform:translateZ(0);
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),border-color .28s ease,box-shadow .28s ease,background .28s ease;
+  animation:arf-shortcut-float 4.8s ease-in-out infinite;
+}
+.site-header .header-shortcuts .header-shortcut-digital{
+  border-color:rgba(139,202,255,.55);
+  background:linear-gradient(135deg,rgba(37,112,174,.27),rgba(0,166,81,.07));
+  animation-delay:-2.4s;
+}
+.site-header .header-shortcuts .header-shortcut:before{
+  content:"";position:absolute;z-index:-1;inset:-1px;
+  background:linear-gradient(108deg,transparent 28%,rgba(255,255,255,.19) 48%,transparent 68%);
+  transform:translateX(-130%);animation:arf-shortcut-sweep 6s ease-in-out infinite;
+  pointer-events:none;
+}
+.site-header .header-shortcuts .header-shortcut-digital:before{animation-delay:-3s}
+.site-header .header-shortcuts .header-shortcut svg{
+  width:19px;height:19px;flex:0 0 19px;fill:none;stroke:currentColor;
+  stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
+}
+.site-header .header-shortcuts .header-shortcut-store svg{color:#58e69c}
+.site-header .header-shortcuts .header-shortcut-digital svg{color:#a5d7ff}
+.site-header .header-shortcuts .header-shortcut:hover{
+  transform:translateY(-4px) scale(1.025);border-color:#55e99b;
+  background:linear-gradient(135deg,rgba(0,166,81,.36),rgba(0,166,81,.13));
+  box-shadow:0 13px 30px rgba(0,166,81,.2),0 0 0 3px rgba(65,220,137,.08);
+}
+.site-header .header-shortcuts .header-shortcut-digital:hover{
+  border-color:#a5d7ff;background:linear-gradient(135deg,rgba(37,112,174,.4),rgba(0,166,81,.1));
+  box-shadow:0 13px 30px rgba(37,112,174,.22),0 0 0 3px rgba(139,202,255,.08);
+}
+.site-header .header-shortcuts .header-shortcut:active{transform:translateY(-1px) scale(.985)}
+.site-header .header-shortcuts .header-shortcut:focus-visible{outline:3px solid #8af0b5;outline-offset:4px}
+@keyframes arf-shortcut-float{0%,100%{translate:0 0}50%{translate:0 -2px}}
+@keyframes arf-shortcut-sweep{0%,68%{transform:translateX(-130%)}88%,100%{transform:translateX(130%)}}
+@media(max-width:1050px){
+ .site-header .header-shortcuts{gap:7px;margin-inline:8px}
+ .site-header .header-shortcuts .header-shortcut{min-width:0;min-height:42px;padding:6px 9px;font-size:11px}
+ .site-header .header-shortcuts .header-shortcut svg{width:17px;height:17px;flex-basis:17px}
+}
+@media(max-width:640px){
+ .site-header .header-shortcuts{gap:6px;margin-inline:auto 8px}
+ .site-header .header-shortcuts .header-shortcut{min-height:40px;padding:6px 8px;gap:6px;font-size:10px;border-radius:7px}
+ .site-header .header-shortcuts .header-shortcut svg{width:16px;height:16px;flex-basis:16px}
+}
+@media(prefers-reduced-motion:reduce){
+ .site-header .header-shortcuts .header-shortcut,.site-header .header-shortcuts .header-shortcut:before{animation:none;transition:none}
+}
