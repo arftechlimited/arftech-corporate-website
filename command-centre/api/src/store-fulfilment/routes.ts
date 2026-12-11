@@ -68,6 +68,40 @@ export function createStoreFulfilmentRouter(options: {
   const fetcher = options.fetcher || fetch;
   const database = options.database;
 
+  router.get("/store-fulfilment/receipt-status", requireAnyRole(...StaffRoles), async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!baseUrl || secret.length < 32) return res.status(503).json({ error: "receipt_status_not_configured" });
+    try {
+      const response = await fetcher(baseUrl + "/api/internal/store/receipts", {
+        method: "GET",
+        headers: { accept: "application/json", "x-arftech-store-operations-secret": secret },
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json().catch(() => ({})) as {
+        receipts?: Array<{
+          id?: string; order_id?: string; order_number?: string; receipt_type?: string;
+          recipient_email?: string; status?: string; attempts?: number; last_error_code?: string | null;
+          created_at?: string; updated_at?: string; sent_at?: string | null;
+        }>;
+        checkedAt?: string;
+        error?: string;
+      };
+      if (!response.ok || !Array.isArray(data.receipts)) {
+        return res.status(response.status >= 400 && response.status < 500 ? response.status : 502)
+          .json({ error: data.error || "receipt_status_unavailable" });
+      }
+      const receipts = data.receipts.slice(0, 100).map(item => ({
+        id: item.id, orderId: item.order_id, orderNumber: item.order_number,
+        receiptType: item.receipt_type, recipientEmail: item.recipient_email,
+        status: item.status, attempts: item.attempts, lastErrorCode: item.last_error_code || null,
+        createdAt: item.created_at, updatedAt: item.updated_at, sentAt: item.sent_at || null,
+      }));
+      return res.status(200).json({ receipts, checkedAt: data.checkedAt || new Date().toISOString() });
+    } catch {
+      return res.status(503).json({ error: "receipt_status_unavailable" });
+    }
+  });
+
   router.get("/store-fulfilment/delivery-rates", requireAnyRole(...RateManagerRoles), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!database) return res.status(503).json({ error: "delivery_rate_database_unavailable" });
