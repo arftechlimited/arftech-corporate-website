@@ -6,11 +6,13 @@ import type { AddressInfo } from "node:net";
 import { createGuestStoreCheckoutRouter, guestStoreRateLimitKey } from "./routes.js";
 
 test("guest-store rate limiting tolerates Worker service bindings without a client IP", () => {
-  assert.equal(guestStoreRateLimitKey({ ip: undefined, get: () => undefined }), "unknown");
-  assert.equal(guestStoreRateLimitKey({
+  const missingIp = { ip: undefined, get: () => undefined } as unknown as Parameters<typeof guestStoreRateLimitKey>[0];
+  const forwardedIp = {
     ip: undefined,
-    get: name => name.toLowerCase() === "cf-connecting-ip" ? "203.0.113.9" : undefined,
-  }), "203.0.113.9");
+    get: (name: string) => name.toLowerCase() === "cf-connecting-ip" ? "203.0.113.9" : undefined,
+  } as unknown as Parameters<typeof guestStoreRateLimitKey>[0];
+  assert.equal(guestStoreRateLimitKey(missingIp), "unknown");
+  assert.equal(guestStoreRateLimitKey(forwardedIp), "203.0.113.9");
 });
 
 async function withServer(
