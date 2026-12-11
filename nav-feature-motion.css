@@ -152,3 +152,63 @@ body{padding-bottom:92px}
   .site-header .header-shortcuts .header-shortcut,
   .site-header .header-shortcuts .header-shortcut:before{animation:none;transition:none}
 }
+
+
+/* Homepage hero destinations: prominent, in-flow buttons above the descriptor. */
+.hero-content .header-shortcuts{
+  position:relative;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;gap:14px;width:min(100%,570px);margin:0 0 clamp(24px,3.5vh,38px);
+}
+.hero-content .header-shortcuts .header-shortcut{
+  box-sizing:border-box;position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;
+  width:100%;min-width:0;min-height:68px;padding:12px 42px;border:1.5px solid rgba(73,232,145,.8);
+  border-radius:14px;color:#fff;text-decoration:none;text-align:center;font-size:15px;font-weight:800;
+  line-height:1.2;letter-spacing:.01em;background:linear-gradient(135deg,#087a43 0%,#064d31 55%,#10251c 100%);
+  box-shadow:0 12px 30px rgba(0,166,81,.25),inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px rgba(0,166,81,.12);
+  overflow:hidden;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;
+  animation:arf-hero-button-float 4.5s ease-in-out infinite;
+}
+.hero-content .header-shortcuts .header-shortcut-digital{
+  border-color:rgba(150,211,255,.9);
+  background:linear-gradient(135deg,#176aa0 0%,#12466e 55%,#10251c 100%);
+  box-shadow:0 12px 30px rgba(38,137,210,.25),inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px rgba(155,210,255,.12);
+  animation-delay:-2.25s;
+}
+.hero-content .header-shortcuts .header-shortcut:before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent 25%,rgba(255,255,255,.22) 48%,transparent 70%);
+  transform:translateX(-130%);animation:arf-hero-button-sheen 5.5s ease-in-out infinite;
+}
+.hero-content .header-shortcuts .header-shortcut span{
+  display:block;width:100%;margin:0;text-align:center;overflow-wrap:anywhere;
+}
+.hero-content .header-shortcuts .header-shortcut svg{
+  position:absolute;left:17px;top:50%;transform:translateY(-50%);width:21px;height:21px;
+  fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+}
+.hero-content .header-shortcuts .header-shortcut-store svg{color:#79f0ad}
+.hero-content .header-shortcuts .header-shortcut-digital svg{color:#b5e1ff}
+.hero-content .header-shortcuts .header-shortcut:hover{
+  transform:translateY(-4px);border-color:#8cf5b8;
+  box-shadow:0 17px 36px rgba(0,166,81,.34),0 0 0 3px rgba(73,232,145,.12);
+}
+.hero-content .header-shortcuts .header-shortcut-digital:hover{
+  border-color:#c4e8ff;box-shadow:0 17px 36px rgba(38,137,210,.34),0 0 0 3px rgba(155,210,255,.12);
+}
+.hero-content .header-shortcuts .header-shortcut:focus-visible{outline:3px solid #fff;outline-offset:4px}
+@keyframes arf-hero-button-float{0%,100%{translate:0 0}50%{translate:0 -3px}}
+@keyframes arf-hero-button-sheen{0%,68%{transform:translateX(-130%)}88%,100%{transform:translateX(130%)}}
+body{padding-bottom:0}
+@media(max-width:640px){
+  .hero-content .header-shortcuts{gap:9px;width:100%;margin-bottom:25px}
+  .hero-content .header-shortcuts .header-shortcut{min-height:62px;padding:10px 31px;border-radius:12px;font-size:13px}
+  .hero-content .header-shortcuts .header-shortcut svg{left:10px;width:18px;height:18px}
+}
+@media(max-width:360px){
+  .hero-content .header-shortcuts{gap:7px}
+  .hero-content .header-shortcuts .header-shortcut{min-height:58px;padding-inline:25px;font-size:12px}
+  .hero-content .header-shortcuts .header-shortcut svg{left:7px;width:16px;height:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-content .header-shortcuts .header-shortcut,.hero-content .header-shortcuts .header-shortcut:before{animation:none;transition:none}
+}
