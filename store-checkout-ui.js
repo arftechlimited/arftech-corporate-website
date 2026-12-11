@@ -323,13 +323,18 @@
       const result = await request("/api/store/guest-orders/" + encodeURIComponent(returnedOrderId));
       const order = result.order || {};
       const items = Array.isArray(order.items) ? order.items : [];
+      const isPaid = order.payment_status === "paid";
+      const paystackFee = Number(order.paystack_fees_kobo || 0);
+      const chargedAmount = Number(order.paystack_amount_kobo || 0);
       content.innerHTML = '<div><span>Order number</span><strong>' + escapeHTML(order.order_number || returnedOrderId) + '</strong></div>' +
         items.map(item => '<div><span>' + escapeHTML(item.product_name || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo || 0)) + '</strong></div>').join("") +
         '<div><span>Product subtotal</span><strong>' + money(order.subtotal_kobo) + '</strong></div>' +
         '<div><span>Delivery</span><strong>' + money(order.delivery_total_kobo) + '</strong></div>' +
-        '<div class="total"><span>Order total</span><strong>' + money(order.grand_total_kobo) + '</strong></div>';
+        (isPaid ? '<div><span>Paystack processing fee</span><strong>' + money(paystackFee) + '</strong></div>' : '') +
+        '<div class="total"><span>' + (isPaid ? 'Total paid' : 'Order total') + '</span><strong>' + money(isPaid && chargedAmount > 0 ? chargedAmount : order.grand_total_kobo) + '</strong></div>' +
+        (isPaid && order.paystack_reference ? '<div><span>Payment reference</span><strong>' + escapeHTML(order.paystack_reference) + '</strong></div>' : '');
       if (order.payment_status === "paid" && order.stock_commit_status === "committed") {
-        message.textContent = "Payment successful. Your order is confirmed and stock has been secured. ARFTECH will contact you about delivery.";
+        message.textContent = "Payment successful. Your order is confirmed and stock has been secured. Your ARFTECH receipt will be sent to your checkout email. ARFTECH will contact you about delivery.";
         retry.hidden = true;
       } else if (order.payment_status === "failed" || payment.payment === "failed") {
         message.textContent = "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.";
