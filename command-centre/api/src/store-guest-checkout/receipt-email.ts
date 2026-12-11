@@ -6,6 +6,7 @@ export interface GuestStoreReceiptLine {
 }
 export interface GuestStoreReceipt {
   orderId: string;
+  receiptType?: "customer" | "company";
   orderNumber: string;
   recipient: string;
   customerName: string;
@@ -105,7 +106,7 @@ export class ResendGuestStoreReceiptSender implements GuestStoreReceiptSender {
         Authorization: "Bearer " + this.apiKey,
         "Content-Type": "application/json",
         Accept: "application/json",
-        "Idempotency-Key": "arftech-store-receipt-" + receipt.orderId,
+        "Idempotency-Key": "arftech-store-receipt-" + receipt.orderId + "-" + (receipt.receiptType || "customer"),
       },
       body: JSON.stringify({
         from: this.from,

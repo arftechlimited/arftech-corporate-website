@@ -8,10 +8,12 @@ import { createGuestStoreCheckoutRouter } from "./routes.js";
 async function withServer(
   database: Parameters<typeof createGuestStoreCheckoutRouter>[0],
   run: (baseUrl: string) => Promise<void>,
+  receiptSender?: Parameters<typeof createGuestStoreCheckoutRouter>[1],
+  operationsSecret?: string,
 ): Promise<void> {
   const app = express();
   app.use(express.json({ limit: "100kb" }));
-  app.use("/api/store", createGuestStoreCheckoutRouter(database));
+  app.use("/api/store", createGuestStoreCheckoutRouter(database, receiptSender, operationsSecret));
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address() as AddressInfo;
@@ -22,6 +24,65 @@ async function withServer(
     await once(server, "close");
   }
 }
+
+
+const internalReceipt = {
+  orderId: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
+  receiptType: "customer",
+  orderNumber: "ARF-20261211-4C0F2B6A",
+  recipient: "buyer@example.com",
+  customerName: "A Buyer",
+  phone: "08000000000",
+  deliveryAddress: "1 Example Street",
+  deliveryCity: "Zuba",
+  deliveryState: "FCT",
+  subtotalKobo: 10000,
+  deliveryKobo: 0,
+  paystackFeeKobo: 153,
+  chargedKobo: 10153,
+  reference: "arfstore_0123456789abcdef0123456789abcdef",
+  paidAt: "2026-12-11T11:44:31.000Z",
+  lines: [{ productName: "4tree Efficiency Enhancer", quantity: 1, unitPriceKobo: 10000, lineTotalKobo: 10000 }],
+};
+
+test("customer-platform receipt bridge requires the shared operations secret", async () => {
+  await withServer(undefined, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/internal/customer-platform-receipt`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(internalReceipt),
+    });
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "invalid_internal_receipt_authorization" });
+  }, { send: async () => ({ providerMessageId: "should-not-send" }) } as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[1], "s".repeat(40));
+});
+
+test("customer-platform receipt bridge sends only reconciled signed receipts", async () => {
+  const sent: unknown[] = [];
+  const sender = { send: async (receipt: unknown) => { sent.push(receipt); return { providerMessageId: "resend-123" }; } };
+  await withServer(undefined, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/internal/customer-platform-receipt`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-store-operations-secret": "s".repeat(40) },
+      body: JSON.stringify(internalReceipt),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: "sent", providerMessageId: "resend-123" });
+    assert.equal(sent.length, 1);
+  }, sender as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[1], "s".repeat(40));
+});
+
+test("customer-platform company receipt is restricted to the ARFTECH information address", async () => {
+  const sender = { send: async () => ({ providerMessageId: "must-not-send" }) };
+  await withServer(undefined, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/internal/customer-platform-receipt`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-store-operations-secret": "s".repeat(40) },
+      body: JSON.stringify({ ...internalReceipt, receiptType: "company", recipient: "attacker@example.com" }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "internal_receipt_reconciliation_failed" });
+  }, sender as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[1], "s".repeat(40));
+});
+
 
 const validToken = "A".repeat(43);
 const validBody = {

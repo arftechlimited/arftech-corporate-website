@@ -52,6 +52,35 @@ test("staff delivery queue proxy authenticates and returns pending orders", asyn
   assert.equal(headers?.get("x-arftech-store-operations-secret"), "x".repeat(48));
 });
 
+
+test("staff receipt status reads the current customer-platform outbox", async () => {
+  let calledUrl = "";
+  let sentHeaders: Headers | undefined;
+  const router = createStoreFulfilmentRouter({
+    platformApiBaseUrl: "https://api.arftech.com.ng",
+    operationsSecret: "r".repeat(48),
+    fetcher: async (input, init) => {
+      calledUrl = String(input);
+      sentHeaders = new Headers(init?.headers);
+      return new Response(JSON.stringify({ receipts: [{
+        id: orderId, order_id: orderId, order_number: "ARF-STORE-0001",
+        receipt_type: "customer", recipient_email: "buyer@example.com",
+        status: "sent", attempts: 1, sent_at: "2026-12-11T10:00:00.000Z",
+      }] }), { status: 200 });
+    },
+  });
+  await withServer(router, async base => {
+    const response = await fetch(base + "/api/store-fulfilment/receipt-status");
+    assert.equal(response.status, 200);
+    const data = await response.json() as { receipts: Array<{ orderNumber: string; receiptType: string; status: string }> };
+    assert.equal(data.receipts[0]?.orderNumber, "ARF-STORE-0001");
+    assert.equal(data.receipts[0]?.receiptType, "customer");
+    assert.equal(data.receipts[0]?.status, "sent");
+  }, ["staff"]);
+  assert.equal(calledUrl, "https://api.arftech.com.ng/api/internal/store/receipts");
+  assert.equal(sentHeaders?.get("x-arftech-store-operations-secret"), "r".repeat(48));
+});
+
 test("staff can issue a guest quote in kobo and only claim evidence-backed ETA", async () => {
   let calledUrl = "";
   let sent: Record<string, unknown> = {};

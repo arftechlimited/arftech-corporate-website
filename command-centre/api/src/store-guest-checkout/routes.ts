@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
@@ -63,13 +63,69 @@ function orderNumber(id: string): string {
   const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   return "ARF-" + day + "-" + id.slice(0, 8).toUpperCase();
 }
+const InternalReceiptSchema = z.object({
+  orderId: Uuid,
+  receiptType: z.enum(["customer", "company"]),
+  orderNumber: z.string().min(1).max(80),
+  recipient: z.string().email().max(320),
+  customerName: z.string().min(1).max(120),
+  phone: z.string().max(40),
+  deliveryAddress: z.string().max(240),
+  deliveryCity: z.string().max(120),
+  deliveryState: z.string().max(120),
+  subtotalKobo: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  deliveryKobo: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  paystackFeeKobo: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  chargedKobo: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  reference: z.string().min(1).max(120),
+  paidAt: z.string().datetime().nullable(),
+  lines: z.array(z.object({
+    productName: z.string().min(1).max(240),
+    quantity: z.number().int().positive().max(1000),
+    unitPriceKobo: z.number().int().nonnegative(),
+    lineTotalKobo: z.number().int().nonnegative(),
+  }).strict()).min(1).max(100),
+}).strict();
+
+function matchesOperationsSecret(expected: string | undefined, supplied: string | undefined): boolean {
+  if (!expected || expected.length < 32 || !supplied || supplied.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(supplied, "utf8"));
+}
+
 function fail(res: express.Response, status: number, error: string) {
   return res.status(status).json({ error });
 }
 
-export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender) {
+export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender, operationsSecret?: string) {
   const router = express.Router();
-  router.use(rateLimit({ windowMs: 60_000, limit: 12, standardHeaders: "draft-8", legacyHeaders: false }));
+  router.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
+  // Private bridge from the customer-platform Worker. This route never reads
+  // legacy store_guest_orders; it only sends a signed receipt payload supplied
+  // by the customer-platform outbox.
+  router.post("/internal/customer-platform-receipt", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!matchesOperationsSecret(operationsSecret, req.header("x-arftech-store-operations-secret"))) {
+      return fail(res, 401, "invalid_internal_receipt_authorization");
+    }
+    if (!receiptSender) return fail(res, 503, "receipt_email_sender_not_configured");
+    const parsed = InternalReceiptSchema.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, "invalid_internal_receipt_payload");
+    const receipt = parsed.data;
+    if ((receipt.receiptType === "company" && receipt.recipient.toLowerCase() !== "info@arftech.com.ng")
+      || (receipt.receiptType === "customer" && receipt.recipient.toLowerCase() === "info@arftech.com.ng")
+      || receipt.chargedKobo !== receipt.subtotalKobo + receipt.deliveryKobo + receipt.paystackFeeKobo
+      || receipt.lines.reduce((sum, line) => sum + line.lineTotalKobo, 0) !== receipt.subtotalKobo) {
+      return fail(res, 409, "internal_receipt_reconciliation_failed");
+    }
+    try {
+      const sent = await receiptSender.send(receipt);
+      return res.status(200).json({ status: "sent", providerMessageId: sent.providerMessageId });
+    } catch {
+      return fail(res, 503, "receipt_delivery_temporarily_unavailable");
+    }
+  });
+
+
 
   router.post("/guest-checkout", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
