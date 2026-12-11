@@ -98,6 +98,7 @@
       <h3>Order payment confirmation</h3>
       <div class="store-checkout-totals" data-receipt-content></div>
       <p class="store-checkout-help" data-receipt-status role="status" aria-live="polite">Checking your Paystack payment…</p>
+      <button class="store-checkout-primary" type="button" data-receipt-download hidden>Download receipt (PDF) ↓</button>
       <button class="store-checkout-primary" type="button" data-receipt-retry hidden>Check payment again</button>
       <button class="store-checkout-choice" type="button" data-receipt-close>Return to Unique Store</button>
     </section>
@@ -112,7 +113,7 @@
   cartButton.setAttribute("aria-label", "Open shopping cart");
   productRoot.parentElement.insertBefore(cartButton, productRoot);
 
-  const state = { cart: [], checkoutItems: null, product: null, productLocations: [], orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false };
+  const state = { cart: [], checkoutItems: null, product: null, productLocations: [], orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false, receiptOrder: null };
   const checkoutModes = { guest: false, wallet: false, available: false };
   const $ = (selector) => dialog.querySelector(selector);
   const guestChoice = $("[data-guest-checkout]");
@@ -143,6 +144,86 @@
   }
   void loadCheckoutAvailability();
   const money = (kobo) => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function receiptPdfBlob(order) {
+    const items = Array.isArray(order.items) ? order.items : [];
+    const subtotal = Number(order.subtotal_kobo || 0);
+    const delivery = Number(order.delivery_total_kobo || 0);
+    const fee = Number(order.paystack_fees_kobo ?? order.provider_fee_kobo ?? 0);
+    const charged = Number(order.paystack_amount_kobo ?? order.provider_amount_kobo ?? (subtotal + delivery + fee));
+    if (order.payment_status !== "paid" || order.stock_commit_status !== "committed" ||
+        !Number.isSafeInteger(charged) || charged <= 0 ||
+        charged !== subtotal + delivery + fee || !items.length) {
+      throw new Error("A verified paid order is required before downloading its receipt.");
+    }
+    const ngn = value => "NGN " + (Number(value || 0) / 100).toFixed(2);
+    const paidAt = order.paystack_paid_at ? new Date(order.paystack_paid_at).toLocaleString("en-NG") : "Confirmed by Paystack";
+    const lines = [
+      "ARFTECH LIMITED",
+      "UNIQUE STORE - PAYMENT RECEIPT",
+      "",
+      "Order number: " + (order.order_number || state.orderId),
+      "Payment status: PAID",
+      "Payment reference: " + (order.paystack_reference || "Verified by Paystack"),
+      "Payment date: " + paidAt,
+      "",
+      "ORDER ITEMS",
+      ...items.map(item => String(item.product_name || "Product") + " x " + Number(item.quantity || 0) + " - " + ngn(item.line_total_kobo)),
+      "",
+      "Product subtotal: " + ngn(subtotal),
+      "Delivery: " + ngn(delivery),
+      "Paystack processing fee: " + ngn(fee),
+      "TOTAL PAID: " + ngn(charged),
+      "",
+      "Your order is confirmed and stock has been secured.",
+      "ARFTECH LIMITED - Building practical technology for a connected world"
+    ];
+    const safe = value => String(value).normalize("NFKD").replace(/[^\\x20-\\x7E]/g, " ").replace(/\\\\/g, "\\\\\\\\").replace(/\\(/g, "\\\\(").replace(/\\)/g, "\\\\)");
+    const wrapped = lines.flatMap(line => {
+      const value = String(line);
+      if (value.length <= 82) return [value];
+      const result = [];
+      for (let i = 0; i < value.length; i += 82) result.push(value.slice(i, i + 82));
+      return result;
+    });
+    const chunks = [];
+    for (let i = 0; i < wrapped.length; i += 48) chunks.push(wrapped.slice(i, i + 48));
+    const objects = [];
+    objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+    objects[2] = "<< /Type /Pages /Kids [" + chunks.map((_, i) => (4 + i * 2) + " 0 R").join(" ") + "] /Count " + chunks.length + " >>";
+    objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+    chunks.forEach((chunk, index) => {
+      const pageId = 4 + index * 2;
+      const contentId = pageId + 1;
+      const stream = "BT\\n/F1 11 Tf\\n50 790 Td\\n" + chunk.map((line, lineIndex) =>
+        (lineIndex ? "0 -15 Td\\n" : "") + "(" + safe(line) + ") Tj"
+      ).join("\\n") + "\\nET";
+      objects[pageId] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>";
+      objects[contentId] = "<< /Length " + new TextEncoder().encode(stream).length + " >>\\nstream\\n" + stream + "\\nendstream";
+    });
+    let pdf = "%PDF-1.4\\n";
+    const offsets = [0];
+    for (let id = 1; id < objects.length; id++) {
+      offsets[id] = new TextEncoder().encode(pdf).length;
+      pdf += id + " 0 obj\\n" + objects[id] + "\\nendobj\\n";
+    }
+    const xrefOffset = new TextEncoder().encode(pdf).length;
+    pdf += "xref\\n0 " + objects.length + "\\n0000000000 65535 f \\n";
+    for (let id = 1; id < objects.length; id++) pdf += String(offsets[id]).padStart(10, "0") + " 00000 n \\n";
+    pdf += "trailer\\n<< /Size " + objects.length + " /Root 1 0 R >>\\nstartxref\\n" + xrefOffset + "\\n%%EOF";
+    return new Blob([pdf], { type: "application/pdf" });
+  }
+  function downloadReceiptPdf(order) {
+    const blob = receiptPdfBlob(order);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    const orderNumber = String(order.order_number || state.orderId || "order").replace(/[^A-Za-z0-9_-]/g, "-");
+    anchor.href = url;
+    anchor.download = "ARFTECH-Receipt-" + orderNumber + ".pdf";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
   const status = (message) => { $(".store-checkout-status").textContent = message || ""; };
   const escapeHTML = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
   async function setupNigeriaLocationFields() {
@@ -309,7 +390,10 @@
     dialog.showModal();
     const message = $("[data-receipt-status]");
     const retry = $("[data-receipt-retry]");
+    const download = $("[data-receipt-download]");
     const content = $("[data-receipt-content]");
+    state.receiptOrder = null;
+    download.hidden = true;
     if (!token) {
       message.textContent = "We could not restore the secure checkout session in this browser tab. Do not pay again. Contact info@arftech.com.ng and provide order reference " + returnedOrderId + ".";
       return;
@@ -324,8 +408,9 @@
       const order = result.order || {};
       const items = Array.isArray(order.items) ? order.items : [];
       const isPaid = order.payment_status === "paid";
-      const paystackFee = Number(order.paystack_fees_kobo || 0);
-      const chargedAmount = Number(order.paystack_amount_kobo || 0);
+      const paystackFee = Number(order.paystack_fees_kobo ?? order.provider_fee_kobo ?? 0);
+      const chargedAmount = Number(order.paystack_amount_kobo ?? order.provider_amount_kobo ?? 0);
+      state.receiptOrder = order;
       content.innerHTML = '<div><span>Order number</span><strong>' + escapeHTML(order.order_number || returnedOrderId) + '</strong></div>' +
         items.map(item => '<div><span>' + escapeHTML(item.product_name || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo || 0)) + '</strong></div>').join("") +
         '<div><span>Product subtotal</span><strong>' + money(order.subtotal_kobo) + '</strong></div>' +
@@ -334,7 +419,8 @@
         '<div class="total"><span>' + (isPaid ? 'Total paid' : 'Order total') + '</span><strong>' + money(isPaid && chargedAmount > 0 ? chargedAmount : order.grand_total_kobo) + '</strong></div>' +
         (isPaid && order.paystack_reference ? '<div><span>Payment reference</span><strong>' + escapeHTML(order.paystack_reference) + '</strong></div>' : '');
       if (order.payment_status === "paid" && order.stock_commit_status === "committed") {
-        message.textContent = "Payment successful. Your order is confirmed and stock has been secured. Your ARFTECH receipt will be sent to your checkout email. ARFTECH will contact you about delivery.";
+        download.hidden = false;
+        message.textContent = "Payment successful. Your order is confirmed and stock has been secured. Download your ARFTECH receipt below. Email copies are being processed; ARFTECH will contact you about delivery.";
         retry.hidden = true;
       } else if (order.payment_status === "paid") {
         message.textContent = "Paystack has confirmed your payment. This order needs a delivery or stock review before fulfilment. Your payment receipt will be sent to your checkout email. Do not pay again; ARFTECH will follow up."; 
@@ -356,6 +442,15 @@
     cleanUrl.searchParams.delete("trxref");
     window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
   }
+  $("[data-receipt-download]").addEventListener("click", () => {
+    if (!state.receiptOrder) return;
+    try {
+      downloadReceiptPdf(state.receiptOrder);
+      $("[data-receipt-status]").textContent = "Your ARFTECH receipt download has started.";
+    } catch (error) {
+      $("[data-receipt-status]").textContent = error.message || "The receipt could not be generated. Please contact ARFTECH.";
+    }
+  });
   $("[data-receipt-retry]").addEventListener("click", verifyReturnedGuestPayment);
   $("[data-receipt-close]").addEventListener("click", () => { stopPolling(); dialog.close(); });
 
