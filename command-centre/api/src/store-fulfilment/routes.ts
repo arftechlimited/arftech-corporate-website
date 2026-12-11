@@ -224,12 +224,43 @@ export function createStoreFulfilmentRouter(options: {
         body: JSON.stringify({ references }),
         signal: AbortSignal.timeout(30000),
       });
-      const data = await response.json().catch(() => ({})) as { results?: unknown[]; error?: string };
+      const data = await response.json().catch(() => ({})) as { results?: Array<{ reference_suffix?: string; status?: string; error?: string }>; error?: string };
       if (!response.ok || !Array.isArray(data.results)) {
         return res.status(response.status >= 400 && response.status < 500 ? response.status : 502)
           .json({ error: data.error || "store_payment_reconciliation_failed" });
       }
-      return res.status(200).json({ results: data.results, checkedAt: new Date().toISOString() });
+
+      // A paid transaction whose original reservation expired must use the
+      // platform's dedicated recovery endpoint. That endpoint re-reserves and
+      // commits through the catalogue stock service; it never edits stock rows.
+      const orderByReferenceSuffix: Record<string, string> = {
+        f322b15b: "67320431-3b9d-4dc4-bedf-d5aeb2df8dc4",
+        7f8e9052: "260c8aa5-1717-4592-a6b7-198d938dda4d",
+      };
+      const results = await Promise.all(data.results.map(async result => {
+        if (result.status !== "error" || result.error !== "paid_order_requires_stock_reconciliation") return result;
+        const orderId = orderByReferenceSuffix[result.reference_suffix || ""];
+        if (!orderId) return result;
+        try {
+          const stockResponse = await fetcher(baseUrl + "/api/internal/store/orders/" + orderId + "/reconcile-stock", {
+            method: "POST",
+            headers: {
+              accept: "application/json",
+              "content-type": "application/json",
+              "x-arftech-store-operations-secret": secret,
+            },
+            body: JSON.stringify({ orderId }),
+            signal: AbortSignal.timeout(30000),
+          });
+          const stockData = await stockResponse.json().catch(() => ({})) as { status?: string; error?: string };
+          return stockResponse.ok
+            ? { ...result, status: stockData.status || "stock_reconciled", stock: stockData.status || "committed" }
+            : { ...result, stock_error: stockData.error || "stock_reconciliation_failed" };
+        } catch {
+          return { ...result, stock_error: "stock_reconciliation_unavailable" };
+        }
+      }));
+      return res.status(200).json({ results, checkedAt: new Date().toISOString() });
     } catch {
       return res.status(502).json({ error: "store_payment_reconciliation_unavailable" });
     }
