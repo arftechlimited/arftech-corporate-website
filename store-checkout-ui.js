@@ -419,12 +419,11 @@
         (isPaid ? '<div><span>Paystack processing fee</span><strong>' + money(paystackFee) + '</strong></div>' : '') +
         '<div class="total"><span>' + (isPaid ? 'Total paid' : 'Order total') + '</span><strong>' + money(isPaid && chargedAmount > 0 ? chargedAmount : order.grand_total_kobo) + '</strong></div>' +
         (isPaid && order.paystack_reference ? '<div><span>Payment reference</span><strong>' + escapeHTML(order.paystack_reference) + '</strong></div>' : '');
-      if (order.payment_status === "paid" && order.stock_commit_status === "committed") {
+      if (order.payment_status === "paid") {
         download.hidden = false;
-        message.textContent = "Payment successful. Your order is confirmed and stock has been secured. Download your ARFTECH receipt below. Email copies are being processed; ARFTECH will contact you about delivery.";
-        retry.hidden = true;
-      } else if (order.payment_status === "paid") {
-        message.textContent = "Paystack has confirmed your payment. This order needs a delivery or stock review before fulfilment. Your payment receipt will be sent to your checkout email. Do not pay again; ARFTECH will follow up."; 
+        message.textContent = order.stock_commit_status === "committed"
+          ? "Payment successful. Your order is confirmed and stock has been secured. Download your ARFTECH receipt below. Email copies are being processed; ARFTECH will contact you about delivery."
+          : "Paystack has confirmed your payment. Your payment receipt is ready to download below. Stock settlement is still being checked; do not pay again. ARFTECH will follow up if needed.";
         retry.hidden = true;
       } else if (order.payment_status === "failed" || payment.payment === "failed") {
         message.textContent = "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.";
