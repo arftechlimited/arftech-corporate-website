@@ -4,6 +4,7 @@ import type { Request, Response, Router } from "express";
 import { z } from "zod";
 import { initializePaystackTransaction, verifyPaystackTransaction } from "./paystack-client.js";
 import { isGuestOrderReadyForSettlement, isPaystackChargeForOrder, verifyPaystackWebhookSignature } from "./paystack-security.js";
+import type { GuestStoreReceipt, GuestStoreReceiptSender } from "./receipt-email.js";
 
 interface PaymentTx {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
@@ -24,6 +25,17 @@ interface PaymentOrder {
   delivery_quote_expires_at: string | Date | null;
   customer_email: string;
   paystack_reference: string | null;
+  order_number?: string;
+  customer_full_name?: string;
+  customer_phone?: string;
+  delivery_address?: string;
+  delivery_city?: string;
+  delivery_state?: string;
+  subtotal_kobo?: string | number;
+  delivery_total_kobo?: string | number;
+  paystack_fees_kobo?: string | number;
+  paystack_amount_kobo?: string | number;
+  paystack_paid_at?: string | Date | null;
   paystack_access_code?: string | null;
   paystack_authorization_url?: string | null;
 }
@@ -106,8 +118,9 @@ export async function settleVerifiedCharge(
     const eventResult = await tx.query<{ id: string; processing_status: string }>(
       `INSERT INTO public.store_guest_order_payment_events
        (order_id,provider_event_id,paystack_reference,event_type,processing_status,
-        verified_amount_kobo,verified_currency,verified_customer_email,provider_paid_at)
-       VALUES ($1::uuid,$2,$3,$4,'received',$5,$6,$7,$8::timestamptz)
+        verified_amount_kobo,verified_currency,verified_customer_email,provider_paid_at,
+        verified_requested_amount_kobo,verified_fees_kobo)
+       VALUES ($1::uuid,$2,$3,$4,'received',$5,$6,$7,$8::timestamptz,$9,$10)
        ON CONFLICT (provider_event_id) DO UPDATE
          SET provider_event_id=EXCLUDED.provider_event_id
          WHERE store_guest_order_payment_events.order_id=EXCLUDED.order_id
@@ -115,7 +128,7 @@ export async function settleVerifiedCharge(
        RETURNING id,processing_status`,
       [orderId, `paystack:${reference}`, reference, eventType, transaction.amount,
         transaction.currency, transaction.customer?.email?.toLowerCase() ?? null,
-        transaction.paid_at ?? null],
+        transaction.paid_at ?? null, transaction.requested_amount, transaction.fees],
     );
     const paymentEvent = eventResult.rows[0];
     if (!paymentEvent) throw new Error("paystack_payment_event_not_persisted");
@@ -159,13 +172,14 @@ export async function settleVerifiedCharge(
       const reconciled = await tx.query<{ id: string }>(
         `UPDATE public.store_guest_orders
          SET payment_status='paid',status='payment_reconciliation_required',
+             paystack_amount_kobo=$4,paystack_fees_kobo=$5,paystack_paid_at=$6::timestamptz,
              payment_reconciliation_reason=$2,payment_reconciliation_required_at=now(),updated_at=now()
          WHERE id=$1::uuid AND paystack_reference=$3
            AND payment_status IN ('pending','processing')
            AND stock_commit_status IN ('pending','released')
            AND status IN ('awaiting_payment','expired','cancelled')
          RETURNING id`,
-        [orderId, reason, reference],
+        [orderId, reason, reference, transaction.amount, transaction.fees, transaction.paid_at ?? null],
       );
       if (!reconciled.rows[0]) throw new Error("guest_order_reconciliation_state_conflict");
       await tx.query(
@@ -173,6 +187,11 @@ export async function settleVerifiedCharge(
          SET processing_status='reconciliation_required',processed_at=now()
          WHERE id=$1::uuid`,
         [paymentEvent.id],
+      );
+      await tx.query(
+        `INSERT INTO public.store_guest_order_receipts (order_id,paystack_reference,recipient_email)
+         VALUES ($1::uuid,$2,$3) ON CONFLICT (order_id) DO NOTHING`,
+        [orderId, reference, order.customer_email],
       );
       return "reconciliation_required";
     }
@@ -188,19 +207,25 @@ export async function settleVerifiedCharge(
       await tx.query(
         `UPDATE public.store_guest_orders
          SET payment_status='paid',status='payment_reconciliation_required',
+             paystack_amount_kobo=$3,paystack_fees_kobo=$4,paystack_paid_at=$5::timestamptz,
              payment_reconciliation_reason='stock_reservation_expired',
              payment_reconciliation_required_at=now(),updated_at=now()
          WHERE id=$1::uuid AND paystack_reference=$2
            AND payment_status IN ('pending','processing')
            AND stock_commit_status IN ('pending','released')
            AND status='awaiting_payment'`,
-        [orderId, reference],
+        [orderId, reference, transaction.amount, transaction.fees, transaction.paid_at ?? null],
       );
       await tx.query(
         `UPDATE public.store_guest_order_payment_events
          SET processing_status='reconciliation_required',processed_at=now()
          WHERE id=$1::uuid`,
         [paymentEvent.id],
+      );
+      await tx.query(
+        `INSERT INTO public.store_guest_order_receipts (order_id,paystack_reference,recipient_email)
+         VALUES ($1::uuid,$2,$3) ON CONFLICT (order_id) DO NOTHING`,
+        [orderId, reference, order.customer_email],
       );
       return "reconciliation_required";
     }
@@ -217,11 +242,12 @@ export async function settleVerifiedCharge(
     }
     const updated = await tx.query<{ id: string }>(
       `UPDATE public.store_guest_orders
-       SET payment_status='paid',stock_commit_status='committed',status='paid',updated_at=now()
+       SET payment_status='paid',stock_commit_status='committed',status='paid',
+           paystack_amount_kobo=$3,paystack_fees_kobo=$4,paystack_paid_at=$5::timestamptz,updated_at=now()
        WHERE id=$1::uuid AND paystack_reference=$2 AND payment_status IN ('pending','processing')
          AND stock_commit_status='pending' AND status='awaiting_payment'
        RETURNING id`,
-      [orderId, reference],
+      [orderId, reference, transaction.amount, transaction.fees, transaction.paid_at ?? null],
     );
     if (!updated.rows[0]) throw new Error("guest_order_payment_state_conflict");
     await tx.query(
@@ -229,6 +255,11 @@ export async function settleVerifiedCharge(
        SET processing_status='processed',processed_at=now()
        WHERE id=$1::uuid`,
       [paymentEvent.id],
+    );
+    await tx.query(
+      `INSERT INTO public.store_guest_order_receipts (order_id,paystack_reference,recipient_email)
+       VALUES ($1::uuid,$2,$3) ON CONFLICT (order_id) DO NOTHING`,
+      [orderId, reference, order.customer_email],
     );
     return "paid";
   });
