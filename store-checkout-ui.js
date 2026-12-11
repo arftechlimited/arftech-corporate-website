@@ -381,8 +381,9 @@
   // Paystack callback includes store_order so this capability-bound receipt can be restored.
   async function verifyReturnedGuestPayment() {
     const params = new URLSearchParams(window.location.search);
-    const returnedOrderId = params.get("store_order") || state.orderId;
+    const returnedOrderId = params.get("store_order") || state.orderId || sessionStorage.getItem("arftech-last-store-receipt-order");
     if (!returnedOrderId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(returnedOrderId)) return;
+    sessionStorage.setItem("arftech-last-store-receipt-order", returnedOrderId);
     const token = sessionStorage.getItem("arftech-guest-order-" + returnedOrderId);
     state.orderId = returnedOrderId;
     state.accessToken = token;
@@ -452,7 +453,11 @@
     }
   });
   $("[data-receipt-retry]").addEventListener("click", verifyReturnedGuestPayment);
-  $("[data-receipt-close]").addEventListener("click", () => { stopPolling(); dialog.close(); });
+  $("[data-receipt-close]").addEventListener("click", () => {
+    stopPolling();
+    sessionStorage.removeItem("arftech-last-store-receipt-order");
+    dialog.close();
+  });
 
   const close = () => {
     stopPolling();
@@ -716,6 +721,7 @@
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
+    sessionStorage.removeItem("arftech-last-store-receipt-order");
     const checkoutItems = activeCheckoutItems();
     if (!checkoutItems.length || checkoutItems.some(item => !/^[0-9a-f-]{36}$/i.test(item.id) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)) {
       status("Your cart is empty or contains an invalid product or quantity. Please review your cart.");
