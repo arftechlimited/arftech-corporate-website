@@ -110,7 +110,7 @@ const stockReservationRouter = createCatalogueStockReservationRouter(
 const guestStoreReceiptSender = process.env.RESEND_API_KEY && process.env.EMAIL_FROM
   ? new ResendGuestStoreReceiptSender(process.env.RESEND_API_KEY, process.env.EMAIL_FROM)
   : undefined;
-const guestStoreCheckoutRouter = createGuestStoreCheckoutRouter(database, guestStoreReceiptSender);
+const guestStoreCheckoutRouter = createGuestStoreCheckoutRouter(database, guestStoreReceiptSender, process.env.STORE_OPERATIONS_SECRET);
 const providerAccountsRouter = createProviderAccountsRouter(process.env.PAYSTACK_SECRET_KEY, process.env.AREWA_API_KEY);
 const supplierCatalogueRouter = createSupplierCatalogueRouter(process.env.AREWA_API_KEY);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
