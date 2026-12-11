@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
@@ -67,9 +67,36 @@ function fail(res: express.Response, status: number, error: string) {
   return res.status(status).json({ error });
 }
 
-export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender) {
+export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender, operationsSecret?: string) {
   const router = express.Router();
-  router.use(rateLimit({ windowMs: 60_000, limit: 12, standardHeaders: "draft-8", legacyHeaders: false }));
+  router.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
+  // Private bridge from the customer-platform Worker. This route never reads
+  // legacy store_guest_orders; it only sends a signed receipt payload supplied
+  // by the customer-platform outbox.
+  router.post("/internal/customer-platform-receipt", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!matchesOperationsSecret(operationsSecret, req.header("x-arftech-store-operations-secret"))) {
+      return fail(res, 401, "invalid_internal_receipt_authorization");
+    }
+    if (!receiptSender) return fail(res, 503, "receipt_email_sender_not_configured");
+    const parsed = InternalReceiptSchema.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, "invalid_internal_receipt_payload");
+    const receipt = parsed.data;
+    if ((receipt.receiptType === "company" && receipt.recipient.toLowerCase() !== "info@arftech.com.ng")
+      || (receipt.receiptType === "customer" && receipt.recipient.toLowerCase() === "info@arftech.com.ng")
+      || receipt.chargedKobo !== receipt.subtotalKobo + receipt.deliveryKobo + receipt.paystackFeeKobo
+      || receipt.lines.reduce((sum, line) => sum + line.lineTotalKobo, 0) !== receipt.subtotalKobo) {
+      return fail(res, 409, "internal_receipt_reconciliation_failed");
+    }
+    try {
+      const sent = await receiptSender.send(receipt);
+      return res.status(200).json({ status: "sent", providerMessageId: sent.providerMessageId });
+    } catch {
+      return fail(res, 503, "receipt_delivery_temporarily_unavailable");
+    }
+  });
+
+
 
   router.post("/guest-checkout", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
