@@ -979,7 +979,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
           .join(" | ")
           .slice(0, 600)
       : undefined;
-    const diagnostic = req.path === "/api/admin/email-test"
+    const diagnosticAllowed = req.path === "/api/admin/email-test"
+      || req.path === "/api/store/internal/customer-platform-receipt";
+    const diagnostic = diagnosticAllowed
       ? {
           name: errorName.slice(0, 80),
           ...(typeof rawErrorCode === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(rawErrorCode)
