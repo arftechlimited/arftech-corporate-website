@@ -82,7 +82,7 @@ export async function settleVerifiedCharge(
   orderId: string,
   reference: string,
   eventType: string,
-  transaction: { status: string; reference: string; amount: number; currency: string; paid_at?: string | null; customer?: { email?: string | null } | null },
+  transaction: { status: string; reference: string; amount: number; requested_amount: number; fees: number; currency: string; paid_at?: string | null; customer?: { email?: string | null } | null },
 ): Promise<"paid" | "duplicate" | "reconciliation_required" | "not_ready" | "mismatch" | "not_found"> {
   return database.transaction(async tx => {
     const found = await tx.query<PaymentOrder>(
