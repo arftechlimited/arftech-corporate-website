@@ -1303,28 +1303,51 @@ async function loadExecutiveFinanceSnapshot(){
  }
 }
 async function loadExecutiveProviderBalances(){
- const target=document.querySelector('[data-finance-status="arewa"]');
- const note=target?.parentElement?.querySelector(".metric-note");
- if(!target)return;
+ const paystackTarget=document.querySelector('[data-finance-status="paystack"]');
+ const paystackNote=paystackTarget?.parentElement?.querySelector(".metric-note");
+ const arewaTarget=document.querySelector('[data-finance-status="arewa"]');
+ const arewaNote=arewaTarget?.parentElement?.querySelector(".metric-note");
+ if(!paystackTarget&&!arewaTarget)return;
  try{
   const response=await api("/api/admin/provider-accounts");
+  const paystack=response.paystack||{};
+  if(paystackTarget){
+   if(paystack.status==="available"&&Array.isArray(paystack.balances)&&paystack.balances.length){
+    const formatted=paystack.balances.map(row=>{
+     const amount=Number(row.balance);
+     if(!Number.isFinite(amount)||amount<0)throw new Error("invalid_paystack_balance");
+     const currency=typeof row.currency==="string"&&/^[A-Z]{3}$/.test(row.currency)?row.currency:"NGN";
+     return new Intl.NumberFormat("en-NG",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
+    });
+    paystackTarget.textContent=formatted.join(" · ");
+    if(paystackNote)paystackNote.textContent="Verified read-only Paystack merchant balance"+(formatted.length>1?"s":"")+" · not company cash";
+   }else if(paystack.status==="not_configured"){
+    paystackTarget.textContent="Credential not configured";
+    if(paystackNote)paystackNote.textContent="The production API did not receive the Paystack secret.";
+   }else{
+    paystackTarget.textContent="Unavailable";
+    if(paystackNote)paystackNote.textContent="Paystack merchant balance could not be verified. Check live API balance-read access.";
+   }
+  }
   const provider=response.arewaSmart||{};
-  if(provider.status==="available"&&provider.balance!==undefined&&provider.balance!==null){
-   const amount=Number(provider.balance);
-   if(!Number.isFinite(amount)||amount<0)throw new Error("invalid_provider_balance");
-   const currency=typeof provider.currency==="string"?provider.currency:"NGN";
-   target.textContent=new Intl.NumberFormat("en-NG",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
-   if(note)note.textContent="Verified read-only Arewa Smart wallet balance · "+(provider.accountStatus||"status unknown");
-  }else if(provider.status==="not_configured"){
-   target.textContent="Credential not configured";
-   if(note)note.textContent="The production API did not receive the Arewa Smart credential.";
-  }else{
-   target.textContent="Unavailable";
-   if(note)note.textContent="Arewa Smart wallet balance could not be verified. Catalogue access does not confirm wallet access.";
+  if(arewaTarget){
+   if(provider.status==="available"&&provider.balance!==undefined&&provider.balance!==null){
+    const amount=Number(provider.balance);
+    if(!Number.isFinite(amount)||amount<0)throw new Error("invalid_provider_balance");
+    const currency=typeof provider.currency==="string"&&/^[A-Z]{3}$/.test(provider.currency)?provider.currency:"NGN";
+    arewaTarget.textContent=new Intl.NumberFormat("en-NG",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
+    if(arewaNote)arewaNote.textContent="Verified read-only Arewa Smart wallet balance · "+(provider.accountStatus||"status unknown");
+   }else if(provider.status==="not_configured"){
+    arewaTarget.textContent="Credential not configured";
+    if(arewaNote)arewaNote.textContent="The production API did not receive the Arewa Smart credential.";
+   }else{
+    arewaTarget.textContent="Unavailable";
+    if(arewaNote)arewaNote.textContent="Arewa Smart wallet balance could not be verified. Catalogue access does not confirm wallet access.";
+   }
   }
  }catch(error){
-  target.textContent="Unavailable";
-  if(note)note.textContent="Read-only supplier balance check failed for this session.";
+  if(paystackTarget){paystackTarget.textContent="Unavailable";if(paystackNote)paystackNote.textContent="Read-only Paystack balance check failed for this session.";}
+  if(arewaTarget){arewaTarget.textContent="Unavailable";if(arewaNote)arewaNote.textContent="Read-only supplier balance check failed for this session.";}
  }
 }
 function administrationView(){
