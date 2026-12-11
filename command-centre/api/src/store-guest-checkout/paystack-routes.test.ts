@@ -62,7 +62,9 @@ function reconciliationDatabase(options: { quoteExpiresAt?: Date; reservationExp
 const successfulCharge = {
   status: "success",
   reference: "ARFTESTREFERENCE",
-  amount: 3000,
+  amount: 3153,
+  requested_amount: 3000,
+  fees: 153,
   currency: "NGN",
   paid_at: "2026-12-07T10:00:00.000Z",
   customer: { email: "buyer@example.com" },
@@ -76,7 +78,7 @@ test("verified Paystack charge is recorded and flagged when stock reservation ex
   const ledger = calls.find(call => call.sql.includes("INSERT INTO public.store_guest_order_payment_events"));
   assert.ok(ledger);
   assert.equal(ledger.values[1], "paystack:ARFTESTREFERENCE");
-  assert.equal(ledger.values[4], 3000);
+  assert.equal(ledger.values[4], 3153);
   assert.equal(ledger.values[5], "NGN");
   const orderUpdate = calls.find(call => call.sql.includes("UPDATE public.store_guest_orders"));
   assert.ok(orderUpdate);
