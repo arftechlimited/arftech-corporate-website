@@ -19,12 +19,14 @@ test("rejects modified body, malformed signature and missing secret", () => {
 
 test("accepts only successful NGN charge matching exact reference, amount and email", () => {
   const charge = {
-    status: "success", reference: "ARF-123", amount: 125000,
-    currency: "NGN", customer: { email: "buyer@example.com" },
+    status: "success", reference: "ARF-123", amount: 126530,
+    requested_amount: 125000, fees: 1530, currency: "NGN", customer: { email: "buyer@example.com" },
   };
   const expected = { reference: "ARF-123", amountKobo: 125000, email: "Buyer@example.com" };
   assert.equal(isPaystackChargeForOrder(charge, expected), true);
-  assert.equal(isPaystackChargeForOrder({ ...charge, amount: 124999 }, expected), false);
+  assert.equal(isPaystackChargeForOrder({ ...charge, amount: 125000 }, expected), false);
+  assert.equal(isPaystackChargeForOrder({ ...charge, requested_amount: 126530 }, expected), false);
+  assert.equal(isPaystackChargeForOrder({ ...charge, fees: -1 }, expected), false);
   assert.equal(isPaystackChargeForOrder({ ...charge, reference: "OTHER" }, expected), false);
   assert.equal(isPaystackChargeForOrder({ ...charge, currency: "USD" }, expected), false);
   assert.equal(isPaystackChargeForOrder({ ...charge, customer: { email: "attacker@example.com" } }, expected), false);
