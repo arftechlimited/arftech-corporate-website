@@ -367,3 +367,55 @@ test("staff may submit a zero delivery quote for backend verification of free-sh
   });
   assert.equal(sent.amountKobo,0);
 });
+
+
+test("existing Store payment recovery is super-admin-only and sends only fixed references to the verified platform endpoint", async () => {
+  let calledUrl = "";
+  let sent: Record<string, unknown> = {};
+  let sentHeaders: Headers | undefined;
+  const secret = "q".repeat(48);
+  const router = createStoreFulfilmentRouter({
+    platformApiBaseUrl: "https://api.arftech.com.ng",
+    operationsSecret: secret,
+    fetcher: async (input, init) => {
+      calledUrl = String(input);
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      sentHeaders = new Headers(init?.headers);
+      return new Response(JSON.stringify({results:[
+        {reference_suffix:"f322b15b",status:"paid"},
+        {reference_suffix:"7f8e9052",status:"paid"},
+      ]}), {status:200});
+    },
+  });
+  await withServer(router, async base => {
+    const response = await fetch(base + "/api/store-fulfilment/payments/reconcile-existing", {
+      method:"POST",headers:{"content-type":"application/json"},body:"{}",
+    });
+    assert.equal(response.status,200);
+    const payload = await response.json() as {results:Array<{status:string}>};
+    assert.deepEqual(payload.results.map(row=>row.status),["paid","paid"]);
+  }, ["super_admin"]);
+  assert.equal(calledUrl,"https://api.arftech.com.ng/api/internal/store/payments/reconcile");
+  assert.deepEqual(sent,{references:[
+    "arfstore_f30c284e818e44868cfc3c90f322b15b",
+    "arfstore_7b351cc7492949c98f09b2687f8e9052",
+  ]});
+  assert.equal(sentHeaders?.get("x-arftech-store-operations-secret"),secret);
+  assert.equal(sentHeaders?.get("x-arftech-store-operator"),"staff-e2e");
+});
+
+test("ordinary staff cannot trigger existing Store payment recovery", async () => {
+  let providerCalls = 0;
+  const router = createStoreFulfilmentRouter({
+    platformApiBaseUrl: "https://api.arftech.com.ng",
+    operationsSecret: "w".repeat(48),
+    fetcher: async () => { providerCalls += 1; return new Response("{}",{status:200}); },
+  });
+  await withServer(router, async base => {
+    const response = await fetch(base + "/api/store-fulfilment/payments/reconcile-existing", {
+      method:"POST",headers:{"content-type":"application/json"},body:"{}",
+    });
+    assert.equal(response.status,403);
+  }, ["staff"]);
+  assert.equal(providerCalls,0);
+});

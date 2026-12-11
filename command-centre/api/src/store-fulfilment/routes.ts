@@ -201,6 +201,40 @@ export function createStoreFulfilmentRouter(options: {
     } catch { return res.status(503).json({ error: "free_delivery_entitlements_unavailable" }); }
   });
 
+  // One-time recovery action for the two already-paid Paystack checkout attempts.
+  // References are fixed server-side; the browser cannot submit arbitrary references or payment status.
+  router.post("/store-fulfilment/payments/reconcile-existing", requireAnyRole("super_admin"), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!baseUrl || secret.length < 32) {
+      return res.status(503).json({ error: "store_payment_reconciliation_not_configured" });
+    }
+    const references = [
+      "arfstore_f30c284e818e44868cfc3c90f322b15b",
+      "arfstore_7b351cc7492949c98f09b2687f8e9052",
+    ];
+    try {
+      const response = await fetcher(baseUrl + "/api/internal/store/payments/reconcile", {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+          "x-arftech-store-operations-secret": secret,
+          "x-arftech-store-operator": String(req.principal?.subject || "command-centre-super-admin").slice(0, 200),
+        },
+        body: JSON.stringify({ references }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const data = await response.json().catch(() => ({})) as { results?: unknown[]; error?: string };
+      if (!response.ok || !Array.isArray(data.results)) {
+        return res.status(response.status >= 400 && response.status < 500 ? response.status : 502)
+          .json({ error: data.error || "store_payment_reconciliation_failed" });
+      }
+      return res.status(200).json({ results: data.results, checkedAt: new Date().toISOString() });
+    } catch {
+      return res.status(502).json({ error: "store_payment_reconciliation_unavailable" });
+    }
+  });
+
   router.get("/store-fulfilment/orders", requireAnyRole(...StaffRoles), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!baseUrl || secret.length < 32) {
