@@ -63,6 +63,35 @@ function orderNumber(id: string): string {
   const day = new Date().toISOString().slice(0, 10).replaceAll("-", "");
   return "ARF-" + day + "-" + id.slice(0, 8).toUpperCase();
 }
+const InternalReceiptSchema = z.object({
+  orderId: Uuid,
+  receiptType: z.enum(["customer", "company"]),
+  orderNumber: z.string().min(1).max(80),
+  recipient: z.string().email().max(320),
+  customerName: z.string().min(1).max(120),
+  phone: z.string().max(40),
+  deliveryAddress: z.string().max(240),
+  deliveryCity: z.string().max(120),
+  deliveryState: z.string().max(120),
+  subtotalKobo: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  deliveryKobo: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  paystackFeeKobo: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  chargedKobo: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  reference: z.string().min(1).max(120),
+  paidAt: z.string().datetime().nullable(),
+  lines: z.array(z.object({
+    productName: z.string().min(1).max(240),
+    quantity: z.number().int().positive().max(1000),
+    unitPriceKobo: z.number().int().nonnegative(),
+    lineTotalKobo: z.number().int().nonnegative(),
+  }).strict()).min(1).max(100),
+}).strict();
+
+function matchesOperationsSecret(expected: string | undefined, supplied: string | undefined): boolean {
+  if (!expected || expected.length < 32 || !supplied || supplied.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(supplied, "utf8"));
+}
+
 function fail(res: express.Response, status: number, error: string) {
   return res.status(status).json({ error });
 }
