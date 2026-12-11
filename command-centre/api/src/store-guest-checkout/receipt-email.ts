@@ -49,7 +49,8 @@ export class ResendGuestStoreReceiptSender implements GuestStoreReceiptSender {
       || !receipt.orderId || !receipt.orderNumber || !receipt.reference
       || !Number.isSafeInteger(receipt.chargedKobo) || receipt.chargedKobo <= 0
       || !Number.isSafeInteger(receipt.paystackFeeKobo) || receipt.paystackFeeKobo < 0
-      || receipt.chargedKobo !== receipt.subtotalKobo + receipt.deliveryKobo + receipt.paystackFeeKobo) {
+      || receipt.chargedKobo !== receipt.subtotalKobo + receipt.deliveryKobo + receipt.paystackFeeKobo
+      || receipt.lines.reduce((sum, line) => sum + line.lineTotalKobo, 0) !== receipt.subtotalKobo) {
       throw new Error("invalid_store_receipt");
     }
     const itemsHtml = receipt.lines.map(line =>
