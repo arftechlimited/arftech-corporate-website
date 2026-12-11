@@ -11,9 +11,9 @@ if (nav && !nav.querySelector('a.nav-home')) {
 }
 
 
-// Put the two prominent customer destinations directly above the homepage tagline.
-const heroEyebrow = document.querySelector(".hero-content .eyebrow");
-if (heroEyebrow && !document.querySelector(".hero-content .header-shortcuts")) {
+// Keep compact customer destinations in the main page flow and sticky while scrolling.
+const hero = document.querySelector("main .hero");
+if (hero && !document.querySelector("main > .header-shortcuts")) {
   const shortcuts = document.createElement("div");
   shortcuts.className = "header-shortcuts";
   shortcuts.setAttribute("aria-label", "Customer destinations");
@@ -26,7 +26,7 @@ if (heroEyebrow && !document.querySelector(".hero-content .header-shortcuts")) {
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="12.5" rx="1.8"/><path d="M8 20h8M12 16.5V20M8 9h3M8 12h6"/></svg>
       <span>ArfDigital Service</span>
     </a>`;
-  heroEyebrow.parentNode.insertBefore(shortcuts, heroEyebrow);
+  hero.parentNode.insertBefore(shortcuts, hero);
 }
 let previousBodyOverflow = "";
 
