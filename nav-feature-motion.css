@@ -278,3 +278,29 @@ main > .header-shortcuts .header-shortcut:focus-visible{outline:3px solid #fff;o
 @media (prefers-reduced-motion: reduce) {
   main#main-content > .hero .hero-content { transform: none; }
 }
+
+
+/* Final shortcut alignment: lift slightly and remove the contrasting strip behind the pair. */
+main > .header-shortcuts{
+  top:3px;
+  margin-top:3px;
+  padding:0;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+main > .header-shortcuts .header-shortcut,
+main > .header-shortcuts .header-shortcut-digital{
+  background:linear-gradient(135deg,#087a43 0%,#064d31 100%);
+  border-color:rgba(73,232,145,.72);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 5px 14px rgba(0,0,0,.16);
+}
+main > .header-shortcuts .header-shortcut-digital{
+  background:linear-gradient(135deg,#087a43 0%,#064d31 100%);
+  border-color:rgba(73,232,145,.72);
+}
+@media(max-width:480px){
+  main > .header-shortcuts{top:2px;margin-top:2px}
+}
