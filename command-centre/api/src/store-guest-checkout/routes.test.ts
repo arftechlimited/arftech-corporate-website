@@ -3,7 +3,15 @@ import { once } from "node:events";
 import express from "express";
 import { test } from "node:test";
 import type { AddressInfo } from "node:net";
-import { createGuestStoreCheckoutRouter } from "./routes.js";
+import { createGuestStoreCheckoutRouter, guestStoreRateLimitKey } from "./routes.js";
+
+test("guest-store rate limiting tolerates Worker service bindings without a client IP", () => {
+  assert.equal(guestStoreRateLimitKey({ ip: undefined, get: () => undefined }), "unknown");
+  assert.equal(guestStoreRateLimitKey({
+    ip: undefined,
+    get: name => name.toLowerCase() === "cf-connecting-ip" ? "203.0.113.9" : undefined,
+  }), "203.0.113.9");
+});
 
 async function withServer(
   database: Parameters<typeof createGuestStoreCheckoutRouter>[0],
