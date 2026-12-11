@@ -1,6 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import express from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
 import { registerGuestPaystackRoutes } from "./paystack-routes.js";
 import type { GuestStoreReceiptSender } from "./receipt-email.js";
@@ -96,9 +96,23 @@ function fail(res: express.Response, status: number, error: string) {
   return res.status(status).json({ error });
 }
 
+export function guestStoreRateLimitKey(req: Pick<express.Request, "ip" | "get">): string {
+  const clientIp = req.ip ?? req.get("cf-connecting-ip") ??
+    req.get("x-forwarded-for")?.split(",")[0]?.trim();
+  // Worker-to-Worker service bindings may not provide a client IP.
+  // Use a shared fallback instead of passing undefined to ipKeyGenerator.
+  return clientIp ? ipKeyGenerator(clientIp) : "unknown";
+}
+
 export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender, operationsSecret?: string) {
   const router = express.Router();
-  router.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false }));
+  router.use(rateLimit({
+    windowMs: 60_000,
+    limit: 120,
+    standardHeaders: "draft-8",
+    keyGenerator: guestStoreRateLimitKey,
+    legacyHeaders: false,
+  }));
   // Private bridge from the customer-platform Worker. This route never reads
   // legacy store_guest_orders; it only sends a signed receipt payload supplied
   // by the customer-platform outbox.
