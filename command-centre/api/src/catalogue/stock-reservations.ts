@@ -76,10 +76,10 @@ export function createCatalogueStockReservationRouter(
     try {
       const result = await db.query<{
         id:string; state:string; city:string; stock_location:string; dispatch_point:string;
-        unit_price:string; stock_quantity:number;
+        unit_price:string; stock_quantity:number; free_shipping:boolean;
       }>(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,
-                l.unit_price::text AS unit_price,l.stock_quantity
+                l.unit_price::text AS unit_price,l.stock_quantity,l.free_shipping
          FROM public.catalogue_product_locations l
          JOIN public.catalogue_products p ON p.id=l.product_id
          JOIN public.organisations o ON o.id=p.organisation_id
@@ -93,6 +93,7 @@ export function createCatalogueStockReservationRouter(
       res.status(200).json({ locations: result.rows.map(row => ({
         id:row.id,state:row.state,city:row.city,stockLocation:row.stock_location,
         dispatchPoint:row.dispatch_point,unitPrice:row.unit_price,stockQuantity:Number(row.stock_quantity),
+        freeShipping:row.free_shipping === true && isApprovedFreeShippingPair(productId, row.id),
       })) });
     } catch {
       replyError(res, 503, "product_locations_temporarily_unavailable");
