@@ -297,3 +297,43 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 /* Allow the wallet hero to remain sticky within the signed-in dashboard. */
 .account-shell:has(#signed-in-view:not([hidden])){overflow:visible!important}
+
+
+/* Corrected account header: quick actions remain above the green panel.
+   The complete compact header stays in view while the customer scrolls. */
+.account-sticky-header{
+  position:sticky!important;
+  top:0;
+  z-index:90;
+  display:grid;
+  gap:0;
+  padding:0 0 8px;
+  background:#fff;
+}
+.account-sticky-header>.customer-top-actions{
+  position:relative!important;
+  order:0!important;
+  justify-content:flex-end!important;
+  margin:0!important;
+  padding:8px 2px!important;
+  background:#fff;
+}
+.account-sticky-header>.dash-hero{
+  position:relative!important;
+  top:auto!important;
+  z-index:1!important;
+  order:1!important;
+  margin:0!important;
+  display:grid;
+  gap:10px!important;
+}
+.account-sticky-header .wallet-hero-welcome{order:1}
+.account-sticky-header .wallet-hero-wallet{order:2}
+.account-sticky-header>.dash-hero>.dash-hero-note{order:3;margin:0!important;text-align:center}
+.account-sticky-header .dash-hero .customer-top-actions{display:none!important}
+.dash-main{overflow:visible!important}
+@media(max-width:600px){
+ .account-sticky-header{padding-bottom:6px}
+ .account-sticky-header>.customer-top-actions{justify-content:space-between!important;padding:5px 0!important}
+ .account-sticky-header>.dash-hero{gap:8px!important}
+}
