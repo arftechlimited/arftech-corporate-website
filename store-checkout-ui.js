@@ -688,7 +688,7 @@
   // Paystack returns to store.html?store_order=...; verify with the session capability.
   verifyReturnedGuestPayment();
 
-  // Resume a pending Wallet choice after the customer signs in.
+  // Resume the same prepared order after customer sign-in.
   const pendingWalletOrder = sessionStorage.getItem("arftech-pending-wallet-order");
   if (pendingWalletOrder && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pendingWalletOrder)) {
     state.orderId = pendingWalletOrder;
@@ -696,8 +696,26 @@
     if (state.accessToken) {
       showPanel("quote");
       dialog.showModal();
-      $("[data-quote-status]").textContent = "Returning to your prepared order. Connecting your ARFTECH Digital Wallet…";
-      void startWalletPayment();
+      void (async () => {
+        try {
+          const result = await request("/api/store/guest-orders/" + encodeURIComponent(pendingWalletOrder));
+          const order = result.order || {};
+          const subtotal = Number(order.subtotal_kobo || 0);
+          const delivery = Number(order.delivery_total_kobo || 0);
+          const total = Number(order.grand_total_kobo || 0);
+          if (order.delivery_quote_status !== "accepted" || !Number.isSafeInteger(total) || total <= 0) {
+            throw new Error("The saved order total is no longer accepted. Please contact ARFTECH before starting another checkout.");
+          }
+          $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + (delivery === 0 ? "FREE" : money(delivery)) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(total) + "</strong></div>";
+          $("[data-final-payment]").hidden = false;
+          $("[data-final-paystack]").hidden = true;
+          $("[data-final-wallet]").hidden = false;
+          $("[data-quote-status]").textContent = "Your prepared order is restored. Connecting your ARFTECH Digital Wallet…";
+          await startWalletPayment();
+        } catch (error) {
+          status(error.message || "We could not restore the prepared Wallet order. Do not start another checkout.");
+        }
+      })();
     } else {
       status("Your secure guest checkout session could not be restored. Do not create another payment; contact ARFTECH with order reference " + pendingWalletOrder + ".");
     }
