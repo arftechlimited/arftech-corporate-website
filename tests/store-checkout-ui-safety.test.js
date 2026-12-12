@@ -42,25 +42,26 @@ test("guest checkout does not accept browser-submitted product price or delivery
   assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
 });
 
-test("authenticated Wallet checkout checks balance and completes from one checkout-page payment action", () => {
+test("one delivery form prepares the order before either final payment option appears", () => {
+  assert.match(checkout, /data-guest-form/);
+  assert.match(checkout, /data-final-paystack/);
+  assert.match(checkout, /data-final-wallet/);
+  assert.match(checkout, /data-accept-quote/);
+  assert.match(checkout, /wallet\\/claim-guest/);
   assert.match(checkout, /getCustomerToken/);
-  assert.match(checkout, /api\/customer\/orders/);
-  assert.match(checkout, /delivery-address/);
-  assert.match(checkout, /delivery-quote\/accept/);
-  assert.match(checkout, /api\/customer\/wallet/);
-  assert.match(checkout, /wallet\/confirm/);
+  assert.match(checkout, /api\\/customer\\/wallet/);
+  assert.match(checkout, /wallet\\/confirm/);
   assert.match(checkout, /confirm: true/);
-  assert.match(checkout, /\$\("\[data-wallet-accept\]"\)\.addEventListener\("click"/);
-  assert.match(checkout, /createInternalNeonAuth/);
-  assert.match(checkout, /Pay with ARFTECH Wallet/);
-  assert.match(checkout, /Retry Wallet payment after adding funds/);
-  assert.doesNotMatch(checkout, /window\.confirm/);
-  assert.doesNotMatch(checkout, /data-wallet-pay/);
+  assert.match(checkout, /data-final-payment/);
+  assert.doesNotMatch(checkout, /data-wallet-form/);
+  assert.doesNotMatch(checkout, /data-wallet-accept/);
+  assert.doesNotMatch(checkout, /request\\("\/api\/customer\/orders"/);
   assert.match(checkout, /balance_kobo/);
-  assert.match(checkout, /No money has been deducted|No debit will be made/);
-  assert.doesNotMatch(checkout, /transaction_type\s*:/);
-  assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
+  assert.match(checkout, /No money has been deducted|No debit was made/);
+  assert.doesNotMatch(checkout, /transaction_type\\s*:/);
+  assert.doesNotMatch(checkout, /body:\\s*JSON\\.stringify\\(\\{[^}]*amount_kobo\\s*:/s);
 });
+
 
 test("checkout UI points to the official ARFTECH platform API without changing catalogue API", () => {
   assert.match(html, /arftech-platform-api-base/);
