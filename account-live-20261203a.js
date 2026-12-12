@@ -19,7 +19,8 @@ function showNote(message, state = "") {
 }
 function showView(name) {
   document.querySelector("#signed-in-view").hidden = name !== "signed-in";
-  document.querySelector("#signin-view").hidden = name === "signed-in";
+  document.querySelector("#signin-view").hidden = name !== "signin";
+  document.querySelector("#session-restore-view").hidden = name !== "restoring";
   showNote("");
 }
 function reportError(error) {
@@ -1112,9 +1113,18 @@ async function syncCustomerIdentity(user) {
   await verifyWalletFundingReturn();
 }
 async function refreshSession() {
+  showView("restoring");
+  const retry = document.querySelector("#session-restore-retry");
+  const restoreNote = document.querySelector("#session-restore-note");
+  if (retry) retry.hidden = true;
+  if (restoreNote) restoreNote.textContent = "Checking whether you are already signed in.";
   try {
     await authReady;
-    const result = await authClient.getSession();
+    const result = await withCustomerTimeout(
+      authClient.getSession(),
+      10000,
+      "Session check is taking longer than expected. Please try again.",
+    );
     const user = result?.data?.user || result?.data?.session?.user || null;
     if (!user) { showView("signin"); return; }
     if (sessionStorage.getItem("arftech-wallet-store-return") === "1") {
@@ -1130,9 +1140,17 @@ async function refreshSession() {
     setText("#dash-user-email", user.email || "");
     showAvatar(user);
     showView("signed-in");
-    await syncCustomerIdentity(user);
-  } catch (error) { showView("signin"); reportError(error); }
+    // Restore the dashboard immediately. Wallet, profile, orders and catalogue
+    // requests continue independently and must never send a valid customer
+    // back to the sign-in screen when one service is temporarily unavailable.
+    void syncCustomerIdentity(user);
+  } catch (error) {
+    showView("restoring");
+    if (restoreNote) restoreNote.textContent = error?.message || "We could not check your session just now. Please try again.";
+    if (retry) retry.hidden = false;
+  }
 }
+document.querySelector("#session-restore-retry")?.addEventListener("click", () => refreshSession());
 
 
 let pendingVerificationEmail = "";
@@ -1213,7 +1231,7 @@ document.querySelector("#resend-verification-code").addEventListener("click", as
     await authReady;
     const result = await authClient.emailOtp.sendVerificationOtp({ email: pendingVerificationEmail, type: "email-verification" });
     if (result?.error) throw result.error;
-    showNote("A new verification code has been sent.", "success");
+    showNote("A new verification code has been requested. Check your inbox and Spam or Promotions folders.", "success");
   } catch (error) {
     reportError(error);
   } finally {
