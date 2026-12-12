@@ -10,7 +10,7 @@ interface PricingQuery {
 
 const PriceInput = z.object({
   itemKey: z.string().trim().min(1).max(160),
-  category: z.enum(["airtime", "data", "other_services"]),
+  category: z.enum(["airtime", "data", "sme_data", "other_services"]),
   providerCostKobo: z.number().int().positive().max(100_000_000),
   customerPriceKobo: z.number().int().positive().max(100_000_000).optional(),
 }).refine(value => value.customerPriceKobo === undefined || value.customerPriceKobo >= value.providerCostKobo, {
@@ -19,21 +19,26 @@ const PriceInput = z.object({
   const key = value.itemKey.toLowerCase();
   return value.category === "airtime"
     ? /^airtime:(?:100|101|102|103):[1-9][0-9]{0,7}$/.test(key)
-    : value.category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
+    : value.category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(key)
+    : value.category === "sme_data" ? /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(key)
+    : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
 }, { message: "Item key must be a canonical airtime or data key" });
 
-type MarkupOverride = { category: "airtime" | "data" | "other_services"; scopeType: "network" | "item" | "service"; scopeKey: string; markupPercent: number };
+type MarkupOverride = { category: "airtime" | "data" | "sme_data" | "other_services"; scopeType: "network" | "item" | "service"; scopeKey: string; markupPercent: number };
 function validOverride(category: MarkupOverride["category"], scopeType: MarkupOverride["scopeType"], scopeKey: string): boolean {
   if (scopeType === "item") return category === "airtime"
     ? /^airtime:(?:100|101|102|103):[1-9][0-9]{0,7}$/.test(scopeKey)
     : category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey)
+    : category === "sme_data" ? /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey)
     : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey);
-  if (scopeType === "network") return category === "airtime" ? ["100", "101", "102", "103"].includes(scopeKey) : category === "data" && ["mtn-data", "airtel-data", "glo-data", "etisalat-data"].includes(scopeKey);
+  if (scopeType === "network") return category === "airtime" ? ["100", "101", "102", "103"].includes(scopeKey)
+    : category === "data" ? ["mtn-data", "airtel-data", "glo-data", "etisalat-data"].includes(scopeKey)
+    : category === "sme_data" && ["mtn", "airtel", "glo", "9mobile"].includes(scopeKey);
   return scopeType === "service" && category === "other_services" && /^[a-z0-9_-]{1,40}$/.test(scopeKey);
 }
 function scopeForItem(category: MarkupOverride["category"], itemKey: string) {
   const parts = itemKey.split(":");
-  return category === "airtime" || category === "data"
+  return category === "airtime" || category === "data" || category === "sme_data"
     ? { network: parts[1], service: null }
     : { network: null, service: parts[1] };
 }
@@ -64,9 +69,9 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
 
   router.put("/admin/airtime-data-pricing/markup-settings", requireAnyRole("super_admin"), async (req, res) => {
     const schema = z.object({ settings: z.array(z.object({
-      category: z.enum(["airtime", "data", "other_services"]),
+      category: z.enum(["airtime", "data", "sme_data", "other_services"]),
       markupPercent: z.number().finite().min(0).max(1000),
-    })).length(3) }).refine(value => new Set(value.settings.map(item => item.category)).size === 3);
+    })).length(4) }).refine(value => new Set(value.settings.map(item => item.category)).size === 4);
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "invalid_markup_settings" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
@@ -100,7 +105,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
 
   router.put("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (req, res) => {
     const schema = z.object({
-      category: z.enum(["airtime", "data", "other_services"]),
+      category: z.enum(["airtime", "data", "sme_data", "other_services"]),
       scopeType: z.enum(["network", "item", "service"]),
       scopeKey: z.string().trim().min(1).max(160).transform(value => value.toLowerCase()),
       markupPercent: z.number().finite().min(0).max(1000),
@@ -128,7 +133,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
 
   router.delete("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (req, res) => {
     const schema = z.object({
-      category: z.enum(["airtime", "data", "other_services"]),
+      category: z.enum(["airtime", "data", "sme_data", "other_services"]),
       scopeType: z.enum(["network", "item", "service"]),
       scopeKey: z.string().trim().min(1).max(160).transform(value => value.toLowerCase()),
     });
