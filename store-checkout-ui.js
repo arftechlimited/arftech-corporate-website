@@ -314,7 +314,19 @@
     state.receiptOrder = null;
     download.hidden = true;
     if (!token) {
-      message.textContent = "We could not restore the secure checkout session in this browser tab. Do not pay again. Contact info@arftech.com.ng and provide order reference " + returnedOrderId + ".";
+      // A stale callback reference must not trap the customer in a receipt modal
+      // or block a fresh checkout. The original paid order remains protected
+      // server-side and must never be charged again from this browser session.
+      state.orderId = null;
+      state.accessToken = null;
+      sessionStorage.removeItem("arftech-last-store-receipt-order");
+      message.textContent = "We could not restore the secure session for the previous order. Do not pay again for that order. You can close this message and start a new order; contact info@arftech.com.ng with reference " + returnedOrderId + " if you need help.";
+      retry.hidden = true;
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("store_order");
+      cleanUrl.searchParams.delete("reference");
+      cleanUrl.searchParams.delete("trxref");
+      window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
       return;
     }
     retry.hidden = true;
