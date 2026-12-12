@@ -76,10 +76,12 @@
         if(card)showDetail(card);
       });
     }
-    // Keep wallet activity immediately after the welcome/balance/Add Money block,
-    // before service actions and Shopping transaction history.
+    // Service actions follow the complete welcome + wallet header. Keep Recent
+    // transactions after those actions and before Shopping transaction history.
     const walletHeader=$(".account-sticky-header");
-    if(walletHeader&&walletHeader.nextElementSibling!==panel)walletHeader.insertAdjacentElement("afterend",panel);
+    const serviceActions=$("#customer-service-actions");
+    const activityAnchor=serviceActions||walletHeader||$("#wallet-hero-wallet")||account;
+    if(activityAnchor&&activityAnchor.nextElementSibling!==panel)activityAnchor.insertAdjacentElement("afterend",panel);
     const bankPanel=$("#wallet-account-panel");
     if(bankPanel&&panel.nextElementSibling!==bankPanel)panel.insertAdjacentElement("afterend",bankPanel);
     const preview=$("#wallet-recent-list");
