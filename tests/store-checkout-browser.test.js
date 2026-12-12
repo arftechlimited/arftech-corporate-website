@@ -132,7 +132,7 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
   const orderId='44444444-4444-4444-8444-444444444444'
   const token='A'.repeat(43)
   await page.addInitScript(({id,access}) => {
-    sessionStorage.setItem('arftech-guest-order-'+id,access)
+    localStorage.setItem('arftech-guest-order-'+id,access)
   }, {id:orderId,access:token})
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
