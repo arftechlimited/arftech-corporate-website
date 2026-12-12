@@ -229,31 +229,24 @@ async function loadCustomerProfile() {
   }
 }
 
-function walletQuickAccess() {
-  let section = document.querySelector("#wallet-quick-access");
-  if (!section) {
-    section = document.createElement("section");
-    section.id = "wallet-quick-access";
-    section.className = "wallet-quick-access";
-    section.setAttribute("aria-label", "Available balance and wallet funding");
-    section.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:14px 0 20px;width:100%";
-    const header = document.querySelector(".account-sticky-header");
-    if (header?.parentElement) header.insertAdjacentElement("afterend", section);
-  }
-  return section;
-}
 function walletFundingPanel() {
   let panel = document.querySelector("#wallet-funding-panel");
   if (!panel) {
     panel = document.createElement("div");
     panel.id = "wallet-funding-panel";
     panel.className = "dash-stat";
-    panel.style.cssText = "margin:0;padding:18px;border:1px solid var(--dash-line);border-radius:14px;width:100%;box-sizing:border-box";
+    panel.style.cssText = "margin:18px 0;padding:18px;border:1px solid var(--dash-line);border-radius:14px";
+    const walletSection = document.querySelector("#wallet");
+    const anchor = document.querySelector("#wallet-transactions");
+    if (walletSection && anchor?.parentElement === walletSection) {
+      walletSection.insertBefore(panel, anchor);
+    } else {
+      walletSection?.append(panel);
+    }
   }
-  const quickAccess = walletQuickAccess();
-  if (quickAccess && panel.parentElement !== quickAccess) quickAccess.append(panel);
   return panel;
 }
+
 function showWalletPaymentResult(title, message, state = "") {
   let dialog = document.querySelector("#wallet-payment-result");
   if (!dialog) {
@@ -567,12 +560,6 @@ async function loadCustomerWallet() {
   const status = document.querySelector("#wallet-status");
   const count = document.querySelector("#wallet-transaction-count");
   const list = document.querySelector("#wallet-transactions");
-  const quickAccess = walletQuickAccess();
-  const balanceCard = balance?.closest(".dash-stat");
-  if (quickAccess && balanceCard && balanceCard.parentElement !== quickAccess) {
-    quickAccess.prepend(balanceCard);
-    balanceCard.style.cssText += ";margin:0;width:100%;box-sizing:border-box";
-  }
   try {
     const result = await customerRequest("/api/customer/wallet");
     const wallet = result?.wallet;
