@@ -199,12 +199,26 @@ function openMediaViewer(type, source, title) {
   const stage=mediaViewer.querySelector(".store-media-stage"), isVideo=type==="video";
   stage.classList.toggle("is-video",isVideo);
   if(isVideo){
+    const driveId=googleDriveFileId(source);
+    const showDrivePreview=()=>{
+      if(!driveId)return;
+      const frame=document.createElement("iframe");
+      frame.title=title+" demonstration video";
+      frame.src="https://drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview?autoplay=1";
+      frame.allow="autoplay; encrypted-media; picture-in-picture";
+      frame.allowFullscreen=false;
+      frame.referrerPolicy="no-referrer";
+      stage.replaceChildren(frame);
+    };
     stage.innerHTML='<video autoplay muted playsinline preload="auto" aria-label="'+escapeHTML(title)+' demonstration video"><source src="'+escapeHTML(source)+'"></video>';
     const video=stage.querySelector("video");
     video.addEventListener("ended",closeMediaViewer,{once:true});
-    video.addEventListener("error",()=>{const note=document.createElement("p");note.className="store-video-error";note.textContent="This demonstration video could not be loaded. Please try again later.";stage.replaceChildren(note);},{once:true});
+    video.addEventListener("error",()=>{
+      if(driveId){showDrivePreview();return;}
+      const note=document.createElement("p");note.className="store-video-error";note.textContent="This demonstration video could not be loaded.";stage.replaceChildren(note);
+    },{once:true});
     const playAttempt=video.play();
-    if(playAttempt?.catch)playAttempt.catch(()=>{video.muted=true;video.play().catch(()=>{});});
+    if(playAttempt?.catch)playAttempt.catch(()=>{video.muted=true;video.play().catch(()=>{if(driveId)showDrivePreview();});});
   }else stage.innerHTML='<img src="'+escapeHTML(source)+'" alt="'+escapeHTML(title)+'">';
   mediaViewer.showModal();
 }
