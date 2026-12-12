@@ -184,7 +184,7 @@ test("markup settings are super-admin controlled and every category change is re
       ] }),
     });
     assert.equal(saved.status, 200);
-    assert.equal(statements.filter(item => item.sql.includes("INSERT INTO airtime_data_markup_setting_history")).length, 3);
+    assert.equal(statements.filter(item => item.sql.includes("INSERT INTO airtime_data_markup_setting_history")).length, 4);
     assert.equal(statements.some(item => item.values?.[0] === "airtime" && item.values?.[1] === 525), true);
   });
 });
