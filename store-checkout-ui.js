@@ -695,7 +695,9 @@
       if (String(error.message || "").includes("insufficient_wallet_balance")) {
         $("[data-final-paystack]").hidden = true;
       }
-      status(error.message || "Wallet payment could not be confirmed. No duplicate payment will be started.");
+      status(error.message === "paystack_payment_already_started"
+        ? "A Paystack payment is already in progress for this order. Finish that payment or contact ARFTECH before switching to Wallet."
+        : (error.message || "Wallet payment could not be confirmed. No duplicate payment will be started."));
       button.disabled = false;
       button.innerHTML = "<span><strong>Pay with ARFTECH Digital Wallet</strong><small>Retry safely on this same order</small></span><b>↗</b>";
     }
