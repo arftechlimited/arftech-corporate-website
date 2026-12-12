@@ -246,41 +246,6 @@
   };
 
 
-  async function loadProductLocations() {
-    const guestSelect = $("[data-guest-location]");
-    [guestSelect].forEach(select => {
-      if (select) select.innerHTML = '<option value="">Loading available dispatch locations…</option>';
-    });
-    try {
-      const result = await request("/api/store/products/" + encodeURIComponent(state.product.id) + "/locations");
-      state.productLocations = Array.isArray(result.locations) ? result.locations : [];
-      const options = state.productLocations.map(location =>
-        '<option value="' + escapeHTML(location.id) + '">' +
-        escapeHTML(location.state + " · " + location.city + " · " + location.dispatchPoint) +
-        ' — ' + money(Math.round(Number(location.unitPrice) * 100)) +
-        ' · ' + Number(location.stockQuantity) + ' available</option>'
-      ).join("");
-      [guestSelect].forEach(select => {
-        if (!select) return;
-        select.innerHTML = '<option value="">Choose dispatch location</option>' + options;
-        select.disabled = state.productLocations.length === 0;
-      });
-      if (!state.productLocations.length) {
-        status("This product has no active dispatch location with available stock. Checkout is unavailable until ARFTECH records stock at a dispatch point.");
-      }
-    } catch (error) {
-      state.productLocations = [];
-      [guestSelect].forEach(select => {
-        if (select) { select.innerHTML = '<option value="">Dispatch locations unavailable</option>'; select.disabled = true; }
-      });
-      status("We could not verify the product dispatch locations. Please try again later. No payment was taken.");
-    }
-  }
-  function selectedLocationId(selector) {
-    const id = $(selector)?.value || "";
-    return state.productLocations.some(location => location.id === id) ? id : null;
-  }
-
   const activeCheckoutItems = () => state.checkoutItems || state.cart;
   function renderCart() {
     const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
