@@ -76,7 +76,7 @@ test("customer sign-in returns to the same prepared order for Wallet payment", (
   assert.match(checkout, /arftech-guest-order-/);
   assert.match(checkout, /arftech-wallet-store-return/);
   assert.match(accountLive, /arftech-wallet-store-return/);
-  assert.match(accountLive, /window\\.location\\.replace\\("\\/store"\\)/);
+  assert.ok(accountLive.includes('window.location.replace("/store")'));
   assert.match(checkout, /Resume a pending Wallet choice after the customer signs in/);
 });
 
@@ -96,8 +96,8 @@ test("guest and Wallet checkout load the attributed Nigeria State/LGA dataset an
 });
 
 test("shared order quote is calculated before the final Paystack or Wallet decision", () => {
-  assert.match(checkout, /requestAutomaticDeliveryQuote\\("normal", "guest"\\)/);
-  assert.match(checkout, /pollOrderQuote\\(\\)/);
+  assert.ok(checkout.includes('requestAutomaticDeliveryQuote("normal", "guest")'));
+  assert.ok(checkout.includes("pollOrderQuote()"));
   assert.match(checkout, /delivery_quote_status/);
   assert.match(checkout, /data-final-wallet/);
   assert.match(checkout, /qualifies for ARFTECH free shipping/);
