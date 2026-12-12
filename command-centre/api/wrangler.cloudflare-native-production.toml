@@ -1,0 +1,21 @@
+# Private production stock-service Worker.
+# No public route, custom domain, or workers.dev endpoint is configured here.
+# The Platform API invokes this Worker only through its COMMAND_CENTRE_API service binding.
+name = "arftech-command-centre-native"
+main = "src/cloudflare-worker.ts"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat", "fetch_redirect_error"]
+workers_dev = false
+preview_urls = false
+keep_vars = true
+
+# Preserve the existing production Neon database used by the native Worker.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "d4e16d6e98624bb5a4503a604a090ef4"
+
+[assets]
+directory = "../web"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
