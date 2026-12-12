@@ -4,14 +4,30 @@ const PLATFORM_API_URL = "https://api.arftech.com.ng";
 let auth;
 let authClient;
 const note = document.querySelector("#account-note");
-const authReady = withCustomerTimeout(import("https://esm.sh/@neondatabase/auth@latest?bundle"), 10000, "The secure sign-in service is taking too long to load. Please refresh or try again shortly.")
-  .then(({ createInternalNeonAuth }) => {
-    if (typeof createInternalNeonAuth !== "function") throw new Error("Neon Auth JWT client did not load correctly.");
-    auth = createInternalNeonAuth(AUTH_URL);
-    authClient = auth.adapter;
-    if (typeof auth.getJWTToken !== "function") throw new Error("Neon Auth JWT method is unavailable.");
-    return authClient;
-  });
+let authReady;
+function ensureAuthReady() {
+  if (!authReady) {
+    authReady = withCustomerTimeout(
+      import("https://esm.sh/@neondatabase/auth@latest?bundle"),
+      10000,
+      "The secure sign-in service is taking too long to load. Please try again shortly.",
+    ).then(({ createInternalNeonAuth }) => {
+      if (typeof createInternalNeonAuth !== "function") throw new Error("Neon Auth JWT client did not load correctly.");
+      auth = createInternalNeonAuth(AUTH_URL);
+      authClient = auth.adapter;
+      if (typeof auth.getJWTToken !== "function") throw new Error("Neon Auth JWT method is unavailable.");
+      return authClient;
+    }).catch(error => {
+      // Allow the visible retry action to make a fresh import after a transient
+      // network or CDN failure instead of reusing a permanently rejected promise.
+      authReady = null;
+      auth = null;
+      authClient = null;
+      throw error;
+    });
+  }
+  return authReady;
+}
 
 function showNote(message, state = "") {
   note.textContent = message || "";
@@ -40,7 +56,7 @@ async function withCustomerTimeout(promise, milliseconds, message) {
   }
 }
 async function getCustomerAccessToken() {
-  await authReady;
+  await ensureAuthReady();
   const token = await withCustomerTimeout(
     auth.getJWTToken(),
     12000,
@@ -1119,7 +1135,7 @@ async function refreshSession() {
   if (retry) retry.hidden = true;
   if (restoreNote) restoreNote.textContent = "Checking whether you are already signed in.";
   try {
-    await authReady;
+    await ensureAuthReady();
     const result = await withCustomerTimeout(
       authClient.getSession(),
       10000,
@@ -1172,7 +1188,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
   button.disabled = true;
   showNote(mode === "signup" ? "Creating your ARFTECH customer account…" : "Signing in…");
   try {
-    await authReady;
+    await ensureAuthReady();
     const result = mode === "signup"
       ? await authClient.signUp.email({ name, email, password })
       : await authClient.signIn.email({ email, password, rememberMe: true });
@@ -1207,7 +1223,7 @@ document.querySelector("#email-verification-form").addEventListener("submit", as
   }
   button.disabled = true;
   try {
-    await authReady;
+    await ensureAuthReady();
     const result = await authClient.emailOtp.verifyEmail({ email: pendingVerificationEmail, otp });
     if (result?.error) throw result.error;
     form.hidden = true;
@@ -1228,7 +1244,7 @@ document.querySelector("#resend-verification-code").addEventListener("click", as
   if (!pendingVerificationEmail) return;
   button.disabled = true;
   try {
-    await authReady;
+    await ensureAuthReady();
     const result = await authClient.emailOtp.sendVerificationOtp({ email: pendingVerificationEmail, type: "email-verification" });
     if (result?.error) throw result.error;
     showNote("A new verification code has been requested. Check your inbox and Spam or Promotions folders.", "success");
@@ -1248,7 +1264,7 @@ document.querySelector("#forgot-password-button").addEventListener("click", asyn
   const button = document.querySelector("#forgot-password-button");
   button.disabled = true;
   try {
-    await authReady;
+    await ensureAuthReady();
     const result = await authClient.emailOtp.requestPasswordReset({ email });
     if (result?.error) throw result.error;
     pendingResetEmail = email;
@@ -1276,7 +1292,7 @@ document.querySelector("#password-reset-form").addEventListener("submit", async 
   }
   button.disabled = true;
   try {
-    await authReady;
+    await ensureAuthReady();
     const result = await authClient.emailOtp.resetPassword({ email: pendingResetEmail, otp, password });
     if (result?.error) throw result.error;
     pendingResetEmail = "";
@@ -1297,7 +1313,7 @@ document.querySelector("#google-signin-button").addEventListener("click", async 
   button.disabled = true;
   showNote("Connecting to Google…");
   try {
-    await authReady;
+    await ensureAuthReady();
     const result = await authClient.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
     if (result?.error) throw result.error;
   } catch (error) {
@@ -1327,7 +1343,7 @@ document.querySelector("#orders-more").addEventListener("click", async (event) =
 });
 document.querySelector("#signout-button").addEventListener("click", async () => {
   try {
-    await authReady;
+    await ensureAuthReady();
     const result = await authClient.signOut();
     if (result?.error) throw result.error;
     showView("signin");
