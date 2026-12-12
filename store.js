@@ -38,8 +38,7 @@ function displayVideoUrl(value) {
   return /\.(mp4|webm|ogg)(?:[?#]|$)/i.test(String(value)) ? value : "";
 }
 function productShareUrl(item) {
-  const url = new URL(window.location.href);
-  url.searchParams.set("product", String(item.id)); url.hash = "catalogue"; return url.toString();
+  return new URL("/store/share/" + encodeURIComponent(String(item.id)), window.location.origin).toString();
 }
 async function shareProduct(item) {
   const url=productShareUrl(item), title=item.name+" | ARFTECH UNIQUE STORE";
@@ -53,10 +52,11 @@ async function shareProduct(item) {
 }
 function setupShareDialog(){
   const dialog=document.createElement("dialog"); dialog.className="store-share-dialog"; dialog.setAttribute("aria-label","Share product");
-  dialog.innerHTML='<button type="button" class="store-share-close" aria-label="Close share options">×</button><h3>Share this product</h3><p>Send the product page with its details and order options.</p><div class="store-share-actions"><a data-share-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp</a><a data-share-facebook target="_blank" rel="noopener noreferrer">Facebook</a><button type="button" data-share-copy>Copy product link</button></div><span class="store-share-status" role="status" aria-live="polite"></span>';
+  dialog.innerHTML='<button type="button" class="store-share-close" aria-label="Close share options">×</button><h3>Share this product</h3><p>Send its own product page, photo preview and order options.</p><div class="store-share-actions"><a data-share-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp</a><a data-share-facebook target="_blank" rel="noopener noreferrer">Facebook</a><button type="button" data-share-tiktok>Share to TikTok</button><button type="button" data-share-copy>Copy product link</button></div><span class="store-share-status" role="status" aria-live="polite"></span>';
   document.body.append(dialog); dialog.querySelector(".store-share-close").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
-  dialog.querySelector("[data-share-copy]").addEventListener("click",async event=>{const status=dialog.querySelector(".store-share-status");try{await navigator.clipboard.writeText(event.currentTarget.dataset.copyUrl);status.textContent="Product link copied.";}catch{status.textContent="Copy is unavailable here. Use WhatsApp or Facebook to share.";}});
+  dialog.querySelector("[data-share-copy]").addEventListener("click",async event=>{const status=dialog.querySelector(".store-share-status");try{await navigator.clipboard.writeText(event.currentTarget.dataset.copyUrl);status.textContent="Product link copied. Paste it into TikTok, Instagram or any social post.";}catch{status.textContent="Copy is unavailable here. Use your phone's Share option.";}});
+  dialog.querySelector("[data-share-tiktok]").addEventListener("click",async()=>{const status=dialog.querySelector(".store-share-status");const url=dialog.querySelector("[data-share-copy]").dataset.copyUrl;try{if(navigator.share){await navigator.share({title:"ARFTECH product",text:"View this product and its order options on ARFTECH UNIQUE STORE:",url});return;}await navigator.clipboard.writeText(url);status.textContent="Link copied. Paste it into your TikTok post or bio.";}catch(error){if(error?.name!=="AbortError")status.textContent="Copy the product link and paste it into TikTok.";}});
   return dialog;
 }
 const shareDialog=setupShareDialog();
