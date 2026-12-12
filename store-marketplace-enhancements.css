@@ -789,3 +789,58 @@
   .store-card-stock{gap:5px!important;font-size:8px!important}
   .store-card-stock-availability{padding-left:5px!important}
 }
+
+
+/* Final alignment: price and free-delivery badge share one line;
+   stock quantity and its availability state share one line. */
+.store-product-price-delivery{
+  display:flex!important;
+  flex-flow:row nowrap!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:7px!important;
+  min-width:0!important;
+  white-space:nowrap!important;
+}
+.store-product-price-delivery .store-product-price{
+  flex:0 1 auto!important;
+  min-width:0!important;
+  white-space:nowrap!important;
+}
+.store-product-price-delivery .store-free-delivery{
+  flex:0 0 auto!important;
+  white-space:nowrap!important;
+  margin:0!important;
+}
+.store-product-copy .store-card-stock{
+  display:flex!important;
+  flex-flow:row nowrap!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:6px!important;
+  width:max-content!important;
+  max-width:100%!important;
+  min-width:0!important;
+  white-space:nowrap!important;
+}
+.store-product-copy .store-card-stock-quantity,
+.store-product-copy .store-card-stock-availability{
+  display:inline-flex!important;
+  flex:0 1 auto!important;
+  align-items:center!important;
+  min-width:0!important;
+  white-space:nowrap!important;
+}
+.store-product-copy .store-card-stock-availability{
+  flex:0 0 auto!important;
+  padding-left:6px!important;
+  border-left:1px solid rgba(16,32,23,.18)!important;
+}
+@media(max-width:380px){
+  .store-product-price-delivery{gap:5px!important}
+  .store-product-price-delivery .store-product-price{font-size:9px!important}
+  .store-product-price-delivery .store-free-delivery{font-size:6.5px!important;padding:4px 4px!important;letter-spacing:.02em!important}
+  .store-product-copy .store-card-stock{gap:4px!important}
+  .store-product-copy .store-card-stock-quantity{font-size:7px!important}
+  .store-product-copy .store-card-stock-availability{font-size:6.5px!important;padding-left:4px!important}
+}
