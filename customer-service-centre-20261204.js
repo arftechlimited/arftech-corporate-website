@@ -174,10 +174,9 @@
         actions.append(button);
       });
     }
-    const balanceStrip=$(".customer-wallet-strip");
-    // Keep purchase actions in the visible dashboard, not beside #wallet-transactions
-    // after that list has been moved into the transaction-history dialog.
-    const actionAnchor=$("#wallet-account-panel")||$("#wallet-recent-panel")||$("#wallet-hero-wallet")||balanceStrip||transactions;
+    // Keep Airtime, Data, NIN and BVN directly below the available-balance
+    // wallet hero, before the Recent transactions preview and shopping history.
+    const actionAnchor=$("#wallet-hero-wallet")||$(".customer-wallet-strip")||$("#wallet-account-panel")||$("#wallet-recent-panel")||transactions;
     if(actionAnchor&&actionAnchor.nextElementSibling!==actions)actionAnchor.insertAdjacentElement("afterend",actions);
     const funding=$("#wallet-funding-panel");
     if(funding){const d=dialog("wallet-funding-dialog","Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.");d.append(funding);}
