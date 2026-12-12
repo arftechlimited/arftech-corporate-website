@@ -19,7 +19,7 @@ const PriceInput = z.object({
   const key = value.itemKey.toLowerCase();
   return value.category === "airtime"
     ? /^airtime:(?:100|101|102|103):[1-9][0-9]{0,7}$/.test(key)
-    : value.category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : value.category === "sme_data" ? /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
+    : value.category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : value.category === "sme_data" && /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
 }, { message: "Item key must be a canonical airtime or data key" });
 
 type MarkupOverride = { category: "airtime" | "data" | "sme_data"; scopeType: "network" | "item"; scopeKey: string; markupPercent: number };
@@ -27,14 +27,12 @@ function validOverride(category: MarkupOverride["category"], scopeType: MarkupOv
   if (scopeType === "item") return category === "airtime"
     ? /^airtime:(?:100|101|102|103):[1-9][0-9]{0,7}$/.test(scopeKey)
     : category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey)
-    : category === "sme_data" ? /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey)
-    : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey);
+    : category === "sme_data" && /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey);
   if (scopeType === "network") return category === "airtime" ? ["100", "101", "102", "103"].includes(scopeKey) : category === "data" ? ["mtn-data", "airtel-data", "glo-data", "etisalat-data"].includes(scopeKey) : category === "sme_data" && ["mtn", "airtel", "glo", "9mobile"].includes(scopeKey);
   return false;
 }
-function scopeForItem(category: MarkupOverride["category"], itemKey: string) {
-  const parts = itemKey.split(":");
-  return { network: parts[1], service: null };
+function scopeForItem(itemKey: string) {
+  return { network: itemKey.split(":")[1] };
 }
 
 function secretMatches(expected: string, supplied: string | undefined): boolean {
@@ -65,7 +63,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     const schema = z.object({ settings: z.array(z.object({
       category: z.enum(["airtime", "data", "sme_data"]),
       markupPercent: z.number().finite().min(0).max(1000),
-    })).min(1).max(4) }).refine(value => new Set(value.settings.map(item => item.category)).size === value.settings.length);
+    })).min(1).max(3) }).refine(value => new Set(value.settings.map(item => item.category)).size === value.settings.length);
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "invalid_markup_settings" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
@@ -183,17 +181,16 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const key = input.data.itemKey.toLowerCase();
-      const scopes = scopeForItem(input.data.category, key);
+      const scopes = scopeForItem(key);
       const override = await db.query<{ markup_basis_points: number | string }>(
         `SELECT markup_basis_points FROM airtime_data_markup_overrides
          WHERE category = $1 AND (
            (scope_type = 'item' AND scope_key = $2) OR
-           (scope_type = 'network' AND scope_key = $3) OR
-           (scope_type = 'service' AND scope_key = $4)
+           (scope_type = 'network' AND scope_key = $3)
          )
-         ORDER BY CASE scope_type WHEN 'item' THEN 1 WHEN 'network' THEN 2 WHEN 'service' THEN 3 ELSE 4 END
+         ORDER BY CASE scope_type WHEN 'item' THEN 1 WHEN 'network' THEN 2 ELSE 3 END
          LIMIT 1`,
-        [input.data.category, key, scopes.network, scopes.service],
+        [input.data.category, key, scopes.network],
       );
       const configured = override.rows[0] ? { rows: override.rows } : await db.query<{ markup_basis_points: number | string }>(
         "SELECT markup_basis_points FROM airtime_data_markup_settings WHERE category = $1", [input.data.category],
