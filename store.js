@@ -277,11 +277,13 @@ function renderStore(selectedCategory = "All categories") {
           <p class="store-card-description">${escapeHTML(item.description || "")}</p>
           ${item.originState ? '<div class="store-card-origin">Product origin: ' + escapeHTML(item.originState) + '</div>' : ""}
           ${item.sellerType === "b2b_partner" && item.supplierBusinessName ? '<div class="store-card-origin">Supplier: ' + escapeHTML(item.supplierBusinessName) + '</div>' : ""}
-          <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}" aria-label="View full product details for ${escapeHTML(item.name)}">Read more <span>↗</span></button>
+          <div class="store-product-inline-links">
+            <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}" aria-label="View full product details for ${escapeHTML(item.name)}">Read more <span>↗</span></button>
+            <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
+          </div>
           <div class="store-product-bottom">
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
             <div class="store-product-actions">
-              <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
               ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Add this product to your shopping cart.">Add to cart</button><button class="store-pay-button store-direct-pay-button" type="button" data-checkout-direct-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Go straight to checkout with this product.">Checkout direct</button>' : ""}
             </div>
           </div>
