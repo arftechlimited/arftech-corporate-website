@@ -944,3 +944,124 @@
   .store-product-bottom .store-product-price-delivery .store-product-price{font-size:10px!important}
   .store-product-bottom .store-product-price-delivery .store-free-delivery{font-size:7px!important;padding:4px 5px!important}
 }
+
+
+/* Unified sticky catalogue controls: search, swipeable categories and recommendations
+   remain together at the top while customers browse the product list. */
+.store-sticky-controls{
+  position:sticky;
+  top:0;
+  z-index:30;
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  width:100%;
+  margin:0 0 22px;
+  padding:12px clamp(10px,2vw,18px) 8px;
+  border:1px solid rgba(218,228,217,.92);
+  border-radius:14px;
+  background:rgba(248,250,246,.96);
+  box-shadow:0 9px 26px rgba(16,32,23,.10);
+  -webkit-backdrop-filter:blur(16px) saturate(145%);
+  backdrop-filter:blur(16px) saturate(145%);
+}
+.store-sticky-controls .store-search{
+  width:100%;
+  max-width:none;
+  min-height:54px;
+  margin:0 0 8px!important;
+  padding:0 16px;
+  border:1px solid #d4dfd3;
+  border-radius:11px;
+  background:#fff;
+  box-shadow:0 3px 12px rgba(20,32,24,.045);
+}
+.store-sticky-controls .store-search:focus-within{
+  border-color:#00a651;
+  box-shadow:0 0 0 3px rgba(0,166,81,.12),0 5px 16px rgba(20,32,24,.06);
+}
+.store-sticky-controls .store-category-list{
+  margin:0 0 8px!important;
+  padding:2px 1px 7px!important;
+}
+.store-sticky-controls .store-toolbar{
+  display:flex;
+  flex-flow:row nowrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin:0!important;
+  padding-top:7px;
+  border-top:1px solid rgba(25,55,34,.09);
+}
+.store-sticky-controls .store-results-heading{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.store-sticky-controls .store-results-heading strong{font-size:12px}
+.store-sticky-controls .store-results-heading span{font-size:9px;color:#738075}
+.store-sticky-controls .store-sort-control{
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:6px;
+  color:#31513b;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.02em;
+  white-space:nowrap;
+}
+.store-sticky-controls .store-sort-control select{
+  max-width:150px;
+  min-height:34px;
+  padding:7px 28px 7px 10px;
+  border:1px solid rgba(0,143,70,.28);
+  border-radius:8px;
+  background:#fff;
+  color:#08723a;
+  font:800 10px var(--sans);
+  box-shadow:0 2px 8px rgba(0,143,70,.06);
+}
+@media(max-width:640px){
+  .store-sticky-controls{
+    gap:0;
+    margin:0 0 17px;
+    padding:8px 9px 7px;
+    border-radius:11px;
+  }
+  .store-sticky-controls .store-search{
+    min-height:46px;
+    margin-bottom:5px!important;
+    padding:0 11px;
+  }
+  .store-sticky-controls .store-search input{font-size:12px}
+  .store-sticky-controls .store-category-list{
+    margin-bottom:5px!important;
+    padding:1px 0 6px!important;
+  }
+  .store-sticky-controls .store-category-list>.store-category{
+    min-height:31px!important;
+    padding:6px 9px!important;
+    font-size:9px!important;
+  }
+  .store-sticky-controls .store-toolbar{gap:6px;padding-top:6px}
+  .store-sticky-controls .store-results-heading strong{font-size:10px}
+  .store-sticky-controls .store-results-heading span{font-size:8px}
+  .store-sticky-controls .store-sort-control{gap:4px;font-size:8px}
+  .store-sticky-controls .store-sort-control select{
+    max-width:125px;
+    min-height:30px;
+    padding:6px 22px 6px 7px;
+    font-size:9px;
+  }
+}
+@media(max-width:360px){
+  .store-sticky-controls{padding:7px 7px 6px}
+  .store-sticky-controls .store-sort-control{font-size:7px}
+  .store-sticky-controls .store-sort-control select{max-width:112px;font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .store-sticky-controls{scroll-behavior:auto}
+}

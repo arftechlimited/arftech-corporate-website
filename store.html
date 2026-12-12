@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="nav-feature-motion.css?v=20261212a">
   <link rel="stylesheet" href="store.css?v=20261212a">
   <link rel="stylesheet" href="store-search.css">
-  <link rel="stylesheet" href="store-marketplace-enhancements.css?v=20261212q">
+  <link rel="stylesheet" href="store-marketplace-enhancements.css?v=20261212r">
   <link rel="stylesheet" href="store-checkout-ui.css?v=20261207a">
 </head>
 <body>
@@ -48,13 +48,15 @@
     </section>
     <section class="store-catalogue" id="catalogue">
       <div class="store-section-heading"><div><div class="section-kicker">THE ARFTECH COLLECTION</div><h2>Find what you <em>need.</em></h2></div></div>
-      <form class="store-search" role="search" onsubmit="return false" aria-label="Search the product catalogue">
-        <svg class="store-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
-        <input id="store-product-search" type="search" placeholder="Search products, brands or solutions…" autocomplete="off" aria-label="Search products, brands or solutions">
-        <button id="store-search-clear" class="store-search-clear" type="button" hidden>Clear</button>
-      </form>
-      <div class="store-category-list" id="store-categories" aria-label="Product categories"></div>
-      <div class="store-toolbar"><div class="store-results-heading"><strong id="store-result-title">All categories</strong><span id="store-result-count" aria-live="polite"></span></div><label class="store-sort-control" for="store-sort">Sort by <select id="store-sort" aria-label="Sort products"><option value="recommended">Recommended</option><option value="newest">Newest First</option><option value="oldest">Oldest First</option><option value="name">Name: A–Z</option><option value="price-low">Price: Lowest to Highest</option><option value="price-high">Price: Highest to Lowest</option></select></label></div>
+      <div class="store-sticky-controls" role="region" aria-label="Catalogue search, categories and recommendations">
+        <form class="store-search" role="search" onsubmit="return false" aria-label="Search the product catalogue">
+          <svg class="store-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="store-product-search" type="search" placeholder="Search products, brands or solutions…" autocomplete="off" aria-label="Search products, brands or solutions">
+          <button id="store-search-clear" class="store-search-clear" type="button" hidden>Clear</button>
+        </form>
+        <div class="store-category-list" id="store-categories" aria-label="Product categories"></div>
+        <div class="store-toolbar"><div class="store-results-heading"><strong id="store-result-title">All categories</strong><span id="store-result-count" aria-live="polite"></span></div><label class="store-sort-control" for="store-sort">Recommended <select id="store-sort" aria-label="Sort products"><option value="recommended">Recommended</option><option value="newest">Newest First</option><option value="oldest">Oldest First</option><option value="name">Name: A–Z</option><option value="price-low">Price: Lowest to Highest</option><option value="price-high">Price: Highest to Lowest</option></select></label></div>
+      </div>
       <div class="store-product-grid" id="store-products"></div>
       <p class="store-disclaimer">Catalogue images and descriptions are provided as a guide. ARFTECH will confirm the exact product, brand, specifications, price and availability with you before any order is placed.</p>
     </section>
