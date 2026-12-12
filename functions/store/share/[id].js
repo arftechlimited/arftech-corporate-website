@@ -67,7 +67,7 @@ export async function onRequestGet({ params }) {
     ? description + " Price: NGN " + price.toLocaleString("en-NG") + "."
     : description;
   const images = imageCandidates(product);
-  const url = "https://arftech.com.ng/store/share/" + encodeURIComponent(id);
+  const url = "https://arftech.com.ng/store/share/" + encodeURIComponent(id) + "?v=2";
   const destination = "/store.html?product=" + encodeURIComponent(id) + "#catalogue";
   const title = name + " | ARFTECH UNIQUE STORE";
   const imageTags = images.map((image, index) =>

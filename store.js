@@ -38,7 +38,9 @@ function displayVideoUrl(value) {
   return /\.(mp4|webm|ogg)(?:[?#]|$)/i.test(String(value)) ? value : "";
 }
 function productShareUrl(item) {
-  return new URL("/store/share/" + encodeURIComponent(String(item.id)), window.location.origin).toString();
+  const url = new URL("/store/share/" + encodeURIComponent(String(item.id)), window.location.origin);
+  url.searchParams.set("v", "2");
+  return url.toString();
 }
 async function shareProduct(item) {
   const url=productShareUrl(item), title=item.name+" | ARFTECH UNIQUE STORE";
