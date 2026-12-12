@@ -96,7 +96,14 @@ export function createCatalogueStockReservationRouter(
         dispatchPoint:row.dispatch_point,unitPrice:row.unit_price,stockQuantity:Number(row.stock_quantity),
         freeShipping:row.free_shipping === true && isApprovedFreeShippingPair(productId, row.id),
       })) });
-    } catch {
+    } catch (error) {
+      const databaseCode = typeof (error as { code?: unknown })?.code === "string" &&
+        /^[A-Z0-9]{2,10}$/.test((error as { code: string }).code)
+        ? (error as { code: string }).code : "unknown";
+      // SQLSTATE only: never log query text, parameters, connection strings, or credentials.
+      console.error("ARFTECH stock location database query failed", {
+        errorName: error instanceof Error ? error.name : "UnknownError", databaseCode,
+      });
       replyError(res, 503, "product_locations_temporarily_unavailable");
     }
   });
