@@ -3,7 +3,6 @@
     ["airtime", "Airtime"],
     ["data", "Regular Data"],
     ["sme_data", "SME Data"],
-    ["other_services", "Other digital services"]
   ];
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const naira = kobo => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", {minimumFractionDigits:2,maximumFractionDigits:2});
@@ -17,7 +16,7 @@
     <section class="panel" id="airtimeDataPricingPanel">
       <div class="admin-toolbar"><div><div class="eyebrow">AIRTIME · REGULAR DATA · SME DATA</div><h3>Central airtime & data pricing</h3><p class="panel-sub">Supplier costs stay internal. Only independently approved ARFTECH selling prices are published to the customer platform.</p></div><button class="small-button" id="refreshAirtimeDataPricing" type="button">Refresh</button></div>
       <div class="admin-form" style="margin-bottom:18px">
-        <label>Category markup (%)<select id="adpMarkupCategory"><option value="airtime">Airtime</option><option value="data">Regular Data</option><option value="sme_data">SME Data</option><option value="other_services">Other digital services</option></select></label>
+        <label>Category markup (%)<select id="adpMarkupCategory"><option value="airtime">Airtime</option><option value="data">Regular Data</option><option value="sme_data">SME Data</option></select></label>
         <label>Markup percentage<input id="adpMarkupPercent" type="number" min="0" max="1000" step="0.01" placeholder="e.g. 5"></label>
         <div class="form-actions"><button class="primary-button" id="saveAirtimeDataMarkup" type="button">Save category markup</button><span id="adpMarkupFeedback" class="form-feedback" role="status"></span></div>
       </div>
