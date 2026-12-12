@@ -302,7 +302,7 @@
     const returnedOrderId = params.get("store_order") || state.orderId || sessionStorage.getItem("arftech-last-store-receipt-order");
     if (!returnedOrderId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(returnedOrderId)) return;
     sessionStorage.setItem("arftech-last-store-receipt-order", returnedOrderId);
-    const token = sessionStorage.getItem("arftech-guest-order-" + returnedOrderId);
+    const token = localStorage.getItem("arftech-guest-order-" + returnedOrderId) || sessionStorage.getItem("arftech-guest-order-" + returnedOrderId);
     state.orderId = returnedOrderId;
     state.accessToken = token;
     showPanel("receipt");
@@ -513,6 +513,7 @@
         body: JSON.stringify(payload)
       });
       state.orderId = result.order.id;
+      localStorage.setItem("arftech-guest-order-" + state.orderId, state.accessToken);
       sessionStorage.setItem("arftech-guest-order-" + state.orderId, state.accessToken);
       showPanel("quote");
       const subtotal = Number(result.order.subtotal_kobo || 0);
