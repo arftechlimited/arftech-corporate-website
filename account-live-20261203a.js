@@ -897,7 +897,7 @@ function ensureDataCheckoutControls() {
     if (!window.confirm("Confirm " + description + " for " + money(Number(selected.plan.amount_kobo) / 100) + "? This will use your ARFTECH Wallet balance.")) return;
     let pending;
     try { pending = JSON.parse(sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) || "null"); } catch {}
-    const fingerprint = [selected.category, selected.network.key, selected.plan.code, mobileno].join("|");
+    const fingerprint = selected.category === "sme_data" ? ["sme_data", selected.network.key, selected.plan.code, mobileno].join("|") : [selected.network.key, selected.plan.code, mobileno].join("|");
     if (pending && pending.fingerprint !== fingerprint) {
       showSectionNote("#data-purchase-note", "An earlier data request is still being retained safely. Complete or resolve that request before starting a different one.", "error");
       return;
