@@ -79,3 +79,14 @@
 .store-details-share-icon{flex:0 0 30px;width:30px;height:30px;min-width:30px;min-height:30px}
 .store-details-share-icon svg{width:15px;height:15px}
 @media(prefers-reduced-motion:reduce){.store-share-icon-button{transition:none}}
+
+/* Keep the share glyph genuinely compact in the product details footer. */
+.store-details-actions .store-details-share-icon{
+  flex:0 0 28px;
+  width:28px;
+  height:28px;
+  min-width:28px;
+  min-height:28px;
+  padding:0;
+}
+.store-details-actions .store-details-share-icon svg{width:14px;height:14px}
