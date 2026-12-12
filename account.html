@@ -145,10 +145,10 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 @media(max-width:700px){.customer-commandbar{display:block;padding:17px;margin-bottom:22px}.commandbar-actions{margin-top:15px;gap:12px}.service-centre-grid{grid-template-columns:1fr}.service-centre-option{padding:12px}.dash-user{flex-wrap:wrap}.account-status-pill{font-size:.65rem}}
 @media(prefers-reduced-motion:reduce){.service-centre-option{transition:none}}
 .customer-top-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;margin:0 0 18px;flex-wrap:wrap}.customer-top-actions .commandbar-primary{min-height:38px;padding:8px 13px;font-size:.82rem}.customer-profile-quick{border:1px solid #dbe3dc;background:#fff;color:#315b42;border-radius:9px;padding:8px 12px;font:inherit;font-size:.78rem;font-weight:750;cursor:pointer}.customer-profile-quick:hover{background:#f3f8f4;border-color:#b8d3c1}.customer-profile-dialog{width:min(520px,calc(100% - 28px));max-height:min(84vh,760px);overflow:auto}.customer-profile-dialog .profile-card{margin:16px 0}.customer-profile-dialog #customer-profile-form{margin:12px 0}.customer-profile-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--dash-line);padding-top:14px}.customer-profile-footer .account-legal{margin:0;max-width:290px}.customer-profile-dialog::backdrop{background:#07150dcc;backdrop-filter:blur(3px)}@media(max-width:520px){.customer-top-actions{justify-content:space-between;margin-bottom:13px}.customer-top-actions .commandbar-primary{flex:1;justify-content:center}.customer-profile-quick{min-height:38px}}
-/* Put the signed-in welcome identity first in the customer dashboard. */
+/* Keep quick actions first, followed by the customer welcome identity. */
 .account-sticky-header{display:flex;flex-direction:column;gap:0}
-.account-sticky-header>.dash-hero{order:-1}
 .account-sticky-header>.customer-top-actions{order:0;justify-content:flex-start;margin:0 0 18px}
+.account-sticky-header>.dash-hero{order:1}
 @media(max-width:520px){.account-sticky-header>.customer-top-actions{justify-content:stretch}}
 </style>
 </head>
