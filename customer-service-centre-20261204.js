@@ -18,15 +18,14 @@
     const hero=$(".dash-hero"),panel=$("#wallet-account-panel");
     if(!hero||!panel)return;
     panel.dataset.unavailable=String(!panel.querySelector('[data-account-number="true"]'));
-    const balanceCard=$(".customer-wallet-strip .dash-stat");
-    if(balanceCard&&!panel.contains(balanceCard))panel.insertBefore(balanceCard,panel.firstChild);
-    if(panel.previousElementSibling!==hero)hero.insertAdjacentElement("afterend",panel);
-    // Keep the account, activity entry and balance in one stable first-screen sequence.
+    const strip=$(".customer-wallet-strip");
+    // Keep the live balance and Add Money control together immediately below Welcome Back.
+    if(strip&&hero.nextElementSibling!==strip)hero.insertAdjacentElement("afterend",strip);
+    // The dedicated bank account follows the wallet balance/funding strip.
+    if(panel.previousElementSibling!==strip)strip?.insertAdjacentElement("afterend",panel);
+    else if(!strip&&panel.previousElementSibling!==hero)hero.insertAdjacentElement("afterend",panel);
     const activity=$("#open-my-activity");
     if(activity&&panel.nextElementSibling!==activity)panel.insertAdjacentElement("afterend",activity);
-    const strip=$(".customer-wallet-strip");
-    const stripAnchor=activity||panel;
-    if(strip&&stripAnchor.nextElementSibling!==strip)stripAnchor.insertAdjacentElement("afterend",strip);
   }
   function setupWallet(){
     const hero=$(".dash-hero"),stats=$("#wallet>.dash-stats"),balance=stats?.querySelector(".dash-stat");
