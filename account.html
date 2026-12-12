@@ -197,6 +197,7 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 
 <div class="dash-main" id="overview">
 <div class="account-sticky-header">
+<div class="customer-top-actions" aria-label="Customer quick actions"><button class="commandbar-primary" id="open-service-centre" type="button"><span aria-hidden="true">＋</span> Open service centre</button><button class="customer-profile-quick" id="profile-edit-toggle" type="button">Edit profile</button></div>
 <div class="dash-hero">
 <div class="dash-topline">
 <div class="dash-user"><span class="account-status-pill" id="account-status">Checking account…</span><span id="customer-avatar-fallback" class="customer-avatar-fallback" aria-hidden="true">✉</span><img id="customer-avatar" alt="Customer profile picture" hidden><span id="dash-user-email"></span></div>
@@ -227,7 +228,6 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <button id="orders-more" class="signout" type="button" hidden>Load more orders</button>
 </section>
 <section class="dash-section" id="wallet">
-<div class="customer-top-actions" aria-label="Customer quick actions"><button class="commandbar-primary" id="open-service-centre" type="button"><span aria-hidden="true">＋</span> Open service centre</button><button class="customer-profile-quick" id="profile-edit-toggle" type="button">Edit profile</button></div>
 <div class="dash-stats" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
 <div class="dash-stat"><span>Available balance</span><strong id="wallet-balance">₦—</strong><small id="wallet-status">Checking secure wallet service…</small></div>
 <div class="dash-stat"><span>Wallet activity</span><strong id="wallet-transaction-count">—</strong><small>Posted transactions</small><p id="wallet-note" class="account-note" role="status" aria-live="polite"></p></div>
