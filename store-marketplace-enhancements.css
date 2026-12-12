@@ -135,3 +135,97 @@
   .store-card-stock{font-size:8px;padding:4px 6px}
   .store-product-price{font-size:10px}
 }
+
+
+/* Product card summaries: concise two-line previews with the full content one tap away. */
+.store-product-copy .store-card-description{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  overflow:hidden!important;
+  max-height:3.2em!important;
+  height:auto!important;
+  line-height:1.6!important;
+  margin-bottom:5px!important;
+}
+.store-details-button{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin:0 0 13px;
+  padding:4px 0;
+  border:0;
+  background:transparent;
+  color:#008f46;
+  font:800 10px/1.4 var(--sans);
+  text-decoration:underline;
+  text-decoration-color:rgba(0,143,70,.35);
+  text-underline-offset:3px;
+  cursor:pointer;
+}
+.store-details-button:hover{color:#006b35;text-decoration-color:currentColor}
+.store-details-button:focus-visible{outline:2px solid #00a651;outline-offset:3px;border-radius:3px}
+
+/* Clear stock hierarchy: quantity first, then a readable availability signal. */
+.store-card-stock{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:4px;
+  width:max-content;
+  max-width:100%;
+  margin:2px 0 10px;
+  padding:7px 10px;
+  border:1px solid #dce9de;
+  border-radius:8px;
+  background:linear-gradient(135deg,#f4faf4,#fff);
+  line-height:1.2;
+}
+.store-card-stock-quantity{font-size:11px;font-weight:800;letter-spacing:.01em;color:#172a1d}
+.store-card-stock-availability{display:inline-flex;align-items:center;gap:6px;font-size:9px;font-weight:700;color:#168348}
+.store-card-stock-availability:before{content:"";width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#16a05a;box-shadow:0 0 0 3px rgba(22,160,90,.12)}
+.store-card-stock[data-stock-state="out-of-stock"]{border-color:#f0d9d9;background:#fff8f7}
+.store-card-stock[data-stock-state="out-of-stock"] .store-card-stock-quantity,
+.store-card-stock[data-stock-state="out-of-stock"] .store-card-stock-availability{color:#a33a35}
+.store-card-stock[data-stock-state="out-of-stock"] .store-card-stock-availability:before{background:#c94b43;box-shadow:0 0 0 3px rgba(201,75,67,.12)}
+
+/* ARFTECH green glow: category filters and each product's category badge. */
+@keyframes arftech-category-glow{
+  0%,100%{box-shadow:0 0 0 1px rgba(0,166,81,.14),0 0 8px rgba(0,166,81,.10)}
+  50%{box-shadow:0 0 0 1px rgba(0,166,81,.48),0 0 18px rgba(0,166,81,.28),0 0 30px rgba(0,166,81,.10)}
+}
+@keyframes arftech-product-category-glow{
+  0%,100%{box-shadow:0 2px 9px rgba(0,166,81,.12),inset 0 0 0 1px rgba(0,166,81,.16)}
+  50%{box-shadow:0 2px 16px rgba(0,166,81,.38),inset 0 0 0 1px rgba(90,255,157,.55)}
+}
+.store-category{
+  border-color:rgba(0,166,81,.24);
+  transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease;
+}
+.store-category:hover{
+  transform:translateY(-1px);
+  border-color:#00a651;
+  box-shadow:0 0 0 1px rgba(0,166,81,.22),0 0 16px rgba(0,166,81,.20);
+}
+.store-category.active{
+  border-color:#00a651;
+  animation:arftech-category-glow 3.2s ease-in-out infinite;
+}
+.store-product-category{
+  border:1px solid rgba(73,225,133,.45);
+  animation:arftech-product-category-glow 3.8s ease-in-out infinite;
+}
+.store-product-card:focus-within{
+  border-color:rgba(0,166,81,.65);
+  box-shadow:0 0 0 2px rgba(0,166,81,.12),0 12px 28px rgba(20,32,24,.08);
+}
+@media(max-width:380px){
+  .store-card-stock{gap:3px;margin:1px 0 8px;padding:6px 7px}
+  .store-card-stock-quantity{font-size:10px}
+  .store-card-stock-availability{font-size:8px}
+  .store-details-button{font-size:9px;margin-bottom:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .store-category,.store-product-category{animation:none!important;transition:none!important}
+  .store-category:hover{transform:none}
+}
