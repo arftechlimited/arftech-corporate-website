@@ -70,3 +70,15 @@
 @media(prefers-reduced-motion:reduce){
  .store-product-card{transition:none}
 }
+
+
+/* Keep complete catalogue descriptions visible; flex layout keeps actions aligned. */
+.store-card-description{
+  display:block;
+  -webkit-line-clamp:unset;
+  -webkit-box-orient:initial;
+  overflow:visible;
+  max-height:none;
+}
+.store-product-copy{min-width:0}
+.store-product-bottom{margin-top:auto}
