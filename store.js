@@ -235,11 +235,11 @@ function renderStore(selectedCategory = "All categories") {
         ${gallery}
         <div class="store-product-copy">
           <h3>${escapeHTML(item.name)}</h3>
-          ${stockLabel ? '<div class="store-card-stock" data-stock-status="' + escapeHTML(item.availability || "unknown") + '"><span class="store-card-stock-quantity">' + escapeHTML(stockLabel.quantity) + '</span><span class="store-card-stock-availability">' + escapeHTML(stockLabel.status) + '</span></div>' : ""}
+          ${stockLabel ? '<div class="store-card-stock" data-stock-status="' + escapeHTML(item.availability || "unknown") + '" data-stock-state="' + (stockQuantity > 0 ? "in-stock" : "out-of-stock") + '" role="status" aria-label="Stock: ' + escapeHTML(stockLabel.quantity + ", " + stockLabel.status) + '"><span class="store-card-stock-quantity">' + escapeHTML(stockLabel.quantity) + '</span><span class="store-card-stock-availability">' + escapeHTML(stockLabel.status) + '</span></div>' : ""}
           <p class="store-card-description">${escapeHTML(item.description || "")}</p>
           ${item.originState ? '<div class="store-card-origin">Product origin: ' + escapeHTML(item.originState) + '</div>' : ""}
           ${item.sellerType === "b2b_partner" && item.supplierBusinessName ? '<div class="store-card-origin">Supplier: ' + escapeHTML(item.supplierBusinessName) + '</div>' : ""}
-          <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}">View full product details <span>↗</span></button>
+          <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}" aria-label="View full product details for ${escapeHTML(item.name)}">Read more <span>↗</span></button>
           <div class="store-product-bottom">
             <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
             <div class="store-product-actions">
