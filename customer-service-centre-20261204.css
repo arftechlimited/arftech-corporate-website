@@ -174,3 +174,15 @@
  .customer-profile-dialog form button,.customer-profile-footer button{width:100%;min-height:46px}
  .customer-profile-footer{display:grid;gap:10px}
 }
+
+
+/* First-screen wallet order: welcome, available balance, then Add Money. */
+.wallet-hero-wallet>#open-wallet-funding{
+  display:block;width:100%;min-height:44px;margin:0;padding:11px 16px;
+  border:1px solid #b9f0ce;border-radius:11px;
+  background:#eafff1;color:#07552e;font-weight:800;
+  box-shadow:0 5px 16px #061f1120;
+}
+.wallet-hero-wallet>#open-wallet-funding:hover{background:#d8f8e4}
+.wallet-hero-wallet>.dash-stat{order:0}
+.wallet-hero-wallet>#open-wallet-funding{order:1}
