@@ -14,6 +14,11 @@ keep_vars = true
 binding = "HYPERDRIVE"
 id = "d4e16d6e98624bb5a4503a604a090ef4"
 
+# Enable sanitized Worker logs so private stock-service failures can be diagnosed
+# without exposing credentials or requiring a public endpoint.
+[observability]
+enabled = true
+
 [assets]
 directory = "../web"
 binding = "ASSETS"
