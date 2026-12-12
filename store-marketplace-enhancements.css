@@ -595,6 +595,19 @@
   .store-product-new-badge{top:6px!important;right:6px!important}
 }
 
+
+/* Keep the product labels translucent so the photo remains visible beneath them. */
+.store-product-category,
+.store-product-new-badge{
+  background:rgba(255,255,255,.10)!important;
+  -webkit-backdrop-filter:blur(3px) saturate(110%)!important;
+  backdrop-filter:blur(3px) saturate(110%)!important;
+  border:1px solid rgba(0,143,70,.22)!important;
+  box-shadow:0 1px 4px rgba(12,42,22,.05),inset 0 1px 0 rgba(255,255,255,.22)!important;
+}
+.store-product-category{color:#08723a!important}
+.store-product-new-badge{color:#075f31!important}
+
 /* Let the complete product photo use the available image frame without cropping. */
 .store-product-image .store-product-main-image{
   width:100%!important;
