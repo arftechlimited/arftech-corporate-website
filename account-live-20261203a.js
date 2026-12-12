@@ -910,7 +910,7 @@ function ensureDataCheckoutControls() {
     showSectionNote("#data-purchase-note", "Submitting your request to Arewa Smart. Please do not submit it again.");
     const sme = selected.category === "sme_data";
     const apiNetwork = sme ? SME_DATA_NETWORK_KEYS[selected.network.key] : selected.network.key;
-    const endpoint = sme ? "/api/customer/sme-data/purchase?network=" : "/api/customer/data/plans?network=";
+    const endpoint = sme ? "/api/customer/sme-data/purchase?network=" : "/api/customer/data/purchase?network=";
     try {
       const result = await customerRequest(endpoint + encodeURIComponent(apiNetwork), {
         method: "POST",
