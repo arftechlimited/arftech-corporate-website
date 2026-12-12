@@ -55,11 +55,11 @@ test("one delivery form prepares the order before either final payment option ap
   assert.ok(checkout.includes("data-final-payment"));
   assert.doesNotMatch(checkout, /data-wallet-form/);
   assert.doesNotMatch(checkout, /data-wallet-accept/);
-  assert.doesNotMatch(checkout, /request\\("\/api\/customer\/orders"/);
+  assert.ok(!checkout.includes('request("/api/customer/orders"'));
   assert.match(checkout, /balance_kobo/);
   assert.match(checkout, /No money has been deducted|No debit was made/);
-  assert.doesNotMatch(checkout, /transaction_type\\s*:/);
-  assert.doesNotMatch(checkout, /body:\\s*JSON\\.stringify\\(\\{[^}]*amount_kobo\\s*:/s);
+  assert.ok(!checkout.includes("transaction_type:"));
+  assert.ok(!checkout.includes("amount_kobo:"));
 });
 
 
