@@ -1,0 +1,66 @@
+/* ARFTECH UNIQUE STORE — additive marketplace presentation layer.
+   Deliberately limited to existing store selectors; no catalogue, checkout,
+   payment, delivery, inventory, authentication or API behavior is changed. */
+.store-catalogue{padding-top:clamp(56px,7vw,88px)}
+.store-section-heading{margin-bottom:26px}
+.store-search{width:100%;max-width:760px;min-height:60px;border-radius:12px;border-color:#d8e0d6;box-shadow:0 10px 28px rgba(20,32,24,.07)}
+.store-search input{font-size:14px}
+.store-category-list{gap:10px;margin:0 0 26px}
+.store-category{border-radius:999px;padding:11px 16px;background:#fff;border-color:#dce3da;white-space:nowrap}
+.store-category:hover,.store-category.active{background:#142018;border-color:#142018}
+.store-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px}
+.store-results-heading{flex:1;min-width:0;border:0;padding:0;margin:0}
+.store-results-heading strong{font-size:17px}
+.store-sort-control{display:flex;align-items:center;gap:8px;color:#687369;font-size:11px;font-weight:600}
+.store-sort-control select{max-width:190px;padding:9px 30px 9px 11px;border:1px solid #d5ded3;border-radius:8px;background:#fff;color:#17221a;font:600 11px var(--sans)}
+.store-product-grid{gap:20px}
+.store-product-card{overflow:hidden;border:1px solid #e1e7df;border-radius:13px;box-shadow:0 4px 16px rgba(20,32,24,.035);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.store-product-card:hover{transform:translateY(-3px);border-color:rgba(0,166,81,.42);box-shadow:0 14px 30px rgba(20,32,24,.09)}
+.store-product-image{height:clamp(175px,20vw,225px);background:#edf1eb}
+.store-product-image img{object-position:center}
+.store-product-category{border-radius:5px;padding:7px 9px;letter-spacing:.07em}
+.store-product-copy{padding:19px}
+.store-product-copy h3{font-size:17px;line-height:1.35}
+.store-card-stock{display:inline-flex;align-self:flex-start;margin:0 0 10px;padding:5px 9px;border-radius:999px;background:#edf7ef;color:#176b37;font-size:10px;font-weight:700}
+.store-product-thumbnails{padding:11px 18px 0}
+.store-product-thumb{border-radius:7px;overflow:hidden}
+.store-product-actions{flex-wrap:wrap;justify-content:flex-end}
+.store-pay-button{border-radius:7px;background:#102017;color:#fff;border-color:#102017;padding:9px 12px}
+.store-pay-button:hover:not(:disabled){background:#008f46;border-color:#008f46}
+.store-enquire-button{padding:8px 2px}
+.store-product-bottom{align-items:flex-end}
+.store-product-price{font-size:12px;color:#17221a}
+.store-cart-launch{border-radius:9px;min-height:44px}
+.store-product-card :focus-visible,.store-category:focus-visible,.store-sort-control select:focus-visible{outline:3px solid rgba(0,166,81,.35);outline-offset:3px}
+@media(max-width:760px){
+ .store-catalogue{padding-left:5%;padding-right:5%}
+ .store-category-list{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;padding:3px 2px 10px;scrollbar-width:thin}
+ .store-category{flex:0 0 auto}
+ .store-toolbar{align-items:flex-start;flex-wrap:wrap}
+ .store-sort-control{width:100%;justify-content:flex-start}
+ .store-sort-control select{flex:1;max-width:none}
+ .store-product-grid{gap:14px}
+}
+@media(max-width:640px){
+ .store-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .store-product-image{height:clamp(130px,42vw,190px)}
+ .store-product-copy{padding:13px}
+ .store-product-copy h3{font-size:14px}
+ .store-product-copy p{font-size:10px}
+ .store-product-bottom{align-items:flex-start;flex-direction:column;gap:7px}
+ .store-product-actions{width:100%;justify-content:space-between;gap:6px}
+ .store-enquire-button{font-size:9px}
+ .store-pay-button{font-size:9px;padding:8px 9px}
+ .store-product-thumbnails{padding:9px 12px 0;gap:6px}
+ .store-product-thumb{width:43px;height:39px}
+}
+@media(max-width:380px){
+ .store-product-grid{grid-template-columns:1fr}
+ .store-product-image{height:190px}
+ .store-product-copy{padding:16px}
+ .store-product-copy h3{font-size:16px}
+ .store-product-bottom{flex-direction:row;align-items:center}
+}
+@media(prefers-reduced-motion:reduce){
+ .store-product-card{transition:none}
+}
