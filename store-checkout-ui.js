@@ -698,8 +698,18 @@
       dialog.showModal();
       void (async () => {
         try {
-          const result = await request("/api/store/guest-orders/" + encodeURIComponent(pendingWalletOrder));
-          const order = result.order || {};
+          try { state.customerToken = await getCustomerToken(); }
+          catch {
+            window.location.assign("account.html?returnTo=store");
+            return;
+          }
+          let order;
+          try {
+            order = (await request("/api/customer/orders/" + encodeURIComponent(pendingWalletOrder) + "/store-checkout")).order;
+          } catch {
+            order = (await request("/api/store/guest-orders/" + encodeURIComponent(pendingWalletOrder))).order;
+          }
+          order = order || {};
           const subtotal = Number(order.subtotal_kobo || 0);
           const delivery = Number(order.delivery_total_kobo || 0);
           const total = Number(order.grand_total_kobo || 0);
