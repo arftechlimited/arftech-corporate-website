@@ -263,6 +263,9 @@ function renderStore(selectedCategory = "All categories") {
       const paymentEnabled = item.paymentEnabled === true;
       const canCheckout = hasPrice && stockQuantity > 0 && paymentEnabled;
       const stockLabel = !hasPrice ? null : { quantity: `${stockQuantity} available`, status: stockQuantity > 0 ? "In stock" : "Out of stock" };
+      const freeDelivery = item.freeDelivery === true || item.free_delivery === true ||
+        item.deliveryFee === 0 || item.delivery_fee === 0 ||
+        item.deliveryCharge === 0 || item.delivery_charge === 0;
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")) : [];
       const image = images[0] ? displayImageUrl(images[0]) : "";
       return `<article class="store-product-card">
@@ -282,7 +285,7 @@ function renderStore(selectedCategory = "All categories") {
             <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
           </div>
           <div class="store-product-bottom">
-            <span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>
+            <div class="store-product-price-delivery"><span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>${freeDelivery ? '<span class="store-free-delivery" aria-label="Free delivery">FREE DELIVERY</span>' : ""}</div>
             <div class="store-product-actions">
               ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Add this product to your shopping cart.">Add to cart</button><button class="store-pay-button store-direct-pay-button" type="button" data-checkout-direct-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Go straight to checkout with this product.">Checkout direct</button>' : ""}
             </div>
