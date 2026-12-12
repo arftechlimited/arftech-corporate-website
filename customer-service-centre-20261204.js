@@ -175,8 +175,10 @@
       });
     }
     const balanceStrip=$(".customer-wallet-strip");
-    if(balanceStrip&&balanceStrip.nextElementSibling!==actions)balanceStrip.insertAdjacentElement("afterend",actions);
-    else if(!balanceStrip&&transactions.nextElementSibling!==actions)transactions.insertAdjacentElement("afterend",actions);
+    // Keep purchase actions in the visible dashboard, not beside #wallet-transactions
+    // after that list has been moved into the transaction-history dialog.
+    const actionAnchor=$("#wallet-account-panel")||$("#wallet-recent-panel")||$("#wallet-hero-wallet")||balanceStrip||transactions;
+    if(actionAnchor&&actionAnchor.nextElementSibling!==actions)actionAnchor.insertAdjacentElement("afterend",actions);
     const funding=$("#wallet-funding-panel");
     if(funding){const d=dialog("wallet-funding-dialog","Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.");d.append(funding);}
     const refresh=$("#data-plans-refresh");
