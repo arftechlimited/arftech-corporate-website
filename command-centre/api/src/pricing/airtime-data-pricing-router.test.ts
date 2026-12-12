@@ -59,10 +59,12 @@ test("airtime price proposals require canonical key and keep supplier cost in ad
 test("SME Data proposals use a separate canonical namespace and category", async () => {
   let inserted: readonly unknown[] = [];
   const db = {
-    query: async (sql: string) => sql.includes("SELECT markup_basis_points")
-      ? ({ rows: [{ markup_basis_points: 825 }] }) : ({ rows: [] }),
-    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async (_sql, values) => { inserted = values ?? []; return { rows: [] }; } }),
+    query: async (sql: string, values: readonly unknown[] = []) => {
+      if (sql.includes("SELECT markup_basis_points")) return { rows: [{ markup_basis_points: 825 }] };
+      inserted = values;
+      return { rows: [] };
+    },
+    transaction: async () => ({ rows: [] }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const invalid = await fetch(url + "/admin/airtime-data-pricing", {
@@ -175,7 +177,7 @@ test("internal feed authenticates and publishes approved selling prices with ver
       item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: 50000,
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     });
-    assert.equal(body.prices.some(price => price.item_key === "sme-data:mtn:bundle-a" && price.customer_price_kobo === "42500" && price.version === 1), true);
+    assert.equal(body.prices.some(price => price.item_key === "sme-data:mtn:bundle-a" && price.customer_price_kobo === 42500 && price.version === 1), true);
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
   });
 });
