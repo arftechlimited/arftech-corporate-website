@@ -447,8 +447,13 @@
         ? "/api/customer/orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic"
         : "/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic";
       await request(path, { method: "POST", body: JSON.stringify({ serviceLevel }) });
-      message.textContent = "Delivery quote calculated. Review the amount and accept before payment.";
-      buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+      message.textContent = serviceLevel === "normal"
+        ? "Your Normal delivery request has been sent to ARFTECH. The delivery team will confirm the route-specific fee and ETA. No payment is due yet."
+        : "Delivery quote calculated. Review the amount and accept before payment.";
+      buttons.forEach(selector => {
+        const button = $(selector);
+        if (button) button.disabled = serviceLevel === "normal" && selector.includes("normal");
+      });
       if (checkoutType === "wallet") pollAuthenticatedQuote(); else pollOrderQuote();
     } catch (error) {
       message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
@@ -559,7 +564,7 @@
         $("[data-final-wallet]").hidden = !checkoutModes.wallet;
         return;
       }
-      $("[data-quote-status]").textContent = "Select Normal delivery to calculate the delivery charge. No payment has been initiated.";
+      $("[data-quote-status]").textContent = "ARFTECH’s delivery team is confirming the Normal delivery fee and ETA for your route. We’ll update this order when the quote is ready. No payment has been initiated.";
       state.pollTimer = setTimeout(pollOrderQuote, 7000);
     } catch (error) {
       status(error.message || "We could not refresh the delivery quote.");
