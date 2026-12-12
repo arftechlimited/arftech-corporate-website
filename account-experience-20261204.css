@@ -312,7 +312,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
 .account-sticky-header>.customer-top-actions{
   position:relative!important;
-  order:0!important;
+  order:1!important;
   justify-content:flex-end!important;
   margin:0!important;
   padding:8px 2px!important;
@@ -322,7 +322,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   position:relative!important;
   top:auto!important;
   z-index:1!important;
-  order:1!important;
+  order:0!important;
   margin:0!important;
   display:grid;
   gap:10px!important;
