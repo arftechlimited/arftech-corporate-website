@@ -29,6 +29,13 @@ test("guest checkout collects customer contact and Nigerian delivery details", (
   assert.match(checkout, /crypto\.getRandomValues/);
 });
 
+test("missing guest receipt capability clears stale callback state and permits a fresh checkout", () => {
+  assert.match(checkout, /if \(!token\) \{[\s\S]*?state\.orderId = null;[\s\S]*?state\.accessToken = null;/);
+  assert.match(checkout, /sessionStorage\.removeItem\("arftech-last-store-receipt-order"\)/);
+  assert.match(checkout, /cleanUrl\.searchParams\.delete\("store_order"\)/);
+  assert.match(checkout, /Do not pay again for that order/);
+});
+
 test("guest checkout waits for an accepted delivery quote before Paystack initialization", () => {
   assert.match(checkout, /delivery_quote_status/);
   assert.match(checkout, /\/paystack\/initialize/);
