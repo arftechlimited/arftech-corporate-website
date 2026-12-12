@@ -707,7 +707,7 @@
           try {
             order = (await request("/api/customer/orders/" + encodeURIComponent(pendingWalletOrder) + "/store-checkout")).order;
           } catch {
-            order = (await request("/api/store/guest-orders/" + encodeURIComponent(pendingWalletOrder))).order;
+            order = (await request("/api/store/guest-orders/" + encodeURIComponent(pendingWalletOrder), { headers: { "X-Guest-Order-Access": state.accessToken } })).order;
           }
           order = order || {};
           const subtotal = Number(order.subtotal_kobo || 0);
