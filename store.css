@@ -415,3 +415,40 @@
 .store-details-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .store-details-actions>*{min-height:38px}
 .store-share-button{display:inline-flex;align-items:center;justify-content:center;padding:9px 11px;border:1px solid #cbd8cb;border-radius:7px;background:#f7faf6;color:#17301f;font:700 10px var(--sans);cursor:pointer}
+
+/* Compact, centred product demonstration pop-up. */
+.store-media-dialog{
+  box-sizing:border-box;
+  width:min(680px,calc(100vw - 32px));
+  max-width:calc(100vw - 32px);
+  height:auto;
+  max-height:calc(100dvh - 32px);
+  padding:42px 10px 10px;
+  margin:auto;
+  overflow:hidden;
+  border-radius:14px;
+  background:#050805;
+}
+.store-media-dialog::backdrop{background:rgba(5,10,7,.52);backdrop-filter:blur(2px)}
+.store-media-stage.is-video{
+  width:100%;
+  height:min(50dvh,420px);
+  min-height:150px;
+  display:grid;
+  place-items:center;
+}
+.store-media-stage.is-video video,
+.store-media-stage.is-video iframe{
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  border:0;
+  object-fit:contain;
+  background:#000;
+}
+@media(max-width:640px){
+  .store-media-dialog{width:calc(100vw - 28px);max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);padding:40px 8px 8px}
+  .store-media-stage.is-video{height:48dvh;min-height:140px}
+}
