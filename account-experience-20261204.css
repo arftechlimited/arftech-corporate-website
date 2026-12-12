@@ -245,3 +245,52 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .account-tabs button,.account-action,.signout{min-height:44px}
 }
 .dash-nav a:focus-visible,.dash-action:focus-visible,.account-action:focus-visible,.account-tabs button:focus-visible,.signout:focus-visible{outline:3px solid #31c878;outline-offset:3px}
+
+
+/* Intelligent wallet welcome panel — fixed-in-view, mobile-first */
+.dash-hero{
+ position:sticky!important;top:0;z-index:80;
+ display:grid;gap:15px;
+ padding:clamp(17px,2.6vw,27px)!important;
+ margin:12px 0 24px!important;
+ border:1px solid #42d68b;
+ background:radial-gradient(ellipse at 90% 0%,#2bbd70 0%,transparent 42%),linear-gradient(135deg,#071f15 0%,#0b4a2b 48%,#087b43 100%)!important;
+ box-shadow:0 0 0 1px #25d47738,0 0 24px #18b96866,0 14px 38px #061b10a8!important;
+}
+.dash-hero:after{opacity:.65}
+.dash-hero .dash-topline{order:0}
+.dash-hero .dash-title{margin:0!important;text-align:center}
+.wallet-hero-welcome{position:relative;z-index:1;text-align:center;display:grid;gap:7px}
+.wallet-hero-welcome .dash-title{font-size:clamp(1.35rem,3.4vw,2rem)!important}
+.wallet-hero-welcome .dash-hero-note{margin:0!important;text-align:center;color:#c9f7d9!important}
+.dash-hero .customer-top-actions{position:relative;z-index:2;order:3;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:0!important}
+.dash-hero .customer-top-actions .commandbar-primary,
+.dash-hero .customer-top-actions .customer-profile-quick{min-height:43px;border-radius:11px;font-weight:750}
+.dash-hero .customer-top-actions .customer-profile-quick{border:1px solid #c5f5d6;background:#eafff1;color:#07552e;padding:10px 16px}
+.wallet-hero-wallet{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.wallet-hero-wallet>.dash-stat,
+.wallet-hero-wallet>#wallet-account-panel{margin:0!important;min-width:0;border:1px solid #b9f0ce!important;border-radius:14px!important;background:linear-gradient(145deg,#f7fff9,#dff8e8)!important;color:#123c25!important;box-shadow:0 0 18px #7bf2ad38,inset 0 1px #fff!important}
+.wallet-hero-wallet>.dash-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:14px 16px!important}
+.wallet-hero-wallet>.dash-stat>span{color:#38644a!important;font-weight:750}
+.wallet-hero-wallet>.dash-stat>strong{grid-column:1/-1;color:#063d22!important;font-size:clamp(1.8rem,5vw,2.5rem)!important;line-height:1.1}
+.wallet-hero-wallet>.dash-stat>small{color:#267448!important}
+.wallet-hero-wallet>#wallet-account-panel{padding:12px 14px!important;display:grid!important;gap:7px!important}
+.wallet-hero-wallet>#wallet-account-panel>strong{color:#10482a!important;margin:0!important;font-size:.91rem}
+.wallet-hero-wallet>#wallet-account-panel>p{margin:0!important;padding:7px 10px!important;border-color:#ccebd5!important;background:#fafffb!important;color:#315a40!important;font-size:.8rem}
+.wallet-hero-wallet>#wallet-account-panel>p strong{color:#52715d!important}
+.wallet-hero-wallet>#wallet-account-panel>button{justify-self:start}
+@media(max-width:600px){
+ .dash-hero{top:0;gap:11px;padding:13px 12px!important;margin:8px 0 18px!important;border-radius:15px}
+ .dash-hero .dash-topline{gap:5px}
+ .dash-hero .dash-user{font-size:.72rem}
+ .wallet-hero-welcome .dash-title{font-size:1.28rem!important}
+ .wallet-hero-welcome .dash-hero-note{font-size:10px!important;letter-spacing:.015em!important}
+ .wallet-hero-wallet>.dash-stat{padding:10px 13px!important}
+ .wallet-hero-wallet>.dash-stat>strong{font-size:1.75rem!important}
+ .dash-hero .customer-top-actions{gap:7px}
+ .dash-hero .customer-top-actions>*{flex:1;min-width:0}
+ .dash-hero .customer-top-actions .commandbar-primary,
+ .dash-hero .customer-top-actions .customer-profile-quick{min-height:39px;padding:8px 9px;font-size:.78rem}
+ .wallet-hero-wallet>#wallet-account-panel{padding:10px!important}
+}
+@media(prefers-reduced-motion:reduce){.dash-hero{scroll-behavior:auto}}
