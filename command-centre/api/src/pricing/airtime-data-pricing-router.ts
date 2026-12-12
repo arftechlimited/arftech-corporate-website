@@ -19,7 +19,7 @@ const PriceInput = z.object({
   const key = value.itemKey.toLowerCase();
   return value.category === "airtime"
     ? /^airtime:(?:100|101|102|103):[1-9][0-9]{0,7}$/.test(key)
-    : value.category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : category === "sme_data" ? /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : category === "sme_data" ? /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey) : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
+    : value.category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : value.category === "sme_data" ? /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(key) : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(key);
 }, { message: "Item key must be a canonical airtime or data key" });
 
 type MarkupOverride = { category: "airtime" | "data" | "sme_data" | "other_services"; scopeType: "network" | "item" | "service"; scopeKey: string; markupPercent: number };
@@ -27,6 +27,7 @@ function validOverride(category: MarkupOverride["category"], scopeType: MarkupOv
   if (scopeType === "item") return category === "airtime"
     ? /^airtime:(?:100|101|102|103):[1-9][0-9]{0,7}$/.test(scopeKey)
     : category === "data" ? /^data:(?:mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey)
+    : category === "sme_data" ? /^sme-data:(?:mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey)
     : /^service:[a-z0-9_-]+:[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey);
   if (scopeType === "network") return category === "airtime" ? ["100", "101", "102", "103"].includes(scopeKey) : category === "data" ? ["mtn-data", "airtel-data", "glo-data", "etisalat-data"].includes(scopeKey) : category === "sme_data" && ["mtn", "airtel", "glo", "9mobile"].includes(scopeKey);
   return scopeType === "service" && category === "other_services" && /^[a-z0-9_-]{1,40}$/.test(scopeKey);
