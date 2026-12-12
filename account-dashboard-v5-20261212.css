@@ -1,0 +1,23 @@
+/* ARFTECH customer dashboard v5 — profile opens from the welcome greeting */
+#signed-in-view .customer-top-actions{display:flex!important;justify-content:flex-start!important;margin:0 0 12px!important}
+#signed-in-view .customer-top-actions .commandbar-primary{width:auto!important;min-width:190px!important;min-height:48px!important;border-radius:14px!important}
+#signed-in-view .welcome-profile-trigger{appearance:none!important;-webkit-appearance:none!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:15px!important;width:100%!important;min-width:0!important;margin:0!important;padding:5px 0!important;border:0!important;border-radius:14px!important;background:transparent!important;color:inherit!important;text-align:left!important;font:inherit!important;cursor:pointer!important;box-shadow:none!important}
+#signed-in-view .welcome-profile-trigger:hover .welcome-profile-avatar{border-color:#8ed5a6!important;transform:translateY(-1px)!important}
+#signed-in-view .welcome-profile-trigger:focus-visible{outline:3px solid #a5e7b8!important;outline-offset:5px!important}
+#signed-in-view .welcome-profile-avatar{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 64px!important;width:64px!important;height:64px!important;overflow:hidden!important;border:2px solid #9bd8ad!important;border-radius:50%!important;background:#ffffff1c!important;transition:transform .18s ease,border-color .18s ease!important}
+#signed-in-view .welcome-profile-avatar img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+#signed-in-view .welcome-profile-avatar img[hidden]{display:none!important}
+#signed-in-view .welcome-profile-avatar .customer-avatar-fallback{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;color:#fff!important;font-size:1.2rem!important;font-weight:900!important}
+#signed-in-view .welcome-profile-copy{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:flex-start!important;gap:7px!important;min-width:0!important}
+#signed-in-view .welcome-profile-copy .dash-title{display:block!important;margin:0!important;color:#fff!important;font-size:clamp(1.45rem,4vw,2.15rem)!important;line-height:1.15!important;letter-spacing:-.04em!important}
+#signed-in-view .welcome-profile-hint{display:inline-flex!important;align-items:center!important;gap:6px!important;color:#cce8d5!important;font-size:.78rem!important;font-weight:750!important}
+#signed-in-view .customer-profile-dialog .profile-card{align-items:center!important}
+#signed-in-view .customer-profile-dialog .profile-card img{width:68px!important;height:68px!important;border-radius:50%!important;object-fit:cover!important}
+#signed-in-view .dash-nav,#signed-in-view .dash-sidebar,#signed-in-view .customer-bottom-nav,#signed-in-view .mobile-bottom-nav{display:none!important}
+@media(max-width:700px){
+ #signed-in-view .customer-top-actions .commandbar-primary{width:100%!important;min-height:47px!important}
+ #signed-in-view .welcome-profile-trigger{gap:12px!important;padding:3px 0!important}
+ #signed-in-view .welcome-profile-avatar{flex-basis:56px!important;width:56px!important;height:56px!important}
+ #signed-in-view .welcome-profile-copy .dash-title{font-size:1.48rem!important}
+ #signed-in-view .welcome-profile-hint{font-size:.72rem!important}
+}

@@ -153,6 +153,7 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 </style>
 <link rel="stylesheet" href="account-dashboard-v3-20261212.css?v=20261212v3">
 <link rel="stylesheet" href="account-dashboard-v4-20261212.css?v=20261212v4">
+<link rel="stylesheet" href="account-dashboard-v5-20261212.css?v=20261212v5">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -205,12 +206,15 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 
 <div class="dash-main" id="overview">
 <div class="account-sticky-header">
-<div class="customer-top-actions" aria-label="Customer quick actions"><button class="commandbar-primary" id="open-service-centre" type="button"><span aria-hidden="true">＋</span> Open service centre</button><button class="customer-profile-quick" id="profile-edit-toggle" type="button">Edit profile</button></div>
+<div class="customer-top-actions" aria-label="Customer quick actions"><button class="commandbar-primary" id="open-service-centre" type="button"><span aria-hidden="true">＋</span> Open service centre</button></div>
 <div class="dash-hero">
 <div class="dash-topline">
-<div class="dash-user"><span class="account-status-pill" id="account-status">Checking account…</span><span id="customer-avatar-fallback" class="customer-avatar-fallback" aria-hidden="true">✉</span><img id="customer-avatar" alt="Customer profile picture" hidden><span id="dash-user-email"></span></div>
+<div class="dash-user"><span class="account-status-pill" id="account-status">Checking account…</span><span id="dash-user-email"></span></div>
 </div>
-<div class="wallet-hero-welcome"><h1 class="dash-title">Welcome back, <span id="customer-name">Customer</span>.</h1></div>
+<button class="wallet-hero-welcome welcome-profile-trigger" id="profile-edit-toggle" type="button" aria-label="Open your customer profile to view or update your details">
+<span class="welcome-profile-avatar"><span id="customer-avatar-fallback" class="customer-avatar-fallback" aria-hidden="true">A.</span><img id="customer-avatar" alt="Your Google account profile photo" hidden></span>
+<span class="welcome-profile-copy"><span class="dash-title">Welcome back, <span id="customer-name">Customer</span>.</span><span class="welcome-profile-hint">View or update your profile <span aria-hidden="true">↗</span></span></span>
+</button>
 <p class="dash-hero-note">DIGITAL <span aria-hidden="true">•</span> INTELLIGENCE <span aria-hidden="true">•</span> INFRASTRUCTURE</p>
 </div>
 <div class="wallet-hero-wallet" id="wallet-hero-wallet" aria-label="Your intelligent wallet"></div>
