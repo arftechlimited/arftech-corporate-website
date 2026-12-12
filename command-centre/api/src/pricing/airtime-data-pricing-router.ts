@@ -67,7 +67,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     const schema = z.object({ settings: z.array(z.object({
       category: z.enum(["airtime", "data", "sme_data", "other_services"]),
       markupPercent: z.number().finite().min(0).max(1000),
-    })).length(4) }).refine(value => new Set(value.settings.map(item => item.category)).size === 4);
+    })).min(1).max(4) }).refine(value => new Set(value.settings.map(item => item.category)).size === value.settings.length);
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "invalid_markup_settings" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
