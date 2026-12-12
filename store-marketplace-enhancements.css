@@ -1101,3 +1101,12 @@
     aspect-ratio:16 / 9;
   }
 }
+
+
+/* Cart count and recommendation sort share one compact row. */
+.store-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.store-toolbar .store-results-heading{flex:1 1 100%;padding-bottom:0;margin-bottom:0}
+.store-toolbar .store-sort-control{display:flex;align-items:center;gap:7px;padding:0;margin:0;flex:1 1 150px;min-width:0}
+.store-toolbar .store-sort-control select{width:100%;max-width:190px;min-width:0;padding:8px 26px 8px 9px}
+.store-toolbar .store-cart-launch{flex:0 0 auto;margin:0;white-space:nowrap}
+@media(max-width:480px){.store-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px}.store-toolbar .store-results-heading{grid-column:1/-1}.store-toolbar .store-sort-control{min-width:0;width:100%;gap:5px;font-size:9px}.store-toolbar .store-sort-control select{max-width:none;width:100%;font-size:10px}.store-toolbar .store-cart-launch{width:100%;justify-content:center}}
