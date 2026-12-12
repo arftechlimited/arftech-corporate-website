@@ -1,0 +1,61 @@
+
+/* ARFTECH customer dashboard v2 — cohesive responsive workspace */
+#signed-in-view{--ui-ink:#14251b;--ui-muted:#718078;--ui-line:#e3ebe5;--ui-green:#12683f;--ui-soft:#f4f8f5}
+#signed-in-view .dashboard-layout{display:block!important;min-height:0!important}
+#signed-in-view .dash-main{width:100%!important;max-width:100%!important;min-width:0!important;padding:clamp(16px,3.2vw,34px)!important;box-sizing:border-box!important}
+#signed-in-view .account-sticky-header{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:14px!important;margin:0 0 14px!important;padding:0!important;background:transparent!important;position:static!important}
+#signed-in-view .account-sticky-header>.customer-top-actions{order:0!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin:0!important;padding:0!important;width:100%!important}
+#signed-in-view .customer-top-actions>button{width:100%!important;min-width:0!important;min-height:48px!important;display:flex!important;align-items:center!important;justify-content:center!important;border-radius:13px!important;padding:10px 12px!important;font-size:.86rem!important;font-weight:800!important;line-height:1.25!important;white-space:normal!important;box-sizing:border-box!important}
+#signed-in-view .customer-top-actions .commandbar-primary{background:#123e29!important;border:1px solid #123e29!important;color:#fff!important}
+#signed-in-view .customer-top-actions .customer-profile-quick{background:#fff!important;border:1px solid #d9e5dc!important;color:#174a30!important}
+#signed-in-view .account-sticky-header>.dash-hero{order:1!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;width:100%!important;min-width:0!important;margin:0!important;padding:clamp(17px,3vw,25px)!important;border:1px solid #dce9df!important;border-radius:21px!important;background:radial-gradient(circle at 100% 0%,#dff3e5 0,transparent 43%),linear-gradient(135deg,#102f20 0%,#174a30 58%,#1d6841 100%)!important;color:#fff!important;box-shadow:0 14px 34px #103d251b!important;box-sizing:border-box!important}
+#signed-in-view .dash-hero .dash-title,#signed-in-view .dash-hero h1{color:#fff!important;margin:0!important;font-size:clamp(1.45rem,4vw,2rem)!important;line-height:1.15!important;letter-spacing:-.035em!important}
+#signed-in-view .dash-hero .dash-subtitle,#signed-in-view .dash-hero .dash-eyebrow{color:#c9e7d3!important}
+#signed-in-view .account-sticky-header>.dash-hero>.wallet-hero-welcome,#signed-in-view .account-sticky-header>.dash-hero>.wallet-hero-wallet,#signed-in-view .account-sticky-header>.dash-hero>.dash-hero-note{width:100%!important;min-width:0!important;margin:0!important}
+#signed-in-view .wallet-hero-wallet{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+#signed-in-view .wallet-hero-wallet>.dash-stat{display:grid!important;grid-template-columns:1fr auto!important;align-items:center!important;gap:8px 12px!important;width:100%!important;margin:0!important;padding:16px 18px!important;border:1px solid #d5ecdc!important;border-radius:16px!important;background:#f7fff9!important;color:#123e28!important;box-sizing:border-box!important}
+#signed-in-view .wallet-hero-wallet>.dash-stat>span{color:#547360!important;font-size:.82rem!important;font-weight:750!important}
+#signed-in-view .wallet-hero-wallet>.dash-stat>strong{grid-column:1/-1!important;color:#0d4b2b!important;font-size:clamp(2rem,7vw,2.65rem)!important;line-height:1.05!important;letter-spacing:-.055em!important}
+#signed-in-view .wallet-hero-wallet>.dash-stat>small{color:#547360!important;font-size:.76rem!important}
+#signed-in-view #open-wallet-funding{width:100%!important;min-height:48px!important;margin:0!important;border:1px solid #b8ebc7!important;border-radius:13px!important;background:#dff9e7!important;color:#10492a!important;font-weight:850!important;box-shadow:none!important}
+#signed-in-view .dash-hero-note{color:#d6efde!important;text-align:left!important;font-size:.69rem!important;letter-spacing:.12em!important}
+#signed-in-view #wallet-recent-panel{display:block!important;position:relative!important;width:100%!important;min-width:0!important;margin:14px 0 0!important;padding:clamp(14px,2.5vw,20px)!important;border:1px solid var(--ui-line)!important;border-radius:18px!important;background:#fff!important;box-shadow:0 8px 24px #112d1c0b!important;box-sizing:border-box!important}
+#signed-in-view #wallet-recent-panel .wallet-recent-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;margin:0 0 13px!important}
+#signed-in-view #wallet-recent-panel .wallet-recent-head h3{font-size:1rem!important;font-weight:850!important;color:var(--ui-ink)!important}
+#signed-in-view #wallet-recent-panel .wallet-recent-head p{font-size:.76rem!important;color:var(--ui-muted)!important}
+#signed-in-view #wallet-recent-panel .wallet-recent-list{display:grid!important;gap:9px!important}
+#signed-in-view #wallet-recent-panel .wallet-recent-list .account-order{display:block!important;margin:0!important;padding:13px!important;border:1px solid #e7eee8!important;border-radius:13px!important;background:#f8fbf8!important;box-sizing:border-box!important}
+#signed-in-view #wallet-account-panel{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:9px!important;width:100%!important;min-width:0!important;margin:14px 0 20px!important;padding:clamp(14px,2.5vw,20px)!important;border:1px solid var(--ui-line)!important;border-radius:18px!important;background:linear-gradient(145deg,#fff,#f8fbf8)!important;color:var(--ui-ink)!important;box-shadow:0 8px 24px #112d1c0b!important;box-sizing:border-box!important}
+#signed-in-view #wallet-account-panel>strong{font-size:1rem!important;font-weight:850!important;color:#17452d!important}
+#signed-in-view #wallet-account-panel>p{margin:0!important;padding:11px 12px!important;border:1px solid #e6eee8!important;border-radius:11px!important;background:#fff!important;color:#53665a!important;font-size:.82rem!important;overflow-wrap:anywhere!important}
+#signed-in-view #wallet-account-panel>button{justify-self:start!important}
+#signed-in-view .customer-service-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:11px!important;margin:18px 0 24px!important}
+#signed-in-view .customer-service-launch{min-width:0!important;min-height:78px!important;padding:13px!important;border:1px solid var(--ui-line)!important;border-radius:15px!important;background:#fff!important;box-shadow:0 5px 16px #102d2008!important;box-sizing:border-box!important}
+#signed-in-view .dash-section#orders{margin:22px 0!important;padding:0!important}
+#signed-in-view #orders .dash-section-head{margin-bottom:13px!important}
+#signed-in-view #orders .account-order{padding:15px!important;border:1px solid var(--ui-line)!important;border-radius:14px!important;background:#fff!important;box-shadow:0 4px 14px #102d2008!important}
+#signed-in-view #wallet-transactions{display:none!important}
+#signed-in-view #my-activity-dialog #wallet-transactions{display:grid!important}
+#signed-in-view .my-activity-dialog{max-width:760px!important;border-radius:20px!important}
+#signed-in-view .my-activity-dialog .my-activity-body{padding:clamp(12px,3vw,20px)!important}
+#signed-in-view .my-activity-dialog #wallet-transactions{gap:9px!important}
+#signed-in-view .my-activity-dialog #wallet-transactions .account-order{margin:0!important;border-radius:13px!important}
+@media(min-width:760px){
+ #signed-in-view .dash-main{max-width:900px!important;margin:0 auto!important}
+ #signed-in-view .account-sticky-header>.dash-hero{grid-template-columns:minmax(0,1.15fr) minmax(240px,.85fr)!important;align-items:center!important}
+ #signed-in-view .account-sticky-header>.dash-hero>.wallet-hero-welcome{grid-column:1!important}
+ #signed-in-view .account-sticky-header>.dash-hero>.wallet-hero-wallet{grid-column:2!important;grid-row:1/span 2!important}
+ #signed-in-view .account-sticky-header>.dash-hero>.dash-hero-note{grid-column:1!important}
+ #signed-in-view .wallet-hero-wallet{align-self:stretch!important;align-content:center!important}
+}
+@media(max-width:560px){
+ #signed-in-view .dash-main{padding:14px!important}
+ #signed-in-view .account-sticky-header{gap:10px!important}
+ #signed-in-view .customer-top-actions{gap:8px!important}
+ #signed-in-view .customer-top-actions>button{min-height:46px!important;padding:9px 7px!important;font-size:.79rem!important}
+ #signed-in-view .account-sticky-header>.dash-hero{gap:11px!important;padding:16px!important;border-radius:17px!important}
+ #signed-in-view #wallet-recent-panel .wallet-recent-head{align-items:flex-start!important;flex-direction:column!important}
+ #signed-in-view #wallet-recent-panel .wallet-recent-view{width:100%!important}
+ #signed-in-view .customer-service-actions{gap:8px!important}
+ #signed-in-view .customer-service-launch{min-height:72px!important;padding:10px!important}
+}
