@@ -86,3 +86,8 @@
 }
 .store-product-copy{min-width:0}
 .store-product-bottom{margin-top:auto}
+
+
+/* Show stock quantity and availability on separate, easy-to-scan lines. */
+.store-card-stock{display:flex;flex-direction:column;align-items:flex-start;gap:2px;line-height:1.25}
+.store-card-stock-quantity,.store-card-stock-availability{display:block}
