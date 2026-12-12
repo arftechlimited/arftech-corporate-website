@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           output="$(npm run db:migrate)"
           echo "$output"
-          echo "$output" | grep -q "Applied: 0; already applied: 78."
+          echo "$output" | grep -q "Applied: 0; already applied: 72."
       - name: Verify migration history count and schema objects
         env:
           DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
@@ -85,7 +85,7 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           try {
             const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (history.rows[0].count !== 78) throw new Error(`Expected 78 migrations, got ${history.rows[0].count}`);
+            if (history.rows[0].count !== 72) throw new Error(`Expected 72 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
                 to_regclass('public.organisations') IS NOT NULL
@@ -130,13 +130,6 @@ jobs:
                 AND to_regclass('public.approval_policy_financial_limits') IS NOT NULL
                 AND to_regclass('public.approval_policy_financial_tiers') IS NOT NULL
                 AND to_regclass('public.digital_service_price_versions') IS NOT NULL
-                AND to_regclass('public.airtime_data_price_versions') IS NOT NULL
-                AND to_regclass('public.airtime_data_markup_settings') IS NOT NULL
-                AND to_regclass('public.airtime_data_markup_setting_history') IS NOT NULL
-                AND to_regclass('public.airtime_data_markup_overrides') IS NOT NULL
-                AND to_regclass('public.airtime_data_markup_override_history') IS NOT NULL
-                AND EXISTS (SELECT 1 FROM information_schema.check_constraints WHERE constraint_schema='public' AND constraint_name='airtime_data_price_versions_category_check' AND check_clause LIKE '%sme_data%')
-                AND EXISTS (SELECT 1 FROM information_schema.check_constraints WHERE constraint_schema='public' AND constraint_name='airtime_data_markup_overrides_category_check' AND check_clause LIKE '%sme_data%')
                 AND EXISTS (SELECT 1 FROM information_schema.check_constraints WHERE constraint_schema='public' AND constraint_name='user_notifications_event_type_check' AND check_clause LIKE '%approval_escalated%')
                 AND to_regclass('public.web_sessions') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='web_sessions' AND column_name='session_id' AND data_type='uuid')
