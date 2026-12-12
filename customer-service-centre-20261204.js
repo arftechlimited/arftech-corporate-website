@@ -18,8 +18,10 @@
     const hero=$(".dash-hero"),panel=$("#wallet-account-panel");
     if(!hero||!panel)return;
     panel.dataset.unavailable=String(!panel.querySelector('[data-account-number="true"]'));
-    // Keep dedicated bank details below the complete Welcome Back and wallet area.
-    if(hero.nextElementSibling!==panel)hero.insertAdjacentElement("afterend",panel);
+    // Keep bank details after the recent-transactions panel, regardless of script timing.
+    const recent=$("#wallet-recent-panel");
+    const anchor=recent||hero;
+    if(anchor.nextElementSibling!==panel)anchor.insertAdjacentElement("afterend",panel);
     const activity=$("#open-my-activity");
     if(activity&&panel.nextElementSibling!==activity)panel.insertAdjacentElement("afterend",activity);
   }
