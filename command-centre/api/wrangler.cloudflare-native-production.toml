@@ -24,3 +24,7 @@ directory = "../web"
 binding = "ASSETS"
 run_worker_first = true
 not_found_handling = "single-page-application"
+
+# Verified sender identity for customer and company order receipts.
+[vars]
+EMAIL_FROM = "notifications@mail.arftech.com.ng"
