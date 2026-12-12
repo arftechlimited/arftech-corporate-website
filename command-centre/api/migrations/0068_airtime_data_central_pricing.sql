@@ -22,7 +22,7 @@ CREATE INDEX airtime_data_markup_setting_history_category_idx
 
 CREATE TABLE public.airtime_data_markup_overrides (
   category text NOT NULL CHECK (category IN ('airtime','data','sme_data')),
-  scope_type text NOT NULL CHECK (scope_type IN ('network','item','service')),
+  scope_type text NOT NULL CHECK (scope_type IN ('network','item')),
   scope_key text NOT NULL CHECK (length(scope_key) BETWEEN 1 AND 160),
   markup_basis_points integer NOT NULL CHECK (markup_basis_points BETWEEN 0 AND 100000),
   updated_by text NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE public.airtime_data_markup_overrides (
 CREATE TABLE public.airtime_data_markup_override_history (
   id bigserial PRIMARY KEY,
   category text NOT NULL CHECK (category IN ('airtime','data','sme_data')),
-  scope_type text NOT NULL CHECK (scope_type IN ('network','item','service')),
+  scope_type text NOT NULL CHECK (scope_type IN ('network','item')),
   scope_key text NOT NULL CHECK (length(scope_key) BETWEEN 1 AND 160),
   markup_basis_points integer NOT NULL CHECK (markup_basis_points BETWEEN 0 AND 100000),
   changed_by text NOT NULL,
