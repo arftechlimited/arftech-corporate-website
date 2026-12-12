@@ -76,6 +76,10 @@
         if(card)showDetail(card);
       });
     }
+    // Enforce the agreed page order after both dynamic panels exist:
+    // welcome wallet -> recent activity preview -> dedicated bank account.
+    const bankPanel=$("#wallet-account-panel");
+    if(bankPanel&&panel.nextElementSibling!==bankPanel)panel.insertAdjacentElement("afterend",bankPanel);
     const preview=$("#wallet-recent-list");
     const renderPreview=()=>{
       if(!preview)return;
@@ -122,7 +126,19 @@
     detail.append(dl,make("p",{class:"transaction-detail-footnote"},"This view is read-only. It does not change your wallet or transaction status."));
     detail.showModal();
   }
-  let attempts=0;
-  const timer=setInterval(()=>{attempts++;if(init()||attempts>=40)clearInterval(timer);},250);
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+  // Wallet/account panels are hydrated asynchronously. Keep observing until
+  // all required nodes exist instead of giving up after a short retry window.
+  let initialized=false;
+  const start=()=>{
+    if(initialized)return;
+    initialized=init();
+    if(initialized)observer.disconnect();
+  };
+  const observer=new MutationObserver(start);
+  const boot=()=>{
+    start();
+    if(!initialized)observer.observe(document.body,{childList:true,subtree:true});
+  };
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});
+  else boot();
 })();
