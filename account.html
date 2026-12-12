@@ -162,11 +162,23 @@ body:has(#signed-in-view) .brand-copy small,
 body:has(#signed-in-view) #wallet-account-panel,
 body:has(#signed-in-view) .customer-top-actions { display:none !important; }
 </style>
+
+<style>
+/* Account header: consistent ARFTECH wordmark with a compact home return control. */
+.account-site-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;padding:14px clamp(16px,4vw,48px)!important;min-height:68px!important;box-sizing:border-box!important}
+.account-site-header .brand{display:inline-flex!important;align-items:center!important;gap:10px!important;text-decoration:none!important;min-width:0!important}
+.account-site-header .brand-symbol{display:grid!important;place-items:center!important;width:36px!important;height:36px!important;border-radius:10px!important;background:#176b43!important;color:#fff!important;font-weight:850!important;font-size:1rem!important;letter-spacing:-.04em!important;flex:0 0 36px!important}
+.account-site-header .brand-copy strong{display:block!important;color:#17221b!important;font-size:1.05rem!important;font-weight:850!important;letter-spacing:.075em!important;line-height:1!important}
+.account-home-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:36px!important;padding:7px 12px!important;border:1px solid #dce7df!important;border-radius:9px!important;background:#fff!important;color:#176b43!important;text-decoration:none!important;font-size:.82rem!important;font-weight:750!important;white-space:nowrap!important;box-shadow:0 1px 2px #102d2008!important}
+.account-home-button:hover{background:#f1f7f2!important;border-color:#b8d3c1!important}
+.account-home-button svg{width:16px!important;height:16px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+@media(max-width:520px){.account-site-header{min-height:60px!important;padding:11px 14px!important}.account-site-header .brand-symbol{width:33px!important;height:33px!important;flex-basis:33px!important}.account-site-header .brand-copy strong{font-size:.98rem!important}.account-home-button{min-height:34px!important;padding:6px 10px!important}}
+</style>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<header class="site-header"><a class="brand" href="index.html"><span class="brand-symbol">A.</span><span class="brand-copy"><strong>ARFTECH</strong></span></a><nav class="nav"><a href="/store">Unique Store</a><a href="unique-services.html">Unique Services</a><a class="nav-cta" href="index.html">Company website ↗</a></nav></header>
+<header class="site-header account-site-header"><a class="brand" href="index.html" aria-label="ARFTECH home"><span class="brand-symbol">A.</span><span class="brand-copy"><strong>ARFTECH</strong></span></a><a class="account-home-button" href="index.html" aria-label="Return to ARFTECH home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a></header>
 <main id="main-content" class="account-wrap">
 
 <section class="account-shell">
