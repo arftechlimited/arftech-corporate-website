@@ -657,6 +657,16 @@
   }
   $("[data-final-paystack]").addEventListener("click", startGuestPaystackPayment);
 
+  async function getCustomerToken() {
+    const AUTH_URL = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
+    const { createInternalNeonAuth } = await import("https://esm.sh/@neondatabase/auth@latest?bundle");
+    if (typeof createInternalNeonAuth !== "function") throw new Error("The secure customer sign-in client could not be loaded.");
+    const auth = createInternalNeonAuth(AUTH_URL);
+    const token = await auth.getJWTToken();
+    if (typeof token !== "string" || !token) throw new Error("Please sign in to your ARFTECH customer account before using Wallet checkout.");
+    return token;
+  }
+
   async function startWalletPayment() {
     const button = $("[data-final-wallet]");
     button.disabled = true;
