@@ -645,12 +645,17 @@
         window.location.assign("account.html?returnTo=store");
         return;
       }
-      const claim = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/claim-guest", {
-        method: "POST",
-        body: "{}",
-        headers: { "X-Guest-Order-Access": state.accessToken }
-      });
-      const order = claim.order || {};
+      let order;
+      let alreadyClaimed = false;
+      try {
+        order = (await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/store-checkout")).order;
+        alreadyClaimed = true;
+      } catch {
+        order = (await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId), {
+          headers: { "X-Guest-Order-Access": state.accessToken }
+        })).order;
+      }
+      order = order || {};
       const total = Number(order.grand_total_kobo || 0);
       if (!Number.isSafeInteger(total) || total <= 0 || order.delivery_quote_status !== "accepted") {
         throw new Error("The accepted order total could not be verified. No Wallet debit was made.");
@@ -659,11 +664,20 @@
       const balance = Number(wallet.wallet?.balance_kobo || 0);
       $("[data-final-payment-status]").textContent = "Available Wallet balance: " + money(balance) + " · Order total: " + money(total);
       if (!Number.isSafeInteger(balance) || balance < total) {
-        status("Your ARFTECH Digital Wallet balance is insufficient. No money has been deducted. Add funds, then retry Wallet payment here.");
+        if (alreadyClaimed) $("[data-final-paystack]").hidden = true;
+        status(alreadyClaimed
+          ? "Your ARFTECH Digital Wallet balance is insufficient. No debit was made. Add funds, then retry Wallet payment on this same order."
+          : "Your ARFTECH Digital Wallet balance is insufficient. No order ownership was changed and no debit was made. Add funds or choose Paystack.");
         button.disabled = false;
         button.innerHTML = "<span><strong>Retry ARFTECH Digital Wallet</strong><small>No debit was made</small></span><b>↗</b>";
         return;
       }
+      const claim = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/claim-guest", {
+        method: "POST",
+        body: "{}",
+        headers: { "X-Guest-Order-Access": state.accessToken }
+      });
+      order = claim.order || order;
       state.walletIdempotencyKey ||= sessionStorage.getItem("arftech-wallet-order-key-" + state.orderId) || crypto.randomUUID().replaceAll("-", "");
       sessionStorage.setItem("arftech-wallet-order-key-" + state.orderId, state.walletIdempotencyKey);
       button.textContent = "Processing secure Wallet payment…";
@@ -678,6 +692,9 @@
       status("Payment successful. Order " + (order.order_number || state.orderId) + " is confirmed. Your ARFTECH Wallet has been updated. Stock settlement: " + (payment.payment?.stockSettlement || "processing") + ".");
       button.textContent = "Wallet payment confirmed";
     } catch (error) {
+      if (String(error.message || "").includes("insufficient_wallet_balance")) {
+        $("[data-final-paystack]").hidden = true;
+      }
       status(error.message || "Wallet payment could not be confirmed. No duplicate payment will be started.");
       button.disabled = false;
       button.innerHTML = "<span><strong>Pay with ARFTECH Digital Wallet</strong><small>Retry safely on this same order</small></span><b>↗</b>";
