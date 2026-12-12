@@ -100,8 +100,10 @@ function renderProductGallery() {
   if (!gallery || !activeProductMedia.length) return;
   const media = activeProductMedia[activeProductMediaIndex];
   const stage = gallery.querySelector(".store-detail-gallery-stage");
-  if (media.type === "video") {
-    stage.innerHTML = '<iframe src="' + escapeHTML(media.source) + '" title="' + escapeHTML(media.title) + ' product video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  const isVideo = media.type === "video";
+  stage.classList.toggle("is-video", isVideo);
+  if (isVideo) {
+    stage.innerHTML = '<iframe src="' + escapeHTML(media.source) + '" title="' + escapeHTML(media.title) + ' product video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen playsinline></iframe>';
   } else {
     stage.innerHTML = '<img src="' + escapeHTML(media.source) + '" alt="' + escapeHTML(media.title) + '" loading="eager" referrerpolicy="no-referrer">';
   }
@@ -170,8 +172,10 @@ function openProductDetails(item) {
 function openMediaViewer(type, source, title) {
   if (!mediaViewer || !source) return;
   const stage = mediaViewer.querySelector(".store-media-stage");
-  if (type === "video") {
-    stage.innerHTML = '<iframe src="' + escapeHTML(source) + '" title="' + escapeHTML(title) + ' product video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  const isVideo = type === "video";
+  stage.classList.toggle("is-video", isVideo);
+  if (isVideo) {
+    stage.innerHTML = '<iframe src="' + escapeHTML(source) + '" title="' + escapeHTML(title) + ' product video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen playsinline></iframe>';
   } else {
     stage.innerHTML = '<img src="' + escapeHTML(source) + '" alt="' + escapeHTML(title) + '">';
   }

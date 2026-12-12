@@ -1065,3 +1065,39 @@
 @media(prefers-reduced-motion:reduce){
   .store-sticky-controls{scroll-behavior:auto}
 }
+
+
+/* Product-detail video: responsive 16:9 player, fully visible on phones and desktop. */
+.store-detail-gallery-stage.is-video{
+  display:block;
+  width:100%;
+  height:auto;
+  min-height:0;
+  max-height:min(62vh,560px);
+  aspect-ratio:16 / 9;
+  background:#080c09;
+}
+.store-detail-gallery-stage.is-video iframe{
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:none;
+  aspect-ratio:16 / 9;
+  border:0;
+}
+@media(max-width:640px){
+  .store-detail-gallery-stage.is-video{
+    width:100%;
+    height:auto;
+    min-height:0;
+    max-height:42vh;
+    aspect-ratio:16 / 9;
+  }
+  .store-detail-gallery-stage.is-video iframe{
+    width:100%;
+    height:100%;
+    min-height:0;
+    aspect-ratio:16 / 9;
+  }
+}
