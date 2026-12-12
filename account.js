@@ -179,9 +179,8 @@ function walletAccountPanel() {
     panel.id = "wallet-account-panel";
     panel.className = "dash-stat";
     panel.style.cssText = "margin:18px 0;padding:18px;border:1px solid var(--dash-line);border-radius:14px";
-    const walletSection = document.querySelector("#wallet");
-    const transactionHeading = walletSection?.querySelector(".dash-section-head h3")?.parentElement;
-    walletSection?.insertBefore(panel, transactionHeading || document.querySelector("#wallet-transactions"));
+    const walletHero = document.querySelector("#wallet-hero-wallet");
+    walletHero?.append(panel);
   }
   return panel;
 }
@@ -253,6 +252,9 @@ async function loadCustomerWallet() {
     balance.textContent = money(wallet.balance, wallet.currency || "NGN");
     count.textContent = String(wallet.posted_transactions ?? 0);
     status.textContent = "Wallet service connected";
+    const balanceCard = balance.closest(".dash-stat");
+    const walletHero = document.querySelector("#wallet-hero-wallet");
+    if (balanceCard && walletHero && balanceCard.parentElement !== walletHero) walletHero.prepend(balanceCard);
     const legal = document.querySelector("#wallet .account-legal");
     if (legal) legal.textContent = "Wallet funds are credited only after Paystack confirms a bank transfer. ARFTECH cannot manually add funds to your balance.";
     list.replaceChildren();
