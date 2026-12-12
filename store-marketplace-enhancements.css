@@ -294,3 +294,43 @@
   .store-product-price{font-size:11px}
   .store-product-actions .store-enquire-button,.store-product-actions .store-pay-button{font-size:7px}
 }
+
+
+/* ARFTECH compact catalogue refinement: fit media to its frame and maximize product density. */
+@media(max-width:640px){
+  .store-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;align-items:stretch}
+  .store-product-card{min-width:0;border:1px solid #e5ebe5;border-radius:7px;box-shadow:0 1px 4px rgba(20,32,24,.045)}
+  .store-product-image{height:clamp(68px,19vw,88px)!important;min-height:68px!important;padding:3px;background:#f5f7f4;overflow:hidden}
+  .store-product-image img{width:100%;height:100%;object-fit:contain!important;object-position:center center;background:transparent}
+  .store-product-category{left:4px;bottom:4px;max-width:calc(100% - 8px);padding:2px 4px;border-radius:4px;font-size:7px;line-height:1.15}
+  .store-product-new-badge{top:4px;right:4px;padding:2px 4px;font-size:7px;line-height:1.1}
+  .store-product-copy{min-width:0;display:flex;flex:1;flex-direction:column;gap:3px;padding:5px}
+  .store-product-copy h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.35em;margin:0;font-size:10px;font-weight:750;line-height:1.17}
+  .store-product-copy .store-card-stock{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:3px;margin:0;padding:2px 4px;border:0;border-radius:4px;font-size:7px;line-height:1.15}
+  .store-product-copy .store-card-stock-quantity{font-size:8px;line-height:1.15}
+  .store-product-copy .store-card-stock-availability{gap:3px;font-size:7px;line-height:1.15}
+  .store-product-copy .store-card-stock-availability:before{width:4px;height:4px;flex-basis:4px;box-shadow:none}
+  .store-product-copy .store-card-description{display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:1!important;overflow:hidden!important;max-height:1.35em!important;margin:0!important;font-size:8px;line-height:1.3}
+  .store-product-copy .store-details-button{align-self:flex-start;min-height:14px;margin:0;padding:0;border:0;font-size:8px;line-height:1.2}
+  .store-product-copy .store-card-origin{overflow:hidden;max-width:100%;margin:0;font-size:7px;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
+  .store-product-bottom{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin-top:auto}
+  .store-product-price{font-size:10px;font-weight:800;line-height:1.15}
+  .store-product-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;width:100%}
+  .store-product-actions .store-enquire-button,.store-product-actions .store-pay-button{display:flex;min-width:0;min-height:28px;align-items:center;justify-content:center;gap:2px;padding:3px 3px;border-radius:5px;font-size:7px;line-height:1.1;white-space:normal;text-align:center}
+  .store-product-actions .store-direct-pay-button{grid-column:1/-1;min-height:23px;padding:2px 4px;font-size:7px}
+  .store-brochure-link{align-self:flex-start;margin-top:1px;font-size:7px;line-height:1.2}
+}
+@media(max-width:380px){
+  .store-product-grid{gap:5px!important}
+  .store-product-image{height:clamp(62px,17vw,74px)!important;min-height:62px!important;padding:2px}
+  .store-product-copy{gap:2px;padding:4px}
+  .store-product-copy h3{font-size:9px;min-height:2.3em}
+  .store-product-copy .store-card-stock{gap:2px;padding:2px 3px}
+  .store-product-copy .store-card-stock-quantity{font-size:7px}
+  .store-product-copy .store-card-stock-availability{font-size:6px}
+  .store-product-copy .store-card-description{font-size:7px}
+  .store-product-copy .store-details-button{font-size:7px}
+  .store-product-price{font-size:9px}
+  .store-product-actions .store-enquire-button,.store-product-actions .store-pay-button{min-height:27px;font-size:6.5px}
+  .store-product-actions .store-direct-pay-button{min-height:21px;font-size:6.5px}
+}
