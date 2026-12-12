@@ -94,6 +94,12 @@ test("guest and Wallet checkout load the attributed Nigeria State/LGA dataset an
   assert.match(checkout, /nigeria_location_data_invalid/);
 });
 
+test("Normal delivery waits for an ARFTECH Operations quote before payment", () => {
+  assert.match(checkout, /delivery team will confirm the route-specific fee and ETA/);
+  assert.match(checkout, /confirming the Normal delivery fee and ETA for your route/);
+  assert.match(checkout, /No payment has been initiated/);
+});
+
 test("shared order quote is calculated before the final Paystack or Wallet decision", () => {
   assert.ok(checkout.includes('requestAutomaticDeliveryQuote("normal", "guest")'));
   assert.ok(checkout.includes("pollOrderQuote()"));
