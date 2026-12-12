@@ -115,7 +115,7 @@ const guestStoreCheckoutRouter = createGuestStoreCheckoutRouter(database, guestS
 const providerAccountsRouter = createProviderAccountsRouter(process.env.PAYSTACK_SECRET_KEY, process.env.AREWA_API_KEY);
 const supplierCatalogueRouter = createSupplierCatalogueRouter(process.env.AREWA_API_KEY);
 const airtimeDataPricingRouter = createAirtimeDataPricingRouter(database);
-const internalAirtimeDataPricingRouter = createInternalAirtimeDataPricingRouter(database, process.env.AIRTIME_DATA_PRICING_SYNC_SECRET);
+const internalAirtimeDataPricingRouter = createInternalAirtimeDataPricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
 const principalResolver = database ? new PostgresPrincipalResolver(database) : undefined;
 
