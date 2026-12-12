@@ -28,7 +28,7 @@ import { capturePaystackWebhookRawBody } from "./store-guest-checkout/paystack-s
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler, providerAccountsRouter?: RequestHandler, supplierCatalogueRouter?: RequestHandler) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler, providerAccountsRouter?: RequestHandler, supplierCatalogueRouter?: RequestHandler, airtimeDataPricingRouter?: RequestHandler, internalAirtimeDataPricingRouter?: RequestHandler) {
   const app = express();
 
   // Correlate failures across the browser, API and Cloudflare without logging request bodies or credentials.
@@ -94,6 +94,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   // Private server-to-server pricing sync authenticates with its dedicated secret, not a customer/staff session.
   if (internalPricingRouter) app.use("/api/internal/service-pricing", internalPricingRouter);
+  if (internalAirtimeDataPricingRouter) app.use("/api/internal/airtime-data-pricing", internalAirtimeDataPricingRouter);
   // Private stock operations authenticate with a dedicated server-to-server secret.
   if (stockReservationRouter) app.use("/api/internal/stock", stockReservationRouter);
 
@@ -161,6 +162,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (quotationRouter) app.use("/api", quotationRouter);
   if (orderRouter) app.use("/api", orderRouter);
   if (servicePricingRouter) app.use("/api", servicePricingRouter);
+  if (airtimeDataPricingRouter) app.use("/api", airtimeDataPricingRouter);
 
   app.use("/api", createCrmMasterRouter(crmRepository as (CrmRepository & CrmMasterRepository) | undefined));
   app.use("/api", createPartnershipRouter(partnershipRepository));
