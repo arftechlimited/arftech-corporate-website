@@ -337,3 +337,84 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .account-sticky-header>.customer-top-actions{justify-content:space-between!important;padding:5px 0!important}
  .account-sticky-header>.dash-hero{gap:8px!important}
 }
+
+
+/* Keep balance and dedicated bank account together INSIDE the green welcome panel. */
+.account-sticky-header>.dash-hero>.wallet-hero-wallet{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch!important;
+  gap:10px!important;
+  width:100%!important;
+}
+.account-sticky-header .wallet-hero-wallet>.dash-stat,
+.account-sticky-header .wallet-hero-wallet>#wallet-account-panel{
+  min-width:0!important;
+  height:100%;
+  box-sizing:border-box!important;
+  margin:0!important;
+  border:1px solid #ffffff45!important;
+  border-radius:13px!important;
+  background:#ffffff12!important;
+  box-shadow:inset 0 1px #ffffff12!important;
+  color:#fff!important;
+}
+.account-sticky-header .wallet-hero-wallet>.dash-stat{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  gap:8px!important;
+  padding:15px!important;
+}
+.account-sticky-header .wallet-hero-wallet>.dash-stat>span,
+.account-sticky-header .wallet-hero-wallet>.dash-stat>small{
+  color:#d9f2e2!important;
+}
+.account-sticky-header .wallet-hero-wallet>.dash-stat>strong{
+  color:#fff!important;
+  font-size:clamp(1.55rem,3vw,2.15rem)!important;
+  overflow-wrap:anywhere;
+}
+.account-sticky-header .wallet-hero-wallet>#wallet-account-panel{
+  display:grid!important;
+  align-content:start!important;
+  gap:7px!important;
+  padding:13px!important;
+}
+.account-sticky-header .wallet-hero-wallet>#wallet-account-panel>strong{
+  color:#fff!important;
+  margin:0 0 3px!important;
+}
+.account-sticky-header .wallet-hero-wallet>#wallet-account-panel>p{
+  margin:0!important;
+  padding:7px 9px!important;
+  border:1px solid #ffffff2e!important;
+  border-radius:8px!important;
+  background:#ffffff0d!important;
+  color:#f1fff5!important;
+  overflow-wrap:anywhere;
+}
+.account-sticky-header .wallet-hero-wallet>#wallet-account-panel>p strong{
+  color:#c9ead4!important;
+}
+.account-sticky-header .wallet-hero-wallet>#wallet-account-panel>button{
+  justify-self:start;
+}
+@media(max-width:600px){
+  .account-sticky-header>.dash-hero>.wallet-hero-wallet{
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:8px!important;
+  }
+  .account-sticky-header .wallet-hero-wallet>.dash-stat,
+  .account-sticky-header .wallet-hero-wallet>#wallet-account-panel{
+    height:auto;
+    padding:11px 12px!important;
+  }
+  .account-sticky-header .wallet-hero-wallet>.dash-stat>strong{
+    font-size:1.55rem!important;
+  }
+  .account-sticky-header .wallet-hero-wallet>#wallet-account-panel{
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+}
