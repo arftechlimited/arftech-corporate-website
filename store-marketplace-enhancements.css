@@ -72,15 +72,17 @@
 }
 
 
-/* Keep complete catalogue descriptions visible; flex layout keeps actions aligned. */
-.store-card-description{
-  display:block;
-  -webkit-line-clamp:unset;
-  -webkit-box-orient:initial;
-  overflow:visible;
-  max-height:none;
+
+
+/* Force full catalogue descriptions to remain visible on all screen sizes. */
+.store-product-copy .store-card-description{
+  display:block!important;
+  -webkit-box-orient:initial!important;
+  -webkit-line-clamp:unset!important;
+  overflow:visible!important;
+  max-height:none!important;
+  height:auto!important;
+  text-overflow:clip!important;
 }
 .store-product-copy{min-width:0}
 .store-product-bottom{margin-top:auto}
-
-/* Production deployment refresh after approved PR #207. */
