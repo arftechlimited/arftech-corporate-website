@@ -51,7 +51,7 @@
       head.append(title,view);
       const preview=make("div",{id:"wallet-recent-list",class:"wallet-recent-list","aria-live":"polite"});
       panel.append(head,preview);
-      const anchor=$("#wallet-hero-wallet")||$(".dash-hero")||$("#wallet-account-panel")||account;
+      const anchor=$(".account-sticky-header")||$("#wallet-hero-wallet")||$(".dash-hero")||$("#wallet-account-panel")||account;
       anchor.insertAdjacentElement("afterend",panel);
       view.addEventListener("click",()=>drawer.showModal());
     }
@@ -76,8 +76,10 @@
         if(card)showDetail(card);
       });
     }
-    // Enforce the agreed page order after both dynamic panels exist:
-    // welcome wallet -> recent activity preview -> dedicated bank account.
+    // Keep wallet activity immediately after the welcome/balance/Add Money block,
+    // before service actions and Shopping transaction history.
+    const walletHeader=$(".account-sticky-header");
+    if(walletHeader&&walletHeader.nextElementSibling!==panel)walletHeader.insertAdjacentElement("afterend",panel);
     const bankPanel=$("#wallet-account-panel");
     if(bankPanel&&panel.nextElementSibling!==bankPanel)panel.insertAdjacentElement("afterend",bankPanel);
     const preview=$("#wallet-recent-list");
