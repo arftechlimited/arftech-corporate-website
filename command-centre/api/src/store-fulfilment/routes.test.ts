@@ -122,9 +122,14 @@ test("staff customer quote uses authenticated-order route; ETA without evidence 
       body:JSON.stringify({checkoutType:"customer",amountNaira:"25",provider:"Courier",service:"Express",eta:"tomorrow"}),
     });
     assert.equal(invalid.status,400);
-    const valid = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
+    const missingEta = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({checkoutType:"customer",amountNaira:"25",provider:"Courier",service:"Express"}),
+    });
+    assert.equal(missingEta.status,400);
+    const valid = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({checkoutType:"customer",amountNaira:"25",provider:"Courier",service:"Express",eta:"2 business days",etaEvidence:"verified carrier confirmation"}),
     });
     assert.equal(valid.status,200);
   });
