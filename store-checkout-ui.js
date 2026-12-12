@@ -512,8 +512,6 @@
   }
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
   $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
-  $("[data-wallet-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "wallet"));
-  $("[data-wallet-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "wallet"));
 
   $("[data-guest-form]").addEventListener("submit", async event => {
     event.preventDefault();
