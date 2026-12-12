@@ -93,6 +93,35 @@ const detailsDialog = (() => {
   dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
   return dialog;
 })();
+let activeProductMedia = [];
+let activeProductMediaIndex = 0;
+function renderProductGallery() {
+  const gallery = detailsDialog?.querySelector(".store-detail-gallery");
+  if (!gallery || !activeProductMedia.length) return;
+  const media = activeProductMedia[activeProductMediaIndex];
+  const stage = gallery.querySelector(".store-detail-gallery-stage");
+  if (media.type === "video") {
+    stage.innerHTML = '<iframe src="' + escapeHTML(media.source) + '" title="' + escapeHTML(media.title) + ' product video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  } else {
+    stage.innerHTML = '<img src="' + escapeHTML(media.source) + '" alt="' + escapeHTML(media.title) + '" loading="eager" referrerpolicy="no-referrer">';
+  }
+  const counter = gallery.querySelector(".store-detail-gallery-counter");
+  if (counter) counter.textContent = (activeProductMediaIndex + 1) + " / " + activeProductMedia.length;
+  gallery.querySelectorAll("[data-product-media-index]").forEach(button => {
+    const active = Number(button.dataset.productMediaIndex) === activeProductMediaIndex;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  const previous = gallery.querySelector("[data-product-media-prev]");
+  const next = gallery.querySelector("[data-product-media-next]");
+  if (previous) previous.disabled = activeProductMedia.length < 2;
+  if (next) next.disabled = activeProductMedia.length < 2;
+}
+function moveProductGallery(step) {
+  if (activeProductMedia.length < 2) return;
+  activeProductMediaIndex = (activeProductMediaIndex + step + activeProductMedia.length) % activeProductMedia.length;
+  renderProductGallery();
+}
 function openProductDetails(item) {
   if (!detailsDialog || !item) return;
   const specs = item.specifications && typeof item.specifications === "object" ? item.specifications : {};
@@ -106,9 +135,24 @@ function openProductDetails(item) {
   const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
   const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
   const availability = !hasPrice ? "" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
+  const productImages = Array.isArray(item.imageUrls)
+    ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")).map(url => ({ type: "image", source: displayImageUrl(url), title: item.name }))
+    : [];
+  const productVideo = typeof item.videoUrl === "string" ? displayVideoUrl(item.videoUrl) : "";
+  activeProductMedia = [...productImages, ...(productVideo ? [{ type: "video", source: productVideo, title: item.name }] : [])];
+  activeProductMediaIndex = 0;
+  const galleryMarkup = activeProductMedia.length ? (
+    '<section class="store-detail-gallery" aria-label="Product images and videos">' +
+      '<div class="store-detail-gallery-heading"><span>PRODUCT GALLERY</span><span class="store-detail-gallery-counter"></span></div>' +
+      '<div class="store-detail-gallery-stage-wrap"><button class="store-detail-gallery-nav" type="button" data-product-media-prev aria-label="Previous product media">‹</button><div class="store-detail-gallery-stage"></div><button class="store-detail-gallery-nav" type="button" data-product-media-next aria-label="Next product media">›</button></div>' +
+      '<div class="store-detail-gallery-thumbs" aria-label="Choose product image or video">' +
+      activeProductMedia.map((media, index) => '<button class="store-detail-gallery-thumb' + (index === 0 ? ' active' : '') + '" type="button" data-product-media-index="' + index + '" aria-label="' + (media.type === "video" ? "Play product video" : "View product image " + (index + 1)) + '" aria-pressed="' + (index === 0) + '">' + (media.type === "video" ? '<span class="store-detail-video-thumb">▶ VIDEO</span>' : '<img src="' + escapeHTML(media.source) + '" alt="" loading="lazy">') + '</button>').join("") +
+      '</div></section>'
+  ) : "";
   const content = detailsDialog.querySelector(".store-details-content");
   content.innerHTML =
     '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
+    galleryMarkup +
     '<div class="store-details-heading"><div><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div>' + (availability ? '<div class="store-details-availability">' + escapeHTML(availability) + '</div>' : "") + '</div>' +
     section("Full product description", specs.fullDescription) +
     section("Key features", specs.keyFeatures) +
@@ -118,6 +162,7 @@ function openProductDetails(item) {
     section("Safety information", specs.safetyInformation) +
     '<div class="store-details-footer"><span>' + (item.price && Number(item.price) > 0 ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</span><button class="store-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire about this product <b>↗</b></button></div>' +
     (item.brochureUrl ? '<a class="store-details-brochure" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View product brochure ↗</a>' : "");
+  renderProductGallery();
   detailsDialog.showModal();
 }
 
@@ -218,21 +263,14 @@ function renderStore(selectedCategory = "All categories") {
       const paymentEnabled = item.paymentEnabled === true;
       const canCheckout = hasPrice && stockQuantity > 0 && paymentEnabled;
       const stockLabel = !hasPrice ? null : { quantity: `${stockQuantity} available`, status: stockQuantity > 0 ? "In stock" : "Out of stock" };
-      const images = Array.isArray(item.imageUrls) ? item.imageUrls.slice(0, 3).filter(url => typeof url === "string" && url.startsWith("https://")) : [];
+      const images = Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")) : [];
       const image = images[0] ? displayImageUrl(images[0]) : "";
-      const video = typeof item.videoUrl === "string" ? displayVideoUrl(item.videoUrl) : "";
-      const mediaThumbs = [
-        ...images.map((url, index) => `<button class="store-product-thumb${index === 0 ? " active" : ""}" type="button" data-gallery-image="${index}" data-gallery-src="${escapeHTML(displayImageUrl(url))}" aria-label="View image ${index + 1}" aria-pressed="${index === 0}"><img src="${escapeHTML(displayImageUrl(url))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`),
-        ...(video ? [`<button class="store-product-thumb store-video-thumb" type="button" data-gallery-video="${escapeHTML(video)}" aria-label="Play product video"><span class="store-video-thumb-icon">▶</span><span class="store-video-thumb-label">VIDEO</span></button>`] : [])
-      ].join("");
-      const gallery = mediaThumbs ? `<div class="store-product-thumbnails" aria-label="Product images and video">${mediaThumbs}</div>` : "";
       return `<article class="store-product-card">
-        <button class="store-product-image store-main-media-button" type="button" data-main-image="${escapeHTML(image)}" aria-label="Enlarge ${escapeHTML(item.name)} image">
+        <button class="store-product-image store-main-media-button" type="button" data-open-product-id="${escapeHTML(item.id)}" aria-label="Open ${escapeHTML(item.name)} product details">
           ${image ? '<img class="store-product-main-image" src="' + escapeHTML(image) + '" alt="' + escapeHTML(item.name) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="store-product-image-placeholder">ARFTECH</span>'}
           <span class="store-product-category">${escapeHTML(item.category)}</span>
           ${isNewProduct(item) ? '<span class="store-product-new-badge">NEW</span>' : ""}
         </button>
-        ${gallery}
         <div class="store-product-copy">
           <h3>${escapeHTML(item.name)}</h3>
           ${stockLabel ? '<div class="store-card-stock" data-stock-status="' + escapeHTML(item.availability || "unknown") + '" data-stock-state="' + (stockQuantity > 0 ? "in-stock" : "out-of-stock") + '" role="status" aria-label="Stock: ' + escapeHTML(stockLabel.quantity + ", " + stockLabel.status) + '"><span class="store-card-stock-quantity">' + escapeHTML(stockLabel.quantity) + '</span><span class="store-card-stock-availability">' + escapeHTML(stockLabel.status) + '</span></div>' : ""}
@@ -362,9 +400,41 @@ productRoot?.addEventListener("error", (event) => {
     }
     return;
   }
-  const thumbnailImage = image.closest(".store-product-thumb");
-  if (thumbnailImage) thumbnailImage.remove();
+  return;
 }, true);
+
+detailsDialog?.addEventListener("click", event => {
+  if (event.target.closest("[data-product-media-prev]")) { moveProductGallery(-1); return; }
+  if (event.target.closest("[data-product-media-next]")) { moveProductGallery(1); return; }
+  const mediaButton = event.target.closest("[data-product-media-index]");
+  if (mediaButton) {
+    const index = Number(mediaButton.dataset.productMediaIndex);
+    if (Number.isInteger(index) && index >= 0 && index < activeProductMedia.length) {
+      activeProductMediaIndex = index;
+      renderProductGallery();
+    }
+    return;
+  }
+  const enquireButton = event.target.closest("[data-detail-enquire]");
+  if (enquireButton) {
+    const item = storeItems.find(entry => entry.id === enquireButton.dataset.detailEnquire);
+    if (item) { detailsDialog.close(); openEnquiry(item); }
+  }
+});
+detailsDialog?.addEventListener("keydown", event => {
+  if (event.key === "ArrowLeft") { event.preventDefault(); moveProductGallery(-1); }
+  if (event.key === "ArrowRight") { event.preventDefault(); moveProductGallery(1); }
+});
+let galleryTouchStartX = 0;
+detailsDialog?.addEventListener("touchstart", event => {
+  if (event.target.closest(".store-detail-gallery-stage")) galleryTouchStartX = event.changedTouches[0]?.clientX || 0;
+}, { passive: true });
+detailsDialog?.addEventListener("touchend", event => {
+  if (!event.target.closest(".store-detail-gallery-stage") || !galleryTouchStartX) return;
+  const delta = (event.changedTouches[0]?.clientX || 0) - galleryTouchStartX;
+  galleryTouchStartX = 0;
+  if (Math.abs(delta) > 45) moveProductGallery(delta < 0 ? 1 : -1);
+}, { passive: true });
 
 productRoot?.addEventListener("click", (event) => {
   const detailsButton = event.target.closest("[data-details-id]");
@@ -379,32 +449,10 @@ productRoot?.addEventListener("click", (event) => {
     if (item) { detailsDialog.close(); openEnquiry(item); }
     return;
   }
-  const videoButton = event.target.closest("[data-gallery-video]");
-  if (videoButton) {
-    videoButton.classList.add("active");
-    videoButton.closest(".store-product-card")?.querySelectorAll("[data-gallery-image]").forEach(button => button.classList.remove("active"));
-    const itemName = videoButton.closest(".store-product-card")?.querySelector("h3")?.textContent || "Product";
-    openMediaViewer("video", videoButton.dataset.galleryVideo, itemName);
-    return;
-  }
-  const galleryButton = event.target.closest("[data-gallery-image]");
-  if (galleryButton) {
-    const card = galleryButton.closest(".store-product-card");
-    const mainImage = card?.querySelector(".store-product-main-image");
-    const mainButton = card?.querySelector("[data-main-image]");
-    if (mainImage) mainImage.src = galleryButton.dataset.gallerySrc;
-    if (mainButton) mainButton.dataset.mainImage = galleryButton.dataset.gallerySrc;
-    card?.querySelectorAll("[data-gallery-image], [data-gallery-video]").forEach(button => {
-      const active = button === galleryButton;
-      button.classList.toggle("active", active);
-      if (button.hasAttribute("aria-pressed")) button.setAttribute("aria-pressed", String(active));
-    });
-    return;
-  }
-  const mainImageButton = event.target.closest("[data-main-image]");
-  if (mainImageButton && mainImageButton.dataset.mainImage) {
-    const itemName = mainImageButton.closest(".store-product-card")?.querySelector("h3")?.textContent || "Product";
-    openMediaViewer("image", mainImageButton.dataset.mainImage, itemName);
+  const mainImageButton = event.target.closest("[data-open-product-id]");
+  if (mainImageButton) {
+    const item = storeItems.find(entry => entry.id === mainImageButton.dataset.openProductId);
+    if (item) openProductDetails(item);
     return;
   }
   if (event.target.closest("#store-retry")) { loadPublicCatalogue(); return; }
