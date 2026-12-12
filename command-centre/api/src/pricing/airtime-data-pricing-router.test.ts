@@ -56,6 +56,29 @@ test("airtime price proposals require canonical key and keep supplier cost in ad
   });
 });
 
+test("SME Data proposals use a separate canonical namespace and category", async () => {
+  let inserted: readonly unknown[] = [];
+  const db = {
+    query: async (sql: string) => sql.includes("SELECT markup_basis_points")
+      ? ({ rows: [{ markup_basis_points: 825 }] }) : ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (_sql, values) => { inserted = values ?? []; return { rows: [] }; } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const invalid = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "sme-data:mtn:bundle-a", category: "data", providerCostKobo: 40000 }),
+    });
+    assert.equal(invalid.status, 400);
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "SME-DATA:MTN:bundle-a", category: "sme_data", providerCostKobo: 40000 }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(inserted[1], "sme-data:mtn:bundle-a");
+    assert.equal(inserted[2], "sme_data");
+  });
+});
 test("data keys and price floor are validated before persistence", async () => {
   let inserted = false;
   const db = { query: async (sql: string) => { if (!sql.includes("markup_overrides") && !sql.includes("markup_settings")) inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
@@ -131,10 +154,10 @@ test("independent approval assigns the next immutable item version", async () =>
 
 test("internal feed authenticates and publishes approved selling prices with versions only", async () => {
   const db = {
-    query: async () => ({ rows: [{
-      item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: "50000",
-      version: 2, approved_at: "2026-12-09T06:00:00.000Z",
-    }] }),
+    query: async () => ({ rows: [
+      { item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: "50000", version: 2, approved_at: "2026-12-09T06:00:00.000Z" },
+      { item_key: "sme-data:mtn:bundle-a", currency: "NGN", customer_price_kobo: "42500", version: 1, approved_at: "2026-12-12T06:00:00.000Z" },
+    ] }),
     transaction: async () => ({ rows: [] }),
   };
   await withServer(createInternalAirtimeDataPricingRouter(db as never, "short-secret"), undefined, async url => {
@@ -152,6 +175,7 @@ test("internal feed authenticates and publishes approved selling prices with ver
       item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: 50000,
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     });
+    assert.equal(body.prices.some(price => price.item_key === "sme-data:mtn:bundle-a" && price.customer_price_kobo === "42500" && price.version === 1), true);
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
   });
 });
