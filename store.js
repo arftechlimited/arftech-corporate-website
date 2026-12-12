@@ -264,6 +264,7 @@ function renderStore(selectedCategory = "All categories") {
       const canCheckout = hasPrice && stockQuantity > 0 && paymentEnabled;
       const stockLabel = !hasPrice ? null : { quantity: `${stockQuantity} available`, status: stockQuantity > 0 ? "In stock" : "Out of stock" };
       const freeDelivery = item.freeDelivery === true || item.free_delivery === true ||
+        item.specifications?.freeDelivery === true || item.specifications?.free_delivery === true ||
         item.deliveryFee === 0 || item.delivery_fee === 0 ||
         item.deliveryCharge === 0 || item.delivery_charge === 0;
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")) : [];
