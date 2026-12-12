@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://esm.sh" crossorigin>
 <link rel="preconnect" href="https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech" crossorigin>
 <link rel="preconnect" href="https://api.arftech.com.ng" crossorigin>
-<title>My dashboard | ARFTECH LIMITED</title>
+<title>ARFTECH Customer Account</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="styles.css?v=20261205a"><link rel="stylesheet" href="account-experience-20261204.css?v=20261212f"><link rel="stylesheet" href="customer-service-centre-20261204.css?v=20261212e"><link rel="stylesheet" href="customer-my-activity-20261204.css?v=20261204j"><link rel="stylesheet" href="account-dashboard-v2-20261212.css?v=20261212a">
 <style>
 :root{--dash-ink:#17221b;--dash-muted:#718078;--dash-line:#e6ece7;--dash-green:#176b43;--dash-soft:#f4f8f5}
@@ -155,11 +155,18 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <link rel="stylesheet" href="account-dashboard-v4-20261212.css?v=20261212v4">
 <link rel="stylesheet" href="account-dashboard-v5-20261212.css?v=20261212v5">
 <link rel="stylesheet" href="account-dashboard-v6-20261212.css?v=20261212v6">
+<style>
+/* Customer account page: remove requested global branding and bank-account panel. */
+body:has(#signed-in-view) .announcement,
+body:has(#signed-in-view) .brand-copy small,
+body:has(#signed-in-view) #wallet-account-panel,
+body:has(#signed-in-view) .customer-top-actions { display:none !important; }
+</style>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
-<div class="announcement"><span class="status-dot"></span> ARFTECH CUSTOMER PLATFORM</div>
-<header class="site-header"><a class="brand" href="index.html"><span class="brand-symbol">A.</span><span class="brand-copy"><strong>ARFTECH</strong><small>LIMITED</small></span></a><nav class="nav"><a href="/store">Unique Store</a><a href="unique-services.html">Unique Services</a><a class="nav-cta" href="index.html">Company website ↗</a></nav></header>
+
+<header class="site-header"><a class="brand" href="index.html"><span class="brand-symbol">A.</span><span class="brand-copy"><strong>ARFTECH</strong></span></a><nav class="nav"><a href="/store">Unique Store</a><a href="unique-services.html">Unique Services</a><a class="nav-cta" href="index.html">Company website ↗</a></nav></header>
 <main id="main-content" class="account-wrap">
 
 <section class="account-shell">
@@ -207,7 +214,7 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 
 <div class="dash-main" id="overview">
 <div class="account-sticky-header">
-<div class="customer-top-actions" aria-label="Customer quick actions"><button class="commandbar-primary" id="open-service-centre" type="button"><span aria-hidden="true">＋</span> Open service centre</button></div>
+
 <div class="dash-hero">
 <div class="dash-topline">
 <div class="dash-user"><span class="account-status-pill" id="account-status">Checking account…</span><span id="dash-user-email"></span></div>
@@ -318,7 +325,7 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 </div>
 </section>
 </main>
-<footer class="footer"><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH LIMITED. All rights reserved.</span><a href="index.html">ARFTECH.COM.NG</a></div></footer>
+<footer class="footer"><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH. All rights reserved.</span></div></footer>
 <script>document.getElementById('year').textContent=new Date().getFullYear();</script>
 <script type="module" src="account-live-20261203a.js?v=20261212d"></script><script type="module" src="account-experience-20261204.js?v=20261204b"></script><script type="module" src="customer-service-centre-20261204.js?v=20261212f"></script><script defer src="customer-my-activity-20261204.js?v=20261212f"></script><script defer src="account-dashboard-v6-20261212.js?v=20261212v6"></script>
 </body></html>
