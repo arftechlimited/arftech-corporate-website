@@ -47,21 +47,22 @@ if(inviteToken){
 }
 
 function airtimeDataPricingView(){
- return '<div class="admin-toolbar"><div><div class="eyebrow">CENTRAL PRICING · NGN</div><h2>Airtime & digital services pricing</h2><p class="panel-sub">Set markup-on-cost percentages. No rates are preselected. Supplier costs stay internal; a second super-admin approves each proposal.</p></div><button class="secondary-button" id="refreshAirtimeDataPricing" type="button">Refresh prices</button></div>'+
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CENTRAL PRICING · NGN</div><h2>Airtime, Regular Data, SME Data & digital services pricing</h2><p class="panel-sub">Set markup-on-cost percentages. No rates are preselected. Supplier costs stay internal; a second super-admin approves each proposal.</p></div><button class="secondary-button" id="refreshAirtimeDataPricing" type="button">Refresh prices</button></div>'+
  '<section class="panel admin-create"><h3>Markup settings</h3><p class="panel-sub">Rates apply to future proposals only. Existing approved prices are unchanged.</p><form class="admin-form" id="airtimeMarkupSettingsForm">'+
  '<label>Airtime markup (%)<input name="airtime" type="number" min="0" max="1000" step="0.01" placeholder="Enter percentage" required></label>'+
- '<label>Data markup (%)<input name="data" type="number" min="0" max="1000" step="0.01" placeholder="Enter percentage" required></label>'+
+ '<label>Regular Data markup (%)<input name="data" type="number" min="0" max="1000" step="0.01" placeholder="Enter percentage" required></label>'+
+ '<label>SME Data markup (%)<input name="sme_data" type="number" min="0" max="1000" step="0.01" placeholder="Enter percentage" required></label>'+
  '<label>Other digital services markup (%)<input name="other_services" type="number" min="0" max="1000" step="0.01" placeholder="Enter percentage" required></label>'+
  '<button class="primary-button" type="submit">Save markup settings</button><p class="form-feedback" id="airtimeMarkupFeedback" role="status"></p></form></section>'+
  '<section class="panel admin-create"><h3>Optional network, bundle and service overrides</h3><p class="panel-sub">A specific bundle or service override takes priority over a network override, which takes priority over the category rate.</p><form class="admin-form" id="airtimeMarkupOverrideForm">'+
- '<label>Category<select name="category"><option value="airtime">Airtime</option><option value="data">Data</option><option value="other_services">Other digital services</option></select></label>'+
+ '<label>Category<select name="category"><option value="airtime">Airtime</option><option value="data">Regular Data</option><option value="sme_data">SME Data</option><option value="other_services">Other digital services</option></select></label>'+
  '<label>Override level<select name="scopeType"><option value="network">Network</option><option value="item">Specific bundle / item</option><option value="service">Individual service</option></select></label>'+
- '<label>Network, service or canonical item key<input name="scopeKey" maxlength="160" required placeholder="e.g. 100, mtn-data, or data:mtn-data:plan-code"></label>'+
+ '<label>Network, service or canonical item key<input name="scopeKey" maxlength="160" required placeholder="e.g. 100, mtn-data, or sme-data:mtn:plan-code"></label>'+
  '<label>Override markup (%)<input name="markupPercent" type="number" min="0" max="1000" step="0.01" required placeholder="Enter percentage"></label>'+
  '<button class="primary-button" type="submit">Save override</button><p class="form-feedback" id="airtimeMarkupOverrideFeedback" role="status"></p></form><div id="airtimeMarkupOverridesList" class="panel-sub">Loading overrides…</div></section>'+
  '<section class="panel admin-create"><h3>Calculate a price proposal</h3><form class="admin-form" id="airtimeDataPricingForm">'+
- '<label>Service category<select name="category" required><option value="airtime">Airtime</option><option value="data">Data</option><option value="other_services">Other digital services</option></select></label>'+
- '<label>Canonical item key<input name="itemKey" required maxlength="160" placeholder="airtime:100:500 · data:mtn-data:bundle-code · service:electricity:token"></label>'+
+ '<label>Service category<select name="category" required><option value="airtime">Airtime</option><option value="data">Regular Data</option><option value="sme_data">SME Data</option><option value="other_services">Other digital services</option></select></label>'+
+ '<label>Canonical item key<input name="itemKey" required maxlength="160" placeholder="airtime:100:500 · data:mtn-data:bundle-code · sme-data:mtn:bundle-code"></label>'+
  '<label>Supplier cost (kobo)<input name="providerCostKobo" type="number" min="1" max="100000000" step="1" required></label>'+
  '<div id="airtimeMarkupCalculation" aria-live="polite" class="pricing-calculation">Enter a supplier cost and save the markup settings to preview the price.</div><input name="customerPriceKobo" id="airtimeCustomerPriceKobo" type="hidden">'+
  '<button class="primary-button" type="submit">Submit calculated price for independent approval</button><p class="form-feedback" id="airtimeDataPricingFeedback" role="status"></p></form></section>'+
@@ -95,7 +96,7 @@ async function loadAirtimeMarkupSettings(){
 function updateAirtimeMarkupPreview(){
  const form=$("#airtimeDataPricingForm");if(!form)return;
  const category=form.elements.category.value,itemKey=String(form.elements.itemKey.value||"").trim().toLowerCase(),field=$("#airtimeMarkupSettingsForm")?.elements[category],cost=Number(form.elements.providerCostKobo.value),preview=$("#airtimeMarkupCalculation"),hidden=$("#airtimeCustomerPriceKobo");
- const parts=itemKey.split(":"),network=(category==="airtime"||category==="data")?parts[1]:null,service=category==="other_services"?parts[1]:null;
+ const parts=itemKey.split(":"),network=(category==="airtime"||category==="data"||category==="sme_data")?parts[1]:null,service=category==="other_services"?parts[1]:null;
  const matching=airtimeMarkupOverrides.filter(o=>o.category===category&&((o.scopeType==="item"&&o.scopeKey===itemKey)||(o.scopeType==="network"&&o.scopeKey===network)||(o.scopeType==="service"&&o.scopeKey===service)));
  const scopePriority={item:1,network:2,service:3};
  matching.sort((a,b)=>scopePriority[a.scopeType]-scopePriority[b.scopeType]);
@@ -107,7 +108,7 @@ function updateAirtimeMarkupPreview(){
 function bindAirtimeDataPricing(){
  const form=$("#airtimeDataPricingForm"),target=$("#airtimeDataPricingRecords"),feedback=$("#airtimeDataPricingFeedback"),settings=$("#airtimeMarkupSettingsForm");
  if(settings)settings.addEventListener("submit",async event=>{event.preventDefault();const button=settings.querySelector('button[type="submit"]');button.disabled=true;
-  const payload={settings:["airtime","data","other_services"].map(category=>({category,markupPercent:Number(settings.elements[category].value)}))};
+  const payload={settings:["airtime","data","sme_data","other_services"].map(category=>({category,markupPercent:Number(settings.elements[category].value)}))};
   try{await api("/api/admin/airtime-data-pricing/markup-settings",{method:"PUT",body:JSON.stringify(payload)});$("#airtimeMarkupFeedback").textContent="Markup settings saved for future proposals. Existing approved prices are unchanged.";updateAirtimeMarkupPreview();}
   catch(error){$("#airtimeMarkupFeedback").textContent=error.message||"Could not save markup settings.";}finally{button.disabled=false;}
  });

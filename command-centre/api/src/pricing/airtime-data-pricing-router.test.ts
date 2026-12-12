@@ -56,6 +56,31 @@ test("airtime price proposals require canonical key and keep supplier cost in ad
   });
 });
 
+test("SME Data proposals use a separate canonical namespace and category", async () => {
+  let inserted: readonly unknown[] = [];
+  const db = {
+    query: async (sql: string, values: readonly unknown[] = []) => {
+      if (sql.includes("SELECT markup_basis_points")) return { rows: [{ markup_basis_points: 825 }] };
+      inserted = values;
+      return { rows: [] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const invalid = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "sme-data:mtn:bundle-a", category: "data", providerCostKobo: 40000 }),
+    });
+    assert.equal(invalid.status, 400);
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "SME-DATA:MTN:bundle-a", category: "sme_data", providerCostKobo: 40000 }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(inserted[1], "sme-data:mtn:bundle-a");
+    assert.equal(inserted[2], "sme_data");
+  });
+});
 test("data keys and price floor are validated before persistence", async () => {
   let inserted = false;
   const db = { query: async (sql: string) => { if (!sql.includes("markup_overrides") && !sql.includes("markup_settings")) inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
@@ -131,10 +156,10 @@ test("independent approval assigns the next immutable item version", async () =>
 
 test("internal feed authenticates and publishes approved selling prices with versions only", async () => {
   const db = {
-    query: async () => ({ rows: [{
-      item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: "50000",
-      version: 2, approved_at: "2026-12-09T06:00:00.000Z",
-    }] }),
+    query: async () => ({ rows: [
+      { item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: "50000", version: 2, approved_at: "2026-12-09T06:00:00.000Z" },
+      { item_key: "sme-data:mtn:bundle-a", currency: "NGN", customer_price_kobo: "42500", version: 1, approved_at: "2026-12-12T06:00:00.000Z" },
+    ] }),
     transaction: async () => ({ rows: [] }),
   };
   await withServer(createInternalAirtimeDataPricingRouter(db as never, "short-secret"), undefined, async url => {
@@ -152,6 +177,7 @@ test("internal feed authenticates and publishes approved selling prices with ver
       item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: 50000,
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     });
+    assert.equal(body.prices.some(price => price.item_key === "sme-data:mtn:bundle-a" && price.customer_price_kobo === 42500 && price.version === 1), true);
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
   });
 });
@@ -179,12 +205,14 @@ test("markup settings are super-admin controlled and every category change is re
       body: JSON.stringify({ settings: [
         { category: "airtime", markupPercent: 5.25 },
         { category: "data", markupPercent: 7 },
+        { category: "sme_data", markupPercent: 8.25 },
         { category: "other_services", markupPercent: 3.5 },
       ] }),
     });
     assert.equal(saved.status, 200);
-    assert.equal(statements.filter(item => item.sql.includes("INSERT INTO airtime_data_markup_setting_history")).length, 3);
+    assert.equal(statements.filter(item => item.sql.includes("INSERT INTO airtime_data_markup_setting_history")).length, 4);
     assert.equal(statements.some(item => item.values?.[0] === "airtime" && item.values?.[1] === 525), true);
+    assert.equal(statements.some(item => item.values?.[0] === "sme_data" && item.values?.[1] === 825), true);
   });
 });
 
@@ -246,6 +274,12 @@ test("markup overrides are super-admin controlled and item scope is saved to his
     assert.equal(saved.status, 200);
     assert.equal(statements.some(x => x.sql.includes("INSERT INTO airtime_data_markup_overrides") && x.values?.[3] === 825), true);
     assert.equal(statements.some(x => x.sql.includes("INSERT INTO airtime_data_markup_override_history")), true);
+    const smeSaved = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
+      method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ category: "sme_data", scopeType: "item", scopeKey: "SME-DATA:MTN:BUNDLE-A", markupPercent: 9 }),
+    });
+    assert.equal(smeSaved.status, 200);
+    assert.equal(statements.some(x => x.sql.includes("INSERT INTO airtime_data_markup_overrides") && x.values?.[0] === "sme_data" && x.values?.[2] === "sme-data:mtn:bundle-a"), true);
     const invalid = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
       method: "PUT", headers: { "content-type": "application/json" },
       body: JSON.stringify({ category: "other_services", scopeType: "network", scopeKey: "mtn", markupPercent: 8 }),
@@ -262,7 +296,7 @@ test("network overrides accept only the official airtime and data network keys",
       work({ query: async (_sql, values) => { writes.push([...(values || [])]); return { rows: [] }; } }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
-    for (const [category, scopeKey] of [["airtime","100"],["airtime","101"],["airtime","102"],["airtime","103"],["data","mtn-data"],["data","airtel-data"],["data","glo-data"],["data","etisalat-data"]]) {
+    for (const [category, scopeKey] of [["airtime","100"],["airtime","101"],["airtime","102"],["airtime","103"],["data","mtn-data"],["data","airtel-data"],["data","glo-data"],["data","etisalat-data"],["sme_data","mtn"],["sme_data","airtel"],["sme_data","glo"],["sme_data","9mobile"]]) {
       const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
         method: "PUT", headers: { "content-type": "application/json" },
         body: JSON.stringify({ category, scopeType: "network", scopeKey, markupPercent: 7.5 }),
@@ -274,7 +308,7 @@ test("network overrides accept only the official airtime and data network keys",
       body: JSON.stringify({ category: "airtime", scopeType: "network", scopeKey: "999", markupPercent: 7.5 }),
     });
     assert.equal(invalid.status, 400);
-    assert.equal(writes.length, 16);
+    assert.equal(writes.length, 24);
   });
 });
 
