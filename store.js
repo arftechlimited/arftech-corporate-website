@@ -34,8 +34,32 @@ function displayImageUrl(value) {
 
 function displayVideoUrl(value) {
   const id = googleDriveFileId(value);
-  return id ? `https://drive.google.com/file/d/${encodeURIComponent(id)}/preview` : "";
+  if (id) return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+  return /\.(mp4|webm|ogg)(?:[?#]|$)/i.test(String(value)) ? value : "";
 }
+function productShareUrl(item) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("product", String(item.id)); url.hash = "catalogue"; return url.toString();
+}
+async function shareProduct(item) {
+  const url=productShareUrl(item), title=item.name+" | ARFTECH UNIQUE STORE";
+  const message="View "+item.name+" on ARFTECH UNIQUE STORE. See product details and order options:";
+  if(navigator.share){try{await navigator.share({title,text:message,url});return;}catch(error){if(error?.name==="AbortError")return;}}
+  const panel=document.querySelector(".store-share-dialog"); if(!panel)return;
+  const encoded=encodeURIComponent(message+" "+url);
+  panel.querySelector("[data-share-whatsapp]").href="https://wa.me/?text="+encoded;
+  panel.querySelector("[data-share-facebook]").href="https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(url);
+  panel.querySelector("[data-share-copy]").dataset.copyUrl=url; panel.showModal();
+}
+function setupShareDialog(){
+  const dialog=document.createElement("dialog"); dialog.className="store-share-dialog"; dialog.setAttribute("aria-label","Share product");
+  dialog.innerHTML='<button type="button" class="store-share-close" aria-label="Close share options">×</button><h3>Share this product</h3><p>Send the product page with its details and order options.</p><div class="store-share-actions"><a data-share-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp</a><a data-share-facebook target="_blank" rel="noopener noreferrer">Facebook</a><button type="button" data-share-copy>Copy product link</button></div><span class="store-share-status" role="status" aria-live="polite"></span>';
+  document.body.append(dialog); dialog.querySelector(".store-share-close").addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+  dialog.querySelector("[data-share-copy]").addEventListener("click",async event=>{const status=dialog.querySelector(".store-share-status");try{await navigator.clipboard.writeText(event.currentTarget.dataset.copyUrl);status.textContent="Product link copied.";}catch{status.textContent="Copy is unavailable here. Use WhatsApp or Facebook to share.";}});
+  return dialog;
+}
+const shareDialog=setupShareDialog();
 function setupEnquiryDialog() {
   if (!enquiryPanel || !enquiryForm) return null;
   const dialog = document.createElement("dialog");
@@ -68,15 +92,11 @@ function setupMediaViewer() {
   dialog.innerHTML = '<button class="store-media-close" type="button" aria-label="Close media viewer">×</button><div class="store-media-stage"></div>';
   document.body.append(dialog);
   dialog.querySelector(".store-media-close").addEventListener("click", () => {
-    const frame = dialog.querySelector("iframe");
-    if (frame) frame.src = "about:blank";
-    dialog.close();
+    closeMediaViewer();
   });
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) {
-      const frame = dialog.querySelector("iframe");
-      if (frame) frame.src = "about:blank";
-      dialog.close();
+      closeMediaViewer();
     }
   });
   return dialog;
@@ -103,7 +123,7 @@ function renderProductGallery() {
   const isVideo = media.type === "video";
   stage.classList.toggle("is-video", isVideo);
   if (isVideo) {
-    stage.innerHTML = '<iframe src="' + escapeHTML(media.source) + '" title="' + escapeHTML(media.title) + ' product video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen playsinline></iframe>';
+    stage.innerHTML = '<button type="button" class="store-video-open" data-open-product-video aria-label="Play product demonstration">▶ Play demonstration video</button>';
   } else {
     stage.innerHTML = '<img src="' + escapeHTML(media.source) + '" alt="' + escapeHTML(media.title) + '" loading="eager" referrerpolicy="no-referrer">';
   }
@@ -162,23 +182,30 @@ function openProductDetails(item) {
     section("Technical specifications", specs.technicalSpecifications) +
     section("Application instructions", specs.applicationInstructions) +
     section("Safety information", specs.safetyInformation) +
-    '<div class="store-details-footer"><span>' + (item.price && Number(item.price) > 0 ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</span><button class="store-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire about this product <b>↗</b></button></div>' +
+    '<div class="store-details-footer"><span>' + (item.price && Number(item.price) > 0 ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</span><div class="store-details-actions"><button class="store-pay-button" type="button" data-detail-order="' + escapeHTML(item.id) + '">Order now</button><button class="store-share-button" type="button" data-detail-share="' + escapeHTML(item.id) + '">Share product ↗</button><button class="store-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire about this product <b>↗</b></button></div></div>' +
     (item.brochureUrl ? '<a class="store-details-brochure" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View product brochure ↗</a>' : "");
   renderProductGallery();
   detailsDialog.showModal();
 }
 
 
+function closeMediaViewer() {
+  const video=mediaViewer?.querySelector("video");
+  if(video){video.pause();video.removeAttribute("src");video.load();}
+  mediaViewer?.close();
+}
 function openMediaViewer(type, source, title) {
-  if (!mediaViewer || !source) return;
-  const stage = mediaViewer.querySelector(".store-media-stage");
-  const isVideo = type === "video";
-  stage.classList.toggle("is-video", isVideo);
-  if (isVideo) {
-    stage.innerHTML = '<iframe src="' + escapeHTML(source) + '" title="' + escapeHTML(title) + ' product video" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen playsinline></iframe>';
-  } else {
-    stage.innerHTML = '<img src="' + escapeHTML(source) + '" alt="' + escapeHTML(title) + '">';
-  }
+  if(!mediaViewer||!source)return;
+  const stage=mediaViewer.querySelector(".store-media-stage"), isVideo=type==="video";
+  stage.classList.toggle("is-video",isVideo);
+  if(isVideo){
+    stage.innerHTML='<video autoplay muted playsinline preload="auto" aria-label="'+escapeHTML(title)+' demonstration video"><source src="'+escapeHTML(source)+'"></video>';
+    const video=stage.querySelector("video");
+    video.addEventListener("ended",closeMediaViewer,{once:true});
+    video.addEventListener("error",()=>{const note=document.createElement("p");note.className="store-video-error";note.textContent="This demonstration video could not be loaded. Please try again later.";stage.replaceChildren(note);},{once:true});
+    const playAttempt=video.play();
+    if(playAttempt?.catch)playAttempt.catch(()=>{video.muted=true;video.play().catch(()=>{});});
+  }else stage.innerHTML='<img src="'+escapeHTML(source)+'" alt="'+escapeHTML(title)+'">';
   mediaViewer.showModal();
 }
 
@@ -287,7 +314,7 @@ function renderStore(selectedCategory = "All categories") {
           ${item.sellerType === "b2b_partner" && item.supplierBusinessName ? '<div class="store-card-origin">Supplier: ' + escapeHTML(item.supplierBusinessName) + '</div>' : ""}
           <div class="store-product-inline-links">
             <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}" aria-label="View full product details for ${escapeHTML(item.name)}">Read more <span>↗</span></button>
-            <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
+            <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button><button class="store-share-button store-card-share-button" type="button" data-share-id="${escapeHTML(item.id)}" aria-label="Share ${escapeHTML(item.name)}">Share ↗</button>
           </div>
           <div class="store-product-bottom">
             <div class="store-product-price-delivery"><span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>${freeDelivery ? '<span class="store-free-delivery" aria-label="Free delivery">FREE DELIVERY</span>' : ""}</div>
@@ -384,6 +411,8 @@ async function loadPublicCatalogue(){
   }));
   const activeCategory = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
   renderStore(activeCategory);
+  const sharedProductId=new URLSearchParams(window.location.search).get("product");
+  if(sharedProductId){const sharedProduct=storeItems.find(item=>String(item.id)===sharedProductId);if(sharedProduct){renderStore("All categories");openProductDetails(sharedProduct);}}
 }
 sortSelect?.addEventListener("change", () => {
   const active = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
@@ -417,14 +446,18 @@ detailsDialog?.addEventListener("click", event => {
   if (event.target.closest("[data-product-media-prev]")) { moveProductGallery(-1); return; }
   if (event.target.closest("[data-product-media-next]")) { moveProductGallery(1); return; }
   const mediaButton = event.target.closest("[data-product-media-index]");
-  if (mediaButton) {
-    const index = Number(mediaButton.dataset.productMediaIndex);
-    if (Number.isInteger(index) && index >= 0 && index < activeProductMedia.length) {
-      activeProductMediaIndex = index;
-      renderProductGallery();
-    }
-    return;
+  if(mediaButton){
+    const index=Number(mediaButton.dataset.productMediaIndex);
+    if(Number.isInteger(index)&&index>=0&&index<activeProductMedia.length){
+      activeProductMediaIndex=index;renderProductGallery();
+      if(activeProductMedia[index]?.type==="video")openMediaViewer("video",activeProductMedia[index].source,activeProductMedia[index].title);
+    }return;
   }
+  if(event.target.closest("[data-open-product-video]")){const media=activeProductMedia[activeProductMediaIndex];if(media?.type==="video")openMediaViewer("video",media.source,media.title);return;}
+  const detailShare=event.target.closest("[data-detail-share]");
+  if(detailShare){const item=storeItems.find(entry=>entry.id===detailShare.dataset.detailShare);if(item)shareProduct(item);return;}
+  const detailOrder=event.target.closest("[data-detail-order]");
+  if(detailOrder){const item=storeItems.find(entry=>entry.id===detailOrder.dataset.detailOrder);if(item){detailsDialog.close();const cardButton=productRoot.querySelector('[data-checkout-id="'+CSS.escape(String(item.id))+'"]');if(cardButton&&!cardButton.disabled)cardButton.click();else openEnquiry(item);}return;}
   const enquireButton = event.target.closest("[data-detail-enquire]");
   if (enquireButton) {
     const item = storeItems.find(entry => entry.id === enquireButton.dataset.detailEnquire);
@@ -453,6 +486,8 @@ productRoot?.addEventListener("click", (event) => {
     if (item) openProductDetails(item);
     return;
   }
+  const shareButton=event.target.closest("[data-share-id]");
+  if(shareButton){const item=storeItems.find(entry=>entry.id===shareButton.dataset.shareId);if(item)shareProduct(item);return;}
   const detailEnquire = event.target.closest("[data-detail-enquire]");
   if (detailEnquire) {
     const item = storeItems.find(entry => entry.id === detailEnquire.dataset.detailEnquire);
