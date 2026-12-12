@@ -174,9 +174,9 @@
         actions.append(button);
       });
     }
-    // Keep Airtime, Data, NIN and BVN directly below the available-balance
-    // wallet hero, before the Recent transactions preview and shopping history.
-    const actionAnchor=$("#wallet-hero-wallet")||$(".customer-wallet-strip")||$("#wallet-account-panel")||$("#wallet-recent-panel")||transactions;
+    // The welcome/profile card and wallet summary are grouped in the sticky header.
+    // Place service actions after that complete header, never before the profile card.
+    const actionAnchor=$(".account-sticky-header")||$("#wallet-hero-wallet")||$(".customer-wallet-strip")||transactions;
     if(actionAnchor&&actionAnchor.nextElementSibling!==actions)actionAnchor.insertAdjacentElement("afterend",actions);
     const funding=$("#wallet-funding-panel");
     if(funding){const d=dialog("wallet-funding-dialog","Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.");d.append(funding);}
