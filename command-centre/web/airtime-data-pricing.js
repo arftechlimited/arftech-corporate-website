@@ -21,7 +21,7 @@
         <div class="form-actions"><button class="primary-button" id="saveAirtimeDataMarkup" type="button">Save category markup</button><span id="adpMarkupFeedback" class="form-feedback" role="status"></span></div>
       </div>
       <div class="admin-form" style="margin-bottom:18px">
-        <label>Price category<select id="adpProposalCategory"><option value="airtime">Airtime</option><option value="data">Regular Data</option><option value="sme_data">SME Data</option><option value="other_services">Other digital services</option></select></label>
+        <label>Price category<select id="adpProposalCategory"><option value="airtime">Airtime</option><option value="data">Regular Data</option><option value="sme_data">SME Data</option></select></label>
         <label>Canonical item key<input id="adpItemKey" maxlength="160" placeholder="e.g. sme-data:mtn:bundle-code" required></label>
         <label>Supplier cost (NGN)<input id="adpSupplierCost" type="number" min="0.01" max="1000000" step="0.01" required></label>
         <div class="form-actions"><button class="primary-button" id="submitAirtimeDataProposal" type="button">Submit price proposal</button><span id="adpProposalFeedback" class="form-feedback" role="status"></span></div>
