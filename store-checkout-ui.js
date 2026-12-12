@@ -111,7 +111,8 @@
   cartButton.className = "store-cart-launch";
   cartButton.textContent = "Cart (0)";
   cartButton.setAttribute("aria-label", "Open shopping cart");
-  productRoot.parentElement.insertBefore(cartButton, productRoot);
+  const storeToolbar=document.querySelector(".store-toolbar");
+  if(storeToolbar)storeToolbar.append(cartButton);else productRoot.parentElement.insertBefore(cartButton,productRoot);
 
   const state = { cart: [], checkoutItems: null, product: null, productLocations: [], orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, walletQuoteAccepted: false, receiptOrder: null };
   const checkoutModes = { guest: false, wallet: false, available: false };
