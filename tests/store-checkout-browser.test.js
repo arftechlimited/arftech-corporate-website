@@ -44,13 +44,11 @@ async function openStore({ multi = false } = {}) {
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   const catalogueLoaded = page.waitForResponse(response =>
     response.url().startsWith('https://catalogue-api.arftech.com.ng/'))
+  const checkoutStatusLoaded = page.waitForResponse(response =>
+    response.url().endsWith('/api/store/checkout/status'))
   await page.goto(base + '/store.html')
-  await catalogueLoaded
+  await Promise.all([catalogueLoaded, checkoutStatusLoaded])
   await page.getByRole('heading',{name:'The product catalogue is temporarily unavailable.'}).waitFor()
-  await page.waitForFunction(() => {
-    const cart = document.querySelector('.store-cart-launch')
-    return cart instanceof HTMLButtonElement && !cart.disabled
-  })
   await page.evaluate((multi) => {
     const root=document.querySelector('#store-products')
     const addCard=(id,name,price,stock) => {
@@ -262,10 +260,11 @@ test('browser E2E: direct checkout opens one selected product without changing t
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   const catalogueLoaded = page.waitForResponse(response =>
     response.url().startsWith('https://catalogue-api.arftech.com.ng/'))
+  const checkoutStatusLoaded = page.waitForResponse(response =>
+    response.url().endsWith('/api/store/checkout/status'))
   await page.goto(base + '/store.html')
-  await catalogueLoaded
+  await Promise.all([catalogueLoaded, checkoutStatusLoaded])
   await page.getByRole('heading',{name:'The product catalogue is temporarily unavailable.'}).waitFor()
-  await page.waitForFunction(() => document.querySelector('.store-cart-launch')?.disabled === false)
   await page.evaluate(() => {
     const root=document.querySelector('#store-products')
     const card=document.createElement('article')
