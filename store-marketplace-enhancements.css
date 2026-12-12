@@ -728,18 +728,10 @@
 .store-product-category{color:#08723a!important}
 .store-product-new-badge{color:#075f31!important}
 .store-product-image .store-product-main-image{
-  width:86%!important;
-  height:86%!important;
-  max-width:86%!important;
-  max-height:86%!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:100%!important;
+  max-height:100%!important;
   object-fit:contain!important;
   object-position:center center!important;
-}
-@media(max-width:640px){
-  .store-product-image .store-product-main-image{
-    width:84%!important;
-    height:84%!important;
-    max-width:84%!important;
-    max-height:84%!important;
-  }
 }
