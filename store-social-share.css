@@ -70,3 +70,23 @@
   .store-sticky-controls,.store-sticky-controls::before,.store-toolbar .store-cart-launch{animation:none!important}
   .store-sticky-controls .store-search,.store-sticky-controls .store-search-icon,.store-toolbar .store-cart-launch{transition:none!important}
 }
+
+/* Compact product share icon: last action at the bottom of each product. */
+.store-product-share-footer{display:flex;justify-content:flex-end;align-items:center;margin-top:5px;min-height:25px}
+.store-share-icon-button{display:inline-grid;place-items:center;flex:0 0 27px;width:27px;height:27px;min-width:27px;min-height:27px;padding:0;border:1px solid rgba(0,143,70,.16);border-radius:50%;background:transparent;color:#078443;cursor:pointer;opacity:.78;transition:background .18s ease,color .18s ease,opacity .18s ease,transform .18s ease,box-shadow .18s ease}
+.store-share-icon-button svg{display:block;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.store-share-icon-button:hover,.store-share-icon-button:focus-visible{opacity:1;color:#006b35;background:rgba(0,143,70,.07);box-shadow:0 0 0 3px rgba(0,143,70,.08);transform:translateY(-1px);outline:none}
+.store-details-share-icon{flex:0 0 30px;width:30px;height:30px;min-width:30px;min-height:30px}
+.store-details-share-icon svg{width:15px;height:15px}
+@media(prefers-reduced-motion:reduce){.store-share-icon-button{transition:none}}
+
+/* Keep the share glyph genuinely compact in the product details footer. */
+.store-details-actions .store-details-share-icon{
+  flex:0 0 28px;
+  width:28px;
+  height:28px;
+  min-width:28px;
+  min-height:28px;
+  padding:0;
+}
+.store-details-actions .store-details-share-icon svg{width:14px;height:14px}

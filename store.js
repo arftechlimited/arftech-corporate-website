@@ -187,7 +187,7 @@ function openProductDetails(item) {
     section("Technical specifications", specs.technicalSpecifications) +
     section("Application instructions", specs.applicationInstructions) +
     section("Safety information", specs.safetyInformation) +
-    '<div class="store-details-footer"><span>' + (item.price && Number(item.price) > 0 ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</span><div class="store-details-actions"><button class="store-pay-button" type="button" data-detail-order="' + escapeHTML(item.id) + '">Order now</button><button class="store-share-button" type="button" data-detail-share="' + escapeHTML(item.id) + '">Share product ↗</button><button class="store-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire about this product <b>↗</b></button></div></div>' +
+    '<div class="store-details-footer"><span>' + (item.price && Number(item.price) > 0 ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</span><div class="store-details-actions"><button class="store-pay-button" type="button" data-detail-order="' + escapeHTML(item.id) + '">Order now</button><button class="store-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire about this product <b>↗</b></button><button class="store-share-icon-button store-details-share-icon" type="button" data-detail-share="' + escapeHTML(item.id) + '" aria-label="Share ' + escapeHTML(item.name) + '" title="Share product"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button></div></div>' +
     (item.brochureUrl ? '<a class="store-details-brochure" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View product brochure ↗</a>' : "");
   renderProductGallery();
   detailsDialog.showModal();
@@ -351,7 +351,7 @@ function renderStore(selectedCategory = "All categories") {
           ${item.sellerType === "b2b_partner" && item.supplierBusinessName ? '<div class="store-card-origin">Supplier: ' + escapeHTML(item.supplierBusinessName) + '</div>' : ""}
           <div class="store-product-inline-links">
             <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}" aria-label="View full product details for ${escapeHTML(item.name)}">Read more <span>↗</span></button>
-            <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button><button class="store-share-button store-card-share-button" type="button" data-share-id="${escapeHTML(item.id)}" aria-label="Share ${escapeHTML(item.name)}">Share ↗</button>
+            <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
           </div>
           <div class="store-product-bottom">
             <div class="store-product-price-delivery"><span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>${freeDelivery ? '<span class="store-free-delivery" aria-label="Free delivery">FREE DELIVERY</span>' : ""}</div>
@@ -360,6 +360,7 @@ function renderStore(selectedCategory = "All categories") {
             </div>
           </div>
           ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}
+          <div class="store-product-share-footer"><button class="store-share-icon-button" type="button" data-share-id="${escapeHTML(item.id)}" aria-label="Share ${escapeHTML(item.name)}" title="Share product"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button></div>
         </div>
       </article>`;
     }).join("");
