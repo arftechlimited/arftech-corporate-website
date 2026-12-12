@@ -11,8 +11,8 @@
     <div class="store-checkout-head">
       <div>
         <div class="store-checkout-kicker">ARFTECH / UNIQUE STORE</div>
-        <h2 id="store-checkout-title">Choose how to <span>checkout.</span></h2>
-        <p>Review your order and delivery details before choosing how to pay.</p>
+        <h2 id="store-checkout-title">Complete your <span>order.</span></h2>
+        <p>Enter your delivery details first. Review the complete order total before choosing how to pay.</p>
       </div>
       <button class="store-checkout-close" type="button" aria-label="Close checkout">×</button>
     </div>
@@ -57,7 +57,14 @@
       <h3>Delivery and order total</h3>
       <div class="store-checkout-totals" data-order-totals></div>
       <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s verified dispatch location. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options" hidden><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast disabled aria-disabled="true">Fast delivery (not available yet)</button></div>
-      <button class="store-checkout-primary" type="button" data-accept-quote hidden>Accept delivery charge and continue to Paystack <b>↗</b></button>
+      <button class="store-checkout-primary" type="button" data-accept-quote hidden>Confirm delivery total <b>↗</b></button>
+      <div class="store-checkout-final-payment" data-final-payment hidden>
+        <h3>Choose how to pay</h3>
+        <p class="store-checkout-help">Your order and delivery total are ready. Choose one payment method below.</p>
+        <button class="store-checkout-choice" type="button" data-final-paystack><span><strong>Pay with Paystack (Guest)</strong><small>Pay securely without an ARFTECH account</small></span><b>↗</b></button>
+        <button class="store-checkout-choice" type="button" data-final-wallet><span><strong>Pay with ARFTECH Digital Wallet</strong><small>Sign in to use your Wallet balance</small></span><b>↗</b></button>
+        <p class="store-checkout-help" data-final-payment-status role="status" aria-live="polite"></p>
+      </div>
     </section>
     <section class="store-checkout-wallet-panel" data-wallet-panel hidden>
       <h3>ARFTECH Wallet checkout</h3>
@@ -374,7 +381,8 @@
     state.product = state.cart[0];
     renderCart();
     showPanel("choices");
-    status("Review your cart. Choose guest Paystack checkout to order all listed products together.");
+    status("Enter your delivery details. You will choose Paystack or ARFTECH Digital Wallet after reviewing the final total.");
+    showPanel("form");
     dialog.showModal();
   });
 
@@ -492,8 +500,8 @@
       state.checkoutItems = [{ ...product, quantity: 1 }];
       state.product = product;
       renderCart();
-      showPanel("choices");
-      status("Direct checkout: review this product, then choose guest Paystack or ARFTECH Wallet. Your shopping cart remains unchanged.");
+      showPanel("form");
+      status("Complete the delivery form. You will choose your payment method after the delivery total is confirmed.");
       dialog.showModal();
       return;
     }
@@ -519,7 +527,7 @@
   $("[data-guest-checkout]").addEventListener("click", () => {
     showPanel("form");
     $("[data-form-title]").textContent = "Guest delivery details";
-    status("Complete your contact and delivery details. Payment will not start until you accept the confirmed delivery total.");
+    status("Complete your contact and delivery details. You will choose Paystack or ARFTECH Digital Wallet after reviewing the confirmed delivery total.");
   });
 
   async function getCustomerToken() {
@@ -806,8 +814,11 @@
       }
       if (quote.status === "accepted" && Number(order.grand_total_kobo) > 0) {
         $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + money(order.delivery_total_kobo) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(order.grand_total_kobo) + "</strong></div>";
-        $("[data-quote-status]").textContent = "Delivery charge accepted.";
-        $("[data-accept-quote]").hidden = false;
+        $("[data-quote-status]").textContent = "Your delivery total has been accepted. Choose how you want to pay.";
+        $("[data-accept-quote]").hidden = true;
+        $("[data-final-payment]").hidden = false;
+        $("[data-final-paystack]").hidden = !checkoutModes.guest;
+        $("[data-final-wallet]").hidden = !checkoutModes.wallet;
         return;
       }
       $("[data-quote-status]").textContent = "Select Normal delivery to calculate the delivery charge. No payment has been initiated.";
@@ -829,6 +840,33 @@
           method: "POST", body: JSON.stringify({ accept: true })
         });
       }
+      const refreshed = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId));
+      const order = refreshed.order || {};
+      const subtotal = Number(order.subtotal_kobo || 0);
+      const delivery = Number(order.delivery_total_kobo || 0);
+      const total = Number(order.grand_total_kobo || 0);
+      if (!Number.isSafeInteger(total) || total <= 0 || total !== subtotal + delivery || order.delivery_quote_status !== "accepted") {
+        throw new Error("The final order total could not be verified. No payment was started.");
+      }
+      $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + (delivery === 0 ? "FREE" : money(delivery)) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(total) + "</strong></div>";
+      $("[data-quote-status]").textContent = "Your final order total is confirmed. Choose one payment method below.";
+      button.hidden = true;
+      $("[data-final-payment]").hidden = false;
+      $("[data-final-paystack]").hidden = !checkoutModes.guest;
+      $("[data-final-wallet]").hidden = !checkoutModes.wallet;
+      status("Order " + (order.order_number || state.orderId) + " is ready for payment.");
+    } catch (error) {
+      status(error.message || "We could not confirm the final order total.");
+      button.disabled = false;
+      button.textContent = "Confirm delivery total ↗";
+    }
+  });
+
+  async function startGuestPaystackPayment() {
+    const button = $("[data-final-paystack]");
+    button.disabled = true;
+    button.textContent = "Opening secure Paystack checkout…";
+    try {
       const payment = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/paystack/initialize", {
         method: "POST", body: "{}"
       });
@@ -841,26 +879,80 @@
     } catch (error) {
       status(error.message || "We could not continue to Paystack. No new payment was started.");
       button.disabled = false;
-      button.textContent = "Continue to Paystack ↗";
+      button.innerHTML = "<span><strong>Pay with Paystack (Guest)</strong><small>Pay securely without an ARFTECH account</small></span><b>↗</b>";
     }
-  });
+  }
+  $("[data-final-paystack]").addEventListener("click", startGuestPaystackPayment);
+
+  async function startWalletPayment() {
+    const button = $("[data-final-wallet]");
+    button.disabled = true;
+    button.textContent = "Checking ARFTECH sign-in…";
+    try {
+      try {
+        state.customerToken = await getCustomerToken();
+      } catch {
+        sessionStorage.setItem("arftech-pending-wallet-order", state.orderId);
+        sessionStorage.setItem("arftech-wallet-store-return", "1");
+        window.location.assign("account.html?returnTo=store");
+        return;
+      }
+      const claim = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/claim-guest", {
+        method: "POST",
+        body: "{}",
+        headers: { "X-Guest-Order-Access": state.accessToken }
+      });
+      const order = claim.order || {};
+      const total = Number(order.grand_total_kobo || 0);
+      if (!Number.isSafeInteger(total) || total <= 0 || order.delivery_quote_status !== "accepted") {
+        throw new Error("The accepted order total could not be verified. No Wallet debit was made.");
+      }
+      const wallet = await request("/api/customer/wallet");
+      const balance = Number(wallet.wallet?.balance_kobo || 0);
+      $("[data-final-payment-status]").textContent = "Available Wallet balance: " + money(balance) + " · Order total: " + money(total);
+      if (!Number.isSafeInteger(balance) || balance < total) {
+        status("Your ARFTECH Digital Wallet balance is insufficient. No money has been deducted. Add funds, then retry Wallet payment here.");
+        button.disabled = false;
+        button.innerHTML = "<span><strong>Retry ARFTECH Digital Wallet</strong><small>No debit was made</small></span><b>↗</b>";
+        return;
+      }
+      state.walletIdempotencyKey ||= sessionStorage.getItem("arftech-wallet-order-key-" + state.orderId) || crypto.randomUUID().replaceAll("-", "");
+      sessionStorage.setItem("arftech-wallet-order-key-" + state.orderId, state.walletIdempotencyKey);
+      button.textContent = "Processing secure Wallet payment…";
+      const payment = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/confirm", {
+        method: "POST",
+        body: JSON.stringify({ confirm: true, idempotencyKey: state.walletIdempotencyKey })
+      });
+      sessionStorage.removeItem("arftech-pending-wallet-order");
+      sessionStorage.removeItem("arftech-wallet-order-key-" + state.orderId);
+      $("[data-final-payment]").hidden = true;
+      $("[data-final-payment-status]").textContent = "Wallet payment confirmed.";
+      status("Payment successful. Order " + (order.order_number || state.orderId) + " is confirmed. Your ARFTECH Wallet has been updated. Stock settlement: " + (payment.payment?.stockSettlement || "processing") + ".");
+      button.textContent = "Wallet payment confirmed";
+    } catch (error) {
+      status(error.message || "Wallet payment could not be confirmed. No duplicate payment will be started.");
+      button.disabled = false;
+      button.innerHTML = "<span><strong>Pay with ARFTECH Digital Wallet</strong><small>Retry safely on this same order</small></span><b>↗</b>";
+    }
+  }
+  $("[data-final-wallet]").addEventListener("click", startWalletPayment);
 
   // Paystack returns to store.html?store_order=...; verify with the session capability.
   verifyReturnedGuestPayment();
 
-  // Restore the selected product after the customer signs in on account.html.
-  try {
-    const savedProduct = JSON.parse(sessionStorage.getItem("arftech-wallet-store-product") || "null");
-    if (savedProduct && typeof savedProduct.id === "string" && /^[0-9a-f-]{36}$/i.test(savedProduct.id)) {
-      sessionStorage.removeItem("arftech-wallet-store-product");
-      state.product = savedProduct;
-      $("[data-checkout-product]").textContent = state.product.name + " · " + "₦" + Number(state.product.price || 0).toLocaleString("en-NG");
-      $("[data-wallet-product]").textContent = state.product.name;
-      showPanel("choices");
+  // Resume a pending Wallet choice after the customer signs in.
+  const pendingWalletOrder = sessionStorage.getItem("arftech-pending-wallet-order");
+  if (pendingWalletOrder && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pendingWalletOrder)) {
+    state.orderId = pendingWalletOrder;
+    state.accessToken = sessionStorage.getItem("arftech-guest-order-" + pendingWalletOrder);
+    if (state.accessToken) {
+      showPanel("quote");
       dialog.showModal();
-      beginWalletCheckout();
+      $("[data-quote-status]").textContent = "Returning to your prepared order. Connecting your ARFTECH Digital Wallet…";
+      void startWalletPayment();
+    } else {
+      status("Your secure guest checkout session could not be restored. Do not create another payment; contact ARFTECH with order reference " + pendingWalletOrder + ".");
     }
-  } catch {
-    sessionStorage.removeItem("arftech-wallet-store-product");
   }
+  sessionStorage.removeItem("arftech-wallet-store-product");
 })();
