@@ -64,9 +64,14 @@ if (loginConfiguredCount !== 0 && loginConfiguredCount !== loginEnvironment.leng
 }
 
 const emailConfiguredCount = [process.env.RESEND_API_KEY, process.env.EMAIL_FROM].filter(Boolean).length;
-if (emailConfiguredCount !== 0 && emailConfiguredCount !== 2) throw new Error("Invitation email requires RESEND_API_KEY and EMAIL_FROM together");
-if (emailConfiguredCount === 2 && loginConfiguredCount !== loginEnvironment.length) throw new Error("Invitation email requires the complete OIDC browser-login configuration");
-const invitationEmailSender = emailConfiguredCount === 2
+const emailConfigured = emailConfiguredCount === 2;
+if (emailConfiguredCount === 1) {
+  console.warn("ARFTECH email delivery is disabled until RESEND_API_KEY and EMAIL_FROM are both configured");
+}
+if (emailConfigured && loginConfiguredCount !== loginEnvironment.length) {
+  console.warn("ARFTECH invitation emails are disabled until the complete OIDC browser-login configuration is available");
+}
+const invitationEmailSender = emailConfigured && loginConfiguredCount === loginEnvironment.length
   ? new ResendInvitationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
 
@@ -87,12 +92,10 @@ const partnershipRepository = database ? new PostgresPartnershipRepository(datab
 const contractRepository = database ? new PostgresContractRepository(database) : undefined;
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
 const catalogueRouter = createCatalogueRouter(database);
-const quotationEmailConfiguredCount = [process.env.RESEND_API_KEY, process.env.EMAIL_FROM].filter(Boolean).length;
-if (quotationEmailConfiguredCount !== 0 && quotationEmailConfiguredCount !== 2) throw new Error("Quotation email requires RESEND_API_KEY and EMAIL_FROM together");
-const quotationEmailSender = quotationEmailConfiguredCount === 2
+const quotationEmailSender = emailConfigured
   ? new ResendQuotationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
-const publicEnquiryNotifier = quotationEmailConfiguredCount === 2
+const publicEnquiryNotifier = emailConfigured
   ? new ResendPublicEnquiryNotifier(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!, process.env.ENQUIRY_NOTIFY_TO || "info@arftech.com.ng", undefined, process.env.AGRICULTURE_ENQUIRY_NOTIFY_TO || "agro@arftech.com.ng")
   : undefined;
 const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
@@ -108,8 +111,8 @@ const storeFulfilmentRouter = createStoreFulfilmentRouter({
 const stockReservationRouter = createCatalogueStockReservationRouter(
   database, process.env.INTERNAL_STOCK_SERVICE_SECRET,
 );
-const guestStoreReceiptSender = process.env.RESEND_API_KEY && process.env.EMAIL_FROM
-  ? new ResendGuestStoreReceiptSender(process.env.RESEND_API_KEY, process.env.EMAIL_FROM)
+const guestStoreReceiptSender = emailConfigured
+  ? new ResendGuestStoreReceiptSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
 const guestStoreCheckoutRouter = createGuestStoreCheckoutRouter(database, guestStoreReceiptSender, process.env.STORE_OPERATIONS_SECRET);
 const providerAccountsRouter = createProviderAccountsRouter(process.env.PAYSTACK_SECRET_KEY, process.env.AREWA_API_KEY);
