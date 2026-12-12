@@ -12,12 +12,17 @@ const QuoteInputSchema = z.object({
   amountNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
   provider: z.string().trim().min(1).max(80),
   service: z.string().trim().min(1).max(100),
-  eta: z.string().trim().min(2).max(120),
-  etaEvidence: z.string().trim().min(8).max(300),
+  eta: z.string().trim().max(120).optional().default(""),
+  etaEvidence: z.string().trim().max(300).optional().default(""),
   reference: z.string().trim().max(120).optional().default(""),
   notes: z.string().trim().max(500).optional().default(""),
   validForMinutes: z.number().int().min(1).max(30).optional().default(30),
-}).strict();
+}).strict().refine(value => {
+  const freeQuote = Number(value.amountNaira) === 0;
+  return freeQuote
+    ? !value.eta && !value.etaEvidence
+    : Boolean(value.eta && value.etaEvidence && value.etaEvidence.length >= 8);
+}, { message: "Paid Normal delivery quotes require a confirmed ETA and supporting evidence; approved free quotes must not include ETA fields." });
 
 export function nairaToKobo(value: string): number {
   if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) throw new Error("invalid_delivery_amount");
