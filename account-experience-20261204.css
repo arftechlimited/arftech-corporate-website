@@ -294,3 +294,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .wallet-hero-wallet>#wallet-account-panel{padding:10px!important}
 }
 @media(prefers-reduced-motion:reduce){.dash-hero{scroll-behavior:auto}}
+
+/* Allow the wallet hero to remain sticky within the signed-in dashboard. */
+.account-shell:has(#signed-in-view:not([hidden])){overflow:visible!important}
