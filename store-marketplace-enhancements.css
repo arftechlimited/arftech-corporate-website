@@ -713,3 +713,33 @@
     font-size:7px!important;
   }
 }
+
+
+/* Ultra-light glass labels: keep the product photograph visible beneath them.
+   Slightly reduce the rendered product inside its frame for more breathing room. */
+.store-product-category,
+.store-product-new-badge{
+  background:rgba(255,255,255,.10)!important;
+  -webkit-backdrop-filter:blur(3px) saturate(110%)!important;
+  backdrop-filter:blur(3px) saturate(110%)!important;
+  border:1px solid rgba(0,143,70,.22)!important;
+  box-shadow:0 1px 4px rgba(12,42,22,.05),inset 0 1px 0 rgba(255,255,255,.22)!important;
+}
+.store-product-category{color:#08723a!important}
+.store-product-new-badge{color:#075f31!important}
+.store-product-image .store-product-main-image{
+  width:86%!important;
+  height:86%!important;
+  max-width:86%!important;
+  max-height:86%!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+}
+@media(max-width:640px){
+  .store-product-image .store-product-main-image{
+    width:84%!important;
+    height:84%!important;
+    max-width:84%!important;
+    max-height:84%!important;
+  }
+}
