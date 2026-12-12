@@ -43,16 +43,16 @@ test("guest checkout does not accept browser-submitted product price or delivery
 });
 
 test("one delivery form prepares the order before either final payment option appears", () => {
-  assert.match(checkout, /data-guest-form/);
-  assert.match(checkout, /data-final-paystack/);
-  assert.match(checkout, /data-final-wallet/);
-  assert.match(checkout, /data-accept-quote/);
-  assert.match(checkout, /wallet\\/claim-guest/);
-  assert.match(checkout, /getCustomerToken/);
-  assert.match(checkout, /api\\/customer\\/wallet/);
-  assert.match(checkout, /wallet\\/confirm/);
-  assert.match(checkout, /confirm: true/);
-  assert.match(checkout, /data-final-payment/);
+  assert.ok(checkout.includes("data-guest-form"));
+  assert.ok(checkout.includes("data-final-paystack"));
+  assert.ok(checkout.includes("data-final-wallet"));
+  assert.ok(checkout.includes("data-accept-quote"));
+  assert.ok(checkout.includes("/wallet/claim-guest"));
+  assert.ok(checkout.includes("getCustomerToken"));
+  assert.ok(checkout.includes("/api/customer/wallet"));
+  assert.ok(checkout.includes("/wallet/confirm"));
+  assert.ok(checkout.includes("confirm: true"));
+  assert.ok(checkout.includes("data-final-payment"));
   assert.doesNotMatch(checkout, /data-wallet-form/);
   assert.doesNotMatch(checkout, /data-wallet-accept/);
   assert.doesNotMatch(checkout, /request\\("\/api\/customer\/orders"/);
@@ -63,6 +63,7 @@ test("one delivery form prepares the order before either final payment option ap
 });
 
 
+
 test("checkout UI points to the official ARFTECH platform API without changing catalogue API", () => {
   assert.match(html, /arftech-platform-api-base/);
   assert.match(html, /https:\/\/api\.arftech\.com\.ng/);
@@ -70,12 +71,13 @@ test("checkout UI points to the official ARFTECH platform API without changing c
   assert.match(html, /arftech-catalogue-api-base/);
 });
 
-test("customer sign-in returns to the selected Store Wallet checkout", () => {
-  assert.match(checkout, /arftech-wallet-store-product/);
+test("customer sign-in returns to the same prepared order for Wallet payment", () => {
+  assert.match(checkout, /arftech-pending-wallet-order/);
+  assert.match(checkout, /arftech-guest-order-/);
   assert.match(checkout, /arftech-wallet-store-return/);
   assert.match(accountLive, /arftech-wallet-store-return/);
-  assert.match(accountLive, /window\.location\.replace\("\/store"\)/);
-  assert.match(checkout, /Restore the selected product after the customer signs in/);
+  assert.match(accountLive, /window\\.location\\.replace\\("\\/store"\\)/);
+  assert.match(checkout, /Resume a pending Wallet choice after the customer signs in/);
 });
 
 test("Wallet Add Money opens the current funding dialog after the wallet renderer refreshes it", () => {
@@ -93,17 +95,13 @@ test("guest and Wallet checkout load the attributed Nigeria State/LGA dataset an
   assert.match(checkout, /nigeria_location_data_invalid/);
 });
 
-test("Wallet checkout automatically requests delivery pricing and hides options for verified free shipping", () => {
-  assert.match(checkout, /pollAuthenticatedQuote\(\)/);
-  assert.match(checkout, /requestAutomaticDeliveryQuote\("normal", "wallet"\)/);
-  assert.match(checkout, /\/api\/customer\/orders\//);
-  assert.match(checkout, /\/delivery-quote\/automatic/);
-  assert.match(checkout, /Number\.isSafeInteger\(Number\(order\.delivery_quote_amount_kobo\)\) && Number\(order\.delivery_quote_amount_kobo\) >= 0/);
-  assert.match(checkout, /const freeShipping = delivery === 0/);
-  assert.match(checkout, /deliveryOptions\.hidden = freeShipping/);
+test("shared order quote is calculated before the final Paystack or Wallet decision", () => {
+  assert.match(checkout, /requestAutomaticDeliveryQuote\\("normal", "guest"\\)/);
+  assert.match(checkout, /pollOrderQuote\\(\\)/);
+  assert.match(checkout, /delivery_quote_status/);
+  assert.match(checkout, /data-final-wallet/);
   assert.match(checkout, /qualifies for ARFTECH free shipping/);
 });
-
 
 test("guest and Wallet checkout never expose manual delivery speed choices", () => {
   assert.match(checkout, /Checking free-delivery eligibility and calculating any delivery charge/);
