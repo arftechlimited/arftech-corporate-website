@@ -62,13 +62,10 @@
     root.querySelector("#saveAirtimeDataMarkup").onclick = async () => {
       markupFeedback.textContent = "";
       try {
-        const settings = categories.map(([category]) => ({category, markupPercent: Number(root.querySelector("#adpMarkupPercent").value)}));
         const selected = root.querySelector("#adpMarkupCategory").value;
-        const current = await request("/api/admin/airtime-data-pricing/markup-settings");
-        const map = new Map((current.settings || []).map(x => [x.category, x.markupPercent]));
-        map.set(selected, Number(root.querySelector("#adpMarkupPercent").value));
-        const payload = categories.map(([category]) => ({category, markupPercent: map.get(category) ?? (category === selected ? Number(root.querySelector("#adpMarkupPercent").value) : 0)}));
-        await request("/api/admin/airtime-data-pricing/markup-settings", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({settings:payload})});
+        const percent = Number(root.querySelector("#adpMarkupPercent").value);
+        if (!Number.isFinite(percent) || percent < 0 || percent > 1000) throw new Error("Enter a markup from 0 to 1000 percent.");
+        await request("/api/admin/airtime-data-pricing/markup-settings", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({settings:[{category:selected,markupPercent:percent}]})});
         markupFeedback.textContent = "Saved. Applies to future proposals.";
         await refresh();
       } catch (error) { markupFeedback.textContent = error.message; }
