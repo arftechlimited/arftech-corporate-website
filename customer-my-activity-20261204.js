@@ -51,7 +51,7 @@
       head.append(title,view);
       const preview=make("div",{id:"wallet-recent-list",class:"wallet-recent-list","aria-live":"polite"});
       panel.append(head,preview);
-      const anchor=$(".dash-hero")||$("#wallet-account-panel")||account;
+      const anchor=$("#wallet-hero-wallet")||$(".dash-hero")||$("#wallet-account-panel")||account;
       anchor.insertAdjacentElement("afterend",panel);
       view.addEventListener("click",()=>drawer.showModal());
     }
