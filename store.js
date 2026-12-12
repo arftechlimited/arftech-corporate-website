@@ -123,7 +123,11 @@ function renderProductGallery() {
   const isVideo = media.type === "video";
   stage.classList.toggle("is-video", isVideo);
   if (isVideo) {
-    stage.innerHTML = '<button type="button" class="store-video-open" data-open-product-video aria-label="Play product demonstration">▶ Play demonstration video</button>';
+    const driveId = googleDriveFileId(media.source);
+    const preview = driveId ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(driveId) + '&sz=w1000' : '';
+    stage.innerHTML = '<button type="button" class="store-video-open" data-open-product-video aria-label="Open product demonstration">' +
+      (preview ? '<img src="' + escapeHTML(preview) + '" alt="' + escapeHTML(media.title) + ' video preview" loading="eager" referrerpolicy="no-referrer">' : '<span class="store-video-generic-preview">PRODUCT VIDEO</span>') +
+      '<span class="store-video-play-mark" aria-hidden="true">▶</span></button>';
   } else {
     stage.innerHTML = '<img src="' + escapeHTML(media.source) + '" alt="' + escapeHTML(media.title) + '" loading="eager" referrerpolicy="no-referrer">';
   }
@@ -146,6 +150,7 @@ function moveProductGallery(step) {
 }
 function openProductDetails(item) {
   if (!detailsDialog || !item) return;
+  activeDetailsItem = item;
   const specs = item.specifications && typeof item.specifications === "object" ? item.specifications : {};
   const section = (heading, value) => {
     if (!value || (Array.isArray(value) && !value.length)) return "";
@@ -168,7 +173,7 @@ function openProductDetails(item) {
       '<div class="store-detail-gallery-heading"><span>PRODUCT GALLERY</span><span class="store-detail-gallery-counter"></span></div>' +
       '<div class="store-detail-gallery-stage-wrap"><button class="store-detail-gallery-nav" type="button" data-product-media-prev aria-label="Previous product media">‹</button><div class="store-detail-gallery-stage"></div><button class="store-detail-gallery-nav" type="button" data-product-media-next aria-label="Next product media">›</button></div>' +
       '<div class="store-detail-gallery-thumbs" aria-label="Choose product image or video">' +
-      activeProductMedia.map((media, index) => '<button class="store-detail-gallery-thumb' + (index === 0 ? ' active' : '') + '" type="button" data-product-media-index="' + index + '" aria-label="' + (media.type === "video" ? "Play product video" : "View product image " + (index + 1)) + '" aria-pressed="' + (index === 0) + '">' + (media.type === "video" ? '<span class="store-detail-video-thumb">▶ VIDEO</span>' : '<img src="' + escapeHTML(media.source) + '" alt="" loading="lazy">') + '</button>').join("") +
+      activeProductMedia.map((media, index) => '<button class="store-detail-gallery-thumb' + (index === 0 ? ' active' : '') + '" type="button" data-product-media-index="' + index + '" aria-label="' + (media.type === "video" ? "Play product video" : "View product image " + (index + 1)) + '" aria-pressed="' + (index === 0) + '">' + (media.type === "video" ? (googleDriveFileId(media.source) ? '<img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(googleDriveFileId(media.source)) + '&sz=w400" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="store-detail-video-thumb">▶</span>' : '<span class="store-detail-video-thumb">▶ VIDEO</span>') : '<img src="' + escapeHTML(media.source) + '" alt="" loading="lazy">') + '</button>').join("") +
       '</div></section>'
   ) : "";
   const content = detailsDialog.querySelector(".store-details-content");
@@ -192,37 +197,55 @@ function openProductDetails(item) {
 function closeMediaViewer() {
   const video=mediaViewer?.querySelector("video");
   if(video){video.pause();video.removeAttribute("src");video.load();}
-  mediaViewer?.close();
+  if(mediaViewer?.open) mediaViewer.close();
 }
+let reopenDetailsAfterVideo = false;
+let activeDetailsItem = null;
+mediaViewer?.addEventListener("close", () => {
+  if (reopenDetailsAfterVideo && activeDetailsItem) {
+    reopenDetailsAfterVideo = false;
+    detailsDialog.showModal();
+  }
+});
 function openMediaViewer(type, source, title) {
   if(!mediaViewer||!source)return;
   const stage=mediaViewer.querySelector(".store-media-stage"), isVideo=type==="video";
   stage.classList.toggle("is-video",isVideo);
+  if (detailsDialog?.open) {
+    reopenDetailsAfterVideo = true;
+    detailsDialog.close();
+  }
+  if (mediaViewer.open) mediaViewer.close();
+  mediaViewer.showModal();
   if(isVideo){
     const driveId=googleDriveFileId(source);
-    const showDrivePreview=()=>{
-      if(!driveId)return;
+    if(driveId){
       const frame=document.createElement("iframe");
       frame.title=title+" demonstration video";
       frame.src="https://drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview?autoplay=1";
       frame.allow="autoplay; encrypted-media; picture-in-picture";
-      frame.allowFullscreen=false;
+      frame.allowFullscreen=true;
       frame.referrerPolicy="no-referrer";
+      frame.loading="eager";
       stage.replaceChildren(frame);
-    };
-    stage.innerHTML='<video autoplay muted playsinline preload="auto" aria-label="'+escapeHTML(title)+' demonstration video"><source src="'+escapeHTML(source)+'"></video>';
-    const video=stage.querySelector("video");
-    video.addEventListener("ended",closeMediaViewer,{once:true});
-    video.addEventListener("error",()=>{
-      if(driveId){showDrivePreview();return;}
-      const note=document.createElement("p");note.className="store-video-error";note.textContent="This demonstration video could not be loaded.";stage.replaceChildren(note);
-    },{once:true});
-    const playAttempt=video.play();
-    if(playAttempt?.catch)playAttempt.catch(()=>{video.muted=true;video.play().catch(()=>{if(driveId)showDrivePreview();});});
-  }else stage.innerHTML='<img src="'+escapeHTML(source)+'" alt="'+escapeHTML(title)+'">';
-  mediaViewer.showModal();
+    } else {
+      const video=document.createElement("video");
+      video.setAttribute("playsinline","");
+      video.setAttribute("preload","auto");
+      video.setAttribute("controls","");
+      video.setAttribute("autoplay","");
+      video.muted=true;
+      video.setAttribute("aria-label",title+" demonstration video");
+      video.src=source;
+      video.addEventListener("ended",closeMediaViewer,{once:true});
+      video.addEventListener("error",()=>{
+        const note=document.createElement("p");note.className="store-video-error";note.textContent="This demonstration video could not be loaded.";stage.replaceChildren(note);
+      },{once:true});
+      stage.replaceChildren(video);
+      video.play().catch(()=>{});
+    }
+  } else stage.innerHTML='<img src="'+escapeHTML(source)+'" alt="'+escapeHTML(title)+'">';
 }
-
 function productDate(item) {
   const value = item.publishedAt || item.published_at || item.createdAt || item.created_at || item.updatedAt || item.updated_at;
   const time = value ? new Date(value).getTime() : 0;
