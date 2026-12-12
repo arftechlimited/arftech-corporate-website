@@ -245,6 +245,21 @@ async function loadCustomerWallet() {
   const status = document.querySelector("#wallet-status");
   const count = document.querySelector("#wallet-transaction-count");
   const list = document.querySelector("#wallet-transactions");
+  const walletHero = document.querySelector("#wallet-hero-wallet");
+  const balanceCard = balance.closest(".dash-stat");
+  if (balanceCard && walletHero && balanceCard.parentElement !== walletHero) walletHero.append(balanceCard);
+  const accountPanel = walletAccountPanel();
+  if (!accountPanel.childElementCount) {
+    const heading = document.createElement("strong");
+    heading.textContent = "Your dedicated bank account";
+    const placeholder = document.createElement("p");
+    placeholder.textContent = "Bank: Not available";
+    const accountName = document.createElement("p");
+    accountName.textContent = "Account name: Not available";
+    const accountNumber = document.createElement("p");
+    accountNumber.textContent = "Account number: Not available";
+    accountPanel.append(heading, placeholder, accountName, accountNumber);
+  }
   try {
     const result = await customerRequest("/api/customer/wallet");
     renderWalletAccount(result.account || null);
@@ -290,6 +305,13 @@ async function loadCustomerWallet() {
     balance.textContent = "Unavailable";
     count.textContent = "—";
     status.textContent = "Secure wallet service is temporarily unavailable.";
+    if (!accountPanel.querySelector("p")) {
+      for (const label of ["Bank: Not available", "Account name: Not available", "Account number: Not available"]) {
+        const line = document.createElement("p");
+        line.textContent = label;
+        accountPanel.append(line);
+      }
+    }
     showSectionNote("#wallet-note", error.message || "Wallet details could not be loaded.", "error");
     list.replaceChildren();
     const empty = document.createElement("div");
