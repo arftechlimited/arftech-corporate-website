@@ -148,7 +148,8 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     ...orders.map(order => ({ ...order, _record_type: "store" })),
     ...serviceOrders.map(order => ({ ...order, _record_type: "service" })),
   ].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
-  for (const order of combinedOrders) {
+  // The dashboard preview is intentionally limited to the two newest combined store/service records.
+  for (const order of combinedOrders.slice(0, 2)) {
     if (order._record_type === "service") {
       const card = document.createElement("article");
       card.className = "account-order";
@@ -1080,7 +1081,8 @@ async function loadCustomerOrders() {
   setText("#active-orders-count", String(active));
   setText("#welcome-active-count", String(active));
 
-  document.querySelector("#orders-more").hidden = orders.length < 10 && serviceOrders.length < 10;
+  // Keep the dashboard focused on the two most recent shopping/service transactions.
+  document.querySelector("#orders-more").hidden = true;
 }
 let dataCatalogueLoadPromise = null;
 function scheduleDataCatalogueLoad() {
