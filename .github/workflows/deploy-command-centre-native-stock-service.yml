@@ -1,0 +1,79 @@
+name: Deploy private native Command Centre stock service
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "command-centre/api/**"
+      - ".github/workflows/deploy-command-centre-native-stock-service.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arftech-command-centre-native-stock-service
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install API dependencies
+        working-directory: command-centre/api
+        run: npm install
+      - name: Type-check API
+        working-directory: command-centre/api
+        run: npm run typecheck
+      - name: Run API tests
+        working-directory: command-centre/api
+        run: npm test
+      - name: Build API
+        working-directory: command-centre/api
+        run: npm run build
+      - name: Verify Cloudflare deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN repository secret is required."
+            exit 1
+          fi
+      - name: Dry-run private native Worker bundle
+        working-directory: command-centre/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c1ac7e92e61272099c055e30b3372d54
+        run: npx --yes wrangler@4 deploy --config wrangler.cloudflare-native-production.toml --dry-run
+      - name: Deploy updated private native Worker
+        working-directory: command-centre/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c1ac7e92e61272099c055e30b3372d54
+        run: npx --yes wrangler@4 deploy --config wrangler.cloudflare-native-production.toml --keep-vars
+      - name: Verify private stock lookup through Platform API
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="https://api.arftech.com.ng/api/store/products/fe243086-6608-4e72-8be0-0b8d09e9af28/locations"
+          for attempt in {1..12}; do
+            code=$(curl -sS -o /tmp/arftech-stock-locations.json -w "%{http_code}" "$endpoint" || true)
+            if [ "$code" = "200" ] && jq -e '.locations | length > 0' /tmp/arftech-stock-locations.json >/dev/null; then
+              echo "Private stock lookup passed through Platform API."
+              jq '{locations: [.locations[] | {state, city, stockLocation, dispatchPoint, unitPrice, stockQuantity, freeShipping}]}' /tmp/arftech-stock-locations.json
+              exit 0
+            fi
+            if [ "$attempt" -eq 12 ]; then
+              echo "::error::Private stock lookup did not return a non-empty locations array (HTTP $code)."
+              cat /tmp/arftech-stock-locations.json || true
+              exit 1
+            fi
+            sleep 5
+          done
