@@ -157,18 +157,21 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 <link rel="stylesheet" href="account-dashboard-v6-20261212.css?v=20261212v6">
 <style>
 /* Customer account page: remove requested global branding and bank-account panel. */
-body:has(#signed-in-view) .announcement,
-body:has(#signed-in-view) .brand-copy small,
+body:has(#signed-in-view) .announcement:not(.account-announcement),
+body:has(#signed-in-view) .brand-copy small:not(.account-site-header .brand-copy small),
 body:has(#signed-in-view) #wallet-account-panel,
 body:has(#signed-in-view) .customer-top-actions { display:none !important; }
 </style>
 
 <style>
 /* Account header: consistent ARFTECH wordmark with a compact home return control. */
-.account-site-header{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;padding:14px clamp(16px,4vw,48px)!important;min-height:68px!important;box-sizing:border-box!important}
-.account-site-header .brand{display:inline-flex!important;align-items:center!important;gap:10px!important;text-decoration:none!important;min-width:0!important}
-.account-site-header .brand-symbol{display:grid!important;place-items:center!important;width:43px!important;height:43px!important;color:#fff!important;flex:0 0 43px!important;background:transparent!important}
-.account-site-header .brand-copy{display:flex!important;flex-direction:column!important;gap:3px!important}.account-site-header .brand-copy strong{display:block!important;color:#fff!important;font:800 14px var(--display)!important;letter-spacing:.19em!important;line-height:1!important}.account-site-header .brand-copy small{display:block!important;color:#9ca69e!important;font-size:10px!important;letter-spacing:.08em!important;line-height:1.35!important}
+.account-announcement{display:flex!important;height:34px!important;min-height:34px!important;background:#080d0a!important;color:#aab5ad!important;}
+body:has(#signed-in-view) .account-announcement{display:flex!important;}
+body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!important;}
+.account-site-header{background:#101612!important;color:#fff!important;border-bottom:1px solid #26332b!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;padding:14px clamp(16px,4vw,48px)!important;min-height:68px!important;box-sizing:border-box!important}
+.account-site-header .brand{color:#fff!important;display:inline-flex!important;align-items:center!important;gap:10px!important;text-decoration:none!important;min-width:0!important}
+.account-site-header .brand-symbol{color:#fff!important;display:grid!important;place-items:center!important;width:43px!important;height:43px!important;color:#fff!important;flex:0 0 43px!important;background:transparent!important}
+.account-site-header .brand-copy{color:#fff!important;display:flex!important;flex-direction:column!important;gap:3px!important}.account-site-header .brand-copy strong{display:block!important;color:#fff!important;font:800 14px var(--display)!important;letter-spacing:.19em!important;line-height:1!important}.account-site-header .brand-copy small{display:block!important;color:#9ca69e!important;font-size:10px!important;letter-spacing:.08em!important;line-height:1.35!important}
 .account-home-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-height:36px!important;padding:7px 12px!important;border:1px solid #dce7df!important;border-radius:9px!important;background:#fff!important;color:#176b43!important;text-decoration:none!important;font-size:.82rem!important;font-weight:750!important;white-space:nowrap!important;box-shadow:0 1px 2px #102d2008!important}
 .account-home-button:hover{background:#f1f7f2!important;border-color:#b8d3c1!important}
 .account-home-button svg{width:16px!important;height:16px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
