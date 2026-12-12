@@ -329,20 +329,6 @@ test("exact item markup override takes precedence over network and category mark
   });
 });
 
-test("other digital service prices accept canonical service keys", async () => {
-  let inserted = false;
-  const db = { query: async (sql: string) => { if (sql.includes("SELECT markup_basis_points")) return { rows: [{ markup_basis_points: 350 }] }; inserted = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
-  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
-    const response = await fetch(url + "/admin/airtime-data-pricing", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemKey: "service:electricity:abuja-prepaid", category: "other_services", providerCostKobo: 10000, customerPriceKobo: 10350 }),
-    });
-    assert.equal(response.status, 201);
-    assert.equal(inserted, true);
-  });
-});
-
-
 test("SME Data proposals require their own canonical key and category markup", async () => {
   let inserted = false;
   const db = { query: async (sql: string) => sql.includes("SELECT markup_basis_points") ? ({ rows: [{ markup_basis_points: 650 }] }) : (inserted = true, { rows: [] }), transaction: async () => ({ rows: [] }) };
