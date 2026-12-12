@@ -18,29 +18,27 @@
     const hero=$(".dash-hero"),panel=$("#wallet-account-panel");
     if(!hero||!panel)return;
     panel.dataset.unavailable=String(!panel.querySelector('[data-account-number="true"]'));
-    const strip=$(".customer-wallet-strip");
-    // Keep the live balance and Add Money control together immediately below Welcome Back.
-    if(strip&&hero.nextElementSibling!==strip)hero.insertAdjacentElement("afterend",strip);
-    // The dedicated bank account follows the wallet balance/funding strip.
-    if(panel.previousElementSibling!==strip)strip?.insertAdjacentElement("afterend",panel);
-    else if(!strip&&panel.previousElementSibling!==hero)hero.insertAdjacentElement("afterend",panel);
+    // Keep dedicated bank details below the complete Welcome Back and wallet area.
+    if(hero.nextElementSibling!==panel)hero.insertAdjacentElement("afterend",panel);
     const activity=$("#open-my-activity");
     if(activity&&panel.nextElementSibling!==activity)panel.insertAdjacentElement("afterend",activity);
   }
   function setupWallet(){
-    const hero=$(".dash-hero"),stats=$("#wallet>.dash-stats"),balance=stats?.querySelector(".dash-stat");
-    if(!hero||!stats||!balance)return;
-    let strip=$(".customer-wallet-strip");
-    if(!strip){
-      strip=make("div",{class:"customer-wallet-strip","aria-label":"Wallet balance and funding"});
-      balance.remove();strip.append(balance);
-      const add=make("button",{type:"button",class:"account-action",id:"open-wallet-funding"},"＋ Add money");
-      strip.append(add);
-      dialog("wallet-funding-dialog","Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.");
-      // Resolve the live dialog on each click: the wallet renderer may replace it after balance loads.
-      add.addEventListener("click",()=>document.querySelector("#wallet-funding-dialog")?.showModal());
-      hero.insertAdjacentElement("afterend",strip);
+    const hero=$(".dash-hero"),walletHero=$("#wallet-hero-wallet"),stats=$("#wallet>.dash-stats");
+    if(!hero||!walletHero||!stats)return;
+    // The welcome panel owns the first-screen wallet balance; do not leave it down in Wallet.
+    const balance=stats.querySelector(".dash-stat")||walletHero.querySelector("#wallet-balance")?.closest(".dash-stat");
+    if(balance&&balance.parentElement!==walletHero){
+      balance.remove();
+      walletHero.insertBefore(balance,walletHero.querySelector("#open-wallet-funding"));
     }
+    let add=$("#open-wallet-funding");
+    if(!add){
+      add=make("button",{type:"button",class:"account-action",id:"open-wallet-funding"},"＋ Add money");
+      add.addEventListener("click",()=>document.querySelector("#wallet-funding-dialog")?.showModal());
+      walletHero.append(add);
+    }
+    dialog("wallet-funding-dialog","Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.");
     const panel=$("#wallet-account-panel");
     if(panel)placeWalletAccount();
     const funding=$("#wallet-funding-panel");
