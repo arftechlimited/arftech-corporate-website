@@ -416,3 +416,62 @@
   .store-product-inline-links .store-enquire-button{font-size:8px}
   .store-product-actions .store-pay-button{min-height:28px;font-size:7px}
 }
+
+
+/* Final mobile refinement: give product photos a clear, generous square frame
+   and keep the two product links together on one unbroken line. */
+@media(max-width:640px){
+  .store-product-image{
+    display:grid!important;
+    place-items:center!important;
+    width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    aspect-ratio:1 / 1!important;
+    padding:6px!important;
+    overflow:hidden!important;
+    background:#f4f7f3!important;
+  }
+  .store-product-image .store-product-main-image{
+    display:block!important;
+    width:100%!important;
+    height:100%!important;
+    min-width:0!important;
+    min-height:0!important;
+    max-width:100%!important;
+    max-height:100%!important;
+    object-fit:contain!important;
+    object-position:center center!important;
+  }
+  .store-product-inline-links{
+    display:flex!important;
+    flex-flow:row nowrap!important;
+    align-items:center!important;
+    justify-content:flex-start!important;
+    gap:8px!important;
+    width:100%!important;
+    min-width:0!important;
+    white-space:nowrap!important;
+  }
+  .store-product-inline-links > .store-details-button,
+  .store-product-inline-links > .store-enquire-button{
+    display:inline-flex!important;
+    flex:0 0 auto!important;
+    align-items:center!important;
+    align-self:center!important;
+    min-width:0!important;
+    min-height:18px!important;
+    margin:0!important;
+    padding:0!important;
+    white-space:nowrap!important;
+    font-size:clamp(7px,2.2vw,9px)!important;
+    line-height:1.2!important;
+  }
+}
+@media(max-width:380px){
+  .store-product-image{padding:5px!important}
+  .store-product-inline-links{gap:6px!important}
+  .store-product-inline-links > .store-details-button,
+  .store-product-inline-links > .store-enquire-button{font-size:7px!important}
+}
