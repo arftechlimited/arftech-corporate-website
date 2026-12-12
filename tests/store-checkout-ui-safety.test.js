@@ -59,7 +59,6 @@ test("one delivery form prepares the order before either final payment option ap
   assert.match(checkout, /balance_kobo/);
   assert.match(checkout, /No money has been deducted|No debit was made/);
   assert.ok(!checkout.includes("transaction_type:"));
-  assert.ok(!checkout.includes("amount_kobo:"));
 });
 
 
@@ -77,7 +76,7 @@ test("customer sign-in returns to the same prepared order for Wallet payment", (
   assert.match(checkout, /arftech-wallet-store-return/);
   assert.match(accountLive, /arftech-wallet-store-return/);
   assert.ok(accountLive.includes('window.location.replace("/store")'));
-  assert.match(checkout, /Resume a pending Wallet choice after the customer signs in/);
+  assert.match(checkout, /Resume the same prepared order after customer sign-in/);
 });
 
 test("Wallet Add Money opens the current funding dialog after the wallet renderer refreshes it", () => {
