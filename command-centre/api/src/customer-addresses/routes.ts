@@ -55,7 +55,7 @@ export function createCustomerShippingAddressesRouter(options: {
     res.setHeader("Cache-Control", "no-store");
     const baseUrl = options.platformApiBaseUrl?.trim();
     const secret = options.serviceSecret;
-    if (!baseUrl || !secret || secret.length < 32 || !options.auditSink) {
+    if (!baseUrl || !secret || secret.length < 32 || !options.auditSink || !options.fetcher) {
       res.status(503).json({ error: "customer_shipping_addresses_not_configured" });
       return;
     }
@@ -76,7 +76,7 @@ export function createCustomerShippingAddressesRouter(options: {
       if (rawQuery) upstreamUrl.searchParams.set("q", rawQuery);
       if (cursor) upstreamUrl.searchParams.set("cursor", cursor);
 
-      const upstream = await (options.fetcher ?? fetch)(upstreamUrl, {
+      const upstream = await options.fetcher(upstreamUrl, {
         method: "GET",
         headers: { "x-arftech-customer-addresses-secret": secret, Accept: "application/json" },
         cache: "no-store",
