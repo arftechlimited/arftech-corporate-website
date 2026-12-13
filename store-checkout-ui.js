@@ -3,7 +3,11 @@
   const productRoot = document.querySelector("#store-products");
   if (!productRoot) return;
 
-  const apiBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
+  const isStorePreview = window.location.hostname === "arftech-store-ui-review.pages.dev" ||
+    window.location.hostname.endsWith(".arftech-store-ui-review.pages.dev");
+  const apiBase = isStorePreview
+    ? "https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev"
+    : document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
   const $ = (selector) => dialog.querySelector(selector);
   const dialog = document.createElement("dialog");
   dialog.className = "store-checkout-dialog";
