@@ -376,10 +376,8 @@ async function loadPublicCatalogue(){
   const isStorePreview = window.location.hostname === "arftech-store-ui-review.pages.dev" ||
     window.location.hostname.endsWith(".arftech-store-ui-review.pages.dev");
   const previewCatalogueBase = isStorePreview ? window.location.origin : "";
-  const bases = [
-    previewCatalogueBase || document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\/$/, ""),
-    previewCatalogueBase || document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "")
-  ].filter(Boolean);
+  const catalogueBase = previewCatalogueBase ||
+    document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\/$/, "") || "";
   const platformBase = isStorePreview
     ? "https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev"
     : document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
@@ -409,7 +407,7 @@ async function loadPublicCatalogue(){
     }
   })();
 
-  if (!bases.length) {
+  if (!catalogueBase) {
     productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';
     return;
   }
@@ -435,9 +433,9 @@ async function loadPublicCatalogue(){
 
   let products;
   try {
-    // Try the configured catalogue and API origins concurrently. A slow first
-    // origin must not hold up a healthy fallback for another 12 seconds.
-    products = await Promise.any([...new Set(bases)].map(requestCatalogue));
+    // Catalogue reads use only the dedicated public catalogue service.
+    // The platform API is reserved for checkout, wallet and customer operations.
+    products = await requestCatalogue(catalogueBase);
   } catch (error) {
     console.warn("ARFTECH catalogue could not be loaded from configured production endpoints.", error);
     productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>The product catalogue is temporarily unavailable.</h3><p>The page is still working. Please try again shortly, or contact <a href="mailto:info@arftech.com.ng">info@arftech.com.ng</a> for the current product list.</p><button class="store-enquire-button" type="button" id="store-retry">Retry catalogue</button></div>';
