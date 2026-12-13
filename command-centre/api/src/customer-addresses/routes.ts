@@ -55,7 +55,7 @@ export function createCustomerShippingAddressesRouter(options: {
     res.setHeader("Cache-Control", "no-store");
     const baseUrl = options.platformApiBaseUrl?.trim();
     const secret = options.serviceSecret;
-    if (!baseUrl || !secret || secret.length < 32) {
+    if (!baseUrl || !secret || secret.length < 32 || !options.auditSink) {
       res.status(503).json({ error: "customer_shipping_addresses_not_configured" });
       return;
     }
