@@ -82,7 +82,7 @@
   addressButton.type = "button";
   addressButton.className = "store-address-launch";
   addressButton.textContent = "Update your shipping address";
-  if (storeToolbar) storeToolbar.insertBefore(addressButton, storeToolbar.firstChild);
+  if (storeToolbar) storeToolbar.insertBefore(addressButton, storeToolbar.querySelector(".store-sort-control"));
   const addressDialog = document.createElement("dialog");
   addressDialog.className = "store-checkout-dialog store-address-dialog";
   addressDialog.setAttribute("aria-labelledby", "store-address-title");
