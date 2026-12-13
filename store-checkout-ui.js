@@ -551,6 +551,32 @@
     cleanUrl.searchParams.delete("trxref");
     window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
   }
+  async function verifyReturnedWalletReceipt() {
+    const params = new URLSearchParams(window.location.search);
+    const orderNumber = params.get("wallet_receipt");
+    if (!orderNumber || !/^ARF-[A-Z0-9-]{8,40}$/i.test(orderNumber)) return;
+    showPanel("receipt");
+    dialog.showModal();
+    $("[data-receipt-download]").hidden = true;
+    $("[data-receipt-status]").textContent = "Loading your verified ARFTECH Wallet receipt…";
+    try {
+      state.customerToken = await getCustomerToken();
+      const result = await request("/api/customer/orders/" + encodeURIComponent(orderNumber) + "/store-checkout");
+      const order = result.order || {};
+      if (order.payment_status !== "paid" || String(order.payment_method || order.payment_provider).toLowerCase() !== "wallet") {
+        throw new Error("A confirmed ARFTECH Wallet payment receipt was not found for this order.");
+      }
+      state.orderId = order.id;
+      renderPaidReceipt(order, "wallet", "Your ARFTECH Wallet payment is confirmed. Download your receipt below. The payment confirmation email is being processed.");
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("wallet_receipt");
+      window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    } catch (error) {
+      $("[data-receipt-status]").textContent = error.message || "We could not load this Wallet receipt. Sign in to the customer account that paid for the order and try again.";
+      $("[data-receipt-retry]").hidden = true;
+    }
+  }
+
   $("[data-receipt-download]").addEventListener("click", () => {
     if (!state.receiptOrder) return;
     try {
@@ -940,6 +966,7 @@
 
   // Paystack returns to store.html?store_order=...; verify with the session capability.
   verifyReturnedGuestPayment();
+  void verifyReturnedWalletReceipt();
 
   // Resume the same prepared order after customer sign-in.
   const pendingWalletOrder = sessionStorage.getItem("arftech-pending-wallet-order");
