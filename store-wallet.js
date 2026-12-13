@@ -13,8 +13,10 @@
   wallet.setAttribute("aria-label", "ARFTECH customer wallet");
   wallet.innerHTML = '<span class="store-wallet-balance" data-store-wallet-balance>Wallet: Sign in</span><a class="store-wallet-add" href="account.html#wallet">Add money</a><span class="store-wallet-status" data-store-wallet-status role="status" aria-live="polite"></span>';
 
-  const cartButton = toolbar.querySelector(".store-cart-launch");
-  if (cartButton) cartButton.insertAdjacentElement("afterend", wallet);
+  const resultsHeading = toolbar.querySelector(".store-results-heading");
+  const resultCount = resultsHeading?.querySelector("#store-result-count");
+  if (resultsHeading && resultCount) resultCount.insertAdjacentElement("afterend", wallet);
+  else if (resultsHeading) resultsHeading.append(wallet);
   else toolbar.append(wallet);
 
   const dialog = document.createElement("dialog");
