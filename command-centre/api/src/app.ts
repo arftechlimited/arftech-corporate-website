@@ -62,7 +62,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       // Never trust a caller-supplied X-Forwarded-For value here.
       const clientIp = req.get("cf-connecting-ip") ?? req.socket.remoteAddress;
       // express-rate-limit requires IPv6 subnet normalization for custom keys.
-      return clientIp ? ipKeyGenerator(clientIp) : "unknown";
+      return clientIp ? `cf:${ipKeyGenerator(clientIp)}` : "cf:unknown";
     },
     // Client identity is taken from Cloudflare's trusted cf-connecting-ip header above.
     // This Worker adapter does not expose Express's conventional socket IP, so disable
