@@ -88,6 +88,7 @@ async function openStore({ multi = false, openCart = true } = {}) {
 
 test('browser E2E: multi-product guest Paystack checkout quotes once and requires acceptance', async () => {
   const page = await openStore({multi:true,openCart:false})
+  await page.locator('[data-checkout-id="22222222-2222-4222-8222-222222222222"]').click()
   const calls=[]
   let quoteAccepted=false
   const orderId='11111111-1111-4111-8111-111111111111'
@@ -128,7 +129,6 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
   })
   await page.locator('.store-cart-launch').click()
   await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
-  await page.locator('[data-cart-plus="22222222-2222-4222-8222-222222222222"]').click()
   await page.locator('[data-accept-quote]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-order-totals]').innerText(),/₦3,350\.00/)
   await page.route('https://checkout.paystack.com/**', route => route.fulfill({status:200,contentType:'text/html',body:'Paystack test checkout'}))
@@ -421,7 +421,7 @@ test('browser E2E: guest saves a reusable shipping address and checkout shows th
   await page.locator('[data-checkout-edit-address]').click()
   await page.locator('[data-saved-address-form] input[name="line1"]').fill('18 Updated Guest Road')
   await page.locator('[data-saved-address-form] button[type="submit"]').click()
-  await page.waitForFunction(() => document.querySelector('[data-saved-address-text]')?.textContent.includes('18 Updated Guest Road'))
-  assert.match(await page.locator('[data-saved-address-text]').innerText(),/18 Updated Guest Road/)
+  await page.waitForFunction(() => document.querySelector('[data-checkout-address-text]')?.textContent.includes('18 Updated Guest Road'))
+  assert.match(await page.locator('[data-checkout-address-text]').innerText(),/18 Updated Guest Road/)
   await page.close()
 })
