@@ -236,6 +236,15 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
         items:[{product_name:'E2E Store Product',quantity:1,line_total_kobo:10000}]
       }})});return
     }
+    if(path==='/api/customer/orders/ARF-E2E-SHARED/store-checkout'&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{
+        id:orderId,order_number:'ARF-E2E-SHARED',payment_status:'paid',payment_method:'wallet',
+        payment_reference:'arftech-store-wallet:test-reference',payment_amount_kobo:12500,
+        subtotal_kobo:10000,delivery_total_kobo:2500,grand_total_kobo:12500,
+        stock_commit_status:'reconciliation_required',
+        items:[{product_name:'E2E Store Product',quantity:1,line_total_kobo:10000}]
+      }})});return
+    }
     if(path===`/api/customer/wallet`&&method==='GET') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({wallet:{balance_kobo:'50000'}})});return
     }
@@ -277,6 +286,10 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
   await page.locator('[data-receipt-download]').click()
   const download=await downloadPromise
   assert.match(download.suggestedFilename(),/ARFTECH-Receipt-ARF-E2E-SHARED\.pdf/)
+  await page.goto(base+'/store.html?wallet_receipt=ARF-E2E-SHARED')
+  await page.locator('[data-receipt-panel]').waitFor({state:'visible'})
+  assert.match(await page.locator('[data-receipt-content]').innerText(),/ARF-E2E-SHARED/)
+  assert.equal(new URL(page.url()).searchParams.has('wallet_receipt'),false)
   assert.ok(calls.some(x=>x.path==='/api/store/guest-checkout'&&x.method==='POST'))
   assert.ok(calls.some(x=>x.path.endsWith('/wallet/claim-guest')&&x.method==='POST'))
   const confirmation=calls.find(x=>x.path.endsWith('/wallet/confirm'))
