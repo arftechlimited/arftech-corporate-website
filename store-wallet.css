@@ -1,4 +1,4 @@
-.store-wallet-inline{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 14px;padding:0 2px;font:600 11px "DM Sans",sans-serif;color:#26352a}
+.store-wallet-inline{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 0 10px;padding:0 2px;font:600 11px "DM Sans",sans-serif;color:#26352a}
 .store-wallet-balance{font-size:11px;font-weight:700;white-space:nowrap}
 .store-wallet-add{border:0;background:none;padding:2px 0;color:#087b42;text-decoration:underline;text-underline-offset:3px;font:700 11px "DM Sans",sans-serif;cursor:pointer}
 .store-wallet-status{flex-basis:100%;font-size:10px;font-weight:400;color:#8a5b20}
@@ -17,4 +17,4 @@
 .store-wallet-dialog-status{min-height:18px;margin:0;color:#8a5b20;font-size:11px;line-height:1.5}
 .store-wallet-submit{min-height:46px;padding:12px 14px;border:0;border-radius:8px;background:#101612;color:#fff;font:700 12px Manrope,sans-serif;cursor:pointer}
 .store-wallet-submit:disabled{opacity:.6;cursor:wait}
-@media(max-width:640px){.store-wallet-inline{gap:7px;margin:0 0 12px}.store-wallet-balance,.store-wallet-add{font-size:10px}.store-wallet-dialog{padding:18px}}
+@media(max-width:640px){.store-wallet-inline{gap:6px;margin-left:7px}.store-wallet-balance,.store-wallet-add{font-size:10px}.store-wallet-dialog{padding:18px}}
