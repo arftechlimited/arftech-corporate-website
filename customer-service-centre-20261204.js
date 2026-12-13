@@ -103,15 +103,34 @@
     let actions=$("#customer-service-actions");
     if(!actions){
       actions=make("div",{id:"customer-service-actions",class:"customer-service-actions","aria-label":"Quick purchase actions"});
-      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Data","Browse data bundles","⌁"],["nin","NIN","Verification and related requests","ID"],["bvn","BVN","Verification and related requests","ID"]];
+      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Data","Browse data bundles","⌁"],["bvn","BVN","Verification and related requests","ID"],["nin","NIN","Verification and related requests","ID"],["utility","Utility","Electricity and cable TV","ϟ"],["education","Education","Education PINs and learning services","ED"]];
       definitions.forEach(([key,label,detail,icon])=>{
         const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
         const copy=make("span");copy.append(make("strong",{},label),make("small",{},detail));button.append(copy);
-        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"Buy mobile data":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose a network, find a bundle and review the purchase.":"Choose a self-service option or submit a request for an assisted identity service.");
+        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"Buy mobile data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose a network, find a bundle and review the purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
         if(key==="airtime"||key==="data"){
           const section=$("#"+(key==="airtime"?"airtime-purchase":"data-purchase"));
           if(section)d.append(section);
+        }else if(key==="utility"||key==="education"){
+          const section=make("section",{class:"customer-category-services"});
+          const intro=make("p",{class:"customer-category-intro"},"Only self-service products belong here. Services are shown as coming soon until Arewa Smart provider availability, customer pricing and secure payment checks are confirmed.");
+          section.append(intro);
+          const options=key==="utility"?[
+            ["Electricity payment","Prepaid and postpaid electricity tokens and bill payments."],
+            ["Cable TV","DStv, GOtv and StarTimes subscriptions."]
+          ]:[
+            ["Education PINs","JAMB, WAEC and NECO examination PINs."]
+          ];
+          options.forEach(([name,description])=>{
+            const item=make("article",{class:"customer-category-service"});
+            const copy=make("div");
+            copy.append(make("strong",{},name),make("small",{},description));
+            const status=make("span",{class:"customer-category-status"},"Coming soon");
+            item.append(copy,status);section.append(item);
+          });
+          const note=make("p",{class:"customer-category-note","role":"status"},"No service request was submitted and no wallet charge was made. Additional products will be added only after checking the existing catalogue to prevent duplicates.");
+          section.append(note);d.append(section);
         }else{
           const group=(heading,items,request=false)=>{
             const section=make("section",{class:"identity-service-group"});
