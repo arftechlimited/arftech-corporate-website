@@ -36,11 +36,11 @@ after(async () => {
 
 async function openStore({ multi = false } = {}) {
   const page = await browser.newPage()
-  await page.route('https://feature-store-saved-shipping.arftech-store-ui-review.pages.dev/**', route =>
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
   const savedAddress={recipient:'E2E Saved Address',phone:'08012345678',line1:'3 Test Road',city:'Abuja',state:'FCT',lga:'Abuja Municipal',postalCode:'',deliveryNote:''}
   await page.addInitScript(() => localStorage.setItem('arftech-guest-shipping-address-token','G'.repeat(43)))
-  await page.route('https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),path=new URL(req.url()).pathname,method=req.method()
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
@@ -60,7 +60,7 @@ async function openStore({ multi = false } = {}) {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   const catalogueLoaded = page.waitForResponse(response =>
-    response.url().startsWith('https://feature-store-saved-shipping.arftech-store-ui-review.pages.dev/'))
+    response.url().startsWith('https://catalogue-api.arftech.com.ng/'))
   const checkoutStatusLoaded = page.waitForResponse(response =>
     response.url().endsWith('/api/store/checkout/status'))
   await page.goto(base + '/store.html')
@@ -90,7 +90,7 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
   let quoteAccepted=false
   const orderId='11111111-1111-4111-8111-111111111111'
   await page.locator('[data-cart-plus="22222222-2222-4222-8222-222222222222"]').click()
-  await page.route('https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(), url=new URL(req.url()), path=url.pathname, method=req.method()
     calls.push({path,method,body:req.postDataJSON?.()})
     if(method==='OPTIONS') {
@@ -146,11 +146,11 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
   await page.addInitScript(({id,access}) => {
     localStorage.setItem('arftech-guest-order-'+id,access)
   }, {id:orderId,access:token})
-  await page.route('https://feature-store-saved-shipping.arftech-store-ui-review.pages.dev/**', route =>
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
-  await page.route('https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
@@ -188,7 +188,7 @@ test('browser E2E: final Wallet choice claims the same prepared guest order and 
   let quoteAccepted=false
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
     route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
-  await page.route('https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization'],guest:req.headers()['x-guest-order-access']})
     if(method==='OPTIONS') {
@@ -258,14 +258,14 @@ test('browser E2E: final Wallet choice claims the same prepared guest order and 
 
 test('browser E2E: direct checkout opens one selected product without changing the cart', async () => {
   const page = await browser.newPage()
-  await page.route('https://feature-store-saved-shipping.arftech-store-ui-review.pages.dev/**', route =>
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
-  await page.route('https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev/api/store/checkout/status', route =>
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   const catalogueLoaded = page.waitForResponse(response =>
-    response.url().startsWith('https://feature-store-saved-shipping.arftech-store-ui-review.pages.dev/'))
+    response.url().startsWith('https://catalogue-api.arftech.com.ng/'))
   const checkoutStatusLoaded = page.waitForResponse(response =>
     response.url().endsWith('/api/store/checkout/status'))
   await page.goto(base + '/store.html')
@@ -295,9 +295,9 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
     {id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',name:'Purchasable product',price:'100.00',stockQuantity:3,paymentEnabled:true,category:'Agriculture',description:'Available for checkout'},
     {id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',name:'Payment disabled product',price:'100.00',stockQuantity:3,paymentEnabled:false,category:'Agriculture',description:'Not enabled for online payment'},
   ]
-  await page.route('https://feature-store-saved-shipping.arftech-store-ui-review.pages.dev/**', route =>
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products})}))
-  await page.route('https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev/api/store/checkout/status', route =>
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
@@ -325,9 +325,9 @@ test('browser E2E: catalogue purchase controls remain visible while checkout is 
     price:'100.00',stockQuantity:8,paymentEnabled:true,category:'Agriculture',
     description:'A published product with stock and price'
   }]
-  await page.route('https://feature-store-saved-shipping.arftech-store-ui-review.pages.dev/**', route =>
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products})}))
-  await page.route('https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev/api/store/checkout/status', route =>
+  await page.route('https://api.arftech.com.ng/api/store/checkout/status', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:false,walletEnabled:false,available:false})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
@@ -355,13 +355,13 @@ test('browser E2E: guest saves a reusable shipping address and checkout shows th
   const page = await browser.newPage()
   const calls=[]
   let savedAddress=null
-  await page.route('https://feature-store-saved-shipping.arftech-store-ui-review.pages.dev/**', route =>
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
     route.fulfill({status:503,contentType:'text/plain',body:'Guest checkout does not require customer authentication'}))
-  await page.route('https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev/**', async route => {
+  await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
