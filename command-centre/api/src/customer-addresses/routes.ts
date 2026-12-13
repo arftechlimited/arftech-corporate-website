@@ -47,6 +47,7 @@ export function createCustomerShippingAddressesRouter(options: {
   platformApiBaseUrl?: string;
   serviceSecret?: string;
   auditSink?: AuditSink;
+  fetcher?: typeof fetch;
 }) {
   const router = Router();
 
@@ -75,7 +76,7 @@ export function createCustomerShippingAddressesRouter(options: {
       if (rawQuery) upstreamUrl.searchParams.set("q", rawQuery);
       if (cursor) upstreamUrl.searchParams.set("cursor", cursor);
 
-      const upstream = await fetch(upstreamUrl, {
+      const upstream = await (options.fetcher ?? fetch)(upstreamUrl, {
         method: "GET",
         headers: { "x-arftech-customer-addresses-secret": secret, Accept: "application/json" },
         cache: "no-store",
