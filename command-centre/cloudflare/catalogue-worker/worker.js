@@ -3,7 +3,8 @@ import pg from "pg";
 const { Client } = pg;
 const ALLOWED_ORIGINS = new Set([
   "https://arftech.com.ng",
-  "https://www.arftech.com.ng"
+  "https://www.arftech.com.ng",
+  "https://design-premium-store-product.arftech-store-ui-review.pages.dev"
 ]);
 const PUBLIC_PRODUCTS_SQL = `
   SELECT
