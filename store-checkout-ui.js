@@ -22,41 +22,9 @@
       <button class="store-checkout-close" type="button" aria-label="Close checkout">×</button>
     </div>
     <div class="store-checkout-product" data-checkout-product></div>
-    <section class="store-checkout-form-panel" data-checkout-form-panel hidden>
-      <h3 data-form-title>Delivery and contact details</h3>
-      <p class="store-checkout-help">Enter where the order should be delivered. ARFTECH will confirm the delivery charge before payment.</p>
-            <button type="button" class="store-add-saved-address" data-add-saved-address>Save your shipping address first</button>
-      <div class="store-saved-address-summary" data-saved-address-summary hidden>
-        <div><strong>Saved delivery address</strong><p data-saved-address-text></p></div>
-        <button type="button" data-edit-saved-address>Edit</button>
-      </div>
-<form data-guest-form>
-        <label>Full name<input name="fullName" autocomplete="name" required maxlength="120"></label>
-        <div class="store-checkout-form-row">
-          <label>Phone number<input name="phone" type="tel" autocomplete="tel" required maxlength="24"></label>
-          <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
-        </div>
-        <label>Street address<input name="address" autocomplete="street-address" required maxlength="220"></label>
-        <div class="store-checkout-form-row">
-          <label>City / town<input name="city" autocomplete="address-level2" required maxlength="100"></label>
-          <label>State
-            <select name="state" autocomplete="address-level1" required>
-              <option value="">Loading Nigerian states…</option>
-            </select>
-          </label>
-        </div>
-        <label>Local Government Area (LGA)
-          <select name="lga" autocomplete="address-level3" required disabled>
-            <option value="">Choose a state first</option>
-          </select>
-        </label>
-        <label>Postcode <span>(optional)</span><input name="postcode" autocomplete="postal-code" maxlength="16"></label>
-        <label>Delivery instructions <span>(optional)</span><textarea name="deliveryNote" rows="2" maxlength="220"></textarea></label>
-        <button class="store-checkout-primary" type="submit">Prepare order <b>↗</b></button>
-      </form>
-    </section>
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
+      <div class="store-saved-address-summary" data-checkout-address-summary hidden><div><strong>Delivering to your saved address</strong><p data-checkout-address-text></p></div><button type="button" data-checkout-edit-address>Update address</button></div>
       <div class="store-checkout-totals" data-order-totals></div>
       <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s verified dispatch location. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options" hidden><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast disabled aria-disabled="true">Fast delivery (not available yet)</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Confirm delivery total <b>↗</b></button>
@@ -297,8 +265,8 @@
     const data = await response.json();
     const lgaTotal = Array.isArray(data.states) ? data.states.reduce((sum, state) => sum + (Array.isArray(state.lgas) ? state.lgas.length : 0), 0) : 0;
     if (data.stateCount !== 37 || data.lgaCount !== 774 || data.states.length !== 37 || lgaTotal !== 774) throw new Error("nigeria_location_data_invalid");
-    ["[data-guest-form]", "[data-saved-address-form]"].forEach(selector => {
-      const form = selector === "[data-saved-address-form]" ? addressDialog.querySelector(selector) : $(selector);
+    ["[data-saved-address-form]"].forEach(selector => {
+      const form = addressDialog.querySelector(selector);
       const stateSelect = form?.elements.namedItem("state");
       const lgaSelect = form?.elements.namedItem("lga");
       if (!stateSelect || !lgaSelect) return;
@@ -318,8 +286,8 @@
     });
   }
   setupNigeriaLocationFields().catch(() => {
-    ["[data-guest-form]", "[data-saved-address-form]"].forEach(selector => {
-      const form = selector === "[data-saved-address-form]" ? addressDialog.querySelector(selector) : $(selector);
+    ["[data-saved-address-form]"].forEach(selector => {
+      const form = addressDialog.querySelector(selector);
       if (!form) return;
       form.querySelectorAll('select[name="state"],select[name="lga"],button[type="submit"]').forEach(control => { control.disabled = true; });
     });
@@ -329,74 +297,57 @@
   function applySavedShippingAddressToCheckout(address) {
     if (!address || typeof address !== "object") return;
     state.savedShippingAddress = address;
-    const form = $("[data-guest-form]");
-    const values = {fullName:address.shipping_recipient_name ?? address.recipient,email:address.email,phone:address.shipping_phone_number ?? address.phone,address:address.shipping_address_line1 ?? address.line1,city:address.shipping_city ?? address.city,state:address.shipping_state ?? address.state,lga:address.shipping_lga ?? address.lga,postcode:address.shipping_postal_code ?? address.postalCode,deliveryNote:address.shipping_delivery_note ?? address.deliveryNote};
-    for (const [name,value] of Object.entries(values)) {
-      const field=form?.elements.namedItem(name);
-      if(field && value) field.value=value;
-    }
-    const stateField=form?.elements.namedItem("state");
-    if(stateField?.value) stateField.dispatchEvent(new Event("change"));
-    const lgaField=form?.elements.namedItem("lga");
-    if(lgaField && (address.shipping_lga || address.lga)) lgaField.value=address.shipping_lga || address.lga;
-    const summary = $("[data-saved-address-summary]");
-    const recipient = address.shipping_recipient_name || address.recipient || "";
-    const phone = address.shipping_phone_number || address.phone || "";
-    const line1 = address.shipping_address_line1 || address.line1 || "";
-    const city = address.shipping_city || address.city || "";
-    const lga = address.shipping_lga || address.lga || "";
-    const stateName = address.shipping_state || address.state || "";
-    const note = address.shipping_delivery_note || address.deliveryNote || "";
-    $("[data-saved-address-text]").textContent = [recipient,phone,line1,[city,lga,stateName].filter(Boolean).join(", "),note].filter(Boolean).join(" · ");
+    const recipient = address.shipping_recipient_name ?? address.recipient ?? "";
+    const phone = address.shipping_phone_number ?? address.phone ?? "";
+    const line1 = address.shipping_address_line1 ?? address.line1 ?? "";
+    const city = address.shipping_city ?? address.city ?? "";
+    const lga = address.shipping_lga ?? address.lga ?? "";
+    const stateName = address.shipping_state ?? address.state ?? "";
+    const note = address.shipping_delivery_note ?? address.deliveryNote ?? "";
+    const summary = $("[data-checkout-address-summary]");
+    $("[data-checkout-address-text]").textContent = [recipient,phone,line1,[city,lga,stateName].filter(Boolean).join(", "),address.email || "",note].filter(Boolean).join(" · ");
     if (summary) summary.hidden = false;
-    $("[data-add-saved-address]").hidden = true;
-    for (const name of ["fullName","phone","address","city","state","lga","postcode","deliveryNote"]) {
-      const field=form?.elements.namedItem(name);
-      if(field?.closest("label")) field.closest("label").hidden = true;
-    }
-  }
-  function showCheckoutAddressEditor() {
-    const form = $("[data-guest-form]");
-    state.savedShippingAddress = null;
-    const summary = $("[data-saved-address-summary]");
-    if (summary) summary.hidden = true;
-    $("[data-add-saved-address]").hidden = false;
-    for (const name of ["fullName","phone","address","city","state","lga","postcode","deliveryNote"]) {
-      const field=form?.elements.namedItem(name);
-      if(field?.closest("label")) field.closest("label").hidden = false;
-    }
   }
 
   async function prefillCheckoutFromSavedAddress() {
     const guestToken = localStorage.getItem("arftech-guest-shipping-address-token");
     const customerAddressSaved = localStorage.getItem("arftech-customer-shipping-address-saved") === "1";
-    // Avoid triggering an auth-provider load for a first-time guest who has no saved address yet.
-    if (!state.customerToken && !guestToken && !customerAddressSaved) { status("Please save your shipping address using the catalogue address button before continuing to checkout."); return; }
+    if (!state.customerToken && !guestToken && !customerAddressSaved) {
+      status("No saved shipping address found. Use “Update your shipping address” on the catalogue before checkout.");
+      return false;
+    }
     try {
-      let p = {};
+      let address = null;
       if (state.customerToken || customerAddressSaved) {
         state.customerToken = state.customerToken || await getCustomerToken();
         const result = await request("/api/customer/profile");
-        p = result.profile || {};
+        const p = result.profile || {};
+        address = p.shipping_address_line1 ? {
+          shipping_recipient_name:p.shipping_recipient_name,email:p.email,
+          shipping_phone_number:p.shipping_phone_number,shipping_address_line1:p.shipping_address_line1,
+          shipping_city:p.shipping_city,shipping_state:p.shipping_state,shipping_lga:p.shipping_lga,
+          shipping_postal_code:p.shipping_postal_code,shipping_delivery_note:p.shipping_delivery_note
+        } : null;
       } else {
-        const result = await request("/api/store/guest-address", {
-          headers:{"X-Guest-Address-Access":guestToken}
-        });
-        p = result.address || {};
+        const result = await request("/api/store/guest-address",{headers:{"X-Guest-Address-Access":guestToken}});
+        address = result.address || null;
       }
-      if (p.shipping_address_line1 || p.line1) {
-        applySavedShippingAddressToCheckout(p);
-        status("Your saved delivery address is loaded. Use Edit if you need to change it.");
-      } else {
-        showCheckoutAddressEditor();
-        status("No saved shipping address was found. Please add it using the catalogue address button before continuing.");
+      if (!address || !(address.shipping_address_line1 || address.line1) || !address.email) {
+        state.savedShippingAddress = null;
+        status("No complete saved shipping address was found. Please update it from the catalogue before checkout.");
+        return false;
       }
-    } catch { /* A saved-address service issue does not block existing guest checkout. */ }
+      applySavedShippingAddressToCheckout(address);
+      return true;
+    } catch(error) {
+      state.savedShippingAddress = null;
+      status("We could not load your saved shipping address ("+(error.message||"service unavailable")+"). No order was created.");
+      return false;
+    }
   }
 
   const stopPolling = () => { if (state.pollTimer) clearTimeout(state.pollTimer); state.pollTimer = null; };
   const showPanel = (name) => {
-    $("[data-checkout-form-panel]").hidden = name !== "form";
     $("[data-quote-panel]").hidden = name !== "quote";
     $("[data-receipt-panel]").hidden = name !== "receipt";
   };
@@ -473,10 +424,8 @@
     state.checkoutItems = null;
     state.product = state.cart[0];
     renderCart();
-    status("Enter your delivery details. You will choose Paystack or ARFTECH Digital Wallet after reviewing the final total.");
-    showPanel("form");
     dialog.showModal();
-    void prefillCheckoutFromSavedAddress();
+    void beginSavedAddressCheckout();
   });
 
 
@@ -605,9 +554,8 @@
       state.checkoutItems = [{ ...product, quantity: 1 }];
       state.product = product;
       renderCart();
-      showPanel("form");
-      status("Complete the delivery form. You will choose your payment method after the delivery total is confirmed.");
       dialog.showModal();
+      void beginSavedAddressCheckout();
       return;
     }
     state.checkoutItems = null;
@@ -664,69 +612,46 @@
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
   $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
 
-  $("[data-guest-form]").addEventListener("submit", async event => {
-    if (!state.savedShippingAddress) {
-      event.preventDefault();
-      status("Please save your shipping address using the catalogue address button before preparing your order. No order or payment has been created.");
+  async function beginSavedAddressCheckout() {
+    stopPolling();
+    state.orderId=null; state.accessToken=null; state.guestIdempotencyKey=null;
+    showPanel("quote");
+    $("[data-order-totals]").innerHTML="";
+    $("[data-final-payment]").hidden=true;
+    $("[data-accept-quote]").hidden=true;
+    $("[data-quote-status]").textContent="Loading your saved delivery address…";
+    if (!await prefillCheckoutFromSavedAddress()) {
+      $("[data-quote-status]").textContent="Checkout is paused. Update your shipping address from the catalogue, then select Checkout again.";
       return;
     }
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (!form.reportValidity()) return;
     sessionStorage.removeItem("arftech-last-store-receipt-order");
-    const checkoutItems = activeCheckoutItems();
-    if (!checkoutItems.length || checkoutItems.some(item => !/^[0-9a-f-]{36}$/i.test(item.id) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100)) {
-      status("Your cart is empty or contains an invalid product or quantity. Please review your cart.");
-      return;
+    const items=activeCheckoutItems();
+    if (!items.length || items.some(item=>!/^[0-9a-f-]{36}$/i.test(item.id)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>100)) {
+      status("Your cart is empty or contains an invalid product or quantity."); return;
     }
-    const fields = new FormData(form);
-    const submit = form.querySelector('button[type="submit"]');
-    submit.disabled = true;
-    submit.textContent = "Preparing secure order…";
-    status("");
+    const a=state.savedShippingAddress;
+    const customer={fullName:String(a.shipping_recipient_name??a.recipient??"").trim(),phone:String(a.shipping_phone_number??a.phone??"").trim(),email:String(a.email??"").trim()};
+    const fulfilment={method:"delivery",address:String(a.shipping_address_line1??a.line1??"").trim(),city:String(a.shipping_city??a.city??"").trim(),state:String(a.shipping_state??a.state??"").trim(),lga:String(a.shipping_lga??a.lga??"").trim(),postcode:String(a.shipping_postal_code??a.postalCode??"").trim(),deliveryNote:String(a.shipping_delivery_note??a.deliveryNote??"").trim()};
+    if (!customer.fullName||!customer.phone||!customer.email||!fulfilment.address||!fulfilment.city||!fulfilment.state||!fulfilment.lga) {
+      status("Your saved shipping address is incomplete. Update it from the catalogue. No order was created.");return;
+    }
+    status("Preparing your order using your saved shipping address…");
     try {
-      // Keep the same guest capability and idempotency key if the network drops
-      // after the server persisted the order; retries must replay that order.
-      state.accessToken ||= randomToken();
-      state.guestIdempotencyKey ||= crypto.randomUUID();
-      const payload = {
-        paymentMethod: "paystack",
-        idempotencyKey: state.guestIdempotencyKey,
-        items: activeCheckoutItems().map(item => ({ productId: item.id, quantity: item.quantity })),
-        customer: {
-          fullName: String(fields.get("fullName")).trim(),
-          phone: String(fields.get("phone")).trim(),
-          email: String(fields.get("email")).trim()
-        },
-        fulfilment: {
-          method: "delivery",
-          address: String(fields.get("address")).trim(),
-          city: String(fields.get("city")).trim(),
-          state: String(fields.get("state")).trim(),
-          lga: String(fields.get("lga")).trim(),
-          postcode: String(fields.get("postcode") || "").trim(),
-          deliveryNote: String(fields.get("deliveryNote") || "").trim()
-        }
-      };
-      const result = await request("/api/store/guest-checkout", {
-        method: "POST",
-        headers: { "X-Guest-Order-Access": state.accessToken },
-        body: JSON.stringify(payload)
-      });
-      state.orderId = result.order.id;
-      localStorage.setItem("arftech-guest-order-" + state.orderId, state.accessToken);
-      sessionStorage.setItem("arftech-guest-order-" + state.orderId, state.accessToken);
-      showPanel("quote");
-      const subtotal = Number(result.order.subtotal_kobo || 0);
-      $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>Awaiting quote</strong></div><div class='total'><span>Final total</span><strong>Pending delivery quote</strong></div>";
-      status("Order " + result.order.order_number + " is prepared. ARFTECH is verifying the delivery entitlement and calculating the final total.");
-      requestAutomaticDeliveryQuote("normal", "guest");
-    } catch (error) {
-      status(error.message || "We could not prepare this order. No payment was taken.");
-      submit.disabled = false;
-      submit.textContent = "Prepare order ↗";
+      state.accessToken ||= randomToken(); state.guestIdempotencyKey ||= crypto.randomUUID();
+      const result=await request("/api/store/guest-checkout",{method:"POST",headers:{"X-Guest-Order-Access":state.accessToken},body:JSON.stringify({paymentMethod:"paystack",idempotencyKey:state.guestIdempotencyKey,items:items.map(item=>({productId:item.id,quantity:item.quantity})),customer,fulfilment})});
+      state.orderId=result.order.id;
+      localStorage.setItem("arftech-guest-order-"+state.orderId,state.accessToken);
+      sessionStorage.setItem("arftech-guest-order-"+state.orderId,state.accessToken);
+      const subtotal=Number(result.order.subtotal_kobo||0);
+      $("[data-order-totals]").innerHTML="<div><span>Product subtotal</span><strong>"+money(subtotal)+"</strong></div><div><span>Delivery</span><strong>Awaiting quote</strong></div><div class='total'><span>Final total</span><strong>Pending delivery quote</strong></div>";
+      status("Order "+result.order.order_number+" is prepared. ARFTECH is calculating the delivery total.");
+      requestAutomaticDeliveryQuote("normal","guest");
+    } catch(error) {
+      status(error.message||"We could not prepare this order. No payment was taken.");
+      $("[data-quote-status]").textContent="Order preparation failed. Retry Checkout; no payment was started.";
     }
-  });
+  }
+  $("[data-checkout-edit-address]").addEventListener("click",()=>{dialog.close();addressButton.click();});
 
   async function pollOrderQuote() {
     if (!state.orderId || !state.accessToken) return;
