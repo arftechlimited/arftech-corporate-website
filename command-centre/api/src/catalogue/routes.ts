@@ -152,7 +152,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           contactName: row.contact_name,
           contactEmail: row.contact_email || "",
           contactPhone: row.contact_phone || "",
-          productName: row.subject.replace(/^Product enquiry:\\s*/i, ""),
+          productName: row.subject.replace(/^Product enquiry:\s*/i, ""),
           category: row.category || undefined,
           message: row.customer_message || "",
           urgency: row.urgency,
