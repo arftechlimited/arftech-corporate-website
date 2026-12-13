@@ -287,6 +287,15 @@ export function createCatalogueStockReservationRouter(
     } catch(error) {
       const status=Number((error as {statusCode?:number})?.statusCode)||503;
       const message=error instanceof Error?error.message:"stock_reservation_failed";
+      const databaseCode = typeof (error as { code?: unknown })?.code === "string" &&
+        /^[A-Z0-9]{2,10}$/.test((error as { code: string }).code)
+        ? (error as { code: string }).code : "unknown";
+      // SQLSTATE only: never log query text, parameters, connection strings, or credentials.
+      console.error("ARFTECH stock reservation action failed", {
+        action: parsed.data.action,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        databaseCode,
+      });
       replyError(res,status>=400&&status<500?status:503,
         ["stock_reservation_not_found","stock_reservation_already_committed"].includes(message)?message:"stock_reservation_failed");
     }
