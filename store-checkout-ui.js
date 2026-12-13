@@ -100,6 +100,7 @@
     <div class="store-checkout-head"><div><div class="store-checkout-kicker">ARFTECH / UNIQUE STORE</div><h2 id="store-address-title">Your <span>shipping address.</span></h2><p>Save your delivery details once. We will show them again when you check out.</p></div><button class="store-checkout-close" type="button" aria-label="Close address editor">×</button></div>
     <form data-saved-address-form class="store-checkout-form-panel">
       <label>Recipient full name<input name="recipient" autocomplete="name" required maxlength="120"></label>
+      <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
       <label>Phone number<input name="phone" type="tel" autocomplete="tel" required maxlength="24"></label>
       <label>Street address<input name="line1" autocomplete="street-address" required maxlength="220"></label>
       <div class="store-checkout-form-row"><label>City / town<input name="city" autocomplete="address-level2" required maxlength="100"></label><label>State<select name="state" autocomplete="address-level1" required><option value="">Loading states…</option></select></label></div>
@@ -136,12 +137,14 @@
         form.dataset.addressOwner = "guest";
       }
       for (const [name, value] of Object.entries({
-        recipient:p.shipping_recipient_name ?? p.recipient, phone:p.shipping_phone_number ?? p.phone,
+        recipient:p.shipping_recipient_name ?? p.recipient, email:p.email, phone:p.shipping_phone_number ?? p.phone,
         line1:p.shipping_address_line1 ?? p.line1, city:p.shipping_city ?? p.city,
         state:p.shipping_state ?? p.state, lga:p.shipping_lga ?? p.lga,
         postalCode:p.shipping_postal_code ?? p.postalCode,
         deliveryNote:p.shipping_delivery_note ?? p.deliveryNote
       })) { const field = form.elements.namedItem(name); if (field) field.value = value || ""; }
+      const emailField = form.elements.namedItem("email");
+      if (emailField) { emailField.value = p.email || ""; emailField.readOnly = form.dataset.addressOwner === "customer"; }
       const stateField = form.elements.namedItem("state");
       if (stateField?.value) stateField.dispatchEvent(new Event("change"));
       const lga = p.shipping_lga ?? p.lga;
@@ -158,7 +161,7 @@
     const form = event.currentTarget, note = addressDialog.querySelector("[data-address-status]");
     if (!form.reportValidity()) return;
     const values = new FormData(form);
-    const shipping_address = Object.fromEntries(["recipient","phone","line1","city","state","lga","postalCode","deliveryNote"].map(key => [key,String(values.get(key)||"").trim()]));
+    const shipping_address = Object.fromEntries(["recipient","email","phone","line1","city","state","lga","postalCode","deliveryNote"].map(key => [key,String(values.get(key)||"").trim()]));
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true; note.textContent = "Saving your address securely…";
     try {
@@ -327,7 +330,7 @@
     if (!address || typeof address !== "object") return;
     state.savedShippingAddress = address;
     const form = $("[data-guest-form]");
-    const values = {fullName:address.shipping_recipient_name ?? address.recipient,phone:address.shipping_phone_number ?? address.phone,address:address.shipping_address_line1 ?? address.line1,city:address.shipping_city ?? address.city,state:address.shipping_state ?? address.state,lga:address.shipping_lga ?? address.lga,postcode:address.shipping_postal_code ?? address.postalCode,deliveryNote:address.shipping_delivery_note ?? address.deliveryNote};
+    const values = {fullName:address.shipping_recipient_name ?? address.recipient,email:address.email,phone:address.shipping_phone_number ?? address.phone,address:address.shipping_address_line1 ?? address.line1,city:address.shipping_city ?? address.city,state:address.shipping_state ?? address.state,lga:address.shipping_lga ?? address.lga,postcode:address.shipping_postal_code ?? address.postalCode,deliveryNote:address.shipping_delivery_note ?? address.deliveryNote};
     for (const [name,value] of Object.entries(values)) {
       const field=form?.elements.namedItem(name);
       if(field && value) field.value=value;
