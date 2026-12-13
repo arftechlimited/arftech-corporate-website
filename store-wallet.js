@@ -11,7 +11,7 @@
   wallet.className = "store-wallet-inline";
   wallet.dataset.storeWallet = "true";
   wallet.setAttribute("aria-label", "ARFTECH customer wallet");
-  wallet.innerHTML = '<span class="store-wallet-balance" data-store-wallet-balance>Wallet: Sign in</span><a class="store-wallet-add" href="account.html#wallet">Add money</a><span class="store-wallet-status" data-store-wallet-status role="status" aria-live="polite"></span>';
+  wallet.innerHTML = '<span class="store-wallet-customer" data-store-wallet-customer hidden></span><span class="store-wallet-balance" data-store-wallet-balance>Wallet: Sign in</span><a class="store-wallet-add" href="account.html#wallet">Add money</a><span class="store-wallet-status" data-store-wallet-status role="status" aria-live="polite"></span>';
 
   const resultsHeading = toolbar.querySelector(".store-results-heading");
   const resultCount = resultsHeading?.querySelector("#store-result-count");
@@ -39,6 +39,7 @@
     </form>`;
   document.body.append(dialog);
 
+  const customerNode = wallet.querySelector("[data-store-wallet-customer]");
   const balanceNode = wallet.querySelector("[data-store-wallet-balance]");
   const statusNode = wallet.querySelector("[data-store-wallet-status]");
   const form = dialog.querySelector("[data-store-wallet-form]");
@@ -61,6 +62,11 @@
       });
     }
     return authReady;
+  }
+  async function getSessionUser() {
+    const client = await getAuth();
+    const result = await client.getSession();
+    return result?.data?.user || result?.data?.session?.user || null;
   }
   async function getToken() {
     const client = await getAuth();
@@ -86,12 +92,18 @@
   }
   async function refreshBalance() {
     try {
+      const user = await getSessionUser();
+      const name = typeof user?.name === "string" ? user.name.trim() : "";
+      customerNode.textContent = name;
+      customerNode.hidden = !name;
+      if (!user) throw new Error("Sign in to view your wallet balance.");
       const result = await api("/api/customer/wallet");
       const current = result.wallet || {};
       balanceNode.textContent = "Wallet: " + naira(current.balance);
       wallet.dataset.walletState = "ready";
       setStatus("");
     } catch (error) {
+      if (!customerNode.textContent) customerNode.hidden = true;
       balanceNode.textContent = "Wallet: Sign in";
       wallet.dataset.walletState = "signed-out";
       setStatus(error.message || "Sign in to view your wallet balance.");
