@@ -39,6 +39,7 @@ async function withServer(
 const internalReceipt = {
   orderId: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
   receiptType: "customer",
+  paymentMethod: "paystack",
   orderNumber: "ARF-20261211-4C0F2B6A",
   recipient: "buyer@example.com",
   customerName: "A Buyer",
@@ -54,6 +55,29 @@ const internalReceipt = {
   paidAt: "2026-12-11T11:44:31.000Z",
   lines: [{ productName: "4tree Efficiency Enhancer", quantity: 1, unitPriceKobo: 10000, lineTotalKobo: 10000 }],
 };
+
+test("customer-platform receipt bridge accepts Wallet receipts without Paystack fees", async () => {
+  const sent: unknown[] = [];
+  const walletReceipt = {
+    ...internalReceipt,
+    paymentMethod: "wallet" as const,
+    paystackFeeKobo: 0,
+    chargedKobo: 10000,
+    reference: "arftech-store-wallet:order:confirmation",
+  };
+  const sender = { send: async (receipt: unknown) => { sent.push(receipt); return { providerMessageId: "wallet-resend-123" }; } };
+  await withServer(undefined, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/internal/customer-platform-receipt`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-store-operations-secret": "s".repeat(40) },
+      body: JSON.stringify(walletReceipt),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: "sent", providerMessageId: "wallet-resend-123" });
+    assert.equal(sent.length, 1);
+    assert.equal((sent[0] as { paymentMethod: string }).paymentMethod, "wallet");
+  }, sender as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[1], "s".repeat(40));
+});
 
 test("customer-platform receipt bridge requires the shared operations secret", async () => {
   await withServer(undefined, async baseUrl => {
