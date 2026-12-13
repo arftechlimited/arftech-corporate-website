@@ -14,7 +14,7 @@ before(async () => {
   server = createServer(async (req,res) => {
     try {
       const path = decodeURIComponent(new URL(req.url,'http://localhost').pathname)
-      const file = resolve(root, path === '/' ? 'store.html' : path.replace(/^\/+/, ''))
+      const file = resolve(root, path === '/' ? 'store.html' : path.replace(/^\\/+/, ''))
       if (!file.startsWith(root + sep)) { res.writeHead(403); res.end(); return }
       const bytes = await readFile(file)
       res.writeHead(200, {'content-type':types[extname(file)] || 'application/octet-stream'})
@@ -31,12 +31,12 @@ after(async () => {
   await new Promise(resolveClose => server?.close(resolveClose))
 })
 
-test('Store count is moved to collection heading and wallet sits in a separate row without initiating payment', async () => {
+test('Authenticated customer name and wallet balance share the existing compact row', async () => {
   const page = await browser.newPage()
   const calls = []
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
     status:200, contentType:'application/javascript',
-    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token"}}'
+    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>({data:{user:{name:"Ada Customer"}}})}}'
   }))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(), url=new URL(req.url())
@@ -53,16 +53,31 @@ test('Store count is moved to collection heading and wallet sits in a separate r
   const wallet=page.locator('[data-store-wallet]')
   await wallet.waitFor({state:'visible'})
   await page.waitForFunction(() => document.querySelector('[data-store-wallet-balance]')?.textContent.includes('12,500'))
-  assert.equal(await wallet.evaluate(el => el.previousElementSibling?.classList.contains('store-toolbar')), true,
-    'wallet must occupy a separate row immediately below the catalogue toolbar')
-  assert.equal(await page.locator('#store-result-count').evaluate(el => el.parentElement.classList.contains('store-section-heading')), true,
-    'product count must move out of the sorting toolbar into the collection heading')
+  assert.equal(await wallet.locator('[data-store-wallet-customer]').innerText(),'Ada Customer')
+  assert.equal(await wallet.evaluate(el => el.previousElementSibling?.classList.contains('store-toolbar')), true)
+  assert.equal(await page.locator('#store-result-count').evaluate(el => el.parentElement.classList.contains('store-section-heading')), true)
   assert.match(await wallet.locator('[data-store-wallet-balance]').innerText(),/Wallet:.*12,500/)
+  const layout=await wallet.evaluate(el=>({height:el.getBoundingClientRect().height,display:getComputedStyle(el).display,justify:getComputedStyle(el).justifyContent}))
+  assert.equal(layout.display,'flex')
+  assert.equal(layout.justify,'space-between')
   await wallet.getByRole('link',{name:'Add money'}).click()
-  assert.equal(await page.locator('.store-wallet-dialog').evaluate(el=>el.open),true,
-    'Add money should open the Store funding dialog for an authenticated customer')
-  assert.equal(calls.some(call=>call.path==='/api/customer/wallet/fund'),false,
-    'opening the dialog must not initialize or charge a payment')
+  assert.equal(await page.locator('.store-wallet-dialog').evaluate(el=>el.open),true)
+  assert.equal(calls.some(call=>call.path==='/api/customer/wallet/fund'),false)
   assert.ok(calls.some(call=>call.path==='/api/customer/wallet' && call.authorization==='Bearer wallet-e2e-token'))
+  await page.close()
+})
+
+test('Guest sees no customer name and existing sign-in wallet state', async () => {
+  const page = await browser.newPage()
+  await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
+    status:200, contentType:'application/javascript',
+    body:'export function createAuthClient(){return {getJWTToken:async()=>"",getSession:async()=>({data:{user:null}})}}'
+  }))
+  await page.route('https://catalogue-api.arftech.com.ng/**', route => route.fulfill({status:200,contentType:'application/json',body:'{"products":[]}'}))
+  await page.goto(base+'/store.html')
+  const wallet=page.locator('[data-store-wallet]')
+  await wallet.waitFor({state:'visible'})
+  await page.waitForFunction(() => document.querySelector('[data-store-wallet-balance]')?.textContent.includes('Sign in'))
+  assert.equal(await wallet.locator('[data-store-wallet-customer]').isHidden(),true)
   await page.close()
 })
