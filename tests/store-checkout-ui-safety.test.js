@@ -2,12 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [store, checkout, html, accountLive, serviceCentre] = await Promise.all([
+const [store, checkout, html, accountLive, serviceCentre, previewCatalogueProxy, previewEnquiriesProxy] = await Promise.all([
   readFile(new URL("../store.js", import.meta.url), "utf8"),
   readFile(new URL("../store-checkout-ui.js", import.meta.url), "utf8"),
   readFile(new URL("../store.html", import.meta.url), "utf8"),
   readFile(new URL("../account-live-20261203a.js", import.meta.url), "utf8"),
   readFile(new URL("../customer-service-centre-20261204.js", import.meta.url), "utf8"),
+  readFile(new URL("../functions/public/catalogue/products.js", import.meta.url), "utf8"),
+  readFile(new URL("../functions/public/catalogue/enquiries.js", import.meta.url), "utf8"),
 ]);
 
 test("catalogue checkout buttons carry product identity, server price and stock metadata", () => {
@@ -70,11 +72,16 @@ test("one delivery form prepares the order before either final payment option ap
 
 
 
-test("checkout UI points to the official ARFTECH platform API without changing catalogue API", () => {
-  assert.match(html, /arftech-platform-api-base/);
-  assert.match(html, /https:\/\/api\.arftech\.com\.ng/);
+test("production keeps official API origins while Pages previews route to isolated test APIs", () => {
+  assert.ok(html.includes('meta name="arftech-api-base" content="https://catalogue-api.arftech.com.ng"'));
+  assert.ok(html.includes('meta name="arftech-platform-api-base" content="https://api.arftech.com.ng"'));
+  assert.ok(html.includes('meta name="arftech-catalogue-api-base" content="https://catalogue-api.arftech.com.ng"'));
+  assert.match(store, /endsWith\("\.arftech-store-ui-review\.pages\.dev"\)/);
+  assert.match(store, /previewCatalogueBase \|\| document\.querySelector/);
+  assert.match(checkout, /arftech-store-saved-address-preview-api\.arftechlimited\.workers\.dev/);
+  assert.match(previewCatalogueProxy, /request\.method !== "GET"/);
+  assert.match(previewEnquiriesProxy, /preview_submission_disabled/);
   assert.doesNotMatch(html, /onrender\.com/i);
-  assert.match(html, /arftech-catalogue-api-base/);
 });
 
 test("customer sign-in returns to the same prepared order for Wallet payment", () => {

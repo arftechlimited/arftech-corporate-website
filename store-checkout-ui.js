@@ -3,7 +3,12 @@
   const productRoot = document.querySelector("#store-products");
   if (!productRoot) return;
 
-  const apiBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
+  const isStorePreview = window.location.hostname === "arftech-store-ui-review.pages.dev" ||
+    window.location.hostname.endsWith(".arftech-store-ui-review.pages.dev");
+  const apiBase = isStorePreview
+    ? "https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev"
+    : document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
+  const $ = (selector) => dialog.querySelector(selector);
   const dialog = document.createElement("dialog");
   dialog.className = "store-checkout-dialog";
   dialog.setAttribute("aria-labelledby", "store-checkout-title");
@@ -20,7 +25,12 @@
     <section class="store-checkout-form-panel" data-checkout-form-panel hidden>
       <h3 data-form-title>Delivery and contact details</h3>
       <p class="store-checkout-help">Enter where the order should be delivered. ARFTECH will confirm the delivery charge before payment.</p>
-      <form data-guest-form>
+            <button type="button" class="store-add-saved-address" data-add-saved-address>Save your shipping address first</button>
+      <div class="store-saved-address-summary" data-saved-address-summary hidden>
+        <div><strong>Saved delivery address</strong><p data-saved-address-text></p></div>
+        <button type="button" data-edit-saved-address>Edit</button>
+      </div>
+<form data-guest-form>
         <label>Full name<input name="fullName" autocomplete="name" required maxlength="120"></label>
         <div class="store-checkout-form-row">
           <label>Phone number<input name="phone" type="tel" autocomplete="tel" required maxlength="24"></label>
@@ -78,9 +88,101 @@
   const storeToolbar=document.querySelector(".store-toolbar");
   if(storeToolbar)storeToolbar.append(cartButton);else productRoot.parentElement.insertBefore(cartButton,productRoot);
 
-  const state = { cart: [], checkoutItems: null, product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, receiptOrder: null };
+  const addressButton = document.createElement("button");
+  addressButton.type = "button";
+  addressButton.className = "store-address-launch";
+  addressButton.textContent = "Update your shipping address";
+  if (storeToolbar) storeToolbar.insertBefore(addressButton, storeToolbar.querySelector(".store-sort-control"));
+  const addressDialog = document.createElement("dialog");
+  addressDialog.className = "store-address-dialog";
+  addressDialog.setAttribute("aria-labelledby", "store-address-title");
+  addressDialog.innerHTML = `
+    <div class="store-checkout-head"><div><div class="store-checkout-kicker">ARFTECH / UNIQUE STORE</div><h2 id="store-address-title">Your <span>shipping address.</span></h2><p>Save your delivery details once. We will show them again when you check out.</p></div><button class="store-checkout-close" type="button" aria-label="Close address editor">×</button></div>
+    <form data-saved-address-form class="store-checkout-form-panel">
+      <label>Recipient full name<input name="recipient" autocomplete="name" required maxlength="120"></label>
+      <label>Phone number<input name="phone" type="tel" autocomplete="tel" required maxlength="24"></label>
+      <label>Street address<input name="line1" autocomplete="street-address" required maxlength="220"></label>
+      <div class="store-checkout-form-row"><label>City / town<input name="city" autocomplete="address-level2" required maxlength="100"></label><label>State<select name="state" autocomplete="address-level1" required><option value="">Loading states…</option></select></label></div>
+      <label>Local Government Area (LGA)<select name="lga" autocomplete="address-level3" required disabled><option value="">Choose a state first</option></select></label>
+      <label>Postcode <span>(optional)</span><input name="postalCode" autocomplete="postal-code" maxlength="12"></label>
+      <label>Delivery instructions <span>(optional)</span><textarea name="deliveryNote" rows="2" maxlength="500"></textarea></label>
+      <button class="store-checkout-primary" type="submit">Save shipping address <b>↗</b></button>
+      <p class="store-checkout-help" data-address-status role="status" aria-live="polite"></p>
+    </form>`;
+  document.body.append(addressDialog);
+  addressDialog.querySelector(".store-checkout-close").addEventListener("click", () => addressDialog.close());
+  $("[data-edit-saved-address]").addEventListener("click", () => addressButton.click());
+  $("[data-add-saved-address]").addEventListener("click", () => addressButton.click());
+  addressButton.addEventListener("click", async () => {
+    const form = addressDialog.querySelector("[data-saved-address-form]");
+    const note = addressDialog.querySelector("[data-address-status]");
+    note.textContent = "Loading your saved address…";
+    form.inert = true;
+    addressDialog.showModal();
+    try {
+      let p = {};
+      try {
+        state.customerToken = await getCustomerToken();
+        const result = await request("/api/customer/profile");
+        p = result.profile || {};
+        form.dataset.addressOwner = "customer";
+        localStorage.setItem("arftech-customer-shipping-address-saved", "1");
+      } catch {
+        state.customerToken = null;
+        const result = await request("/api/store/guest-address", {
+          headers: { "X-Guest-Address-Access": guestAddressToken() }
+        });
+        p = result.address || {};
+        form.dataset.addressOwner = "guest";
+      }
+      for (const [name, value] of Object.entries({
+        recipient:p.shipping_recipient_name ?? p.recipient, phone:p.shipping_phone_number ?? p.phone,
+        line1:p.shipping_address_line1 ?? p.line1, city:p.shipping_city ?? p.city,
+        state:p.shipping_state ?? p.state, lga:p.shipping_lga ?? p.lga,
+        postalCode:p.shipping_postal_code ?? p.postalCode,
+        deliveryNote:p.shipping_delivery_note ?? p.deliveryNote
+      })) { const field = form.elements.namedItem(name); if (field) field.value = value || ""; }
+      const stateField = form.elements.namedItem("state");
+      if (stateField?.value) stateField.dispatchEvent(new Event("change"));
+      const lga = p.shipping_lga ?? p.lga;
+      if (lga) form.elements.namedItem("lga").value = lga;
+      note.textContent = "Your saved address is ready. Make any changes and save.";
+    } catch (error) {
+      note.textContent = error.message || "We could not load your saved address. You can still enter a new address.";
+    } finally {
+      form.inert = false;
+    }
+  });
+  addressDialog.querySelector("[data-saved-address-form]").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget, note = addressDialog.querySelector("[data-address-status]");
+    if (!form.reportValidity()) return;
+    const values = new FormData(form);
+    const shipping_address = Object.fromEntries(["recipient","phone","line1","city","state","lga","postalCode","deliveryNote"].map(key => [key,String(values.get(key)||"").trim()]));
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true; note.textContent = "Saving your address securely…";
+    try {
+      if (form.dataset.addressOwner === "customer" || state.customerToken) {
+        state.customerToken = state.customerToken || await getCustomerToken();
+        await request("/api/customer/profile", {method:"PUT",body:JSON.stringify({shipping_address})});
+      } else {
+        await request("/api/store/guest-address", {
+          method:"PUT", body:JSON.stringify(shipping_address),
+          headers:{"X-Guest-Address-Access":guestAddressToken()}
+        });
+      }
+      if (form.dataset.addressOwner === "customer" || state.customerToken) localStorage.setItem("arftech-customer-shipping-address-saved", "1");
+      applySavedShippingAddressToCheckout(shipping_address);
+      addressDialog.close();
+      status("Your shipping address is saved and ready for checkout.");
+      note.textContent = "Your shipping address has been saved. It will be shown automatically at checkout.";
+    } catch (error) { note.textContent = error.message || "We could not save your address. Please try again."; }
+    finally { submit.disabled = false; }
+  });
+
+
+  const state = { cart: [], checkoutItems: null, product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, savedShippingAddress: null, pollTimer: null, walletIdempotencyKey: null, receiptOrder: null };
   const checkoutModes = { guest: false, wallet: false, available: false };
-  const $ = (selector) => dialog.querySelector(selector);
   cartButton.disabled = true;
   async function loadCheckoutAvailability() {
     if (!apiBase) return;
@@ -192,8 +294,8 @@
     const data = await response.json();
     const lgaTotal = Array.isArray(data.states) ? data.states.reduce((sum, state) => sum + (Array.isArray(state.lgas) ? state.lgas.length : 0), 0) : 0;
     if (data.stateCount !== 37 || data.lgaCount !== 774 || data.states.length !== 37 || lgaTotal !== 774) throw new Error("nigeria_location_data_invalid");
-    ["[data-guest-form]"].forEach(selector => {
-      const form = $(selector);
+    ["[data-guest-form]", "[data-saved-address-form]"].forEach(selector => {
+      const form = selector === "[data-saved-address-form]" ? addressDialog.querySelector(selector) : $(selector);
       const stateSelect = form?.elements.namedItem("state");
       const lgaSelect = form?.elements.namedItem("lga");
       if (!stateSelect || !lgaSelect) return;
@@ -213,13 +315,82 @@
     });
   }
   setupNigeriaLocationFields().catch(() => {
-    ["[data-guest-form]"].forEach(selector => {
-      const form = $(selector);
+    ["[data-guest-form]", "[data-saved-address-form]"].forEach(selector => {
+      const form = selector === "[data-saved-address-form]" ? addressDialog.querySelector(selector) : $(selector);
       if (!form) return;
       form.querySelectorAll('select[name="state"],select[name="lga"],button[type="submit"]').forEach(control => { control.disabled = true; });
     });
     status("Nigerian State/LGA data could not be verified. Checkout is paused; no order or payment was created.");
   });
+
+  function applySavedShippingAddressToCheckout(address) {
+    if (!address || typeof address !== "object") return;
+    state.savedShippingAddress = address;
+    const form = $("[data-guest-form]");
+    const values = {fullName:address.shipping_recipient_name ?? address.recipient,phone:address.shipping_phone_number ?? address.phone,address:address.shipping_address_line1 ?? address.line1,city:address.shipping_city ?? address.city,state:address.shipping_state ?? address.state,lga:address.shipping_lga ?? address.lga,postcode:address.shipping_postal_code ?? address.postalCode,deliveryNote:address.shipping_delivery_note ?? address.deliveryNote};
+    for (const [name,value] of Object.entries(values)) {
+      const field=form?.elements.namedItem(name);
+      if(field && value) field.value=value;
+    }
+    const stateField=form?.elements.namedItem("state");
+    if(stateField?.value) stateField.dispatchEvent(new Event("change"));
+    const lgaField=form?.elements.namedItem("lga");
+    if(lgaField && (address.shipping_lga || address.lga)) lgaField.value=address.shipping_lga || address.lga;
+    const summary = $("[data-saved-address-summary]");
+    const recipient = address.shipping_recipient_name || address.recipient || "";
+    const phone = address.shipping_phone_number || address.phone || "";
+    const line1 = address.shipping_address_line1 || address.line1 || "";
+    const city = address.shipping_city || address.city || "";
+    const lga = address.shipping_lga || address.lga || "";
+    const stateName = address.shipping_state || address.state || "";
+    const note = address.shipping_delivery_note || address.deliveryNote || "";
+    $("[data-saved-address-text]").textContent = [recipient,phone,line1,[city,lga,stateName].filter(Boolean).join(", "),note].filter(Boolean).join(" · ");
+    if (summary) summary.hidden = false;
+    $("[data-add-saved-address]").hidden = true;
+    for (const name of ["fullName","phone","address","city","state","lga","postcode","deliveryNote"]) {
+      const field=form?.elements.namedItem(name);
+      if(field?.closest("label")) field.closest("label").hidden = true;
+    }
+  }
+  function showCheckoutAddressEditor() {
+    const form = $("[data-guest-form]");
+    state.savedShippingAddress = null;
+    const summary = $("[data-saved-address-summary]");
+    if (summary) summary.hidden = true;
+    $("[data-add-saved-address]").hidden = false;
+    for (const name of ["fullName","phone","address","city","state","lga","postcode","deliveryNote"]) {
+      const field=form?.elements.namedItem(name);
+      if(field?.closest("label")) field.closest("label").hidden = false;
+    }
+  }
+
+  async function prefillCheckoutFromSavedAddress() {
+    const guestToken = localStorage.getItem("arftech-guest-shipping-address-token");
+    const customerAddressSaved = localStorage.getItem("arftech-customer-shipping-address-saved") === "1";
+    // Avoid triggering an auth-provider load for a first-time guest who has no saved address yet.
+    if (!state.customerToken && !guestToken && !customerAddressSaved) { status("Please save your shipping address using the catalogue address button before continuing to checkout."); return; }
+    try {
+      let p = {};
+      if (state.customerToken || customerAddressSaved) {
+        state.customerToken = state.customerToken || await getCustomerToken();
+        const result = await request("/api/customer/profile");
+        p = result.profile || {};
+      } else {
+        const result = await request("/api/store/guest-address", {
+          headers:{"X-Guest-Address-Access":guestToken}
+        });
+        p = result.address || {};
+      }
+      if (p.shipping_address_line1 || p.line1) {
+        applySavedShippingAddressToCheckout(p);
+        status("Your saved delivery address is loaded. Use Edit if you need to change it.");
+      } else {
+        showCheckoutAddressEditor();
+        status("No saved shipping address was found. Please add it using the catalogue address button before continuing.");
+      }
+    } catch { /* A saved-address service issue does not block existing guest checkout. */ }
+  }
+
   const stopPolling = () => { if (state.pollTimer) clearTimeout(state.pollTimer); state.pollTimer = null; };
   const showPanel = (name) => {
     $("[data-checkout-form-panel]").hidden = name !== "form";
@@ -233,6 +404,15 @@
     bytes.forEach(byte => binary += String.fromCharCode(byte));
     return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   };
+  function guestAddressToken() {
+    let token = localStorage.getItem("arftech-guest-shipping-address-token");
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token || "")) {
+      token = randomToken();
+      localStorage.setItem("arftech-guest-shipping-address-token", token);
+    }
+    return token;
+  }
+
   const request = async (path, options = {}) => {
     if (!apiBase) throw new Error("The ARFTECH payment service address is not configured.");
     const response = await fetch(apiBase + path, {
@@ -293,6 +473,7 @@
     status("Enter your delivery details. You will choose Paystack or ARFTECH Digital Wallet after reviewing the final total.");
     showPanel("form");
     dialog.showModal();
+    void prefillCheckoutFromSavedAddress();
   });
 
 
@@ -481,6 +662,11 @@
   $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
 
   $("[data-guest-form]").addEventListener("submit", async event => {
+    if (!state.savedShippingAddress) {
+      event.preventDefault();
+      status("Please save your shipping address using the catalogue address button before preparing your order. No order or payment has been created.");
+      return;
+    }
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
