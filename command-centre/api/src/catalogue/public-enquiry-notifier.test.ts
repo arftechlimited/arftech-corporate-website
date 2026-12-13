@@ -106,3 +106,26 @@ test("logs safe provider diagnostics without exposing response bodies or credent
     console.warn = originalWarn;
   }
 });
+
+test("can send only the selected enquiry notification", async () => {
+  const requests: Array<{ key: string; to: string[] }> = [];
+  const fetcher: typeof fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body || "{}")) as { to?: string[] };
+    requests.push({
+      key: new Headers(init?.headers).get("Idempotency-Key") || "",
+      to: body.to || [],
+    });
+    return new Response(JSON.stringify({ id: "email_selected" }), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    });
+  };
+  const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+  const result = await notifier.notify(enquiry, {
+    customerAcknowledgement: false,
+    staffNotification: true,
+  });
+  assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: true });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0]?.key, "arftech-enquiry-alert-WEB-ABC1234567");
+  assert.deepEqual(requests[0]?.to, ["info@arftech.com.ng"]);
+});
