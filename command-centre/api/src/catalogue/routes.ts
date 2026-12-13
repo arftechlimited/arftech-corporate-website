@@ -639,6 +639,14 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
   const publicEnquiryLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, limit: 5,
     standardHeaders: "draft-8", legacyHeaders: false,
+    // Cloudflare Workers does not provide Express's socket-derived req.ip.
+    // Use only Cloudflare's trusted connecting-IP header; never trust
+    // caller-controlled X-Forwarded-For for public rate-limit identity.
+    keyGenerator: req => {
+      const clientIp = req.get("cf-connecting-ip");
+      return clientIp ? `cf:${clientIp.trim().toLowerCase()}` : "cf:unknown";
+    },
+    validate: false,
     message: { error: "too_many_enquiries", message: "Please wait before submitting another enquiry." },
   });
   const PublicEnquirySchema = z.object({
