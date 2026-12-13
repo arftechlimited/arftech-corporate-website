@@ -92,3 +92,15 @@
 .store-saved-address-summary p{margin:5px 0 0;color:#47594a;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
 .store-saved-address-summary button{flex:0 0 auto;padding:7px 12px;border:1px solid #008f46;background:#fff;color:#126236;font:700 11px Manrope,sans-serif;cursor:pointer}
 .store-saved-address-summary[hidden]{display:none!important}
+
+
+/* Keep the address action on the same toolbar row as the product count. */
+.store-toolbar .store-results-heading{flex:1 1 auto;min-width:0}
+.store-toolbar .store-address-launch{flex:0 0 auto;white-space:nowrap}
+@media(max-width:480px){
+  .store-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .store-toolbar .store-results-heading{grid-column:1;flex:initial}
+  .store-toolbar .store-address-launch{grid-column:2;width:auto}
+  .store-toolbar .store-sort-control{grid-column:1/-1;width:100%}
+  .store-toolbar .store-cart-launch{grid-column:1/-1;width:100%}
+}
