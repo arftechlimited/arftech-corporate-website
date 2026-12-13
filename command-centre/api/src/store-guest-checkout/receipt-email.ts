@@ -7,6 +7,7 @@ export interface GuestStoreReceiptLine {
 export interface GuestStoreReceipt {
   orderId: string;
   receiptType?: "customer" | "company";
+  paymentMethod: "paystack" | "wallet";
   orderNumber: string;
   recipient: string;
   customerName: string;
@@ -48,6 +49,7 @@ export class ResendGuestStoreReceiptSender implements GuestStoreReceiptSender {
   async send(receipt: GuestStoreReceipt): Promise<{ providerMessageId: string }> {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(receipt.recipient) || receipt.recipient.length > 320
       || !receipt.orderId || !receipt.orderNumber || !receipt.reference
+      || !["paystack", "wallet"].includes(receipt.paymentMethod)
       || !Number.isSafeInteger(receipt.chargedKobo) || receipt.chargedKobo <= 0
       || !Number.isSafeInteger(receipt.paystackFeeKobo) || receipt.paystackFeeKobo < 0
       || receipt.chargedKobo !== receipt.subtotalKobo + receipt.deliveryKobo + receipt.paystackFeeKobo
@@ -62,7 +64,9 @@ export class ResendGuestStoreReceiptSender implements GuestStoreReceiptSender {
     const rows = [
       ["Product subtotal", money(receipt.subtotalKobo)],
       ["Delivery", money(receipt.deliveryKobo)],
-      ["Paystack processing fee", money(receipt.paystackFeeKobo)],
+      ...(receipt.paymentMethod === "paystack" && receipt.paystackFeeKobo > 0
+        ? [["Paystack processing fee", money(receipt.paystackFeeKobo)] as [string, string]]
+        : []),
       ["Total paid", money(receipt.chargedKobo)],
     ];
     const totalsHtml = rows.map(([label, value], index) =>
@@ -70,11 +74,12 @@ export class ResendGuestStoreReceiptSender implements GuestStoreReceiptSender {
       + "\">" + label + "</td><td style=\"padding:8px;text-align:right;" + (index === 3 ? "font-weight:bold;border-top:2px solid #183d28;" : "")
       + "\">" + value + "</td></tr>").join("");
     const address = [receipt.deliveryAddress, receipt.deliveryCity, receipt.deliveryState].filter(Boolean).join(", ");
-    const paidAt = receipt.paidAt ? new Date(receipt.paidAt).toUTCString() : "Confirmed by Paystack";
+    const paidAt = receipt.paidAt ? new Date(receipt.paidAt).toUTCString() : "Payment confirmed";
     const html = "<div style=\"font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#17251c\">"
       + "<div style=\"background:#102b1b;padding:22px;color:white\"><div style=\"font-size:12px;letter-spacing:2px\">ARFTECH LIMITED</div><h1 style=\"margin:10px 0 0\">Payment receipt</h1></div>"
       + "<p>Hello " + escapeHtml(receipt.customerName) + ",</p><p>We have confirmed your payment. Thank you for shopping with ARFTECH Unique Store.</p>"
       + "<p><b>Order:</b> " + escapeHtml(receipt.orderNumber) + "<br><b>Payment reference:</b> " + escapeHtml(receipt.reference)
+      + "<br><b>Payment method:</b> " + (receipt.paymentMethod === "wallet" ? "ARFTECH Digital Wallet" : "Paystack")
       + "<br><b>Payment date:</b> " + escapeHtml(paidAt) + "<br><b>Status:</b> PAID</p>"
       + "<h2>Order items</h2><table style=\"width:100%;border-collapse:collapse\"><thead><tr><th style=\"text-align:left;padding:9px\">Item</th><th>Qty</th><th style=\"text-align:right\">Amount</th></tr></thead><tbody>" + itemsHtml + "</tbody></table>"
       + "<table style=\"width:100%;margin-top:12px\">" + totalsHtml + "</table>"
