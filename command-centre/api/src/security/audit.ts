@@ -15,6 +15,7 @@ export interface AuditEvent {
   ipAddress: string | null;
   userAgent: string | null;
   occurredAt: string;
+  metadata?: Record<string, unknown>;
 }
 
 export type AuditSink = (event: AuditEvent) => Promise<void>;
