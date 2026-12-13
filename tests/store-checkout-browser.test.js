@@ -34,11 +34,11 @@ after(async () => {
   await new Promise(resolveClose => server?.close(resolveClose))
 })
 
-async function openStore({ multi = false } = {}) {
+async function openStore({ multi = false, openCart = true } = {}) {
   const page = await browser.newPage()
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
-  const savedAddress={recipient:'E2E Saved Address',phone:'08012345678',line1:'3 Test Road',city:'Abuja',state:'FCT',lga:'Abuja Municipal',postalCode:'',deliveryNote:''}
+  const savedAddress={recipient:'E2E Saved Address',email:'saved.e2e@example.invalid',phone:'08012345678',line1:'3 Test Road',city:'Abuja',state:'FCT',lga:'Abuja Municipal',postalCode:'',deliveryNote:''}
   await page.addInitScript(() => localStorage.setItem('arftech-guest-shipping-address-token','G'.repeat(43)))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),path=new URL(req.url()).pathname,method=req.method()
@@ -79,16 +79,20 @@ async function openStore({ multi = false } = {}) {
   }, multi)
   await page.locator('[data-checkout-id="22222222-2222-4222-8222-222222222222"]').click()
   if (multi) await page.locator('[data-checkout-id="33333333-3333-4333-8333-333333333333"]').click()
-  await page.locator('.store-cart-launch').click()
-  await page.locator('[data-saved-address-summary]').waitFor({state:'visible'})
+  if (openCart) {
+    await page.locator('.store-cart-launch').click()
+    await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
+  }
   return page
 }
 
 test('browser E2E: multi-product guest Paystack checkout quotes once and requires acceptance', async () => {
-  const page = await openStore({multi:true})
+  const page = await openStore({multi:true,openCart:false})
   const calls=[]
   let quoteAccepted=false
   const orderId='11111111-1111-4111-8111-111111111111'
+  await page.locator('.store-cart-launch').click()
+  await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
   await page.locator('[data-cart-plus="22222222-2222-4222-8222-222222222222"]').click()
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(), url=new URL(req.url()), path=url.pathname, method=req.method()
@@ -97,8 +101,14 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
       await route.fulfill({status:204,headers:{
         'access-control-allow-origin':req.headers().origin || 'http://127.0.0.1',
         'access-control-allow-methods':'GET,POST,OPTIONS',
-        'access-control-allow-headers':'authorization,content-type,x-guest-order-access',
+        'access-control-allow-headers':'authorization,content-type,x-guest-order-access,x-guest-address-access',
       }});return
+    }
+    if(path==='/api/store/guest-address'&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({address:{recipient:'E2E Saved Address',email:'saved.e2e@example.invalid',phone:'08012345678',line1:'3 Test Road',city:'Abuja',state:'FCT',lga:'Abuja Municipal'}})});return
+    }
+    if(path==='/api/store/guest-address'&&method==='GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({address:{recipient:'E2E Saved Address',email:'saved.e2e@example.invalid',phone:'08012345678',line1:'3 Test Road',city:'Abuja',state:'FCT',lga:'Abuja Municipal'}})});return
     }
     if(path==='/api/store/guest-checkout'&&method==='POST') {
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({order:{id:orderId,order_number:'ARF-E2E-GUEST',subtotal_kobo:35000}})});return
@@ -122,8 +132,6 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
     }
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
-  await page.locator('[data-guest-form] input[name="email"]').fill('guest-e2e@example.invalid')
-  await page.locator('[data-guest-form] button[type="submit"]').click()
   await page.locator('[data-accept-quote]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-order-totals]').innerText(),/₦3,350\.00/)
   await page.route('https://checkout.paystack.com/**', route => route.fulfill({status:200,contentType:'text/html',body:'Paystack test checkout'}))
@@ -182,7 +190,7 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
 })
 
 test('browser E2E: final Wallet choice claims the same prepared guest order and pays once', async () => {
-  const page = await openStore()
+  const page = await openStore({openCart:false})
   const calls=[]
   const orderId='33333333-3333-4333-8333-333333333333'
   let quoteAccepted=false
@@ -234,8 +242,8 @@ test('browser E2E: final Wallet choice claims the same prepared guest order and 
     }
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
-  await page.locator('[data-guest-form] input[name="email"]').fill('wallet-e2e@example.invalid')
-  await page.locator('[data-guest-form] button[type="submit"]').click()
+  await page.locator('.store-cart-launch').click()
+  await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
   await page.locator('[data-accept-quote]').waitFor({state:'visible'})
   await page.locator('[data-accept-quote]').click()
   await page.locator('[data-final-wallet]').waitFor({state:'visible'})
@@ -279,10 +287,10 @@ test('browser E2E: direct checkout opens one selected product without changing t
     root.append(card)
   })
   await page.locator('[data-checkout-direct-id]').click()
-  await page.locator('[data-checkout-form-panel]').waitFor({state:'visible'})
+  await page.locator('[data-quote-panel]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-checkout-product]').innerText(),/Direct Product/)
   assert.equal(await page.locator('.store-cart-launch').innerText(),'Cart (0)')
-  assert.equal(await page.locator('[data-guest-form]').isVisible(),true)
+  assert.equal(await page.locator('[data-guest-form]').count(),0)
   await page.close()
 })
 
@@ -407,11 +415,10 @@ test('browser E2E: guest saves a reusable shipping address and checkout shows th
   })
   await page.locator('[data-checkout-id="88888888-8888-4888-8888-888888888888"]').click()
   await page.locator('.store-cart-launch').click()
-  await page.locator('[data-saved-address-summary]').waitFor({state:'visible'})
-  assert.match(await page.locator('[data-saved-address-text]').innerText(),/Guest E2E.*12 Guest Road/)
-  assert.equal(await page.locator('[data-guest-form] input[name="address"]').isVisible(),false)
-  assert.equal(await page.locator('[data-guest-form] input[name="email"]').isVisible(),true)
-  await page.getByRole('button',{name:'Edit',exact:true}).click()
+  await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
+  assert.match(await page.locator('[data-checkout-address-text]').innerText(),/Guest E2E.*12 Guest Road/)
+  assert.equal(await page.locator('[data-guest-form]').count(),0)
+  await page.locator('[data-checkout-edit-address]').click()
   await page.locator('[data-saved-address-form] input[name="line1"]').fill('18 Updated Guest Road')
   await page.locator('[data-saved-address-form] button[type="submit"]').click()
   await page.waitForFunction(() => document.querySelector('[data-saved-address-text]')?.textContent.includes('18 Updated Guest Road'))
