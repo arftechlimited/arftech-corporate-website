@@ -15,8 +15,13 @@ export type PublicEnquiryDelivery = {
   staffNotificationSent: boolean;
 };
 
+export type PublicEnquiryNotificationSelection = {
+  customerAcknowledgement?: boolean;
+  staffNotification?: boolean;
+};
+
 export interface PublicEnquiryNotifier {
-  notify(enquiry: PublicEnquiryNotice): Promise<PublicEnquiryDelivery>;
+  notify(enquiry: PublicEnquiryNotice, selection?: PublicEnquiryNotificationSelection): Promise<PublicEnquiryDelivery>;
 }
 
 function escapeHtml(value: string): string {
@@ -98,7 +103,10 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
     }
   }
 
-  async notify(enquiry: PublicEnquiryNotice): Promise<PublicEnquiryDelivery> {
+  async notify(
+    enquiry: PublicEnquiryNotice,
+    selection: PublicEnquiryNotificationSelection = {},
+  ): Promise<PublicEnquiryDelivery> {
     const name = escapeHtml(enquiry.contactName);
     const product = escapeHtml(enquiry.productName);
     const reference = escapeHtml(enquiry.referenceCode);
@@ -106,7 +114,9 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
     const urgency = escapeHtml(enquiry.urgency);
     const purpose = escapeHtml(enquiry.purpose);
     const phone = escapeHtml(enquiry.contactPhone || "Not supplied");
-    const acknowledgement = this.send(
+    const acknowledgement = selection.customerAcknowledgement === false
+      ? Promise.resolve(false)
+      : this.send(
       enquiry.contactEmail,
       "ARFTECH has received your enquiry · " + enquiry.referenceCode,
       `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#202820"><p style="letter-spacing:2px">ARFTECH LIMITED</p><h1>Thank you for contacting ARFTECH.</h1><p>Hello ${name}, we have received your enquiry and our team will review it.</p><p>Reference: <b>${reference}</b></p><p>Product or service: <b>${product}</b></p><p>Please keep your reference number for follow-up.</p><p>Innovating Africa. Empowering the World.</p></div>`,
@@ -117,7 +127,9 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
     const staffRecipient = enquiry.category?.trim().toLowerCase() === "agriculture"
       ? this.agricultureRecipient
       : this.staffRecipient;
-    const staffNotification = this.send(
+    const staffNotification = selection.staffNotification === false
+      ? Promise.resolve(false)
+      : this.send(
       staffRecipient,
       "New website enquiry · " + enquiry.referenceCode,
       `<div style="font-family:Arial,sans-serif;max-width:720px;margin:auto;color:#202820"><p style="letter-spacing:2px">ARFTECH LIMITED · COMMAND CENTRE</p><h1>New customer enquiry</h1><p>Reference: <b>${reference}</b></p><p>Customer: <b>${name}</b></p><p>Email: ${escapeHtml(enquiry.contactEmail || "Not supplied")}</p><p>Phone: ${phone}</p><p>Product or service: <b>${product}</b></p><p>Enquiry type: ${purpose}</p><p>Priority: ${urgency}</p><h2>Customer details</h2><p>${message}</p><p>Open the Command Centre CRM to assign and manage this enquiry.</p></div>`,
