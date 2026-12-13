@@ -65,8 +65,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       return clientIp ? ipKeyGenerator(clientIp) : "unknown";
     },
     // Client identity is taken from Cloudflare's trusted cf-connecting-ip header above.
-    // Express req.ip is unavailable in this Worker adapter, so skip its legacy IP validator.
-    validate: { ip: false },
+    // This Worker adapter does not expose Express's conventional socket IP, so disable
+    // express-rate-limit's startup validation probes while retaining the live limiter.
+    validate: false,
     legacyHeaders: false,
   }));
   app.use(auditRequest(auditSink));
