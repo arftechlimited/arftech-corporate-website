@@ -4,10 +4,15 @@ on:
   push:
     paths:
       - "tests/store-checkout-browser.test.js"
+      - "tests/store-wallet-browser.test.js"
+      - "store-wallet.js"
+      - "store-wallet.css"
       - "store.html"
       - "store.js"
       - "store-checkout-ui.js"
       - "store-checkout-ui.css"
+      - "store-wallet.js"
+      - "store-wallet.css"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/store-checkout-browser.yml"

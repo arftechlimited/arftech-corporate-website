@@ -16,7 +16,7 @@ before(async () => {
   server = createServer(async (req,res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url,'http://localhost').pathname)
-      const relative = pathname === '/' ? 'store.html' : pathname.replace(/^\/+/, '')
+      const relative = pathname === '/' || pathname === '/store' ? 'store.html' : pathname.replace(/^\/+/, '')
       const file = resolve(root,relative)
       if (!file.startsWith(root + sep) && file !== root) { res.writeHead(403);res.end();return }
       const bytes = await readFile(file)
@@ -198,8 +198,11 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
   const orderId='33333333-3333-4333-8333-333333333333'
   let quoteAccepted=false
   let walletPaid=false
-  await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
-    route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
+  let authMockHit=false
+  await page.route(/^https:\/\/esm\.sh\/@neondatabase\/auth@latest\?bundle$/, route => {
+    authMockHit=true
+    return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token",adapter:{getSession:async()=>({data:{user:{id:"e2e-customer",name:"E2E Customer",email:"e2e.customer@example.invalid"}}})}}} export function createAuthClient(){return {getJWTToken:async()=>"e2e-customer-token",getSession:async()=>({data:{user:{id:"e2e-customer",email:"e2e.customer@example.invalid"}}})}}'})
+  })
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization'],guest:req.headers()['x-guest-order-access']})
@@ -276,7 +279,19 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
   assert.match(await page.locator('[data-order-totals]').innerText(),/₦125\.00/)
   await page.locator('[data-final-wallet]').click()
   await page.waitForTimeout(1000)
-  if (!(await page.locator('.store-wallet-confirm-dialog').evaluate(el=>el.open))) throw new Error('Wallet confirmation did not open. Status: '+await page.locator('.store-checkout-status').innerText()+'; payment status: '+await page.locator('[data-final-payment-status]').innerText()+'; page errors: '+pageErrors.join(' | '))
+  const walletDialog=page.locator('.store-wallet-confirm-dialog')
+  const walletDialogCount=await walletDialog.count()
+  if (!authMockHit) throw new Error('Neon auth test mock was not matched. Page URL: '+page.url()+'; page errors: '+pageErrors.join(' | '))
+  if (walletDialogCount!==1) {
+    const pageState=await page.evaluate(() => ({
+      title:document.title,
+      checkoutStatus:document.querySelector('.store-checkout-status')?.textContent || '(missing)',
+      paymentStatus:document.querySelector('[data-final-payment-status]')?.textContent || '(missing)',
+      bodyText:document.body.innerText.slice(0,2500)
+    }))
+    throw new Error('Wallet confirmation dialog was not created. Page URL: '+page.url()+'; Page state: '+JSON.stringify(pageState)+'; API calls: '+JSON.stringify(calls)+'; page errors: '+pageErrors.join(' | '))
+  }
+  if (!(await walletDialog.evaluate(el=>el.open))) throw new Error('Wallet confirmation dialog exists but is not open. Page URL: '+page.url()+'; API calls: '+JSON.stringify(calls)+'; page errors: '+pageErrors.join(' | '))
   await page.locator('.store-wallet-confirm-dialog').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦125\.00/)
   assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦500\.00/)
