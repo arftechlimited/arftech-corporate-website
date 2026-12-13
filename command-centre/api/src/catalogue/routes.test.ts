@@ -74,7 +74,7 @@ test("public catalogue returns only the configured tenant's approved product pro
       queryValues = values;
       return { rows: [product] };
     },
-    transaction: async () => { throw new Error("not used"); },
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({ query: database.query }),
   };
   const { server, url } = await startServer(database);
   try {
@@ -290,6 +290,7 @@ async function startEnquiryRetryServer(roles: string[], notifier: PublicEnquiryN
   const auditWrites: unknown[][] = [];
   const database = {
     query: async (sql: string, values: readonly unknown[] = []) => {
+      if (sql.includes("pg_advisory_xact_lock")) return { rows: [] };
       if (sql.includes("SELECT u.id FROM platform_users")) return { rows: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] };
       if (sql.includes("SELECT e.reference_code")) return { rows: [{
         reference_code: "WEB-8D3AE68D05", contact_name: "ARFTECH Internal Test",
