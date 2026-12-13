@@ -1,0 +1,177 @@
+/* ARFTECH customer data network picker — presentation layer only.
+   Existing catalogue endpoints, pricing validation and wallet purchase handler remain authoritative. */
+(() => {
+  "use strict";
+  const $ = (s, root=document) => root.querySelector(s);
+  const networks = [
+    {key:"mtn-data", name:"MTN", tone:"mtn"},
+    {key:"airtel-data", name:"Airtel", tone:"airtel"},
+    {key:"glo-data", name:"Glo", tone:"glo"},
+    {key:"etisalat-data", name:"9mobile", tone:"9mobile"}
+  ];
+  let observer;
+  let selectedNetwork = networks[0];
+  let selectedCategory = "data";
+  let selectedPlanValue = "";
+
+  function ensureDialog() {
+    let dialog = $("#arf-data-dialog");
+    if (dialog) return dialog;
+    dialog = document.createElement("dialog");
+    dialog.id = "arf-data-dialog";
+    dialog.className = "arf-data-dialog";
+    dialog.setAttribute("aria-labelledby","arf-data-dialog-title");
+    dialog.innerHTML = `
+      <div class="arf-data-dialog-head">
+        <div><span class="arf-data-eyebrow">ARFTECH DATA</span><h2 id="arf-data-dialog-title">Choose a data category</h2><p id="arf-data-dialog-subtitle">Select the type of bundle you need.</p></div>
+        <button class="arf-data-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="arf-data-dialog-content"></div>`;
+    document.body.append(dialog);
+    $(".arf-data-close",dialog).addEventListener("click",()=>dialog.close());
+    dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
+    return dialog;
+  }
+
+  function getControls() {
+    return {
+      network:$("#data-network-select"),
+      category:$("#data-category-select"),
+      plan:$("#data-plan-select"),
+      mobile:$("#data-mobile"),
+      form:$("#data-checkout-form")
+    };
+  }
+  function setNativeSelect(select,value) {
+    if (!select) return;
+    select.value=value;
+    select.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  function syncPlanOptions(network,category) {
+    const c=getControls();
+    if(!c.network||!c.category||!c.plan) return [];
+    setNativeSelect(c.network,network.key);
+    setNativeSelect(c.category,category);
+    return [...c.plan.options].filter(o=>o.value);
+  }
+  function openDialog(network) {
+    selectedNetwork=network;
+    selectedCategory="data";
+    const options=syncPlanOptions(network,"data");
+    const dialog=ensureDialog();
+    $("#arf-data-dialog-title",dialog).textContent=network.name+" data";
+    $("#arf-data-dialog-subtitle",dialog).textContent="Choose the type of data bundle you want.";
+    const content=$("#arf-data-dialog-content",dialog);
+    content.replaceChildren();
+    const choices=[
+      {key:"data",title:"Regular Data",desc:"Browse available regular data bundles."},
+      {key:"sme_data",title:"SME Data",desc:"Browse available SME data bundles."}
+    ];
+    const categoryGrid=document.createElement("div");
+    categoryGrid.className="arf-data-category-grid";
+    for(const item of choices){
+      const available=syncPlanOptions(network,item.key).length>0;
+      const button=document.createElement("button");
+      button.type="button";button.className="arf-data-category-card";button.disabled=!available;
+      button.innerHTML=`<span class="arf-data-category-symbol">${item.key==="sme_data"?"S":"R"}</span><span><strong>${item.title}</strong><small>${available?item.desc:"No approved plans currently available."}</small></span><span class="arf-data-chevron">›</span>`;
+      button.addEventListener("click",()=>openPlans(network,item.key));
+      categoryGrid.append(button);
+    }
+    content.append(categoryGrid);
+    dialog.showModal();
+  }
+  function openPlans(network,category) {
+    selectedNetwork=network;selectedCategory=category;
+    const options=syncPlanOptions(network,category);
+    const dialog=ensureDialog();
+    $("#arf-data-dialog-title",dialog).textContent=network.name+" · "+(category==="sme_data"?"SME Data":"Regular Data");
+    $("#arf-data-dialog-subtitle",dialog).textContent="Choose a bundle to view its details and price.";
+    const content=$("#arf-data-dialog-content",dialog);
+    content.replaceChildren();
+    const back=document.createElement("button");
+    back.type="button";back.className="arf-data-back";back.textContent="← Data categories";
+    back.addEventListener("click",()=>openDialog(network));
+    content.append(back);
+    const list=document.createElement("div");list.className="arf-data-plan-list";
+    for(const option of options){
+      const row=document.createElement("div");row.className="arf-data-plan-row";
+      const name=document.createElement("strong");name.textContent=option.textContent.split(" — ")[0];
+      const price=document.createElement("span");price.textContent=option.textContent.includes(" — ")?option.textContent.split(" — ").slice(1).join(" — "):"Price shown at review";
+      const view=document.createElement("button");view.type="button";view.className="arf-data-view";view.textContent="View";
+      view.addEventListener("click",()=>openPlanDetail(network,category,option.value,option.textContent));
+      row.append(name,price,view);list.append(row);
+    }
+    if(!options.length){const empty=document.createElement("p");empty.className="arf-data-empty";empty.textContent="There are currently no approved plans in this category. Please check again later.";list.append(empty);}
+    content.append(list);
+  }
+  function openPlanDetail(network,category,value,label) {
+    selectedNetwork=network;selectedCategory=category;selectedPlanValue=value;
+    const dialog=ensureDialog();
+    $("#arf-data-dialog-title",dialog).textContent="Review selected bundle";
+    $("#arf-data-dialog-subtitle",dialog).textContent=network.name+" · "+(category==="sme_data"?"SME Data":"Regular Data");
+    const content=$("#arf-data-dialog-content",dialog);content.replaceChildren();
+    const detail=document.createElement("div");detail.className="arf-data-plan-detail";
+    const planName=document.createElement("strong");planName.textContent=label.split(" — ")[0];
+    const price=document.createElement("span");price.className="arf-data-detail-price";price.textContent=label.includes(" — ")?label.split(" — ").slice(1).join(" — "):"Price will be confirmed before purchase";
+    const note=document.createElement("p");note.textContent="The final approved price is checked again before your wallet is charged. No payment is made at this stage.";
+    const actions=document.createElement("div");actions.className="arf-data-detail-actions";
+    const back=document.createElement("button");back.type="button";back.className="arf-data-back";back.textContent="← Back to plans";back.addEventListener("click",()=>openPlans(network,category));
+    const go=document.createElement("button");go.type="button";go.className="arf-data-continue";go.textContent="Continue";
+    go.addEventListener("click",()=>{
+      const c=getControls();
+      setNativeSelect(c.network,network.key);setNativeSelect(c.category,category);
+      if(c.plan){c.plan.value=value;}
+      if(c.form){
+        c.form.classList.add("arf-data-checkout-active");
+        for(const el of c.form.querySelectorAll("label,select")) el.closest("div")?.setAttribute("hidden","");
+        const submit=$("#data-purchase-submit");if(submit)submit.textContent="Review data purchase";
+      }
+      dialog.close();
+      const panel=$("#data-catalogue-panel");
+      panel?.classList.add("arf-data-checkout-ready");
+      c.mobile?.focus({preventScroll:true});
+      c.mobile?.scrollIntoView({behavior:"smooth",block:"center"});
+    });
+    actions.append(back,go);detail.append(planName,price,note,actions);content.append(detail);
+  }
+  function buildNetworkCards(grid) {
+    const root=document.createElement("div");root.id="arf-data-network-grid";root.className="arf-data-network-grid";
+    for(const network of networks){
+      const card=document.createElement("button");card.type="button";card.className="arf-data-network-card";
+      const mark=document.createElement("span");mark.className="arf-data-brand-mark "+network.tone;mark.setAttribute("aria-hidden","true");
+      const word=document.createElement("span");word.textContent=network.name;mark.append(word);
+      const body=document.createElement("span");body.className="arf-data-network-copy";
+      const title=document.createElement("strong");title.textContent=network.name;
+      const sub=document.createElement("small");sub.textContent="View data bundles";
+      const arrow=document.createElement("span");arrow.className="arf-data-chevron";arrow.textContent="›";
+      body.append(title,sub);card.append(mark,body,arrow);
+      card.addEventListener("click",()=>openDialog(network));root.append(card);
+    }
+    if(observer)observer.disconnect();
+    grid.replaceChildren(root);
+    if(observer)observer.observe(grid,{childList:true});
+  }
+  function initialize() {
+    const grid=$("#data-network-catalogues");
+    const c=getControls();
+    if(!grid||!c.network||!c.category||!c.plan) return false;
+    if(!$("#arf-data-network-grid",grid)) buildNetworkCards(grid);
+    if(c.form&&!c.form.dataset.arfDataStyled){
+      c.form.dataset.arfDataStyled="true";
+      c.form.classList.add("arf-data-checkout-form");
+      c.form.querySelectorAll("label,select").forEach(el=>el.closest("div")?.setAttribute("hidden",""));
+    }
+    return true;
+  }
+  function start() {
+    const grid=$("#data-network-catalogues");
+    if(!grid) return;
+    observer=new MutationObserver(()=>{
+      if(!$("#arf-data-network-grid",grid)) initialize();
+    });
+    observer.observe(grid,{childList:true});
+    const timer=setInterval(()=>{if(initialize())clearInterval(timer);},350);
+    $("#data-plans-refresh")?.addEventListener("click",()=>setTimeout(initialize,900));
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
+})();
