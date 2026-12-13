@@ -74,7 +74,7 @@ test("public catalogue returns only the configured tenant's approved product pro
       queryValues = values;
       return { rows: [product] };
     },
-    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({ query: database.query }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({ query: async (sql, values = []) => database.query(sql, values) }),
   };
   const { server, url } = await startServer(database);
   try {
