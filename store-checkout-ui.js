@@ -850,6 +850,13 @@
     $("[data-final-payment-status]").textContent = "Wallet payment cancelled. No money was deducted.";
     status("Wallet payment cancelled. No debit was made.");
   }));
+  walletConfirmDialog.addEventListener("cancel", event => {
+    if (pendingWalletPayment?.processing) { event.preventDefault(); return; }
+    pendingWalletPayment = null;
+    resetWalletButton();
+    $("[data-final-payment-status]").textContent = "Wallet payment cancelled. No money was deducted.";
+    status("Wallet payment cancelled. No debit was made.");
+  });
   async function startWalletPayment() {
     const button = $("[data-final-wallet]");
     button.disabled = true;
