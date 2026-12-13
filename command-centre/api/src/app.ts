@@ -56,8 +56,11 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     standardHeaders: "draft-8",
     identifier: "arftech-command-centre",
     keyGenerator: (req) => {
-      const clientIp = req.ip ?? req.get("cf-connecting-ip") ??
-        req.get("x-forwarded-for")?.split(",")[0]?.trim();
+      // Cloudflare's Node HTTP adapter may not expose Express req.ip because
+      // there is no conventional Node socket peer address. Prefer the
+      // Cloudflare-populated client IP header, then fall back to the socket.
+      // Never trust a caller-supplied X-Forwarded-For value here.
+      const clientIp = req.get("cf-connecting-ip") ?? req.socket.remoteAddress;
       // express-rate-limit requires IPv6 subnet normalization for custom keys.
       return clientIp ? ipKeyGenerator(clientIp) : "unknown";
     },
