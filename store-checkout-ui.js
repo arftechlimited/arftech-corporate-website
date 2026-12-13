@@ -20,7 +20,8 @@
     <section class="store-checkout-form-panel" data-checkout-form-panel hidden>
       <h3 data-form-title>Delivery and contact details</h3>
       <p class="store-checkout-help">Enter where the order should be delivered. ARFTECH will confirm the delivery charge before payment.</p>
-            <div class="store-saved-address-summary" data-saved-address-summary hidden>
+            <button type="button" class="store-add-saved-address" data-add-saved-address>Save your shipping address first</button>
+      <div class="store-saved-address-summary" data-saved-address-summary hidden>
         <div><strong>Saved delivery address</strong><p data-saved-address-text></p></div>
         <button type="button" data-edit-saved-address>Edit</button>
       </div>
@@ -106,6 +107,7 @@
   document.body.append(addressDialog);
   addressDialog.querySelector(".store-checkout-close").addEventListener("click", () => addressDialog.close());
   $("[data-edit-saved-address]").addEventListener("click", () => addressButton.click());
+  $("[data-add-saved-address]").addEventListener("click", () => addressButton.click());
   addressButton.addEventListener("click", async () => {
     const form = addressDialog.querySelector("[data-saved-address-form]");
     const note = addressDialog.querySelector("[data-address-status]");
@@ -336,6 +338,7 @@
     const note = address.shipping_delivery_note || address.deliveryNote || "";
     $("[data-saved-address-text]").textContent = [recipient,phone,line1,[city,lga,stateName].filter(Boolean).join(", "),note].filter(Boolean).join(" · ");
     if (summary) summary.hidden = false;
+    $("[data-add-saved-address]").hidden = true;
     for (const name of ["fullName","phone","address","city","state","lga","postcode","deliveryNote"]) {
       const field=form?.elements.namedItem(name);
       if(field?.closest("label")) field.closest("label").hidden = true;
@@ -346,6 +349,7 @@
     state.savedShippingAddress = null;
     const summary = $("[data-saved-address-summary]");
     if (summary) summary.hidden = true;
+    $("[data-add-saved-address]").hidden = false;
     for (const name of ["fullName","phone","address","city","state","lga","postcode","deliveryNote"]) {
       const field=form?.elements.namedItem(name);
       if(field?.closest("label")) field.closest("label").hidden = false;
