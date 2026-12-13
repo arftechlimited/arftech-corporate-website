@@ -96,6 +96,7 @@ test("non-super-admin roles are denied before contacting the platform", async ()
     routerOptions: {
       platformApiBaseUrl: "https://api.arftech.com.ng",
       serviceSecret: "x".repeat(40),
+      auditSink: async () => undefined,
       fetcher: async () => { called = true; return new Response("{}", { status: 200 }); },
     },
   });
