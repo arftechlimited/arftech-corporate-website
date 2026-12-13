@@ -125,3 +125,21 @@ test("invalid pagination parameters are rejected before contacting the platform"
     await server.close();
   }
 });
+
+test("fails closed when durable audit logging is not configured", async () => {
+  let called = false;
+  const server = await withServer({
+    routerOptions: {
+      platformApiBaseUrl: "https://api.arftech.com.ng",
+      serviceSecret: "x".repeat(40),
+      fetcher: async () => { called = true; return new Response(JSON.stringify(payload), { status: 200 }); },
+    },
+  });
+  try {
+    const response = await fetch(server.url);
+    assert.equal(response.status, 503);
+    assert.equal(called, false);
+  } finally {
+    await server.close();
+  }
+});
