@@ -113,6 +113,7 @@
     const form = addressDialog.querySelector("[data-saved-address-form]");
     const note = addressDialog.querySelector("[data-address-status]");
     note.textContent = "Loading your saved address…";
+    form.inert = true;
     addressDialog.showModal();
     try {
       let p = {};
@@ -144,6 +145,8 @@
       note.textContent = "Your saved address is ready. Make any changes and save.";
     } catch (error) {
       note.textContent = error.message || "We could not load your saved address. You can still enter a new address.";
+    } finally {
+      form.inert = false;
     }
   });
   addressDialog.querySelector("[data-saved-address-form]").addEventListener("submit", async event => {
