@@ -115,6 +115,7 @@ test("invalid pagination parameters are rejected before contacting the platform"
     routerOptions: {
       platformApiBaseUrl: "https://api.arftech.com.ng",
       serviceSecret: "x".repeat(40),
+      auditSink: async () => undefined,
       fetcher: async () => { called = true; return new Response("{}", { status: 200 }); },
     },
   });
