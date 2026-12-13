@@ -19,7 +19,6 @@ import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSche
 import { createPartnershipRouter } from "./partnerships/routes.js";
 import type { PartnershipRepository } from "./partnerships/contracts.js";
 import { createCrmMasterRouter } from "./crm/routes.js";
-import type { Router } from "express";
 import type { CrmMasterRepository } from "./crm/contracts.js";
 import { createContractRouter } from "./contracts/routes.js";
 import type { ContractRepository } from "./contracts/contracts.js";
