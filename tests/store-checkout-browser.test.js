@@ -146,6 +146,8 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
 })
 test('browser E2E: Paystack return verifies payment and renders the guest receipt', async () => {
   const page = await browser.newPage()
+  const pageErrors=[]
+  page.on('pageerror',error=>pageErrors.push(error.message))
   const orderId='44444444-4444-4444-8444-444444444444'
   const token='A'.repeat(43)
   await page.addInitScript(({id,access}) => {
@@ -178,6 +180,8 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
   await page.goto(base+'/store.html?store_order='+orderId+'&reference=paystack-test-reference')
+  await page.waitForTimeout(1000)
+  if (!(await page.locator('.store-checkout-dialog:not(.store-wallet-confirm-dialog)').evaluate(el=>el.open))) throw new Error('Paystack receipt modal did not open. Page errors: '+pageErrors.join(' | '))
   await page.locator('[data-receipt-panel]').waitFor({state:'visible'})
   await page.getByText(/Payment successful/).waitFor({timeout:5000})
   assert.match(await page.locator('[data-receipt-content]').innerText(),/ARF-STORE-0001/)
@@ -188,6 +192,8 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
 
 test('browser E2E: Wallet payment requires explicit confirmation and renders a downloadable receipt', async () => {
   const page = await openStore({openCart:false})
+  const pageErrors=[]
+  page.on('pageerror',error=>pageErrors.push(error.message))
   const calls=[]
   const orderId='33333333-3333-4333-8333-333333333333'
   let quoteAccepted=false
@@ -269,6 +275,8 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
   await page.locator('[data-final-wallet]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-order-totals]').innerText(),/₦125\.00/)
   await page.locator('[data-final-wallet]').click()
+  await page.waitForTimeout(1000)
+  if (!(await page.locator('.store-wallet-confirm-dialog').evaluate(el=>el.open))) throw new Error('Wallet confirmation did not open. Status: '+await page.locator('.store-checkout-status').innerText()+'; payment status: '+await page.locator('[data-final-payment-status]').innerText()+'; page errors: '+pageErrors.join(' | '))
   await page.locator('.store-wallet-confirm-dialog').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦125\.00/)
   assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦500\.00/)
@@ -390,7 +398,7 @@ test('browser E2E: catalogue purchase controls remain visible while checkout is 
   assert.equal(await cartButton.isDisabled(),true,
     'cart cannot proceed until the platform confirms checkout availability')
   await card.locator('[data-checkout-direct-id]').click()
-  assert.equal(await page.locator('.store-checkout-dialog').evaluate(el => el.open),false,
+  assert.equal(await page.locator('.store-checkout-dialog:not(.store-wallet-confirm-dialog)').evaluate(el => el.open),false,
     'direct checkout must not create or open an order while the platform switch is off')
   await page.close()
 })
