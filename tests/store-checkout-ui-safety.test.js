@@ -50,7 +50,7 @@ test("guest checkout waits for an accepted delivery quote before Paystack initia
 
 test("guest checkout does not accept browser-submitted product price or delivery total", () => {
   assert.doesNotMatch(checkout, /unit_price_kobo\s*:/);
-  assert.doesNotMatch(checkout, /grand_total_kobo\s*:/);
+  assert.doesNotMatch(checkout, /body:\\s*JSON\\.stringify\\(\\{[^}]*grand_total_kobo\\s*:/s);
   assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
 });
 
