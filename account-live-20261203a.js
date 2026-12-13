@@ -737,7 +737,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   const requestId = pendingRequest.request_id;
   button.disabled = true;
   button.textContent = "Processing airtime…";
-  showSectionNote("#airtime-purchase-note", "Submitting your request to Arewa Smart. Please do not close this page.");
+  showSectionNote("#airtime-purchase-note", "Processing your airtime request securely. Please do not close this page.");
   try {
     const result = await customerRequest("/api/customer/airtime/purchase", {
       method: "POST",
@@ -751,7 +751,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
       await loadCustomerWallet();
     } else if (order.status === "failed") {
       sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
-      showSectionNote("#airtime-purchase-note", result.message || "Arewa rejected the airtime request. Your wallet reservation was released.", "error");
+      showSectionNote("#airtime-purchase-note", result.message || "The airtime request was not completed. Your wallet reservation was released.", "error");
       await loadCustomerWallet();
     } else {
       showSectionNote("#airtime-purchase-note", result.message || "Your airtime request is still being confirmed. Do not submit another purchase.", "error");
@@ -915,7 +915,7 @@ function ensureDataCheckoutControls() {
       sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, JSON.stringify(pending));
     }
     button.disabled = true; button.textContent = "Processing data…";
-    showSectionNote("#data-purchase-note", "Submitting your request to Arewa Smart. Please do not submit it again.");
+    showSectionNote("#data-purchase-note", "Processing your data purchase securely. Please do not submit it again.");
     const sme = selected.category === "sme_data";
     const apiNetwork = sme ? SME_DATA_NETWORK_KEYS[selected.network.key] : selected.network.key;
     const endpoint = sme ? "/api/customer/sme-data/purchase?network=" : "/api/customer/data/purchase?network=";
@@ -931,7 +931,7 @@ function ensureDataCheckoutControls() {
         await loadCustomerWallet();
       } else if (order.status === "failed") {
         sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
-        showSectionNote("#data-purchase-note", result.message || "Arewa rejected the data purchase. Your wallet reservation was released.", "error");
+        showSectionNote("#data-purchase-note", result.message || "The data purchase was not completed. Your wallet reservation was released.", "error");
         await loadCustomerWallet();
       } else {
         showSectionNote("#data-purchase-note", result.message || "Your data request is still being confirmed. Do not submit another purchase.", "error");
