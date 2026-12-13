@@ -90,6 +90,14 @@ test("production keeps official API origins while Pages previews route to isolat
   assert.doesNotMatch(html, /onrender\.com/i);
 });
 
+test("production catalogue reads use only the dedicated catalogue origin, never the customer platform API", () => {
+  assert.match(store, /const catalogueBase = previewCatalogueBase \|\|/);
+  assert.match(store, /meta\[name="arftech-catalogue-api-base"\]/);
+  assert.match(store, /requestCatalogue\(catalogueBase\)/);
+  assert.doesNotMatch(store, /meta\[name="arftech-api-base"\]/);
+  assert.doesNotMatch(store, /Promise\.any\(.*bases/s);
+});
+
 test("Wallet checkout requires a separate explicit confirmation and supports customer receipt recovery", () => {
   assert.match(checkout, /store-wallet-confirm-dialog/);
   assert.match(checkout, /Confirm payment/);
