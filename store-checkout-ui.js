@@ -371,7 +371,7 @@
     if (!apiBase) throw new Error("The ARFTECH payment service address is not configured.");
     const response = await fetch(apiBase + path, {
       ...options,
-      headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(state.customerToken ? { Authorization: "Bearer " + state.customerToken } : {}), ...(!state.customerToken && state.accessToken ? { "X-Guest-Order-Access": state.accessToken } : {}), ...(options.headers || {}) },
+      headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(state.customerToken ? { Authorization: "Bearer " + state.customerToken } : {}), ...((state.accessToken && (path === "/api/store/guest-checkout" || path.startsWith("/api/store/guest-orders/"))) ? { "X-Guest-Order-Access": state.accessToken } : {}), ...(options.headers || {}) },
       cache: "no-store"
     });
     const data = await response.json().catch(() => ({}));
