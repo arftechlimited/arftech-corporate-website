@@ -201,7 +201,7 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
   let authMockHit=false
   await page.route(/^https:\/\/esm\.sh\/@neondatabase\/auth@latest\?bundle$/, route => {
     authMockHit=true
-    return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token",adapter:{getSession:async()=>({data:{user:{id:"e2e-customer",name:"E2E Customer",email:"e2e.customer@example.invalid"}}})}}}'})
+    return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token",adapter:{getSession:async()=>({data:{user:{id:"e2e-customer",name:"E2E Customer",email:"e2e.customer@example.invalid"}}})}}} export function createAuthClient(){return {getJWTToken:async()=>"e2e-customer-token",getSession:async()=>({data:{user:{id:"e2e-customer",email:"e2e.customer@example.invalid"}}})}}'})
   })
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
