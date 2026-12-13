@@ -373,11 +373,16 @@ function renderStore(selectedCategory = "All categories") {
 }
 async function loadPublicCatalogue(){
   if (!productRoot) return;
+  const isStorePreview = window.location.hostname === "arftech-store-ui-review.pages.dev" ||
+    window.location.hostname.endsWith(".arftech-store-ui-review.pages.dev");
+  const previewCatalogueBase = isStorePreview ? window.location.origin : "";
   const bases = [
-    document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\/$/, ""),
-    document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "")
+    previewCatalogueBase || document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content?.trim().replace(/\/$/, ""),
+    previewCatalogueBase || document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "")
   ].filter(Boolean);
-  const platformBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
+  const platformBase = isStorePreview
+    ? "https://arftech-store-saved-address-preview-api.arftechlimited.workers.dev"
+    : document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
 
   // Show progress immediately; do not make the catalogue wait for checkout capability.
   productRoot.setAttribute("aria-live", "polite");
@@ -575,7 +580,11 @@ enquiryForm?.addEventListener("submit", async (event) => {
   };
   const note = document.querySelector("#store-form-note");
   const submit = enquiryForm.querySelector('button[type="submit"]');
-  const apiBase = document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "");
+  const isStorePreview = window.location.hostname === "arftech-store-ui-review.pages.dev" ||
+    window.location.hostname.endsWith(".arftech-store-ui-review.pages.dev");
+  const apiBase = isStorePreview
+    ? window.location.origin
+    : document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "");
   if (!apiBase) {
     if (note) note.textContent = "The enquiry service is temporarily unavailable. Please email info@arftech.com.ng.";
     return;
