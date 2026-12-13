@@ -1,0 +1,20 @@
+.store-wallet-inline{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 14px;padding:0 2px;font:600 11px "DM Sans",sans-serif;color:#26352a}
+.store-wallet-balance{font-size:11px;font-weight:700;white-space:nowrap}
+.store-wallet-add{border:0;background:none;padding:2px 0;color:#087b42;text-decoration:underline;text-underline-offset:3px;font:700 11px "DM Sans",sans-serif;cursor:pointer}
+.store-wallet-status{flex-basis:100%;font-size:10px;font-weight:400;color:#8a5b20}
+.store-wallet-inline[data-wallet-state="ready"] .store-wallet-status{display:none}
+.store-wallet-dialog{width:min(92vw,430px);max-width:430px;padding:22px;border:1px solid #cbd8cc;border-radius:18px;background:#fff;color:#17221a;box-shadow:0 20px 70px #10201635}
+.store-wallet-dialog::backdrop{background:#10161288;backdrop-filter:blur(3px)}
+.store-wallet-dialog form{display:grid;gap:12px}
+.store-wallet-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.store-wallet-dialog-head p{margin:0 0 7px;color:#008f46;font-size:9px;font-weight:800;letter-spacing:.12em}
+.store-wallet-dialog-head h2{margin:0;font:800 20px/1.25 Manrope,sans-serif}
+.store-wallet-dialog-head h2 span{color:#008f46}
+.store-wallet-close{width:32px;height:32px;border:1px solid #d7dfd7;border-radius:50%;background:#fff;color:#26352a;font-size:21px;cursor:pointer}
+.store-wallet-dialog-copy{margin:0;color:#68766a;font-size:12px;line-height:1.6}
+.store-wallet-dialog label{font-size:11px;font-weight:700}
+.store-wallet-dialog input{width:100%;min-height:44px;padding:11px 12px;border:1px solid #cbd5ca;border-radius:8px;background:#fff;color:#17221a;font:500 14px "DM Sans",sans-serif}
+.store-wallet-dialog-status{min-height:18px;margin:0;color:#8a5b20;font-size:11px;line-height:1.5}
+.store-wallet-submit{min-height:46px;padding:12px 14px;border:0;border-radius:8px;background:#101612;color:#fff;font:700 12px Manrope,sans-serif;cursor:pointer}
+.store-wallet-submit:disabled{opacity:.6;cursor:wait}
+@media(max-width:640px){.store-wallet-inline{gap:7px;margin:0 0 12px}.store-wallet-balance,.store-wallet-add{font-size:10px}.store-wallet-dialog{padding:18px}}
