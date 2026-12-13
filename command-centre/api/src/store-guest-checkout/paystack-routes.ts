@@ -310,6 +310,7 @@ async function deliverGuestStoreReceipt(
     if (!row || !row.paystack_amount_kobo) throw new Error("verified_receipt_order_unavailable");
     const receipt: GuestStoreReceipt = {
       orderId: row.order_id,
+      paymentMethod: "paystack",
       orderNumber: row.order_number,
       recipient: outbox.recipient_email,
       customerName: row.customer_full_name,

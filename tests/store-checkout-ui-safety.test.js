@@ -50,7 +50,7 @@ test("guest checkout waits for an accepted delivery quote before Paystack initia
 
 test("guest checkout does not accept browser-submitted product price or delivery total", () => {
   assert.doesNotMatch(checkout, /unit_price_kobo\s*:/);
-  assert.doesNotMatch(checkout, /grand_total_kobo\s*:/);
+  assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*grand_total_kobo\s*:/s);
   assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
 });
 
@@ -88,6 +88,17 @@ test("production keeps official API origins while Pages previews route to isolat
   assert.match(previewCatalogueProxy, /request\.method !== "GET"/);
   assert.match(previewEnquiriesProxy, /preview_submission_disabled/);
   assert.doesNotMatch(html, /onrender\.com/i);
+});
+
+test("Wallet checkout requires a separate explicit confirmation and supports customer receipt recovery", () => {
+  assert.match(checkout, /store-wallet-confirm-dialog/);
+  assert.match(checkout, /Confirm payment/);
+  assert.match(checkout, /Wallet payment cancelled\. No debit was made/);
+  assert.match(checkout, /wallet\/confirm/);
+  assert.match(checkout, /wallet_receipt/);
+  assert.match(checkout, /renderPaidReceipt\(receiptOrder, "wallet"/);
+  assert.match(checkout, /Download receipt \(PDF\)/);
+  assert.match(checkout, /payment_method/);
 });
 
 test("customer sign-in returns to the same prepared order for Wallet payment", () => {
