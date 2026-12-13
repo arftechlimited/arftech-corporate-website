@@ -282,8 +282,16 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
   const walletDialog=page.locator('.store-wallet-confirm-dialog')
   const walletDialogCount=await walletDialog.count()
   if (!authMockHit) throw new Error('Neon auth test mock was not matched. Page URL: '+page.url()+'; page errors: '+pageErrors.join(' | '))
-  if (walletDialogCount!==1) throw new Error('Wallet confirmation dialog was not created. Page URL: '+page.url()+'; Status: '+await page.locator('.store-checkout-status').innerText()+'; payment status: '+await page.locator('[data-final-payment-status]').innerText()+'; API calls: '+JSON.stringify(calls)+'; page errors: '+pageErrors.join(' | '))
-  if (!(await walletDialog.evaluate(el=>el.open))) throw new Error('Wallet confirmation dialog exists but is not open. Status: '+await page.locator('.store-checkout-status').innerText()+'; API calls: '+JSON.stringify(calls)+'; page errors: '+pageErrors.join(' | '))
+  if (walletDialogCount!==1) {
+    const pageState=await page.evaluate(() => ({
+      title:document.title,
+      checkoutStatus:document.querySelector('.store-checkout-status')?.textContent || '(missing)',
+      paymentStatus:document.querySelector('[data-final-payment-status]')?.textContent || '(missing)',
+      bodyText:document.body.innerText.slice(0,2500)
+    }))
+    throw new Error('Wallet confirmation dialog was not created. Page URL: '+page.url()+'; Page state: '+JSON.stringify(pageState)+'; API calls: '+JSON.stringify(calls)+'; page errors: '+pageErrors.join(' | '))
+  }
+  if (!(await walletDialog.evaluate(el=>el.open))) throw new Error('Wallet confirmation dialog exists but is not open. Page URL: '+page.url()+'; API calls: '+JSON.stringify(calls)+'; page errors: '+pageErrors.join(' | '))
   await page.locator('.store-wallet-confirm-dialog').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦125\.00/)
   assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦500\.00/)
