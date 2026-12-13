@@ -951,8 +951,11 @@
       receiptOrder.payment_amount_kobo = receiptOrder.payment_amount_kobo || pending.total;
       receiptOrder.payment_reference = receiptOrder.payment_reference || order.payment_reference || "ARFTECH Wallet transaction";
       receiptOrder.stock_commit_status = payment.payment?.stockSettlement || receiptOrder.stock_commit_status || "processing";
+      const emailMessage = Number(payment.receiptEmails?.dispatched || 0) >= 2
+        ? "Email receipts have been sent to you and ARFTECH LIMITED."
+        : "Email receipts have been queued for you and ARFTECH LIMITED.";
       renderPaidReceipt(receiptOrder, "wallet",
-        "Wallet payment confirmed. Your receipt is ready to download. The email copy is being processed for you and ARFTECH LIMITED. Stock settlement: " + receiptOrder.stock_commit_status + ".");
+        "Wallet payment confirmed. Your receipt is ready to download. " + emailMessage + " Stock settlement: " + receiptOrder.stock_commit_status + ".");
       $("[data-final-payment]").hidden = true;
       $("[data-final-payment-status]").textContent = "Wallet payment confirmed.";
       $("[data-final-wallet]").textContent = "Wallet payment confirmed";
