@@ -64,6 +64,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       // express-rate-limit requires IPv6 subnet normalization for custom keys.
       return clientIp ? ipKeyGenerator(clientIp) : "unknown";
     },
+    // Client identity is taken from Cloudflare's trusted cf-connecting-ip header above.
+    // Express req.ip is unavailable in this Worker adapter, so skip its legacy IP validator.
+    validate: { ip: false },
     legacyHeaders: false,
   }));
   app.use(auditRequest(auditSink));
