@@ -22,10 +22,11 @@ test("catalogue checkout buttons carry product identity, server price and stock 
   assert.doesNotMatch(store, /disabled[^\n]*Out of stock/);
 });
 
-test("guest checkout collects customer contact and Nigerian delivery details", () => {
-  for (const field of ["fullName", "phone", "email", "address", "city", "state", "lga"]) {
-    assert.match(checkout, new RegExp('name="' + field + '"'));
-  }
+test("checkout uses the saved catalogue shipping address without a duplicate checkout form", () => {
+  assert.doesNotMatch(checkout, /data-guest-form|data-checkout-form-panel/);
+  assert.match(checkout, /data-saved-address-form/);
+  assert.match(checkout, /data-checkout-address-summary/);
+  assert.match(checkout, /shipping_address_line1/);
   assert.match(checkout, /\/api\/store\/guest-checkout/);
   assert.match(checkout, /X-Guest-Order-Access/);
   assert.match(checkout, /crypto\.getRandomValues/);
@@ -51,8 +52,11 @@ test("guest checkout does not accept browser-submitted product price or delivery
   assert.doesNotMatch(checkout, /body:\s*JSON\.stringify\(\{[^}]*amount_kobo\s*:/s);
 });
 
-test("one delivery form prepares the order before either final payment option appears", () => {
-  assert.ok(checkout.includes("data-guest-form"));
+test("saved address prepares the order before either final payment option appears", () => {
+  assert.ok(checkout.includes("beginSavedAddressCheckout"));
+  assert.ok(checkout.includes("prefillCheckoutFromSavedAddress"));
+  assert.ok(checkout.includes("data-checkout-edit-address"));
+  assert.ok(!checkout.includes("data-guest-form"));
   assert.ok(checkout.includes("data-final-paystack"));
   assert.ok(checkout.includes("data-final-wallet"));
   assert.ok(checkout.includes("data-accept-quote"));
@@ -104,7 +108,7 @@ test("guest and Wallet checkout load the attributed Nigeria State/LGA dataset an
   assert.match(checkout, /data\/nigeria-state-lgas\.json/);
   assert.match(checkout, /stateSelect\.addEventListener\("change"/);
   assert.match(checkout, /name="lga"/);
-  assert.match(checkout, /lga: String\(fields\.get\("lga"\)\)/);
+  assert.match(checkout, /lga:String\(a\.shipping_lga\?\?a\.lga\?\?""\)/);
   assert.match(checkout, /nigeria_location_data_invalid/);
 });
 
