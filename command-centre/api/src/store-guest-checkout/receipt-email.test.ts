@@ -4,6 +4,7 @@ import { ResendGuestStoreReceiptSender, type GuestStoreReceipt } from "./receipt
 
 const receipt: GuestStoreReceipt = {
   orderId: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a",
+  paymentMethod: "paystack",
   orderNumber: "ARF-20261211-4C0F2B6A",
   recipient: "buyer@example.com",
   customerName: "A Buyer",
@@ -43,6 +44,28 @@ test("sends a branded ARFTECH receipt with line items, fee breakdown and idempot
   assert.match(String(requestBody.text), /Paystack processing fee: ₦1\.53/);
   assert.match(String(requestBody.text), /Total paid: ₦101\.53/);
   assert.match(String(requestBody.text), /4tree Efficiency Enhancer × 1/);
+});
+
+test("sends a Wallet payment receipt without a Paystack fee", async () => {
+  let requestBody: Record<string, unknown> = {};
+  const walletReceipt = {
+    ...receipt,
+    paymentMethod: "wallet" as const,
+    paystackFeeKobo: 0,
+    chargedKobo: 10000,
+    reference: "arftech-store-wallet:order:key",
+  };
+  const sender = new ResendGuestStoreReceiptSender("re_test_" + "x".repeat(30), "info@arftech.com.ng",
+    async (_url, init) => {
+      requestBody = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({ id: "resend-wallet-123" }), {
+        status: 200, headers: { "content-type": "application/json" },
+      });
+    });
+  await sender.send(walletReceipt);
+  assert.match(String(requestBody.text), /Payment method: ARFTECH Digital Wallet/);
+  assert.match(String(requestBody.text), /Total paid: ₦100\.00/);
+  assert.doesNotMatch(String(requestBody.text), /Paystack processing fee/);
 });
 
 test("rejects receipt totals that do not reconcile with the verified Paystack charge", async () => {
