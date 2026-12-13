@@ -348,3 +348,19 @@
 /* Digital service pricing control */
 .pricing-version-list{display:grid;gap:12px}.pricing-version{border:1px solid var(--line);border-radius:10px;padding:16px;background:#18211b}.pricing-version-head,.pricing-version-foot{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.pricing-version-head b,.pricing-version-head small{display:block}.pricing-version-head small,.pricing-version-foot{color:var(--muted);font-size:11px;margin-top:5px;overflow-wrap:anywhere}.pricing-status{font-size:10px;letter-spacing:1px;border:1px solid var(--line);border-radius:20px;padding:5px 9px}.pricing-status.approved{color:#a5d6a7;border-color:#426c4b}.pricing-status.pending{color:#e8c879;border-color:#75613b}.pricing-status.superseded{color:#aab4ac}.pricing-numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.pricing-numbers small,.pricing-numbers b{display:block}.pricing-numbers small{font-size:10px;color:var(--muted);margin-bottom:5px}.pricing-numbers b{font-size:14px;overflow-wrap:anywhere}.pricing-version-foot{padding-top:10px;border-top:1px solid var(--line);margin-bottom:12px}.pricing-version .note{margin:10px 0 0}
 @media(max-width:760px){.pricing-numbers{grid-template-columns:repeat(2,minmax(0,1fr))}.pricing-version-head,.pricing-version-foot{flex-direction:column}}
+
+
+/* Customer Saved Addresses: restricted, read-only administration view. */
+.customer-address-search .admin-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.customer-address-search .admin-form label{flex:1 1 280px}
+.customer-address-records{display:grid;gap:12px}
+.customer-address-record{border:1px solid var(--line,#263b31);border-radius:12px;padding:16px;background:rgba(255,255,255,.02)}
+.customer-address-record-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.customer-address-record-head h3{margin:6px 0 0;font-size:1rem}
+.customer-address-updated,.customer-address-record small{color:var(--muted,#aab8af);font-size:.78rem}
+.customer-address-contact{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;color:var(--muted,#c0cbc4);font-size:.88rem}
+.customer-address-location{margin:12px 0 4px;line-height:1.55}
+.customer-address-note{margin:8px 0;color:var(--muted,#c0cbc4);font-size:.88rem}
+.customer-address-pagination{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.customer-address-pagination .panel-sub{margin-left:auto}
+@media(max-width:640px){.customer-address-record{padding:13px}.customer-address-pagination .panel-sub{width:100%;margin-left:0}}
