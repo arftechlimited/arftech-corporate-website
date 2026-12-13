@@ -64,3 +64,22 @@
 
 /* Author CSS display rules must not override the native hidden state. */
 .store-checkout-dialog [hidden] { display: none !important; }
+
+
+/* Saved shipping address entry point in the catalogue toolbar */
+.store-address-launch {
+  display:inline-flex;align-items:center;justify-content:center;min-height:40px;
+  padding:9px 14px;border:1px solid #008f46;border-radius:999px;
+  background:#fff;color:#126236;font:700 11px Manrope,sans-serif;cursor:pointer;
+}
+.store-address-launch:hover{background:#edf8f0}
+.store-address-dialog{max-width:560px}
+.store-address-dialog [data-saved-address-form]{display:grid;gap:11px}
+.store-address-dialog .store-checkout-head p{max-width:42ch}
+.store-toolbar .store-address-launch{flex:0 0 auto}
+@media(max-width:640px){
+  .store-toolbar{align-items:stretch;flex-wrap:wrap}
+  .store-toolbar .store-address-launch{order:0;width:100%;justify-content:center}
+  .store-toolbar .store-results-heading{order:1}
+  .store-toolbar .store-sort-control{order:2}
+}
