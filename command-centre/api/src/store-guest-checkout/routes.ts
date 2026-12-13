@@ -66,6 +66,7 @@ function orderNumber(id: string): string {
 const InternalReceiptSchema = z.object({
   orderId: Uuid,
   receiptType: z.enum(["customer", "company"]),
+  paymentMethod: z.enum(["paystack", "wallet"]),
   orderNumber: z.string().min(1).max(80),
   recipient: z.string().email().max(320),
   customerName: z.string().min(1).max(120),
