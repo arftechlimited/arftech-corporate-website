@@ -855,6 +855,12 @@ function ensureDataCheckoutControls() {
   const label = panel.querySelector('label[for="data-mobile"]');
   if (label) label.textContent = "Recipient phone number";
   mobile.required = true;
+  const recipient = document.createElement("div");
+  recipient.id = "data-recipient-field";
+  recipient.style.cssText = "display:grid;gap:6px";
+  recipient.hidden = true;
+  if (label) recipient.append(label);
+  recipient.append(mobile);
   const form = document.createElement("form");
   form.id = "data-checkout-form";
   form.style.cssText = "display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid var(--dash-line);border-radius:12px";
@@ -882,7 +888,7 @@ function ensureDataCheckoutControls() {
   button.id = "data-purchase-submit"; button.type = "submit"; button.className = "account-action"; button.textContent = "Review data purchase";
   const note = document.createElement("p");
   note.id = "data-purchase-note"; note.className = "account-note"; note.setAttribute("role", "status"); note.setAttribute("aria-live", "polite");
-  form.append(networkControl.wrap, categoryControl.wrap, planControl.wrap, button, note);
+  form.append(recipient, networkControl.wrap, categoryControl.wrap, planControl.wrap, button, note);
   const catalogue = document.querySelector("#data-network-catalogues");
   panel.insertBefore(form, catalogue || null);
   networkSelect.addEventListener("change", () => populateDataCategoryOptions());

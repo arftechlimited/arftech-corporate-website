@@ -34,63 +34,6 @@
     [search,type,status].forEach(control=>control.addEventListener("input",apply));
     new MutationObserver(apply).observe(list,{childList:true,subtree:true});
   }
-  function enhanceDataCatalogue(){
-    const grid=$("#data-network-catalogues");
-    if(!grid || $("#data-smart-tools")) return;
-    const tools=make("div",{id:"data-smart-tools",class:"data-smart-tools","aria-label":"Find and filter data bundles"});
-    const network=make("select",{"aria-label":"Filter by network"});
-    [["all","All networks"],["MTN","MTN"],["Airtel","Airtel"],["Glo","Glo"],["9mobile","9mobile"]].forEach(([v,l])=>network.add(new Option(l,v)));
-    const category=make("select",{"aria-label":"Filter by bundle validity"});
-    [["all","All validity"],["daily","Daily"],["weekly","Weekly"],["monthly","Monthly"],["night","Night plans"],["social","Social plans"]].forEach(([v,l])=>category.add(new Option(l,v)));
-    const search=make("input",{type:"search",class:"data-search",placeholder:"Search data size, plan or price","aria-label":"Search data plans"});
-    const sort=make("select",{"aria-label":"Sort plans"});
-    [["default","Recommended order"],["low","Price: low to high"],["high","Price: high to low"]].forEach(([v,l])=>sort.add(new Option(l,v)));
-    tools.append(network,category,search,sort);
-    grid.before(tools);
-    const apply=()=>{
-      const q=search.value.trim().toLowerCase();
-      $$(".data-network-card",grid).forEach(card=>{
-        const heading=$("strong",card)?.textContent||"";
-        const showNetwork=network.value==="all"||heading.toLowerCase().includes(network.value.toLowerCase());
-        card.hidden=!showNetwork;
-        const list=$(".data-plan-list",card);
-        if(!list)return;
-        const items=$(".data-plan-item",list);
-        items.forEach((item,index)=>{
-          if(item.dataset.originalOrder===undefined)item.dataset.originalOrder=String(index);
-          const label=item.textContent.toLowerCase();
-          const validity=category.value==="all"
-            ||(category.value==="daily"&&/daily|1 day|24 hour/.test(label))
-            ||(category.value==="weekly"&&/weekly|7 day|14 day/.test(label))
-            ||(category.value==="monthly"&&/monthly|30 day|4 week/.test(label))
-            ||(category.value==="night"&&/night|midnight/.test(label))
-            ||(category.value==="social"&&/social|whatsapp|instagram|tiktok|facebook/.test(label));
-          item.hidden=!!((q&&!label.includes(q))||!validity);
-        });
-        const price=node=>Number((node.querySelector(".data-plan-price")?.textContent||"").replace(/[^0-9.]/g,""))||0;
-        const ordered=[...items].sort((a,b)=>sort.value==="low"?price(a)-price(b):sort.value==="high"?price(b)-price(a):Number(a.dataset.originalOrder)-Number(b.dataset.originalOrder));
-        if(ordered.some((item,index)=>item!==items[index]))ordered.forEach(item=>list.append(item));
-      });
-      const planSelect=$("#data-plan-select");
-      if(planSelect){
-        [...planSelect.options].forEach(option=>{
-          if(!option.value){option.hidden=false;return;}
-          const label=option.textContent.toLowerCase();
-          const networkMatch=network.value==="all"||label.includes(network.value.toLowerCase());
-          const searchMatch=!q||label.includes(q);
-          const categoryMatch=category.value==="all"
-            ||(category.value==="daily"&&/daily|1 day|24 hour/.test(label))
-            ||(category.value==="weekly"&&/weekly|7 day|14 day/.test(label))
-            ||(category.value==="monthly"&&/monthly|30 day|4 week/.test(label))
-            ||(category.value==="night"&&/night|midnight/.test(label))
-            ||(category.value==="social"&&/social|whatsapp|instagram|tiktok|facebook/.test(label));
-          option.hidden=!(networkMatch&&searchMatch&&categoryMatch);
-        });
-      }
-    };
-    [network,category,search,sort].forEach(control=>control.addEventListener("input",apply));
-    new MutationObserver(apply).observe(grid,{childList:true,subtree:true});
-  }
   function enhanceProfile(){
     const form=$("#customer-profile-form"),card=$(".profile-card");
     const edit=$("#profile-edit-toggle"),dialog=$("#customer-profile-dialog");
@@ -146,7 +89,7 @@
     $(".welcome-report")?.remove();
     const activity=$("#wallet-transaction-count")?.closest(".dash-stat");
     activity?.remove();
-    enhanceWalletHistory();enhanceDataCatalogue();enhanceProfile();enhanceWalletAccount();
+    enhanceWalletHistory();enhanceProfile();enhanceWalletAccount();
     const walletObserver=new MutationObserver(enhanceWalletAccount);
     const wallet=$("#wallet");
     if(wallet)walletObserver.observe(wallet,{childList:true,subtree:true});

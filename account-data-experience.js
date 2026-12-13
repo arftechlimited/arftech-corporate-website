@@ -124,6 +124,8 @@
       if(c.form){
         c.form.classList.add("arf-data-checkout-active");
         for(const el of c.form.querySelectorAll("label,select")) el.closest("div")?.setAttribute("hidden","");
+        const recipient=$("#data-recipient-field",c.form);
+        if(recipient)recipient.hidden=false;
         const submit=$("#data-purchase-submit");if(submit)submit.textContent="Review data purchase";
       }
       dialog.close();
