@@ -48,6 +48,25 @@
   `;
   document.body.append(dialog);
 
+  const walletConfirmDialog = document.createElement("dialog");
+  walletConfirmDialog.className = "store-checkout-dialog store-wallet-confirm-dialog";
+  walletConfirmDialog.setAttribute("aria-labelledby", "store-wallet-confirm-title");
+  walletConfirmDialog.innerHTML = `
+    <div class="store-checkout-head">
+      <div><div class="store-checkout-kicker">ARFTECH DIGITAL WALLET</div>
+        <h2 id="store-wallet-confirm-title">Confirm <span>your payment.</span></h2>
+        <p>Review the amount before money is deducted from your ARFTECH Digital Wallet.</p>
+      </div>
+      <button class="store-checkout-close" type="button" data-wallet-cancel aria-label="Cancel Wallet payment">×</button>
+    </div>
+    <div class="store-checkout-totals" data-wallet-confirm-summary></div>
+    <p class="store-checkout-help" data-wallet-confirm-note role="status" aria-live="polite"></p>
+    <div class="store-checkout-delivery-options">
+      <button class="store-checkout-choice" type="button" data-wallet-cancel>Cancel payment</button>
+      <button class="store-checkout-primary" type="button" data-wallet-confirm>Confirm payment</button>
+    </div>`;
+  document.body.append(walletConfirmDialog);
+
   const cartButton = document.createElement("button");
   cartButton.type = "button";
   cartButton.className = "store-cart-launch";
@@ -181,36 +200,42 @@
     const items = Array.isArray(order.items) ? order.items : [];
     const subtotal = Number(order.subtotal_kobo || 0);
     const delivery = Number(order.delivery_total_kobo || 0);
-    const fee = Number(order.paystack_fees_kobo ?? order.provider_fee_kobo ?? 0);
-    const charged = Number(order.paystack_amount_kobo ?? order.provider_amount_kobo ?? (subtotal + delivery + fee));
-    if (order.payment_status !== "paid" ||
+    const paymentMethod = String(order.payment_method || order.payment_provider || (order.paystack_reference ? "paystack" : "wallet")).toLowerCase();
+    const fee = paymentMethod === "paystack" ? Number(order.paystack_fees_kobo ?? order.provider_fee_kobo ?? 0) : 0;
+    const charged = Number(order.payment_amount_kobo ?? order.provider_amount_kobo ?? order.paystack_amount_kobo ?? order.grand_total_kobo ?? 0);
+    const reference = order.payment_reference || order.provider_reference || order.paystack_reference || "Verified payment";
+    if (order.payment_status !== "paid" || !["wallet","paystack"].includes(paymentMethod) ||
         !Number.isSafeInteger(charged) || charged <= 0 ||
         charged !== subtotal + delivery + fee || !items.length) {
       throw new Error("A verified paid order is required before downloading its receipt.");
     }
     const ngn = value => "NGN " + (Number(value || 0) / 100).toFixed(2);
-    const paidAt = order.paystack_paid_at ? new Date(order.paystack_paid_at).toLocaleString("en-NG") : "Confirmed by Paystack";
+    const paidTimestamp = order.paid_at || order.payment_paid_at || order.paystack_paid_at;
+    const paidAt = paidTimestamp ? new Date(paidTimestamp).toLocaleString("en-NG") : "Payment confirmed";
+    const paymentLabel = paymentMethod === "wallet" ? "ARFTECH Digital Wallet" : "Paystack";
     const lines = [
       "ARFTECH LIMITED",
       "UNIQUE STORE - PAYMENT RECEIPT",
       "",
       "Order number: " + (order.order_number || state.orderId),
       "Payment status: PAID",
-      "Payment reference: " + (order.paystack_reference || "Verified by Paystack"),
+      "Payment method: " + paymentLabel,
+      "Payment reference: " + reference,
       "Payment date: " + paidAt,
       "",
       "ORDER ITEMS",
-      ...items.map(item => String(item.product_name || "Product") + " x " + Number(item.quantity || 0) + " - " + ngn(item.line_total_kobo)),
+      ...items.map(item => String(item.product_name || item.productName || "Product") + " x " + Number(item.quantity || 0) + " - " + ngn(item.line_total_kobo ?? item.lineTotalKobo)),
       "",
       "Product subtotal: " + ngn(subtotal),
       "Delivery: " + ngn(delivery),
-      "Paystack processing fee: " + ngn(fee),
+      ...(fee > 0 ? ["Paystack processing fee: " + ngn(fee)] : []),
       "TOTAL PAID: " + ngn(charged),
       "",
-      "Your order is confirmed and stock has been secured.",
+      "Stock settlement: " + String(order.stock_commit_status || "processing"),
+      "Payment is confirmed. Delivery updates will follow through ARFTECH.",
       "ARFTECH LIMITED - Building practical technology for a connected world"
     ];
-    const safe = value => String(value).normalize("NFKD").replace(/[^\x20-\x7E]/g, " ").replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+    const safe = value => String(value).normalize("NFKD").replace(/[^\\x20-\\x7E]/g, " ").replace(/\\\\/g, "\\\\").replace(/\\(/g, "\\\\(").replace(/\\)/g, "\\\\)");
     const wrapped = lines.flatMap(line => {
       const value = String(line);
       if (value.length <= 82) return [value];
@@ -227,22 +252,22 @@
     chunks.forEach((chunk, index) => {
       const pageId = 4 + index * 2;
       const contentId = pageId + 1;
-      const stream = "BT\n/F1 11 Tf\n50 790 Td\n" + chunk.map((line, lineIndex) =>
-        (lineIndex ? "0 -15 Td\n" : "") + "(" + safe(line) + ") Tj"
-      ).join("\n") + "\nET";
+      const stream = "BT\\n/F1 11 Tf\\n50 790 Td\\n" + chunk.map((line, lineIndex) =>
+        (lineIndex ? "0 -15 Td\\n" : "") + "(" + safe(line) + ") Tj"
+      ).join("\\n") + "\\nET";
       objects[pageId] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents " + contentId + " 0 R >>";
-      objects[contentId] = "<< /Length " + new TextEncoder().encode(stream).length + " >>\nstream\n" + stream + "\nendstream";
+      objects[contentId] = "<< /Length " + new TextEncoder().encode(stream).length + " >>\\nstream\\n" + stream + "\\nendstream";
     });
-    let pdf = "%PDF-1.4\n";
+    let pdf = "%PDF-1.4\\n";
     const offsets = [0];
     for (let id = 1; id < objects.length; id++) {
       offsets[id] = new TextEncoder().encode(pdf).length;
-      pdf += id + " 0 obj\n" + objects[id] + "\nendobj\n";
+      pdf += id + " 0 obj\\n" + objects[id] + "\\nendobj\\n";
     }
     const xrefOffset = new TextEncoder().encode(pdf).length;
-    pdf += "xref\n0 " + objects.length + "\n0000000000 65535 f \n";
-    for (let id = 1; id < objects.length; id++) pdf += String(offsets[id]).padStart(10, "0") + " 00000 n \n";
-    pdf += "trailer\n<< /Size " + objects.length + " /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF";
+    pdf += "xref\\n0 " + objects.length + "\\n0000000000 65535 f \\n";
+    for (let id = 1; id < objects.length; id++) pdf += String(offsets[id]).padStart(10, "0") + " 00000 n \\n";
+    pdf += "trailer\\n<< /Size " + objects.length + " /Root 1 0 R >>\\nstartxref\\n" + xrefOffset + "\\n%%EOF";
     return new Blob([pdf], { type: "application/pdf" });
   }
   function downloadReceiptPdf(order) {
@@ -351,6 +376,28 @@
     $("[data-quote-panel]").hidden = name !== "quote";
     $("[data-receipt-panel]").hidden = name !== "receipt";
   };
+  function renderPaidReceipt(order, paymentMethod, message) {
+    state.receiptOrder = order;
+    state.orderId = order.id || state.orderId;
+    showPanel("receipt");
+    dialog.showModal();
+    const items = Array.isArray(order.items) ? order.items : [];
+    const amount = Number(order.payment_amount_kobo ?? order.provider_amount_kobo ?? order.paystack_amount_kobo ?? order.grand_total_kobo ?? 0);
+    const reference = order.payment_reference || order.provider_reference || order.paystack_reference || "Verified payment";
+    const method = paymentMethod === "wallet" ? "ARFTECH Digital Wallet" : "Paystack";
+    $("[data-receipt-content]").innerHTML =
+      '<div><span>Order number</span><strong>' + escapeHTML(order.order_number || order.id || state.orderId) + '</strong></div>' +
+      '<div><span>Payment method</span><strong>' + method + '</strong></div>' +
+      '<div><span>Payment reference</span><strong>' + escapeHTML(reference) + '</strong></div>' +
+      items.map(item => '<div><span>' + escapeHTML(item.product_name || item.productName || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo ?? item.lineTotalKobo ?? 0)) + '</strong></div>').join("") +
+      '<div><span>Product subtotal</span><strong>' + money(order.subtotal_kobo) + '</strong></div>' +
+      '<div><span>Delivery</span><strong>' + (Number(order.delivery_total_kobo || 0) === 0 ? "FREE" : money(order.delivery_total_kobo)) + '</strong></div>' +
+      (paymentMethod === "paystack" && Number(order.paystack_fees_kobo || 0) > 0 ? '<div><span>Paystack processing fee</span><strong>' + money(order.paystack_fees_kobo) + '</strong></div>' : '') +
+      '<div class="total"><span>Total paid</span><strong>' + money(amount) + '</strong></div>';
+    $("[data-receipt-status]").textContent = message || "Payment confirmed. Your receipt is ready to download. An email copy is being processed for you and ARFTECH LIMITED.";
+    $("[data-receipt-download]").hidden = false;
+    $("[data-receipt-retry]").hidden = true;
+  }
   const randomToken = () => {
     const bytes = new Uint8Array(32);
     crypto.getRandomValues(bytes);
@@ -764,6 +811,20 @@
     return token;
   }
 
+  let pendingWalletPayment = null;
+  function resetWalletButton() {
+    const button = $("[data-final-wallet]");
+    button.disabled = false;
+    button.innerHTML = "<span><strong>Pay with ARFTECH Digital Wallet</strong><small>Sign in to use your Wallet balance</small></span><b>↗</b>";
+  }
+  $("[data-wallet-cancel]").addEventListener("click", () => {
+    if (pendingWalletPayment?.processing) return;
+    walletConfirmDialog.close();
+    pendingWalletPayment = null;
+    resetWalletButton();
+    $("[data-final-payment-status]").textContent = "Wallet payment cancelled. No money was deducted.";
+    status("Wallet payment cancelled. No debit was made.");
+  });
   async function startWalletPayment() {
     const button = $("[data-final-wallet]");
     button.disabled = true;
@@ -800,40 +861,82 @@
         status(alreadyClaimed
           ? "Your ARFTECH Digital Wallet balance is insufficient. No debit was made. Add funds, then retry Wallet payment on this same order."
           : "Your ARFTECH Digital Wallet balance is insufficient. No order ownership was changed and no debit was made. Add funds or choose Paystack.");
-        button.disabled = false;
-        button.innerHTML = "<span><strong>Retry ARFTECH Digital Wallet</strong><small>No debit was made</small></span><b>↗</b>";
+        resetWalletButton();
         return;
       }
-      const claim = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/claim-guest", {
-        method: "POST",
-        body: "{}",
-        headers: { "X-Guest-Order-Access": state.accessToken }
-      });
-      order = claim.order || order;
+      pendingWalletPayment = { order, total, balance, alreadyClaimed, processing: false };
+      $("[data-wallet-confirm-summary]").innerHTML =
+        '<div><span>Order</span><strong>' + escapeHTML(order.order_number || state.orderId) + '</strong></div>' +
+        '<div><span>Order total</span><strong>' + money(total) + '</strong></div>' +
+        '<div><span>Available Wallet balance</span><strong>' + money(balance) + '</strong></div>' +
+        '<div class="total"><span>Balance after payment</span><strong>' + money(balance - total) + '</strong></div>';
+      $("[data-wallet-confirm-note]").textContent = "Confirm only if you agree to deduct " + money(total) + " from your ARFTECH Digital Wallet. Cancel will not debit your Wallet.";
+      $("[data-wallet-confirm]").disabled = false;
+      walletConfirmDialog.showModal();
+      button.textContent = "Awaiting your confirmation…";
+    } catch (error) {
+      status(error.message || "Wallet payment could not be prepared. No debit was made.");
+      resetWalletButton();
+    }
+  }
+  async function confirmWalletPayment() {
+    const pending = pendingWalletPayment;
+    if (!pending || pending.processing) return;
+    pending.processing = true;
+    const confirmButton = $("[data-wallet-confirm]");
+    confirmButton.disabled = true;
+    confirmButton.textContent = "Processing payment…";
+    $("[data-wallet-cancel]").disabled = true;
+    try {
+      let order = pending.order;
+      if (!pending.alreadyClaimed) {
+        const claim = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/claim-guest", {
+          method: "POST", body: "{}", headers: { "X-Guest-Order-Access": state.accessToken }
+        });
+        order = claim.order || order;
+      }
       state.walletIdempotencyKey ||= sessionStorage.getItem("arftech-wallet-order-key-" + state.orderId) || crypto.randomUUID().replaceAll("-", "");
       sessionStorage.setItem("arftech-wallet-order-key-" + state.orderId, state.walletIdempotencyKey);
-      button.textContent = "Processing secure Wallet payment…";
       const payment = await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/wallet/confirm", {
-        method: "POST",
-        body: JSON.stringify({ confirm: true, idempotencyKey: state.walletIdempotencyKey })
+        method: "POST", body: JSON.stringify({ confirm: true, idempotencyKey: state.walletIdempotencyKey })
       });
       sessionStorage.removeItem("arftech-pending-wallet-order");
       sessionStorage.removeItem("arftech-wallet-order-key-" + state.orderId);
+      sessionStorage.setItem("arftech-last-wallet-store-order", order.order_number || state.orderId);
+      walletConfirmDialog.close();
+      pendingWalletPayment = null;
+      let receiptOrder;
+      try {
+        receiptOrder = (await request("/api/customer/orders/" + encodeURIComponent(state.orderId) + "/store-checkout")).order;
+      } catch {
+        receiptOrder = { ...order, id: state.orderId, order_number: order.order_number, payment_status: "paid",
+          payment_method: "wallet", payment_reference: order.payment_reference || "ARFTECH Wallet transaction",
+          payment_amount_kobo: pending.total, grand_total_kobo: pending.total, subtotal_kobo: order.subtotal_kobo,
+          delivery_total_kobo: order.delivery_total_kobo, stock_commit_status: payment.payment?.stockSettlement || "processing" };
+      }
+      receiptOrder.payment_status = "paid";
+      receiptOrder.payment_method = "wallet";
+      receiptOrder.payment_amount_kobo = receiptOrder.payment_amount_kobo || pending.total;
+      receiptOrder.payment_reference = receiptOrder.payment_reference || order.payment_reference || "ARFTECH Wallet transaction";
+      receiptOrder.stock_commit_status = payment.payment?.stockSettlement || receiptOrder.stock_commit_status || "processing";
+      renderPaidReceipt(receiptOrder, "wallet",
+        "Wallet payment confirmed. Your receipt is ready to download. The email copy is being processed for you and ARFTECH LIMITED. Stock settlement: " + receiptOrder.stock_commit_status + ".");
       $("[data-final-payment]").hidden = true;
       $("[data-final-payment-status]").textContent = "Wallet payment confirmed.";
-      status("Payment successful. Order " + (order.order_number || state.orderId) + " is confirmed. Your ARFTECH Wallet has been updated. Stock settlement: " + (payment.payment?.stockSettlement || "processing") + ".");
-      button.textContent = "Wallet payment confirmed";
+      $("[data-final-wallet]").textContent = "Wallet payment confirmed";
+      status("Payment successful. Order " + (receiptOrder.order_number || state.orderId) + " is confirmed.");
     } catch (error) {
-      if (String(error.message || "").includes("insufficient_wallet_balance")) {
-        $("[data-final-paystack]").hidden = true;
-      }
-      status(error.message === "paystack_payment_already_started"
-        ? "A Paystack payment is already in progress for this order. Finish that payment or contact ARFTECH before switching to Wallet."
-        : (error.message || "Wallet payment could not be confirmed. No duplicate payment will be started."));
-      button.disabled = false;
-      button.innerHTML = "<span><strong>Pay with ARFTECH Digital Wallet</strong><small>Retry safely on this same order</small></span><b>↗</b>";
+      walletConfirmDialog.close();
+      pendingWalletPayment = null;
+      status(error.message || "Wallet payment could not be confirmed. Check this same order before trying again.");
+      resetWalletButton();
+    } finally {
+      $("[data-wallet-cancel]").disabled = false;
+      confirmButton.disabled = false;
+      confirmButton.textContent = "Confirm payment";
     }
   }
+  $("[data-wallet-confirm]").addEventListener("click", confirmWalletPayment);
   $("[data-final-wallet]").addEventListener("click", startWalletPayment);
 
   // Paystack returns to store.html?store_order=...; verify with the session capability.
