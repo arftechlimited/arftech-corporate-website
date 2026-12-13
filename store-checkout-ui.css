@@ -83,3 +83,12 @@
   .store-toolbar .store-results-heading{order:1}
   .store-toolbar .store-sort-control{order:2}
 }
+
+
+.store-add-saved-address{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 14px;border:1px solid #008f46;background:#fff;color:#126236;font:700 12px Manrope,sans-serif;cursor:pointer}
+.store-add-saved-address[hidden]{display:none!important}
+.store-saved-address-summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 14px;margin:0 0 13px;border:1px solid #d7e4d7;background:#f4faf4}
+.store-saved-address-summary strong{display:block;color:#173d27;font:800 12px Manrope,sans-serif}
+.store-saved-address-summary p{margin:5px 0 0;color:#47594a;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.store-saved-address-summary button{flex:0 0 auto;padding:7px 12px;border:1px solid #008f46;background:#fff;color:#126236;font:700 11px Manrope,sans-serif;cursor:pointer}
+.store-saved-address-summary[hidden]{display:none!important}
