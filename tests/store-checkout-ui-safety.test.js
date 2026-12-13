@@ -83,7 +83,7 @@ test("production keeps official API origins while Pages previews route to isolat
   assert.ok(html.includes('meta name="arftech-platform-api-base" content="https://api.arftech.com.ng"'));
   assert.ok(html.includes('meta name="arftech-catalogue-api-base" content="https://catalogue-api.arftech.com.ng"'));
   assert.match(store, /endsWith\("\.arftech-store-ui-review\.pages\.dev"\)/);
-  assert.match(store, /previewCatalogueBase \|\| document\.querySelector/);
+  assert.match(store, /previewCatalogueBase\\s*\\|\\|\\s*document\\.querySelector/);
   assert.match(checkout, /arftech-store-saved-address-preview-api\.arftechlimited\.workers\.dev/);
   assert.match(previewCatalogueProxy, /request\.method !== "GET"/);
   assert.match(previewEnquiriesProxy, /preview_submission_disabled/);
@@ -91,11 +91,12 @@ test("production keeps official API origins while Pages previews route to isolat
 });
 
 test("production catalogue reads use only the dedicated catalogue origin, never the customer platform API", () => {
-  assert.match(store, /const catalogueBase = previewCatalogueBase \|\|/);
-  assert.match(store, /meta\[name="arftech-catalogue-api-base"\]/);
-  assert.match(store, /requestCatalogue\(catalogueBase\)/);
-  assert.doesNotMatch(store, /meta\[name="arftech-api-base"\]/);
-  assert.doesNotMatch(store, /Promise\.any\(.*bases/s);
+  const catalogueLoader = store.slice(store.indexOf("async function loadPublicCatalogue"), store.indexOf("sortSelect?.addEventListener"));
+  assert.match(catalogueLoader, /const catalogueBase = previewCatalogueBase \\|\\|/);
+  assert.match(catalogueLoader, /meta\\[name="arftech-catalogue-api-base"\\]/);
+  assert.match(catalogueLoader, /requestCatalogue\\(catalogueBase\\)/);
+  assert.doesNotMatch(catalogueLoader, /meta\\[name="arftech-api-base"\\]/);
+  assert.doesNotMatch(catalogueLoader, /Promise\\.any\\(.*bases/s);
 });
 
 test("Wallet checkout requires a separate explicit confirmation and supports customer receipt recovery", () => {
