@@ -103,7 +103,7 @@ test("public catalogue returns only the configured tenant's approved product pro
 test("public catalogue fails closed when the database is unavailable", async () => {
   const database = {
     query: async () => { throw new Error("database unavailable"); },
-    transaction: async () => { throw new Error("not used"); },
+    transaction: async (work: (tx: any) => Promise<unknown>) => work({ query: database.query }),
   };
   const { server, url } = await startServer(database);
   try {
