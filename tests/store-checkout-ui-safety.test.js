@@ -29,6 +29,8 @@ test("checkout uses the saved catalogue shipping address without a duplicate che
   assert.match(checkout, /shipping_address_line1/);
   assert.match(checkout, /\/api\/store\/guest-checkout/);
   assert.match(checkout, /X-Guest-Order-Access/);
+  assert.ok(checkout.includes('path.startsWith("/api/store/guest-orders/")'));
+  assert.ok(checkout.includes('state.accessToken && (path === "/api/store/guest-checkout"'));
   assert.match(checkout, /crypto\.getRandomValues/);
 });
 
