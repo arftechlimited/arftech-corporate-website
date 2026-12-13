@@ -145,3 +145,20 @@ test("fails closed when durable audit logging is not configured", async () => {
     await server.close();
   }
 });
+
+test("fails closed when the private Platform API service binding is unavailable", async () => {
+  const server = await withServer({
+    routerOptions: {
+      platformApiBaseUrl: "https://platform.internal",
+      serviceSecret: "x".repeat(40),
+      auditSink: async () => undefined,
+    },
+  });
+  try {
+    const response = await fetch(server.url);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "customer_shipping_addresses_not_configured" });
+  } finally {
+    await server.close();
+  }
+});
