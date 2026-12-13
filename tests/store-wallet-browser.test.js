@@ -31,7 +31,7 @@ after(async () => {
   await new Promise(resolveClose => server?.close(resolveClose))
 })
 
-test('Store shared wallet renders beside product count and Add money opens without payment', async () => {
+test('Store count is moved to collection heading and wallet sits in a separate row without initiating payment', async () => {
   const page = await browser.newPage()
   const calls = []
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
@@ -53,8 +53,10 @@ test('Store shared wallet renders beside product count and Add money opens witho
   const wallet=page.locator('[data-store-wallet]')
   await wallet.waitFor({state:'visible'})
   await page.waitForFunction(() => document.querySelector('[data-store-wallet-balance]')?.textContent.includes('12,500'))
-  assert.equal(await wallet.evaluate(el => el.parentElement.classList.contains('store-results-heading')), true,
-    'wallet must sit beside the product count, before the sort control')
+  assert.equal(await wallet.evaluate(el => el.previousElementSibling?.classList.contains('store-toolbar')), true,
+    'wallet must occupy a separate row immediately below the catalogue toolbar')
+  assert.equal(await page.locator('#store-result-count').evaluate(el => el.parentElement.classList.contains('store-section-heading')), true,
+    'product count must move out of the sorting toolbar into the collection heading')
   assert.match(await wallet.locator('[data-store-wallet-balance]').innerText(),/Wallet:.*12,500/)
   await wallet.getByRole('link',{name:'Add money'}).click()
   assert.equal(await page.locator('.store-wallet-dialog').evaluate(el=>el.open),true,
