@@ -340,7 +340,7 @@ test("enquiry notification retry is super-admin-only and sends only the selected
     assert.deepEqual(selection, { customerAcknowledgement: false, staffNotification: true });
     assert.equal((notice as { referenceCode: string }).referenceCode, "WEB-8D3AE68D05");
     assert.equal(app.auditWrites.length, 1);
-    assert.equal(app.auditWrites[0]?.[5], "success");
+    assert.equal(app.auditWrites[0]?.[4], "success");
   } finally { app.server.close(); await once(app.server, "close"); }
 });
 
