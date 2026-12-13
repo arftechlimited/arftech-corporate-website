@@ -107,22 +107,33 @@
     note.textContent = "Loading your saved address…";
     addressDialog.showModal();
     try {
-      state.customerToken = await getCustomerToken();
-      const result = await request("/api/customer/profile");
-      const p = result.profile || {};
-      for (const [name, value] of Object.entries({recipient:p.shipping_recipient_name,phone:p.shipping_phone_number,line1:p.shipping_address_line1,city:p.shipping_city,state:p.shipping_state,lga:p.shipping_lga,postalCode:p.shipping_postal_code,deliveryNote:p.shipping_delivery_note})) {
-        const field = form.elements.namedItem(name); if (field) field.value = value || "";
+      let p = {};
+      try {
+        state.customerToken = await getCustomerToken();
+        const result = await request("/api/customer/profile");
+        p = result.profile || {};
+        form.dataset.addressOwner = "customer";
+      } catch {
+        const result = await request("/api/store/guest-address", {
+          headers: { "X-Guest-Address-Access": guestAddressToken() }
+        });
+        p = result.address || {};
+        form.dataset.addressOwner = "guest";
       }
+      for (const [name, value] of Object.entries({
+        recipient:p.shipping_recipient_name ?? p.recipient, phone:p.shipping_phone_number ?? p.phone,
+        line1:p.shipping_address_line1 ?? p.line1, city:p.shipping_city ?? p.city,
+        state:p.shipping_state ?? p.state, lga:p.shipping_lga ?? p.lga,
+        postalCode:p.shipping_postal_code ?? p.postalCode,
+        deliveryNote:p.shipping_delivery_note ?? p.deliveryNote
+      })) { const field = form.elements.namedItem(name); if (field) field.value = value || ""; }
       const stateField = form.elements.namedItem("state");
       if (stateField?.value) stateField.dispatchEvent(new Event("change"));
-      if (p.shipping_lga) form.elements.namedItem("lga").value = p.shipping_lga;
+      const lga = p.shipping_lga ?? p.lga;
+      if (lga) form.elements.namedItem("lga").value = lga;
       note.textContent = "Your saved address is ready. Make any changes and save.";
     } catch (error) {
-      note.textContent = error.message || "Please sign in to save a reusable shipping address.";
-      if (!state.customerToken) {
-        sessionStorage.setItem("arftech-store-address-return", "1");
-        window.location.assign("account.html?returnTo=store");
-      }
+      note.textContent = error.message || "We could not load your saved address. You can still enter a new address.";
     }
   });
   addressDialog.querySelector("[data-saved-address-form]").addEventListener("submit", async event => {
@@ -134,8 +145,15 @@
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true; note.textContent = "Saving your address securely…";
     try {
-      state.customerToken = state.customerToken || await getCustomerToken();
-      await request("/api/customer/profile", {method:"PUT",body:JSON.stringify({shipping_address})});
+      if (form.dataset.addressOwner === "customer" || state.customerToken) {
+        state.customerToken = state.customerToken || await getCustomerToken();
+        await request("/api/customer/profile", {method:"PUT",body:JSON.stringify({shipping_address})});
+      } else {
+        await request("/api/store/guest-address", {
+          method:"PUT", body:JSON.stringify(shipping_address),
+          headers:{"X-Guest-Address-Access":guestAddressToken()}
+        });
+      }
       note.textContent = "Your shipping address has been saved. It will be shown automatically at checkout.";
     } catch (error) { note.textContent = error.message || "We could not save your address. Please try again."; }
     finally { submit.disabled = false; }
@@ -287,15 +305,24 @@
 
   async function prefillCheckoutFromSavedAddress() {
     try {
-      state.customerToken = await getCustomerToken();
-      const result = await request("/api/customer/profile");
-      const p = result.profile || {}, form = $("[data-guest-form]");
-      const values = {fullName:p.shipping_recipient_name,phone:p.shipping_phone_number,address:p.shipping_address_line1,city:p.shipping_city,state:p.shipping_state,lga:p.shipping_lga,postcode:p.shipping_postal_code,deliveryNote:p.shipping_delivery_note};
+      let p = {}, isCustomer = false;
+      try {
+        state.customerToken = await getCustomerToken();
+        const result = await request("/api/customer/profile");
+        p = result.profile || {}; isCustomer = true;
+      } catch {
+        const result = await request("/api/store/guest-address", {
+          headers:{"X-Guest-Address-Access":guestAddressToken()}
+        });
+        p = result.address || {};
+      }
+      const form = $("[data-guest-form]");
+      const values = {fullName:p.shipping_recipient_name ?? p.recipient,phone:p.shipping_phone_number ?? p.phone,address:p.shipping_address_line1 ?? p.line1,city:p.shipping_city ?? p.city,state:p.shipping_state ?? p.state,lga:p.shipping_lga ?? p.lga,postcode:p.shipping_postal_code ?? p.postalCode,deliveryNote:p.shipping_delivery_note ?? p.deliveryNote};
       for (const [name,value] of Object.entries(values)) { const field=form?.elements.namedItem(name); if(field && value) field.value=value; }
       const stateField=form?.elements.namedItem("state");
       if(stateField?.value) stateField.dispatchEvent(new Event("change"));
       const lgaField=form?.elements.namedItem("lga"); if(lgaField && p.shipping_lga) lgaField.value=p.shipping_lga;
-      if(p.shipping_address_line1) status("Your saved delivery address is loaded. You can edit it before preparing this order.");
+      if(p.shipping_address_line1 || p.line1) status("Your saved delivery address is loaded. You can edit it before preparing this order.");
     } catch { /* Guest customers continue through the existing guest address form. */ }
   }
 
@@ -312,6 +339,15 @@
     bytes.forEach(byte => binary += String.fromCharCode(byte));
     return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   };
+  function guestAddressToken() {
+    let token = localStorage.getItem("arftech-guest-shipping-address-token");
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token || "")) {
+      token = randomToken();
+      localStorage.setItem("arftech-guest-shipping-address-token", token);
+    }
+    return token;
+  }
+
   const request = async (path, options = {}) => {
     if (!apiBase) throw new Error("The ARFTECH payment service address is not configured.");
     const response = await fetch(apiBase + path, {
