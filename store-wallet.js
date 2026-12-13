@@ -4,7 +4,7 @@
   if (!toolbar || document.querySelector("[data-store-wallet]")) return;
 
   const apiBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
-  const authUrl = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
+  const authUrl = "https://ep-withered-bird-bgm1rpfi.neonauth.c-9.eu-central-1.aws.neon.tech/arftech_customer/auth";
   if (!apiBase) return;
 
   const wallet = document.createElement("section");
