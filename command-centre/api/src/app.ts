@@ -19,6 +19,7 @@ import { CreateSupplierSchema, CreatePurchaseRequisitionSchema, CreateBudgetSche
 import { createPartnershipRouter } from "./partnerships/routes.js";
 import type { PartnershipRepository } from "./partnerships/contracts.js";
 import { createCrmMasterRouter } from "./crm/routes.js";
+import type { Router } from "express";
 import type { CrmMasterRepository } from "./crm/contracts.js";
 import { createContractRouter } from "./contracts/routes.js";
 import type { ContractRepository } from "./contracts/contracts.js";
@@ -28,7 +29,7 @@ import { capturePaystackWebhookRawBody } from "./store-guest-checkout/paystack-s
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler, providerAccountsRouter?: RequestHandler, supplierCatalogueRouter?: RequestHandler, airtimeDataPricingRouter?: RequestHandler, internalAirtimeDataPricingRouter?: RequestHandler) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler, providerAccountsRouter?: RequestHandler, supplierCatalogueRouter?: RequestHandler, airtimeDataPricingRouter?: RequestHandler, internalAirtimeDataPricingRouter?: RequestHandler, customerShippingAddressesRouter?: RequestHandler) {
   const app = express();
 
   // Correlate failures across the browser, API and Cloudflare without logging request bodies or credentials.
@@ -146,6 +147,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (providerAccountsRouter) app.use("/api", providerAccountsRouter);
   if (supplierCatalogueRouter) app.use("/api", supplierCatalogueRouter);
   if (auditAdministrationRouter) app.use("/api/admin", auditAdministrationRouter);
+  if (customerShippingAddressesRouter) app.use("/api/admin/customer-shipping-addresses", customerShippingAddressesRouter);
 
   app.get("/api/admin/production-readiness", requireAnyRole("super_admin", "executive"), async (_req, res) => {
     const report = evaluateProductionReadiness(process.env);
