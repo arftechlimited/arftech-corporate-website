@@ -16,6 +16,7 @@ const pages={
  tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],
  catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
  crm:["CRM & enquiries","Enquiry pipeline, prospective clients and relationship follow-up."],
+ "customer-addresses":["Customer Saved Addresses","Read-only view of current guest and registered Unique Store delivery addresses."],
  partnerships:["Partnerships","Partner directory, opportunities and proposal management."],
  contracts:["Contracts & delivery","Contract obligations, renewal windows and delivery milestones."],
  finance:["Finance & procurement","Budgets, suppliers, requisitions, expenses and financial controls."],
@@ -47,6 +48,7 @@ if(inviteToken){
 }
 
 function setView(key){
+ if(key==="customer-addresses"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer saved addresses are available only to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">This customer information is limited to authorised super administrators.</p></section>';return;}
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
  const [title,description]=pages[key]||pages.overview;
  $("#pageTitle").textContent=title;$("#pageDescription").textContent=description;$("#crumbCurrent").textContent=title;
@@ -58,6 +60,7 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
+ else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView()+window.airtimeDataPricingPanel(); loadDigitalServicePricing(); loadServiceCategories(); window.loadAirtimeDataPricing(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
@@ -1189,6 +1192,7 @@ function setAuthenticated(user){
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".store-fulfilment-only").forEach(el=>el.hidden=!(user&&user.roles.some(r=>["super_admin","executive","division_lead","staff"].includes(r))));
  document.querySelectorAll(".pricing-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
+ document.querySelectorAll(".customer-addresses-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
 }
 async function refreshIdentity(){
  try{
