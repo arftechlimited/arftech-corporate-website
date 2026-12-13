@@ -439,16 +439,13 @@ async function loadPublicCatalogue(){
     return;
   }
 
-  // Display products as soon as catalogue data arrives. Checkout buttons remain
-  // hidden until the independent production capability check has succeeded.
-  storeItems = products.map(item => ({ ...item, paymentEnabled: false }));
+  // Product purchase eligibility comes from the verified catalogue record.
+  // A temporary checkout-status network failure must not erase eligible product
+  // actions; the checkout controller and API still enforce live availability.
+  storeItems = products.map(item => ({ ...item, paymentEnabled: item.paymentEnabled === true }));
   renderStore();
 
-  const checkoutAvailable = await availabilityPromise;
-  storeItems = products.map(item => ({
-    ...item,
-    paymentEnabled: checkoutAvailable && item.paymentEnabled === true
-  }));
+  await availabilityPromise;
   const activeCategory = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
   renderStore(activeCategory);
   const sharedProductId=new URLSearchParams(window.location.search).get("product");

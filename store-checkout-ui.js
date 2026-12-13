@@ -97,8 +97,8 @@
     } catch {
       // Fail closed: no purchase route is shown without the platform's live switch.
     }
+    cartButton.hidden = false;
     cartButton.disabled = !checkoutModes.available || state.cart.length === 0;
-    if (!checkoutModes.available) cartButton.hidden = true;
     $("[data-final-paystack]").hidden = !checkoutModes.guest;
     $("[data-final-wallet]").hidden = !checkoutModes.wallet;
   }
@@ -404,7 +404,7 @@
     const button = directButton || event.target.closest(".store-pay-button");
     if (!button || button.disabled) return;
     event.preventDefault();
-    if (!checkoutModes.available) { status("Checkout is currently unavailable. You can still enquire about this product."); return; }
+    if (!checkoutModes.available && directButton) { status("Secure checkout is reconnecting. Your product is eligible, but no order or payment can start until the checkout service confirms availability."); return; }
     if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before starting another."); return; }
     const card = button.closest(".store-product-card");
     const product = {

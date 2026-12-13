@@ -312,7 +312,7 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   await page.close()
 })
 
-test('browser E2E: public checkout controls stay hidden while the platform release switch is off', async () => {
+test('browser E2E: catalogue purchase controls remain visible while checkout is paused, but payment stays blocked', async () => {
   const page = await browser.newPage()
   const products = [{
     id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Available but checkout paused',
@@ -328,7 +328,18 @@ test('browser E2E: public checkout controls stay hidden while the platform relea
   await page.goto(base + '/store.html')
   const card=page.locator('.store-product-card').filter({has:page.getByRole('heading',{name:'Available but checkout paused'})})
   await card.waitFor()
-  assert.equal(await card.locator('.store-pay-button').count(),0)
+  assert.equal(await card.locator('.store-pay-button').count(),2,
+    'catalogue-approved products retain Add to cart and direct Checkout controls')
   assert.equal(await card.locator('.store-enquire-button').count(),1)
+  await card.locator('[data-checkout-id]').click()
+  const cartButton=page.locator('.store-cart-launch')
+  await cartButton.waitFor()
+  assert.equal(await cartButton.textContent(),'Cart (1)',
+    'customers may build a cart while checkout is temporarily paused')
+  assert.equal(await cartButton.isDisabled(),true,
+    'cart cannot proceed until the platform confirms checkout availability')
+  await card.locator('[data-checkout-direct-id]').click()
+  assert.equal(await page.locator('.store-checkout-dialog').evaluate(el => el.open),false,
+    'direct checkout must not create or open an order while the platform switch is off')
   await page.close()
 })
