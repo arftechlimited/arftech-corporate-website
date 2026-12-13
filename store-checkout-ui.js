@@ -897,13 +897,13 @@
         return;
       }
       pendingWalletPayment = { order, total, balance, alreadyClaimed, processing: false };
-      $("[data-wallet-confirm-summary]").innerHTML =
+      walletConfirmDialog.querySelector("[data-wallet-confirm-summary]").innerHTML =
         '<div><span>Order</span><strong>' + escapeHTML(order.order_number || state.orderId) + '</strong></div>' +
         '<div><span>Order total</span><strong>' + money(total) + '</strong></div>' +
         '<div><span>Available Wallet balance</span><strong>' + money(balance) + '</strong></div>' +
         '<div class="total"><span>Balance after payment</span><strong>' + money(balance - total) + '</strong></div>';
-      $("[data-wallet-confirm-note]").textContent = "Confirm only if you agree to deduct " + money(total) + " from your ARFTECH Digital Wallet. Cancel will not debit your Wallet.";
-      $("[data-wallet-confirm]").disabled = false;
+      walletConfirmDialog.querySelector("[data-wallet-confirm-note]").textContent = "Confirm only if you agree to deduct " + money(total) + " from your ARFTECH Digital Wallet. Cancel will not debit your Wallet.";
+      walletConfirmDialog.querySelector("[data-wallet-confirm]").disabled = false;
       walletConfirmDialog.showModal();
       button.textContent = "Awaiting your confirmation…";
     } catch (error) {
@@ -915,7 +915,7 @@
     const pending = pendingWalletPayment;
     if (!pending || pending.processing) return;
     pending.processing = true;
-    const confirmButton = $("[data-wallet-confirm]");
+    const confirmButton = walletConfirmDialog.querySelector("[data-wallet-confirm]");
     confirmButton.disabled = true;
     confirmButton.textContent = "Processing payment…";
     walletConfirmDialog.querySelectorAll("[data-wallet-cancel]").forEach(button => { button.disabled = true; });
@@ -971,7 +971,7 @@
       confirmButton.textContent = "Confirm payment";
     }
   }
-  $("[data-wallet-confirm]").addEventListener("click", confirmWalletPayment);
+  walletConfirmDialog.querySelector("[data-wallet-confirm]").addEventListener("click", confirmWalletPayment);
   $("[data-final-wallet]").addEventListener("click", startWalletPayment);
 
   // Paystack returns to store.html?store_order=...; verify with the session capability.
