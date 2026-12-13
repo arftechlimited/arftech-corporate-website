@@ -20,7 +20,11 @@
     <section class="store-checkout-form-panel" data-checkout-form-panel hidden>
       <h3 data-form-title>Delivery and contact details</h3>
       <p class="store-checkout-help">Enter where the order should be delivered. ARFTECH will confirm the delivery charge before payment.</p>
-      <form data-guest-form>
+            <div class="store-saved-address-summary" data-saved-address-summary hidden>
+        <div><strong>Saved delivery address</strong><p data-saved-address-text></p></div>
+        <button type="button" data-edit-saved-address>Edit</button>
+      </div>
+<form data-guest-form>
         <label>Full name<input name="fullName" autocomplete="name" required maxlength="120"></label>
         <div class="store-checkout-form-row">
           <label>Phone number<input name="phone" type="tel" autocomplete="tel" required maxlength="24"></label>
@@ -101,6 +105,7 @@
     </form>`;
   document.body.append(addressDialog);
   addressDialog.querySelector(".store-checkout-close").addEventListener("click", () => addressDialog.close());
+  $("[data-edit-saved-address]").addEventListener("click", () => addressButton.click());
   addressButton.addEventListener("click", async () => {
     const form = addressDialog.querySelector("[data-saved-address-form]");
     const note = addressDialog.querySelector("[data-address-status]");
@@ -156,13 +161,16 @@
         });
       }
       if (form.dataset.addressOwner === "customer" || state.customerToken) localStorage.setItem("arftech-customer-shipping-address-saved", "1");
+      applySavedShippingAddressToCheckout(shipping_address);
+      addressDialog.close();
+      status("Your shipping address is saved and ready for checkout.");
       note.textContent = "Your shipping address has been saved. It will be shown automatically at checkout.";
     } catch (error) { note.textContent = error.message || "We could not save your address. Please try again."; }
     finally { submit.disabled = false; }
   });
 
 
-  const state = { cart: [], checkoutItems: null, product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, pollTimer: null, walletIdempotencyKey: null, receiptOrder: null };
+  const state = { cart: [], checkoutItems: null, product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, savedShippingAddress: null, pollTimer: null, walletIdempotencyKey: null, receiptOrder: null };
   const checkoutModes = { guest: false, wallet: false, available: false };
   const $ = (selector) => dialog.querySelector(selector);
   cartButton.disabled = true;
@@ -305,11 +313,50 @@
     status("Nigerian State/LGA data could not be verified. Checkout is paused; no order or payment was created.");
   });
 
+  function applySavedShippingAddressToCheckout(address) {
+    if (!address || typeof address !== "object") return;
+    state.savedShippingAddress = address;
+    const form = $("[data-guest-form]");
+    const values = {fullName:address.shipping_recipient_name ?? address.recipient,phone:address.shipping_phone_number ?? address.phone,address:address.shipping_address_line1 ?? address.line1,city:address.shipping_city ?? address.city,state:address.shipping_state ?? address.state,lga:address.shipping_lga ?? address.lga,postcode:address.shipping_postal_code ?? address.postalCode,deliveryNote:address.shipping_delivery_note ?? address.deliveryNote};
+    for (const [name,value] of Object.entries(values)) {
+      const field=form?.elements.namedItem(name);
+      if(field && value) field.value=value;
+    }
+    const stateField=form?.elements.namedItem("state");
+    if(stateField?.value) stateField.dispatchEvent(new Event("change"));
+    const lgaField=form?.elements.namedItem("lga");
+    if(lgaField && (address.shipping_lga || address.lga)) lgaField.value=address.shipping_lga || address.lga;
+    const summary = $("[data-saved-address-summary]");
+    const recipient = address.shipping_recipient_name || address.recipient || "";
+    const phone = address.shipping_phone_number || address.phone || "";
+    const line1 = address.shipping_address_line1 || address.line1 || "";
+    const city = address.shipping_city || address.city || "";
+    const lga = address.shipping_lga || address.lga || "";
+    const stateName = address.shipping_state || address.state || "";
+    const note = address.shipping_delivery_note || address.deliveryNote || "";
+    $("[data-saved-address-text]").textContent = [recipient,phone,line1,[city,lga,stateName].filter(Boolean).join(", "),note].filter(Boolean).join(" · ");
+    if (summary) summary.hidden = false;
+    for (const name of ["fullName","phone","address","city","state","lga","postcode","deliveryNote"]) {
+      const field=form?.elements.namedItem(name);
+      if(field?.closest("label")) field.closest("label").hidden = true;
+    }
+  }
+  function showCheckoutAddressEditor() {
+    const form = $("[data-guest-form]");
+    state.savedShippingAddress = null;
+    const summary = $("[data-saved-address-summary]");
+    if (summary) summary.hidden = true;
+    for (const name of ["fullName","phone","address","city","state","lga","postcode","deliveryNote"]) {
+      const field=form?.elements.namedItem(name);
+      if(field?.closest("label")) field.closest("label").hidden = false;
+    }
+  }
+
   async function prefillCheckoutFromSavedAddress() {
     const guestToken = localStorage.getItem("arftech-guest-shipping-address-token");
     const customerAddressSaved = localStorage.getItem("arftech-customer-shipping-address-saved") === "1";
     // Avoid triggering an auth-provider load for a first-time guest who has no saved address yet.
-    if (!state.customerToken && !guestToken && !customerAddressSaved) return;
+    if (!state.customerToken && !guestToken && !customerAddressSaved) { status("Please save your shipping address using the catalogue address button before continuing to checkout."); return; }
     try {
       let p = {};
       if (state.customerToken || customerAddressSaved) {
@@ -322,13 +369,13 @@
         });
         p = result.address || {};
       }
-      const form = $("[data-guest-form]");
-      const values = {fullName:p.shipping_recipient_name ?? p.recipient,phone:p.shipping_phone_number ?? p.phone,address:p.shipping_address_line1 ?? p.line1,city:p.shipping_city ?? p.city,state:p.shipping_state ?? p.state,lga:p.shipping_lga ?? p.lga,postcode:p.shipping_postal_code ?? p.postalCode,deliveryNote:p.shipping_delivery_note ?? p.deliveryNote};
-      for (const [name,value] of Object.entries(values)) { const field=form?.elements.namedItem(name); if(field && value) field.value=value; }
-      const stateField=form?.elements.namedItem("state");
-      if(stateField?.value) stateField.dispatchEvent(new Event("change"));
-      const lgaField=form?.elements.namedItem("lga"); if(lgaField && (p.shipping_lga || p.lga)) lgaField.value=p.shipping_lga || p.lga;
-      if(p.shipping_address_line1 || p.line1) status("Your saved delivery address is loaded. You can edit it before preparing this order.");
+      if (p.shipping_address_line1 || p.line1) {
+        applySavedShippingAddressToCheckout(p);
+        status("Your saved delivery address is loaded. Use Edit if you need to change it.");
+      } else {
+        showCheckoutAddressEditor();
+        status("No saved shipping address was found. Please add it using the catalogue address button before continuing.");
+      }
     } catch { /* A saved-address service issue does not block existing guest checkout. */ }
   }
 
@@ -603,6 +650,11 @@
   $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
 
   $("[data-guest-form]").addEventListener("submit", async event => {
+    if (!state.savedShippingAddress) {
+      event.preventDefault();
+      status("Please save your shipping address using the catalogue address button before preparing your order. No order or payment has been created.");
+      return;
+    }
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
