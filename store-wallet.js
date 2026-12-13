@@ -15,9 +15,12 @@
 
   const resultsHeading = toolbar.querySelector(".store-results-heading");
   const resultCount = resultsHeading?.querySelector("#store-result-count");
-  if (resultsHeading && resultCount) resultCount.insertAdjacentElement("afterend", wallet);
-  else if (resultsHeading) resultsHeading.append(wallet);
-  else toolbar.append(wallet);
+  const sectionHeading = document.querySelector(".store-section-heading");
+  if (resultCount && sectionHeading) {
+    resultCount.classList.add("store-product-count-meta");
+    sectionHeading.append(resultCount);
+  }
+  toolbar.insertAdjacentElement("afterend", wallet);
 
   const dialog = document.createElement("dialog");
   dialog.className = "store-wallet-dialog";
