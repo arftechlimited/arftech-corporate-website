@@ -40,6 +40,7 @@ jobs:
         run: npm run build
       - name: Validate Cloudflare-native Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/arftech-command-centre-worker-build --config wrangler.cloudflare-native.toml
+      # Re-trigger the single approved post-deployment verification after the production fix.
       # This guarded step submits the one previously approved internal test enquiry.
       - name: Submit one approved ARFTECH internal enquiry test
         if: github.event_name == 'pull_request' && github.head_ref == 'test/internal-enquiry-submit-20261213'
