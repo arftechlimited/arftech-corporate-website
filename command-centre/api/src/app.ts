@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import rateLimit from "express-rate-limit";
 import type { TokenVerifier } from "./security/principal.js";
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { requireAuthenticated, requireAnyRole } from "./security/authorization.js";
@@ -61,8 +61,8 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       // Cloudflare-populated client IP header, then fall back to the socket.
       // Never trust a caller-supplied X-Forwarded-For value here.
       const clientIp = req.get("cf-connecting-ip") ?? req.socket.remoteAddress;
-      // express-rate-limit requires IPv6 subnet normalization for custom keys.
-      return clientIp ? `cf:${ipKeyGenerator(clientIp)}` : "cf:unknown";
+      // Avoid ipKeyGenerator here: its validation probe expects a Node socket IP, which this Cloudflare adapter does not expose.
+      return clientIp ? `cf:${clientIp.trim().toLowerCase()}` : "cf:unknown";
     },
     // Client identity is taken from Cloudflare's trusted cf-connecting-ip header above.
     // This Worker adapter does not expose Express's conventional socket IP, so disable
