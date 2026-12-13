@@ -186,3 +186,15 @@
 .wallet-hero-wallet>#open-wallet-funding:hover{background:#d8f8e4}
 .wallet-hero-wallet>.dash-stat{order:0}
 .wallet-hero-wallet>#open-wallet-funding{order:1}
+
+
+/* Six-category customer service launcher: new Utility and Education self-service panels. */
+.customer-category-services{display:grid;gap:11px;margin-top:18px}
+.customer-category-intro,.customer-category-note{margin:0;padding:12px 14px;border:1px solid #e1e9e3;border-radius:11px;background:#f7faf7;color:#627167;font-size:.8rem;line-height:1.6}
+.customer-category-service{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;border:1px solid #e0e9e2;border-radius:12px;background:#fff}
+.customer-category-service strong,.customer-category-service small{display:block}
+.customer-category-service strong{color:#17221b;font-size:.88rem}
+.customer-category-service small{margin-top:4px;color:#718078;font-size:.75rem;line-height:1.45}
+.customer-category-status{flex:0 0 auto;padding:6px 9px;border:1px solid #e8e3ce;border-radius:999px;background:#fbf8ed;color:#76642c;font-size:.68rem;font-weight:800}
+.customer-category-note{background:#f1f7f2;border-color:#d9e8dd}
+@media(max-width:520px){.customer-category-service{align-items:flex-start;flex-direction:column}.customer-category-status{align-self:flex-start}}
