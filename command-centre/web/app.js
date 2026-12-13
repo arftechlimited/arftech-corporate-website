@@ -16,6 +16,7 @@ const pages={
  tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],
  catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
  crm:["CRM & enquiries","Enquiry pipeline, prospective clients and relationship follow-up."],
+ "customer-addresses":["Customer Saved Addresses","Read-only view of current guest and registered Unique Store delivery addresses."],
  partnerships:["Partnerships","Partner directory, opportunities and proposal management."],
  contracts:["Contracts & delivery","Contract obligations, renewal windows and delivery milestones."],
  finance:["Finance & procurement","Budgets, suppliers, requisitions, expenses and financial controls."],
@@ -47,6 +48,7 @@ if(inviteToken){
 }
 
 function setView(key){
+ if(key==="customer-addresses"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer saved addresses are available only to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">This customer information is limited to authorised super administrators.</p></section>';return;}
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
  const [title,description]=pages[key]||pages.overview;
  $("#pageTitle").textContent=title;$("#pageDescription").textContent=description;$("#crumbCurrent").textContent=title;
@@ -58,6 +60,7 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
+ else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView()+window.airtimeDataPricingPanel(); loadDigitalServicePricing(); loadServiceCategories(); window.loadAirtimeDataPricing(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
@@ -1189,6 +1192,7 @@ function setAuthenticated(user){
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".store-fulfilment-only").forEach(el=>el.hidden=!(user&&user.roles.some(r=>["super_admin","executive","division_lead","staff"].includes(r))));
  document.querySelectorAll(".pricing-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
+ document.querySelectorAll(".customer-addresses-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
 }
 async function refreshIdentity(){
  try{
@@ -1842,6 +1846,73 @@ document.addEventListener("change",event=>{
 });
 function nigeriaStateName(value){const v=String(value||"").trim().toUpperCase();return v==="FCT"||v==="FCT ABUJA"||v==="FEDERAL CAPITAL TERRITORY"?"Federal Capital Territory":(nigeriaLocationsCache?.states||[]).find(s=>s.name.toUpperCase()===v)?.name||"";}
 function statesForLga(name){return (nigeriaLocationsCache?.states||[]).find(s=>s.name===name)?.lgas||[];}
+
+let customerAddressCursorStack = [];
+let customerAddressCurrentCursor = null;
+let customerAddressCurrentQuery = "";
+
+function customerShippingAddressesView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CUSTOMER OPERATIONS · READ ONLY</div><h2>Customer Saved Addresses</h2><p class="panel-sub">Current saved delivery details from the Store customer platform. Guest and registered records remain separate.</p></div><button class="primary-button" type="button" id="refreshCustomerAddresses">Refresh records</button></div>'+
+ '<section class="panel customer-address-search"><form id="customerAddressSearchForm" class="admin-form"><label>Search name, email, phone or location<input name="q" maxlength="100" placeholder="Search customer or delivery location"></label><button class="primary-button" type="submit">Search addresses</button><span id="customerAddressStatus" class="form-feedback" role="status"></span></form></section>'+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Saved delivery addresses</h3><span id="customerAddressCount">Loading…</span></div><div id="customerAddressRecords" class="customer-address-records"><div class="empty-state">Loading authorised address records…</div></div><div class="customer-address-pagination"><button class="small-button" type="button" id="customerAddressPrevious" disabled>Previous</button><button class="small-button" type="button" id="customerAddressNext" disabled>Next</button><span id="customerAddressCheckedAt" class="panel-sub"></span></div></section>';
+}
+
+function renderCustomerShippingAddresses(data){
+ const target=$("#customerAddressRecords");if(!target)return;
+ const rows=Array.isArray(data.records)?data.records:[];
+ $("#customerAddressCount").textContent=rows.length+" records on this page";
+ $("#customerAddressCheckedAt").textContent="Checked "+new Date(data.checkedAt).toLocaleString();
+ $("#customerAddressPrevious").disabled=customerAddressCursorStack.length===0;
+ $("#customerAddressNext").disabled=!data.nextCursor;
+ $("#customerAddressNext").dataset.cursor=data.nextCursor||"";
+ target.innerHTML=rows.length?rows.map(row=>{
+  const location=[row.street,row.city,row.lga,row.state,row.postcode].filter(Boolean).join(", ");
+  const updated=row.updatedAt?new Date(row.updatedAt).toLocaleString():"—";
+  return '<article class="customer-address-record"><div class="customer-address-record-head"><div><span class="crm-reference">'+(row.sourceType==="guest"?"GUEST CUSTOMER":"REGISTERED CUSTOMER")+'</span><h3>'+esc(row.recipientName||"Customer")+'</h3></div><span class="customer-address-updated">Updated '+esc(updated)+'</span></div><div class="customer-address-contact"><span>'+esc(row.email||"No verified email")+'</span><span>'+esc(row.phone||"No phone")+'</span></div><p class="customer-address-location">'+esc(location||"No saved address")+'</p>'+(row.deliveryNote?'<p class="customer-address-note"><b>Delivery instructions:</b> '+esc(row.deliveryNote)+'</p>':'')+(row.expiresAt?'<small>Guest address expires '+esc(new Date(row.expiresAt).toLocaleString())+'</small>':'')+'</article>';
+ }).join(""):'<div class="empty-state">No current saved addresses match this search.</div>';
+}
+
+async function loadCustomerShippingAddresses(cursor){
+ const target=$("#customerAddressRecords");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading current saved addresses…</div>';
+ $("#customerAddressStatus").textContent="";
+ try{
+  const params=new URLSearchParams({limit:"50"});
+  if(customerAddressCurrentQuery)params.set("q",customerAddressCurrentQuery);
+  if(cursor)params.set("cursor",cursor);
+  const data=await api("/api/admin/customer-shipping-addresses?"+params.toString());
+  renderCustomerShippingAddresses(data);
+  customerAddressCurrentCursor=cursor||null;
+ }catch(error){
+  target.innerHTML='<div class="empty-state">Customer address records are temporarily unavailable. Refresh to try again.</div>';
+  $("#customerAddressCount").textContent="Unavailable";
+  $("#customerAddressStatus").textContent="The secure address service could not be reached.";
+  $("#customerAddressNext").disabled=true;
+ }
+}
+
+document.addEventListener("submit",event=>{
+ const form=event.target;
+ if(form?.id!=="customerAddressSearchForm")return;
+ event.preventDefault();
+ customerAddressCurrentQuery=String(new FormData(form).get("q")||"").trim().slice(0,100);
+ customerAddressCursorStack=[];
+ customerAddressCurrentCursor=null;
+ loadCustomerShippingAddresses(null);
+});
+document.addEventListener("click",event=>{
+ const refresh=event.target.closest?.("#refreshCustomerAddresses");
+ if(refresh){customerAddressCursorStack=[];customerAddressCurrentCursor=null;loadCustomerShippingAddresses(null);return;}
+ const next=event.target.closest?.("#customerAddressNext");
+ if(next&&!next.disabled){
+  const cursor=next.dataset.cursor||null;
+  if(cursor){customerAddressCursorStack.push(customerAddressCurrentCursor);loadCustomerShippingAddresses(cursor);}
+  return;
+ }
+ const previous=event.target.closest?.("#customerAddressPrevious");
+ if(previous&&!previous.disabled){const cursor=customerAddressCursorStack.pop()||null;loadCustomerShippingAddresses(cursor);}
+});
+
 const fulfilmentLocationObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#bulkDeliveryQuoteForm,#logisticsPartnerForm,[data-store-record-edit]")||node.querySelector?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#bulkDeliveryQuoteForm,#logisticsPartnerForm,[data-store-record-edit]"))enhanceFulfilmentLocationFields(node.parentElement||document);}});
 fulfilmentLocationObserver.observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener("DOMContentLoaded",()=>enhanceFulfilmentLocationFields());

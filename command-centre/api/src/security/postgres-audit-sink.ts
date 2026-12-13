@@ -53,7 +53,7 @@ export function createPostgresAuditSink(db: AuditSqlClient): AuditSink {
         event.ipAddress,
         event.userAgent,
         event.occurredAt,
-        JSON.stringify({}),
+        JSON.stringify(event.metadata ?? {}),
       ],
     );
   };
