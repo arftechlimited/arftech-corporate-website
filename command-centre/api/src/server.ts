@@ -35,6 +35,7 @@ import { createProviderAccountsRouter } from "./providers/provider-accounts-rout
 import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-router.js";
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createCustomerShippingAddressesRouter } from "./customer-addresses/routes.js";
+import { getCustomerAddressPlatformFetch } from "./runtime-bindings.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -157,9 +158,10 @@ const auditAdministrationRouter = database
   : undefined;
 
 const customerShippingAddressesRouter = createCustomerShippingAddressesRouter({
-  platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
+  platformApiBaseUrl: "https://platform.internal",
   serviceSecret: process.env.CUSTOMER_ADDRESSES_ADMIN_SECRET,
   auditSink,
+  fetcher: getCustomerAddressPlatformFetch(),
 });
 
 const invitationAdministrationRouter = invitationRepository
