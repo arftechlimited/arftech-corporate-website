@@ -386,6 +386,7 @@ test('browser E2E: guest saves a reusable shipping address and checkout shows th
   await page.getByRole('button',{name:'Update your shipping address'}).click()
   await page.waitForFunction(() => document.querySelector('[data-address-status]')?.textContent.includes('Your saved address is ready.'))
   await page.locator('[data-saved-address-form] input[name="recipient"]').fill('Guest E2E')
+  await page.locator('[data-saved-address-form] input[name="email"]').fill('guest.e2e@example.com')
   await page.locator('[data-saved-address-form] input[name="phone"]').fill('08012345678')
   await page.locator('[data-saved-address-form] input[name="line1"]').fill('12 Guest Road')
   await page.locator('[data-saved-address-form] input[name="city"]').fill('Abuja')
