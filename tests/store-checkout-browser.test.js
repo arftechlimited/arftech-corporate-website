@@ -44,7 +44,7 @@ async function openStore({ multi = false } = {}) {
     const req=route.request(),path=new URL(req.url()).pathname,method=req.method()
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
-        'access-control-allow-origin':'http://127.0.0.1',
+        'access-control-allow-origin':req.headers().origin || 'http://127.0.0.1',
         'access-control-allow-methods':'GET,POST,PUT,OPTIONS',
         'access-control-allow-headers':'authorization,content-type,x-guest-address-access,x-guest-order-access',
       }});return
@@ -95,7 +95,7 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
     calls.push({path,method,body:req.postDataJSON?.()})
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
-        'access-control-allow-origin':'http://127.0.0.1',
+        'access-control-allow-origin':req.headers().origin || 'http://127.0.0.1',
         'access-control-allow-methods':'GET,POST,OPTIONS',
         'access-control-allow-headers':'authorization,content-type,x-guest-order-access',
       }});return
@@ -154,7 +154,7 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
-        'access-control-allow-origin':'http://127.0.0.1',
+        'access-control-allow-origin':req.headers().origin || 'http://127.0.0.1',
         'access-control-allow-methods':'GET,POST,OPTIONS',
         'access-control-allow-headers':'authorization,content-type,x-guest-order-access',
       }});return
@@ -193,7 +193,7 @@ test('browser E2E: final Wallet choice claims the same prepared guest order and 
     calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization'],guest:req.headers()['x-guest-order-access']})
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
-        'access-control-allow-origin':'http://127.0.0.1',
+        'access-control-allow-origin':req.headers().origin || 'http://127.0.0.1',
         'access-control-allow-methods':'GET,POST,OPTIONS',
         'access-control-allow-headers':'authorization,content-type,x-guest-order-access',
       }});return
@@ -365,7 +365,7 @@ test('browser E2E: guest saves a reusable shipping address and checkout shows th
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     if(method==='OPTIONS') {
       await route.fulfill({status:204,headers:{
-        'access-control-allow-origin':'http://127.0.0.1',
+        'access-control-allow-origin':req.headers().origin || 'http://127.0.0.1',
         'access-control-allow-methods':'GET,POST,PUT,OPTIONS',
         'access-control-allow-headers':'authorization,content-type,x-guest-address-access,x-guest-order-access',
       }});return
