@@ -84,7 +84,7 @@
           output.textContent="Price or account eligibility not confirmed yet.";
         }
       });
-      const state=make("p",{class:"identity-catalogue-status","role":"status"},"Live Arewa Smart pricing checked. No identity details were submitted and no wallet charge was made.");
+      const state=make("p",{class:"identity-catalogue-status","role":"status"},"Live service pricing checked. No identity details were submitted and no wallet charge was made.");
       const prior=dialogElement.querySelector(".identity-catalogue-status");prior?.remove();
       dialogElement.append(state);
     }catch(error){
@@ -114,7 +114,7 @@
           if(section)d.append(section);
         }else if(key==="utility"||key==="education"){
           const section=make("section",{class:"customer-category-services"});
-          const intro=make("p",{class:"customer-category-intro"},"Only self-service products belong here. Services are shown as coming soon until Arewa Smart provider availability, customer pricing and secure payment checks are confirmed.");
+          const intro=make("p",{class:"customer-category-intro"},"Only self-service products belong here. Services are shown as coming soon until provider availability, ARFTECH customer pricing and secure payment checks are confirmed.");
           section.append(intro);
           const options=key==="utility"?[
             ["Electricity payment","Prepaid and postpaid electricity tokens and bill payments."],
@@ -146,7 +146,7 @@
               const review=make("div",{class:"identity-service-review",hidden:""});
               const consentId="identity-consent-"+key+"-"+codes.join("-").replace(/[^a-z0-9-]/gi,"");
               const consent=make("input",{type:"checkbox",id:consentId});
-              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to send only the information required to Arewa Smart for this service.");
+              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to securely process only the information required for this service.");
               const fee=make("p",{class:"identity-service-fee"},"Fee confirmation will appear after the live provider price is confirmed.");
               const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},"Confirm consent");
               const note=make("p",{class:"identity-service-note","aria-live":"polite",hidden:""});
