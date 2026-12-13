@@ -27,7 +27,6 @@ const payload = {
 async function withServer(options: {
   roles?: string[];
   routerOptions?: Parameters<typeof createCustomerShippingAddressesRouter>[0];
-  beforeFetch?: () => void;
 } = {}) {
   const app = express();
   app.use((req, _res, next) => {
@@ -45,6 +44,7 @@ async function withServer(options: {
       platformApiBaseUrl: "https://api.arftech.com.ng",
       serviceSecret: "x".repeat(40),
       auditSink: async () => undefined,
+      fetcher: async () => new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } }),
     },
   ));
   const server = app.listen(0);
@@ -58,20 +58,19 @@ async function withServer(options: {
 }
 
 test("super admin receives current read-only address data and access is audited", async () => {
-  const originalFetch = globalThis.fetch;
   let requestUrl = "";
   let requestSecret = "";
   let audit: unknown;
-  globalThis.fetch = (async (input, init) => {
-    requestUrl = String(input);
-    requestSecret = new Headers(init?.headers).get("x-arftech-customer-addresses-secret") || "";
-    return new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
-  }) as typeof fetch;
   const server = await withServer({
     routerOptions: {
       platformApiBaseUrl: "https://api.arftech.com.ng",
       serviceSecret: "x".repeat(40),
       auditSink: async (event) => { audit = event; },
+      fetcher: async (input, init) => {
+        requestUrl = String(input);
+        requestSecret = new Headers(init?.headers).get("x-arftech-customer-addresses-secret") || "";
+        return new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
+      },
     },
   });
   try {
@@ -86,37 +85,43 @@ test("super admin receives current read-only address data and access is audited"
     assert.equal((audit as any).metadata.resultCount, 1);
     assert.equal(JSON.stringify(audit).includes("Ada Customer"), false);
   } finally {
-    globalThis.fetch = originalFetch;
     await server.close();
   }
 });
 
 test("non-super-admin roles are denied before contacting the platform", async () => {
-  const originalFetch = globalThis.fetch;
   let called = false;
-  globalThis.fetch = (async () => { called = true; return new Response("{}", { status: 200 }); }) as typeof fetch;
-  const server = await withServer({ roles: ["executive"] });
+  const server = await withServer({
+    roles: ["executive"],
+    routerOptions: {
+      platformApiBaseUrl: "https://api.arftech.com.ng",
+      serviceSecret: "x".repeat(40),
+      fetcher: async () => { called = true; return new Response("{}", { status: 200 }); },
+    },
+  });
   try {
     const response = await fetch(server.url);
     assert.equal(response.status, 403);
     assert.equal(called, false);
   } finally {
-    globalThis.fetch = originalFetch;
     await server.close();
   }
 });
 
 test("invalid pagination parameters are rejected before contacting the platform", async () => {
-  const originalFetch = globalThis.fetch;
   let called = false;
-  globalThis.fetch = (async () => { called = true; return new Response("{}", { status: 200 }); }) as typeof fetch;
-  const server = await withServer();
+  const server = await withServer({
+    routerOptions: {
+      platformApiBaseUrl: "https://api.arftech.com.ng",
+      serviceSecret: "x".repeat(40),
+      fetcher: async () => { called = true; return new Response("{}", { status: 200 }); },
+    },
+  });
   try {
     const response = await fetch(server.url + "?limit=1000");
     assert.equal(response.status, 400);
     assert.equal(called, false);
   } finally {
-    globalThis.fetch = originalFetch;
     await server.close();
   }
 });
