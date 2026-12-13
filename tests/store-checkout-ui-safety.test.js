@@ -92,11 +92,11 @@ test("production keeps official API origins while Pages previews route to isolat
 
 test("production catalogue reads use only the dedicated catalogue origin, never the customer platform API", () => {
   const catalogueLoader = store.slice(store.indexOf("async function loadPublicCatalogue"), store.indexOf("sortSelect?.addEventListener"));
-  assert.match(catalogueLoader, /const catalogueBase = previewCatalogueBase \\|\\|/);
-  assert.match(catalogueLoader, /meta\\[name="arftech-catalogue-api-base"\\]/);
-  assert.match(catalogueLoader, /requestCatalogue\\(catalogueBase\\)/);
-  assert.doesNotMatch(catalogueLoader, /meta\\[name="arftech-api-base"\\]/);
-  assert.doesNotMatch(catalogueLoader, /Promise\\.any\\(.*bases/s);
+  assert.match(catalogueLoader, /const catalogueBase = previewCatalogueBase \|\|/);
+  assert.ok(catalogueLoader.includes('meta[name="arftech-catalogue-api-base"]'));
+  assert.match(catalogueLoader, /requestCatalogue\(catalogueBase\)/);
+  assert.doesNotMatch(catalogueLoader, /meta\[name="arftech-api-base"\]/);
+  assert.doesNotMatch(catalogueLoader, /Promise\.any\(.*bases/s);
 });
 
 test("Wallet checkout requires a separate explicit confirmation and supports customer receipt recovery", () => {
