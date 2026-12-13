@@ -84,7 +84,7 @@
   addressButton.textContent = "Update your shipping address";
   if (storeToolbar) storeToolbar.insertBefore(addressButton, storeToolbar.querySelector(".store-sort-control"));
   const addressDialog = document.createElement("dialog");
-  addressDialog.className = "store-checkout-dialog store-address-dialog";
+  addressDialog.className = "store-address-dialog";
   addressDialog.setAttribute("aria-labelledby", "store-address-title");
   addressDialog.innerHTML = `
     <div class="store-checkout-head"><div><div class="store-checkout-kicker">ARFTECH / UNIQUE STORE</div><h2 id="store-address-title">Your <span>shipping address.</span></h2><p>Save your delivery details once. We will show them again when you check out.</p></div><button class="store-checkout-close" type="button" aria-label="Close address editor">×</button></div>
@@ -113,6 +113,7 @@
         const result = await request("/api/customer/profile");
         p = result.profile || {};
         form.dataset.addressOwner = "customer";
+        localStorage.setItem("arftech-customer-shipping-address-saved", "1");
       } catch {
         const result = await request("/api/store/guest-address", {
           headers: { "X-Guest-Address-Access": guestAddressToken() }
@@ -154,6 +155,7 @@
           headers:{"X-Guest-Address-Access":guestAddressToken()}
         });
       }
+      if (form.dataset.addressOwner === "customer" || state.customerToken) localStorage.setItem("arftech-customer-shipping-address-saved", "1");
       note.textContent = "Your shipping address has been saved. It will be shown automatically at checkout.";
     } catch (error) { note.textContent = error.message || "We could not save your address. Please try again."; }
     finally { submit.disabled = false; }
@@ -304,15 +306,19 @@
   });
 
   async function prefillCheckoutFromSavedAddress() {
+    const guestToken = localStorage.getItem("arftech-guest-shipping-address-token");
+    const customerAddressSaved = localStorage.getItem("arftech-customer-shipping-address-saved") === "1";
+    // Avoid triggering an auth-provider load for a first-time guest who has no saved address yet.
+    if (!state.customerToken && !guestToken && !customerAddressSaved) return;
     try {
-      let p = {}, isCustomer = false;
-      try {
-        state.customerToken = await getCustomerToken();
+      let p = {};
+      if (state.customerToken || customerAddressSaved) {
+        state.customerToken = state.customerToken || await getCustomerToken();
         const result = await request("/api/customer/profile");
-        p = result.profile || {}; isCustomer = true;
-      } catch {
+        p = result.profile || {};
+      } else {
         const result = await request("/api/store/guest-address", {
-          headers:{"X-Guest-Address-Access":guestAddressToken()}
+          headers:{"X-Guest-Address-Access":guestToken}
         });
         p = result.address || {};
       }
@@ -321,9 +327,9 @@
       for (const [name,value] of Object.entries(values)) { const field=form?.elements.namedItem(name); if(field && value) field.value=value; }
       const stateField=form?.elements.namedItem("state");
       if(stateField?.value) stateField.dispatchEvent(new Event("change"));
-      const lgaField=form?.elements.namedItem("lga"); if(lgaField && p.shipping_lga) lgaField.value=p.shipping_lga;
+      const lgaField=form?.elements.namedItem("lga"); if(lgaField && (p.shipping_lga || p.lga)) lgaField.value=p.shipping_lga || p.lga;
       if(p.shipping_address_line1 || p.line1) status("Your saved delivery address is loaded. You can edit it before preparing this order.");
-    } catch { /* Guest customers continue through the existing guest address form. */ }
+    } catch { /* A saved-address service issue does not block existing guest checkout. */ }
   }
 
   const stopPolling = () => { if (state.pollTimer) clearTimeout(state.pollTimer); state.pollTimer = null; };
