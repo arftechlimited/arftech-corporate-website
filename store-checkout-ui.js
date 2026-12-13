@@ -307,7 +307,7 @@
     });
   }
   setupNigeriaLocationFields().catch(() => {
-    ["[data-guest-form]"].forEach(selector => {
+    ["[data-guest-form]", "[data-saved-address-form]"].forEach(selector => {
       const form = $(selector);
       if (!form) return;
       form.querySelectorAll('select[name="state"],select[name="lga"],button[type="submit"]').forEach(control => { control.disabled = true; });
