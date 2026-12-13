@@ -1,5 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
+import { setCustomerAddressPlatformFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -52,6 +53,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "ENQUIRY_NOTIFY_TO",
         "AGRICULTURE_ENQUIRY_NOTIFY_TO",
         "INTERNAL_STOCK_SERVICE_SECRET",
+        "CUSTOMER_ADDRESSES_ADMIN_SECRET",
         "PAYSTACK_PUBLIC_KEY",
         "PAYSTACK_SECRET_KEY",
         "AREWA_API_KEY",
@@ -68,6 +70,10 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       process.env.COMMAND_CENTRE_SERVE_STATIC = "false";
       process.env.PG_CLIENT_PER_OPERATION = "true";
       process.env.CLOUDFLARE_WORKER = "true";
+
+      setCustomerAddressPlatformFetch(env.PLATFORM_API
+        ? (input, init) => env.PLATFORM_API!.fetch(new Request(input, init))
+        : undefined);
 
       // Bootstrap Express once, then normalize Cloudflare's documented adapter
       // result. Runtime versions may expose it as a fetch function or handler object.
