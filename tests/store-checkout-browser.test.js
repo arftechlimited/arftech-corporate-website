@@ -40,7 +40,7 @@ async function openStore({ multi = false } = {}) {
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
   let savedAddress=null
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
-    route.fulfill({status:503,contentType:'text/plain',body:'Guest checkout does not require sign-in'}))
+    route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),path=new URL(req.url()).pathname,method=req.method()
     if(method==='OPTIONS') {
@@ -52,6 +52,9 @@ async function openStore({ multi = false } = {}) {
     }
     if(path==='/api/store/checkout/status') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})});return
+    }
+    if(path==='/api/customer/profile'&&method==='GET') {
+      await route.fulfill({status:401,contentType:'application/json',body:'{"error":"customer_authentication_required"}'});return
     }
     if(path==='/api/store/guest-address'&&method==='GET') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({address:savedAddress})});return
