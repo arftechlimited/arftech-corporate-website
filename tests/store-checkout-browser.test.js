@@ -38,9 +38,8 @@ async function openStore({ multi = false } = {}) {
   const page = await browser.newPage()
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
-  let savedAddress=null
-  await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
-    route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
+  const savedAddress={recipient:'E2E Saved Address',phone:'08012345678',line1:'3 Test Road',city:'Abuja',state:'FCT',lga:'Abuja Municipal',postalCode:'',deliveryNote:''}
+  await page.addInitScript(() => localStorage.setItem('arftech-guest-shipping-address-token','G'.repeat(43)))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),path=new URL(req.url()).pathname,method=req.method()
     if(method==='OPTIONS') {
@@ -53,15 +52,8 @@ async function openStore({ multi = false } = {}) {
     if(path==='/api/store/checkout/status') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({guestEnabled:true,walletEnabled:true,available:true})});return
     }
-    if(path==='/api/customer/profile'&&method==='GET') {
-      await route.fulfill({status:401,contentType:'application/json',body:'{"error":"customer_authentication_required"}'});return
-    }
     if(path==='/api/store/guest-address'&&method==='GET') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({address:savedAddress})});return
-    }
-    if(path==='/api/store/guest-address'&&method==='PUT') {
-      savedAddress=req.postDataJSON()
-      await route.fulfill({status:200,contentType:'application/json',body:'{"saved":true,"expires_in_days":180}'});return
     }
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_setup_request"}'})
   })
@@ -74,15 +66,6 @@ async function openStore({ multi = false } = {}) {
   await page.goto(base + '/store.html')
   await Promise.all([catalogueLoaded, checkoutStatusLoaded])
   await page.getByRole('heading',{name:'The product catalogue is temporarily unavailable.'}).waitFor()
-  await page.getByRole('button',{name:'Update your shipping address'}).click()
-  await page.locator('[data-saved-address-form] input[name="recipient"]').fill('E2E Saved Address')
-  await page.locator('[data-saved-address-form] input[name="phone"]').fill('08012345678')
-  await page.locator('[data-saved-address-form] input[name="line1"]').fill('3 Test Road')
-  await page.locator('[data-saved-address-form] input[name="city"]').fill('Abuja')
-  await page.locator('[data-saved-address-form] select[name="state"]').selectOption('FCT')
-  await page.locator('[data-saved-address-form] select[name="lga"]').selectOption('Abuja Municipal')
-  await page.locator('[data-saved-address-form] button[type="submit"]').click()
-  await page.waitForFunction(() => document.querySelector('.store-checkout-dialog .store-checkout-status')?.textContent.includes('Your shipping address is saved and ready for checkout.'))
   await page.evaluate((multi) => {
     const root=document.querySelector('#store-products')
     const addCard=(id,name,price,stock) => {
