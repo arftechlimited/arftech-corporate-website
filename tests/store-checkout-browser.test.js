@@ -186,11 +186,12 @@ test('browser E2E: Paystack return verifies payment and renders the guest receip
   await page.close()
 })
 
-test('browser E2E: final Wallet choice claims the same prepared guest order and pays once', async () => {
+test('browser E2E: Wallet payment requires explicit confirmation and renders a downloadable receipt', async () => {
   const page = await openStore({openCart:false})
   const calls=[]
   const orderId='33333333-3333-4333-8333-333333333333'
   let quoteAccepted=false
+  let walletPaid=false
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
     route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
   await page.route('https://api.arftech.com.ng/**', async route => {
@@ -224,7 +225,16 @@ test('browser E2E: final Wallet choice claims the same prepared guest order and 
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{id:orderId,delivery_quote_status:'accepted',grand_total_kobo:12500}})});return
     }
     if(path===`/api/customer/orders/${orderId}/store-checkout`&&method==='GET') {
-      await route.fulfill({status:404,contentType:'application/json',body:'{"error":"customer_order_not_found"}'});return
+      if(!walletPaid) {
+        await route.fulfill({status:404,contentType:'application/json',body:'{"error":"customer_order_not_found"}'});return
+      }
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({order:{
+        id:orderId,order_number:'ARF-E2E-SHARED',payment_status:'paid',payment_method:'wallet',
+        payment_reference:'arftech-store-wallet:test-reference',payment_amount_kobo:12500,
+        subtotal_kobo:10000,delivery_total_kobo:2500,grand_total_kobo:12500,
+        stock_commit_status:'reconciliation_required',
+        items:[{product_name:'E2E Store Product',quantity:1,line_total_kobo:10000}]
+      }})});return
     }
     if(path===`/api/customer/wallet`&&method==='GET') {
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({wallet:{balance_kobo:'50000'}})});return
@@ -238,7 +248,8 @@ test('browser E2E: final Wallet choice claims the same prepared guest order and 
       }})});return
     }
     if(path===`/api/customer/orders/${orderId}/wallet/confirm`&&method==='POST') {
-      await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({payment:{status:'paid',stockSettlement:'committed'}})});return
+      walletPaid=true
+      await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({payment:{status:'paid',stockSettlement:'reconciliation_required'}})});return
     }
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
@@ -249,20 +260,33 @@ test('browser E2E: final Wallet choice claims the same prepared guest order and 
   await page.locator('[data-final-wallet]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-order-totals]').innerText(),/₦125\.00/)
   await page.locator('[data-final-wallet]').click()
-  await page.getByText(/Payment successful/).waitFor({timeout:5000}).catch(async () => {
-    const currentStatus = await page.locator('.store-checkout-status').innerText();
-    throw new Error('Shared Wallet checkout did not complete. Status: ' + currentStatus + '; API calls: ' + JSON.stringify(calls));
-  })
+  await page.locator('.store-wallet-confirm-dialog').waitFor({state:'visible'})
+  assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦125\.00/)
+  assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦500\.00/)
+  await page.locator('[data-wallet-cancel]').last().click()
+  assert.equal(calls.some(x=>x.path.endsWith('/wallet/confirm')),false,'Cancel must never debit the Wallet')
+  assert.equal(calls.some(x=>x.path.endsWith('/wallet/claim-guest')),false,'Cancel must not claim the order for Wallet payment')
+  await page.locator('[data-final-wallet]').click()
+  await page.locator('[data-wallet-confirm]').click()
+  await page.getByText(/Wallet payment confirmed/).waitFor({timeout:5000})
+  await page.locator('[data-receipt-download]').waitFor({state:'visible'})
+  assert.match(await page.locator('[data-receipt-content]').innerText(),/ARF-E2E-SHARED/)
+  assert.match(await page.locator('[data-receipt-content]').innerText(),/ARFTECH Digital Wallet/)
+  assert.match(await page.locator('[data-receipt-status]').innerText(),/reconciliation_required/)
+  const downloadPromise=page.waitForEvent('download')
+  await page.locator('[data-receipt-download]').click()
+  const download=await downloadPromise
+  assert.match(download.suggestedFilename(),/ARFTECH-Receipt-ARF-E2E-SHARED\.pdf/)
   assert.ok(calls.some(x=>x.path==='/api/store/guest-checkout'&&x.method==='POST'))
   assert.ok(calls.some(x=>x.path.endsWith('/wallet/claim-guest')&&x.method==='POST'))
   const confirmation=calls.find(x=>x.path.endsWith('/wallet/confirm'))
   assert.ok(confirmation)
   assert.equal(confirmation.body.confirm,true)
   assert.equal(confirmation.authorization,'Bearer e2e-customer-token')
+  assert.equal(calls.filter(x=>x.path.endsWith('/wallet/confirm')).length,1,'Wallet payment must be submitted once')
   assert.equal(calls.some(x=>x.path==='/api/customer/orders'&&x.method==='POST'),false,'Wallet choice must not create a second order')
   await page.close()
 })
-
 
 test('browser E2E: direct checkout opens one selected product without changing the cart', async () => {
   const page = await browser.newPage()
