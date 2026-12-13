@@ -287,7 +287,7 @@
     const lgaTotal = Array.isArray(data.states) ? data.states.reduce((sum, state) => sum + (Array.isArray(state.lgas) ? state.lgas.length : 0), 0) : 0;
     if (data.stateCount !== 37 || data.lgaCount !== 774 || data.states.length !== 37 || lgaTotal !== 774) throw new Error("nigeria_location_data_invalid");
     ["[data-guest-form]", "[data-saved-address-form]"].forEach(selector => {
-      const form = $(selector);
+      const form = selector === "[data-saved-address-form]" ? addressDialog.querySelector(selector) : $(selector);
       const stateSelect = form?.elements.namedItem("state");
       const lgaSelect = form?.elements.namedItem("lga");
       if (!stateSelect || !lgaSelect) return;
@@ -308,7 +308,7 @@
   }
   setupNigeriaLocationFields().catch(() => {
     ["[data-guest-form]", "[data-saved-address-form]"].forEach(selector => {
-      const form = $(selector);
+      const form = selector === "[data-saved-address-form]" ? addressDialog.querySelector(selector) : $(selector);
       if (!form) return;
       form.querySelectorAll('select[name="state"],select[name="lga"],button[type="submit"]').forEach(control => { control.disabled = true; });
     });
