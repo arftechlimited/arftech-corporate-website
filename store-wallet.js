@@ -91,22 +91,37 @@
     return result;
   }
   async function refreshBalance() {
+    let user;
     try {
-      const user = await getSessionUser();
-      const name = typeof user?.name === "string" ? user.name.trim() : "";
-      customerNode.textContent = name;
-      customerNode.hidden = !name;
-      if (!user) throw new Error("Sign in to view your wallet balance.");
+      user = await getSessionUser();
+    } catch (error) {
+      customerNode.hidden = true;
+      balanceNode.textContent = "Wallet temporarily unavailable";
+      wallet.dataset.walletState = "unavailable";
+      setStatus("We couldn't check your wallet right now. Please try again shortly.");
+      return;
+    }
+
+    const name = typeof user?.name === "string" ? user.name.trim() : "";
+    customerNode.textContent = name;
+    customerNode.hidden = !name;
+    if (!user) {
+      balanceNode.textContent = "Wallet: Sign in";
+      wallet.dataset.walletState = "signed-out";
+      setStatus("Sign in to view your wallet balance.");
+      return;
+    }
+
+    try {
       const result = await api("/api/customer/wallet");
       const current = result.wallet || {};
       balanceNode.textContent = "Wallet: " + naira(current.balance);
       wallet.dataset.walletState = "ready";
       setStatus("");
     } catch (error) {
-      if (!customerNode.textContent) customerNode.hidden = true;
-      balanceNode.textContent = "Wallet: Sign in";
-      wallet.dataset.walletState = "signed-out";
-      setStatus(error.message || "Sign in to view your wallet balance.");
+      balanceNode.textContent = "Wallet temporarily unavailable";
+      wallet.dataset.walletState = "unavailable";
+      setStatus(error.message || "Your wallet balance is temporarily unavailable. Please try again shortly.");
     }
   }
 

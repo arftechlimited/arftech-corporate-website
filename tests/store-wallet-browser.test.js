@@ -81,3 +81,25 @@ test('Guest sees no customer name and existing sign-in wallet state', async () =
   assert.equal(await wallet.locator('[data-store-wallet-customer]').isHidden(),true)
   await page.close()
 })
+
+test('Signed-in customer keeps their name and sees unavailable state when wallet API fails', async () => {
+  const page = await browser.newPage()
+  await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
+    status:200, contentType:'application/javascript',
+    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>({data:{user:{name:"Ada Customer"}}})}}'
+  }))
+  await page.route('https://api.arftech.com.ng/**', route => route.fulfill({
+    status:500,
+    contentType:'application/json',
+    body:'{"error":"customer_wallet_unavailable","message":"Wallet service is temporarily unavailable."}'
+  }))
+  await page.route('https://catalogue-api.arftech.com.ng/**', route => route.fulfill({status:200,contentType:'application/json',body:'{"products":[]}'}))
+  await page.goto(base+'/store.html')
+  const wallet=page.locator('[data-store-wallet]')
+  await wallet.waitFor({state:'visible'})
+  await page.waitForFunction(() => document.querySelector('[data-store-wallet]')?.dataset.walletState === 'unavailable')
+  assert.equal(await wallet.locator('[data-store-wallet-customer]').innerText(),'Ada Customer')
+  assert.equal(await wallet.locator('[data-store-wallet-balance]').innerText(),'Wallet temporarily unavailable')
+  assert.equal(await wallet.getAttribute('data-wallet-state'),'unavailable')
+  await page.close()
+})
