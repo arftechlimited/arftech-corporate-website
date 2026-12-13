@@ -198,8 +198,11 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
   const orderId='33333333-3333-4333-8333-333333333333'
   let quoteAccepted=false
   let walletPaid=false
-  await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
-    route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'}))
+  let authMockHit=false
+  await page.route(/^https:\/\/esm\.sh\/@neondatabase\/auth@latest\?bundle$/, route => {
+    authMockHit=true
+    return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"e2e-customer-token"}}'})
+  })
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     calls.push({path,method,body:req.postDataJSON?.(),authorization:req.headers()['authorization'],guest:req.headers()['x-guest-order-access']})
@@ -276,7 +279,11 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
   assert.match(await page.locator('[data-order-totals]').innerText(),/₦125\.00/)
   await page.locator('[data-final-wallet]').click()
   await page.waitForTimeout(1000)
-  if (!(await page.locator('.store-wallet-confirm-dialog').evaluate(el=>el.open))) throw new Error('Wallet confirmation did not open. Status: '+await page.locator('.store-checkout-status').innerText()+'; payment status: '+await page.locator('[data-final-payment-status]').innerText()+'; page errors: '+pageErrors.join(' | '))
+  const walletDialog=page.locator('.store-wallet-confirm-dialog')
+  const walletDialogCount=await walletDialog.count()
+  if (!authMockHit) throw new Error('Neon auth test mock was not matched. Page URL: '+page.url()+'; page errors: '+pageErrors.join(' | '))
+  if (walletDialogCount!==1) throw new Error('Wallet confirmation dialog was not created. Page URL: '+page.url()+'; Status: '+await page.locator('.store-checkout-status').innerText()+'; payment status: '+await page.locator('[data-final-payment-status]').innerText()+'; API calls: '+JSON.stringify(calls)+'; page errors: '+pageErrors.join(' | '))
+  if (!(await walletDialog.evaluate(el=>el.open))) throw new Error('Wallet confirmation dialog exists but is not open. Status: '+await page.locator('.store-checkout-status').innerText()+'; API calls: '+JSON.stringify(calls)+'; page errors: '+pageErrors.join(' | '))
   await page.locator('.store-wallet-confirm-dialog').waitFor({state:'visible'})
   assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦125\.00/)
   assert.match(await page.locator('[data-wallet-confirm-summary]').innerText(),/₦500\.00/)
