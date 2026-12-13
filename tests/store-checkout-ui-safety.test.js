@@ -90,6 +90,17 @@ test("production keeps official API origins while Pages previews route to isolat
   assert.doesNotMatch(html, /onrender\.com/i);
 });
 
+test("Wallet checkout requires a separate explicit confirmation and supports customer receipt recovery", () => {
+  assert.match(checkout, /store-wallet-confirm-dialog/);
+  assert.match(checkout, /Confirm payment/);
+  assert.match(checkout, /Wallet payment cancelled\. No debit was made/);
+  assert.match(checkout, /wallet\/confirm/);
+  assert.match(checkout, /wallet_receipt/);
+  assert.match(checkout, /renderPaidReceipt\(receiptOrder, "wallet"/);
+  assert.match(checkout, /Download receipt \(PDF\)/);
+  assert.match(checkout, /payment_method/);
+});
+
 test("customer sign-in returns to the same prepared order for Wallet payment", () => {
   assert.match(checkout, /arftech-pending-wallet-order/);
   assert.match(checkout, /arftech-guest-order-/);
