@@ -4,10 +4,10 @@
   "use strict";
   const $ = (s, root=document) => root.querySelector(s);
   const networks = [
-    {key:"mtn-data", name:"MTN", tone:"mtn"},
-    {key:"airtel-data", name:"Airtel", tone:"airtel"},
-    {key:"glo-data", name:"Glo", tone:"glo"},
-    {key:"etisalat-data", name:"9mobile", tone:"9mobile"}
+    {key:"mtn-data", name:"MTN", tone:"mtn", logo:"assets/network-logos/mtn.svg"},
+    {key:"airtel-data", name:"Airtel", tone:"airtel", logo:"assets/network-logos/airtel.svg"},
+    {key:"glo-data", name:"Glo", tone:"glo", logo:"assets/network-logos/glo.svg"},
+    {key:"etisalat-data", name:"9mobile", tone:"9mobile", logo:"assets/network-logos/9mobile.svg"}
   ];
   let observer;
   let selectedNetwork = networks[0];
@@ -138,8 +138,8 @@
     const root=document.createElement("div");root.id="arf-data-network-grid";root.className="arf-data-network-grid";
     for(const network of networks){
       const card=document.createElement("button");card.type="button";card.className="arf-data-network-card";
-      const mark=document.createElement("span");mark.className="arf-data-brand-mark "+network.tone;mark.setAttribute("aria-hidden","true");
-      const word=document.createElement("span");word.textContent=network.name;mark.append(word);
+      const mark=document.createElement("span");mark.className="arf-data-brand-mark "+network.tone;
+      const logo=document.createElement("img");logo.src=network.logo;logo.alt=network.name+" logo";logo.loading="lazy";logo.decoding="async";mark.append(logo);
       const body=document.createElement("span");body.className="arf-data-network-copy";
       const title=document.createElement("strong");title.textContent=network.name;
       const sub=document.createElement("small");sub.textContent="View data bundles";
