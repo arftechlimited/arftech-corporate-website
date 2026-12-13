@@ -122,6 +122,7 @@
         form.dataset.addressOwner = "customer";
         localStorage.setItem("arftech-customer-shipping-address-saved", "1");
       } catch {
+        state.customerToken = null;
         const result = await request("/api/store/guest-address", {
           headers: { "X-Guest-Address-Access": guestAddressToken() }
         });
