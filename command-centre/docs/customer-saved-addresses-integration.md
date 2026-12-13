@@ -61,3 +61,23 @@ Add a **Customer Saved Addresses** workspace and navigation item visible only to
 ## Non-goals
 
 This feature does not alter Store checkout, Paystack, Wallet, delivery quotes, customer address editing, guest capability handling, or customer account authentication. It does not copy addresses into the Command Centre database.
+
+
+## Implementation milestone (draft, not production-enabled)
+
+The first application implementation is now in this review branch:
+
+- Command Centre browser workspace: **Customer Saved Addresses**, visible only to super_admin.
+- Browser calls only the Command Centre API route: GET /api/admin/customer-shipping-addresses.
+- Command Centre API proxies server-to-server to GET /api/internal/admin/customer-shipping-addresses.
+- The platform endpoint requires the dedicated CUSTOMER_ADDRESSES_ADMIN_SECRET header and uses constant-time comparison. Command Centre uses the same dedicated value as CUSTOMER_ADDRESSES_ADMIN_SECRET; it is never sent to the browser.
+- The platform response uses HMAC-derived opaque record IDs, excludes expired guest records, includes verified account email only, and never returns customer IDs or guest capability-token digests.
+- Search and bounded pagination are handled server-side; responses use Cache-Control: no-store.
+- Successful address reads create an additional audit event with the result count only; address values are not placed in audit metadata.
+- The view provides refresh, search, guest/registered labels, current address details and last-updated timestamps.
+
+Review branches:
+- Platform endpoint: https://github.com/arftechlimited/arftech-platform/pull/122
+- Command Centre UI/API: https://github.com/arftechlimited/arftech-corporate-website/pull/270
+
+Both changes remain review-only. Do not merge, configure the dedicated secret, or enable the workspace in production until CI passes, the secret is provisioned independently in both services, and the end-to-end access test confirms that non-super-admins are denied. No customer address rows have been copied into the Command Centre database.
