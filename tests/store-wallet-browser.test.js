@@ -14,7 +14,7 @@ before(async () => {
   server = createServer(async (req,res) => {
     try {
       const path = decodeURIComponent(new URL(req.url,'http://localhost').pathname)
-      const file = resolve(root, path === '/' ? 'store.html' : path.replace(/^\\/+/, ''))
+      const file = resolve(root, path === '/' ? 'store.html' : path.replace(/^\/+/, ''))
       if (!file.startsWith(root + sep)) { res.writeHead(403); res.end(); return }
       const bytes = await readFile(file)
       res.writeHead(200, {'content-type':types[extname(file)] || 'application/octet-stream'})
