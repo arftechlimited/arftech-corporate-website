@@ -40,3 +40,37 @@ jobs:
         run: npm run build
       - name: Validate Cloudflare-native Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/arftech-command-centre-worker-build --config wrangler.cloudflare-native.toml
+      - name: Submit one approved ARFTECH internal enquiry test
+        if: github.event_name == 'pull_request' && github.head_ref == 'test/internal-enquiry-submit-20261213'
+        env:
+          ENQUIRY_URL: https://catalogue-api.arftech.com.ng/public/catalogue/enquiries
+        run: |
+          node --input-type=module <<'NODE'
+          const payload = {
+            contactName: "ARFTECH Internal Test",
+            contactEmail: "info@arftech.com.ng",
+            contactPhone: "",
+            productName: "ARFTECH internal enquiry submission test",
+            message: "Approved internal end-to-end test on 2026-12-13. This is not a customer enquiry. Please treat as a test record.",
+            urgency: "normal",
+            purpose: "discussion",
+            website: ""
+          };
+          const response = await fetch(process.env.ENQUIRY_URL, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "origin": "https://www.arftech.com.ng"
+            },
+            body: JSON.stringify(payload)
+          });
+          const body = await response.text();
+          console.log("HTTP status:", response.status);
+          console.log("Response:", body);
+          if (!response.ok) process.exit(1);
+          let parsed;
+          try { parsed = JSON.parse(body); } catch { throw new Error("Successful HTTP response was not JSON"); }
+          const reference = parsed.reference || parsed.referenceCode || parsed.data?.reference || parsed.data?.referenceCode;
+          if (!reference) throw new Error("Submission returned success but no enquiry reference was found; inspect response.");
+          console.log("Confirmed enquiry reference:", reference);
+          NODE
