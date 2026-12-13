@@ -4,6 +4,7 @@
   if (!productRoot) return;
 
   const apiBase = document.querySelector('meta[name="arftech-platform-api-base"]')?.content?.trim().replace(/\/$/, "");
+  const $ = (selector) => dialog.querySelector(selector);
   const dialog = document.createElement("dialog");
   dialog.className = "store-checkout-dialog";
   dialog.setAttribute("aria-labelledby", "store-checkout-title");
@@ -175,7 +176,6 @@
 
   const state = { cart: [], checkoutItems: null, product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, savedShippingAddress: null, pollTimer: null, walletIdempotencyKey: null, receiptOrder: null };
   const checkoutModes = { guest: false, wallet: false, available: false };
-  const $ = (selector) => dialog.querySelector(selector);
   cartButton.disabled = true;
   async function loadCheckoutAvailability() {
     if (!apiBase) return;
