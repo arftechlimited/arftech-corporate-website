@@ -80,8 +80,8 @@
     </form>`;
   document.body.append(addressDialog);
   addressDialog.querySelector(".store-checkout-close").addEventListener("click", () => addressDialog.close());
-  $("[data-edit-saved-address]").addEventListener("click", () => addressButton.click());
-  $("[data-add-saved-address]").addEventListener("click", () => addressButton.click());
+  $("[data-edit-saved-address]")?.addEventListener("click", () => addressButton.click());
+  $("[data-add-saved-address]")?.addEventListener("click", () => addressButton.click());
   addressButton.addEventListener("click", async () => {
     const form = addressDialog.querySelector("[data-saved-address-form]");
     const note = addressDialog.querySelector("[data-address-status]");
