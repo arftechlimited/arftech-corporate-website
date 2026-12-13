@@ -97,7 +97,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         res.status(503).json({ error: "enquiry_notification_retry_unavailable" }); return;
       }
       try {
-        await db.transaction(async tx => {
+        const result = await db.transaction(async tx => {
           // Serialize retries for this tenant and fixed enquiry across concurrent requests.
           await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${principal.organisationId}:WEB-8D3AE68D05:notification-retry`]);
           const actor = await tx.query<{ id: string }>(
@@ -110,8 +110,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
             [principal.organisationId, principal.subject],
           );
           const actorId = actor.rows[0]?.id;
-          if (!actorId) { res.status(403).json({ error: "super_admin_membership_required" }); return; }
-  
+          if (!actorId) return { status: 403 as const, error: "super_admin_membership_required" };
+
           const found = await tx.query<{
             reference_code: string; contact_name: string; contact_email: string | null;
             contact_phone: string | null; subject: string; customer_message: string | null;
@@ -129,8 +129,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
             [principal.organisationId],
           );
           const row = found.rows[0];
-          if (!row) { res.status(404).json({ error: "approved_test_enquiry_not_found" }); return; }
-  
+          if (!row) return { status: 404 as const, error: "approved_test_enquiry_not_found" };
+
           const requested = [
             ...(parsed.data.customerAcknowledgement ? ["customer_acknowledgement"] : []),
             ...(parsed.data.staffNotification ? ["staff_notification"] : []),
@@ -145,17 +145,16 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
               [principal.organisationId, row.reference_code, kind],
             );
             if (prior.rows[0]) {
-              res.status(409).json({ error: "notification_already_confirmed", deliveryKind: kind });
-              return;
+              return { status: 409 as const, error: "notification_already_confirmed", deliveryKind: kind };
             }
           }
-  
+
           const notice = {
             referenceCode: row.reference_code,
             contactName: row.contact_name,
             contactEmail: row.contact_email || "",
             contactPhone: row.contact_phone || "",
-            productName: row.subject.replace(/^Product enquiry:\s*/i, ""),
+            productName: row.subject.replace(/^Product enquiry:\\s*/i, ""),
             category: row.category || undefined,
             message: row.customer_message || "",
             urgency: row.urgency,
@@ -180,10 +179,17 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
                 JSON.stringify({ deliveryKind: outcome.kind, fixedTestReference: true })],
             );
           }
-          res.setHeader("Cache-Control", "no-store");
-          res.status(200).json({ referenceCode: row.reference_code, delivery });
-  
+          return { status: 200 as const, referenceCode: row.reference_code, delivery };
         });
+        res.setHeader("Cache-Control", "no-store");
+        if (result.status !== 200) {
+          res.status(result.status).json("deliveryKind" in result
+            ? { error: result.error, deliveryKind: result.deliveryKind }
+            : { error: result.error });
+          return;
+        }
+        res.status(200).json({ referenceCode: result.referenceCode, delivery });
+
       } catch {
         res.status(503).json({ error: "enquiry_notification_retry_failed" });
       }
