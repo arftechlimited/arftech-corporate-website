@@ -21,31 +21,77 @@ test("health check does not open a database connection", async () => {
   assert.equal(constructed, false);
 });
 
-test("CORS preflight does not open a database connection", async () => {
+test("CORS preflight advertises enquiry POST without opening a database connection", async () => {
   let constructed = false;
   class NeverClient {
     constructor() { constructed = true; }
   }
   const worker = createCatalogueWorker({ ClientClass: NeverClient });
-  const response = await worker.fetch(request("/public/catalogue/products", {
+  const response = await worker.fetch(request("/public/catalogue/enquiries", {
     method: "OPTIONS",
     headers: { Origin: "https://arftech.com.ng" }
   }), {});
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://arftech.com.ng");
+  assert.match(response.headers.get("Access-Control-Allow-Methods") || "", /POST/);
   assert.equal(constructed, false);
 });
 
 test("rejects unapproved browser origins", async () => {
   const worker = createCatalogueWorker();
-  const response = await worker.fetch(request("/public/catalogue/products", {
-    headers: { Origin: "https://attacker.example" }
-  }), {});
+  const response = await worker.fetch(request("/public/catalogue/enquiries", {
+    method: "POST",
+    headers: { Origin: "https://attacker.example", "Content-Type": "application/json" },
+    body: JSON.stringify({ contactName: "Attacker" })
+  }), { ENQUIRY_API: { fetch: async () => { throw new Error("must not forward"); } } });
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { error: "origin_not_allowed" });
 });
 
-test("unknown routes and methods fail without database access", async () => {
+test("forwards only public enquiry POSTs to the Command Centre API", async () => {
+  let forwardedRequest;
+  const worker = createCatalogueWorker();
+  const response = await worker.fetch(request("/public/catalogue/enquiries", {
+    method: "POST",
+    headers: {
+      Origin: "https://www.arftech.com.ng",
+      "Content-Type": "application/json",
+      Accept: "application/json"
+    },
+    body: JSON.stringify({
+      contactName: "Amina Customer",
+      contactEmail: "amina@example.com",
+      productName: "Network switch"
+    })
+  }), {
+    ENQUIRY_API: {
+      fetch: async incoming => {
+        forwardedRequest = incoming;
+        return Response.json({ accepted: true, referenceCode: "WEB-ABC1234567" }, { status: 201 });
+      }
+    }
+  });
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), { accepted: true, referenceCode: "WEB-ABC1234567" });
+  assert.equal(new URL(forwardedRequest.url).pathname, "/public/catalogue/enquiries");
+  assert.equal(forwardedRequest.method, "POST");
+  assert.equal((await forwardedRequest.json()).contactName, "Amina Customer");
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://www.arftech.com.ng");
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+});
+
+test("enquiry endpoint fails closed when the internal API binding is missing", async () => {
+  const worker = createCatalogueWorker();
+  const response = await worker.fetch(request("/public/catalogue/enquiries", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contactName: "Amina Customer" })
+  }), {});
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "enquiry_service_temporarily_unavailable" });
+});
+
+test("unknown routes and unsupported methods fail without database access", async () => {
   let constructed = false;
   class NeverClient {
     constructor() { constructed = true; }
@@ -109,7 +155,6 @@ test("returns only the public catalogue projection and closes the client", async
   assert.match(sqlSeen, /workflow_status = 'approved'/);
   assert.match(sqlSeen, /is_published = true/);
   assert.match(sqlSeen, /verified = true/);
-  // Match SQL write statements, not identifiers such as updated_at.
   assert.doesNotMatch(sqlSeen, /(?:^|;)\s*(?:INSERT\s+INTO|UPDATE\s+\S|DELETE\s+FROM)\b/im);
   assert.equal(body.products[0].name, "4Tree Booster");
   assert.equal(body.products[0].stockQuantity, 3);

@@ -9,5 +9,9 @@ preview_urls = false
 binding = "HYPERDRIVE"
 id = "74923d9ea1624a449bf1c8c8783a08ec"
 
+[[services]]
+binding = "ENQUIRY_API"
+service = "arftech-command-centre-native"
+
 [vars]
 PUBLIC_CATALOGUE_ORGANISATION_SLUG = "arftech-limited"

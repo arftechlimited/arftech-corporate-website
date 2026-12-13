@@ -79,7 +79,7 @@ export function createCatalogueWorker({ ClientClass = Client } = {}) {
       const origin = request.headers.get("Origin");
       const corsHeaders = {
         "Vary": "Origin",
-        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Accept, Content-Type"
       };
 
@@ -90,6 +90,35 @@ export function createCatalogueWorker({ ClientClass = Client } = {}) {
 
       if (request.method === "OPTIONS") {
         return new Response(null, { status: 204, headers: corsHeaders });
+      }
+
+      // The catalogue Worker keeps its dedicated database role read-only.
+      // Public enquiry writes are forwarded only to the authenticated-infrastructure
+      // Command Centre API, which validates, rate-limits and persists the enquiry.
+      if (url.pathname === "/public/catalogue/enquiries" && request.method === "POST") {
+        if (!env.ENQUIRY_API || typeof env.ENQUIRY_API.fetch !== "function") {
+          return json({ error: "enquiry_service_temporarily_unavailable" }, 503, {
+            ...corsHeaders,
+            "Cache-Control": "no-store"
+          });
+        }
+        try {
+          const upstream = await env.ENQUIRY_API.fetch(new Request(request));
+          const headers = new Headers(upstream.headers);
+          for (const [name, value] of Object.entries(corsHeaders)) headers.set(name, value);
+          headers.set("Cache-Control", "no-store");
+          headers.set("X-Content-Type-Options", "nosniff");
+          return new Response(upstream.body, {
+            status: upstream.status,
+            statusText: upstream.statusText,
+            headers
+          });
+        } catch {
+          return json({ error: "enquiry_service_temporarily_unavailable" }, 503, {
+            ...corsHeaders,
+            "Cache-Control": "no-store"
+          });
+        }
       }
 
       if (request.method !== "GET") {
