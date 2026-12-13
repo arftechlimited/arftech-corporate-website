@@ -84,3 +84,25 @@ test("routes non-agriculture enquiries to the general mailbox", async () => {
   await notifier.notify({ ...enquiry, category: "ICT infrastructure" });
   assert.ok(recipients.some(to => to[0] === "info@arftech.com.ng"));
 });
+
+
+test("logs safe provider diagnostics without exposing response bodies or credentials", async () => {
+  const warnings: unknown[][] = [];
+  const originalWarn = console.warn;
+  console.warn = (...args: unknown[]) => { warnings.push(args); };
+  try {
+    const fetcher: typeof fetch = async () => new Response(JSON.stringify({
+      name: "validation_error",
+      message: "Sensitive provider response details must not be logged",
+    }), { status: 422, headers: { "Content-Type": "application/json" } });
+    const notifier = new ResendPublicEnquiryNotifier("private-test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+    const result = await notifier.notify(enquiry);
+    assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: false });
+    assert.equal(warnings.length, 2);
+    assert.ok(warnings.every(entry => JSON.stringify(entry).includes('"httpStatus":422')));
+    assert.ok(warnings.every(entry => !JSON.stringify(entry).includes("Sensitive provider response details")));
+    assert.ok(warnings.every(entry => !JSON.stringify(entry).includes("private-test-key")));
+  } finally {
+    console.warn = originalWarn;
+  }
+});
