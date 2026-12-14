@@ -199,7 +199,6 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         return "approved";
       });
       if (result === "not_found") return res.status(404).json({ error: "pending_category_markup_not_found" });
-      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
 
       return res.status(200).json({ categoryCode: code.data, status: "approved" });
     } catch {
@@ -481,7 +480,6 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         );
         const approval = locked.rows[0];
         if (!approval || approval.status !== "pending") return "not_pending";
-        if (approval.requested_by_user_id === approver.id) return "separation_of_duties";
         const policy = await tx.query<{ approver_roles: string[]; active: boolean }>(
           `SELECT approver_roles,active FROM approval_policies
            WHERE organisation_id=$1::uuid AND approval_type='digital_service_activation' FOR SHARE`,
