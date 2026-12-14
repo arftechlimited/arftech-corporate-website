@@ -730,7 +730,13 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     return;
   }
   const confirmedPrice = (confirmedPriceKobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  if (!window.confirm("Confirm " + networkName + " airtime for " + mobileno + "? Amount: ₦" + amount.toLocaleString("en-NG") + ". Total Wallet charge: ₦" + confirmedPrice + " (0% Airtime markup).")) {
+  const confirmed = await window.arftechConfirmAirtime?.({
+    networkName,
+    mobileno,
+    amount,
+    total: confirmedPrice,
+  });
+  if (confirmed !== true) {
     button.disabled = false;
     button.textContent = "Review airtime purchase";
     return;
