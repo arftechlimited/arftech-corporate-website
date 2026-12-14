@@ -57,8 +57,8 @@ test("reports delivery failure without throwing", async () => {
   const result = await notifier.notify(enquiry);
   assert.equal(result.customerAcknowledgementSent, false);
   assert.equal(result.staffNotificationSent, false);
-  assert.deepEqual(result.customerAcknowledgementDiagnostic, { status: "provider_rejected", httpStatus: 503 });
-  assert.deepEqual(result.staffNotificationDiagnostic, { status: "provider_rejected", httpStatus: 503 });
+  assert.deepEqual(result.customerAcknowledgementDiagnostic, { status: "provider_rejected", httpStatus: 503, providerErrorCode: undefined });
+  assert.deepEqual(result.staffNotificationDiagnostic, { status: "provider_rejected", httpStatus: 503, providerErrorCode: undefined });
 });
 
 test("classifies network timeouts without exposing request details", async () => {
