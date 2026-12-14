@@ -604,7 +604,7 @@ document.addEventListener("click",async event=>{
   await loadServiceActivationRequests();await loadServiceCategories();await loadServiceApprovalAudit();
  }catch(error){alert("Activation decision failed: "+error.message);button.disabled=false;}
 });
-dEventListener("submit",async event=>{
+document.addEventListener("submit",async event=>{
  const form=event.target.closest("#serviceCategoryMarkupForm");if(!form)return;
  event.preventDefault();const feedback=$("#serviceCategoryMarkupFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
  button.disabled=true;feedback.textContent="Submitting for independent approval…";
