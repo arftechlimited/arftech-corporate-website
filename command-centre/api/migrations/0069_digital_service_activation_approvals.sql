@@ -41,7 +41,9 @@ FROM digital_service_catalog s
 JOIN organisations o ON o.slug = 'arftech-limited' AND o.status = 'active'
 JOIN platform_users requester ON requester.identity_subject = s.activation_proposed_by AND requester.is_active = true
 JOIN organisation_memberships m ON m.organisation_id = o.id AND m.user_id = requester.id AND m.membership_status = 'active'
-JOIN user_roles staff_role ON staff_role.user_id = requester.id AND staff_role.role = 'staff'
+-- Preserve already-submitted proposals from active organisation members. This
+-- historical backfill is not the Staff proposal endpoint; new proposals remain
+-- Staff-only and decisions remain Super Admin-only.
 JOIN approval_policies p ON p.organisation_id = o.id
   AND p.approval_type = 'digital_service_activation' AND p.active = true
 WHERE s.category_code = 'DATA' AND s.status = 'pending'
