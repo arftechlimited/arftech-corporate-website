@@ -813,15 +813,12 @@ document.addEventListener("click",async event=>{
  feedback.textContent="Checking authenticated Resend API connectivity…";
  try{
   const result=await api("/api/catalogue/email/connectivity-check",{method:"POST",body:JSON.stringify({})});
-  const status=String(result.status||"diagnostic_error");
-  const http=Number.isInteger(result.httpStatus)?" · HTTP "+result.httpStatus:"";
-  const code=result.providerErrorCode?" · "+String(result.providerErrorCode):"";
-  const errorName=result.errorName?" · "+String(result.errorName):"";
-  if(status==="accepted")feedback.textContent="Resend API reachable; authenticated domains request accepted"+http+". No email sent.";
-  else if(status==="provider_rejected")feedback.textContent="Worker reached Resend, but Resend rejected the request"+http+code+". No email sent.";
-  else if(status==="transport_timeout")feedback.textContent="Worker could not complete the Resend request before timeout"+errorName+". No email sent.";
-  else if(status==="transport_error")feedback.textContent="Worker network/transport error reaching Resend"+errorName+". No email sent.";
-  else feedback.textContent="Connectivity diagnostic unavailable. No email sent.";
+  const network=result.workerNetwork||{};
+  const resend=result.resendApi||{};
+  const detail=item=>(Number.isInteger(item.httpStatus)?" · HTTP "+item.httpStatus:"")+(item.providerErrorCode?" · "+String(item.providerErrorCode):"")+(item.errorName?" · "+String(item.errorName):"");
+  const networkText=network.status==="reachable"?"General HTTPS: reachable"+detail(network):network.status==="http_error"?"General HTTPS: endpoint responded with an HTTP error"+detail(network):"General HTTPS: "+String(network.status||"diagnostic unavailable")+detail(network);
+  const resendText=resend.status==="accepted"?"Resend: API reachable; authenticated domains request accepted"+detail(resend):resend.status==="provider_rejected"?"Resend: API reachable, but provider rejected the request"+detail(resend):"Resend: "+String(resend.status||"diagnostic unavailable")+detail(resend);
+  feedback.textContent=networkText+" | "+resendText+". No email sent.";
  }catch(error){feedback.textContent="Connectivity check failed: "+(error.message||"request unavailable")+". No email sent.";}
  finally{button.disabled=false;button.textContent=original;}
 });
