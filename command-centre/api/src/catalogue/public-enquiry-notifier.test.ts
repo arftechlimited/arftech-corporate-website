@@ -152,3 +152,31 @@ test("can send only the selected enquiry notification", async () => {
   assert.equal(requests[0]?.key, "arftech-enquiry-alert-WEB-ABC1234567");
   assert.deepEqual(requests[0]?.to, ["info@arftech.com.ng"]);
 });
+
+
+test("connectivity check makes an authenticated GET and never sends an email", async () => {
+  const requests: Array<{ url: string; method: string; authorization: string | null }> = [];
+  const fetcher: typeof fetch = async (input, init) => {
+    requests.push({ url: String(input), method: init?.method || "GET",
+      authorization: new Headers(init?.headers).get("Authorization") });
+    return new Response(JSON.stringify({ data: [{ id: "domain_123" }] }), {
+      status: 200, headers: { "Content-Type": "application/json" },
+    });
+  };
+  const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+  assert.deepEqual(await notifier.checkConnectivity(), { reachable: true, status: "accepted", httpStatus: 200 });
+  assert.deepEqual(requests, [{ url: "https://api.resend.com/domains", method: "GET", authorization: "Bearer test-key" }]);
+});
+
+test("connectivity check sanitizes provider rejection and transport errors", async () => {
+  const rejected = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng",
+    async () => new Response(JSON.stringify({ name: "invalid_api_key", message: "do not expose" }), { status: 401 }));
+  assert.deepEqual(await rejected.checkConnectivity(), {
+    reachable: true, status: "provider_rejected", httpStatus: 401, providerErrorCode: "invalid_api_key",
+  });
+  const failed = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng",
+    async () => { throw new TypeError("private transport detail"); });
+  assert.deepEqual(await failed.checkConnectivity(), {
+    reachable: false, status: "transport_error", errorName: "TypeError",
+  });
+});
