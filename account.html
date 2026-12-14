@@ -289,8 +289,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
       <div class="airtime-quickbuy-brand"><img id="airtime-selected-logo" src="assets/network-logos/mtn.svg" alt=""><div><span class="airtime-step-label">2. Choose amount</span><h3 id="airtime-options-title">MTN Airtime</h3></div></div>
       <p class="airtime-quickbuy-hint">Tap an amount below, or enter a different amount.</p>
       <div class="airtime-amount-grid" role="group" aria-label="Airtime amount">
-        <button type="button" class="airtime-amount-choice" data-airtime-amount="50">₦50</button>
-        <button type="button" class="airtime-amount-choice" data-airtime-amount="100">₦100</button>
+                <button type="button" class="airtime-amount-choice" data-airtime-amount="100">₦100</button>
         <button type="button" class="airtime-amount-choice" data-airtime-amount="200">₦200</button>
         <button type="button" class="airtime-amount-choice" data-airtime-amount="300">₦300</button>
         <button type="button" class="airtime-amount-choice" data-airtime-amount="500">₦500</button>
@@ -298,9 +297,9 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
         <button type="button" class="airtime-amount-choice" data-airtime-amount="5000">₦5,000</button>
       </div>
       <label for="airtime-custom-amount">Another amount (optional)</label>
-      <input id="airtime-custom-amount" type="number" inputmode="numeric" min="50" max="5000" step="1" placeholder="e.g. 400 or 700">
-      <input id="airtime-amount" type="number" min="50" max="5000" step="1" value="" aria-hidden="true" tabindex="-1" hidden>
-      <p class="airtime-quickbuy-hint">Minimum ₦50 · Maximum ₦5,000 · 0% Airtime markup</p>
+      <input id="airtime-custom-amount" type="number" inputmode="numeric" min="100" max="5000" step="1" placeholder="e.g. 400 or 700">
+      <input id="airtime-amount" type="number" min="100" max="5000" step="1" value="" aria-hidden="true" tabindex="-1" hidden>
+      <p class="airtime-quickbuy-hint">Minimum ₦100 · Maximum ₦5,000 · 0% Airtime markup</p>
       <label for="airtime-mobile">3. Recipient phone number</label>
       <input id="airtime-mobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" pattern="0[789][0-9]{9}" placeholder="08012345678" required>
       <button id="airtime-purchase-submit" class="account-action" type="submit">Review airtime purchase</button>
