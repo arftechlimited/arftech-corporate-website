@@ -326,14 +326,15 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
            GROUP BY s.markup_basis_points, s.updated_at`,
         ),
         db.query<{
-          markup_basis_points: number | string; updated_at: Date | string; policy_version: number | string;
+          markup_percent: number | string; approved_at: Date | string; policy_version: number | string;
         }>(
-          `SELECT s.markup_basis_points, s.updated_at,
-                  GREATEST(COALESCE(MAX(h.id), 1), 1)::bigint AS policy_version
-           FROM airtime_data_markup_settings s
-           LEFT JOIN airtime_data_markup_setting_history h ON h.category = s.category
-           WHERE s.category = 'data'
-           GROUP BY s.markup_basis_points, s.updated_at`,
+          `SELECT c.markup_percent, c.approved_at,
+                  GREATEST(COUNT(a.id), 1)::bigint AS policy_version
+           FROM digital_service_categories c
+           LEFT JOIN digital_service_approval_audit a
+             ON a.resource_type = 'category_markup' AND a.resource_code = c.category_code
+           WHERE c.category_code = 'DATA' AND c.status = 'approved' AND c.approved_at IS NOT NULL
+           GROUP BY c.markup_percent, c.approved_at`,
         ),
         db.query<{
           service_code: string; provider_code: string | null;
@@ -375,14 +376,14 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
           approved_at: new Date(row.approved_at).toISOString(),
         })),
         data_markup_policy: {
-          enabled: dataPolicy !== undefined && Number.isSafeInteger(Number(dataPolicy.markup_basis_points))
-            && Number(dataPolicy.markup_basis_points) >= 0
-            && Number(dataPolicy.markup_basis_points) <= 100000
+          enabled: dataPolicy !== undefined && Number.isFinite(Number(dataPolicy.markup_percent))
+            && Number(dataPolicy.markup_percent) >= 0
+            && Number(dataPolicy.markup_percent) <= 1000
             && Number.isSafeInteger(Number(dataPolicy.policy_version))
             && Number(dataPolicy.policy_version) > 0,
-          markup_basis_points: dataPolicy === undefined ? null : Number(dataPolicy.markup_basis_points),
+          markup_basis_points: dataPolicy === undefined ? null : Math.round(Number(dataPolicy.markup_percent) * 100),
           policy_version: dataPolicy === undefined ? null : Number(dataPolicy.policy_version),
-          approved_at: dataPolicy === undefined ? null : new Date(dataPolicy.updated_at).toISOString(),
+          approved_at: dataPolicy === undefined ? null : new Date(dataPolicy.approved_at).toISOString(),
           networks: servicesResult.rows.filter(row => row.service_code in dataNetworkByServiceCode).map(row => ({
             network_code: dataNetworkByServiceCode[row.service_code] || null,
             provider_configured: Boolean(row.provider_code),
