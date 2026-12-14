@@ -557,6 +557,13 @@ async function verifyWalletFundingReturn() {
   }
 }
 async function loadCustomerWallet() {
+  // Keep Add Money usable even when the balance/history API is temporarily unavailable.
+  // Funding initialization is independent of the wallet summary read.
+  try {
+    renderWalletFundingPanel();
+  } catch (error) {
+    console.warn("[ARFTECH] Wallet funding panel could not be rendered.", error?.name || "Error");
+  }
   const balance = document.querySelector("#wallet-balance");
   const status = document.querySelector("#wallet-status");
   const count = document.querySelector("#wallet-transaction-count");
@@ -594,12 +601,7 @@ async function loadCustomerWallet() {
     const txCount = document.querySelector("#welcome-transactions-count");
     if (txCount) txCount.textContent = String(wallet.posted_transactions ?? 0);
 
-    // These panels are independent enhancements, not prerequisites for balance.
-    try {
-      renderWalletFundingPanel();
-    } catch (error) {
-      console.warn("[ARFTECH] Wallet funding panel could not be rendered.", error?.name || "Error");
-    }
+    // Dedicated bank-account details are optional and do not gate the wallet balance.
     try {
       renderWalletAccount(result.account || null);
     } catch (error) {

@@ -123,6 +123,7 @@ test("Wallet Add Money opens the current funding dialog after the wallet rendere
   assert.match(serviceCentre, /document\.querySelector\("#wallet-funding-dialog"\)\?\.showModal\(\)/);
   assert.match(accountLive, /dialog && dialog.contains\(panel\)/);
   assert.match(accountLive, /dialog\.replaceChildren\(\)/);
+  assert.match(accountLive, /async function loadCustomerWallet\(\) \{[\s\S]*?renderWalletFundingPanel\(\)[\s\S]*?customerRequest\("\/api\/customer\/wallet"\)/);
   assert.doesNotMatch(accountLive, /wallet-funding-dialog"\)\?\.remove\(\)/);
 });
 
