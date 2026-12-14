@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - fix/cloudflare-node-request-handler
+      - fix/command-centre-browser-startup-diagnostics
 
 permissions:
   contents: read
