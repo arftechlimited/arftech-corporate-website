@@ -142,11 +142,18 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
         item_key: "data:mtn-data:bundle-1", currency: "NGN", customer_price_kobo: "25000",
         version: 2, approved_at: "2026-12-09T06:00:00.000Z",
       }] };
+      if (sql.includes("FROM airtime_data_markup_settings") && sql.includes("s.category = 'data'")) return { rows: [{
+        markup_basis_points: 500, updated_at: "2026-12-14T06:00:00.000Z", policy_version: 18,
+      }] };
       if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{
         markup_basis_points: 0, updated_at: "2026-12-12T06:00:00.000Z", policy_version: 12,
       }] };
       if (sql.includes("FROM digital_service_catalog")) return { rows: [
         { service_code: "MTN_AIRTIME", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
+        { service_code: "MTN_DATA", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-14T06:00:00.000Z" },
+        { service_code: "AIRTEL_DATA", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-14T06:00:00.000Z" },
+        { service_code: "GLO_DATA", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-14T06:00:00.000Z" },
+        { service_code: "NINE_MOBILE_DATA", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-14T06:00:00.000Z" },
         { service_code: "AIRTEL_AIRTIME", provider_code: null, provider_readiness_status: "unverified", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
         { service_code: "GLO_AIRTIME", provider_code: null, provider_readiness_status: "unverified", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
         { service_code: "NINE_MOBILE_AIRTIME", provider_code: null, provider_readiness_status: "unverified", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
@@ -168,6 +175,7 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
     const body = await accepted.json() as {
       prices: Array<Record<string, unknown>>;
       airtime_fixed_zero_policy: { enabled: boolean; markup_basis_points: number; policy_version: number; networks: Array<Record<string, unknown>> };
+      data_markup_policy: { enabled: boolean; markup_basis_points: number; policy_version: number; networks: Array<Record<string, unknown>> };
     };
     assert.deepEqual(body.prices[0], {
       item_key: "data:mtn-data:bundle-1", currency: "NGN", customer_price_kobo: 25000,
@@ -177,6 +185,11 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
     assert.equal(body.airtime_fixed_zero_policy.markup_basis_points, 0);
     assert.equal(body.airtime_fixed_zero_policy.policy_version, 12);
     assert.equal(body.airtime_fixed_zero_policy.networks.find(x => x.network_code === "101")?.provider_readiness_status, "pending_review");
+    assert.equal(body.data_markup_policy.enabled, true);
+    assert.equal(body.data_markup_policy.markup_basis_points, 500);
+    assert.equal(body.data_markup_policy.policy_version, 18);
+    assert.equal(body.data_markup_policy.networks.length, 4);
+    assert.equal(body.data_markup_policy.networks.every(x => x.provider_readiness_status === "pending_review" && x.service_status === "disabled"), true);
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
   });
 });

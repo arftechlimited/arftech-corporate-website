@@ -304,7 +304,7 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
     }
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const [pricesResult, policyResult, servicesResult] = await Promise.all([
+      const [pricesResult, policyResult, dataPolicyResult, servicesResult] = await Promise.all([
         db.query<{
           item_key: string; currency: string; customer_price_kobo: number | string;
           version: number | string; approved_at: Date | string;
@@ -326,6 +326,16 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
            GROUP BY s.markup_basis_points, s.updated_at`,
         ),
         db.query<{
+          markup_basis_points: number | string; updated_at: Date | string; policy_version: number | string;
+        }>(
+          `SELECT s.markup_basis_points, s.updated_at,
+                  GREATEST(COALESCE(MAX(h.id), 1), 1)::bigint AS policy_version
+           FROM airtime_data_markup_settings s
+           LEFT JOIN airtime_data_markup_setting_history h ON h.category = s.category
+           WHERE s.category = 'data'
+           GROUP BY s.markup_basis_points, s.updated_at`,
+        ),
+        db.query<{
           service_code: string; provider_code: string | null;
           provider_readiness_status: string; service_status: string;
           category_status: string; category_approved_at: Date | string | null;
@@ -335,15 +345,25 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
                   c.status AS category_status, c.approved_at AS category_approved_at
            FROM digital_service_catalog s
            INNER JOIN digital_service_categories c ON c.category_code = s.category_code
-           WHERE s.service_code IN ('MTN_AIRTIME','AIRTEL_AIRTIME','GLO_AIRTIME','NINE_MOBILE_AIRTIME')`,
+           WHERE s.service_code IN (
+             'MTN_AIRTIME','AIRTEL_AIRTIME','GLO_AIRTIME','NINE_MOBILE_AIRTIME',
+             'MTN_DATA','AIRTEL_DATA','GLO_DATA','NINE_MOBILE_DATA'
+           )`,
         ),
       ]);
       const policy = policyResult.rows[0];
+      const dataPolicy = dataPolicyResult.rows[0];
       const networkByServiceCode: Record<string, string> = {
         AIRTEL_AIRTIME: "100",
         MTN_AIRTIME: "101",
         GLO_AIRTIME: "102",
         NINE_MOBILE_AIRTIME: "103",
+      };
+      const dataNetworkByServiceCode: Record<string, string> = {
+        AIRTEL_DATA: "airtel-data",
+        MTN_DATA: "mtn-data",
+        GLO_DATA: "glo-data",
+        NINE_MOBILE_DATA: "etisalat-data",
       };
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
@@ -354,6 +374,23 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
           version: Number(row.version),
           approved_at: new Date(row.approved_at).toISOString(),
         })),
+        data_markup_policy: {
+          enabled: dataPolicy !== undefined && Number.isSafeInteger(Number(dataPolicy.markup_basis_points))
+            && Number(dataPolicy.markup_basis_points) >= 0
+            && Number(dataPolicy.markup_basis_points) <= 100000
+            && Number.isSafeInteger(Number(dataPolicy.policy_version))
+            && Number(dataPolicy.policy_version) > 0,
+          markup_basis_points: dataPolicy === undefined ? null : Number(dataPolicy.markup_basis_points),
+          policy_version: dataPolicy === undefined ? null : Number(dataPolicy.policy_version),
+          approved_at: dataPolicy === undefined ? null : new Date(dataPolicy.updated_at).toISOString(),
+          networks: servicesResult.rows.filter(row => row.service_code in dataNetworkByServiceCode).map(row => ({
+            network_code: dataNetworkByServiceCode[row.service_code] || null,
+            provider_configured: Boolean(row.provider_code),
+            provider_readiness_status: row.provider_readiness_status,
+            service_status: row.service_status,
+            category_approved: row.category_status === "approved" && row.category_approved_at !== null,
+          })),
+        },
         airtime_fixed_zero_policy: {
           enabled: policy !== undefined && Number(policy.markup_basis_points) === 0,
           markup_basis_points: policy === undefined ? null : Number(policy.markup_basis_points),
