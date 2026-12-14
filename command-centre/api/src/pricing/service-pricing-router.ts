@@ -25,7 +25,7 @@ function secretMatches(expected: string, supplied: string | undefined): boolean 
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: string) {
+export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: string, soleSuperAdminSubject?: string) {
   const router = Router();
 
   router.get("/admin/service-pricing", requireAnyRole("super_admin"), async (_req, res) => {
@@ -150,6 +150,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
   router.post("/admin/service-categories/:categoryCode/approve", requireAnyRole("super_admin"), async (req, res) => {
+    const approvalReason = z.string().trim().min(10).max(500).safeParse(req.body?.approvalReason);
     const code = z.string().regex(/^[A-Z_]{2,40}$/).safeParse(String(req.params.categoryCode ?? ""));
     if (!code.success) return res.status(400).json({ error: "invalid_service_category" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
@@ -161,7 +162,8 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         );
         const row = pending.rows[0];
         if (!row) return "not_found";
-        if (row.proposed_by === req.principal!.subject) return "separation_of_duties";
+        const isSelfApproval = row.proposed_by === req.principal!.subject;
+        if (isSelfApproval && (soleSuperAdminSubject !== req.principal!.subject || !approvalReason.success)) return "separation_of_duties";
         // Category markup approval must be performed by a different super administrator.
         // Keep the proposal pending until an independent reviewer approves it.
         await tx.query(
@@ -171,6 +173,13 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                updated_at = now()
            WHERE category_code = $1 AND proposed_markup_percent IS NOT NULL`,
           [code.data, req.principal!.subject],
+        );
+        await tx.query(
+          `INSERT INTO digital_service_approval_audit
+            (resource_type, resource_code, proposed_by, approved_by, approval_mode, reason)
+           VALUES ('category_markup', $1, $2, $3, $4, $5)`,
+          [code.data, row.proposed_by, req.principal!.subject, isSelfApproval ? "sole_super_admin" : "independent",
+            isSelfApproval ? approvalReason.data : "Independent super-admin approval"],
         );
         return "approved";
       });
@@ -217,6 +226,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
   router.post("/admin/service-catalog/:serviceCode/approve-provider-review", requireAnyRole("super_admin"), async (req, res) => {
+    const approvalReason = z.string().trim().min(10).max(500).safeParse(req.body?.approvalReason);
     const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
     if (!code.success) return res.status(400).json({ error: "invalid_service_code" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
@@ -230,7 +240,8 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         );
         const row = pending.rows[0];
         if (!row) return "not_found";
-        if (row.provider_readiness_proposed_by === req.principal!.subject) return "separation_of_duties";
+        const isSelfApproval = row.provider_readiness_proposed_by === req.principal!.subject;
+        if (isSelfApproval && (soleSuperAdminSubject !== req.principal!.subject || !approvalReason.success)) return "separation_of_duties";
         await tx.query(
           `UPDATE digital_service_catalog
            SET provider_readiness_status = 'verified',
@@ -239,6 +250,14 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
            WHERE service_code = $1 AND status = 'disabled'
              AND provider_readiness_status = 'pending_review'`,
           [code.data, req.principal!.subject],
+        );
+        await tx.query(
+          `INSERT INTO digital_service_approval_audit
+            (resource_type, resource_code, proposed_by, approved_by, approval_mode, reason)
+           VALUES ('provider_verification', $1, $2, $3, $4, $5)`,
+          [code.data, row.provider_readiness_proposed_by, req.principal!.subject,
+            isSelfApproval ? "sole_super_admin" : "independent",
+            isSelfApproval ? approvalReason.data : "Independent super-admin verification"],
         );
         return "verified";
       });
