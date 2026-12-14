@@ -1,6 +1,5 @@
 (() => {
   const categories = [
-    ["airtime", "Airtime"],
     ["data", "Regular Data"],
     ["sme_data", "SME Data"],
   ];
@@ -14,20 +13,26 @@
   };
   window.airtimeDataPricingPanel = () => `
     <section class="panel" id="airtimeDataPricingPanel">
-      <div class="admin-toolbar"><div><div class="eyebrow">AIRTIME · REGULAR DATA · SME DATA</div><h3>Central airtime & data pricing</h3><p class="panel-sub">Supplier costs stay internal. Only independently approved ARFTECH selling prices are published to the customer platform.</p></div><button class="small-button" id="refreshAirtimeDataPricing" type="button">Refresh</button></div>
+      <div class="admin-toolbar"><div><div class="eyebrow">AIRTIME · DATA</div><h3>Digital services pricing</h3><p class="panel-sub">Airtime is permanently fixed at 0% markup. Its approved customer price equals the selected face value.</p></div><button class="small-button" id="refreshAirtimeDataPricing" type="button">Refresh</button></div>
       <div class="admin-form" style="margin-bottom:18px">
-        <label>Category markup (%)<select id="adpMarkupCategory"><option value="airtime">Airtime</option><option value="data">Regular Data</option><option value="sme_data">SME Data</option></select></label>
+        <label>Airtime network<select id="adpAirtimeNetwork"><option value="101">MTN</option><option value="100">Airtel</option><option value="102">Glo</option><option value="103">9mobile</option></select></label>
+        <label>Airtime face value (NGN)<input id="adpAirtimeFaceValue" type="number" min="50" max="5000" step="1" placeholder="e.g. 500"></label>
+        <div class="form-actions"><button class="primary-button" id="submitAirtimeFaceValue" type="button">Save Airtime price</button><span id="adpAirtimeFeedback" class="form-feedback" role="status"></span></div>
+      </div>
+      <div class="panel-sub" style="margin-bottom:18px">Airtime price approval is automatic. This does not activate a network supplier or bypass provider-readiness checks. Unverified networks remain unavailable for customer purchases.</div>
+      <div class="admin-form" style="margin-bottom:18px">
+        <label>Data category markup (%)<select id="adpMarkupCategory"><option value="data">Regular Data</option><option value="sme_data">SME Data</option></select></label>
         <label>Markup percentage<input id="adpMarkupPercent" type="number" min="0" max="1000" step="0.01" placeholder="e.g. 5"></label>
-        <div class="form-actions"><button class="primary-button" id="saveAirtimeDataMarkup" type="button">Save category markup</button><span id="adpMarkupFeedback" class="form-feedback" role="status"></span></div>
+        <div class="form-actions"><button class="primary-button" id="saveAirtimeDataMarkup" type="button">Save data markup</button><span id="adpMarkupFeedback" class="form-feedback" role="status"></span></div>
       </div>
       <div class="admin-form" style="margin-bottom:18px">
-        <label>Price category<select id="adpProposalCategory"><option value="airtime">Airtime</option><option value="data">Regular Data</option><option value="sme_data">SME Data</option></select></label>
+        <label>Data price category<select id="adpProposalCategory"><option value="data">Regular Data</option><option value="sme_data">SME Data</option></select></label>
         <label>Canonical item key<input id="adpItemKey" maxlength="160" placeholder="e.g. sme-data:mtn:bundle-code" required></label>
         <label>Supplier cost (NGN)<input id="adpSupplierCost" type="number" min="0.01" max="1000000" step="0.01" required></label>
-        <div class="form-actions"><button class="primary-button" id="submitAirtimeDataProposal" type="button">Submit price proposal</button><span id="adpProposalFeedback" class="form-feedback" role="status"></span></div>
+        <div class="form-actions"><button class="primary-button" id="submitAirtimeDataProposal" type="button">Submit data price proposal</button><span id="adpProposalFeedback" class="form-feedback" role="status"></span></div>
       </div>
       <div id="airtimeDataPriceRows" class="directory-wrap"><div class="empty-state">Loading price versions…</div></div>
-      <p class="panel-sub">Approval requires a different super administrator from the person who submitted the proposal. Changes here do not make supplier purchases or customer wallet deductions.</p>
+      <p class="panel-sub">Data and SME Data continue to require independent approval. Supplier costs stay internal. No supplier purchases or customer wallet deductions are triggered here.</p>
     </section>`;
   window.loadAirtimeDataPricing = async () => {
     const root = document.getElementById("airtimeDataPricingPanel");
@@ -35,6 +40,7 @@
     const rows = root.querySelector("#airtimeDataPriceRows");
     const markupFeedback = root.querySelector("#adpMarkupFeedback");
     const proposalFeedback = root.querySelector("#adpProposalFeedback");
+    const airtimeFeedback = root.querySelector("#adpAirtimeFeedback");
     const refresh = async () => {
       rows.innerHTML = '<div class="empty-state">Loading price versions…</div>';
       try {
@@ -69,6 +75,19 @@
         await refresh();
       } catch (error) { markupFeedback.textContent = error.message; }
     };
+    root.querySelector("#submitAirtimeFaceValue").onclick = async () => {
+      airtimeFeedback.textContent = "";
+      const network = root.querySelector("#adpAirtimeNetwork").value;
+      const faceValue = Number(root.querySelector("#adpAirtimeFaceValue").value);
+      if (!Number.isInteger(faceValue) || faceValue < 50 || faceValue > 5000) { airtimeFeedback.textContent = "Enter a whole-number face value from ₦50 to ₦5,000."; return; }
+      const itemKey = "airtime:" + network + ":" + faceValue;
+      try {
+        const result = await request("/api/admin/airtime-data-pricing", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({category:"airtime",itemKey,providerCostKobo:faceValue*100,customerPriceKobo:faceValue*100})});
+        airtimeFeedback.textContent = "Automatically approved at 0% markup · version " + result.version + ".";
+        root.querySelector("#adpAirtimeFaceValue").value = "";
+        await refresh();
+      } catch (error) { airtimeFeedback.textContent = error.message; }
+    };
     root.querySelector("#submitAirtimeDataProposal").onclick = async () => {
       proposalFeedback.textContent = "";
       const category = root.querySelector("#adpProposalCategory").value;
@@ -77,7 +96,7 @@
       if (!itemKey || !Number.isFinite(cost) || cost <= 0) { proposalFeedback.textContent = "Enter an item key and supplier cost."; return; }
       try {
         await request("/api/admin/airtime-data-pricing", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({category,itemKey,providerCostKobo:Math.round(cost*100)})});
-        proposalFeedback.textContent = "Proposal submitted for independent approval.";
+        proposalFeedback.textContent = "Data proposal submitted for independent approval.";
         root.querySelector("#adpItemKey").value = "";
         root.querySelector("#adpSupplierCost").value = "";
         await refresh();

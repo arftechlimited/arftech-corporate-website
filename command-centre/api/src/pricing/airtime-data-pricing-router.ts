@@ -52,18 +52,21 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
       const result = await db.query<{ category: string; markup_basis_points: number | string; updated_by: string; updated_at: Date | string }>(
         `SELECT category, markup_basis_points, updated_by, updated_at FROM airtime_data_markup_settings ORDER BY category`,
       );
-      return res.status(200).json({ settings: result.rows.map(row => ({
-        category: row.category, markupPercent: Number(row.markup_basis_points) / 100,
-        updatedBy: row.updated_by, updatedAt: new Date(row.updated_at).toISOString(),
-      })) });
+      return res.status(200).json({ settings: [
+        { category: "airtime", markupPercent: 0, updatedBy: "system:fixed-zero-airtime-policy", updatedAt: new Date(0).toISOString(), fixed: true },
+        ...result.rows.filter(row => row.category !== "airtime").map(row => ({
+          category: row.category, markupPercent: Number(row.markup_basis_points) / 100,
+          updatedBy: row.updated_by, updatedAt: new Date(row.updated_at).toISOString(),
+        })),
+      ] });
     } catch { return res.status(503).json({ error: "markup_settings_unavailable" }); }
   });
 
   router.put("/admin/airtime-data-pricing/markup-settings", requireAnyRole("super_admin"), async (req, res) => {
     const schema = z.object({ settings: z.array(z.object({
-      category: z.enum(["airtime", "data", "sme_data"]),
+      category: z.enum(["data", "sme_data"]),
       markupPercent: z.number().finite().min(0).max(1000),
-    })).min(1).max(3) }).refine(value => new Set(value.settings.map(item => item.category)).size === value.settings.length);
+    })).min(1).max(2) }).refine(value => new Set(value.settings.map(item => item.category)).size === value.settings.length);
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "invalid_markup_settings" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
@@ -97,7 +100,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
 
   router.put("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (req, res) => {
     const schema = z.object({
-      category: z.enum(["airtime", "data", "sme_data"]),
+      category: z.enum(["data", "sme_data"]),
       scopeType: z.enum(["network", "item"]),
       scopeKey: z.string().trim().min(1).max(160).transform(value => value.toLowerCase()),
       markupPercent: z.number().finite().min(0).max(1000),
@@ -125,7 +128,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
 
   router.delete("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (req, res) => {
     const schema = z.object({
-      category: z.enum(["airtime", "data", "sme_data"]),
+      category: z.enum(["data", "sme_data"]),
       scopeType: z.enum(["network", "item"]),
       scopeKey: z.string().trim().min(1).max(160).transform(value => value.toLowerCase()),
     });
@@ -181,6 +184,30 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const key = input.data.itemKey.toLowerCase();
+      if (input.data.category === "airtime") {
+        const faceValueKobo = input.data.providerCostKobo;
+        if (input.data.customerPriceKobo !== undefined && input.data.customerPriceKobo !== faceValueKobo) {
+          return res.status(409).json({ error: "airtime_price_must_equal_face_value" });
+        }
+        const id = randomUUID();
+        const version = await db.transaction(async tx => {
+          await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [key]);
+          const latest = await tx.query<{ next_version: number | string }>(
+            "SELECT COALESCE(MAX(version), 0) + 1 AS next_version FROM airtime_data_price_versions WHERE item_key = $1", [key],
+          );
+          const nextVersion = Number(latest.rows[0]?.next_version);
+          if (!Number.isSafeInteger(nextVersion) || nextVersion < 1) throw new Error("invalid_price_version");
+          await tx.query("UPDATE airtime_data_price_versions SET status = 'superseded' WHERE item_key = $1 AND status = 'approved'", [key]);
+          await tx.query(
+            `INSERT INTO airtime_data_price_versions
+              (id, item_key, category, provider_cost_kobo, customer_price_kobo, version, status, created_by, approved_by, approved_at)
+             VALUES ($1::uuid, $2, 'airtime', $3, $3, $4, 'approved', $5, 'system:fixed-zero-airtime-policy', now())`,
+            [id, key, faceValueKobo, nextVersion, req.principal!.subject],
+          );
+          return nextVersion;
+        });
+        return res.status(201).json({ id, itemKey: key, category: "airtime", customerPriceKobo: faceValueKobo, version, status: "approved", approvalMode: "automatic_fixed_zero_markup" });
+      }
       const scopes = scopeForItem(key);
       const override = await db.query<{ markup_basis_points: number | string }>(
         `SELECT markup_basis_points FROM airtime_data_markup_overrides
@@ -230,12 +257,13 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const outcome = await db.transaction(async tx => {
-        const pending = await tx.query<{ item_key: string; created_by: string }>(
-          `SELECT item_key, created_by FROM airtime_data_price_versions
+        const pending = await tx.query<{ item_key: string; created_by: string; category: string }>(
+          `SELECT item_key, created_by, category FROM airtime_data_price_versions
            WHERE id = $1::uuid AND status = 'pending' FOR UPDATE`, [id.data],
         );
         const row = pending.rows[0];
         if (!row) return "not_found";
+        if (row.category === "airtime") return "airtime_auto_approval";
         if (row.created_by === req.principal!.subject) return "separation_of_duties";
         await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [row.item_key]);
         const latest = await tx.query<{ next_version: number | string }>(
@@ -258,6 +286,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
       });
       if (outcome === "not_found") return res.status(404).json({ error: "pending_price_not_found" });
       if (outcome === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+      if (outcome === "airtime_auto_approval") return res.status(409).json({ error: "airtime_uses_automatic_fixed_zero_approval" });
       return res.status(200).json({ id: id.data, status: "approved" });
     } catch {
       return res.status(503).json({ error: "pricing_approval_failed" });
