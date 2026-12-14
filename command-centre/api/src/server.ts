@@ -35,7 +35,7 @@ import { createProviderAccountsRouter } from "./providers/provider-accounts-rout
 import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-router.js";
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createCustomerShippingAddressesRouter } from "./customer-addresses/routes.js";
-import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch } from "./runtime-bindings.js";
+import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch, getOidcProviderFetch } from "./runtime-bindings.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -142,6 +142,7 @@ const authenticationRouter = loginConfiguredCount === loginEnvironment.length &&
       principalResolver,
       invitationAcceptance: invitationRepository,
       firstAdminBootstrap: new FirstAdminBootstrap(database),
+      fetcher: getOidcProviderFetch(),
     })
   : undefined;
 
