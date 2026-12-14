@@ -57,7 +57,11 @@ test("diagnostic checks prices and only the four direct-data networks using auth
     assert.equal(JSON.stringify(body).includes("customer@example.com"), false);
     assert.equal(JSON.stringify(body).includes("1234567890"), false);
     assert.equal(JSON.stringify(body).includes("supplier-private-token"), false);
-    assert.deepEqual(body.sources[1].items[0], { name: "MTN 1GB", price: 300, code: "mtn-1gb", status: "enabled" });
+    const mtnSource = body.sources[1];
+    assert.ok(mtnSource);
+    const mtnPlan = mtnSource.items[0];
+    assert.ok(mtnPlan);
+    assert.deepEqual(mtnPlan, { name: "MTN 1GB", price: 300, code: "mtn-1gb", status: "enabled" });
   });
   assert.equal(methods.length, 5);
   assert.ok(methods.every(method => method === "GET"));
