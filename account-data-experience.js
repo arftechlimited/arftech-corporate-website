@@ -96,7 +96,7 @@
       const row=document.createElement("div");row.className="arf-data-plan-row";
       const name=document.createElement("strong");name.textContent=option.textContent.split(" — ")[0];
       const price=document.createElement("span");price.textContent=option.textContent.includes(" — ")?option.textContent.split(" — ").slice(1).join(" — "):"Price shown at review";
-      const view=document.createElement("button");view.type="button";view.className="arf-data-view";view.textContent=option.disabled?"Unavailable":"View";view.disabled=option.disabled;
+      const view=document.createElement("button");view.type="button";view.className="arf-data-view";view.textContent=option.disabled?"View status":"View";
       view.addEventListener("click",()=>openPlanDetail(network,category,option.value,option.textContent,option.disabled));
       row.append(name,price,view);list.append(row);
     }
