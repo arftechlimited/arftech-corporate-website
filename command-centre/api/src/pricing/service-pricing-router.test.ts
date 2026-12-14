@@ -208,6 +208,7 @@ test("provider review cannot be approved by its proposer", async () => {
 
 test("a different super-admin can verify a pending provider review", async () => {
   const statements: string[] = [];
+  const queryValues: unknown[][] = [];
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
