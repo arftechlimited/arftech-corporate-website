@@ -32,8 +32,8 @@ export type PublicEnquiryNotificationSelection = {
 export interface PublicEnquiryNotifier {
   notify(enquiry: PublicEnquiryNotice, selection?: PublicEnquiryNotificationSelection): Promise<PublicEnquiryDelivery>;
   checkConnectivity?(): Promise<{
-    workerNetwork: { reachable: boolean; status: "reachable" | "http_error" | "transport_error" | "transport_timeout"; httpStatus?: number; errorName?: string };
-    resendApi: { reachable: boolean; status: "accepted" | "provider_rejected" | "transport_error" | "transport_timeout"; httpStatus?: number; providerErrorCode?: string; errorName?: string };
+    workerNetwork: { reachable: boolean; status: "reachable" | "http_error" | "transport_error" | "transport_timeout"; httpStatus?: number; errorName?: string; causeName?: string; causeCode?: string };
+    resendApi: { reachable: boolean; status: "accepted" | "provider_rejected" | "transport_error" | "transport_timeout"; httpStatus?: number; providerErrorCode?: string; errorName?: string; causeName?: string; causeCode?: string };
   }>;
 }
 
@@ -119,8 +119,8 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
   /** Separates timeout-signal construction from outbound HTTPS. Never sends email. */
   async checkConnectivity(): Promise<{
     timeoutSignal: { created: boolean; errorName?: string };
-    workerNetwork: { reachable: boolean; status: "reachable" | "http_error" | "transport_error" | "transport_timeout"; httpStatus?: number; errorName?: string };
-    resendApi: { reachable: boolean; status: "accepted" | "provider_rejected" | "transport_error" | "transport_timeout"; httpStatus?: number; providerErrorCode?: string; errorName?: string };
+    workerNetwork: { reachable: boolean; status: "reachable" | "http_error" | "transport_error" | "transport_timeout"; httpStatus?: number; errorName?: string; causeName?: string; causeCode?: string };
+    resendApi: { reachable: boolean; status: "accepted" | "provider_rejected" | "transport_error" | "transport_timeout"; httpStatus?: number; providerErrorCode?: string; errorName?: string; causeName?: string; causeCode?: string };
   }> {
     let timeoutSignal: AbortSignal | undefined;
     let timeoutSignalDiagnostic: { created: boolean; errorName?: string };
@@ -136,9 +136,21 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
       ...(timeoutSignal ? { signal: timeoutSignal } : {}),
     });
     const classifyTransport = (error: unknown) => {
-      const errorName = error instanceof Error && /^[A-Za-z0-9_.-]{1,80}$/.test(error.name) ? error.name : "UnknownError";
-      return { reachable: false, status: errorName === "TimeoutError" || errorName === "AbortError"
-        ? "transport_timeout" as const : "transport_error" as const, errorName };
+      const safeToken = (value: unknown): string | undefined =>
+        typeof value === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(value) ? value : undefined;
+      const outer = error instanceof Error ? error : undefined;
+      const cause = outer?.cause && typeof outer.cause === "object" ? outer.cause as { name?: unknown; code?: unknown } : undefined;
+      const errorName = safeToken(outer?.name) || "UnknownError";
+      const causeName = safeToken(cause?.name);
+      const causeCode = safeToken(cause?.code);
+      return {
+        reachable: false,
+        status: errorName === "TimeoutError" || errorName === "AbortError" || causeCode?.includes("TIMEOUT")
+          ? "transport_timeout" as const : "transport_error" as const,
+        errorName,
+        ...(causeName ? { causeName } : {}),
+        ...(causeCode ? { causeCode } : {}),
+      };
     };
     const workerNetwork = (async () => {
       try {
