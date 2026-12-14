@@ -6,13 +6,14 @@ import { join } from "node:path";
 import type { Pool, PoolClient, QueryResult } from "pg";
 import { isLegacyMigrationApplied, LEGACY_MIGRATION_ALIASES, runMigrations } from "./migration-runner.js";
 
-function fakePool(existing: Array<{ name: string; checksum: string }> = []) {
+function fakePool(existing: Array<{ name: string; checksum: string }> = [], historicalApprovalEscalationSchemaPresent = false) {
   const calls: string[] = [];
   let history = [...existing];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push(sql.trim().split(/\s+/).slice(0, 4).join(" "));
       if (sql.includes("SELECT name, checksum FROM schema_migrations")) return { rows: history };
+      if (sql.includes("matching_constraints")) return { rows: [{ matching_constraints: historicalApprovalEscalationSchemaPresent ? 3 : 2, matching_comment: historicalApprovalEscalationSchemaPresent }] };
       if (sql.includes("INSERT INTO schema_migrations")) {
         history.push({ name: String(values[0]), checksum: String(values[1]) });
       }
@@ -67,6 +68,28 @@ test("production migrations require backup confirmation and explicit opt-in", as
     /Production migrations blocked/,
   );
   assert.equal(fake.calls.length, 0);
+});
+
+test("migration runner accepts historical 0021 checksum only when the complete schema is verified", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "arftech-migrations-"));
+  try {
+    const name = "0021_approval_escalation_notifications.sql";
+    await writeFile(join(directory, name), "SELECT 1; -- current migration representation");
+    const historicalChecksum = "ecee5ffe678524f63484baf82e98b4cf8cb28cb9cb853bc4b3cfcf4d3b41fb8d";
+
+    const verified = fakePool([{ name, checksum: historicalChecksum }], true);
+    const result = await runMigrations(verified.pool, { directory });
+    assert.deepEqual(result.applied, []);
+    assert.deepEqual(result.alreadyApplied, [name]);
+
+    const incomplete = fakePool([{ name, checksum: historicalChecksum }], false);
+    await assert.rejects(
+      runMigrations(incomplete.pool, { directory }),
+      /Migration checksum mismatch: 0021_approval_escalation_notifications.sql/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("migration runner refuses an empty migration directory", async () => {
