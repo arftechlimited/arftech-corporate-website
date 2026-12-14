@@ -51,31 +51,35 @@ test('Command Centre shows a diagnostic when an early deferred script throws', a
   serveActualApp = false
 })
 
-test('Command Centre checks the existing session before optional workspace requests', async () => {
+test('Command Centre requests the existing session before optional workspace requests', async () => {
   const page = await browser.newPage()
   actualAppSource = await readFile(resolve(root, 'command-centre/web/app.js'), 'utf8')
   serveActualApp = true
-  const apiCalls = []
+  const requests = []
   const browserErrors = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/')) requests.push(url.pathname)
+  })
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
-  await page.route('**/api/**', async route => {
-    const path = new URL(route.request().url()).pathname
-    apiCalls.push(path)
-    await route.fulfill({
-      status: 401,
-      contentType: 'application/json',
-      body: JSON.stringify({ error: 'authentication_required' })
-    })
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname.startsWith('/api/')) {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'authentication_required' })
+      })
+      return
+    }
+    await route.continue()
   })
-  const sessionRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/me', { timeout: 10000 })
   await page.goto(base)
-  try {
-    await sessionRequest
-  } catch (error) {
-    assert.fail('expected /api/me; browser errors: ' + browserErrors.join(' | ') + '; observed API calls: ' + apiCalls.join(', ') + '; wait error: ' + error.message)
-  }
-  assert.ok(apiCalls.length > 0, 'expected the browser to request the session identity')
-  assert.equal(apiCalls[0], '/api/me', 'session restoration must run before optional workspace requests')
+  await page.waitForTimeout(500)
+  assert.ok(requests.includes('/api/me'),
+    'expected /api/me; browser errors: ' + browserErrors.join(' | ') + '; observed API calls: ' + requests.join(', '))
+  assert.equal(requests[0], '/api/me',
+    'session restoration must run before optional workspace requests; observed: ' + requests.join(', '))
   await page.close()
 })
