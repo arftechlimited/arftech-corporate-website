@@ -188,3 +188,7 @@ jobs:
           PGUSER: migration_test
           PGPASSWORD: migration_test_only
         run: psql --set ON_ERROR_STOP=1 --file tests/tenant-isolation.sql
+      - name: Verify legacy DATA activation approval backfill
+        env:
+          DATABASE_URL: postgres://migration_test:migration_test_only@localhost:5432/arftech_test
+        run: node tests/digital-service-activation-backfill.integration.mjs
