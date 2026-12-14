@@ -163,7 +163,7 @@ test("OIDC callback verifies a signed ID token, resolves the provisioned user an
     postLoginRedirectUrl,
     transactionStore: {
       async create(transaction, binding) {
-        transactions.push({ transaction: transaction as Record<string, unknown>, binding });
+        transactions.push({ transaction: transaction as unknown as Record<string, unknown>, binding });
       },
       async consume(state, binding) {
         const index = transactions.findIndex((item) =>
