@@ -712,7 +712,29 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     return;
   }
   const networkName = ({ "100": "Airtel", "101": "MTN", "102": "Glo", "103": "9mobile" })[network];
-  if (!window.confirm("Confirm ₦" + amount.toLocaleString("en-NG") + " " + networkName + " airtime for " + mobileno + "? This will use your ARFTECH Wallet balance.")) return;
+  button.disabled = true;
+  button.textContent = "Checking airtime price…";
+  let confirmedPriceKobo;
+  try {
+    const quoteResult = await customerRequest(
+      "/api/customer/airtime/quote?network=" + encodeURIComponent(network) + "&amount=" + encodeURIComponent(String(amount)),
+    );
+    confirmedPriceKobo = Number(quoteResult.quote?.selling_price_kobo);
+    if (!Number.isSafeInteger(confirmedPriceKobo) || confirmedPriceKobo !== amount * 100) {
+      throw new Error("The approved Airtime quote is unavailable or does not match the fixed 0% markup policy. No wallet funds were used.");
+    }
+  } catch (error) {
+    showSectionNote("#airtime-purchase-note", error.message || "Airtime price and network readiness could not be verified. No wallet funds were used.", "error");
+    button.disabled = false;
+    button.textContent = "Review airtime purchase";
+    return;
+  }
+  const confirmedPrice = (confirmedPriceKobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (!window.confirm("Confirm " + networkName + " airtime for " + mobileno + "? Amount: ₦" + amount.toLocaleString("en-NG") + ". Total Wallet charge: ₦" + confirmedPrice + " (0% Airtime markup).")) {
+    button.disabled = false;
+    button.textContent = "Review airtime purchase";
+    return;
+  }
 
   const fingerprint = [network, mobileno, amount].join("|");
   const storedRequest = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
@@ -741,7 +763,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   try {
     const result = await customerRequest("/api/customer/airtime/purchase", {
       method: "POST",
-      body: { network, mobileno, amount, request_id: requestId },
+      body: { network, mobileno, amount, expected_selling_price_kobo: confirmedPriceKobo, request_id: requestId },
     });
     const order = result.order || {};
     if (order.status === "success") {
