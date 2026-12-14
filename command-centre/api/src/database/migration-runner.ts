@@ -302,6 +302,45 @@ async function isHistoricalApprovalFinancialLimitsSchemaPresent(client: PoolClie
 const HISTORICAL_APPROVAL_FINANCIAL_TIERS_CHECKSUM =
   "d703d73e29225cfc8d7b881fc12eff9bbff2174a30921f7d363e8cf5ad0cfd98";
 
+const HISTORICAL_APPROVAL_ESCALATION_NOTIFICATIONS_CHECKSUM =
+  "ecee5ffe678524f63484baf82e98b4cf8cb28cb9cb853bc4b3cfcf4d3b41fb8d";
+
+async function isHistoricalApprovalEscalationNotificationsSchemaPresent(client: PoolClient): Promise<boolean> {
+  const result = await client.query<{
+    matching_constraints: number;
+    matching_comment: boolean;
+  }>(`
+    SELECT
+      (SELECT count(*)::int
+       FROM pg_constraint c
+       WHERE c.contype = 'c'
+         AND (
+           (c.conrelid = 'public.approval_history'::regclass
+             AND c.conname = 'approval_history_event_type_check'
+             AND pg_get_constraintdef(c.oid) =
+               'CHECK ((event_type = ANY (ARRAY[''submitted''::text, ''approved''::text, ''rejected''::text, ''cancelled''::text, ''stage_approved''::text, ''escalated''::text])))')
+           OR
+           (c.conrelid = 'public.user_notifications'::regclass
+             AND c.conname = 'user_notifications_event_type_check'
+             AND pg_get_constraintdef(c.oid) =
+               'CHECK ((event_type = ANY (ARRAY[''crm_follow_up_due''::text, ''crm_assignment''::text, ''task_assignment''::text, ''approval_requested''::text, ''approval_decided''::text, ''approval_escalated''::text, ''project_update''::text, ''system_notice''::text])))')
+           OR
+           (c.conrelid = 'public.notification_preferences'::regclass
+             AND c.conname = 'notification_preferences_event_type_check'
+             AND pg_get_constraintdef(c.oid) =
+               'CHECK ((event_type = ANY (ARRAY[''crm_follow_up_due''::text, ''crm_assignment''::text, ''task_assignment''::text, ''approval_requested''::text, ''approval_decided''::text, ''approval_escalated''::text, ''project_update''::text, ''system_notice''::text])))')
+         )) AS matching_constraints,
+      (SELECT col_description('public.approval_history'::regclass, a.attnum) =
+        'Includes escalated: a stage exceeded its policy window and escalation notifications were created; no decision is implied.'
+       FROM pg_attribute a
+       WHERE a.attrelid = 'public.approval_history'::regclass
+         AND a.attname = 'event_type'
+         AND NOT a.attisdropped) AS matching_comment
+  `);
+  const schema = result.rows[0];
+  return Boolean(schema && schema.matching_constraints === 3 && schema.matching_comment);
+}
+
 async function isHistoricalApprovalFinancialTiersSchemaPresent(client: PoolClient): Promise<boolean> {
   // The historical migration copies legacy limits into tiers and then deletes
   // the legacy rows. Only skip when both tables are already empty and the
@@ -472,6 +511,14 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
             name === "0020_approval_financial_tiers.sql" &&
             previous === HISTORICAL_APPROVAL_FINANCIAL_TIERS_CHECKSUM &&
             await isHistoricalApprovalFinancialTiersSchemaPresent(client)
+          ) {
+            alreadyApplied.push(name);
+            continue;
+          }
+          if (
+            name === "0021_approval_escalation_notifications.sql" &&
+            previous === HISTORICAL_APPROVAL_ESCALATION_NOTIFICATIONS_CHECKSUM &&
+            await isHistoricalApprovalEscalationNotificationsSchemaPresent(client)
           ) {
             alreadyApplied.push(name);
             continue;
