@@ -68,9 +68,10 @@ test('Command Centre checks the existing session before optional workspace reque
       body: JSON.stringify({ error: 'authentication_required' })
     })
   })
+  const sessionRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/me', { timeout: 10000 })
   await page.goto(base)
   try {
-    await page.waitForRequest(request => new URL(request.url()).pathname === '/api/me', { timeout: 10000 })
+    await sessionRequest
   } catch (error) {
     assert.fail('expected /api/me; browser errors: ' + browserErrors.join(' | ') + '; observed API calls: ' + apiCalls.join(', ') + '; wait error: ' + error.message)
   }
