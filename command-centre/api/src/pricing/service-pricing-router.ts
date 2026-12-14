@@ -438,12 +438,13 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                 s.display_name,s.provider_code,s.category_code,s.activation_proposed_by,
                 s.provider_readiness_status,c.markup_percent
          FROM approvals a
-         JOIN organisations o ON o.id=a.organisation_id AND o.slug='arftech-limited'
          JOIN digital_service_catalog s ON s.service_code=a.resource_id
          JOIN digital_service_categories c ON c.category_code=s.category_code
-         WHERE a.resource_type='digital_service_activation' AND a.approval_type='digital_service_activation'
+         WHERE a.organisation_id=$1::uuid
+           AND a.resource_type='digital_service_activation' AND a.approval_type='digital_service_activation'
            AND a.status='pending' AND s.status='pending'
          ORDER BY a.created_at ASC`,
+        [req.principal!.organisationId],
       );
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({ requests: result.rows });
