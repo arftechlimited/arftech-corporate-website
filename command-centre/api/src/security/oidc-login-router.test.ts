@@ -154,6 +154,7 @@ test("OIDC callback verifies a signed ID token, resolves the provisioned user an
   const issued: Array<{ identitySubject: string }> = [];
   const sessions: Array<{ sessionToken: string; csrfToken: string; expiresAt: string }> = [];
   let tokenRequestBody = "";
+  let activeTransaction: Record<string, unknown> | undefined;
 
   const router = createOidcLoginRouter({
     issuer,
@@ -169,6 +170,7 @@ test("OIDC callback verifies a signed ID token, resolves the provisioned user an
         const index = transactions.findIndex((item) =>
           item.transaction.state === state && item.binding === binding);
         if (index < 0) return null;
+        activeTransaction = transactions[index]!.transaction;
         return transactions.splice(index, 1)[0]!.transaction as never;
       },
     },
@@ -208,9 +210,9 @@ test("OIDC callback verifies a signed ID token, resolves the provisioned user an
       assert.equal(url, "https://identity.example/token");
       assert.equal(init?.method, "POST");
       tokenRequestBody = String(init?.body ?? "");
-      const transaction = transactions[0]!.transaction;
+      assert.ok(activeTransaction);
       const idToken = await new SignJWT({
-        nonce: transaction.nonce,
+        nonce: activeTransaction.nonce,
         email,
         email_verified: true,
         name: "Isolated Test Administrator",
