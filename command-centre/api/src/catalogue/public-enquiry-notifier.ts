@@ -31,6 +31,7 @@ export type PublicEnquiryNotificationSelection = {
 
 export interface PublicEnquiryNotifier {
   notify(enquiry: PublicEnquiryNotice, selection?: PublicEnquiryNotificationSelection): Promise<PublicEnquiryDelivery>;
+  checkConnectivity?(): Promise<{ reachable: boolean; status: "accepted" | "provider_rejected" | "transport_error" | "transport_timeout"; httpStatus?: number; providerErrorCode?: string; errorName?: string }>;
 }
 
 function escapeHtml(value: string): string {
@@ -109,6 +110,36 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
         ? "transport_timeout" as const : "transport_error" as const;
       console.warn("public_enquiry_email_transport_failed", { deliveryKind, errorName });
       return { accepted: false, diagnostic: { status, errorName } };
+    }
+  }
+
+  /** Checks authenticated API reachability only; it never sends email or reads enquiry data. */
+  async checkConnectivity(): Promise<{
+    reachable: boolean;
+    status: "accepted" | "provider_rejected" | "transport_error" | "transport_timeout";
+    httpStatus?: number;
+    providerErrorCode?: string;
+    errorName?: string;
+  }> {
+    try {
+      const response = await this.fetcher("https://api.resend.com/domains", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + this.apiKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
+        redirect: "error",
+      });
+      let payload: unknown;
+      try { payload = await response.json(); } catch { payload = undefined; }
+      if (!response.ok) {
+        return { reachable: true, status: "provider_rejected", httpStatus: response.status,
+          providerErrorCode: safeProviderErrorCode(payload) };
+      }
+      return { reachable: true, status: "accepted", httpStatus: response.status };
+    } catch (error) {
+      const errorName = error instanceof Error && /^[A-Za-z0-9_.-]{1,80}$/.test(error.name) ? error.name : "UnknownError";
+      return { reachable: false,
+        status: errorName === "TimeoutError" || errorName === "AbortError" ? "transport_timeout" : "transport_error",
+        errorName };
     }
   }
 

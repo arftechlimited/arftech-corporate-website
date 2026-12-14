@@ -81,6 +81,33 @@ function present(row: ProductRow) {
 export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: PublicEnquiryNotifier): RequestHandler {
   const router = Router();
 
+  // Super-admin-only, non-sending Resend connectivity diagnostic. No enquiry records are read or changed.
+  router.post("/catalogue/email/connectivity-check", requireAnyRole("super_admin"), async (req, res) => {
+    const principal = req.principal!;
+    if (!db || !principal.organisationId || !enquiryNotifier?.checkConnectivity) {
+      res.status(503).json({ error: "email_connectivity_check_unavailable" }); return;
+    }
+    try {
+      const actor = await db.query<{ id: string }>(
+        `SELECT u.id FROM platform_users u
+         JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+         JOIN organisations o ON o.id=m.organisation_id
+         JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+         WHERE u.identity_subject=$2 AND u.is_active=true
+           AND m.membership_status='active' AND o.status='active'
+         LIMIT 1`,
+        [principal.organisationId, principal.subject],
+      );
+      if (!actor.rows[0]) { res.status(403).json({ error: "super_admin_membership_required" }); return; }
+      const diagnostic = await enquiryNotifier.checkConnectivity();
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json(diagnostic);
+    } catch {
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ reachable: false, status: "diagnostic_error" });
+    }
+  });
+
   // One-off recovery for three explicitly approved website enquiries.
   // Private, super-admin-only, tenant-scoped, and restricted to this fixed reference allowlist.
   router.post("/catalogue/enquiries/:referenceCode/notifications/retry",
