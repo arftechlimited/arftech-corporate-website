@@ -16,6 +16,7 @@ const pages={
  tasks:["Tasks","Work allocation, priorities, blockers and completion tracking."],
  catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
  crm:["CRM & enquiries","Enquiry pipeline, prospective clients and relationship follow-up."],
+ "customer-addresses":["Customer Saved Addresses","Read-only view of current guest and registered Unique Store delivery addresses."],
  partnerships:["Partnerships","Partner directory, opportunities and proposal management."],
  contracts:["Contracts & delivery","Contract obligations, renewal windows and delivery milestones."],
  finance:["Finance & procurement","Budgets, suppliers, requisitions, expenses and financial controls."],
@@ -24,12 +25,14 @@ const pages={
  reports:["Reports","Management reporting and operational performance."],
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
- "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."]
+ "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
+ "digital-pricing":["Digital Services Price Control","Versioned supplier costs, customer prices and independent approval."]
 };
 const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
 let executiveReportExportData = null;
 let editingCatalogueProductId = null;
+let digitalServiceCategories = [];
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");
 if(inviteToken){
  history.replaceState(null,"",location.pathname+location.search);
@@ -45,6 +48,8 @@ if(inviteToken){
 }
 
 function setView(key){
+ if(key==="approvals"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="The Approvals workspace is restricted to administrators.";$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only authorised administrators can view or decide approval requests.</p></section>';return;}
+ if(key==="customer-addresses"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer saved addresses are available only to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">This customer information is limited to authorised super administrators.</p></section>';return;}
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
  const [title,description]=pages[key]||pages.overview;
  $("#pageTitle").textContent=title;$("#pageDescription").textContent=description;$("#crumbCurrent").textContent=title;
@@ -56,9 +61,11 @@ function setView(key){
  else if(key==="divisions") view.innerHTML=divisionView();
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
- else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadStoreFulfilment(); }
+ else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
+ else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
+ else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView()+window.airtimeDataPricingPanel(); loadDigitalServicePricing(); loadServiceCategories(); window.loadAirtimeDataPricing(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
- else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
+ else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); loadServiceCategories(); loadServiceApprovalAudit(); loadServiceActivationRequests(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
  else if(key==="catalogue"){ view.innerHTML=catalogueView(); loadCatalogue(); }
@@ -96,11 +103,121 @@ async function loadActionCentre(){
 }
 
 function storeFulfilmentView(){
- return '<div class="admin-toolbar"><div><div class="eyebrow">UNIQUE STORE · ORDER OPERATIONS</div><h2>Delivery quotations</h2><p class="panel-sub">Review pending guest and customer orders. Enter a delivery fee in naira; the customer sees the exact server-calculated total and must accept before payment.</p></div><button class="primary-button" id="refreshStoreFulfilment" type="button">Refresh orders</button></div><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div><p class="note">A delivery quotation is not a payment. Guest orders proceed to Paystack only after acceptance; customer orders proceed to ARFTECH Wallet only after the customer separately confirms payment.</p>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">UNIQUE STORE · ORDER OPERATIONS</div><h2>Delivery quotations & rates</h2><p class="panel-sub">Manage Normal state-pair rates and review pending customer orders. Missing routes never receive an assumed fee.</p></div><button class="primary-button" id="refreshStoreFulfilment" type="button">Refresh</button></div>'+
+ '<section class="panel" id="deliveryRateManager"><h3>Normal delivery state rates</h3><p class="panel-sub">Only super administrators and executives can change rates. Enter exact amounts in naira; changes apply to new quotes.</p>'+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="deliveryRateForm"><label>Dispatch state<input name="dispatchState" maxlength="100" required placeholder="e.g. Katsina"></label><label>Destination state<input name="destinationState" maxlength="100" required placeholder="e.g. Kano"></label><label>Delivery fee (NGN)<input name="amountNaira" type="number" min="0" max="1000000" step="0.01" required></label><label>Verified ETA (optional)<input name="etaLabel" maxlength="120" placeholder="e.g. 2–3 business days"></label><label class="wide-field">ETA evidence (required when ETA is supplied)<input name="etaEvidence" maxlength="300" placeholder="Carrier route confirmation / reference"></label><div class="form-actions"><button class="primary-button" type="submit">Save state rate</button><span class="form-feedback" id="deliveryRateFeedback" role="status"></span></div></form>':'<p class="note">Rate editing is restricted to super administrators and executives.</p>')+
+ '<div id="deliveryRateList" class="store-fulfilment-orders"><div class="empty-state">Loading configured rates…</div></div></section>'+
+  '<section class="panel" id="freeDeliveryEntitlementPanel"><h3>Approved free-delivery options</h3><p class="panel-sub">Free delivery is controlled per approved product and dispatch location. Only super administrators can change these entitlements. Other routes remain chargeable or require a separate approved quote.</p><div id="freeDeliveryEntitlements" class="store-fulfilment-orders"><div class="empty-state">Loading approved free-delivery options…</div></div></section>'+
+ '<section class="panel"><h3>Collection points</h3><p class="panel-sub">New collection points remain unavailable to customers until approved by a super administrator or executive.</p>'+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="collectionPointForm"><label>Point name<input name="name" required maxlength="120"></label><label>State<input name="state" required maxlength="80"></label><label>City<input name="city" required maxlength="100"></label><label>Postcode<input name="postcode" maxlength="20"></label><label class="wide-field">Street address<input name="address" required maxlength="300"></label><label>Contact name<input name="contactName" maxlength="120"></label><label>Contact phone<input name="contactPhone" maxlength="40"></label><label class="wide-field">Operating hours<input name="operatingHours" maxlength="160"></label><div class="form-actions"><button class="primary-button" type="submit">Register collection point</button><span class="form-feedback" id="collectionPointFeedback" role="status"></span></div></form>':'')+
+ '<div id="collectionPointList" class="store-fulfilment-orders"><div class="empty-state">Loading collection points…</div></div></section>'+
+ '<section class="panel"><h3>Logistics partners</h3><p class="panel-sub">Partner registration does not authorise dispatch. Approval and documented coverage are required.</p>'+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="logisticsPartnerForm"><label>Legal name<input name="legalName" required maxlength="160"></label><label>Display name<input name="displayName" required maxlength="120"></label><label>Service areas (comma-separated states)<input name="serviceAreas" required placeholder="Kaduna, Kano"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Contact name<input name="contactName" required maxlength="120"></label><label>Contact email<input name="contactEmail" type="email" maxlength="254"></label><label>Contact phone<input name="contactPhone" required maxlength="40"></label><label>Agreement reference<input name="agreementReference" maxlength="120"></label><label>Insurance reference<input name="insuranceReference" maxlength="120"></label><div class="form-actions"><button class="primary-button" type="submit">Register logistics partner</button><span class="form-feedback" id="logisticsPartnerFeedback" role="status"></span></div></form>':'')+
+ '<div id="logisticsPartnerList" class="store-fulfilment-orders"><div class="empty-state">Loading logistics partners…</div></div></section>'+
+ '<section class="panel"><h3>Bulk and agreement delivery</h3><p class="panel-sub">Negotiated rates are customer-, route-, service- and quantity-specific. Choose Normal, Fast or Free. Free agreements must have ₦0.00 per unit and ₦0.00 fixed fee, and require executive approval before they can be quoted.</p>'+
+ (currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<form class="admin-form" id="deliveryAgreementForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Customer name<input name="customerName" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" max="1000000" required></label><label>Maximum units (optional)<input name="maximumUnits" type="number" min="1" max="1000000"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" inputmode="decimal" required placeholder="e.g. 250"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" inputmode="decimal" value="0"></label><label>Valid from<input name="validFrom" type="date" required></label><label>Valid until<input name="validUntil" type="date" required></label><label class="wide-field">Notes<input name="notes" maxlength="500"></label><div class="form-actions"><button class="primary-button" type="submit">Register agreement</button><span class="form-feedback" id="deliveryAgreementFeedback" role="status"></span></div></form>':'')+
+ '<div id="deliveryAgreementList" class="store-fulfilment-orders"><div class="empty-state">Loading delivery agreements…</div></div>'+
+ '<form class="admin-form" id="bulkDeliveryQuoteForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Quantity<input name="quantity" type="number" min="1" max="1000000" required></label><div class="form-actions"><button class="primary-button" type="submit">Calculate contract quote</button><span class="form-feedback" id="bulkDeliveryQuoteFeedback" role="status"></span></div></form></section>'+
+ '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section>' +
+ '<section class="panel"><div class="admin-toolbar"><div><h3>Customer payment receipts</h3><p class="panel-sub">Receipt delivery status from the live customer-platform order records. Failed jobs retry automatically; repeated failures require manual review.</p></div><button class="secondary-button" id="refreshStoreReceipts" type="button">Refresh receipts</button></div><div id="storeReceiptStatus" class="store-fulfilment-orders"><div class="empty-state">Loading receipt delivery status…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
+}
+
+async function loadStoreGovernance(){
+ const senior=!!(currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r)));
+ for(const [path,targetId,key,label] of [
+  ["/api/store-fulfilment/collection-points","#collectionPointList","collectionPoints","collection point"],
+  ["/api/store-fulfilment/logistics-partners","#logisticsPartnerList","logisticsPartners","logistics partner"]
+ ]){
+  const target=$(targetId);if(!target)continue;
+  try{
+   const data=await api(path);const rows=Array.isArray(data[key])?data[key]:[];
+   target.innerHTML=rows.length?'<div class="directory-list">'+rows.map(item=>{
+    const collection=key==="collectionPoints",name=collection?item.name:item.display_name;
+    const detail=collection?[item.address,item.city,item.state].filter(Boolean).join(", "):(Array.isArray(item.service_areas)?item.service_areas.join(", "):"");
+    const status=String(item.status||"pending").toUpperCase();
+    const path=collection?"collection-points":"logistics-partners";
+    const controls=senior&&item.status!=="approved"?'<button class="small-button" type="button" data-store-governance="'+path+'" data-governance-id="'+esc(item.id)+'" data-governance-status="approved">Approve</button>':'';
+    const suspend=senior&&item.status==="approved"?'<button class="small-button" type="button" data-store-governance="'+path+'" data-governance-id="'+esc(item.id)+'" data-governance-status="suspended">Suspend</button>':'';
+    const remove=senior&&item.is_active===false&&item.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="'+path+'" data-record-id="'+esc(item.id)+'">Delete</button>':'';
+    const editor=!senior?'':collection?
+     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="collection-points" data-record-id="'+esc(item.id)+'"><label>Name<input name="name" required value="'+esc(item.name)+'"></label><label>State<input name="state" required value="'+esc(item.state)+'"></label><label>City<input name="city" required value="'+esc(item.city)+'"></label><label>Postcode<input name="postcode" value="'+esc(item.postcode||'')+'"></label><label class="wide-field">Address<input name="address" required value="'+esc(item.address)+'"></label><label>Contact name<input name="contactName" value="'+esc(item.contact_name||'')+'"></label><label>Contact phone<input name="contactPhone" value="'+esc(item.contact_phone||'')+'"></label><label class="wide-field">Operating hours<input name="operatingHours" value="'+esc(item.operating_hours||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>':
+     '<details class="store-record-editor"><summary>Edit details</summary><form class="admin-form" data-store-record-edit="logistics-partners" data-record-id="'+esc(item.id)+'" data-service-lgas="'+esc(JSON.stringify(item.service_lgas||[]))+'"><label>Legal name<input name="legalName" required value="'+esc(item.legal_name)+'"></label><label>Display name<input name="displayName" required value="'+esc(item.display_name)+'"></label><label>Service areas<input name="serviceAreas" required value="'+esc((item.service_areas||[]).join(', '))+'"></label><label>Service levels<select name="serviceLevels" multiple><option value="normal" '+((item.service_levels||[]).includes("normal")?"selected":"")+'>Normal</option><option value="fast" '+((item.service_levels||[]).includes("fast")?"selected":"")+'>Fast</option><option value="free" '+((item.service_levels||[]).includes("free")?"selected":"")+'>Free</option></select></label><label>Contact name<input name="contactName" required value="'+esc(item.contact_name||'')+'"></label><label>Contact email<input name="contactEmail" type="email" value="'+esc(item.contact_email||'')+'"></label><label>Contact phone<input name="contactPhone" required value="'+esc(item.contact_phone||'')+'"></label><label>Agreement reference<input name="agreementReference" value="'+esc(item.agreement_reference||'')+'"></label><label>Insurance reference<input name="insuranceReference" value="'+esc(item.insurance_reference||'')+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+    return '<div class="directory-row"><div><b>'+esc(name||label)+'</b><small>'+esc(detail)+' · '+esc(status)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
+   }).join("")+'</div>':'<div class="empty-state">No '+label+' records registered.</div>';
+  }catch(error){target.innerHTML='<div class="empty-state">'+esc(label)+' records unavailable: '+esc(error.message)+'</div>';}
+ }
+}
+
+
+async function loadDeliveryAgreements(){
+ const target=$("#deliveryAgreementList");if(!target)return;
+ try{
+  const data=await api("/api/store-fulfilment/delivery-agreements");
+  const rows=Array.isArray(data.agreements)?data.agreements:[];
+  const senior=!!(currentUser&&currentUser.roles.some(r=>["super_admin","executive"].includes(r)));
+  target.innerHTML=rows.length?'<div class="directory-list">'+rows.map(a=>{
+   const status=String(a.status||"pending").toUpperCase();
+   const detail=[a.customer_name,a.dispatch_state+" → "+a.destination_state,a.service_level,
+    a.minimum_units+"–"+(a.maximum_units??"unlimited")+" units","₦"+(Number(a.rate_per_unit_kobo)/100).toFixed(2)+"/unit",
+    a.valid_from+" to "+a.valid_until].join(" · ");
+   const controls=senior&&a.status!=="approved"?'<button class="small-button" type="button" data-store-governance="delivery-agreements" data-governance-id="'+esc(a.id)+'" data-governance-status="approved">Approve</button>':'';
+   const suspend=senior&&a.status==="approved"?'<button class="small-button" type="button" data-store-governance="delivery-agreements" data-governance-id="'+esc(a.id)+'" data-governance-status="suspended">Suspend</button>':'';
+   const remove=senior&&a.is_active===false&&a.status!=="approved"?'<button class="small-button danger-button" type="button" data-store-delete="delivery-agreements" data-record-id="'+esc(a.id)+'">Delete</button>':'';
+   const editor=!senior?'':'<details class="store-record-editor"><summary>Edit agreement</summary><form class="admin-form" data-store-record-edit="delivery-agreements" data-record-id="'+esc(a.id)+'" data-dispatch-lga="'+esc(a.dispatch_lga||"")+'" data-destination-lga="'+esc(a.destination_lga||"")+'"><label>Agreement code<input name="agreementCode" required value="'+esc(a.agreement_code)+'"></label><label>Customer reference<input name="customerReference" required value="'+esc(a.customer_reference)+'"></label><label>Customer name<input name="customerName" required value="'+esc(a.customer_name)+'"></label><label>Dispatch state<input name="dispatchState" required value="'+esc(a.dispatch_state)+'"></label><label>Destination state<input name="destinationState" required value="'+esc(a.destination_state)+'"></label><label>Service level<select name="serviceLevel"><option value="normal" '+(a.service_level==="normal"?"selected":"")+'>Normal</option><option value="fast" '+(a.service_level==="fast"?"selected":"")+'>Fast</option><option value="free" '+(a.service_level==="free"?"selected":"")+'>Free</option></select></label><label>Minimum units<input name="minimumUnits" type="number" min="1" required value="'+esc(a.minimum_units)+'"></label><label>Maximum units<input name="maximumUnits" type="number" min="1" value="'+esc(a.maximum_units??"")+'"></label><label>Rate per unit (₦)<input name="ratePerUnitNaira" required value="'+(Number(a.rate_per_unit_kobo)/100).toFixed(2)+'"></label><label>Fixed fee (₦)<input name="fixedFeeNaira" required value="'+(Number(a.fixed_fee_kobo||0)/100).toFixed(2)+'"></label><label>Valid from<input name="validFrom" type="date" required value="'+esc(String(a.valid_from).slice(0,10))+'"></label><label>Valid until<input name="validUntil" type="date" required value="'+esc(String(a.valid_until).slice(0,10))+'"></label><label class="wide-field">Notes<input name="notes" value="'+esc(a.notes||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+   return '<div class="directory-row"><div><b>'+esc(a.agreement_code)+' · '+esc(status)+'</b><small>'+esc(detail)+'</small>'+editor+'</div><div class="task-update">'+controls+suspend+remove+'</div></div>';
+  }).join("")+'</div>':'<div class="empty-state">No delivery agreements registered.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Delivery agreements unavailable: '+esc(error.message)+'</div>';}
+}
+
+async function loadDeliveryRates(){
+ const target=$("#deliveryRateList");if(!target)return;
+ if(!currentUser||!currentUser.roles.some(r=>["super_admin","executive"].includes(r))){target.innerHTML='<div class="note">Configured rate visibility is restricted to super administrators and executives.</div>';return;}
+ try{const data=await api("/api/store-fulfilment/delivery-rates");const rates=Array.isArray(data.rates)?data.rates:[];
+ target.innerHTML=rates.length?'<div class="directory-list">'+rates.map(rate=>{
+  const remove=!rate.is_active?'<button class="small-button danger-button" type="button" data-store-delete="delivery-rates" data-record-id="'+esc(rate.id)+'">Delete</button>':'';
+  const statusButton='<button class="small-button" type="button" data-store-rate-status data-record-id="'+esc(rate.id)+'" data-active="'+String(!rate.is_active)+'">'+(rate.is_active?'Deactivate':'Activate')+'</button>';
+  const editor='<details class="store-record-editor"><summary>Edit rate</summary><form class="admin-form" data-store-record-edit="delivery-rates" data-record-id="'+esc(rate.id)+'" data-dispatch-lga="'+esc(rate.dispatch_lga||"")+'" data-destination-lga="'+esc(rate.destination_lga||"")+'"><label>Dispatch state<input name="dispatchState" readonly value="'+esc(rate.dispatch_state)+'"></label><label>Destination state<input name="destinationState" readonly value="'+esc(rate.destination_state)+'"></label><label>Delivery fee (₦)<input name="amountNaira" type="number" min="0" step="0.01" required value="'+(Number(rate.amount_kobo)/100).toFixed(2)+'"></label><label>ETA label<input name="etaLabel" value="'+esc(rate.eta_label||"")+'"></label><label class="wide-field">ETA evidence<input name="etaEvidence" value="'+esc(rate.eta_evidence||"")+'"></label><div class="form-actions"><button class="primary-button" type="submit">Save changes</button><span class="form-feedback" role="status"></span></div></form></details>';
+  return '<div class="directory-row"><div><b>'+esc(rate.dispatch_state)+' → '+esc(rate.destination_state)+'</b><small>'+storeFulfilmentMoney(rate.amount_kobo)+' · '+(rate.eta_verified&&rate.eta_label?esc(rate.eta_label):'ETA not verified')+' · '+(rate.is_active?'ACTIVE':'INACTIVE')+'</small>'+editor+'</div><div class="task-update">'+statusButton+remove+'</div></div>';
+ }).join("")+'</div>':'<div class="empty-state">No Normal delivery state-pair rates configured yet.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Rates unavailable: '+esc(error.message)+'</div>';}
+}
+async function loadFreeDeliveryEntitlements(){
+ const target=$("#freeDeliveryEntitlements");if(!target)return;
+ if(!currentUser||!currentUser.roles.includes("super_admin")){target.innerHTML='<div class="note">Free-delivery entitlements are visible to super administrators only.</div>';return;}
+ try{
+  const data=await api("/api/store-fulfilment/free-delivery-entitlements");
+  const rows=Array.isArray(data.entitlements)?data.entitlements:[];
+  target.innerHTML=rows.length?'<div class="directory-list">'+rows.map(x=>{
+   const state=String(x.workflow_status||"").toUpperCase();
+   const ready=x.verified===true&&x.is_published===true&&["approved","published"].includes(x.workflow_status)&&x.is_active===true&&Number(x.stock_quantity)>0;
+   const checked=x.free_shipping===true;
+   const detail=[x.stock_location,x.dispatch_point,x.city,x.state].filter(Boolean).join(" · ");
+   return '<div class="directory-row"><div><b>'+esc(x.product_name)+'</b><small>'+esc(detail)+' · '+Number(x.stock_quantity)+' units · '+esc(state)+' · '+(ready?'Eligible for customer free delivery':'Not currently customer-ready')+'</small><label><input type="checkbox" data-free-delivery-entitlement data-product-id="'+esc(x.product_id)+'" data-location-id="'+esc(x.location_id)+'" '+(checked?'checked':'')+' '+(ready?'':'disabled')+'> Free delivery for this approved product/location</label></div></div>';
+  }).join("")+'</div>':'<div class="empty-state">No approved free-delivery product/location options are configured.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Free-delivery options unavailable: '+esc(error.message)+'</div>';}
 }
 function storeFulfilmentMoney(kobo){
  return '₦'+(Number(kobo||0)/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
 }
+
+async function loadStoreReceiptStatus(){
+ const target=$("#storeReceiptStatus");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading receipt delivery status…</div>';
+ try{
+  const data=await api("/api/store-fulfilment/receipt-status");
+  const receipts=Array.isArray(data.receipts)?data.receipts:[];
+  if(!receipts.length){target.innerHTML='<div class="empty-state">No customer-platform receipt jobs yet. Receipts are queued after verified payment and stock commitment.</div>';return;}
+  const labels={sent:"SENT",pending:"PENDING",sending:"SENDING",failed:"RETRY QUEUED",manual_review:"MANUAL REVIEW"};
+  target.innerHTML=receipts.map(item=>{
+   const kind=item.receiptType==="company"?"Company copy":"Customer copy";
+   const status=String(item.status||"unknown");
+   const sent=item.sentAt?" · Sent "+new Date(item.sentAt).toLocaleString():"";
+   const error=item.lastErrorCode?" · "+item.lastErrorCode:"";
+   return '<article class="directory-row"><div><b>'+esc(item.orderNumber||"Store order")+' · '+esc(kind)+'</b><small>'+esc(item.recipientEmail||"")+' · Attempts: '+Number(item.attempts||0)+esc(sent)+esc(error)+'</small></div><span class="work-status '+esc(status)+'">'+esc(labels[status]||status.toUpperCase())+'</span></article>';
+  }).join("");
+ }catch(error){target.innerHTML='<div class="empty-state">Receipt status unavailable: '+esc(error.message)+'</div>';}
+}
+
 async function loadStoreFulfilment(){
  const target=$("#storeFulfilmentOrders");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading pending Store orders…</div>';
@@ -109,10 +226,10 @@ async function loadStoreFulfilment(){
   const orders=Array.isArray(data.orders)?data.orders:[];
   if(!orders.length){target.innerHTML='<div class="empty-state">No pending delivery quotations. New orders will appear here when checkout is enabled.</div>';return;}
   target.innerHTML=orders.map(order=>{
-   const address=[order.street,order.city,order.state,order.postcode].filter(Boolean).join(", ");
-   const amount=order.delivery_quote_amount_kobo?String((Number(order.delivery_quote_amount_kobo)/100).toFixed(2)):"";
+   const address=[order.street,order.city,order.lga,order.state,order.postcode].filter(Boolean).join(", ");
+   const amount=order.delivery_quote_amount_kobo!=null?String((Number(order.delivery_quote_amount_kobo)/100).toFixed(2)):"";
    const checkoutType=order.checkout_type==="guest"?"guest":"customer";
-   return '<article class="panel store-fulfilment-order"><div class="store-fulfilment-order-head"><div><div class="eyebrow">'+(checkoutType==="guest"?"GUEST PAYSTACK":"CUSTOMER WALLET")+'</div><h3>'+esc(order.order_number)+'</h3><p class="panel-sub">'+esc(order.customer_name||"Customer")+' · '+esc(order.customer_phone||"")+' · '+esc(order.customer_email||"")+'</p><p class="panel-sub">'+esc(address||"Delivery address not supplied")+'</p></div><span class="work-status '+esc(order.delivery_quote_status)+'">'+esc(String(order.delivery_quote_status||"required").toUpperCase())+'</span></div><div class="store-fulfilment-summary"><span>Product subtotal</span><b>'+storeFulfilmentMoney(order.subtotal_kobo)+'</b>'+(order.delivery_quote_amount_kobo?'<span>Current delivery quote</span><b>'+storeFulfilmentMoney(order.delivery_quote_amount_kobo)+'</b>':'')+'</div><form class="admin-form store-delivery-quote-form" data-order-id="'+esc(order.id)+'" data-checkout-type="'+checkoutType+'"><label>Delivery fee (NGN)<input name="amountNaira" type="number" min="0.01" max="1000000" step="0.01" value="'+esc(amount)+'" required inputmode="decimal"></label><label>Delivery provider<input name="provider" maxlength="80" required placeholder="e.g. ARFTECH logistics"></label><label>Delivery service<input name="service" maxlength="100" required placeholder="e.g. Standard delivery"></label><label>Estimated delivery (optional)<input name="eta" maxlength="120" placeholder="e.g. 2–3 business days"></label><label>ETA evidence URL or reference (required when ETA is supplied)<input name="etaEvidence" maxlength="300" placeholder="Carrier confirmation or tracking reference"></label><label>Quote reference (optional)<input name="reference" maxlength="120"></label><label class="wide-field">Internal/customer note (optional)<textarea name="notes" rows="2" maxlength="500"></textarea></label><label>Quote validity<select name="validForMinutes"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option></select></label><div class="form-actions"><button class="primary-button" type="submit">Issue delivery quotation</button><span class="form-feedback" data-quote-feedback role="status"></span></div></form></article>';
+   return '<article class="panel store-fulfilment-order"><div class="store-fulfilment-order-head"><div><div class="eyebrow">'+(checkoutType==="guest"?"GUEST PAYSTACK":"CUSTOMER WALLET")+'</div><h3>'+esc(order.order_number)+'</h3><p class="panel-sub">'+esc(order.customer_name||"Customer")+' · '+esc(order.customer_phone||"")+' · '+esc(order.customer_email||"")+'</p><p class="panel-sub">'+esc(address||"Delivery address not supplied")+'</p></div><span class="work-status '+esc(order.delivery_quote_status)+'">'+esc(String(order.delivery_quote_status||"required").toUpperCase())+'</span></div><div class="store-fulfilment-summary"><span>Product subtotal</span><b>'+storeFulfilmentMoney(order.subtotal_kobo)+'</b>'+(order.delivery_quote_amount_kobo!=null?'<span>Current delivery quote</span><b>'+(Number(order.delivery_quote_amount_kobo)===0?'FREE':storeFulfilmentMoney(order.delivery_quote_amount_kobo))+'</b>':'')+'</div><form class="admin-form store-delivery-quote-form" data-order-id="'+esc(order.id)+'" data-checkout-type="'+checkoutType+'"><label>Delivery fee (NGN)<input name="amountNaira" type="number" min="0" max="1000000" step="0.01" value="'+esc(amount)+'" required inputmode="decimal"></label><label>Delivery provider<input name="provider" maxlength="80" required placeholder="e.g. ARFTECH logistics"></label><label>Delivery service<input name="service" maxlength="100" required placeholder="e.g. Normal delivery"></label><label>Estimated delivery (required for paid quotes)<input name="eta" maxlength="120" placeholder="e.g. 2–3 business days"></label><label>ETA confirmation evidence (required for paid quotes)<input name="etaEvidence" maxlength="300" placeholder="Carrier confirmation or tracking reference"></label><label>Quote reference (optional)<input name="reference" maxlength="120"></label><label class="wide-field">Internal/customer note (optional)<textarea name="notes" rows="2" maxlength="500"></textarea></label><label>Quote validity<select name="validForMinutes"><option value="15">15 minutes</option><option value="30" selected>30 minutes</option></select></label><div class="form-actions"><button class="primary-button" type="submit">Issue delivery quotation</button><span class="form-feedback" data-quote-feedback role="status"></span></div></form></article>';
   }).join("");
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Confirm your secure staff session and that the Store fulfilment integration is configured.</div>';}
 }
@@ -121,7 +238,10 @@ function catalogueView(){
  if(!allowed)return '<section class="panel"><h3>Product catalogue</h3><div class="empty-state">You do not have permission to manage catalogue records.</div></section>';
  return `<div class="admin-toolbar"><div><div class="eyebrow">PRODUCT OPERATIONS</div><h2>Product manager</h2><p class="panel-sub">Start with the essentials. You can add photos, video and a brochure later. Customers can browse and enquire without creating an account.</p></div><button class="primary-button" id="refreshCatalogue" type="button">Refresh catalogue</button></div>
  <section class="panel admin-create"><h3>Add a product</h3><p class="panel-sub">Enter the product details and the exact quantity available. Stock status is calculated automatically. Price and media are optional.</p><form class="admin-form" id="catalogueProductForm">
- <label>Category<select name="category" required><option value="Agriculture">Agriculture</option><option value="Health and wellness">Health and wellness</option><option value="Phones and accessories">Phones and accessories</option><option value="ICT infrastructure">ICT infrastructure</option><option value="General Products &amp; Supplies">General Products &amp; Supplies</option></select></label>
+ <label>Category<select name="category" required><option value="" disabled selected>Choose a category</option><option value="Agriculture">Agriculture</option><option value="Health and wellness">Health and wellness</option><option value="Phones and accessories">Phones and accessories</option><option value="ICT infrastructure">ICT infrastructure</option><option value="General Products &amp; Supplies">General Products &amp; Supplies</option></select></label>
+ <label>Listing source<select name="sellerType" required><option value="arftech_direct">ARFTECH direct supply</option><option value="b2b_partner">Approved B2B business / supplier</option></select></label>
+ <label class="wide-field">B2B supplier or business name (required for partner listings)<input name="supplierBusinessName" maxlength="180" placeholder="Registered business or approved supplier name"></label>
+ <label>Product origin state (optional)<select name="originState"><option value="">Not specified</option></select></label>
  <label>Product name<input name="name" required minlength="2" maxlength="180" placeholder="e.g. HP Laptop 15"></label>
  <label class="wide-field">Short description<textarea name="description" required minlength="10" maxlength="4000" placeholder="What is it? Add a few useful details for customers." rows="3"></textarea></label>
  <label>Price in NGN (optional)<input name="price" inputmode="decimal" pattern="\\d+(\\.\\d{1,2})?" placeholder="Leave blank for price on request"></label>
@@ -133,8 +253,58 @@ function catalogueView(){
  <div class="form-actions"><button class="primary-button" type="submit" id="catalogueSaveButton">Save product draft</button><button class="secondary-button" type="button" id="cancelCatalogueEdit" hidden>Cancel edit</button></div><p class="form-feedback" id="catalogueFeedback" role="status"></p>
  </form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Product records</h3><span id="catalogueCount">Loading…</span></div><div id="catalogueRecords" class="catalogue-records"><div class="empty-state">Loading catalogue…</div></div></section>`;
 }
+
+let catalogueNigeriaLocationsCache=null;
+async function populateNigeriaSelects(root){try{if(!catalogueNigeriaLocationsCache){const response=await fetch("nigeria-locations.json",{cache:"no-cache"});if(!response.ok)throw new Error("Nigeria location list unavailable");catalogueNigeriaLocationsCache=await response.json();}const states=catalogueNigeriaLocationsCache.states||[];[...root.querySelectorAll('select[name="state"],select[name="originState"]')].forEach(select=>{const selected=select.value;select.innerHTML=(select.name==="originState"?'<option value="">Not specified</option>':'<option value="">Choose state</option>')+states.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("");if(selected)select.value=selected;});const form=root.querySelector(".catalogue-location-form");if(form){const state=form.elements.state,city=form.elements.city;const update=()=>{const item=states.find(x=>x.name===state.value);city.innerHTML='<option value="">Choose local government area</option>'+(item?item.lgas:[]).map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");city.disabled=!item;};state.addEventListener("change",update);update();}}catch(error){const feedback=root.querySelector("#catalogueFeedback,.form-feedback");if(feedback)feedback.textContent=error.message;}}
+async function loadCatalogueLocations(productId){
+ const panel=document.querySelector('[data-product-locations="'+CSS.escape(productId)+'"]');if(!panel)return;
+ panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading dispatch locations…</div>';
+ try{const data=await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/locations");const locations=Array.isArray(data.locations)?data.locations:[];
+ panel.innerHTML='<h4>Dispatch and stock locations</h4>'+
+ (locations.length?'<div class="directory-list">'+locations.map(x=>{const hasHistory=Number(x.reservationCount||0)>0;const retained=!x.isActive&&hasHistory;return '<div class="directory-row"><div><b>'+esc(x.state)+' · '+esc(x.city)+'</b><small>'+esc(x.stockLocation)+' · '+esc(x.dispatchPoint)+' · ₦'+Number(x.unitPrice).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+Number(x.stockQuantity)+' units · '+(retained?'Archived · reservation history retained':x.isActive?'Active':'Inactive')+' · Free shipping: '+(x.freeShipping?'Yes':'No')+'</small>'+(hasHistory?'<p class="form-feedback" role="status">Protected record: '+Number(x.reservationCount)+' checkout reservation record(s) are linked to this location. It cannot be deleted; its history is preserved.</p>':'')+'<label>Free shipping for this product at this location<select data-location-free data-product-id="'+esc(productId)+'" data-location-id="'+esc(x.id)+'"><option value="false" '+(!x.freeShipping?'selected':'')+'>No</option><option value="true" '+(x.freeShipping?'selected':'')+'>Yes</option></select></label><div class="catalogue-actions"><button type="button" class="secondary-button" data-location-edit="'+esc(x.id)+'" data-product-id="'+esc(productId)+'">Edit location</button>'+(currentUser&&currentUser.roles.includes("super_admin")&&!hasHistory?'<button type="button" class="secondary-button" data-location-delete="'+esc(x.id)+'" data-product-id="'+esc(productId)+'">Delete location</button>':'')+'</div></div></div>';}).join("")+'</div>':'<p class="empty-state">No dispatch locations recorded for this product yet.</p>')+
+ '<form class="admin-form catalogue-location-form" data-product-id="'+esc(productId)+'"><h4 data-location-form-title>Add dispatch location</h4><label>State<select name="state" required><option value="">Choose state</option></select></label><label>Local government area<select name="city" required disabled><option value="">Choose state first</option></select></label><label>Stock location<input name="stockLocation" maxlength="180" required placeholder="Warehouse / store"></label><label>Dispatch point or address<input name="dispatchPoint" maxlength="180" required placeholder="Depot / dispatch address"></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0.01" step="0.01" required></label><label>Stock quantity<input name="stockQuantity" type="number" min="0" step="1" value="0" required></label><label>Free shipping for this product at this location<select name="freeShipping"><option value="false" selected>No</option><option value="true">Yes</option></select></label><div class="form-actions"><button class="primary-button" type="submit">Save product location</button><button class="secondary-button" type="button" data-location-cancel hidden>Cancel edit</button><span class="form-feedback" data-location-feedback role="status"></span></div></form>';
+ await populateNigeriaSelects(panel);
+ }catch(error){panel.innerHTML='<div class="empty-state">Locations unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("change",async event=>{
+ const toggle=event.target.closest("[data-free-delivery-entitlement]");if(!toggle)return;
+ const enabled=toggle.checked,productId=toggle.dataset.productId,locationId=toggle.dataset.locationId;
+ toggle.disabled=true;
+ try{
+  await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/locations/"+encodeURIComponent(locationId),{method:"PATCH",body:JSON.stringify({freeShipping:enabled})});
+  await loadFreeDeliveryEntitlements();
+ }catch(error){
+  toggle.checked=!enabled;toggle.disabled=false;
+  const note=document.createElement("p");note.className="form-feedback";note.setAttribute("role","status");note.textContent="Could not update free delivery: "+error.message;
+  toggle.closest(".directory-row")?.append(note);
+ }
+});
+document.addEventListener("click",event=>{const button=event.target.closest("[data-catalogue-locations]");if(button)loadCatalogueLocations(button.dataset.catalogueLocations);});
+document.addEventListener("change",async event=>{
+ const toggle=event.target.closest("[data-location-free]");if(!toggle)return;
+ const enabled=toggle.value==="true";toggle.disabled=true;
+ try{
+  await api("/api/catalogue/products/"+encodeURIComponent(toggle.dataset.productId)+"/locations/"+encodeURIComponent(toggle.dataset.locationId),{method:"PATCH",body:JSON.stringify({freeShipping:enabled})});
+  await loadCatalogueLocations(toggle.dataset.productId);
+ }catch(error){
+  toggle.value=String(!enabled);toggle.disabled=false;
+  const panel=toggle.closest(".catalogue-location-panel");
+  const note=document.createElement("p");note.className="form-feedback";note.setAttribute("role","status");note.textContent="Could not update free-shipping setting: "+error.message;
+  panel?.prepend(note);
+ }
+});
+document.addocument.adEventListener("submit",async event=>{
+ const form=event.target.closest(".catalogue-location-form");if(!form)return;event.preventDefault();
+ const feedback=form.querySelector("[data-location-feedback]"),button=form.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(form));
+ const payload={state:String(v.state).trim(),city:String(v.city).trim(),stockLocation:String(v.stockLocation).trim(),dispatchPoint:String(v.dispatchPoint).trim(),unitPrice:String(v.unitPrice).trim(),stockQuantity:Number(v.stockQuantity),isActive:true,freeShipping:v.freeShipping==="true"};
+ button.disabled=true;feedback.textContent="Saving product dispatch location…";
+ try{const locationId=form.dataset.locationId;if(locationId)await api("/api/catalogue/products/"+encodeURIComponent(form.dataset.productId)+"/locations/"+encodeURIComponent(locationId),{method:"PATCH",body:JSON.stringify(payload)});else await api("/api/catalogue/products/"+encodeURIComponent(form.dataset.productId)+"/locations",{method:"POST",body:JSON.stringify(payload)});await loadCatalogueLocations(form.dataset.productId);}
+ catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+});
 async function loadCatalogue(){
  const target=$("#catalogueRecords");if(!target)return;
+ await populateNigeriaSelects(document.querySelector("#viewContent"));
+ await populateNigeriaSelects(document.querySelector("#viewContent"));
  try{const data=await api("/api/catalogue/products");const products=data.products||[];$("#catalogueCount").textContent=products.length+" records";
  if(!products.length){target.innerHTML='<div class="empty-state">No products have been added yet. Create the first product draft above.</div>';return;}
  const isAdmin=currentUser&&currentUser.roles.includes("super_admin");
@@ -146,8 +316,9 @@ async function loadCatalogue(){
   if(isAdmin&&status==="approved")actions+='<button class="primary-button" data-catalogue-action="publish" data-product-id="'+esc(p.id)+'">Publish</button>';
   if(isAdmin&&p.isPublished)actions+='<button class="secondary-button" data-catalogue-action="unpublish" data-product-id="'+esc(p.id)+'">Unpublish</button>';
   if(isAdmin&&status!=="archived")actions+='<button class="secondary-button" data-catalogue-action="archive" data-product-id="'+esc(p.id)+'">Archive</button>';
+  if(isAdmin)actions+='<button class="secondary-button" data-catalogue-delete="'+esc(p.id)+'">Delete unused record</button>';
   const stockQuantity=Number(p.stockQuantity||0);const stockAction='<button class="secondary-button" data-catalogue-stock="'+esc(p.id)+'" data-stock-quantity="'+stockQuantity+'">Update stock</button>';
-  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+' · '+stockQuantity+' available · '+(stockQuantity>0?'In stock':'Out of stock')+'</small><p>'+esc(p.description)+'</p><div class="catalogue-actions">'+stockAction+actions+'</div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
+  return '<article class="catalogue-row"><div><b>'+esc(p.name)+'</b><small>'+esc(p.category)+' · '+esc(status.replaceAll("_"," "))+(p.verified?' · Verified':'')+(p.paymentEnabled?' · Pay Now enabled':' · Payment disabled')+' · '+stockQuantity+' available · '+(stockQuantity>0?'In stock':'Out of stock')+'</small><p>'+esc(p.description)+'</p>'+(p.originState?'<small>Product origin: '+esc(p.originState)+'</small>':'')+(p.sellerType==="b2b_partner"?'<small>Supplier: '+esc(p.supplierBusinessName||"Approved B2B partner")+'</small>':'')+'<div class="catalogue-actions">'+stockAction+actions+'<button class="secondary-button" data-catalogue-locations="'+esc(p.id)+'">Manage dispatch locations</button></div><div class="catalogue-location-panel" data-product-locations="'+esc(p.id)+'" hidden></div></div><div class="catalogue-media-count">'+p.imageUrls.length+' / 3 images<br>'+(p.videoUrl?'Video added':'No video')+'</div></article>';
  }).join("");
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#catalogueCount").textContent="Unavailable";}
 }
@@ -216,7 +387,7 @@ document.addEventListener("submit",async event=>{
  const feedback=$("#catalogueFeedback");feedback.textContent="Saving product draft…";
  const v=Object.fromEntries(new FormData(form));
  const imageUrls=[v.image1,v.image2,v.image3].map(x=>String(x||"").trim()).filter(Boolean);
- const payload={category:v.category,name:String(v.name).trim(),description:String(v.description).trim(),imageUrls,videoUrl:String(v.videoUrl||"").trim(),brochureUrl:String(v.brochureUrl||"").trim(),stockQuantity:Number(v.stockQuantity)};
+ const payload={category:v.category,name:String(v.name).trim(),description:String(v.description).trim(),sellerType:v.sellerType||"arftech_direct",supplierBusinessName:String(v.supplierBusinessName||"").trim(),originState:String(v.originState||"").trim(),imageUrls,videoUrl:String(v.videoUrl||"").trim(),brochureUrl:String(v.brochureUrl||"").trim(),stockQuantity:Number(v.stockQuantity)};
  if(v.price)payload.price=String(v.price).trim();
  try{
   if(editingCatalogueProductId){
@@ -248,13 +419,17 @@ document.addEventListener("click",async event=>{
  const edit=event.target.closest("[data-catalogue-edit]");
  if(edit){
   try{const data=await api("/api/catalogue/products");const product=(data.products||[]).find(item=>item.id===edit.dataset.catalogueEdit);if(!product)throw new Error("Product record not found. Refresh and try again.");
-   const form=$("#catalogueProductForm");editingCatalogueProductId=product.id;form.dataset.richStockQuantity=String(product.stockQuantity??0);form.elements.category.value=product.category;form.elements.name.value=product.name;form.elements.description.value=product.description;form.elements.price.value=product.price||"";form.elements.stockQuantity.value=String(product.stockQuantity??0);form.elements.stockQuantity.disabled=true;
+   const form=$("#catalogueProductForm");editingCatalogueProductId=product.id;form.dataset.richStockQuantity=String(product.stockQuantity??0);form.elements.category.value=product.category;form.elements.sellerType.value=product.sellerType||"arftech_direct";form.elements.supplierBusinessName.value=product.supplierBusinessName||"";form.elements.originState.value=product.originState||"";form.elements.name.value=product.name;form.elements.description.value=product.description;form.elements.price.value=product.price||"";form.elements.stockQuantity.value=String(product.stockQuantity??0);form.elements.stockQuantity.disabled=true;
    ["image1","image2","image3"].forEach((name,index)=>form.elements[name].value=product.imageUrls[index]||"");form.elements.videoUrl.value=product.videoUrl||"";form.elements.brochureUrl.value=product.brochureUrl||"";
    $("#catalogueSaveButton").textContent="Save product changes";$("#cancelCatalogueEdit").hidden=false;$("#catalogueFeedback").textContent="Editing product details. Saving returns it to draft for review; stock quantity is preserved. Use Update stock to change quantity.";
    form.querySelectorAll("input[name^=image],input[name=videoUrl]").forEach(input=>input.dispatchEvent(new Event("change",{bubbles:true})));form.scrollIntoView({behavior:"smooth",block:"start"});
   }catch(error){alert(error.message);}return;
  }
  if(event.target.closest("#refreshCatalogue")){loadCatalogue();return;}
+ const locationEdit=event.target.closest("[data-location-edit]");if(locationEdit){try{const form=locationEdit.closest(".catalogue-location-panel").querySelector(".catalogue-location-form");const data=await api("/api/catalogue/products/"+encodeURIComponent(locationEdit.dataset.productId)+"/locations");const item=(data.locations||[]).find(x=>x.id===locationEdit.dataset.locationEdit);if(!item)throw new Error("Location record not found.");form.dataset.locationId=item.id;form.elements.state.value=item.state;form.elements.state.dispatchEvent(new Event("change",{bubbles:true}));setTimeout(()=>{form.elements.city.value=item.city;},100);form.elements.stockLocation.value=item.stockLocation;form.elements.dispatchPoint.value=item.dispatchPoint;form.elements.unitPrice.value=item.unitPrice;form.elements.stockQuantity.value=item.stockQuantity;form.elements.freeShipping.value=String(item.freeShipping);form.querySelector("[data-location-form-title]").textContent="Edit dispatch location";form.querySelector('button[type="submit"]').textContent="Update location";form.querySelector("[data-location-cancel]").hidden=false;}catch(error){alert(error.message);}return;}
+ const locationCancel=event.target.closest("[data-location-cancel]");if(locationCancel){const form=locationCancel.closest("form");form.reset();delete form.dataset.locationId;form.querySelector("[data-location-form-title]").textContent="Add dispatch location";form.querySelector('button[type="submit"]').textContent="Save product location";locationCancel.hidden=true;return;}
+ const locationDelete=event.target.closest("[data-location-delete]");if(locationDelete){if(!confirm("Delete this dispatch location? Locations with reservation history cannot be deleted."))return;locationDelete.disabled=true;try{await api("/api/catalogue/products/"+encodeURIComponent(locationDelete.dataset.productId)+"/locations/"+encodeURIComponent(locationDelete.dataset.locationDelete),{method:"DELETE"});await loadCatalogueLocations(locationDelete.dataset.productId);}catch(error){alert(error.message);locationDelete.disabled=false;}return;}
+ const productDelete=event.target.closest("[data-catalogue-delete]");if(productDelete){if(!confirm("Permanently delete this unused product record? Products with locations, enquiries, reservations or orders cannot be deleted; archive those instead."))return;productDelete.disabled=true;try{await api("/api/catalogue/products/"+encodeURIComponent(productDelete.dataset.catalogueDelete),{method:"DELETE"});await loadCatalogue();}catch(error){alert(error.message);productDelete.disabled=false;}return;}
  const stockButton=event.target.closest("[data-catalogue-stock]");
  if(stockButton){
   const entered=prompt("Enter the verified quantity currently available:",stockButton.dataset.stockQuantity||"0");
@@ -276,6 +451,291 @@ document.addEventListener("click",async event=>{
  catch(error){alert(error.message);button.disabled=false;}
 });
 
+
+const digitalServiceLabels={
+ NIN_VERIFICATION:"NIN verification", BVN_VERIFICATION:"BVN verification",
+ NIN_MODIFICATION:"NIN modification", BVN_MODIFICATION:"BVN modification",
+ TIN_SERVICES:"TIN services", CAC_SERVICES:"CAC services", NABTEB_PIN:"NABTEB PIN",
+ MTN_AIRTIME:"MTN airtime", AIRTEL_AIRTIME:"Airtel airtime", GLO_AIRTIME:"Glo airtime", NINE_MOBILE_AIRTIME:"9mobile airtime"
+};
+const nairaFromKobo=value=>(Number(value||0)/100).toLocaleString("en-NG",{style:"currency",currency:"NGN",minimumFractionDigits:2});
+function supplierCatalogueQualityIssues(name,code,amount,category){
+ const issues=[];
+ if(String(category||"").toLowerCase().includes("data")){
+  const capacity=value=>{const match=String(value||"").match(/(\d+(?:\.\d+)?)\s*(gb|mb)\b/i);return match?{value:Number(match[1]),unit:match[2].toLowerCase()}:null;};
+  const named=capacity(name),coded=capacity(code);
+  if(named&&coded&&named.unit===coded.unit&&named.value!==coded.value)issues.push("Plan capacity in item name differs from supplier code");
+ }
+ const namedPrice=String(name||"").match(/(?:₦|\bN\s*)([\d,]+(?:\.\d{1,2})?)/i);
+ const supplierPrice=Number(amount);
+ if(namedPrice&&Number.isFinite(supplierPrice)){
+  const stated=Number(namedPrice[1].replace(/,/g,""));
+  if(Number.isFinite(stated)&&Math.abs(stated-supplierPrice)>0.009)issues.push("Price stated in item name differs from supplier price");
+ }
+ return issues;
+}
+function digitalPricingView(){
+ if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · COMMERCIAL CONTROL</div><h2>Price versions & approval</h2><p class="panel-sub">Create a proposed supplier-cost and customer-price version. Approved versions are the only versions exposed by the private pricing feed.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh prices</button></div>'+
+ '<section class="panel"><h3>Category markup & approval</h3><p class="panel-sub">Set one percentage for a whole category. A different super administrator must approve the proposal. Category approval does not activate providers or identity services.</p><form class="admin-form" id="serviceCategoryMarkupForm"><label>Service category<select name="categoryCode" required><option value="">Choose a category</option></select></label><label>Markup percentage (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit category markup</button><span class="form-feedback" id="serviceCategoryMarkupFeedback" role="status"></span></div></form><div id="serviceCategoryRows" class="directory-wrap">Loading service categories…</div></section><section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
+ '<form class="admin-form" id="digitalPricingForm"><label>Service category<select name="serviceCategoryCode" required><option value="">Choose a category</option></select></label><label>Service<select name="serviceCode" required disabled><option value="">Choose a category first</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Pricing method<select name="pricingMode" required><option value="category_markup">Approved category markup</option><option value="fixed_override">Fixed customer-price override</option></select></label><label id="fixedCustomerPriceField" hidden>Fixed customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01"></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form><p class="note">For category markup, enter the actual supplier cost only. The customer price is calculated after the category markup is independently approved. Fixed overrides require a separate customer price.</p></section>'+
+ '<section class="panel"><div class="directory-heading"><h3>Price history</h3><span id="digitalPricingCount">Loading…</span></div><div id="digitalPricingRows" class="directory-wrap"><div class="empty-state">Loading approved and pending price versions…</div></div></section>'+
+ '<section class="panel"><div class="directory-heading"><div><h3>Live supplier catalogue</h3><p class="panel-sub">Read-only Arewa Smart catalogue. Supplier prices are reference costs, not customer prices.</p></div><div class="form-actions"><button class="small-button" id="downloadSupplierCatalogue" type="button" disabled>Download full catalogue (CSV)</button><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div></div><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
+ '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Individual service prices still require independent approval. Category markup is a separate commercial rule; provider activation and customer visibility remain separate controls. No supplier purchases or customer balance changes are initiated here.</p>';
+}
+let supplierCatalogueSnapshot = null;
+function downloadSupplierCatalogueCsv(){
+ if(!supplierCatalogueSnapshot||!Array.isArray(supplierCatalogueSnapshot.sources))return;
+ const columns=["source","category","source_status","diagnostic_code","http_status","item_name","supplier_code","supplier_price_ngn","supplier_status","network"];
+ const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const rows=[columns];
+ for(const source of supplierCatalogueSnapshot.sources){
+  const items=Array.isArray(source.items)?source.items:[];
+  if(!items.length){rows.push([source.label,source.category,source.status,source.diagnosticCode,source.httpStatus,"","","","",""]);continue;}
+  for(const item of items){
+   rows.push([source.label,source.category,source.status,source.diagnosticCode,source.httpStatus,item.name||item.plan_name||item.plan||item.description||item.title||item.service||"",item.code||item.variation_code||item.bundle||item.data_id||item.serviceID||item.service_id||"",item.price??item.amount??item.variation_amount??item.cost??"",item.is_active===true?"Active":item.is_active===false?"Inactive":item.status||"",item.network||""]);
+  }
+ }
+ const csv="\\uFEFF"+rows.map(row=>row.map(quote).join(",")).join("\\r\\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download="arftech-arewa-supplier-catalogue-"+new Date(supplierCatalogueSnapshot.checkedAt||Date.now()).toISOString().slice(0,10)+".csv";document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+}
+async function loadSupplierCatalogue(){
+ const target=$("#supplierCatalogueRows"),checked=$("#supplierCatalogueCheckedAt");if(!target)return;
+ target.innerHTML='<div class="empty-state">Reading supplier catalogue…</div>';
+ try{
+  const data=await api("/api/admin/supplier-catalogue");
+  if(checked)checked.textContent="Last checked: "+new Date(data.checkedAt).toLocaleString("en-NG")+" · Read-only";
+  supplierCatalogueSnapshot=data;
+  const downloadButton=$("#downloadSupplierCatalogue");if(downloadButton)downloadButton.disabled=false;
+  const sources=Array.isArray(data.sources)?data.sources:[];
+  if(!sources.length){target.innerHTML='<div class="empty-state">No supplier catalogue sources returned.</div>';return;}
+  const totalItems=sources.reduce((sum,source)=>sum+(Array.isArray(source.items)?source.items.length:0),0);
+  target.innerHTML='<div class="note">Returned '+totalItems+' item(s) across '+sources.length+' supplier endpoints. The CSV export includes every row returned by the API, including empty or unavailable endpoint records.</div><div class="pricing-version-list">'+sources.map(source=>{
+   const items=Array.isArray(source.items)?source.items:[];
+   const status=String(source.status||"unavailable");
+   const rows=items.map(item=>{
+    const name=item.name||item.plan_name||item.plan||item.description||item.title||item.service||"Catalogue item";
+    const code=item.code||item.variation_code||item.bundle||item.data_id||item.serviceID||item.service_id||"";
+    const amount=item.price??item.amount??item.variation_amount??item.cost;
+    const active=item.is_active===true?"Active":item.is_active===false?"Inactive":(item.status||"Supplier status not stated");
+    const qualityIssues=supplierCatalogueQualityIssues(name,code,amount,source.category);
+    const qualityNote=qualityIssues.length?'<div class="note" role="status"><b>Review required — possible catalogue mismatch</b><ul>'+qualityIssues.map(issue=>'<li>'+esc(issue)+'</li>').join("")+'</ul>Confirm the exact supplier variation before considering this item for customer pricing.</div>':"";
+    return '<div class="pricing-numbers"><div><small>Item</small><b>'+esc(String(name))+'</b></div><div><small>Supplier code</small><b>'+esc(String(code||"—"))+'</b></div><div><small>Supplier price</small><b>'+esc(amount===undefined?"Not supplied":("₦"+Number(amount).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})))+'</b></div><div><small>Supplier status</small><b>'+esc(String(active))+'</b></div></div>'+qualityNote;
+   }).join("");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(String(source.label||source.category||source.key))+'</b><small>'+esc(String(source.category||""))+' · '+items.length+' item(s)</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.replaceAll("_"," ").toUpperCase())+'</span></div>'+(rows||'<div class="empty-state">'+(status==="available"?"No item rows were returned by this supplier endpoint.":"Supplier catalogue unavailable or not configured.")+'</div>')+'</article>';
+  }).join("")+'</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Supplier catalogue unavailable: '+esc(error.message)+'</div>';if(checked)checked.textContent="Refresh failed.";}
+}
+
+const AREWA_PROVIDER_REVIEW_DEFAULTS = Object.freeze({
+ "MTN_AIRTIME": { providerCode: "101", evidenceReference: "https://api.arewasmart.com.ng/docs/airtime" },
+ "AIRTEL_AIRTIME": { providerCode: "100", evidenceReference: "https://api.arewasmart.com.ng/docs/airtime" },
+ "GLO_AIRTIME": { providerCode: "102", evidenceReference: "https://api.arewasmart.com.ng/docs/airtime" },
+ "NINE_MOBILE_AIRTIME": { providerCode: "103", evidenceReference: "https://api.arewasmart.com.ng/docs/airtime" },
+ "MTN_DATA": { providerCode: "mtn-data", evidenceReference: "https://api.arewasmart.com.ng/docs/data" },
+ "AIRTEL_DATA": { providerCode: "airtel-data", evidenceReference: "https://api.arewasmart.com.ng/docs/data" },
+ "GLO_DATA": { providerCode: "glo-data", evidenceReference: "https://api.arewasmart.com.ng/docs/data" },
+ "NINE_MOBILE_DATA": { providerCode: "etisalat-data", evidenceReference: "https://api.arewasmart.com.ng/docs/data" }
+});
+
+async function loadServiceCategories(){
+ const target=$("#serviceCategoryRows");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading category settings…</div>';
+ try{
+  const data=await api("/api/admin/service-categories");
+  const categories=Array.isArray(data.categories)?data.categories:[];
+  digitalServiceCategories=categories;
+  const categoryOptions='<option value="">Choose a category</option>'+categories.map(category=>'<option value="'+esc(category.category_code)+'">'+esc(category.display_name)+'</option>').join("");
+  const markupCategorySelect=$('#serviceCategoryMarkupForm select[name="categoryCode"]');
+  const priceCategorySelect=$('#digitalPricingForm select[name="serviceCategoryCode"]');
+  const priceServiceSelect=$('#digitalPricingForm select[name="serviceCode"]');
+  if(markupCategorySelect)markupCategorySelect.innerHTML=categoryOptions;
+  if(priceCategorySelect)priceCategorySelect.innerHTML=categoryOptions;
+  if(priceServiceSelect){priceServiceSelect.innerHTML='<option value="">Choose a category first</option>';priceServiceSelect.disabled=true;}
+  target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
+   const services=Array.isArray(category.services)?category.services:[];
+   const pending=category.proposed_markup_percent!==null&&category.proposed_markup_percent!==undefined;
+   const canApprove=pending;
+   const serviceRows=services.map(service=>{
+    const readiness=String(service.provider_readiness_status||"unverified");
+    const proposedBy=String(service.provider_readiness_proposed_by||"");
+    const canReview=readiness==="pending_review";
+    const reviewMeta=readiness==="pending_review"?' · Review proposed by '+esc(proposedBy)+' · Evidence '+esc(String(service.provider_evidence_reference||"—")):"";
+    const readinessAction=service.status==="disabled"&&(readiness==="unverified"||readiness==="rejected")
+      ?(()=>{const defaults=AREWA_PROVIDER_REVIEW_DEFAULTS[service.service_code];return '<button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'"'+(defaults?' data-provider-code="'+esc(defaults.providerCode)+'" data-evidence-reference="'+esc(defaults.evidenceReference)+'"':'')+'>Submit provider for verification</button>';})()
+      :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button>'+(proposedBy!==String(currentUser?.subject||"")?'<button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>':'')
+      :"";
+    const activationAction=service.status==="disabled"&&readiness==="verified"
+      ?'<button type="button" class="small-button" data-request-service-activation="'+esc(service.service_code)+'">Request activation</button>'
+      :service.status==="pending"?'<button type="button" class="small-button" data-approve-service-activation="'+esc(service.service_code)+'">Approve activation</button>':"";
+    return '<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(readiness)+reviewMeta+'</small>'+readinessAction+activationAction+'</div>';
+   }).join("");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>': '')+''+'</article>';
+  }).join("")+'</div>':'<div class="empty-state">No service categories are configured yet.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Category settings unavailable: '+esc(error.message)+'</div>';}
+}
+async function loadServiceApprovalAudit(){
+ const target=$("#serviceApprovalAudit");if(!target)return;
+ try{
+  const data=await api("/api/admin/service-approval-audit");
+  const rows=Array.isArray(data.decisions)?data.decisions:[];
+  target.innerHTML=rows.length?'<table class="audit-table"><thead><tr><th>Decision</th><th>Item</th><th>Proposed by</th><th>Approved by</th><th>Mode</th><th>Reason</th><th>Date</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(String(row.resource_type||"").replaceAll("_"," "))+'</td><td>'+esc(row.resource_code)+'</td><td>'+esc(row.proposed_by)+'</td><td>'+esc(row.approved_by)+'</td><td>'+esc(String(row.approval_mode||"").replaceAll("_"," "))+'</td><td>'+esc(row.reason)+'</td><td>'+esc(new Date(row.decided_at).toLocaleString("en-NG"))+'</td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No service approval decisions have been recorded yet.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Decision audit history unavailable: '+esc(error.message)+'</div>';}
+}
+async function loadServiceActivationRequests(){
+ const target=$("#serviceActivationRequests");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading pending activation requests…</div>';
+ try{
+  const data=await api("/api/admin/service-activation-requests");
+  const rows=Array.isArray(data.requests)?data.requests:[];
+  target.innerHTML=rows.length?'<table class="audit-table"><thead><tr><th>Service</th><th>Provider</th><th>Category</th><th>Readiness</th><th>Markup</th><th>Proposed</th><th>Decision</th></tr></thead><tbody>'+rows.map(row=>'<tr><td><b>'+esc(row.display_name)+'</b><small>'+esc(row.service_code)+'</small></td><td>'+esc(row.provider_code)+'</td><td>'+esc(row.category_code)+'</td><td>'+esc(row.provider_readiness_status)+'</td><td>'+esc(String(row.markup_percent??"—"))+(row.markup_percent===null?"":"%")+'</td><td>'+esc(new Date(row.created_at).toLocaleString("en-NG"))+'</td><td><div class="button-row"><button type="button" class="small-button" data-service-activation-decision="approved" data-approval-id="'+esc(row.approval_id)+'" data-service-name="'+esc(row.display_name)+'">Approve</button><button type="button" class="small-button" data-service-activation-decision="rejected" data-approval-id="'+esc(row.approval_id)+'" data-service-name="'+esc(row.display_name)+'">Reject</button></div></td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No service activation requests are waiting for Admin review.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Activation queue unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-service-activation-decision]");if(!button)return;
+ if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Administrator access is required.");return;}
+ const decision=button.dataset.serviceActivationDecision,name=button.dataset.serviceName||"this service";
+ const note=prompt(decision==="approved"?"Enter the Admin approval reason for "+name+":":"Enter the rejection reason for "+name+":");
+ if(!note||note.trim().length<3)return;
+ if(!confirm((decision==="approved"?"Approve and activate ":"Reject and return to disabled status: ")+name+"? This decision will be recorded in the approval audit history."))return;
+ button.disabled=true;
+ try{
+  await api("/api/admin/service-activation-requests/"+encodeURIComponent(button.dataset.approvalId)+"/decision",{method:"POST",body:JSON.stringify({decision,note:note.trim()})});
+  await loadServiceActivationRequests();await loadServiceCategories();await loadServiceApprovalAudit();
+ }catch(error){alert("Activation decision failed: "+error.message);button.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("#serviceCategoryMarkupForm");if(!form)return;
+ event.preventDefault();const feedback=$("#serviceCategoryMarkupFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
+ button.disabled=true;feedback.textContent="Submitting for independent approval…";
+ try{await api("/api/admin/service-categories/"+encodeURIComponent(values.categoryCode)+"/markup",{method:"POST",body:JSON.stringify({markupPercent:Number(values.markupPercent)})});feedback.textContent="Markup proposal saved as pending approval.";form.reset();await loadServiceCategories();}
+ catch(error){feedback.textContent="Could not submit markup: "+error.message;}
+ finally{button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const providerRequest=event.target.closest("[data-request-provider-review]");
+ if(providerRequest){
+  const providerCode=providerRequest.dataset.providerCode||prompt("Enter the exact configured provider code for this service:");
+  if(!providerCode)return;
+  const evidenceReference=providerRequest.dataset.evidenceReference||prompt("Enter an official supplier documentation URL or internal onboarding evidence reference. Do not enter passwords, API keys, NIN or BVN:");
+  if(!evidenceReference)return;
+  if(!confirm("Submit "+providerRequest.dataset.requestProviderReview+" to the provider-readiness review queue using provider code "+providerCode+" and the official Arewa Smart documentation reference? This submits evidence for human review; it does NOT verify the provider or enable customer purchases."))return;
+  providerRequest.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerRequest.dataset.requestProviderReview)+"/request-provider-review",{method:"POST",body:JSON.stringify({providerCode:providerCode.trim(),evidenceReference:evidenceReference.trim()})});await loadServiceCategories();}
+  catch(error){alert("Provider review request failed: "+error.message);providerRequest.disabled=false;}
+  return;
+ }
+ const providerApproval=event.target.closest("[data-approve-provider-review]");
+ if(providerApproval){
+  if(!confirm("Confirm provider readiness only after checking the referenced contract/onboarding evidence outside this screen. This does not activate the service."))return;
+  providerApproval.disabled=true;
+  try{const approvalReason=prompt("Record the reason for this provider verification decision (minimum 10 characters). Confirm that you checked the official supplier documentation.");if(!approvalReason||approvalReason.trim().length<10){providerApproval.disabled=false;return;}await api("/api/admin/service-catalog/"+encodeURIComponent(providerApproval.dataset.approveProviderReview)+"/approve-provider-review",{method:"POST",body:JSON.stringify({approvalReason:approvalReason.trim()})});await loadServiceCategories();}
+  catch(error){alert("Provider verification failed: "+error.message);providerApproval.disabled=false;}
+  return;
+ }
+ const providerRejection=event.target.closest("[data-reject-provider-review]");
+ if(providerRejection){
+  const note=prompt("Enter the reason for rejecting this provider review:");
+  if(!note)return;
+  providerRejection.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerRejection.dataset.rejectProviderReview)+"/reject-provider-review",{method:"POST",body:JSON.stringify({note:note.trim()})});await loadServiceCategories();}
+  catch(error){alert("Provider review rejection failed: "+error.message);providerRejection.disabled=false;}
+  return;
+ }
+ const request=event.target.closest("[data-request-service-activation]");
+ if(request){
+  if(!confirm("Request activation? Provider readiness must already be verified."))return;
+  request.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(request.dataset.requestServiceActivation)+"/request-activation",{method:"POST"});await loadServiceCategories();}
+  catch(error){alert("Activation request blocked: "+error.message);request.disabled=false;}
+  return;
+ }
+ const serviceApproval=event.target.closest("[data-approve-service-activation]");
+ if(serviceApproval){
+  if(!confirm("Approve this service activation? It will become eligible for customer visibility only when pricing is also approved."))return;
+  serviceApproval.disabled=true;
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(serviceApproval.dataset.approveServiceActivation)+"/approve-activation",{method:"POST"});await loadServiceCategories();}
+  catch(error){alert("Service activation approval failed: "+error.message);serviceApproval.disabled=false;}
+  return;
+ }
+ const approve=event.target.closest("[data-approve-category]");if(!approve)return;
+ const approvalReason=prompt("Record the reason for approving this markup proposal (minimum 10 characters). This does not verify providers or activate services.");if(!approvalReason||approvalReason.trim().length<10)return;
+ approve.disabled=true;
+ try{await api("/api/admin/service-categories/"+encodeURIComponent(approve.dataset.approveCategory)+"/approve",{method:"POST",body:JSON.stringify({approvalReason:approvalReason.trim()})});await loadServiceCategories();}
+ catch(error){alert("Category approval failed: "+error.message);approve.disabled=false;}
+});
+async function loadDigitalServicePricing(){
+ const target=$("#digitalPricingRows"),count=$("#digitalPricingCount");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading price versions…</div>';if(count)count.textContent="Loading…";
+ try{
+  const data=await api("/api/admin/service-pricing");
+  const rows=Array.isArray(data.prices)?data.prices:[];
+  if(count)count.textContent=rows.length+" version"+(rows.length===1?"":"s");
+  if(!rows.length){target.innerHTML='<div class="empty-state">No price versions have been recorded. Submit a proposal above to begin.</div>';return;}
+  target.innerHTML='<div class="pricing-version-list">'+rows.map(row=>{
+   const cost=Number(row.provider_cost_kobo),price=row.customer_price_kobo===null?null:Number(row.customer_price_kobo),profit=price===null?null:price-cost;
+   const margin=price>0?(profit/price*100):0,markup=price!==null&&cost>0?(profit/cost*100):0;
+   const pricingMode=row.pricing_mode==="category_markup"?"Category markup":"Fixed override";
+   const createdBy=String(row.created_by||"");
+   const canApprove=row.status==="pending"&&createdBy!==String(currentUser?.subject||"");
+   const status=String(row.status||"unknown");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(digitalServiceLabels[row.service_code]||row.service_code)+'</b><small>'+esc(new Date(row.created_at).toLocaleString("en-NG"))+' · '+esc(String(row.id||""))+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Supplier cost</small><b>'+esc(nairaFromKobo(cost))+'</b></div><div><small>Pricing method</small><b>'+esc(pricingMode)+'</b></div><div><small>Customer price</small><b>'+esc(price===null?"Calculated from approved category markup":nairaFromKobo(price))+'</b></div><div><small>Gross profit</small><b>'+esc(profit===null?"Calculated at publication":nairaFromKobo(profit))+'</b></div><div><small>Gross margin / markup</small><b>'+esc(price===null?"Calculated at publication":margin.toFixed(2)+"% / "+markup.toFixed(2)+"%")+'</b></div></div><div class="pricing-version-foot"><span>Proposed by '+esc(createdBy)+'</span><span>'+(row.approved_by?'Approved by '+esc(String(row.approved_by)):'Not approved')+'</span></div>'+(canApprove?'<button type="button" class="small-button" data-approve-digital-price="'+esc(row.id)+'">Approve this version</button>':status==="pending"&&createdBy===String(currentUser?.subject||"")?'<p class="note">Independent super-admin approval required; you cannot approve your own proposal.</p>':'')+'</article>';
+  }).join("")+'</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Price versions unavailable: '+esc(error.message)+'</div>';if(count)count.textContent="Unavailable";}
+}
+document.addEventListener("change",event=>{
+ if(event.target.matches('#digitalPricingForm select[name="serviceCategoryCode"]')){
+  const category=digitalServiceCategories.find(item=>item.category_code===event.target.value);
+  const serviceSelect=$('#digitalPricingForm select[name="serviceCode"]');
+  if(serviceSelect){
+   const services=Array.isArray(category?.services)?category.services:[];
+   serviceSelect.innerHTML='<option value="">Choose a service</option>'+services.map(service=>'<option value="'+esc(service.service_code)+'">'+esc(service.display_name)+'</option>').join("");
+   serviceSelect.disabled=!category||services.length===0;
+  }
+ }
+ if(event.target.matches('#digitalPricingForm select[name="pricingMode"]')){
+  const field=$("#fixedCustomerPriceField"),input=field?.querySelector("input");
+  const isFixed=event.target.value==="fixed_override";
+  if(field)field.hidden=!isFixed;
+  if(input)input.required=isFixed;
+ }
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("#digitalPricingForm");if(!form)return;
+ event.preventDefault();const feedback=$("#digitalPricingFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
+ const cost=Number(values.providerCostNaira),price=Number(values.customerPriceNaira),mode=values.pricingMode;
+ if(!Number.isFinite(cost)||cost<=0){feedback.textContent="Enter a valid supplier cost.";return;}
+ if(mode==="fixed_override"&&(!Number.isFinite(price)||price<cost)){feedback.textContent="Fixed customer price must be equal to or above supplier cost.";return;}
+ const toKobo=value=>Math.round(value*100);
+ button.disabled=true;feedback.textContent="Submitting pending price proposal…";
+ try{
+  const payload={providerCostKobo:toKobo(cost),pricingMode:mode};
+  if(mode==="fixed_override")payload.customerPriceKobo=toKobo(price);
+  await api("/api/admin/service-pricing/"+encodeURIComponent(values.serviceCode),{method:"POST",body:JSON.stringify(payload)});
+  feedback.textContent="Proposal saved as pending. A different super administrator must approve it.";
+  form.reset();
+  const fixedField=$("#fixedCustomerPriceField"),fixedInput=fixedField?.querySelector("input");
+  if(fixedField)fixedField.hidden=true;
+  if(fixedInput){fixedInput.required=false;fixedInput.value="";}
+  const categorySelect=$("#digitalPricingForm select[name=\"serviceCategoryCode\"]"),serviceSelect=$("#digitalPricingForm select[name=\"serviceCode\"]");
+  if(categorySelect)categorySelect.value="";
+  if(serviceSelect){serviceSelect.innerHTML='<option value="">Choose a category first</option>';serviceSelect.disabled=true;}
+  await loadDigitalServicePricing();
+ }catch(error){feedback.textContent="Could not save proposal: "+error.message;}
+ finally{button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();loadServiceCategories();return;}
+ if(event.target.closest("#refreshSupplierCatalogue")){loadSupplierCatalogue();return;}
+ if(event.target.closest("#downloadSupplierCatalogue")){downloadSupplierCatalogueCsv();return;}
+ const approve=event.target.closest("[data-approve-digital-price]");if(!approve)return;
+ if(!confirm("Approve this price version? The previously approved version for this service will be superseded."))return;
+ approve.disabled=true;
+ try{await api("/api/admin/service-pricing/"+encodeURIComponent(approve.dataset.approveDigitalPrice)+"/approve",{method:"POST"});await loadDigitalServicePricing();}
+ catch(error){alert("Approval failed: "+error.message);approve.disabled=false;}
+});
+
 function overview(){return `
  <div class="section-head"><h2>Organisation snapshot</h2><span>LIVE DATABASE METRICS</span></div>
  <div class="metric-grid">
@@ -284,6 +744,21 @@ function overview(){return `
  <div class="section-head"><h2>Operational intelligence</h2><span>LIVE · ORGANISATION SCOPED</span></div>
  <div class="overview-grid"><section class="panel"><h3>Delivery overview</h3><p class="panel-sub">Projects and tasks across authorised divisions</p><div class="empty-state" id="deliveryOverview">Live delivery metrics will load after secure sign-in.</div></section>
  <section class="panel"><h3>Executive actions</h3><p class="panel-sub">Items requiring leadership attention</p><div class="empty-state" id="executiveActions">Checking pending approvals…</div></section></div>
+ <div class="section-head"><h2>Financial position & provider balances</h2><span>READ-ONLY · VERIFIED SOURCES ONLY</span></div>
+ <section class="panel"><p class="panel-sub">Company cash, payment-provider funds and customer wallet liabilities are separate records. Unknown values are shown as unavailable, never as zero.</p>
+ <div class="metric-grid finance-position-grid">
+ <article class="metric-card"><div class="metric-label">Company cash balance</div><div class="metric-value" data-finance-status="company-cash">Not reconciled</div><div class="metric-note">Requires verified company bank and cash ledger.</div></article>
+ <article class="metric-card"><div class="metric-label">Company inflow / outflow</div><div class="metric-value" data-finance-status="company-flow">Unavailable</div><div class="metric-note">Requires a reconciled company-wide accounting period.</div></article>
+ <article class="metric-card"><div class="metric-label">Digital Services inflow / outflow</div><div class="metric-value" data-finance-status="digital-flow">Not connected</div><div class="metric-note">Requires service transactions matched to provider settlement and costs.</div></article>
+ <article class="metric-card"><div class="metric-label">Paystack merchant balance</div><div class="metric-value" data-finance-status="paystack">Connection pending</div><div class="metric-note">Read-only provider balance; not company cash.</div></article>
+ <article class="metric-card"><div class="metric-label">Arewa Smart provider wallet</div><div class="metric-value" data-finance-status="arewa">Credential pending</div><div class="metric-note">Separate supplier funding balance; no funding action here.</div></article>
+ </div><p class="note">Customer ARFTECH Wallet balances are customer liabilities and are excluded from company cash and provider balances.</p></section>
+ <div class="section-head"><h2>Finance & procurement controls</h2><span>LIVE FINANCE RECORDS · NGN</span></div>
+ <div class="metric-grid">
+ <article class="metric-card"><div class="metric-label">Pending requisitions</div><div class="metric-value placeholder" data-finance-value="pendingRequisitions">—</div><div class="metric-note" data-finance-note="pendingRequisitions">Loading verified finance records…</div></article>
+ <article class="metric-card"><div class="metric-label">Approved commitments</div><div class="metric-value placeholder" data-finance-value="approvedCommitments">—</div><div class="metric-note" data-finance-note="approvedCommitments">Loading verified finance records…</div></article>
+ <article class="metric-card"><div class="metric-label">Recorded paid expenses</div><div class="metric-value placeholder" data-finance-value="recordedSpend">—</div><div class="metric-note" data-finance-note="recordedSpend">Loading verified finance records…</div></article>
+ </div>
  <div class="section-head"><h2>Eight operating divisions</h2><span>APPROVED BUSINESS STRUCTURE</span></div><div class="division-grid">${divisionCards()}</div>`;}
 function divisionCards(){return divisions.map(d=>`<article class="division-card"><div class="division-number">${d[0]}</div><div><h3>${d[1]}</h3><p>${d[2]}</p></div></article>`).join("");}
 function divisionView(){return `<div class="section-head"><h2>Division directory</h2><span>8 DIVISIONS</span></div><div class="division-grid">${divisionCards()}</div><div class="note">Division data visibility will be filtered by the signed-in user's assigned permissions. Executive access and division-level access are enforced by the API, not by this interface.</div>`;}
@@ -302,7 +777,7 @@ function moduleView(key){
  const manage=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive","division_lead","project_manager"].includes(role)));
  const finance=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive","finance"].includes(role)));
  const leadership=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive"].includes(role)));
- const toolbar='<div class="admin-toolbar"><div><div class="eyebrow">LIVE OPERATIONS</div><h2>'+esc((moduleInfo[key]||["Workspace"])[0])+'</h2><p class="panel-sub">'+esc((moduleInfo[key]||["","Operational records"])[1])+'</p></div><div class="admin-toolbar-actions">'+(key==="reports"?'<button class="secondary-button" id="printExecutiveReport" type="button">Print / Save PDF</button><button class="secondary-button" id="exportExecutiveReport" type="button">Export CSV</button>':'')+'<button class="primary-button" id="moduleRefresh">Refresh records</button></div></div>';
+ const toolbar='<div class="admin-toolbar"><div><div class="eyebrow">LIVE OPERATIONS</div><h2>'+esc((moduleInfo[key]||["Workspace"])[0])+'</h2><p class="panel-sub">'+esc((moduleInfo[key]||["","Operational records"])[1])+'</p></div><div class="admin-toolbar-actions">'+(key==="reports"?'<button class="secondary-button" id="printExecutiveReport" type="button">Print / Save PDF</button><button class="secondary-button" id="exportExecutiveReport" type="button">Export CSV</button>':'')+(key==="crm"&&currentUser&&currentUser.roles.includes("super_admin")?'<button class="secondary-button" id="resendConnectivityCheck" type="button">Test Resend connectivity</button>':'')+'<button class="primary-button" id="moduleRefresh">Refresh records</button></div></div>';
  const division='<label>Division<select name="divisionId" data-division-select required>'+divisionOptions()+'</select></label>';
  const target='<section class="panel directory-panel"><div class="directory-heading"><h3>Live records</h3><span id="moduleRecordCount">Loading…</span></div><div id="operationalModuleData" class="directory-wrap"><div class="empty-state">Loading authorised records…</div></div></section>';
  if(key==="crm") return toolbar+(manage?'<section class="panel admin-create"><h3>Register an enquiry</h3><form class="admin-form" data-module-form="crm-enquiry"><label>Reference code<input name="referenceCode" required maxlength="40" pattern="[A-Za-z0-9-]+" placeholder="ARF-CRM-001"></label>'+division+'<label>Contact name<input name="contactName" required maxlength="160"></label><label>Contact email<input name="contactEmail" type="email" maxlength="254"></label><label>Contact phone<input name="contactPhone" maxlength="40"></label><label>Enquiry subject<input name="subject" required maxlength="240"></label><label>Source<input name="source" maxlength="80" placeholder="Website, referral, tender…"></label><button class="primary-button" type="submit">Save enquiry</button><p class="form-feedback" data-module-feedback role="status"></p></form></section>':'')+target;
@@ -361,7 +836,7 @@ async function loadOperationalModule(key){
   if(["crm","partnerships","contracts","finance","people"].includes(key))await loadWorkspaceDivisions();
   if(key==="crm"){
    const [d,follow,summaryData,quoteData,ordersData,assigneeData,supportData,feedbackData,supportPerformanceData]=await Promise.all([api("/api/crm/enquiries"),api("/api/crm/follow-ups"),api("/api/crm/reports/activity-summary"),api("/api/quotations").catch(error=>({quotations:[],error})),api("/api/orders").catch(error=>({orders:[],error})),api("/api/orders/assignees").catch(error=>({assignees:[],error})),api("/api/crm/support-tickets").catch(error=>({tickets:[],error})),api("/api/crm/support-feedback").catch(error=>({feedback:[],error})),api("/api/crm/support-performance").catch(error=>({performance:null,error}))]);const a=d.enquiries||[],fups=follow.activities||[],summary=summaryData.summary||{},quoteRows=quoteData.quotations||[],orderRows=ordersData.orders||[],assignees=assigneeData.assignees||[],supportRows=supportData.tickets||[],feedbackRows=feedbackData.feedback||[],supportPerformance=supportPerformanceData.performance,quoteByEnquiry=new Map();quoteRows.forEach(q=>{if(!quoteByEnquiry.has(q.enquiryId))quoteByEnquiry.set(q.enquiryId,[]);quoteByEnquiry.get(q.enquiryId).push(q);});$("#moduleRecordCount").textContent=a.length+" enquiries · "+fups.length+" follow-ups due";
-   target.innerHTML='<section class="crm-followup-dashboard"><div class="metric-grid"><article class="metric-card"><div class="metric-label">Open activities</div><div class="metric-value">'+esc(summary.open??0)+'</div></article><article class="metric-card"><div class="metric-label">Overdue follow-ups</div><div class="metric-value">'+esc(summary.overdue??0)+'</div></article><article class="metric-card"><div class="metric-label">Due in 7 days</div><div class="metric-value">'+esc(summary.dueNext7Days??0)+'</div></article><article class="metric-card"><div class="metric-label">Completed</div><div class="metric-value">'+esc(summary.completed??0)+'</div></article></div><h3>Follow-up attention list</h3>'+(fups.length?fups.map(x=>'<article class="crm-followup-item"><div><b>'+esc(x.subject)+'</b><p>'+esc(x.activityType.replaceAll("_"," "))+' · '+esc(x.enquiryId?"Customer enquiry":"CRM activity")+'</p><small class="'+(new Date(x.dueAt)<new Date()?"crm-overdue":"")+'">'+(new Date(x.dueAt)<new Date()?"OVERDUE · ":"Due · ")+esc(new Date(x.dueAt).toLocaleString())+'</small>'+(x.description?'<p>'+esc(x.description)+'</p>':'')+'</div><button class="small-button" type="button" data-followup-complete="'+esc(x.id)+'">Mark complete</button></article>').join(""):'<p class="empty-state">No overdue or upcoming follow-ups in the next 7 days.</p>')+'</section>'+quotationRegisterView(quoteRows)+(quoteData.error?'<div class="empty-state">Quotation storage is not available yet. Apply migrations 0030–0033 before using quotations and orders.</div>':"")+ordersRegisterView(orderRows,assignees)+(ordersData.error?'<div class="empty-state">Order records are not available until migration 0033 is applied.</div>':"")+supportPerformanceView(supportPerformance)+supportDeskView(supportRows)+supportFeedbackRegisterView(feedbackRows)+'<h3>Customer enquiries</h3>'+(a.length?a.map(x=>'<article class="crm-enquiry-card"><div class="crm-enquiry-top"><div><span class="crm-reference">'+esc(x.referenceCode)+'</span><h3>'+esc(x.contactName)+'</h3><p>'+esc(x.subject)+'</p></div><span class="crm-priority '+(x.urgency==="urgent"?"urgent":"normal")+'">'+(x.urgency==="urgent"?"URGENT":"NORMAL")+'</span></div><div class="crm-enquiry-contact"><span>'+esc(x.contactEmail||"No email")+'</span><span>'+esc(x.contactPhone||"No phone")+'</span><span>'+esc(x.purpose||"discussion")+'</span><span>'+esc(x.source||"Website / other")+'</span></div>'+(x.contactPhone?whatsappCustomerLink(x.contactPhone,"Hello "+x.contactName+", thank you for contacting ARFTECH LIMITED. We are following up on your enquiry "+x.referenceCode+" regarding "+x.subject+". Your current status is "+x.status+". Please reply here if you need further assistance."):"")+(x.customerMessage?'<div class="crm-customer-message"><b>Customer notes</b><p>'+esc(x.customerMessage)+'</p></div>':'')+'<form class="crm-enquiry-update" data-enquiry-update="'+esc(x.id)+'"><label>Status<select name="status">'+["new","qualified","proposal","won","lost","closed"].map(s=>'<option value="'+s+'"'+(x.status===s?" selected":"")+'>'+s.replaceAll("_"," ")+'</option>').join("")+'</select></label><label>Next follow-up<input name="nextActionAt" type="datetime-local" value="'+(x.nextActionAt?new Date(x.nextActionAt).toISOString().slice(0,16):"")+'"></label><button class="small-button" type="submit">Save update</button></form><button class="secondary-button" type="button" data-enquiry-timeline="'+esc(x.id)+'">Open activity timeline</button><div class="crm-activity-timeline" id="enquiry-timeline-'+esc(x.id)+'"></div><details class="crm-quote-builder"><summary>Prepare price quotation</summary><form data-quotation-form data-enquiry-id="'+esc(x.id)+'"><label>Item / service description<input name="description" required maxlength="240" value="'+esc(x.subject)+'"></label><label>Currency<select name="currency"><option value="NGN">NGN · Nigerian naira</option><option value="USD">USD · US dollar</option><option value="GBP">GBP · Pound sterling</option><option value="EUR">EUR · Euro</option></select></label><label>Quantity<input name="quantity" type="number" min="0.01" step="0.01" value="1" required></label><label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" required></label><label>Discount amount<input name="discountAmount" type="number" min="0" step="0.01" value="0"></label><label>Delivery fee<input name="deliveryFee" type="number" min="0" step="0.01" value="0"></label><label>Tax amount<input name="taxAmount" type="number" min="0" step="0.01" value="0"></label><label>Valid until<input name="validUntil" type="date"></label><label>Notes<textarea name="notes" maxlength="4000"></textarea></label><button class="primary-button" type="submit">Save quotation</button><p class="form-feedback" role="status"></p></form></details>'+(quoteByEnquiry.get(x.id)||[]).map(q=>'<div class="crm-quote-record"><div><b>'+esc(q.quoteNumber)+'</b><small>'+esc(q.currency)+' '+Number(q.totalAmount).toLocaleString()+' · '+esc(q.status.replaceAll("_"," "))+'</small></div><button class="small-button" type="button" data-quotation-preview="'+encodeURIComponent(JSON.stringify(q))+'">Preview / Print</button>'+(q.status==="pending_approval"&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<button class="small-button" data-quotation-action="approve" data-quotation-id="'+esc(q.id)+'">Approve discount</button><button class="small-button" data-quotation-action="reject" data-quotation-id="'+esc(q.id)+'">Reject quote</button>':"")+(["draft","approved"].includes(q.status)?(quoteData.emailDeliveryConfigured?'<button class="small-button" data-quotation-action="send" data-quotation-id="'+esc(q.id)+'">Send by email</button>':'<small>Email delivery not configured</small>'):"")+'</div>'+(['draft','pending_approval','approved'].includes(q.status)?'<details class="crm-quote-builder"><summary>Edit quotation</summary><form data-quotation-edit data-quotation-id="'+esc(q.id)+'" data-enquiry-id="'+esc(q.enquiryId)+'"><label>Item / service description<input name="description" required maxlength="240" value="'+esc((q.items&&q.items[0]&&q.items[0].description)||'')+'"></label><label>Quantity<input name="quantity" type="number" min="0.01" step="0.01" value="'+esc((q.items&&q.items[0]&&q.items[0].quantity)||1)+'" required></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0" step="0.01" value="'+esc((q.items&&q.items[0]&&q.items[0].unitPrice)||0)+'" required></label><label>Discount (NGN)<input name="discountAmount" type="number" min="0" step="0.01" value="'+esc(q.discountAmount)+'"></label><label>Delivery fee (NGN)<input name="deliveryFee" type="number" min="0" step="0.01" value="'+esc(q.deliveryFee)+'"></label><label>Tax (NGN)<input name="taxAmount" type="number" min="0" step="0.01" value="'+esc(q.taxAmount)+'"></label><label>Valid until<input name="validUntil" type="date" value="'+esc(q.validUntil||'')+'"></label><label>Notes<textarea name="notes" maxlength="4000">'+esc(q.notes||'')+'</textarea></label><button class="primary-button" type="submit">Save quotation changes</button><p class="form-feedback" role="status"></p></form></details>':'')+'</div>').join("")+'</article>').join(""):'<div class="empty-state">No enquiries have been recorded for your authorised scope.</div>');
+   target.innerHTML='<section class="crm-followup-dashboard"><div class="metric-grid"><article class="metric-card"><div class="metric-label">Open activities</div><div class="metric-value">'+esc(summary.open??0)+'</div></article><article class="metric-card"><div class="metric-label">Overdue follow-ups</div><div class="metric-value">'+esc(summary.overdue??0)+'</div></article><article class="metric-card"><div class="metric-label">Due in 7 days</div><div class="metric-value">'+esc(summary.dueNext7Days??0)+'</div></article><article class="metric-card"><div class="metric-label">Completed</div><div class="metric-value">'+esc(summary.completed??0)+'</div></article></div><h3>Follow-up attention list</h3>'+(fups.length?fups.map(x=>'<article class="crm-followup-item"><div><b>'+esc(x.subject)+'</b><p>'+esc(x.activityType.replaceAll("_"," "))+' · '+esc(x.enquiryId?"Customer enquiry":"CRM activity")+'</p><small class="'+(new Date(x.dueAt)<new Date()?"crm-overdue":"")+'">'+(new Date(x.dueAt)<new Date()?"OVERDUE · ":"Due · ")+esc(new Date(x.dueAt).toLocaleString())+'</small>'+(x.description?'<p>'+esc(x.description)+'</p>':'')+'</div><button class="small-button" type="button" data-followup-complete="'+esc(x.id)+'">Mark complete</button></article>').join(""):'<p class="empty-state">No overdue or upcoming follow-ups in the next 7 days.</p>')+'</section>'+quotationRegisterView(quoteRows)+(quoteData.error?'<div class="empty-state">Quotation storage is not available yet. Apply migrations 0030–0033 before using quotations and orders.</div>':"")+ordersRegisterView(orderRows,assignees)+(ordersData.error?'<div class="empty-state">Order records are not available until migration 0033 is applied.</div>':"")+supportPerformanceView(supportPerformance)+supportDeskView(supportRows)+supportFeedbackRegisterView(feedbackRows)+'<h3>Customer enquiries</h3>'+(a.length?a.map(x=>'<article class="crm-enquiry-card"><div class="crm-enquiry-top"><div><span class="crm-reference">'+esc(x.referenceCode)+'</span><h3>'+esc(x.contactName)+'</h3><p>'+esc(x.subject)+'</p></div><span class="crm-priority '+(x.urgency==="urgent"?"urgent":"normal")+'">'+(x.urgency==="urgent"?"URGENT":"NORMAL")+'</span></div><div class="crm-enquiry-contact"><span>'+esc(x.contactEmail||"No email")+'</span><span>'+esc(x.contactPhone||"No phone")+'</span><span>'+esc(x.purpose||"discussion")+'</span><span>'+esc(x.source||"Website / other")+'</span></div>'+(["WEB-8D3AE68D05","WEB-C7F0FA61E2","WEB-3F6E7FA3AB"].includes(x.referenceCode)&&currentUser&&currentUser.roles.includes("super_admin")?'<div class="crm-notification-retry"><button class="secondary-button" type="button" data-enquiry-notification-retry="'+esc(x.referenceCode)+'">Retry customer &amp; staff emails</button><span class="form-feedback" role="status" aria-live="polite"></span><small>Restricted to this approved enquiry reference and super administrators.</small></div>':'')+(x.contactPhone?whatsappCustomerLink(x.contactPhone,"Hello "+x.contactName+", thank you for contacting ARFTECH LIMITED. We are following up on your enquiry "+x.referenceCode+" regarding "+x.subject+". Your current status is "+x.status+". Please reply here if you need further assistance."):"")+(x.customerMessage?'<div class="crm-customer-message"><b>Customer notes</b><p>'+esc(x.customerMessage)+'</p></div>':'')+'<form class="crm-enquiry-update" data-enquiry-update="'+esc(x.id)+'"><label>Status<select name="status">'+["new","qualified","proposal","won","lost","closed"].map(s=>'<option value="'+s+'"'+(x.status===s?" selected":"")+'>'+s.replaceAll("_"," ")+'</option>').join("")+'</select></label><label>Next follow-up<input name="nextActionAt" type="datetime-local" value="'+(x.nextActionAt?new Date(x.nextActionAt).toISOString().slice(0,16):"")+'"></label><button class="small-button" type="submit">Save update</button></form><button class="secondary-button" type="button" data-enquiry-timeline="'+esc(x.id)+'">Open activity timeline</button><div class="crm-activity-timeline" id="enquiry-timeline-'+esc(x.id)+'"></div><details class="crm-quote-builder"><summary>Prepare price quotation</summary><form data-quotation-form data-enquiry-id="'+esc(x.id)+'"><label>Item / service description<input name="description" required maxlength="240" value="'+esc(x.subject)+'"></label><label>Currency<select name="currency"><option value="NGN">NGN · Nigerian naira</option><option value="USD">USD · US dollar</option><option value="GBP">GBP · Pound sterling</option><option value="EUR">EUR · Euro</option></select></label><label>Quantity<input name="quantity" type="number" min="0.01" step="0.01" value="1" required></label><label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" required></label><label>Discount amount<input name="discountAmount" type="number" min="0" step="0.01" value="0"></label><label>Delivery fee<input name="deliveryFee" type="number" min="0" step="0.01" value="0"></label><label>Tax amount<input name="taxAmount" type="number" min="0" step="0.01" value="0"></label><label>Valid until<input name="validUntil" type="date"></label><label>Notes<textarea name="notes" maxlength="4000"></textarea></label><button class="primary-button" type="submit">Save quotation</button><p class="form-feedback" role="status"></p></form></details>'+(quoteByEnquiry.get(x.id)||[]).map(q=>'<div class="crm-quote-record"><div><b>'+esc(q.quoteNumber)+'</b><small>'+esc(q.currency)+' '+Number(q.totalAmount).toLocaleString()+' · '+esc(q.status.replaceAll("_"," "))+'</small></div><button class="small-button" type="button" data-quotation-preview="'+encodeURIComponent(JSON.stringify(q))+'">Preview / Print</button>'+(q.status==="pending_approval"&&currentUser.roles.some(r=>["super_admin","executive"].includes(r))?'<button class="small-button" data-quotation-action="approve" data-quotation-id="'+esc(q.id)+'">Approve discount</button><button class="small-button" data-quotation-action="reject" data-quotation-id="'+esc(q.id)+'">Reject quote</button>':"")+(["draft","approved"].includes(q.status)?(quoteData.emailDeliveryConfigured?'<button class="small-button" data-quotation-action="send" data-quotation-id="'+esc(q.id)+'">Send by email</button>':'<small>Email delivery not configured</small>'):"")+'</div>'+(['draft','pending_approval','approved'].includes(q.status)?'<details class="crm-quote-builder"><summary>Edit quotation</summary><form data-quotation-edit data-quotation-id="'+esc(q.id)+'" data-enquiry-id="'+esc(q.enquiryId)+'"><label>Item / service description<input name="description" required maxlength="240" value="'+esc((q.items&&q.items[0]&&q.items[0].description)||'')+'"></label><label>Quantity<input name="quantity" type="number" min="0.01" step="0.01" value="'+esc((q.items&&q.items[0]&&q.items[0].quantity)||1)+'" required></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0" step="0.01" value="'+esc((q.items&&q.items[0]&&q.items[0].unitPrice)||0)+'" required></label><label>Discount (NGN)<input name="discountAmount" type="number" min="0" step="0.01" value="'+esc(q.discountAmount)+'"></label><label>Delivery fee (NGN)<input name="deliveryFee" type="number" min="0" step="0.01" value="'+esc(q.deliveryFee)+'"></label><label>Tax (NGN)<input name="taxAmount" type="number" min="0" step="0.01" value="'+esc(q.taxAmount)+'"></label><label>Valid until<input name="validUntil" type="date" value="'+esc(q.validUntil||'')+'"></label><label>Notes<textarea name="notes" maxlength="4000">'+esc(q.notes||'')+'</textarea></label><button class="primary-button" type="submit">Save quotation changes</button><p class="form-feedback" role="status"></p></form></details>':'')+'</div>').join("")+'</article>').join(""):'<div class="empty-state">No enquiries have been recorded for your authorised scope.</div>');
    orderRows.forEach(order=>loadOrderCases(order.id));
   }else if(key==="partnerships"){
    const [p,o,v]=await Promise.all([api("/api/partnerships/partners"),api("/api/partnerships/opportunities"),api("/api/partnerships/proposals")]);
@@ -388,6 +863,66 @@ async function loadOperationalModule(key){
 }
 document.addEventListener("click",async event=>{
  const done=event.target.closest("[data-followup-complete]");if(done){done.disabled=true;try{await api("/api/crm/activities/"+encodeURIComponent(done.dataset.followupComplete),{method:"PATCH",body:JSON.stringify({completed:true})});done.closest(".crm-followup-item").remove();}catch(error){done.disabled=false;alert(error.message);}return;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("#resendConnectivityCheck");
+ if(!button)return;
+ if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Super administrator access is required.");return;}
+ if(!confirm("Check connectivity to Resend using the configured server secret? This performs an authenticated GET only. No email will be sent and no customer enquiry will be changed."))return;
+ button.disabled=true;
+ const original=button.textContent;
+ button.textContent="Checking Resend…";
+ let feedback=$("#resendConnectivityFeedback");
+ if(!feedback){feedback=document.createElement("span");feedback.id="resendConnectivityFeedback";feedback.className="form-feedback";button.insertAdjacentElement("afterend",feedback);}
+ feedback.textContent="Checking authenticated Resend API connectivity…";
+ try{
+  const result=await api("/api/catalogue/email/connectivity-check",{method:"POST",body:JSON.stringify({})});
+  const timeout=result.timeoutSignal||{};
+  const network=result.workerNetwork||{};
+  const resend=result.resendApi||{};
+  const detail=item=>(Number.isInteger(item.httpStatus)?" · HTTP "+item.httpStatus:"")+(item.providerErrorCode?" · "+String(item.providerErrorCode):"")+(item.errorName?" · "+String(item.errorName):"")+(item.causeName?" · cause "+String(item.causeName):"")+(item.causeCode?" · code "+String(item.causeCode):"");
+  const networkText=network.status==="reachable"?"General HTTPS: reachable"+detail(network):network.status==="http_error"?"General HTTPS: endpoint responded with an HTTP error"+detail(network):"General HTTPS: "+String(network.status||"diagnostic unavailable")+detail(network);
+  const resendText=resend.status==="accepted"?"Resend: API reachable; authenticated domains request accepted"+detail(resend):resend.status==="provider_rejected"?"Resend: API reachable, but provider rejected the request"+detail(resend):"Resend: "+String(resend.status||"diagnostic unavailable")+detail(resend);
+  const timeoutText=timeout.created===true?"Timeout signal: created":"Timeout signal: creation failed"+(timeout.errorName?" · "+String(timeout.errorName):"");
+  feedback.textContent=timeoutText+" | "+networkText+" | "+resendText+". No email sent.";
+ }catch(error){feedback.textContent="Connectivity check failed: "+(error.message||"request unavailable")+". No email sent.";}
+ finally{button.disabled=false;button.textContent=original;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-enquiry-notification-retry]");
+ if(!button)return;
+ const card=button.closest(".crm-enquiry-card");
+ const referenceCode=button.dataset.enquiryNotificationRetry;
+ const feedback=button.parentElement?.querySelector(".form-feedback");
+ if(!card||!referenceCode||!confirm("Retry the customer acknowledgement and ARFTECH staff notification for enquiry "+referenceCode+" only? No new enquiry will be created."))return;
+ button.disabled=true;
+ if(feedback)feedback.textContent="Retrying both notification channels…";
+ try{
+  const result=await api("/api/catalogue/enquiries/"+encodeURIComponent(referenceCode)+"/notifications/retry",{method:"POST",body:JSON.stringify({customerAcknowledgement:true,staffNotification:true})});
+  const delivery=result.delivery||result;
+  const customer=delivery.customerAcknowledgementSent===true;
+  const staff=delivery.staffNotificationSent===true;
+  const diagnosticLabel=diagnostic=>{
+   if(!diagnostic||typeof diagnostic!=="object")return "not confirmed (diagnostic unavailable)";
+   const status=String(diagnostic.status||"not_confirmed");
+   if(status==="accepted")return "provider accepted"+(Number.isInteger(diagnostic.httpStatus)?" (HTTP "+diagnostic.httpStatus+")":"");
+   if(status==="provider_rejected")return "provider rejected"+(Number.isInteger(diagnostic.httpStatus)?" (HTTP "+diagnostic.httpStatus+")":"")+(diagnostic.providerErrorCode?" · "+String(diagnostic.providerErrorCode):"");
+   if(status==="invalid_provider_response")return "provider response missing message ID"+(Number.isInteger(diagnostic.httpStatus)?" (HTTP "+diagnostic.httpStatus+")":"");
+   if(status==="transport_timeout")return "request timed out"+(diagnostic.errorName?" · "+String(diagnostic.errorName):"");
+   if(status==="transport_error")return "network/transport error"+(diagnostic.errorName?" · "+String(diagnostic.errorName):"");
+   if(status==="missing_recipient")return "recipient address missing";
+   if(status==="not_requested")return "not requested";
+   return "not confirmed";
+  };
+  const customerDetail=diagnosticLabel(delivery.customerAcknowledgementDiagnostic);
+  const staffDetail=diagnosticLabel(delivery.staffNotificationDiagnostic);
+  if(feedback)feedback.textContent="Delivery diagnostics — customer acknowledgement: "+customerDetail+"; staff notification: "+staffDetail+". Provider acceptance does not confirm inbox delivery.";
+  button.textContent="Retry completed";
+  button.disabled=true;
+ }catch(error){
+  if(feedback)feedback.textContent=error.message==="notification_already_confirmed"?"A successful notification for this channel is already recorded.":error.message==="approved_enquiry_not_found"?"The approved enquiry was not found in this organisation.":(error.message||"Notification retry failed.")+". No new enquiry was created.";
+  button.disabled=false;
+ }
 });
 document.addEventListener("click",async event=>{
  const button=event.target.closest("[data-enquiry-timeline]");if(!button)return;
@@ -650,7 +1185,76 @@ document.addEventListener("submit",async event=>{const form=event.target;if(form
 document.addEventListener("change",event=>{if(event.target.matches('#createTaskForm select[name="divisionId"]'))refreshTaskProjectOptions();if(event.target.id==="taskStatusFilter")renderTaskDirectory();});
 document.addEventListener("click",async event=>{const button=event.target.closest("button");if(!button)return;if(button.id==="refreshProjects"){loadProjectsWorkspace();return;}if(button.id==="refreshTasks"){loadTasksWorkspace();return;}if(button.classList.contains("task-save")){const id=button.dataset.taskId,select=document.querySelector('[data-task-status="'+CSS.escape(id)+'"]');if(!select)return;button.disabled=true;try{await api("/api/tasks/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:select.value})});await loadTasksWorkspace();if(currentUser?.roles?.some(r=>["super_admin","executive"].includes(r)))await loadExecutiveOverview();}catch(error){alert(error.message);}finally{button.disabled=false;}}});
 document.addEventListener("submit",async event=>{
- const form=event.target.closest(".store-delivery-quote-form");
+ const recordEdit=event.target.closest("[data-store-record-edit]");
+ if(recordEdit){
+  event.preventDefault();const feedback=recordEdit.querySelector(".form-feedback"),button=recordEdit.querySelector('button[type="submit"]');
+  const v=Object.fromEntries(new FormData(recordEdit));
+  if(recordEdit.dataset.storeRecordEdit==="delivery-rates"){v.amountNaira=String(v.amountNaira).trim();}
+  if(recordEdit.dataset.storeRecordEdit==="delivery-agreements"){
+   v.minimumUnits=Number(v.minimumUnits);v.maximumUnits=v.maximumUnits?Number(v.maximumUnits):null;
+  }
+  if(recordEdit.dataset.storeRecordEdit==="logistics-partners"){
+   v.serviceAreas=Array.from(recordEdit.elements.serviceAreas.selectedOptions).map(x=>x.value);
+   v.serviceLgas=Array.from(recordEdit.elements.serviceLgas.selectedOptions).map(x=>x.value);
+   v.serviceLevels=Array.from(recordEdit.elements.serviceLevels.selectedOptions).map(x=>x.value);
+  }
+  button.disabled=true;feedback.textContent="Saving changes…";
+  try{
+   await api("/api/store-fulfilment/"+recordEdit.dataset.storeRecordEdit+"/"+encodeURIComponent(recordEdit.dataset.recordId),{method:"PATCH",body:JSON.stringify(v)});
+   feedback.textContent="Changes saved.";
+   if(recordEdit.dataset.storeRecordEdit==="delivery-rates")await loadDeliveryRates();
+   else if(recordEdit.dataset.storeRecordEdit==="delivery-agreements")await loadDeliveryAgreements();
+   else await loadStoreGovernance();
+  }catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
+ const agreementForm=event.target.closest("#deliveryAgreementForm");
+ if(agreementForm){
+  event.preventDefault();const feedback=$("#deliveryAgreementFeedback"),button=agreementForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(agreementForm));
+  v.minimumUnits=Number(v.minimumUnits);v.maximumUnits=v.maximumUnits?Number(v.maximumUnits):null;
+  button.disabled=true;feedback.textContent="Registering agreement pending approval…";
+  try{await api("/api/store-fulfilment/delivery-agreements",{method:"POST",body:JSON.stringify(v)});feedback.textContent="Agreement registered pending executive approval.";agreementForm.reset();await loadDeliveryAgreements();}
+  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
+ const bulkQuoteForm=event.target.closest("#bulkDeliveryQuoteForm");
+ if(bulkQuoteForm){
+  event.preventDefault();const feedback=$("#bulkDeliveryQuoteFeedback"),button=bulkQuoteForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(bulkQuoteForm));
+  v.quantity=Number(v.quantity);button.disabled=true;feedback.textContent="Checking approved agreement…";
+  try{const data=await api("/api/store-fulfilment/bulk-delivery-quote",{method:"POST",body:JSON.stringify(v)});const q=data.quote;feedback.textContent="Eligible contract quote: ₦"+(Number(q.total_kobo)/100).toLocaleString("en-NG",{minimumFractionDigits:2})+" for "+q.quantity+" units. This is a staff calculation, not customer acceptance or payment.";}
+  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
+ const collectionForm=event.target.closest("#collectionPointForm");
+ if(collectionForm){
+  event.preventDefault();const feedback=$("#collectionPointFeedback"),button=collectionForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(collectionForm));
+  button.disabled=true;feedback.textContent="Registering inactive collection point…";
+  try{await api("/api/store-fulfilment/collection-points",{method:"POST",body:JSON.stringify(v)});feedback.textContent="Registered pending executive approval.";collectionForm.reset();await loadStoreGovernance();}
+  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
+ const partnerForm=event.target.closest("#logisticsPartnerForm");
+ if(partnerForm){
+  event.preventDefault();const feedback=$("#logisticsPartnerFeedback"),button=partnerForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(partnerForm));
+  v.serviceAreas=Array.from(partnerForm.elements.serviceAreas.selectedOptions).map(o=>o.value);
+  v.serviceLgas=Array.from(partnerForm.elements.serviceLgas.selectedOptions).map(o=>o.value);
+  v.serviceLevels=Array.from(partnerForm.elements.serviceLevels.selectedOptions).map(o=>o.value);
+  button.disabled=true;feedback.textContent="Registering inactive logistics partner…";
+  try{await api("/api/store-fulfilment/logistics-partners",{method:"POST",body:JSON.stringify(v)});feedback.textContent="Registered pending executive approval.";partnerForm.reset();await loadStoreGovernance();}
+  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  return;
+ }
+ const rateForm=event.target.closest("#deliveryRateForm");
+  if(rateForm){
+   event.preventDefault();const feedback=$("#deliveryRateFeedback"),button=rateForm.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(rateForm));
+   const eta=String(v.etaLabel||"").trim(),evidence=String(v.etaEvidence||"").trim();
+   if(Boolean(eta)!==Boolean(evidence)){feedback.textContent="Provide evidence whenever you add an ETA.";return;}
+   button.disabled=true;feedback.textContent="Saving rate securely…";
+   try{await api("/api/store-fulfilment/delivery-rates",{method:"POST",body:JSON.stringify({dispatchState:String(v.dispatchState).trim(),destinationState:String(v.destinationState).trim(),dispatchLga:String(v.dispatchLga||"").trim(),destinationLga:String(v.destinationLga||"").trim(),amountNaira:String(v.amountNaira).trim(),etaLabel:eta||undefined,etaEvidence:evidence||undefined})});feedback.textContent="Rate saved.";rateForm.reset();await loadDeliveryRates();}
+   catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+   return;
+  }
+  const form=event.target.closest(".store-delivery-quote-form");
  if(!form)return;
  event.preventDefault();
  const feedback=form.querySelector("[data-quote-feedback]");
@@ -667,7 +1271,9 @@ document.addEventListener("submit",async event=>{
   notes:String(values.notes||"").trim(),
   validForMinutes:Number(values.validForMinutes||30),
  };
- if(Boolean(payload.eta)!==Boolean(payload.etaEvidence)){feedback.textContent="Add ETA evidence when providing an estimated delivery time.";return;}
+ const freeQuote=Number(payload.amountNaira)===0;
+ if(!freeQuote&&(!payload.eta||payload.etaEvidence.length<8)){feedback.textContent="Paid Normal delivery quotes require an ETA and at least 8 characters of confirmation evidence. Approved free delivery does not require an ETA.";return;}
+ if(freeQuote&&(payload.eta||payload.etaEvidence)){feedback.textContent="Leave ETA fields empty for an approved free-delivery quote.";return;}
  submit.disabled=true;feedback.textContent="Submitting secure quotation…";
  try{
   await api("/api/store-fulfilment/orders/"+encodeURIComponent(form.dataset.orderId)+"/delivery-quote",{method:"POST",body:JSON.stringify(payload)});
@@ -676,8 +1282,9 @@ document.addEventListener("submit",async event=>{
  }catch(error){feedback.textContent=error.message;submit.disabled=false;}
 });
 document.addEventListener("click",event=>{
- if(event.target.closest("#refreshStoreFulfilment"))loadStoreFulfilment();
+ if(event.target.closest("#refreshStoreFulfilment")){loadStoreFulfilment();loadStoreReceiptStatus();}
 });
+
 document.querySelectorAll(".nav-item").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-NG",{weekday:"short",day:"numeric",month:"short",year:"numeric"}).format(new Date());
@@ -697,7 +1304,7 @@ async function api(path,options={}){
  const response=await fetch(path,{...options,headers,credentials:"same-origin",cache:"no-store"});
  if(response.status===204)return null;
  const data=await response.json().catch(()=>({}));
- if(!response.ok){const fieldErrors=data.details?.fieldErrors;const detailText=fieldErrors&&typeof fieldErrors==="object"?Object.entries(fieldErrors).flatMap(([field,issues])=>(Array.isArray(issues)?issues:[]).map(issue=>field+": "+String(issue))).join("; "):"";throw new Error(detailText?(data.error||"Request failed")+": "+detailText:(data.error||"Request failed ("+response.status+")"));}
+ if(!response.ok){const fieldErrors=data.details?.fieldErrors;const detailText=fieldErrors&&typeof fieldErrors==="object"?Object.entries(fieldErrors).flatMap(([field,issues])=>(Array.isArray(issues)?issues:[]).map(issue=>field+": "+String(issue))).join("; "):"";const provider=data.provider;const providerDiagnostic=provider&&Number.isInteger(provider.status)&&provider.status>=400&&provider.status<=599&&typeof provider.code==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(provider.code)?" (email provider HTTP "+provider.status+": "+provider.code+")":"";const diagnostic=data.diagnostic&&typeof data.diagnostic.name==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(data.diagnostic.name)?" (diagnostic: "+data.diagnostic.name+(typeof data.diagnostic.code==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(data.diagnostic.code)?"/"+data.diagnostic.code:"")+(typeof data.diagnostic.message==="string"&&data.diagnostic.message.length>0&&data.diagnostic.message.length<=240?": "+data.diagnostic.message:"")+(typeof data.diagnostic.location==="string"&&data.diagnostic.location.length>0&&data.diagnostic.location.length<=600?"; location: "+data.diagnostic.location:"")+")":"";const requestId=typeof data.requestId==="string"&&/^[0-9a-f-]{36}$/i.test(data.requestId)?data.requestId:response.headers.get("X-Request-Id");const requestDiagnostic=typeof requestId==="string"&&/^[0-9a-f-]{36}$/i.test(requestId)?" (request ID: "+requestId+")":"";throw new Error(detailText?(data.error||"Request failed")+": "+detailText+requestDiagnostic:(data.error?(data.error+diagnostic+providerDiagnostic+requestDiagnostic):"Request failed ("+response.status+")"+diagnostic+requestDiagnostic));}
  return data;
 }
 function setAuthenticated(user){
@@ -708,6 +1315,8 @@ function setAuthenticated(user){
  document.querySelectorAll(".readiness-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".store-fulfilment-only").forEach(el=>el.hidden=!(user&&user.roles.some(r=>["super_admin","executive","division_lead","staff"].includes(r))));
+ document.querySelectorAll(".pricing-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
+ document.querySelectorAll(".customer-addresses-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
 }
 async function refreshIdentity(){
  try{
@@ -728,6 +1337,10 @@ async function refreshIdentity(){
  }
 }
 
+
+// Restore the authenticated session immediately after defining the auth client.
+// This prevents optional workspace setup below from delaying identity detection.
+void refreshIdentity();
 
 const notificationPreferenceLabels={
  crm_follow_up_due:["CRM follow-up reminders","Activities assigned to you that are due soon."],
@@ -814,6 +1427,8 @@ async function loadExecutiveOverview(){
   const data=await api("/api/executive/overview");
   executiveOverviewData=data;
   if($("#viewContent")&&$("#viewContent").querySelector("[data-overview-value]"))renderExecutiveOverview(data);
+  loadExecutiveFinanceSnapshot();
+  loadExecutiveProviderBalances();
  }catch(error){
   executiveOverviewData=null;
   const delivery=$("#deliveryOverview");
@@ -823,14 +1438,81 @@ async function loadExecutiveOverview(){
   document.querySelectorAll("[data-overview-note]").forEach(el=>el.textContent="Live data unavailable");
  }
 }
+async function loadExecutiveFinanceSnapshot(){
+ const values=document.querySelectorAll("[data-finance-value]");
+ if(!values.length)return;
+ try{
+  const response=await api("/api/finance/summary?currency=NGN");
+  const summary=response.summary||{};
+  const money=value=>"₦"+Number(value||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const rows={pendingRequisitions:String(summary.pendingRequisitions??0),approvedCommitments:money(summary.approvedCommitments),recordedSpend:money(summary.recordedSpend)};
+  Object.entries(rows).forEach(([key,value])=>{
+   const target=document.querySelector('[data-finance-value="'+key+'"]');
+   const note=document.querySelector('[data-finance-note="'+key+'"]');
+   if(target){target.textContent=value;target.classList.remove("placeholder");}
+   if(note)note.textContent="Verified organisation-scoped finance records";
+  });
+ }catch(error){
+  document.querySelectorAll("[data-finance-value]").forEach(el=>{el.textContent="Unavailable";el.classList.remove("placeholder");});
+  document.querySelectorAll("[data-finance-note]").forEach(el=>el.textContent="Finance summary could not be verified for this session.");
+ }
+}
+async function loadExecutiveProviderBalances(){
+ const paystackTarget=document.querySelector('[data-finance-status="paystack"]');
+ const paystackNote=paystackTarget?.parentElement?.querySelector(".metric-note");
+ const arewaTarget=document.querySelector('[data-finance-status="arewa"]');
+ const arewaNote=arewaTarget?.parentElement?.querySelector(".metric-note");
+ if(!paystackTarget&&!arewaTarget)return;
+ try{
+  const response=await api("/api/admin/provider-accounts");
+  const paystack=response.paystack||{};
+  if(paystackTarget){
+   if(paystack.status==="available"&&Array.isArray(paystack.balances)&&paystack.balances.length){
+    const formatted=paystack.balances.map(row=>{
+     const amount=Number(row.balance);
+     if(!Number.isFinite(amount)||amount<0)throw new Error("invalid_paystack_balance");
+     const currency=typeof row.currency==="string"&&/^[A-Z]{3}$/.test(row.currency)?row.currency:"NGN";
+     return new Intl.NumberFormat("en-NG",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
+    });
+    paystackTarget.textContent=formatted.join(" · ");
+    if(paystackNote)paystackNote.textContent="Verified read-only Paystack merchant balance"+(formatted.length>1?"s":"")+" · not company cash";
+   }else if(paystack.status==="not_configured"){
+    paystackTarget.textContent="Credential not configured";
+    if(paystackNote)paystackNote.textContent="The production API did not receive the Paystack secret.";
+   }else{
+    paystackTarget.textContent="Unavailable";
+    if(paystackNote)paystackNote.textContent="Paystack merchant balance could not be verified. Check live API balance-read access.";
+   }
+  }
+  const provider=response.arewaSmart||{};
+  if(arewaTarget){
+   if(provider.status==="available"&&provider.balance!==undefined&&provider.balance!==null){
+    const amount=Number(provider.balance);
+    if(!Number.isFinite(amount)||amount<0)throw new Error("invalid_provider_balance");
+    const currency=typeof provider.currency==="string"&&/^[A-Z]{3}$/.test(provider.currency)?provider.currency:"NGN";
+    arewaTarget.textContent=new Intl.NumberFormat("en-NG",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(amount);
+    if(arewaNote)arewaNote.textContent="Verified read-only Arewa Smart wallet balance · "+(provider.accountStatus||"status unknown");
+   }else if(provider.status==="not_configured"){
+    arewaTarget.textContent="Credential not configured";
+    if(arewaNote)arewaNote.textContent="The production API did not receive the Arewa Smart credential.";
+   }else{
+    arewaTarget.textContent="Unavailable";
+    if(arewaNote)arewaNote.textContent="Arewa Smart wallet balance could not be verified. Catalogue access does not confirm wallet access.";
+   }
+  }
+ }catch(error){
+  if(paystackTarget){paystackTarget.textContent="Unavailable";if(paystackNote)paystackNote.textContent="Read-only Paystack balance check failed for this session.";}
+  if(arewaTarget){arewaTarget.textContent="Unavailable";if(arewaNote)arewaNote.textContent="Read-only supplier balance check failed for this session.";}
+ }
+}
 function administrationView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">ACCESS GOVERNANCE</div><h2>People & permissions</h2><p class="panel-sub">Provision authorised identities, manage roles and suspend access.</p></div><button class="primary-button" id="refreshUsers">Refresh directory</button></div>'+
  '<section class="panel admin-create"><h3>Provision an existing identity</h3><p class="panel-sub">Use the exact OIDC subject from the selected identity provider. This does not create an identity-provider account.</p>'+
  '<form id="createUserForm" class="admin-form"><label>Identity subject<input name="identitySubject" required maxlength="255" placeholder="Exact provider subject (sub)"></label>'+
  '<label>Full name<input name="displayName" required maxlength="160" placeholder="User display name"></label><label>Work email<input name="email" type="email" required maxlength="320" placeholder="name@company.com"></label>'+
- '<label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select></label>'+
- '<label>Division ID <span class="muted">(required for division lead)</span><input name="divisionId" maxlength="120" placeholder="Existing active division ID"></label><button class="primary-button" type="submit">Provision user</button><p class="form-feedback" id="createUserFeedback" role="status"></p></form></section>'+
- '<section class="panel admin-create"><h3>Invite a team member</h3><p class="panel-sub">Create a time-limited onboarding record. If Resend is configured, the invitation email is sent automatically; otherwise the screen provides a secure manual-delivery fallback. Use a mailbox you control for the agreed delivery test.</p><form id="inviteUserForm" class="admin-form"><label>Work email<input name="email" type="email" required maxlength="320"></label><label>Initial role<select name="role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option></select></label><label>Division ID (required for division lead)<input name="divisionId" maxlength="120"></label><label>Validity<select name="expiresInHours"><option value="24">24 hours</option><option value="72" selected>3 days</option><option value="168">7 days</option></select></label><button class="primary-button" type="submit">Create invitation / send email</button><p class="form-feedback" id="inviteUserFeedback" role="status"></p></form></section><section class="panel directory-panel"><div class="directory-heading"><h3>Onboarding invitations</h3><span id="invitationCount">Loading...</span></div><div id="invitationDirectory" class="directory-wrap"></div></section><section class="panel directory-panel"><div class="directory-heading"><h3>Organisation user directory</h3><span id="userCount">Loading…</span></div><div id="userDirectory" class="directory-wrap"><div class="empty-state">Loading authorised user records…</div></div></section>'+
+ '<label>Initial role<select name="role" required><option value="" disabled selected>Choose initial role</option><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select></label>'+
+ '<label>Division ID <span class="muted">(required only for Division lead)</span><input name="divisionId" maxlength="120" placeholder="Existing active division ID"><small class="muted">Use the ID of an existing active division, not its display name. Leave blank for every other role.</small></label><button class="primary-button" type="submit">Provision user</button><p class="form-feedback" id="createUserFeedback" role="status"></p></form></section>'+
+ '<section class="panel admin-create"><h3>Invite a team member</h3><p class="panel-sub">Create a time-limited onboarding record. If Resend is configured, the invitation email is sent automatically; otherwise the screen provides a secure manual-delivery fallback. Use a mailbox you control for the agreed delivery test.</p><form id="inviteUserForm" class="admin-form"><label>Work email<input name="email" type="email" required maxlength="320"></label><label>Initial role<select name="role" required><option value="" disabled selected>Choose initial role</option><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option></select></label><label>Division ID (required only for Division lead)<input name="divisionId" maxlength="120" placeholder="Existing active division ID"><small class="muted">Use an existing active division ID. Leave blank for other roles.</small></label><label>Validity<select name="expiresInHours"><option value="24">24 hours</option><option value="72" selected>3 days</option><option value="168">7 days</option></select></label><button class="primary-button" type="submit">Create invitation / send email</button><p class="form-feedback" id="inviteUserFeedback" role="status"></p></form></section><section class="panel admin-create"><h3>Role permissions guide</h3><p class="panel-sub">Role labels describe intended scope. Actual access is enforced by the server and organisation membership.</p><div class="role-guide"><p><b>Super administrator:</b> organisation-wide account, invitation and security administration. Assign only with independent approval.</p><p><b>Executive:</b> leadership visibility and authorised executive operations; not automatically a super administrator.</p><p><b>Division lead:</b> manages work within the assigned active division.</p><p><b>Project manager:</b> coordinates assigned projects and delivery work.</p><p><b>Finance:</b> authorised finance, budget and procurement work within configured controls.</p><p><b>Staff:</b> standard internal operational access within assigned permissions.</p><p><b>Client / partner:</b> restricted external relationship access; no internal administration authority.</p></div><p class="panel-sub">Only super administrators can manage user accounts and invitations. The API enforces permissions; hiding a menu item is not a security boundary.</p></section><section class="panel directory-panel"><div class="directory-heading"><h3>Onboarding invitations</h3><span id="invitationCount">Loading...</span></div><div id="invitationDirectory" class="directory-wrap"></div></section><section class="panel directory-panel"><div class="directory-heading"><h3>Organisation user directory</h3><span id="userCount">Loading…</span></div><div id="userDirectory" class="directory-wrap"><div class="empty-state">Loading authorised user records…</div></div></section>'+
  '<div class="note"><b>Security:</b> Only verified, pre-existing identity-provider accounts should be provisioned. Role changes are audited. Never assign super-admin without independent approval.</div>';
 }
 async function loadInvitations(){
@@ -840,11 +1522,11 @@ async function loadInvitations(){
   $("#invitationCount").textContent=items.length+" records";target.textContent="";
   if(!items.length){target.textContent="No invitations have been issued.";return;}
   const table=document.createElement("table");table.className="user-table";
-  const head=document.createElement("thead");head.innerHTML="<tr><th>Recipient</th><th>Roles</th><th>Expires</th><th>Status</th><th>Email</th><th>Action</th></tr>";table.appendChild(head);
+  const head=document.createElement("thead");head.innerHTML="<tr><th>Invitation reference</th><th>Recipient</th><th>Roles</th><th>Expires</th><th>Status</th><th>Email</th><th>Action</th></tr>";table.appendChild(head);
   const body=document.createElement("tbody");
   items.forEach(item=>{
    const tr=document.createElement("tr");tr.dataset.invitationId=item.id;
-   [item.email,roleLabel(item.roles),new Date(item.expires_at).toLocaleString(),item.status.toUpperCase(),(item.email_delivery_status||"not_configured").replaceAll("_"," ").toUpperCase()].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
+   [item.id,item.email,roleLabel(item.roles),new Date(item.expires_at).toLocaleString(),item.status.toUpperCase(),(item.email_delivery_status||"not_configured").replaceAll("_"," ").toUpperCase()].forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});
    const action=document.createElement("td");
    if(item.status==="pending"){const revoke=document.createElement("button");revoke.className="small-button invitation-revoke";revoke.textContent="Revoke";action.appendChild(revoke);}
    tr.appendChild(action);body.appendChild(tr);
@@ -860,9 +1542,9 @@ async function loadUsers(){
   $("#userCount").textContent=users.length+" users";
   if(!users.length){target.innerHTML='<div class="empty-state">No provisioned users found for this organisation.</div>';return;}
   target.innerHTML='<table class="user-table"><thead><tr><th>Person</th><th>Identity</th><th>Roles</th><th>Membership</th><th>Access controls</th></tr></thead><tbody>'+
-   users.map(u=>'<tr data-user-id="'+esc(u.id)+'"><td><b>'+esc(u.display_name)+'</b><small>'+esc(u.email)+'</small></td><td><code>'+esc(u.identity_subject)+'</code></td><td>'+esc(roleLabel(u.roles))+'</td>'+
+   users.map(u=>'<tr data-user-id="'+esc(u.id)+'"><td><b>'+esc(u.display_name)+'</b><small>'+esc(u.email)+'</small></td><td><code>'+esc(u.id)+'</code></td><td><code>'+esc(u.identity_subject)+'</code></td><td>'+esc(roleLabel(u.roles))+'</td>'+
    '<td><span class="membership-pill '+(u.membership_status==="active"&&u.is_active?"active":"suspended")+'">'+(u.membership_status==="active"&&u.is_active?"ACTIVE":"SUSPENDED")+'</span></td>'+
-   '<td><div class="user-actions"><select class="role-choice" aria-label="New role"><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select><input class="division-choice" aria-label="Division ID" placeholder="Division ID"><button class="small-button role-save">Update role</button><button class="small-button session-list">Sessions</button><button class="small-button status-toggle" data-active="'+(u.membership_status==="active"&&u.is_active?"false":"true")+'">'+(u.membership_status==="active"&&u.is_active?"Suspend":"Activate")+'</button></div></td></tr>').join("")+
+   '<td><div class="user-actions"><select class="role-choice" aria-label="New role"><option value="" selected>Choose role</option><option value="staff">Staff</option><option value="executive">Executive</option><option value="division_lead">Division lead</option><option value="project_manager">Project manager</option><option value="finance">Finance</option><option value="client_partner">Client / partner</option><option value="super_admin">Super administrator</option></select><input class="division-choice" aria-label="Division ID" placeholder="Division ID"><button class="small-button role-save">Update role</button><button class="small-button session-list">Sessions</button><button class="small-button status-toggle" data-active="'+(u.membership_status==="active"&&u.is_active?"false":"true")+'">'+(u.membership_status==="active"&&u.is_active?"Suspend":"Activate")+'</button></div></td></tr>').join("")+
    '</tbody></table>';
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Directory unavailable until your authorised session and database are ready.</div>';$("#userCount").textContent="Unavailable";}
 }
@@ -900,7 +1582,7 @@ document.addEventListener("click",async event=>{
    const data=await api("/api/admin/users/"+encodeURIComponent(id)+"/sessions");
    const sessions=Array.isArray(data.sessions)?data.sessions:[];
    const detail=document.createElement("tr");detail.className="session-detail";
-   const cell=document.createElement("td");cell.colSpan=5;
+   const cell=document.createElement("td");cell.colSpan=6;
    if(!sessions.length){cell.textContent="No sessions recorded for this account."; }
    else{
     const table=document.createElement("table");table.className="session-table";
@@ -933,47 +1615,76 @@ document.addEventListener("click",async event=>{
  }
  if(button.classList.contains("role-save")){
   const role=row.querySelector(".role-choice").value,divisionId=row.querySelector(".division-choice").value.trim();
+  if(!role){alert("Choose a role before updating this user.");return;}
   if(role==="division_lead"&&!divisionId){alert("Enter the active division ID for a division lead.");return;}
+  if(role!=="division_lead"&&divisionId){alert("Clear the Division ID unless the selected role is Division lead.");return;}
   if(!confirm("Replace this user's current role assignments with the selected role?"))return;
   try{await api("/api/admin/users/"+encodeURIComponent(id)+"/roles",{method:"PUT",body:JSON.stringify({roles:[{role,...(divisionId?{divisionId}:{})}]})});await loadUsers();}catch(error){alert(error.message);}
  }
 });
-refreshIdentity();
+
 
 
 
 function approvalGovernanceView(){
  if(!currentUser||!currentUser.roles.includes("super_admin")) return '<section class="panel"><h3>Approval authority register</h3><div class="empty-state">Only a super administrator can view or change approval authority policies.</div></section>';
- return '<div class="admin-toolbar"><div><div class="eyebrow">GOVERNANCE CONTROLS</div><h2>Approval authority register</h2><p class="panel-sub">Configure permitted approver roles, sequential stages and optional currency-specific financial ceilings.</p></div><button class="primary-button" id="refreshApprovalPolicies">Refresh policies</button></div>'+
- '<section class="panel admin-create"><h3>Create or update a category policy</h3><form id="approvalPolicyForm" class="admin-form">'+
- '<label>Approval category<input name="approvalType" required maxlength="80" placeholder="e.g. purchase"></label>'+
- '<label>Escalation window (hours)<input name="escalationHours" type="number" min="1" max="720" value="24" required></label><label>Sequential stages (one per line; comma-separated roles)<textarea name="stages" rows="3" placeholder="finance&#10;executive"></textarea><small>Leave blank to use the category default single-stage authority.</small></label>'+
+ return '<section class="panel"><div class="admin-toolbar"><div><div class="eyebrow">ADMIN-ONLY DECISIONS</div><h2>Digital Services Approval Centre</h2><p class="panel-sub">Review service activation proposals here. Only an Admin can approve or reject a request. Activation remains subject to provider readiness and approved category pricing.</p></div><button class="secondary-button" type="button" data-open-digital-pricing>Open full price control</button></div><h3>Service activation requests</h3><div id="serviceActivationRequests" class="directory-wrap"><div class="empty-state">Loading activation requests…</div></div><h3>Other service proposals</h3><div id="serviceCategoryRows" class="directory-wrap"><div class="empty-state">Loading pending service decisions…</div></div><h3>Decision audit history</h3><div id="serviceApprovalAudit" class="directory-wrap"><div class="empty-state">Loading decision history…</div></div></section>'+
+ '<div class="admin-toolbar"><div><div class="eyebrow">GOVERNANCE CONTROLS</div><h2>Approval authority register</h2><p class="panel-sub">Configure permitted approver roles, sequential stages and optional currency-specific financial ceilings.</p></div><button class="primary-button" id="refreshApprovalPolicies">Refresh policies</button></div>'+
+ '<section class="panel admin-create"><h3 id="approvalPolicyEditorHeading">Create a category policy</h3><form id="approvalPolicyForm" class="admin-form">'+
+ '<label>Approval category<select name="approvalType" required><option value="">Choose an approval category</option><option value="purchase">Procurement / purchase</option><option value="expense">Operating expense</option><option value="payment">Payment authorisation</option><option value="budget">Budget allocation</option><option value="contract">Contracts and agreements</option><option value="recruitment">Recruitment and staffing</option><option value="project">Project approval</option><option value="vendor">Supplier / partner onboarding</option><option value="asset_disposal">Asset disposal</option><option value="travel">Business travel</option><option value="other">Other / custom category</option></select></label><label id="approvalCustomCategoryWrap" hidden>Custom category name<input name="customApprovalType" maxlength="80" placeholder="Enter a clear category name"></label>'+
+ '<label>Escalation window (hours)<input name="escalationHours" type="number" min="1" max="720" value="24" required></label><fieldset><legend>Sequential approval stages</legend><p class="panel-sub">Add approval stages in the order they must be completed. Separate multiple permitted roles with commas.</p><div id="approvalStageRows"><label>Stage 1 roles<input name="approvalStageRow" placeholder="finance" value="finance"></label></div><div class="button-row"><button type="button" class="secondary-button" id="addApprovalStage">Add stage</button><button type="button" class="secondary-button" id="clearApprovalStages">Use category default</button></div><textarea name="stages" hidden></textarea></fieldset>'+
  '<fieldset><legend>Authorised approver roles</legend><label><input type="checkbox" name="approverRoles" value="super_admin" checked> Super administrator</label><label><input type="checkbox" name="approverRoles" value="executive" checked> Executive</label><label><input type="checkbox" name="approverRoles" value="finance"> Finance</label><label><input type="checkbox" name="approverRoles" value="division_lead"> Division lead</label></fieldset>'+
- '<fieldset><legend>Tiered financial authority</legend><label>Currency<input name="limitCurrency" maxlength="3" value="NGN" pattern="[A-Z]{3}" required></label><label>Authority bands (one per line: ceiling:role,role)<textarea name="financialTiers" rows="4" placeholder="100000.00:finance&#10;1000000.00:finance,executive&#10;5000000.00:executive,super_admin"></textarea><small>Enter ceilings in strictly increasing order. Each request uses the first ceiling at or above its amount; amounts above the final ceiling are blocked. Every tier role must also be included in the authorised approver roles above.</small></label></fieldset>'+
- '<label><input type="checkbox" name="active" checked> Policy active</label><button class="primary-button" type="submit">Save authority policy</button><p class="form-feedback" id="approvalPolicyFeedback" role="status"></p></form></section>'+
+ '<fieldset><legend>Tiered financial authority</legend><label>Currency<input name="limitCurrency" maxlength="3" value="NGN" pattern="[A-Z]{3}" required></label><div id="approvalTierRows"><div class="approval-tier-row"><label>Ceiling<input name="approvalTierAmount" inputmode="decimal" placeholder="100000.00"></label><label>Required roles<input name="approvalTierRoles" placeholder="finance"></label><button type="button" class="secondary-button" data-remove-approval-row>Remove</button></div></div><div class="button-row"><button type="button" class="secondary-button" id="addApprovalTier">Add authority band</button></div><textarea name="financialTiers" hidden></textarea><small>Enter ceilings in strictly increasing order. Each request uses the first ceiling at or above its amount; amounts above the final ceiling are blocked. Every tier role must also be included in the authorised approver roles above.</small></fieldset>'+
+ '<label><input type="checkbox" name="active" checked> Policy active</label><div class="button-row"><button class="primary-button" id="saveApprovalPolicy" type="submit">Save authority policy</button><button class="secondary-button" id="cancelApprovalPolicyEdit" type="button" hidden>Cancel editing</button></div><p class="form-feedback" id="approvalPolicyFeedback" role="status"></p></form></section>'+
  '<section class="panel directory-panel"><div class="directory-heading"><h3>Configured approval categories</h3><span id="approvalPolicyCount">Loading…</span></div><div id="approvalPolicies" class="directory-wrap"><div class="empty-state">Loading policies…</div></div></section>'+
- '<div class="note"><b>Control boundary:</b> A configured policy is enforced by the API when a decision is made. The escalation window is stored for future escalation automation; automatic escalation reminders are not enabled in this release. Financial ceilings apply to requests submitted with an amount and matching currency.</div>';
+ '<section class="panel"><h3>How approval control works</h3><div class="readiness-live"><div><span>1 · Submit</span><b>Request is recorded</b><small>Requester, amount, reason and supporting reference are retained.</small></div><div><span>2 · Review</span><b>Authorised roles decide</b><small>Configured stages and financial limits are checked by the API.</small></div><div><span>3 · Record</span><b>Decision is auditable</b><small>Approval or rejection is recorded against the request.</small></div></div><p class="panel-sub">Saving a policy does not create a request or move money. It changes the rules applied to matching approval requests.</p></section><div class="note"><b>Control boundary:</b> A configured policy is enforced by the API when a decision is made. The escalation window is stored for future escalation automation; automatic escalation reminders are not enabled in this release. Financial ceilings apply to requests submitted with an amount and matching currency. Do not activate financial limits until the authorised roles and ceilings have been formally approved.</div>';
 }
+let approvalPolicyCache=[];
+function approvalPolicyLabel(value){const labels={purchase:"Procurement / purchase",expense:"Operating expense",payment:"Payment authorisation",budget:"Budget allocation",contract:"Contracts and agreements",recruitment:"Recruitment and staffing",project:"Project approval",vendor:"Supplier / partner onboarding",asset_disposal:"Asset disposal",travel:"Business travel"};return labels[value]||value;}
+function approvalPolicySummary(p){const stages=(p.stages||[]).map((s,i)=>"Stage "+(i+1)+": "+(s.approverRoles||[]).join(", "));const tiers=p.financialTiers?.length?p.financialTiers.map(t=>t.maxAmount+" "+t.currency+" · "+(t.requiredRoles||[]).join(", ")):p.financialLimit?[p.financialLimit.maxAmount+" "+p.financialLimit.currency+" · "+(p.financialLimit.requiredRoles||[]).join(", ")]:[];return {stages:stages.length?stages:["Category default authority"],tiers:tiers.length?tiers:["No financial ceiling configured"]};}
 async function loadApprovalPolicies(){
  const target=$("#approvalPolicies");if(!target)return;
  try{
-  const data=await api("/api/approvals/policies");const policies=Array.isArray(data.policies)?data.policies:[];
-  $("#approvalPolicyCount").textContent=policies.length+" policies";
-  if(!policies.length){target.innerHTML='<div class="empty-state">No category policies configured. Existing baseline approver rules remain in effect.</div>';return;}
-  target.innerHTML='<table class="audit-table"><thead><tr><th>Category</th><th>Permitted roles</th><th>Escalation window</th><th>Financial ceiling</th><th>Status</th></tr></thead><tbody>'+
-   policies.map(p=>'<tr><td><b>'+esc(p.approvalType)+'</b></td><td>'+esc((p.approverRoles||[]).join(", "))+'</td><td>'+esc(p.escalationHours)+' hours</td><td>'+ (p.financialTiers&&p.financialTiers.length?p.financialTiers.map(t=>esc(t.maxAmount)+' '+esc(t.currency)+' · '+esc((t.requiredRoles||[]).join("/"))).join('<br>'):(p.financialLimit?esc(p.financialLimit.maxAmount)+' '+esc(p.financialLimit.currency)+' · '+esc((p.financialLimit.requiredRoles||[]).join(", ")):'Not configured'))+'</td><td>'+ (p.active?'<span class="audit-outcome success">ACTIVE</span>':'<span class="audit-outcome denied">INACTIVE</span>')+'</td></tr>').join("")+'</tbody></table>';
+  const data=await api("/api/approvals/policies");approvalPolicyCache=Array.isArray(data.policies)?data.policies:[];
+  const policies=approvalPolicyCache,active=policies.filter(p=>p.active).length,inactive=policies.length-active;
+  $("#approvalPolicyCount").textContent=policies.length+" policies · "+active+" active · "+inactive+" inactive";
+  if(!policies.length){target.innerHTML='<div class="empty-state">No category policies configured. Existing baseline approver rules remain in effect. No new policy has been activated.</div>';return;}
+  target.innerHTML='<div class="readiness-live"><div><span>Configured policies</span><b>'+policies.length+'</b><small>Approval categories with a saved policy</small></div><div><span>Active</span><b>'+active+'</b><small>Applied to matching approval decisions</small></div><div><span>Inactive</span><b>'+inactive+'</b><small>Saved but not currently applied</small></div></div><table class="audit-table"><thead><tr><th>Category</th><th>Permitted roles</th><th>Stages</th><th>Financial authority</th><th>Escalation</th><th>Status</th><th>Action</th></tr></thead><tbody>'+
+   policies.map((p,i)=>{const summary=approvalPolicySummary(p);return '<tr><td><b>'+esc(approvalPolicyLabel(p.approvalType))+'</b></td><td>'+esc((p.approverRoles||[]).join(", "))+'</td><td>'+esc(summary.stages.join(" → "))+'</td><td>'+esc(summary.tiers.join("; "))+'</td><td>'+esc(p.escalationHours)+' hours</td><td>'+(p.active?'<span class="audit-outcome success">ACTIVE</span>':'<span class="audit-outcome denied">INACTIVE</span>')+'</td><td><button type="button" class="secondary-button" data-edit-approval-policy="'+i+'">Review / edit</button></td></tr>';}).join("")+'</tbody></table><p class="panel-sub">Policy changes affect future approval decisions. Existing approval history is retained. Policies with financial limits should be reviewed carefully before activation.</p>';
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'</div>';$("#approvalPolicyCount").textContent="Unavailable";}
+}
+function resetApprovalPolicyEditor(){
+ const form=$("#approvalPolicyForm");if(!form)return;form.reset();form.elements.escalationHours.value="24";form.elements.limitCurrency.value="NGN";
+ $("#approvalStageRows").innerHTML='<label>Stage 1 roles<input name="approvalStageRow" placeholder="finance" value="finance"></label>';
+ $("#approvalTierRows").innerHTML='<div class="approval-tier-row"><label>Ceiling<input name="approvalTierAmount" inputmode="decimal" placeholder="100000.00"></label><label>Required roles<input name="approvalTierRoles" placeholder="finance"></label><button type="button" class="secondary-button" data-remove-approval-row>Remove</button></div>';
+ $("#approvalCustomCategoryWrap").hidden=true;$("#cancelApprovalPolicyEdit").hidden=true;$("#saveApprovalPolicy").textContent="Save authority policy";$("#approvalPolicyEditorHeading").textContent="Create a category policy";form.dataset.editingCategory="";
+}
+function editApprovalPolicy(index){
+ const p=approvalPolicyCache[Number(index)];if(!p)return;const form=$("#approvalPolicyForm");if(!form)return;
+ const known=["purchase","expense","payment","budget","contract","recruitment","project","vendor","asset_disposal","travel"];
+ form.dataset.editingCategory=p.approvalType;form.elements.approvalType.value=known.includes(p.approvalType)?p.approvalType:"other";
+ $("#approvalCustomCategoryWrap").hidden=form.elements.approvalType.value!=="other";form.elements.customApprovalType.value=known.includes(p.approvalType)?"":p.approvalType;
+ form.elements.escalationHours.value=p.escalationHours||24;
+ form.querySelectorAll('input[name="approverRoles"]').forEach(input=>input.checked=(p.approverRoles||[]).includes(input.value));
+ $("#approvalStageRows").innerHTML="";(p.stages||[]).forEach((stage,i)=>{const label=document.createElement("label");label.textContent="Stage "+(i+1)+" roles";const input=document.createElement("input");input.name="approvalStageRow";input.value=(stage.approverRoles||[]).join(",");input.placeholder="finance,executive";label.appendChild(input);$("#approvalStageRows").appendChild(label);});
+ if(!(p.stages||[]).length)$("#approvalStageRows").innerHTML="";
+ $("#approvalTierRows").innerHTML="";const tiers=p.financialTiers?.length?p.financialTiers:(p.financialLimit?[p.financialLimit]:[]);
+ if(tiers.length){form.elements.limitCurrency.value=tiers[0].currency||"NGN";tiers.forEach(t=>{const row=document.createElement("div");row.className="approval-tier-row";const amount=document.createElement("input");amount.name="approvalTierAmount";amount.inputMode="decimal";amount.value=t.maxAmount||"";const roles=document.createElement("input");roles.name="approvalTierRoles";roles.value=(t.requiredRoles||[]).join(",");row.innerHTML="<label>Ceiling</label><label>Required roles</label>";row.children[0].appendChild(amount);row.children[1].appendChild(roles);const remove=document.createElement("button");remove.type="button";remove.className="secondary-button";remove.dataset.removeApprovalRow="";remove.textContent="Remove";row.appendChild(remove);$("#approvalTierRows").appendChild(row);});}else{form.elements.limitCurrency.value="NGN";}
+ form.elements.active.checked=!!p.active;$("#approvalPolicyEditorHeading").textContent="Editing policy: "+approvalPolicyLabel(p.approvalType);$("#saveApprovalPolicy").textContent="Update authority policy";$("#cancelApprovalPolicyEdit").hidden=false;
+ const feedback=$("#approvalPolicyFeedback");feedback.textContent="Review the existing authority settings below. Saving will update this category's policy.";
+ form.scrollIntoView({behavior:"smooth",block:"start"});
 }
 document.addEventListener("submit",async event=>{
  if(event.target.id!=="approvalPolicyForm")return;
  event.preventDefault();const form=event.target,feedback=$("#approvalPolicyFeedback");
- const roles=[...form.querySelectorAll('input[name="approverRoles"]:checked')].map(x=>x.value);
+ const roles=[...form.querySelectorAll('input[name="approverRoles"]:checked')].map(x=>x.value);const stageRows=[...form.querySelectorAll('input[name="approvalStageRow"]')].map(x=>x.value.trim()).filter(Boolean);form.elements.stages.value=stageRows.join("\n");const tierRows=[...form.querySelectorAll(".approval-tier-row")].map(row=>{const amount=row.querySelector('input[name="approvalTierAmount"]').value.trim();const roles=row.querySelector('input[name="approvalTierRoles"]').value.trim();return amount&&roles?amount+":"+roles:"";}).filter(Boolean);form.elements.financialTiers.value=tierRows.join("\n");
  if(!roles.length){feedback.textContent="Select at least one authorised role.";return;}
- const rawStages=form.elements.stages.value.trim();const stages=rawStages?rawStages.split(/\r?\n/).map(line=>({approverRoles:line.split(",").map(role=>role.trim()).filter(Boolean)})):undefined;const rawTiers=form.elements.financialTiers.value.trim();const financialTiers=rawTiers?{currency:form.elements.limitCurrency.value.trim().toUpperCase(),tiers:rawTiers.split(/\r?\n/).map(line=>{const [maxAmount,rawRoles]=line.split(":");return {maxAmount:(maxAmount||"").trim(),requiredRoles:(rawRoles||"").split(",").map(role=>role.trim()).filter(Boolean)};})}:undefined;if(financialTiers&&!/^[A-Z]{3}$/.test(financialTiers.currency)){feedback.textContent="Enter a three-letter uppercase currency code.";return;}if(financialTiers&&financialTiers.tiers.some(t=>t.requiredRoles.some(role=>!roles.includes(role)))){feedback.textContent="Every tier authority role must also be selected in the authorised approver roles above.";return;}const payload={approvalType:form.elements.approvalType.value,approverRoles:roles,escalationHours:Number(form.elements.escalationHours.value),active:form.elements.active.checked,...(stages?{stages}:{}),...(financialTiers?{financialTiers}:{})};
- try{await api("/api/approvals/policies",{method:"PUT",body:JSON.stringify(payload)});feedback.textContent="Policy saved and audited.";form.reset();form.elements.escalationHours.value="24";loadApprovalPolicies();}
+ const rawStages=form.elements.stages.value.trim();const stages=rawStages?rawStages.split(/\r?\n/).map(line=>({approverRoles:line.split(",").map(role=>role.trim()).filter(Boolean)})):undefined;const rawTiers=form.elements.financialTiers.value.trim();const financialTiers=rawTiers?{currency:form.elements.limitCurrency.value.trim().toUpperCase(),tiers:rawTiers.split(/\r?\n/).map(line=>{const [maxAmount,rawRoles]=line.split(":");return {maxAmount:(maxAmount||"").trim(),requiredRoles:(rawRoles||"").split(",").map(role=>role.trim()).filter(Boolean)};})}:undefined;if(financialTiers&&!/^[A-Z]{3}$/.test(financialTiers.currency)){feedback.textContent="Enter a three-letter uppercase currency code.";return;}if(financialTiers&&financialTiers.tiers.some(t=>!/^(0|[1-9]\d{0,17})\.\d{2}$/.test(t.maxAmount)||!t.requiredRoles.length)){feedback.textContent="Each authority band needs a valid amount with two decimal places and at least one required role.";return;}if(financialTiers&&financialTiers.tiers.some((t,i,a)=>i>0&&Number(t.maxAmount)<=Number(a[i-1].maxAmount))){feedback.textContent="Financial ceilings must be strictly increasing.";return;}if(financialTiers&&financialTiers.tiers.some(t=>t.requiredRoles.some(role=>!roles.includes(role)))){feedback.textContent="Every tier authority role must also be selected in the authorised approver roles above.";return;}const selectedCategory=form.elements.approvalType.value;const approvalType=selectedCategory==="other"?form.elements.customApprovalType.value.trim():selectedCategory;if(approvalType.length<2){feedback.textContent="Choose a category or enter a custom category name.";return;}const payload={approvalType,approverRoles:roles,escalationHours:Number(form.elements.escalationHours.value),active:form.elements.active.checked,...(stages?{stages}:{}),...(financialTiers?{financialTiers}:{})};
+ const editing=!!form.dataset.editingCategory;const action=editing?"update":"create";const confirmation=(editing?"Update":"Create")+" the "+approvalType+" approval policy? "+(payload.active?"This policy will be active and enforced for matching future approval decisions.":"This policy will be saved as inactive.");if(!confirm(confirmation))return;try{await api("/api/approvals/policies",{method:"PUT",body:JSON.stringify(payload)});feedback.textContent="Policy "+(editing?"updated":"created")+" and audited.";resetApprovalPolicyEditor();await loadApprovalPolicies();}
  catch(error){feedback.textContent=error.message;}
 });
-document.addEventListener("click",event=>{if(event.target.closest("#refreshApprovalPolicies"))loadApprovalPolicies();});
+function addApprovalStageRow(){const host=$("#approvalStageRows");if(!host)return;const n=host.querySelectorAll('input[name="approvalStageRow"]').length+1;const label=document.createElement("label");label.innerHTML="Stage "+n+" roles<input name=\"approvalStageRow\" placeholder=\"finance,executive\">";host.appendChild(label);}function addApprovalTierRow(){const host=$("#approvalTierRows");if(!host)return;const row=document.createElement("div");row.className="approval-tier-row";row.innerHTML="<label>Ceiling<input name=\"approvalTierAmount\" inputmode=\"decimal\" placeholder=\"100000.00\"></label><label>Required roles<input name=\"approvalTierRoles\" placeholder=\"finance,executive\"></label><button type=\"button\" class=\"secondary-button\" data-remove-approval-row>Remove</button>";host.appendChild(row);}document.addEventListener("click",event=>{if(event.target.closest("#addApprovalStage")){addApprovalStageRow();return;}if(event.target.closest("#clearApprovalStages")){$("#approvalStageRows").innerHTML="";return;}if(event.target.closest("#addApprovalTier")){addApprovalTierRow();return;}if(event.target.closest("[data-remove-approval-row]")){const row=event.target.closest(".approval-tier-row");if(row&&$("#approvalTierRows").contains(row)){row.remove();return;}}});document.addEventListener("change",event=>{if(event.target.matches("#approvalPolicyForm select[name=approvalType]")){const wrap=$("#approvalCustomCategoryWrap");if(wrap)wrap.hidden=event.target.value!=="other";}});
+document.addEventListener("click",event=>{if(event.target.closest("[data-open-digital-pricing]")){$('[data-view="digital-pricing"]')?.click();return;}if(event.target.closest("#refreshApprovalPolicies")){loadApprovalPolicies();return;}const edit=event.target.closest("[data-edit-approval-policy]");if(edit){editApprovalPolicy(edit.dataset.editApprovalPolicy);return;}if(event.target.closest("#cancelApprovalPolicyEdit")){resetApprovalPolicyEditor();return;}});
 function readinessView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">LEADERSHIP CONTROL ROOM</div><h2>Production activation checklist</h2><p class="panel-sub">Live configuration preflight. This screen never displays secret values or changes production infrastructure.</p></div><button class="primary-button" id="refreshReadiness">Run checks again</button>'+(currentUser&&currentUser.roles.includes("super_admin")?'<button class="small-button" id="openEmailTest" type="button">Test email delivery</button>':'')+'</div>'+
  '<section class="panel readiness-panel" id="emailTestPanel" hidden><h3>Send a test email</h3><p class="panel-sub">Send a delivery check to an inbox you control. This does not create a user account or invitation.</p><form class="admin-form" id="emailTestForm"><label>Recipient email<input name="email" type="email" maxlength="320" autocomplete="email" placeholder="you@example.com" required></label><button class="primary-button" type="submit">Send test email</button><p class="form-feedback" id="emailTestFeedback" role="status" aria-live="polite"></p></form></section>'+
@@ -1074,9 +1785,39 @@ document.addEventListener("submit",event=>{
  if(event.target.id!=="auditFilterForm")return;
  event.preventDefault();auditPage=1;loadAudit();
 });
-document.addEventListener("click",event=>{
+document.addEventListener("click",async event=>{
  const button=event.target.closest("button");if(!button)return;
- if(button.id==="refreshStoreFulfilment"){loadStoreFulfilment();return;}
+ if(button.id==="refreshStoreFulfilment"){loadDeliveryRates();loadFreeDeliveryEntitlements();loadStoreGovernance();loadDeliveryAgreements();loadStoreFulfilment();loadStoreReceiptStatus();return;}
+ if(button.id==="refreshStoreReceipts"){loadStoreReceiptStatus();return;}
+ const deleteControl=button.closest("[data-store-delete]");
+ if(deleteControl){
+  const path=deleteControl.dataset.storeDelete,id=deleteControl.dataset.recordId;
+  if(!confirm("Permanently delete this inactive, unapproved "+({ "collection-points":"collection point","logistics-partners":"logistics partner","delivery-agreements":"delivery agreement","delivery-rates":"delivery rate"}[path]||"record")+"?"))return;
+  deleteControl.disabled=true;
+  try{
+   await api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id),{method:"DELETE"});
+   if(path==="delivery-rates")await loadDeliveryRates();
+   else if(path==="delivery-agreements")await loadDeliveryAgreements();
+   else await loadStoreGovernance();
+  }catch(error){alert(error.message);}finally{deleteControl.disabled=false;}
+  return;
+ }
+ const rateStatus=button.closest("[data-store-rate-status]");
+ if(rateStatus){
+  const id=rateStatus.dataset.recordId,isActive=rateStatus.dataset.active==="true";
+  rateStatus.disabled=true;
+  try{await api("/api/store-fulfilment/delivery-rates/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({isActive})});await loadDeliveryRates();}
+  catch(error){alert(error.message);}finally{rateStatus.disabled=false;}
+  return;
+ }
+ const governanceControl=button.closest("[data-store-governance]");
+ if(governanceControl){
+  const path=governanceControl.dataset.storeGovernance,id=governanceControl.dataset.governanceId,status=governanceControl.dataset.governanceStatus;
+  governanceControl.disabled=true;
+  try{await api("/api/store-fulfilment/"+path+"/"+encodeURIComponent(id)+"/status",{method:"PATCH",body:JSON.stringify({status})});await loadStoreGovernance();}
+  catch(error){alert(error.message);}finally{governanceControl.disabled=false;}
+  return;
+ }
  if(button.id==="refreshAudit"){loadAudit();return;}
  if(button.id==="refreshAuditSummary"){const form=$("#auditFilterForm"),filters=form?Object.fromEntries(new FormData(form)):{};loadAuditSummary(filters.from||"",filters.to||"");return;}
  if(button.id==="exportAudit"){exportAuditCurrentPage();return;}
@@ -1134,3 +1875,173 @@ document.addEventListener("click",event=>{
 
 
 document.addEventListener("click",event=>{const button=event.target.closest("#printExecutiveReport");if(!button)return;if(!executiveReportExportData){alert("Load the report before printing.");return;}window.print();});
+
+
+// Nigeria-wide fulfilment location selectors (37 states / 774 LGAs).
+let nigeriaLocationsCache = null;
+async function enhanceFulfilmentLocationFields(root=document){
+ const forms = root.querySelectorAll ? root.querySelectorAll("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#bulkDeliveryQuoteForm,#logisticsPartnerForm,[data-store-record-edit]") : [];
+ if(!forms.length)return;
+ if(!nigeriaLocationsCache){
+  try{const response=await fetch("./nigeria-locations.json",{cache:"force-cache"});if(!response.ok)throw new Error("Location list unavailable");nigeriaLocationsCache=await response.json();}
+  catch(error){console.warn("Nigeria location selectors unavailable",error);return;}
+ }
+ const states=nigeriaLocationsCache.states||[];
+ const stateValue=name=>name==="Federal Capital Territory"?"FCT":name;
+
+ const stateOptions=(current)=>'<option value="">Select state</option>'+states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(nigeriaStateName(current)===s.name?"selected":"")+'>'+(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":esc(s.name))+'</option>').join("");
+ for(const form of forms){
+  for(const fieldName of ["state","dispatchState","destinationState"]){
+   const field=form.querySelector('[name="'+fieldName+'"]');
+   if(field && field.tagName!=="SELECT"){
+    const select=document.createElement("select");select.name=fieldName;select.required=field.required;select.innerHTML=stateOptions(field.value);select.dataset.ngState="true";field.replaceWith(select);
+   }
+  }
+  for(const [stateName,lgaName] of [["dispatchState","dispatchLga"],["destinationState","destinationLga"]]){
+   const state=form.querySelector('[name="'+stateName+'"]');
+   if(state && !form.querySelector('[name="'+lgaName+'"]')){
+    const label=document.createElement("label");label.textContent=(stateName==="dispatchState"?"Dispatch":"Destination")+" local government area (optional)";
+    const select=document.createElement("select");select.name=lgaName;select.innerHTML='<option value="">Any LGA / state-wide</option>';label.append(select);state.closest("label")?.insertAdjacentElement("afterend",label);
+    const fill=()=>{const chosen=nigeriaStateName(state.value),items=statesForLga(chosen);select.innerHTML='<option value="">Any LGA / state-wide</option>'+items.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");};
+    fill();select.value=stateName==="dispatchState"?(form.dataset.dispatchLga||""):(form.dataset.destinationLga||"");state.addEventListener("change",()=>{fill();});
+   }
+  }
+  const stateField=form.querySelector('[name="state"]'), cityField=form.querySelector('[name="city"]');
+  if(stateField && cityField && cityField.tagName!=="SELECT"){
+   const select=document.createElement("select");select.name="city";select.required=cityField.required;select.dataset.ngLga="true";
+   const selectedState=nigeriaStateName(stateField.value);
+   const lg=states.find(s=>s.name===selectedState)?.lgas||[];
+   select.innerHTML='<option value="">Select local government area</option>'+lg.map(v=>'<option value="'+esc(v)+'" '+(v.toLowerCase()===String(cityField.value||"").toLowerCase()?"selected":"")+'>'+esc(v)+'</option>').join("");
+   cityField.replaceWith(select);
+  }
+  const areas=form.querySelector('[name="serviceAreas"]');
+  if(areas && areas.tagName!=="SELECT"){
+   const select=document.createElement("select");select.name="serviceAreas";select.multiple=true;select.required=true;select.size=7;select.dataset.ngStates="true";
+   const existing=String(areas.value||"").split(",").map(v=>nigeriaStateName(v)).filter(Boolean);
+   select.innerHTML=states.map(s=>'<option value="'+esc(stateValue(s.name))+'" '+(existing.includes(s.name)?"selected":"")+'>'+esc(s.name==="Federal Capital Territory"?"Federal Capital Territory (FCT)":s.name)+'</option>').join("");
+   areas.replaceWith(select);
+  }
+  if(areas && areas.tagName==="SELECT" && !form.querySelector('[name="serviceLgas"]')){
+   const label=document.createElement("label");label.textContent="Service LGAs (optional; choose after selecting service states)";
+   const lgaSelect=document.createElement("select");lgaSelect.name="serviceLgas";lgaSelect.multiple=true;lgaSelect.size=8;label.append(lgaSelect);
+   areas.closest("label")?.insertAdjacentElement("afterend",label);
+   let saved=[];try{saved=JSON.parse(form.dataset.serviceLgas||"[]");}catch{}
+   const refresh=()=>{const chosen=Array.from(areas.selectedOptions).map(o=>nigeriaStateName(o.value)).filter(Boolean);
+    const valid=states.filter(s=>chosen.includes(s.name)).flatMap(s=>s.lgas.map(lga=>({value:s.name+"|"+lga,label:(s.name==="Federal Capital Territory"?"FCT":s.name)+" — "+lga})));
+    lgaSelect.innerHTML=valid.map(x=>'<option value="'+esc(x.value)+'" '+(saved.includes(x.value)?"selected":"")+'>'+esc(x.label)+'</option>').join("");
+    saved=Array.from(lgaSelect.selectedOptions).map(o=>o.value);
+   };
+   refresh();areas.addEventListener("change",refresh);
+  }
+  form.querySelectorAll('select[name="serviceLevel"]').forEach(sel=>{
+   if(sel.dataset.levelHelp)return;sel.dataset.levelHelp="true";
+   const help=document.createElement("small");help.className="panel-sub";help.dataset.serviceLevelHelp="true";
+   help.textContent=sel.value==="free"?"Free: ₦0.00 only; requires approved entitlement or executive-approved zero-fee agreement.":sel.value==="fast"?"Fast: priority service; only use an approved partner and verified route.":"Normal: standard delivery; a configured route rate is required.";
+   sel.insertAdjacentElement("afterend",help);
+  });
+ }
+
+  for(const select of form.querySelectorAll('select[multiple][name="serviceAreas"],select[multiple][name="serviceLgas"]')){
+   if(select.dataset.coverageSearchReady)continue;
+   select.dataset.coverageSearchReady="true";
+   select.size=6;
+   select.setAttribute("aria-label",select.name==="serviceAreas"?"Choose states covered by this partner":"Choose specific local government areas covered by this partner");
+   const tools=document.createElement("div");tools.className="coverage-picker-tools";
+   const search=document.createElement("input");search.type="search";search.placeholder=select.name==="serviceAreas"?"Search all 37 states…":"Search selected states' LGAs…";search.setAttribute("aria-label","Search coverage options");
+   const count=document.createElement("span");count.className="coverage-picker-count";
+   const clear=document.createElement("button");clear.type="button";clear.className="small-button";clear.textContent="Clear selection";
+   const updateCount=()=>{const selected=Array.from(select.selectedOptions).length;count.textContent=selected+" selected";};
+   search.addEventListener("input",()=>{const q=search.value.trim().toLocaleLowerCase();Array.from(select.options).forEach(option=>{option.hidden=!!q&&!option.textContent.toLocaleLowerCase().includes(q);});});
+   clear.addEventListener("click",()=>{Array.from(select.options).forEach(option=>option.selected=false);select.dispatchEvent(new Event("change",{bubbles:true}));updateCount();});
+   select.addEventListener("change",updateCount);
+   tools.append(search,count,clear);select.insertAdjacentElement("beforebegin",tools);updateCount();
+  }
+}
+document.addEventListener("change",event=>{
+ const field=event.target;
+ if(field.matches('select[data-ng-state]')){
+  const form=field.closest("form"),state=nigeriaStateName(field.value),lgas=statesForLga(state);
+  const collectionLga=form?.querySelector('select[data-ng-lga]');
+  if(collectionLga)collectionLga.innerHTML='<option value="">Select local government area</option>'+lgas.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
+  for(const [stateName,lgaName] of [["dispatchState","dispatchLga"],["destinationState","destinationLga"]]){
+   if(field.name!==stateName)continue;
+   const lga=form?.querySelector('select[name="'+lgaName+'"]');
+   if(lga)lga.innerHTML='<option value="">Any LGA / state-wide</option>'+lgas.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
+  }
+ }
+ if(field.matches('select[name="serviceLevel"]')){
+  const help=field.parentElement.querySelector('[data-service-level-help]');if(help)help.textContent=field.value==="free"?"Free: ₦0.00 only; requires approved entitlement or executive-approved zero-fee agreement.":field.value==="fast"?"Fast: priority service; only use an approved partner and verified route.":"Normal: standard delivery; a configured route rate is required.";
+ }
+});
+function nigeriaStateName(value){const v=String(value||"").trim().toUpperCase();return v==="FCT"||v==="FCT ABUJA"||v==="FEDERAL CAPITAL TERRITORY"?"Federal Capital Territory":(nigeriaLocationsCache?.states||[]).find(s=>s.name.toUpperCase()===v)?.name||"";}
+function statesForLga(name){return (nigeriaLocationsCache?.states||[]).find(s=>s.name===name)?.lgas||[];}
+
+let customerAddressCursorStack = [];
+let customerAddressCurrentCursor = null;
+let customerAddressCurrentQuery = "";
+
+function customerShippingAddressesView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CUSTOMER OPERATIONS · READ ONLY</div><h2>Customer Saved Addresses</h2><p class="panel-sub">Current saved delivery details from the Store customer platform. Guest and registered records remain separate.</p></div><button class="primary-button" type="button" id="refreshCustomerAddresses">Refresh records</button></div>'+
+ '<section class="panel customer-address-search"><form id="customerAddressSearchForm" class="admin-form"><label>Search name, email, phone or location<input name="q" maxlength="100" placeholder="Search customer or delivery location"></label><button class="primary-button" type="submit">Search addresses</button><span id="customerAddressStatus" class="form-feedback" role="status"></span></form></section>'+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Saved delivery addresses</h3><span id="customerAddressCount">Loading…</span></div><div id="customerAddressRecords" class="customer-address-records"><div class="empty-state">Loading authorised address records…</div></div><div class="customer-address-pagination"><button class="small-button" type="button" id="customerAddressPrevious" disabled>Previous</button><button class="small-button" type="button" id="customerAddressNext" disabled>Next</button><span id="customerAddressCheckedAt" class="panel-sub"></span></div></section>';
+}
+
+function renderCustomerShippingAddresses(data){
+ const target=$("#customerAddressRecords");if(!target)return;
+ const rows=Array.isArray(data.records)?data.records:[];
+ $("#customerAddressCount").textContent=rows.length+" records on this page";
+ $("#customerAddressCheckedAt").textContent="Checked "+new Date(data.checkedAt).toLocaleString();
+ $("#customerAddressPrevious").disabled=customerAddressCursorStack.length===0;
+ $("#customerAddressNext").disabled=!data.nextCursor;
+ $("#customerAddressNext").dataset.cursor=data.nextCursor||"";
+ target.innerHTML=rows.length?rows.map(row=>{
+  const location=[row.street,row.city,row.lga,row.state,row.postcode].filter(Boolean).join(", ");
+  const updated=row.updatedAt?new Date(row.updatedAt).toLocaleString():"—";
+  return '<article class="customer-address-record"><div class="customer-address-record-head"><div><span class="crm-reference">'+(row.sourceType==="guest"?"GUEST CUSTOMER":"REGISTERED CUSTOMER")+'</span><h3>'+esc(row.recipientName||"Customer")+'</h3></div><span class="customer-address-updated">Updated '+esc(updated)+'</span></div><div class="customer-address-contact"><span>'+esc(row.email||"No verified email")+'</span><span>'+esc(row.phone||"No phone")+'</span></div><p class="customer-address-location">'+esc(location||"No saved address")+'</p>'+(row.deliveryNote?'<p class="customer-address-note"><b>Delivery instructions:</b> '+esc(row.deliveryNote)+'</p>':'')+(row.expiresAt?'<small>Guest address expires '+esc(new Date(row.expiresAt).toLocaleString())+'</small>':'')+'</article>';
+ }).join(""):'<div class="empty-state">No current saved addresses match this search.</div>';
+}
+
+async function loadCustomerShippingAddresses(cursor){
+ const target=$("#customerAddressRecords");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading current saved addresses…</div>';
+ $("#customerAddressStatus").textContent="";
+ try{
+  const params=new URLSearchParams({limit:"50"});
+  if(customerAddressCurrentQuery)params.set("q",customerAddressCurrentQuery);
+  if(cursor)params.set("cursor",cursor);
+  const data=await api("/api/admin/customer-shipping-addresses?"+params.toString());
+  renderCustomerShippingAddresses(data);
+  customerAddressCurrentCursor=cursor||null;
+ }catch(error){
+  target.innerHTML='<div class="empty-state">Customer address records are temporarily unavailable. Refresh to try again.</div>';
+  $("#customerAddressCount").textContent="Unavailable";
+  $("#customerAddressStatus").textContent="The secure address service could not be reached.";
+  $("#customerAddressNext").disabled=true;
+ }
+}
+
+document.addEventListener("submit",event=>{
+ const form=event.target;
+ if(form?.id!=="customerAddressSearchForm")return;
+ event.preventDefault();
+ customerAddressCurrentQuery=String(new FormData(form).get("q")||"").trim().slice(0,100);
+ customerAddressCursorStack=[];
+ customerAddressCurrentCursor=null;
+ loadCustomerShippingAddresses(null);
+});
+document.addEventListener("click",event=>{
+ const refresh=event.target.closest?.("#refreshCustomerAddresses");
+ if(refresh){customerAddressCursorStack=[];customerAddressCurrentCursor=null;loadCustomerShippingAddresses(null);return;}
+ const next=event.target.closest?.("#customerAddressNext");
+ if(next&&!next.disabled){
+  const cursor=next.dataset.cursor||null;
+  if(cursor){customerAddressCursorStack.push(customerAddressCurrentCursor);loadCustomerShippingAddresses(cursor);}
+  return;
+ }
+ const previous=event.target.closest?.("#customerAddressPrevious");
+ if(previous&&!previous.disabled){const cursor=customerAddressCursorStack.pop()||null;loadCustomerShippingAddresses(cursor);}
+});
+
+const fulfilmentLocationObserver=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){if(node.matches?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#bulkDeliveryQuoteForm,#logisticsPartnerForm,[data-store-record-edit]")||node.querySelector?.("#deliveryRateForm,#collectionPointForm,#deliveryAgreementForm,#bulkDeliveryQuoteForm,#logisticsPartnerForm,[data-store-record-edit]"))enhanceFulfilmentLocationFields(node.parentElement||document);}});
+fulfilmentLocationObserver.observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("DOMContentLoaded",()=>enhanceFulfilmentLocationFields());
