@@ -297,7 +297,7 @@ test("provider review rejection requires a different super-admin and records the
   });
 });
 
-test("service activation cannot be requested before provider readiness, category approval and an approved price", async () => {
+test("service activation remains gated for fixed-price services but allows approved AIRTIME and DATA category policies", async () => {
   let sql = "";
   const db = {
     query: async (statement: string) => { sql = statement; return { rows: [] }; },
@@ -311,8 +311,28 @@ test("service activation cannot be requested before provider readiness, category
     assert.match(sql, /provider_code IS NOT NULL/);
     assert.match(sql, /c.status = 'approved'/);
     assert.match(sql, /c.approved_at IS NOT NULL/);
+    assert.match(sql, /c\.category_code IN \('AIRTIME', 'DATA'\)\s+OR EXISTS/);
     assert.match(sql, /EXISTS \(\s*SELECT 1 FROM digital_service_price_versions p\s*WHERE p.service_code = s.service_code AND p.status = 'approved'/);
 
+  });
+});
+
+test("verified DATA can enter activation review under the approved category-markup policy without a fixed service price row", async () => {
+  let sql = "";
+  const db = {
+    query: async (statement: string) => {
+      sql = statement;
+      return { rows: [{ service_code: "MTN_DATA", status: "pending" }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_DATA/request-activation", { method: "POST" });
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { service_code: "MTN_DATA", status: "pending" });
+    assert.match(sql, /c.category_code IN \('AIRTIME', 'DATA'\)/);
+    assert.match(sql, /provider_readiness_status = 'verified'/);
+    assert.match(sql, /c.status = 'approved'/);
   });
 });
 
