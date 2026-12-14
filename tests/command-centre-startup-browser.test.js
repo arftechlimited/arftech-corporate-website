@@ -56,6 +56,9 @@ test('Command Centre checks the existing session before optional workspace reque
   actualAppSource = await readFile(resolve(root, 'command-centre/web/app.js'), 'utf8')
   serveActualApp = true
   const apiCalls = []
+  const browserErrors = []
+  page.on('pageerror', error => browserErrors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname
     apiCalls.push(path)
@@ -66,7 +69,11 @@ test('Command Centre checks the existing session before optional workspace reque
     })
   })
   await page.goto(base)
-  await page.waitForRequest(request => new URL(request.url()).pathname === '/api/me', { timeout: 10000 })
+  try {
+    await page.waitForRequest(request => new URL(request.url()).pathname === '/api/me', { timeout: 10000 })
+  } catch (error) {
+    assert.fail('expected /api/me; browser errors: ' + browserErrors.join(' | ') + '; observed API calls: ' + apiCalls.join(', ') + '; wait error: ' + error.message)
+  }
   assert.ok(apiCalls.length > 0, 'expected the browser to request the session identity')
   assert.equal(apiCalls[0], '/api/me', 'session restoration must run before optional workspace requests')
   await page.close()
