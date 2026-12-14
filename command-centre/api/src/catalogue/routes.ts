@@ -81,12 +81,15 @@ function present(row: ProductRow) {
 export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: PublicEnquiryNotifier): RequestHandler {
   const router = Router();
 
-  // One-off recovery for the specifically approved internal test enquiry.
-  // This route is private, super-admin-only, tenant-scoped, and cannot create enquiries.
-  router.post("/catalogue/enquiries/WEB-8D3AE68D05/notifications/retry",
+  // One-off recovery for three explicitly approved website enquiries.
+  // Private, super-admin-only, tenant-scoped, and restricted to this fixed reference allowlist.
+  router.post("/catalogue/enquiries/:referenceCode/notifications/retry",
     requireAnyRole("super_admin"),
     async (req, res) => {
       const principal = req.principal!;
+      const referenceCode = typeof req.params.referenceCode === "string" ? req.params.referenceCode : "";
+      const approvedReferences = new Set(["WEB-8D3AE68D05", "WEB-C7F0FA61E2", "WEB-3F6E7FA3AB"]);
+      if (!approvedReferences.has(referenceCode)) { res.status(404).json({ error: "approved_enquiry_not_found" }); return; }
       const selectionSchema = z.object({
         customerAcknowledgement: z.boolean().optional(),
         staffNotification: z.boolean().optional(),
@@ -98,8 +101,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
       }
       try {
         const result = await db.transaction(async tx => {
-          // Serialize retries for this tenant and fixed enquiry across concurrent requests.
-          await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${principal.organisationId}:WEB-8D3AE68D05:notification-retry`]);
+          // Serialize retries for this tenant and approved enquiry across concurrent requests.
+          await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${principal.organisationId}:${referenceCode}:notification-retry`]);
           const actor = await tx.query<{ id: string }>(
             `SELECT u.id FROM platform_users u
              JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
@@ -122,14 +125,14 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
                     e.customer_message,e.urgency,e.purpose,p.category
              FROM enquiries e
              LEFT JOIN catalogue_products p ON p.id=e.catalogue_product_id
-             WHERE e.reference_code='WEB-8D3AE68D05'
+             WHERE e.reference_code=$2
                AND e.organisation_id=$1::uuid
                AND e.source='website_product_catalogue'
              LIMIT 1`,
-            [principal.organisationId],
+            [principal.organisationId, referenceCode],
           );
           const row = found.rows[0];
-          if (!row) return { status: 404 as const, error: "approved_test_enquiry_not_found" };
+          if (!row) return { status: 404 as const, error: "approved_enquiry_not_found" };
 
           const requested = [
             ...(parsed.data.customerAcknowledgement ? ["customer_acknowledgement"] : []),
@@ -154,7 +157,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
             contactName: row.contact_name,
             contactEmail: row.contact_email || "",
             contactPhone: row.contact_phone || "",
-            productName: row.subject.replace(/^Product enquiry:\s*/i, ""),
+            productName: row.subject.replace(/^Product enquiry:\\s*/i, ""),
             category: row.category || undefined,
             message: row.customer_message || "",
             urgency: row.urgency,
@@ -176,7 +179,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
                        'website_enquiry',$4,$5,$6,$7::jsonb)`,
               [randomUUID(), principal.organisationId, actorId, row.reference_code,
                 outcome.sent ? "success" : "failure", String(res.locals.requestId || randomUUID()),
-                JSON.stringify({ deliveryKind: outcome.kind, fixedTestReference: true })],
+                JSON.stringify({ deliveryKind: outcome.kind, approvedReference: true })],
             );
           }
           return { status: 200 as const, referenceCode: row.reference_code, delivery };
