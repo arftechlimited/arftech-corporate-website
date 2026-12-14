@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { setCustomerAddressPlatformFetch } from "./runtime-bindings.js";
+import { setCustomerAddressPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -74,6 +74,11 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       setCustomerAddressPlatformFetch(env.PLATFORM_API
         ? (input, init) => env.PLATFORM_API!.fetch(new Request(input, init))
         : undefined);
+
+      // Capture the Worker's native fetch before importing Node-side services.
+      // Resend enquiry delivery must not depend on fetch resolution inside the
+      // cloudflare:node HTTP-server adapter.
+      setPublicEnquiryFetch((input, init) => fetch(input, init));
 
       // Bootstrap Express once, then normalize Cloudflare's documented adapter
       // result. Runtime versions may expose it as a fetch function or handler object.
