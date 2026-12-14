@@ -10,9 +10,18 @@ export type PublicEnquiryNotice = {
   purpose: "booking" | "discussion" | "demo" | "advice";
 };
 
+export type PublicEnquiryEmailDiagnostic = {
+  status: "accepted" | "provider_rejected" | "invalid_provider_response" | "transport_timeout" | "transport_error" | "missing_recipient" | "not_requested";
+  httpStatus?: number;
+  providerErrorCode?: string;
+  errorName?: string;
+};
+
 export type PublicEnquiryDelivery = {
   customerAcknowledgementSent: boolean;
   staffNotificationSent: boolean;
+  customerAcknowledgementDiagnostic?: PublicEnquiryEmailDiagnostic;
+  staffNotificationDiagnostic?: PublicEnquiryEmailDiagnostic;
 };
 
 export type PublicEnquiryNotificationSelection = {
@@ -63,8 +72,8 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
     text: string,
     idempotencyKey: string,
     deliveryKind: "customer_acknowledgement" | "staff_notification",
-  ): Promise<boolean> {
-    if (!to) return false;
+  ): Promise<{ accepted: boolean; diagnostic: PublicEnquiryEmailDiagnostic }> {
+    if (!to) return { accepted: false, diagnostic: { status: "missing_recipient" } };
     try {
       const response = await this.fetcher("https://api.resend.com/emails", {
         method: "POST",
@@ -84,22 +93,22 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
         console.warn("public_enquiry_email_provider_rejected", {
           deliveryKind, httpStatus: response.status, providerErrorCode: safeProviderErrorCode(payload),
         });
-        return false;
+        return { accepted: false, diagnostic: { status: "provider_rejected", httpStatus: response.status, providerErrorCode: safeProviderErrorCode(payload) } };
       }
       const data = payload as { id?: unknown } | undefined;
       if (typeof data?.id !== "string" || data.id.length === 0) {
         console.warn("public_enquiry_email_provider_invalid_response", {
           deliveryKind, httpStatus: response.status,
         });
-        return false;
+        return { accepted: false, diagnostic: { status: "invalid_provider_response", httpStatus: response.status } };
       }
-      return true;
+      return { accepted: true, diagnostic: { status: "accepted", httpStatus: response.status } };
     } catch (error) {
-      console.warn("public_enquiry_email_transport_failed", {
-        deliveryKind,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-      return false;
+      const errorName = error instanceof Error && /^[A-Za-z0-9_.-]{1,80}$/.test(error.name) ? error.name : "UnknownError";
+      const status = errorName === "TimeoutError" || errorName === "AbortError"
+        ? "transport_timeout" as const : "transport_error" as const;
+      console.warn("public_enquiry_email_transport_failed", { deliveryKind, errorName });
+      return { accepted: false, diagnostic: { status, errorName } };
     }
   }
 
@@ -115,7 +124,7 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
     const purpose = escapeHtml(enquiry.purpose);
     const phone = escapeHtml(enquiry.contactPhone || "Not supplied");
     const acknowledgement = selection.customerAcknowledgement === false
-      ? Promise.resolve(false)
+      ? Promise.resolve({ accepted: false, diagnostic: { status: "not_requested" as const } })
       : this.send(
       enquiry.contactEmail,
       "ARFTECH has received your enquiry · " + enquiry.referenceCode,
@@ -128,7 +137,7 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
       ? this.agricultureRecipient
       : this.staffRecipient;
     const staffNotification = selection.staffNotification === false
-      ? Promise.resolve(false)
+      ? Promise.resolve({ accepted: false, diagnostic: { status: "not_requested" as const } })
       : this.send(
       staffRecipient,
       "New website enquiry · " + enquiry.referenceCode,
@@ -137,7 +146,12 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
       "arftech-enquiry-alert-" + enquiry.referenceCode,
       "staff_notification",
     );
-    const [customerAcknowledgementSent, staffNotificationSent] = await Promise.all([acknowledgement, staffNotification]);
-    return { customerAcknowledgementSent, staffNotificationSent };
+    const [customer, staff] = await Promise.all([acknowledgement, staffNotification]);
+    return {
+      customerAcknowledgementSent: customer.accepted,
+      staffNotificationSent: staff.accepted,
+      customerAcknowledgementDiagnostic: customer.diagnostic,
+      staffNotificationDiagnostic: staff.diagnostic,
+    };
   }
 }

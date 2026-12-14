@@ -814,7 +814,21 @@ document.addEventListener("click",async event=>{
   const delivery=result.delivery||result;
   const customer=delivery.customerAcknowledgementSent===true;
   const staff=delivery.staffNotificationSent===true;
-  if(feedback)feedback.textContent="Provider acceptance — customer acknowledgement: "+(customer?"accepted":"not confirmed")+"; staff notification: "+(staff?"accepted":"not confirmed")+".";
+  const diagnosticLabel=diagnostic=>{
+   if(!diagnostic||typeof diagnostic!=="object")return "not confirmed (diagnostic unavailable)";
+   const status=String(diagnostic.status||"not_confirmed");
+   if(status==="accepted")return "provider accepted"+(Number.isInteger(diagnostic.httpStatus)?" (HTTP "+diagnostic.httpStatus+")":"");
+   if(status==="provider_rejected")return "provider rejected"+(Number.isInteger(diagnostic.httpStatus)?" (HTTP "+diagnostic.httpStatus+")":"")+(diagnostic.providerErrorCode?" · "+String(diagnostic.providerErrorCode):"");
+   if(status==="invalid_provider_response")return "provider response missing message ID"+(Number.isInteger(diagnostic.httpStatus)?" (HTTP "+diagnostic.httpStatus+")":"");
+   if(status==="transport_timeout")return "request timed out"+(diagnostic.errorName?" · "+String(diagnostic.errorName):"");
+   if(status==="transport_error")return "network/transport error"+(diagnostic.errorName?" · "+String(diagnostic.errorName):"");
+   if(status==="missing_recipient")return "recipient address missing";
+   if(status==="not_requested")return "not requested";
+   return "not confirmed";
+  };
+  const customerDetail=diagnosticLabel(delivery.customerAcknowledgementDiagnostic);
+  const staffDetail=diagnosticLabel(delivery.staffNotificationDiagnostic);
+  if(feedback)feedback.textContent="Delivery diagnostics — customer acknowledgement: "+customerDetail+"; staff notification: "+staffDetail+". Provider acceptance does not confirm inbox delivery.";
   button.textContent="Retry completed";
   button.disabled=true;
  }catch(error){

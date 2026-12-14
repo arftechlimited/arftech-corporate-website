@@ -26,7 +26,10 @@ test("sends customer acknowledgement and internal staff alert independently", as
   };
   const notifier = new ResendPublicEnquiryNotifier("test-key", "ARFTECH <noreply@arftech.com.ng>", "info@arftech.com.ng", fetcher);
   const result = await notifier.notify(enquiry);
-  assert.deepEqual(result, { customerAcknowledgementSent: true, staffNotificationSent: true });
+  assert.equal(result.customerAcknowledgementSent, true);
+  assert.equal(result.staffNotificationSent, true);
+  assert.deepEqual(result.customerAcknowledgementDiagnostic, { status: "accepted", httpStatus: 200 });
+  assert.deepEqual(result.staffNotificationDiagnostic, { status: "accepted", httpStatus: 200 });
   assert.equal(requests.length, 2);
   assert.ok(requests.some(request => request.key === "arftech-enquiry-ack-WEB-ABC1234567"));
   assert.ok(requests.some(request => request.key === "arftech-enquiry-alert-WEB-ABC1234567"));
@@ -41,7 +44,10 @@ test("does not attempt customer acknowledgement when no email address is supplie
   };
   const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
   const result = await notifier.notify({ ...enquiry, contactEmail: "" });
-  assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: true });
+  assert.equal(result.customerAcknowledgementSent, false);
+  assert.equal(result.staffNotificationSent, true);
+  assert.deepEqual(result.customerAcknowledgementDiagnostic, { status: "missing_recipient" });
+  assert.deepEqual(result.staffNotificationDiagnostic, { status: "accepted", httpStatus: 200 });
   assert.equal(calls, 1);
 });
 
@@ -49,7 +55,18 @@ test("reports delivery failure without throwing", async () => {
   const fetcher: typeof fetch = async () => new Response("provider unavailable", { status: 503 });
   const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
   const result = await notifier.notify(enquiry);
-  assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: false });
+  assert.equal(result.customerAcknowledgementSent, false);
+  assert.equal(result.staffNotificationSent, false);
+  assert.deepEqual(result.customerAcknowledgementDiagnostic, { status: "provider_rejected", httpStatus: 503, providerErrorCode: undefined });
+  assert.deepEqual(result.staffNotificationDiagnostic, { status: "provider_rejected", httpStatus: 503, providerErrorCode: undefined });
+});
+
+test("classifies network timeouts without exposing request details", async () => {
+  const fetcher: typeof fetch = async () => { throw new DOMException("request aborted", "TimeoutError"); };
+  const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+  const result = await notifier.notify(enquiry);
+  assert.deepEqual(result.customerAcknowledgementDiagnostic, { status: "transport_timeout", errorName: "TimeoutError" });
+  assert.deepEqual(result.staffNotificationDiagnostic, { status: "transport_timeout", errorName: "TimeoutError" });
 });
 
 test("routes agriculture enquiries to the agriculture mailbox", async () => {
@@ -97,7 +114,10 @@ test("logs safe provider diagnostics without exposing response bodies or credent
     }), { status: 422, headers: { "Content-Type": "application/json" } });
     const notifier = new ResendPublicEnquiryNotifier("private-test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
     const result = await notifier.notify(enquiry);
-    assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: false });
+    assert.equal(result.customerAcknowledgementSent, false);
+    assert.equal(result.staffNotificationSent, false);
+    assert.deepEqual(result.customerAcknowledgementDiagnostic, { status: "provider_rejected", httpStatus: 422, providerErrorCode: "validation_error" });
+    assert.deepEqual(result.staffNotificationDiagnostic, { status: "provider_rejected", httpStatus: 422, providerErrorCode: "validation_error" });
     assert.equal(warnings.length, 2);
     assert.ok(warnings.every(entry => JSON.stringify(entry).includes('"httpStatus":422')));
     assert.ok(warnings.every(entry => !JSON.stringify(entry).includes("Sensitive provider response details")));
@@ -124,7 +144,10 @@ test("can send only the selected enquiry notification", async () => {
     customerAcknowledgement: false,
     staffNotification: true,
   });
-  assert.deepEqual(result, { customerAcknowledgementSent: false, staffNotificationSent: true });
+  assert.equal(result.customerAcknowledgementSent, false);
+  assert.equal(result.staffNotificationSent, true);
+  assert.deepEqual(result.customerAcknowledgementDiagnostic, { status: "not_requested" });
+  assert.deepEqual(result.staffNotificationDiagnostic, { status: "accepted", httpStatus: 200 });
   assert.equal(requests.length, 1);
   assert.equal(requests[0]?.key, "arftech-enquiry-alert-WEB-ABC1234567");
   assert.deepEqual(requests[0]?.to, ["info@arftech.com.ng"]);

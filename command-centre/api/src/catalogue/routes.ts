@@ -168,8 +168,14 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
             staffNotification: parsed.data.staffNotification === true,
           });
           const outcomes = [
-            ...(parsed.data.customerAcknowledgement ? [{ kind: "customer_acknowledgement", sent: delivery.customerAcknowledgementSent }] : []),
-            ...(parsed.data.staffNotification ? [{ kind: "staff_notification", sent: delivery.staffNotificationSent }] : []),
+            ...(parsed.data.customerAcknowledgement ? [{
+              kind: "customer_acknowledgement", sent: delivery.customerAcknowledgementSent,
+              diagnostic: delivery.customerAcknowledgementDiagnostic,
+            }] : []),
+            ...(parsed.data.staffNotification ? [{
+              kind: "staff_notification", sent: delivery.staffNotificationSent,
+              diagnostic: delivery.staffNotificationDiagnostic,
+            }] : []),
           ];
           for (const outcome of outcomes) {
             await tx.query(
@@ -179,7 +185,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
                        'website_enquiry',$4,$5,$6,$7::jsonb)`,
               [randomUUID(), principal.organisationId, actorId, row.reference_code,
                 outcome.sent ? "success" : "failure", String(res.locals.requestId || randomUUID()),
-                JSON.stringify({ deliveryKind: outcome.kind, approvedReference: true })],
+                JSON.stringify({ deliveryKind: outcome.kind, approvedReference: true,
+                  diagnostic: outcome.diagnostic || { status: outcome.sent ? "accepted" : "not_confirmed" } })],
             );
           }
           return { status: 200 as const, referenceCode: row.reference_code, delivery };
