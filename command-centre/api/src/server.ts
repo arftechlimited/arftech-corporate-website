@@ -35,7 +35,7 @@ import { createProviderAccountsRouter } from "./providers/provider-accounts-rout
 import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-router.js";
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createCustomerShippingAddressesRouter } from "./customer-addresses/routes.js";
-import { getCustomerAddressPlatformFetch } from "./runtime-bindings.js";
+import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch } from "./runtime-bindings.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -97,7 +97,7 @@ const quotationEmailSender = emailConfigured
   ? new ResendQuotationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
 const publicEnquiryNotifier = emailConfigured
-  ? new ResendPublicEnquiryNotifier(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!, process.env.ENQUIRY_NOTIFY_TO || "info@arftech.com.ng", undefined, process.env.AGRICULTURE_ENQUIRY_NOTIFY_TO || "agro@arftech.com.ng")
+  ? new ResendPublicEnquiryNotifier(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!, process.env.ENQUIRY_NOTIFY_TO || "info@arftech.com.ng", getPublicEnquiryFetch(), process.env.AGRICULTURE_ENQUIRY_NOTIFY_TO || "agro@arftech.com.ng")
   : undefined;
 const catalogueRouter = createCatalogueRouter(database, publicEnquiryNotifier);
 const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
