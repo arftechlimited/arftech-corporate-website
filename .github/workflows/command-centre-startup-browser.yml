@@ -1,0 +1,34 @@
+name: Command Centre startup browser test
+
+on:
+  push:
+    paths:
+      - "command-centre/web/index.html"
+      - "tests/command-centre-startup-browser.test.js"
+      - "package.json"
+      - ".github/workflows/command-centre-startup-browser.yml"
+  pull_request:
+    paths:
+      - "command-centre/web/index.html"
+      - "tests/command-centre-startup-browser.test.js"
+      - "package.json"
+      - ".github/workflows/command-centre-startup-browser.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  browser-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test startup error reporting
+        run: npm run test:command-centre-startup
