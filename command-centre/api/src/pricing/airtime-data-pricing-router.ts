@@ -128,7 +128,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
 
   router.delete("/admin/airtime-data-pricing/markup-overrides", requireAnyRole("super_admin"), async (req, res) => {
     const schema = z.object({
-      category: z.enum(["airtime", "data", "sme_data"]),
+      category: z.enum(["data", "sme_data"]),
       scopeType: z.enum(["network", "item"]),
       scopeKey: z.string().trim().min(1).max(160).transform(value => value.toLowerCase()),
     });
