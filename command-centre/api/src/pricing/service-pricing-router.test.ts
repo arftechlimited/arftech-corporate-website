@@ -222,6 +222,55 @@ test("a different super-admin can verify a pending provider review", async () =>
   });
 });
 
+test("configured sole super-admin can approve their own category markup with a reason and audit record", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => { statements.push(sql); return { rows: [{ proposed_by: creator.subject }] }; } }),
+  };
+  await withServer(createServicePricingRouter(db as never, undefined, creator.subject), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/DATA/approve", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ approvalReason: "Reviewed supplier terms and approved the 5 percent Data markup." }),
+    });
+    assert.equal(response.status, 200);
+    assert.match(statements[2]!, /digital_service_approval_audit/);
+    assert.match(statements[2]!, /sole_super_admin/);
+  });
+});
+
+test("configured sole super-admin can verify their own provider review with an audit reason", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => { statements.push(sql); return { rows: [{ provider_readiness_proposed_by: creator.subject }] }; } }),
+  };
+  await withServer(createServicePricingRouter(db as never, undefined, creator.subject), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_DATA/approve-provider-review", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ approvalReason: "Reviewed official Arewa Smart documentation and provider mapping." }),
+    });
+    assert.equal(response.status, 200);
+    assert.match(statements[2]!, /digital_service_approval_audit/);
+    assert.match(statements[2]!, /sole_super_admin/);
+  });
+});
+
+test("sole super-admin self-approval is blocked without the configured identity and reason", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async () => ({ rows: [{ provider_readiness_proposed_by: creator.subject }] }) }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_DATA/approve-provider-review", { method: "POST" });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
+  });
+});
+
 test("provider review rejection requires a different super-admin and records the reason", async () => {
   const statements: string[] = [];
   const db = {
