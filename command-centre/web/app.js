@@ -693,6 +693,7 @@ document.addEventListener("submit",async event=>{
 document.addEventListener("click",async event=>{
  if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();loadServiceCategories();return;}
  if(event.target.closest("#refreshSupplierCatalogue")){loadSupplierCatalogue();return;}
+ if(event.target.closest("#downloadSupplierCatalogue")){downloadSupplierCatalogueCsv();return;}
  const approve=event.target.closest("[data-approve-digital-price]");if(!approve)return;
  if(!confirm("Approve this price version? The previously approved version for this service will be superseded."))return;
  approve.disabled=true;
