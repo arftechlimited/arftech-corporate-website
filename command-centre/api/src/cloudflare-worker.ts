@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { setCustomerAddressPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { setCustomerAddressPlatformFetch, setPublicEnquiryFetch, setOidcProviderFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -79,6 +79,9 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       // Resend enquiry delivery must not depend on fetch resolution inside the
       // cloudflare:node HTTP-server adapter.
       setPublicEnquiryFetch((input, init) => fetch(input, init));
+      // OIDC discovery and code exchange must use the Worker's native outbound fetch,
+      // not a fetch implementation resolved inside the Node HTTP-server adapter.
+      setOidcProviderFetch((input, init) => fetch(input, init));
 
       // Bootstrap Express once, then normalize Cloudflare's documented adapter
       // result. Runtime versions may expose it as a fetch function or handler object.
