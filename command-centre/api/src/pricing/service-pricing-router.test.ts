@@ -8,7 +8,8 @@ import type { AuthenticatedPrincipal } from "../security/principal.js";
 
 const creator: AuthenticatedPrincipal = { subject: "price-maker", roles: ["super_admin"], divisionIds: [], projectIds: [], organisationId: "arftech" };
 const approver: AuthenticatedPrincipal = { subject: "independent-approver", roles: ["super_admin"], divisionIds: [], projectIds: [], organisationId: "arftech" };
-const ordinary: AuthenticatedPrincipal = { subject: "staff-user", roles: ["division_lead"], divisionIds: [], projectIds: [], organisationId: "arftech" };
+const ordinary: AuthenticatedPrincipal = { subject: "division-user", roles: ["division_lead"], divisionIds: [], projectIds: [], organisationId: "arftech" };
+const staff: AuthenticatedPrincipal = { subject: "staff-proposer", roles: ["staff"], divisionIds: [], projectIds: [], organisationId: "arftech" };
 
 async function withServer(router: express.Router, principal?: AuthenticatedPrincipal, run?: (url: string) => Promise<void>) {
   const app = express();
@@ -303,7 +304,7 @@ test("service activation remains gated for fixed-price services but allows appro
     query: async (statement: string) => { sql = statement; return { rows: [] }; },
     transaction: async () => ({ rows: [] }),
   };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
     const response = await fetch(url + "/admin/service-catalog/BVN_VERIFICATION/request-activation", { method: "POST" });
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(), { error: "provider_or_category_not_ready" });
@@ -326,13 +327,35 @@ test("verified DATA can enter activation review under the approved category-mark
     },
     transaction: async () => ({ rows: [] }),
   };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
     const response = await fetch(url + "/admin/service-catalog/MTN_DATA/request-activation", { method: "POST" });
     assert.equal(response.status, 202);
     assert.deepEqual(await response.json(), { service_code: "MTN_DATA", status: "pending" });
     assert.match(sql, /c.category_code IN \('AIRTIME', 'DATA'\)/);
     assert.match(sql, /provider_readiness_status = 'verified'/);
     assert.match(sql, /c.status = 'approved'/);
+  });
+});
+
+
+test("only Staff can submit service activation proposals", async () => {
+  let writes = 0;
+  const db = {
+    query: async () => { writes += 1; return { rows: [{ service_code: "MTN_DATA", status: "pending" }] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), ordinary, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_DATA/request-activation", { method: "POST" });
+    assert.equal(response.status, 403);
+    assert.equal(writes, 0);
+  });
+});
+
+test("Staff cannot approve a service activation proposal", async () => {
+  await withServer(createServicePricingRouter(), staff, async url => {
+    const response = await fetch(url + "/admin/service-catalog/MTN_DATA/approve-activation", { method: "POST" });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "insufficient_permission" });
   });
 });
 
