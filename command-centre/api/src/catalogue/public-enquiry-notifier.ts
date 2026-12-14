@@ -116,11 +116,25 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
     }
   }
 
-  /** Compares a neutral public HTTPS request with authenticated Resend API reachability. Never sends email. */
+  /** Separates timeout-signal construction from outbound HTTPS. Never sends email. */
   async checkConnectivity(): Promise<{
+    timeoutSignal: { created: boolean; errorName?: string };
     workerNetwork: { reachable: boolean; status: "reachable" | "http_error" | "transport_error" | "transport_timeout"; httpStatus?: number; errorName?: string };
     resendApi: { reachable: boolean; status: "accepted" | "provider_rejected" | "transport_error" | "transport_timeout"; httpStatus?: number; providerErrorCode?: string; errorName?: string };
   }> {
+    let timeoutSignal: AbortSignal | undefined;
+    let timeoutSignalDiagnostic: { created: boolean; errorName?: string };
+    try {
+      timeoutSignal = AbortSignal.timeout(10000);
+      timeoutSignalDiagnostic = { created: true };
+    } catch (error) {
+      const errorName = error instanceof Error && /^[A-Za-z0-9_.-]{1,80}$/.test(error.name) ? error.name : "UnknownError";
+      timeoutSignalDiagnostic = { created: false, errorName };
+    }
+    const requestOptions = (headers: Record<string, string>): RequestInit => ({
+      method: "GET", headers, redirect: "error",
+      ...(timeoutSignal ? { signal: timeoutSignal } : {}),
+    });
     const classifyTransport = (error: unknown) => {
       const errorName = error instanceof Error && /^[A-Za-z0-9_.-]{1,80}$/.test(error.name) ? error.name : "UnknownError";
       return { reachable: false, status: errorName === "TimeoutError" || errorName === "AbortError"
@@ -128,21 +142,16 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
     };
     const workerNetwork = (async () => {
       try {
-        const response = await this.fetcher("https://www.cloudflare.com/cdn-cgi/trace", {
-          method: "GET", headers: { Accept: "text/plain" },
-          signal: AbortSignal.timeout(10000), redirect: "error",
-        });
+        const response = await this.fetcher("https://www.cloudflare.com/cdn-cgi/trace",
+          requestOptions({ Accept: "text/plain" }));
         return { reachable: response.ok, status: response.ok ? "reachable" as const : "http_error" as const,
           httpStatus: response.status };
       } catch (error) { return classifyTransport(error); }
     })();
     const resendApi = (async () => {
       try {
-        const response = await this.fetcher("https://api.resend.com/domains", {
-          method: "GET",
-          headers: { Authorization: "Bearer " + this.apiKey, Accept: "application/json" },
-          signal: AbortSignal.timeout(10000), redirect: "error",
-        });
+        const response = await this.fetcher("https://api.resend.com/domains",
+          requestOptions({ Authorization: "Bearer " + this.apiKey, Accept: "application/json" }));
         let payload: unknown;
         try { payload = await response.json(); } catch { payload = undefined; }
         if (!response.ok) return { reachable: true, status: "provider_rejected" as const,
@@ -151,7 +160,7 @@ export class ResendPublicEnquiryNotifier implements PublicEnquiryNotifier {
       } catch (error) { return classifyTransport(error); }
     })();
     const [network, resend] = await Promise.all([workerNetwork, resendApi]);
-    return { workerNetwork: network, resendApi: resend };
+    return { timeoutSignal: timeoutSignalDiagnostic, workerNetwork: network, resendApi: resend };
   }
 
   async notify(
