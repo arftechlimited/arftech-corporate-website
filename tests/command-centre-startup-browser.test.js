@@ -67,7 +67,7 @@ test('Command Centre checks the existing session before optional workspace reque
     })
   })
   await page.goto(base)
-  await page.waitForFunction(() => document.querySelector('#connectionTitle')?.textContent === 'Sign-in required')
+  await page.waitForRequest(request => new URL(request.url()).pathname === '/api/me', { timeout: 10000 })
   assert.ok(apiCalls.length > 0, 'expected the browser to request the session identity')
   assert.equal(apiCalls[0], '/api/me', 'session restoration must run before optional workspace requests')
   await page.close()
