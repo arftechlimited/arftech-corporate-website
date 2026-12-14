@@ -479,8 +479,25 @@ function digitalPricingView(){
  '<section class="panel"><h3>Category markup & approval</h3><p class="panel-sub">Set one percentage for a whole category. A different super administrator must approve the proposal. Category approval does not activate providers or identity services.</p><form class="admin-form" id="serviceCategoryMarkupForm"><label>Service category<select name="categoryCode" required><option value="">Choose a category</option></select></label><label>Markup percentage (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit category markup</button><span class="form-feedback" id="serviceCategoryMarkupFeedback" role="status"></span></div></form><div id="serviceCategoryRows" class="directory-wrap">Loading service categories…</div></section><section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
  '<form class="admin-form" id="digitalPricingForm"><label>Service category<select name="serviceCategoryCode" required><option value="">Choose a category</option></select></label><label>Service<select name="serviceCode" required disabled><option value="">Choose a category first</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Pricing method<select name="pricingMode" required><option value="category_markup">Approved category markup</option><option value="fixed_override">Fixed customer-price override</option></select></label><label id="fixedCustomerPriceField" hidden>Fixed customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01"></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form><p class="note">For category markup, enter the actual supplier cost only. The customer price is calculated after the category markup is independently approved. Fixed overrides require a separate customer price.</p></section>'+
  '<section class="panel"><div class="directory-heading"><h3>Price history</h3><span id="digitalPricingCount">Loading…</span></div><div id="digitalPricingRows" class="directory-wrap"><div class="empty-state">Loading approved and pending price versions…</div></div></section>'+
- '<section class="panel"><div class="directory-heading"><div><h3>Live supplier catalogue</h3><p class="panel-sub">Read-only Arewa Smart catalogue. Supplier prices are reference costs, not customer prices.</p></div><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
+ '<section class="panel"><div class="directory-heading"><div><h3>Live supplier catalogue</h3><p class="panel-sub">Read-only Arewa Smart catalogue. Supplier prices are reference costs, not customer prices.</p></div><div class="form-actions"><button class="small-button" id="downloadSupplierCatalogue" type="button" disabled>Download full catalogue (CSV)</button><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div></div><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
  '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Individual service prices still require independent approval. Category markup is a separate commercial rule; provider activation and customer visibility remain separate controls. No supplier purchases or customer balance changes are initiated here.</p>';
+}
+let supplierCatalogueSnapshot = null;
+function downloadSupplierCatalogueCsv(){
+ if(!supplierCatalogueSnapshot||!Array.isArray(supplierCatalogueSnapshot.sources))return;
+ const columns=["source","category","source_status","diagnostic_code","http_status","item_name","supplier_code","supplier_price_ngn","supplier_status","network"];
+ const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const rows=[columns];
+ for(const source of supplierCatalogueSnapshot.sources){
+  const items=Array.isArray(source.items)?source.items:[];
+  if(!items.length){rows.push([source.label,source.category,source.status,source.diagnosticCode,source.httpStatus,"","","","",""]);continue;}
+  for(const item of items){
+   rows.push([source.label,source.category,source.status,source.diagnosticCode,source.httpStatus,item.name||item.plan_name||item.plan||item.description||item.title||item.service||"",item.code||item.variation_code||item.bundle||item.data_id||item.serviceID||item.service_id||"",item.price??item.amount??item.variation_amount??item.cost??"",item.is_active===true?"Active":item.is_active===false?"Inactive":item.status||"",item.network||""]);
+  }
+ }
+ const csv="\\uFEFF"+rows.map(row=>row.map(quote).join(",")).join("\\r\\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download="arftech-arewa-supplier-catalogue-"+new Date(supplierCatalogueSnapshot.checkedAt||Date.now()).toISOString().slice(0,10)+".csv";document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
 }
 async function loadSupplierCatalogue(){
  const target=$("#supplierCatalogueRows"),checked=$("#supplierCatalogueCheckedAt");if(!target)return;
@@ -488,9 +505,12 @@ async function loadSupplierCatalogue(){
  try{
   const data=await api("/api/admin/supplier-catalogue");
   if(checked)checked.textContent="Last checked: "+new Date(data.checkedAt).toLocaleString("en-NG")+" · Read-only";
+  supplierCatalogueSnapshot=data;
+  const downloadButton=$("#downloadSupplierCatalogue");if(downloadButton)downloadButton.disabled=false;
   const sources=Array.isArray(data.sources)?data.sources:[];
   if(!sources.length){target.innerHTML='<div class="empty-state">No supplier catalogue sources returned.</div>';return;}
-  target.innerHTML='<div class="pricing-version-list">'+sources.map(source=>{
+  const totalItems=sources.reduce((sum,source)=>sum+(Array.isArray(source.items)?source.items.length:0),0);
+  target.innerHTML='<div class="note">Returned '+totalItems+' item(s) across '+sources.length+' supplier endpoints. The CSV export includes every row returned by the API, including empty or unavailable endpoint records.</div><div class="pricing-version-list">'+sources.map(source=>{
    const items=Array.isArray(source.items)?source.items:[];
    const status=String(source.status||"unavailable");
    const rows=items.map(item=>{
@@ -673,6 +693,7 @@ document.addEventListener("submit",async event=>{
 document.addEventListener("click",async event=>{
  if(event.target.closest("#refreshDigitalPricing")){loadDigitalServicePricing();loadServiceCategories();return;}
  if(event.target.closest("#refreshSupplierCatalogue")){loadSupplierCatalogue();return;}
+ if(event.target.closest("#downloadSupplierCatalogue")){downloadSupplierCatalogueCsv();return;}
  const approve=event.target.closest("[data-approve-digital-price]");if(!approve)return;
  if(!confirm("Approve this price version? The previously approved version for this service will be superseded."))return;
  approve.disabled=true;
