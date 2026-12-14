@@ -524,22 +524,22 @@ async function loadServiceCategories(){
   target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
    const services=Array.isArray(category.services)?category.services:[];
    const pending=category.proposed_markup_percent!==null&&category.proposed_markup_percent!==undefined;
-   const canApprove=pending&&String(category.proposed_by||"")!==String(currentUser?.subject||"");
+   const canApprove=pending;
    const serviceRows=services.map(service=>{
     const readiness=String(service.provider_readiness_status||"unverified");
     const proposedBy=String(service.provider_readiness_proposed_by||"");
-    const canReview=readiness==="pending_review"&&proposedBy!==String(currentUser?.subject||"");
+    const canReview=readiness==="pending_review";
     const reviewMeta=readiness==="pending_review"?' · Review proposed by '+esc(proposedBy)+' · Evidence '+esc(String(service.provider_evidence_reference||"—")):"";
     const readinessAction=service.status==="disabled"&&(readiness==="unverified"||readiness==="rejected")
       ?'<button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'">Submit provider for verification</button>'
-      :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button><button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>'
-      :readiness==="pending_review"&&proposedBy===String(currentUser?.subject||"")?'<small>Awaiting a different super administrator to review this provider.</small>':"";
+      :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button>'+(proposedBy!==String(currentUser?.subject||"")?'<button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>':'')
+      :"";
     const activationAction=service.status==="disabled"&&readiness==="verified"
       ?'<button type="button" class="small-button" data-request-service-activation="'+esc(service.service_code)+'">Request activation</button>'
       :service.status==="pending"?'<button type="button" class="small-button" data-approve-service-activation="'+esc(service.service_code)+'">Approve activation</button>':"";
     return '<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(readiness)+reviewMeta+'</small>'+readinessAction+activationAction+'</div>';
    }).join("");
-   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>': '')+(pending&&String(category.proposed_by||"")===String(currentUser?.subject||"")?'<p class="note">Independent super-admin approval required. The proposer cannot approve this markup. Provider verification and service activation remain separate.</p>':'')+'</article>';
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>': '')+''+'</article>';
   }).join("")+'</div>':'<div class="empty-state">No service categories are configured yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Category settings unavailable: '+esc(error.message)+'</div>';}
 }
@@ -567,7 +567,7 @@ document.addEventListener("click",async event=>{
  if(providerApproval){
   if(!confirm("Confirm provider readiness only after checking the referenced contract/onboarding evidence outside this screen. This does not activate the service."))return;
   providerApproval.disabled=true;
-  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerApproval.dataset.approveProviderReview)+"/approve-provider-review",{method:"POST"});await loadServiceCategories();}
+  try{const approvalReason=prompt("Record the reason for this provider verification decision (minimum 10 characters). Confirm that you checked the official supplier documentation.");if(!approvalReason||approvalReason.trim().length<10){providerApproval.disabled=false;return;}await api("/api/admin/service-catalog/"+encodeURIComponent(providerApproval.dataset.approveProviderReview)+"/approve-provider-review",{method:"POST",body:JSON.stringify({approvalReason:approvalReason.trim()})});await loadServiceCategories();}
   catch(error){alert("Provider verification failed: "+error.message);providerApproval.disabled=false;}
   return;
  }
@@ -597,9 +597,9 @@ document.addEventListener("click",async event=>{
   return;
  }
  const approve=event.target.closest("[data-approve-category]");if(!approve)return;
- if(!confirm("A different super administrator must approve this category markup. This does not verify providers or activate services."))return;
+ const approvalReason=prompt("Record the reason for approving this markup proposal (minimum 10 characters). This does not verify providers or activate services.");if(!approvalReason||approvalReason.trim().length<10)return;
  approve.disabled=true;
- try{await api("/api/admin/service-categories/"+encodeURIComponent(approve.dataset.approveCategory)+"/approve",{method:"POST"});await loadServiceCategories();}
+ try{await api("/api/admin/service-categories/"+encodeURIComponent(approve.dataset.approveCategory)+"/approve",{method:"POST",body:JSON.stringify({approvalReason:approvalReason.trim()})});await loadServiceCategories();}
  catch(error){alert("Category approval failed: "+error.message);approve.disabled=false;}
 });
 async function loadDigitalServicePricing(){
