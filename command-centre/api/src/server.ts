@@ -93,13 +93,13 @@ const hrRepository = database ? new PostgresHrRepository(database) : undefined;
 const partnershipRepository = database ? new PostgresPartnershipRepository(database) : undefined;
 const contractRepository = database ? new PostgresContractRepository(database) : undefined;
 const notificationRepository = database ? new PostgresNotificationRepository(database) : undefined;
-const catalogueRouter = createCatalogueRouter(database);
 const quotationEmailSender = emailConfigured
   ? new ResendQuotationEmailSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
 const publicEnquiryNotifier = emailConfigured
   ? new ResendPublicEnquiryNotifier(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!, process.env.ENQUIRY_NOTIFY_TO || "info@arftech.com.ng", undefined, process.env.AGRICULTURE_ENQUIRY_NOTIFY_TO || "agro@arftech.com.ng")
   : undefined;
+const catalogueRouter = createCatalogueRouter(database, publicEnquiryNotifier);
 const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const orderRouter = database ? createOrderRouter(database) : undefined;

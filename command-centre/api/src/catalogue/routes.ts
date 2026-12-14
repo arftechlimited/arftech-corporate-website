@@ -78,8 +78,122 @@ function present(row: ProductRow) {
     createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
 }
 
-export function createCatalogueRouter(db?: CatalogueDatabase): RequestHandler {
+export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: PublicEnquiryNotifier): RequestHandler {
   const router = Router();
+
+  // One-off recovery for the specifically approved internal test enquiry.
+  // This route is private, super-admin-only, tenant-scoped, and cannot create enquiries.
+  router.post("/catalogue/enquiries/WEB-8D3AE68D05/notifications/retry",
+    requireAnyRole("super_admin"),
+    async (req, res) => {
+      const principal = req.principal!;
+      const selectionSchema = z.object({
+        customerAcknowledgement: z.boolean().optional(),
+        staffNotification: z.boolean().optional(),
+      }).refine(value => value.customerAcknowledgement === true || value.staffNotification === true);
+      const parsed = selectionSchema.safeParse(req.body);
+      if (!parsed.success) { res.status(400).json({ error: "select_notification_channel" }); return; }
+      if (!db || !principal.organisationId || !enquiryNotifier) {
+        res.status(503).json({ error: "enquiry_notification_retry_unavailable" }); return;
+      }
+      try {
+        const result = await db.transaction(async tx => {
+          // Serialize retries for this tenant and fixed enquiry across concurrent requests.
+          await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`${principal.organisationId}:WEB-8D3AE68D05:notification-retry`]);
+          const actor = await tx.query<{ id: string }>(
+            `SELECT u.id FROM platform_users u
+             JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+             JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+             WHERE u.identity_subject=$2 AND u.is_active=true
+               AND m.membership_status='active'
+             LIMIT 1`,
+            [principal.organisationId, principal.subject],
+          );
+          const actorId = actor.rows[0]?.id;
+          if (!actorId) return { status: 403 as const, error: "super_admin_membership_required" };
+
+          const found = await tx.query<{
+            reference_code: string; contact_name: string; contact_email: string | null;
+            contact_phone: string | null; subject: string; customer_message: string | null;
+            urgency: "urgent" | "normal"; purpose: "booking" | "discussion" | "demo" | "advice";
+            category: string | null;
+          }>(
+            `SELECT e.reference_code,e.contact_name,e.contact_email,e.contact_phone,e.subject,
+                    e.customer_message,e.urgency,e.purpose,p.category
+             FROM enquiries e
+             LEFT JOIN catalogue_products p ON p.id=e.catalogue_product_id
+             WHERE e.reference_code='WEB-8D3AE68D05'
+               AND e.organisation_id=$1::uuid
+               AND e.source='website_product_catalogue'
+             LIMIT 1`,
+            [principal.organisationId],
+          );
+          const row = found.rows[0];
+          if (!row) return { status: 404 as const, error: "approved_test_enquiry_not_found" };
+
+          const requested = [
+            ...(parsed.data.customerAcknowledgement ? ["customer_acknowledgement"] : []),
+            ...(parsed.data.staffNotification ? ["staff_notification"] : []),
+          ];
+          for (const kind of requested) {
+            const prior = await tx.query<{ id: string }>(
+              `SELECT id FROM audit_events
+               WHERE organisation_id=$1::uuid AND action='catalogue.enquiry_notification_retry'
+                 AND resource_type='website_enquiry' AND resource_id=$2
+                 AND outcome='success' AND metadata->>'deliveryKind'=$3
+               LIMIT 1`,
+              [principal.organisationId, row.reference_code, kind],
+            );
+            if (prior.rows[0]) {
+              return { status: 409 as const, error: "notification_already_confirmed", deliveryKind: kind };
+            }
+          }
+
+          const notice = {
+            referenceCode: row.reference_code,
+            contactName: row.contact_name,
+            contactEmail: row.contact_email || "",
+            contactPhone: row.contact_phone || "",
+            productName: row.subject.replace(/^Product enquiry:\s*/i, ""),
+            category: row.category || undefined,
+            message: row.customer_message || "",
+            urgency: row.urgency,
+            purpose: row.purpose,
+          };
+          const delivery = await enquiryNotifier.notify(notice, {
+            customerAcknowledgement: parsed.data.customerAcknowledgement === true,
+            staffNotification: parsed.data.staffNotification === true,
+          });
+          const outcomes = [
+            ...(parsed.data.customerAcknowledgement ? [{ kind: "customer_acknowledgement", sent: delivery.customerAcknowledgementSent }] : []),
+            ...(parsed.data.staffNotification ? [{ kind: "staff_notification", sent: delivery.staffNotificationSent }] : []),
+          ];
+          for (const outcome of outcomes) {
+            await tx.query(
+              `INSERT INTO audit_events
+               (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+               VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.enquiry_notification_retry',
+                       'website_enquiry',$4,$5,$6,$7::jsonb)`,
+              [randomUUID(), principal.organisationId, actorId, row.reference_code,
+                outcome.sent ? "success" : "failure", String(res.locals.requestId || randomUUID()),
+                JSON.stringify({ deliveryKind: outcome.kind, fixedTestReference: true })],
+            );
+          }
+          return { status: 200 as const, referenceCode: row.reference_code, delivery };
+        });
+        res.setHeader("Cache-Control", "no-store");
+        if (result.status !== 200) {
+          res.status(result.status).json("deliveryKind" in result
+            ? { error: result.error, deliveryKind: result.deliveryKind }
+            : { error: result.error });
+          return;
+        }
+        res.status(200).json({ referenceCode: result.referenceCode, delivery: result.delivery });
+
+      } catch {
+        res.status(503).json({ error: "enquiry_notification_retry_failed" });
+      }
+    });
   router.get("/catalogue/products", requireAuthenticated, async (req, res) => {
     const principal = req.principal!;
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }

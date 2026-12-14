@@ -74,7 +74,7 @@ test("public catalogue returns only the configured tenant's approved product pro
       queryValues = values;
       return { rows: [product] };
     },
-    transaction: async () => { throw new Error("not used"); },
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({ query: async (sql, values = []) => database.query(sql, values) }),
   };
   const { server, url } = await startServer(database);
   try {
@@ -282,5 +282,82 @@ test("free-shipping location updates fail closed when the database transaction f
     });
     assert.equal(response.status, 503);
     assert.equal(app.transactions(), 1);
+  } finally { app.server.close(); await once(app.server, "close"); }
+});
+
+
+async function startEnquiryRetryServer(roles: string[], notifier: PublicEnquiryNotifier) {
+  const auditWrites: unknown[][] = [];
+  const database = {
+    query: async (sql: string, values: readonly unknown[] = []) => {
+      if (sql.includes("pg_advisory_xact_lock")) return { rows: [] };
+      if (sql.includes("SELECT u.id FROM platform_users")) return { rows: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] };
+      if (sql.includes("SELECT e.reference_code")) return { rows: [{
+        reference_code: "WEB-8D3AE68D05", contact_name: "ARFTECH Internal Test",
+        contact_email: "info@arftech.com.ng", contact_phone: null,
+        subject: "Product enquiry: ARFTECH internal enquiry submission test",
+        customer_message: "Approved internal test.", urgency: "normal", purpose: "discussion",
+        category: null,
+      }] };
+      if (sql.includes("SELECT id FROM audit_events")) return { rows: [] };
+      if (sql.includes("INSERT INTO audit_events")) { auditWrites.push([...values]); return { rows: [] }; }
+      throw new Error("unexpected query: " + sql);
+    },
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({ query: async (sql, values = []) => database.query(sql, values) }),
+  };
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as typeof req & { principal?: unknown }).principal = {
+      organisationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      subject: "admin-subject", roles: roles as never, divisionIds: [], projectIds: [],
+    };
+    next();
+  });
+  app.use(createCatalogueRouter(database as never, notifier));
+  const server = app.listen(0);
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${address.port}`, auditWrites };
+}
+
+test("enquiry notification retry is super-admin-only and sends only the selected channel", async () => {
+  let selection: unknown;
+  let notice: unknown;
+  const notifier: PublicEnquiryNotifier = {
+    notify: async (enquiry, requested) => {
+      notice = enquiry;
+      selection = requested;
+      return { customerAcknowledgementSent: false, staffNotificationSent: true };
+    },
+  };
+  const app = await startEnquiryRetryServer(["super_admin"], notifier);
+  try {
+    const response = await fetch(app.url + "/catalogue/enquiries/WEB-8D3AE68D05/notifications/retry", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ customerAcknowledgement: false, staffNotification: true }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(selection, { customerAcknowledgement: false, staffNotification: true });
+    assert.equal((notice as { referenceCode: string }).referenceCode, "WEB-8D3AE68D05");
+    assert.equal(app.auditWrites.length, 1);
+    assert.equal(app.auditWrites[0]?.[4], "success");
+  } finally { app.server.close(); await once(app.server, "close"); }
+});
+
+test("ordinary staff cannot invoke the enquiry notification retry", async () => {
+  let called = false;
+  const notifier: PublicEnquiryNotifier = {
+    notify: async () => { called = true; return { customerAcknowledgementSent: false, staffNotificationSent: false }; },
+  };
+  const app = await startEnquiryRetryServer(["staff"], notifier);
+  try {
+    const response = await fetch(app.url + "/catalogue/enquiries/WEB-8D3AE68D05/notifications/retry", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ staffNotification: true }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(called, false);
+    assert.equal(app.auditWrites.length, 0);
   } finally { app.server.close(); await once(app.server, "close"); }
 });
