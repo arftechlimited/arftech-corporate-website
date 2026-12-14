@@ -303,7 +303,7 @@ test("removing an override deletes the active rule and appends a deletion audit 
       const response = await fetch(ordinaryUrl + "/admin/airtime-data-pricing/markup-overrides?category=data&scopeType=network&scopeKey=mtn-data", { method: "DELETE" });
       assert.equal(response.status, 403);
     });
-    const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides?category=airtime&scopeType=network&scopeKey=100", { method: "DELETE" });
+    const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides?category=data&scopeType=network&scopeKey=mtn-data", { method: "DELETE" });
     assert.equal(response.status, 200);
     assert.equal(statements.some(item => item.sql.includes("DELETE FROM airtime_data_markup_overrides")), true);
     const audit = statements.find(item => item.sql.includes("INSERT INTO airtime_data_markup_override_history"));
