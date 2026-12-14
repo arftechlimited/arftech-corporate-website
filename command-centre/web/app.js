@@ -713,7 +713,7 @@ function moduleView(key){
  const manage=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive","division_lead","project_manager"].includes(role)));
  const finance=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive","finance"].includes(role)));
  const leadership=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive"].includes(role)));
- const toolbar='<div class="admin-toolbar"><div><div class="eyebrow">LIVE OPERATIONS</div><h2>'+esc((moduleInfo[key]||["Workspace"])[0])+'</h2><p class="panel-sub">'+esc((moduleInfo[key]||["","Operational records"])[1])+'</p></div><div class="admin-toolbar-actions">'+(key==="reports"?'<button class="secondary-button" id="printExecutiveReport" type="button">Print / Save PDF</button><button class="secondary-button" id="exportExecutiveReport" type="button">Export CSV</button>':'')+'<button class="primary-button" id="moduleRefresh">Refresh records</button></div></div>';
+ const toolbar='<div class="admin-toolbar"><div><div class="eyebrow">LIVE OPERATIONS</div><h2>'+esc((moduleInfo[key]||["Workspace"])[0])+'</h2><p class="panel-sub">'+esc((moduleInfo[key]||["","Operational records"])[1])+'</p></div><div class="admin-toolbar-actions">'+(key==="reports"?'<button class="secondary-button" id="printExecutiveReport" type="button">Print / Save PDF</button><button class="secondary-button" id="exportExecutiveReport" type="button">Export CSV</button>':'')+(key==="crm"&&currentUser&&currentUser.roles.includes("super_admin")?'<button class="secondary-button" id="resendConnectivityCheck" type="button">Test Resend connectivity</button>':'')+'<button class="primary-button" id="moduleRefresh">Refresh records</button></div></div>';
  const division='<label>Division<select name="divisionId" data-division-select required>'+divisionOptions()+'</select></label>';
  const target='<section class="panel directory-panel"><div class="directory-heading"><h3>Live records</h3><span id="moduleRecordCount">Loading…</span></div><div id="operationalModuleData" class="directory-wrap"><div class="empty-state">Loading authorised records…</div></div></section>';
  if(key==="crm") return toolbar+(manage?'<section class="panel admin-create"><h3>Register an enquiry</h3><form class="admin-form" data-module-form="crm-enquiry"><label>Reference code<input name="referenceCode" required maxlength="40" pattern="[A-Za-z0-9-]+" placeholder="ARF-CRM-001"></label>'+division+'<label>Contact name<input name="contactName" required maxlength="160"></label><label>Contact email<input name="contactEmail" type="email" maxlength="254"></label><label>Contact phone<input name="contactPhone" maxlength="40"></label><label>Enquiry subject<input name="subject" required maxlength="240"></label><label>Source<input name="source" maxlength="80" placeholder="Website, referral, tender…"></label><button class="primary-button" type="submit">Save enquiry</button><p class="form-feedback" data-module-feedback role="status"></p></form></section>':'')+target;
@@ -799,6 +799,31 @@ async function loadOperationalModule(key){
 }
 document.addEventListener("click",async event=>{
  const done=event.target.closest("[data-followup-complete]");if(done){done.disabled=true;try{await api("/api/crm/activities/"+encodeURIComponent(done.dataset.followupComplete),{method:"PATCH",body:JSON.stringify({completed:true})});done.closest(".crm-followup-item").remove();}catch(error){done.disabled=false;alert(error.message);}return;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("#resendConnectivityCheck");
+ if(!button)return;
+ if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Super administrator access is required.");return;}
+ if(!confirm("Check connectivity to Resend using the configured server secret? This performs an authenticated GET only. No email will be sent and no customer enquiry will be changed."))return;
+ button.disabled=true;
+ const original=button.textContent;
+ button.textContent="Checking Resend…";
+ let feedback=$("#resendConnectivityFeedback");
+ if(!feedback){feedback=document.createElement("span");feedback.id="resendConnectivityFeedback";feedback.className="form-feedback";button.insertAdjacentElement("afterend",feedback);}
+ feedback.textContent="Checking authenticated Resend API connectivity…";
+ try{
+  const result=await api("/api/catalogue/email/connectivity-check",{method:"POST",body:JSON.stringify({})});
+  const status=String(result.status||"diagnostic_error");
+  const http=Number.isInteger(result.httpStatus)?" · HTTP "+result.httpStatus:"";
+  const code=result.providerErrorCode?" · "+String(result.providerErrorCode):"";
+  const errorName=result.errorName?" · "+String(result.errorName):"";
+  if(status==="accepted")feedback.textContent="Resend API reachable; authenticated domains request accepted"+http+". No email sent.";
+  else if(status==="provider_rejected")feedback.textContent="Worker reached Resend, but Resend rejected the request"+http+code+". No email sent.";
+  else if(status==="transport_timeout")feedback.textContent="Worker could not complete the Resend request before timeout"+errorName+". No email sent.";
+  else if(status==="transport_error")feedback.textContent="Worker network/transport error reaching Resend"+errorName+". No email sent.";
+  else feedback.textContent="Connectivity diagnostic unavailable. No email sent.";
+ }catch(error){feedback.textContent="Connectivity check failed: "+(error.message||"request unavailable")+". No email sent.";}
+ finally{button.disabled=false;button.textContent=original;}
 });
 document.addEventListener("click",async event=>{
  const button=event.target.closest("[data-enquiry-notification-retry]");
