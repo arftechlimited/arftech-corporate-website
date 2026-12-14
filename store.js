@@ -549,14 +549,11 @@ productRoot?.addEventListener("click", (event) => {
 
 enquiryForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const phoneField = enquiryForm.querySelector("#store-phone");
   const emailField = enquiryForm.querySelector("#store-email");
-  phoneField?.setCustomValidity("");
   emailField?.setCustomValidity("");
-  if (!phoneField?.value.trim() && !emailField?.value.trim()) {
-    phoneField?.setCustomValidity("Please provide a phone number or an email address.");
-    emailField?.setCustomValidity("Please provide a phone number or an email address.");
-    phoneField?.reportValidity();
+  if (!emailField?.value.trim()) {
+    emailField?.setCustomValidity("Please enter an email address so we can send your acknowledgement.");
+    emailField?.reportValidity();
     return;
   }
   if (!enquiryForm.reportValidity()) return;
