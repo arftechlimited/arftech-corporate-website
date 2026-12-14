@@ -176,7 +176,7 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
     const body = await accepted.json() as {
       prices: Array<Record<string, unknown>>;
       airtime_fixed_zero_policy: { enabled: boolean; markup_basis_points: number; policy_version: number; networks: Array<Record<string, unknown>> };
-      data_markup_policy: { enabled: boolean; markup_basis_points: number; policy_version: number; networks: Array<Record<string, unknown>> };
+      data_markup_policy: { enabled: boolean; markup_basis_points: number; policy_version: number; approved_at: string; networks: Array<Record<string, unknown>> };
     };
     assert.deepEqual(body.prices[0], {
       item_key: "data:mtn-data:bundle-1", currency: "NGN", customer_price_kobo: 25000,
