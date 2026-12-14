@@ -328,11 +328,14 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
         db.query<{
           service_code: string; provider_code: string | null;
           provider_readiness_status: string; service_status: string;
+          category_status: string; category_approved_at: Date | string | null;
         }>(
-          `SELECT service_code, provider_code,
-                  provider_readiness_status, status AS service_status
-           FROM digital_service_catalog
-           WHERE service_code IN ('MTN_AIRTIME','AIRTEL_AIRTIME','GLO_AIRTIME','NINE_MOBILE_AIRTIME')`,
+          `SELECT s.service_code, s.provider_code,
+                  s.provider_readiness_status, s.status AS service_status,
+                  c.status AS category_status, c.approved_at AS category_approved_at
+           FROM digital_service_catalog s
+           INNER JOIN digital_service_categories c ON c.category_code = s.category_code
+           WHERE s.service_code IN ('MTN_AIRTIME','AIRTEL_AIRTIME','GLO_AIRTIME','NINE_MOBILE_AIRTIME')`,
         ),
       ]);
       const policy = policyResult.rows[0];
@@ -363,6 +366,7 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
             provider_configured: Boolean(row.provider_code),
             provider_readiness_status: row.provider_readiness_status,
             service_status: row.service_status,
+            category_approved: row.category_status === "approved" && row.category_approved_at !== null,
           })),
         },
       });
