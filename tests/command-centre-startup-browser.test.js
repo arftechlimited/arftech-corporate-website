@@ -10,6 +10,8 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 let server
 let browser
 let base
+let serveActualApp = false
+let actualAppSource = ''
 
 before(async () => {
   server = createServer(async (req, res) => {
@@ -22,7 +24,7 @@ before(async () => {
     }
     if (path === '/app.js') {
       res.writeHead(200, { 'content-type': 'text/javascript' })
-      res.end('throw new Error("synthetic_startup_failure")')
+      res.end(serveActualApp ? actualAppSource : 'throw new Error("synthetic_startup_failure")')
       return
     }
     res.writeHead(200, { 'content-type': 'text/javascript' })
@@ -46,17 +48,14 @@ test('Command Centre shows a diagnostic when an early deferred script throws', a
   assert.match(detail, /synthetic_startup_failure/)
   assert.equal(await page.locator('#connectionStatus').innerText(), 'STARTUP ERROR')
   await page.close()
+  serveActualApp = false
 })
 
 test('Command Centre checks the existing session before optional workspace requests', async () => {
   const page = await browser.newPage()
-  const app = await readFile(resolve(root, 'command-centre/web/app.js'), 'utf8')
+  actualAppSource = await readFile(resolve(root, 'command-centre/web/app.js'), 'utf8')
+  serveActualApp = true
   const apiCalls = []
-  await page.route('**/app.js', route => route.fulfill({
-    status: 200,
-    contentType: 'text/javascript',
-    body: app
-  }))
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname
     apiCalls.push(path)
