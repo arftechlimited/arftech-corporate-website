@@ -527,6 +527,17 @@ async function loadSupplierCatalogue(){
  }catch(error){target.innerHTML='<div class="empty-state">Supplier catalogue unavailable: '+esc(error.message)+'</div>';if(checked)checked.textContent="Refresh failed.";}
 }
 
+const AREWA_PROVIDER_REVIEW_DEFAULTS = Object.freeze({
+ "MTN_AIRTIME": { providerCode: "101", evidenceReference: "https://api.arewasmart.com.ng/docs/airtime" },
+ "AIRTEL_AIRTIME": { providerCode: "100", evidenceReference: "https://api.arewasmart.com.ng/docs/airtime" },
+ "GLO_AIRTIME": { providerCode: "102", evidenceReference: "https://api.arewasmart.com.ng/docs/airtime" },
+ "NINE_MOBILE_AIRTIME": { providerCode: "103", evidenceReference: "https://api.arewasmart.com.ng/docs/airtime" },
+ "MTN_DATA": { providerCode: "mtn-data", evidenceReference: "https://api.arewasmart.com.ng/docs/data" },
+ "AIRTEL_DATA": { providerCode: "airtel-data", evidenceReference: "https://api.arewasmart.com.ng/docs/data" },
+ "GLO_DATA": { providerCode: "glo-data", evidenceReference: "https://api.arewasmart.com.ng/docs/data" },
+ "NINE_MOBILE_DATA": { providerCode: "etisalat-data", evidenceReference: "https://api.arewasmart.com.ng/docs/data" }
+});
+
 async function loadServiceCategories(){
  const target=$("#serviceCategoryRows");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading category settings…</div>';
@@ -551,7 +562,7 @@ async function loadServiceCategories(){
     const canReview=readiness==="pending_review";
     const reviewMeta=readiness==="pending_review"?' · Review proposed by '+esc(proposedBy)+' · Evidence '+esc(String(service.provider_evidence_reference||"—")):"";
     const readinessAction=service.status==="disabled"&&(readiness==="unverified"||readiness==="rejected")
-      ?'<button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'">Submit provider for verification</button>'
+      ?(()=>{const defaults=AREWA_PROVIDER_REVIEW_DEFAULTS[service.service_code];return '<button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'"'+(defaults?' data-provider-code="'+esc(defaults.providerCode)+'" data-evidence-reference="'+esc(defaults.evidenceReference)+'"':'')+'>Submit provider for verification</button>';})()
       :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button>'+(proposedBy!==String(currentUser?.subject||"")?'<button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>':'')
       :"";
     const activationAction=service.status==="disabled"&&readiness==="verified"
@@ -582,10 +593,11 @@ document.addEventListener("submit",async event=>{
 document.addEventListener("click",async event=>{
  const providerRequest=event.target.closest("[data-request-provider-review]");
  if(providerRequest){
-  const providerCode=prompt("Enter the exact provider code configured for this service (for example, the contracted provider identifier):");
+  const providerCode=providerRequest.dataset.providerCode||prompt("Enter the exact configured provider code for this service:");
   if(!providerCode)return;
-  const evidenceReference=prompt("Enter an evidence reference OR the official supplier documentation URL (for example, https://api.arewasmart.com.ng/docs/airtime). Do not enter passwords, API keys, NIN or BVN:");
+  const evidenceReference=providerRequest.dataset.evidenceReference||prompt("Enter an official supplier documentation URL or internal onboarding evidence reference. Do not enter passwords, API keys, NIN or BVN:");
   if(!evidenceReference)return;
+  if(!confirm("Submit "+providerRequest.dataset.requestProviderReview+" to the provider-readiness review queue using provider code "+providerCode+" and the official Arewa Smart documentation reference? This submits evidence for human review; it does NOT verify the provider or enable customer purchases."))return;
   providerRequest.disabled=true;
   try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerRequest.dataset.requestProviderReview)+"/request-provider-review",{method:"POST",body:JSON.stringify({providerCode:providerCode.trim(),evidenceReference:evidenceReference.trim()})});await loadServiceCategories();}
   catch(error){alert("Provider review request failed: "+error.message);providerRequest.disabled=false;}
