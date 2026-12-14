@@ -60,12 +60,11 @@
     const options=syncPlanOptions(network,"data");
     const dialog=ensureDialog();
     $("#arf-data-dialog-title",dialog).textContent=network.name+" data";
-    $("#arf-data-dialog-subtitle",dialog).textContent="Choose the type of data bundle you want.";
+    $("#arf-data-dialog-subtitle",dialog).textContent="Browse current data bundles and prices.";
     const content=$("#arf-data-dialog-content",dialog);
     content.replaceChildren();
     const choices=[
-      {key:"data",title:"Regular Data",desc:"Browse available regular data bundles."},
-      {key:"sme_data",title:"SME Data",desc:"Browse available SME data bundles."}
+      {key:"data",title:"Data bundles",desc:"Browse current bundles across this network."}
     ];
     const categoryGrid=document.createElement("div");
     categoryGrid.className="arf-data-category-grid";
@@ -73,7 +72,7 @@
       const available=syncPlanOptions(network,item.key).length>0;
       const button=document.createElement("button");
       button.type="button";button.className="arf-data-category-card";button.disabled=!available;
-      button.innerHTML=`<span class="arf-data-category-symbol">${item.key==="sme_data"?"S":"R"}</span><span><strong>${item.title}</strong><small>${available?item.desc:"No approved plans currently available."}</small></span><span class="arf-data-chevron">›</span>`;
+      button.innerHTML=`<span class="arf-data-category-symbol">D</span><span><strong>${item.title}</strong><small>${available?item.desc:"Current bundles will appear when available."}</small></span><span class="arf-data-chevron">›</span>`;
       button.addEventListener("click",()=>openPlans(network,item.key));
       categoryGrid.append(button);
     }
@@ -84,12 +83,12 @@
     selectedNetwork=network;selectedCategory=category;
     const options=syncPlanOptions(network,category);
     const dialog=ensureDialog();
-    $("#arf-data-dialog-title",dialog).textContent=network.name+" · "+(category==="sme_data"?"SME Data":"Regular Data");
+    $("#arf-data-dialog-title",dialog).textContent=network.name+" · Data bundles";
     $("#arf-data-dialog-subtitle",dialog).textContent="Choose a bundle to view its details and price.";
     const content=$("#arf-data-dialog-content",dialog);
     content.replaceChildren();
     const back=document.createElement("button");
-    back.type="button";back.className="arf-data-back";back.textContent="← Data categories";
+    back.type="button";back.className="arf-data-back";back.textContent="← Networks";
     back.addEventListener("click",()=>openDialog(network));
     content.append(back);
     const list=document.createElement("div");list.className="arf-data-plan-list";
@@ -97,26 +96,26 @@
       const row=document.createElement("div");row.className="arf-data-plan-row";
       const name=document.createElement("strong");name.textContent=option.textContent.split(" — ")[0];
       const price=document.createElement("span");price.textContent=option.textContent.includes(" — ")?option.textContent.split(" — ").slice(1).join(" — "):"Price shown at review";
-      const view=document.createElement("button");view.type="button";view.className="arf-data-view";view.textContent="View";
-      view.addEventListener("click",()=>openPlanDetail(network,category,option.value,option.textContent));
+      const view=document.createElement("button");view.type="button";view.className="arf-data-view";view.textContent=option.disabled?"Unavailable":"View";view.disabled=option.disabled;
+      view.addEventListener("click",()=>openPlanDetail(network,category,option.value,option.textContent,option.disabled));
       row.append(name,price,view);list.append(row);
     }
     if(!options.length){const empty=document.createElement("p");empty.className="arf-data-empty";empty.textContent="There are currently no approved plans in this category. Please check again later.";list.append(empty);}
     content.append(list);
   }
-  function openPlanDetail(network,category,value,label) {
+  function openPlanDetail(network,category,value,label,purchaseDisabled=false) {
     selectedNetwork=network;selectedCategory=category;selectedPlanValue=value;
     const dialog=ensureDialog();
     $("#arf-data-dialog-title",dialog).textContent="Review selected bundle";
-    $("#arf-data-dialog-subtitle",dialog).textContent=network.name+" · "+(category==="sme_data"?"SME Data":"Regular Data");
+    $("#arf-data-dialog-subtitle",dialog).textContent=network.name+" · Data bundle";
     const content=$("#arf-data-dialog-content",dialog);content.replaceChildren();
     const detail=document.createElement("div");detail.className="arf-data-plan-detail";
     const planName=document.createElement("strong");planName.textContent=label.split(" — ")[0];
     const price=document.createElement("span");price.className="arf-data-detail-price";price.textContent=label.includes(" — ")?label.split(" — ").slice(1).join(" — "):"Price will be confirmed before purchase";
-    const note=document.createElement("p");note.textContent="The final approved price is checked again before your wallet is charged. No payment is made at this stage.";
+    const note=document.createElement("p");note.textContent=purchaseDisabled?"This bundle is visible for reference, but purchases are paused until this network is verified and activated. No wallet funds can be used.":"The final approved price is checked again before your wallet is charged. No payment is made at this stage.";
     const actions=document.createElement("div");actions.className="arf-data-detail-actions";
     const back=document.createElement("button");back.type="button";back.className="arf-data-back";back.textContent="← Back to plans";back.addEventListener("click",()=>openPlans(network,category));
-    const go=document.createElement("button");go.type="button";go.className="arf-data-continue";go.textContent="Continue";
+    const go=document.createElement("button");go.type="button";go.className="arf-data-continue";go.textContent=purchaseDisabled?"Purchases unavailable":"Continue";go.disabled=purchaseDisabled;
     go.addEventListener("click",()=>{
       const c=getControls();
       setNativeSelect(c.network,network.key);setNativeSelect(c.category,category);
