@@ -211,7 +211,7 @@ test("a different super-admin can verify a pending provider review", async () =>
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async sql => { statements.push(sql); return { rows: [{ provider_readiness_proposed_by: creator.subject }] }; } }),
+      work({ query: async (sql, values = []) => { statements.push(sql); queryValues.push([...values]); return { rows: [{ provider_readiness_proposed_by: creator.subject }] }; } }),
   };
   await withServer(createServicePricingRouter(db as never), approver, async url => {
     const response = await fetch(url + "/admin/service-catalog/MTN_AIRTIME/approve-provider-review", { method: "POST" });
@@ -236,7 +236,6 @@ test("configured sole super-admin can approve their own category markup with a r
       body: JSON.stringify({ approvalReason: "Reviewed supplier terms and approved the 5 percent Data markup." }),
     });
     assert.equal(response.status, 200);
-    assert.match(statements[2]!, /digital_service_approval_audit/);
     assert.match(statements[2]!, /digital_service_approval_audit/);
     assert.equal(queryValues[2]?.[3], "sole_super_admin");
   });
