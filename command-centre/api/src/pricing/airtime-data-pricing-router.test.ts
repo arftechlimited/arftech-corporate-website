@@ -32,11 +32,12 @@ test("airtime/data pricing is restricted to super-admins", async () => {
   });
 });
 
-test("airtime price proposals require canonical key and keep supplier cost in admin record", async () => {
-  let inserted: readonly unknown[] = [];
+test("Airtime face-value prices are automatically approved at exactly zero markup", async () => {
+  const statements: Array<{ sql: string; values?: readonly unknown[] }> = [];
   const db = {
-    query: async (sql: string, values: readonly unknown[] = []) => { if (sql.includes("SELECT markup_basis_points")) return { rows: [{ markup_basis_points: 500 }] }; inserted = values; return { rows: [] }; },
-    transaction: async () => ({ rows: [] }),
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values) => { statements.push({ sql, values }); return { rows: sql.includes("COALESCE(MAX(version)") ? [{ next_version: 1 }] : [] }; } }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const invalid = await fetch(url + "/admin/airtime-data-pricing", {
@@ -46,13 +47,18 @@ test("airtime price proposals require canonical key and keep supplier cost in ad
     assert.equal(invalid.status, 400);
     const response = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemKey: "AIRTIME:100:500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50400 }),
+      body: JSON.stringify({ itemKey: "AIRTIME:100:500", category: "airtime", providerCostKobo: 50000, customerPriceKobo: 50000 }),
     });
     assert.equal(response.status, 201);
-    assert.equal(inserted[1], "airtime:100:500");
-    assert.equal(inserted[3], 48000);
-    assert.equal(inserted[4], 50400);
-    assert.equal(inserted[5], creator.subject);
+    const body = await response.json() as Record<string, unknown>;
+    assert.equal(body.status, "approved");
+    assert.equal(body.customerPriceKobo, 50000);
+    assert.equal(body.approvalMode, "automatic_fixed_zero_markup");
+    const insert = statements.find(x => x.sql.includes("INSERT INTO airtime_data_price_versions"));
+    assert.match(insert?.sql || "", /'approved'/);
+    assert.match(insert?.sql || "", /system:fixed-zero-airtime-policy/);
+    assert.equal(insert?.values?.[2], 50000);
+    assert.equal(insert?.values?.[4], creator.subject);
   });
 });
 
@@ -95,7 +101,7 @@ test("creator cannot approve own price proposal", async () => {
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async () => ({ rows: [{ item_key: "airtime:100:500", created_by: creator.subject }] }) }),
+      work({ query: async () => ({ rows: [{ item_key: "data:mtn-data:bundle-a", created_by: creator.subject, category: "data" }] }) }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const response = await fetch(url + `/admin/airtime-data-pricing/${id}/approve`, { method: "POST" });
@@ -113,7 +119,7 @@ test("independent approval assigns the next immutable item version", async () =>
       work({ query: async (sql, values) => {
         statements.push({ sql, values });
         if (sql.includes("SELECT item_key, created_by")) {
-          return { rows: [{ item_key: "airtime:100:500", created_by: creator.subject }] };
+          return { rows: [{ item_key: "data:mtn-data:bundle-a", created_by: creator.subject, category: "data" }] };
         }
         if (sql.includes("COALESCE(MAX(version)")) return { rows: [{ next_version: "4" }] };
         return { rows: [] };
@@ -173,18 +179,17 @@ test("markup settings are super-admin controlled and every category change is re
     const read = await fetch(url + "/admin/airtime-data-pricing/markup-settings");
     assert.equal(read.status, 200);
     const body = await read.json() as { settings: Array<{ category: string; markupPercent: number }> };
-    assert.equal(body.settings[0]?.markupPercent, 5);
+    assert.equal(body.settings.find(x => x.category === "airtime")?.markupPercent, 0);
     const saved = await fetch(url + "/admin/airtime-data-pricing/markup-settings", {
       method: "PUT", headers: { "content-type": "application/json" },
       body: JSON.stringify({ settings: [
-        { category: "airtime", markupPercent: 5.25 },
         { category: "data", markupPercent: 7 },
         { category: "sme_data", markupPercent: 6.5 },
       ] }),
     });
     assert.equal(saved.status, 200);
-    assert.equal(statements.filter(item => item.sql.includes("INSERT INTO airtime_data_markup_setting_history")).length, 3);
-    assert.equal(statements.some(item => item.values?.[0] === "airtime" && item.values?.[1] === 525), true);
+    assert.equal(statements.filter(item => item.sql.includes("INSERT INTO airtime_data_markup_setting_history")).length, 2);
+    assert.equal(statements.some(item => item.values?.[0] === "airtime"), false);
   });
 });
 
@@ -202,25 +207,26 @@ test("server rejects browser price values that do not match the saved markup", a
       body: JSON.stringify({ itemKey: "airtime:100:500", category: "airtime", providerCostKobo: 48000, customerPriceKobo: 50000 }),
     });
     assert.equal(response.status, 409);
-    assert.deepEqual(await response.json(), { error: "customer_price_does_not_match_saved_markup" });
+    assert.deepEqual(await response.json(), { error: "airtime_price_must_equal_face_value" });
     assert.equal(persisted, false);
   });
 });
 
-test("server refuses proposals when category markup has not been configured", async () => {
-  let persisted = false;
+test("Airtime is automatically approved even when no legacy markup setting exists", async () => {
+  const statements: string[] = [];
   const db = {
     query: async () => ({ rows: [] }),
-    transaction: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => { statements.push(sql); return { rows: sql.includes("COALESCE(MAX(version)") ? [{ next_version: 1 }] : [] }; } }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/airtime-data-pricing", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ itemKey: "airtime:100:500", category: "airtime", providerCostKobo: 48000 }),
     });
-    assert.equal(response.status, 409);
-    assert.deepEqual(await response.json(), { error: "markup_not_configured_for_category_or_override" });
-    assert.equal(persisted, false);
+    assert.equal(response.status, 201);
+    assert.equal((await response.json() as { status: string }).status, "approved");
+    assert.equal(statements.some(sql => sql.includes("INSERT INTO airtime_data_price_versions")), true);
   });
 });
 
@@ -262,7 +268,7 @@ test("network overrides accept only the official airtime and data network keys",
       work({ query: async (_sql, values) => { writes.push([...(values || [])]); return { rows: [] }; } }),
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
-    for (const [category, scopeKey] of [["airtime","100"],["airtime","101"],["airtime","102"],["airtime","103"],["data","mtn-data"],["data","airtel-data"],["data","glo-data"],["data","etisalat-data"],["sme_data","mtn"],["sme_data","airtel"],["sme_data","glo"],["sme_data","9mobile"]]) {
+    for (const [category, scopeKey] of [["data","mtn-data"],["data","airtel-data"],["data","glo-data"],["data","etisalat-data"],["sme_data","mtn"],["sme_data","airtel"],["sme_data","glo"],["sme_data","9mobile"]]) {
       const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides", {
         method: "PUT", headers: { "content-type": "application/json" },
         body: JSON.stringify({ category, scopeType: "network", scopeKey, markupPercent: 7.5 }),
@@ -274,7 +280,7 @@ test("network overrides accept only the official airtime and data network keys",
       body: JSON.stringify({ category: "airtime", scopeType: "network", scopeKey: "999", markupPercent: 7.5 }),
     });
     assert.equal(invalid.status, 400);
-    assert.equal(writes.length, 24);
+    assert.equal(writes.length, 16);
   });
 });
 
@@ -294,7 +300,7 @@ test("removing an override deletes the active rule and appends a deletion audit 
   };
   await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
     await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async ordinaryUrl => {
-      const response = await fetch(ordinaryUrl + "/admin/airtime-data-pricing/markup-overrides?category=airtime&scopeType=network&scopeKey=100", { method: "DELETE" });
+      const response = await fetch(ordinaryUrl + "/admin/airtime-data-pricing/markup-overrides?category=data&scopeType=network&scopeKey=mtn-data", { method: "DELETE" });
       assert.equal(response.status, 403);
     });
     const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides?category=airtime&scopeType=network&scopeKey=100", { method: "DELETE" });
@@ -302,7 +308,7 @@ test("removing an override deletes the active rule and appends a deletion audit 
     assert.equal(statements.some(item => item.sql.includes("DELETE FROM airtime_data_markup_overrides")), true);
     const audit = statements.find(item => item.sql.includes("INSERT INTO airtime_data_markup_override_history"));
     assert.match(audit?.sql || "", /'deleted'/);
-    assert.deepEqual(audit?.values, ["airtime", "network", "100", 825, creator.subject]);
+    assert.deepEqual(audit?.values, ["data", "network", "mtn-data", 825, creator.subject]);
   });
 });
 
