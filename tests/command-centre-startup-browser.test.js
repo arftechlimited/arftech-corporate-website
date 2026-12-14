@@ -47,3 +47,28 @@ test('Command Centre shows a diagnostic when an early deferred script throws', a
   assert.equal(await page.locator('#connectionStatus').innerText(), 'STARTUP ERROR')
   await page.close()
 })
+
+test('Command Centre checks the existing session before optional workspace requests', async () => {
+  const page = await browser.newPage()
+  const app = await readFile(resolve(root, 'command-centre/web/app.js'), 'utf8')
+  const apiCalls = []
+  await page.route('**/app.js', route => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: app
+  }))
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    apiCalls.push(path)
+    await route.fulfill({
+      status: 401,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'authentication_required' })
+    })
+  })
+  await page.goto(base)
+  await page.waitForFunction(() => document.querySelector('#connectionTitle')?.textContent === 'Sign-in required')
+  assert.ok(apiCalls.length > 0, 'expected the browser to request the session identity')
+  assert.equal(apiCalls[0], '/api/me', 'session restoration must run before optional workspace requests')
+  await page.close()
+})
