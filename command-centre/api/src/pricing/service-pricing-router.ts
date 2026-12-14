@@ -322,7 +322,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   // Service activation is independent from category markup approval.
   // AIRTIME uses its approved zero-markup policy; DATA uses the approved category
   // markup against live supplier costs. Other services require an approved price version.
-  router.post("/admin/service-catalog/:serviceCode/request-activation", requireAnyRole("super_admin"), async (req, res) => {
+  router.post("/admin/service-catalog/:serviceCode/request-activation", requireAnyRole("staff"), async (req, res) => {
     const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
     if (!code.success) return res.status(400).json({ error: "invalid_service_code" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
