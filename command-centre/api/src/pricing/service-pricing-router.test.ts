@@ -248,7 +248,7 @@ test("configured sole super-admin can verify their own provider review with an a
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async sql => { statements.push(sql); return { rows: [{ provider_readiness_proposed_by: creator.subject }] }; } }),
+      work({ query: async (sql, values = []) => { statements.push(sql); queryValues.push([...values]); return { rows: [{ provider_readiness_proposed_by: creator.subject }] }; } }),
   };
   await withServer(createServicePricingRouter(db as never, undefined, creator.subject), creator, async url => {
     const response = await fetch(url + "/admin/service-catalog/MTN_DATA/approve-provider-review", {
@@ -256,7 +256,6 @@ test("configured sole super-admin can verify their own provider review with an a
       body: JSON.stringify({ approvalReason: "Reviewed official Arewa Smart documentation and provider mapping." }),
     });
     assert.equal(response.status, 200);
-    assert.match(statements[2]!, /digital_service_approval_audit/);
     assert.match(statements[2]!, /digital_service_approval_audit/);
     assert.equal(queryValues[2]?.[3], "sole_super_admin");
   });
