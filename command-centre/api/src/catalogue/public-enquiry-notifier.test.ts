@@ -227,3 +227,36 @@ test("reports timeout-signal construction failure and still attempts both HTTPS 
     Object.defineProperty(AbortSignal, "timeout", { configurable: true, writable: true, value: originalTimeout });
   }
 });
+
+
+test("exposes only safe transport cause identifiers for outbound HTTPS diagnostics", async () => {
+  const fetcher: typeof fetch = async () => {
+    const error = new TypeError("fetch failed: private URL, address and credentials must not appear");
+    Object.defineProperty(error, "cause", { value: { name: "ConnectError", code: "UND_ERR_CONNECT_TIMEOUT", message: "private detail" } });
+    throw error;
+  };
+  const notifier = new ResendPublicEnquiryNotifier("private-test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+  const result = await notifier.checkConnectivity();
+  assert.deepEqual(result.workerNetwork, {
+    reachable: false, status: "transport_error", errorName: "TypeError",
+    causeName: "ConnectError", causeCode: "UND_ERR_CONNECT_TIMEOUT",
+  });
+  assert.deepEqual(result.resendApi, {
+    reachable: false, status: "transport_error", errorName: "TypeError",
+    causeName: "ConnectError", causeCode: "UND_ERR_CONNECT_TIMEOUT",
+  });
+  assert.equal(JSON.stringify(result).includes("private detail"), false);
+  assert.equal(JSON.stringify(result).includes("private URL"), false);
+  assert.equal(JSON.stringify(result).includes("private-test-key"), false);
+});
+
+test("does not expose unsafe transport cause strings", async () => {
+  const fetcher: typeof fetch = async () => {
+    const error = new TypeError("fetch failed");
+    Object.defineProperty(error, "cause", { value: { name: "Error", code: "https://private.example/path?token=secret" } });
+    throw error;
+  };
+  const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+  const result = await notifier.checkConnectivity();
+  assert.deepEqual(result.workerNetwork, { reachable: false, status: "transport_error", errorName: "TypeError", causeName: "Error" });
+});
