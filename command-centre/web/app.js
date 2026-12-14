@@ -813,12 +813,14 @@ document.addEventListener("click",async event=>{
  feedback.textContent="Checking authenticated Resend API connectivity…";
  try{
   const result=await api("/api/catalogue/email/connectivity-check",{method:"POST",body:JSON.stringify({})});
+  const timeout=result.timeoutSignal||{};
   const network=result.workerNetwork||{};
   const resend=result.resendApi||{};
   const detail=item=>(Number.isInteger(item.httpStatus)?" · HTTP "+item.httpStatus:"")+(item.providerErrorCode?" · "+String(item.providerErrorCode):"")+(item.errorName?" · "+String(item.errorName):"");
   const networkText=network.status==="reachable"?"General HTTPS: reachable"+detail(network):network.status==="http_error"?"General HTTPS: endpoint responded with an HTTP error"+detail(network):"General HTTPS: "+String(network.status||"diagnostic unavailable")+detail(network);
   const resendText=resend.status==="accepted"?"Resend: API reachable; authenticated domains request accepted"+detail(resend):resend.status==="provider_rejected"?"Resend: API reachable, but provider rejected the request"+detail(resend):"Resend: "+String(resend.status||"diagnostic unavailable")+detail(resend);
-  feedback.textContent=networkText+" | "+resendText+". No email sent.";
+  const timeoutText=timeout.created===true?"Timeout signal: created":"Timeout signal: creation failed"+(timeout.errorName?" · "+String(timeout.errorName):"");
+  feedback.textContent=timeoutText+" | "+networkText+" | "+resendText+". No email sent.";
  }catch(error){feedback.textContent="Connectivity check failed: "+(error.message||"request unavailable")+". No email sent.";}
  finally{button.disabled=false;button.textContent=original;}
 });

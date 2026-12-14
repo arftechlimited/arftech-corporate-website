@@ -165,6 +165,7 @@ test("connectivity check separately probes neutral HTTPS and authenticated Resen
   };
   const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
   assert.deepEqual(await notifier.checkConnectivity(), {
+    timeoutSignal: { created: true },
     workerNetwork: { reachable: true, status: "reachable", httpStatus: 200 },
     resendApi: { reachable: true, status: "accepted", httpStatus: 200 },
   });
@@ -180,19 +181,49 @@ test("connectivity check distinguishes general network failure from Resend rejec
       ? new Response(JSON.stringify({ name: "invalid_api_key", message: "do not expose" }), { status: 401 })
       : new Response("ok", { status: 200 }));
   assert.deepEqual(await rejected.checkConnectivity(), {
+    timeoutSignal: { created: true },
     workerNetwork: { reachable: true, status: "reachable", httpStatus: 200 },
     resendApi: { reachable: true, status: "provider_rejected", httpStatus: 401, providerErrorCode: "invalid_api_key" },
   });
   const failed = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng",
     async input => { if (String(input).includes("resend.com")) throw new TypeError("private transport detail"); return new Response("ok"); });
   assert.deepEqual(await failed.checkConnectivity(), {
+    timeoutSignal: { created: true },
     workerNetwork: { reachable: true, status: "reachable", httpStatus: 200 },
     resendApi: { reachable: false, status: "transport_error", errorName: "TypeError" },
   });
   const bothFailed = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng",
     async () => { throw new TypeError("private transport detail"); });
   assert.deepEqual(await bothFailed.checkConnectivity(), {
+    timeoutSignal: { created: true },
     workerNetwork: { reachable: false, status: "transport_error", errorName: "TypeError" },
     resendApi: { reachable: false, status: "transport_error", errorName: "TypeError" },
   });
+});
+
+test("reports timeout-signal construction failure and still attempts both HTTPS probes without a signal", async () => {
+  const originalTimeout = AbortSignal.timeout;
+  const requests: Array<{ url: string; hasSignal: boolean }> = [];
+  Object.defineProperty(AbortSignal, "timeout", {
+    configurable: true,
+    value: () => { throw new TypeError("private timeout construction detail"); },
+  });
+  try {
+    const fetcher: typeof fetch = async (input, init) => {
+      requests.push({ url: String(input), hasSignal: Boolean(init?.signal) });
+      return new Response(String(input).includes("resend.com") ? JSON.stringify({ data: [] }) : "ok", { status: 200 });
+    };
+    const notifier = new ResendPublicEnquiryNotifier("test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
+    assert.deepEqual(await notifier.checkConnectivity(), {
+      timeoutSignal: { created: false, errorName: "TypeError" },
+      workerNetwork: { reachable: true, status: "reachable", httpStatus: 200 },
+      resendApi: { reachable: true, status: "accepted", httpStatus: 200 },
+    });
+    assert.deepEqual(requests, [
+      { url: "https://www.cloudflare.com/cdn-cgi/trace", hasSignal: false },
+      { url: "https://api.resend.com/domains", hasSignal: false },
+    ]);
+  } finally {
+    Object.defineProperty(AbortSignal, "timeout", { configurable: true, writable: true, value: originalTimeout });
+  }
 });
