@@ -354,12 +354,30 @@ test("verified DATA creates a pending Admin approval under the category-markup p
 test("only Staff can submit service activation proposals", async () => {
   let writes = 0;
   const db = {
-    query: async () => { writes += 1; return { rows: [{ service_code: "MTN_DATA", status: "pending" }] }; },
-    transaction: async () => ({ rows: [] }),
+    query: async () => ({ rows: [] }),
+    transaction: async () => { writes += 1; return { rows: [] }; },
   };
   await withServer(createServicePricingRouter(db as never), ordinary, async url => {
     const response = await fetch(url + "/admin/service-catalog/MTN_DATA/request-activation", { method: "POST" });
     assert.equal(response.status, 403);
+    assert.equal(writes, 0);
+  });
+});
+
+test("Staff cannot view or decide the Admin activation approval queue", async () => {
+  let writes = 0;
+  const db = {
+    query: async () => { writes += 1; return { rows: [] }; },
+    transaction: async () => { writes += 1; return { rows: [] }; },
+  };
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
+    const queue = await fetch(url + "/admin/service-activation-requests");
+    assert.equal(queue.status, 403);
+    const decision = await fetch(url + "/admin/service-activation-requests/00000000-0000-4000-8000-000000000001/decision", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision: "approved", note: "Approved after review" }),
+    });
+    assert.equal(decision.status, 403);
     assert.equal(writes, 0);
   });
 });
