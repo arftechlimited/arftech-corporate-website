@@ -135,12 +135,24 @@ test("independent approval assigns the next immutable item version", async () =>
   });
 });
 
-test("internal feed authenticates and publishes approved selling prices with versions only", async () => {
+test("internal feed publishes fixed-zero Airtime policy and gates each network by provider readiness", async () => {
   const db = {
-    query: async () => ({ rows: [{
-      item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: "50000",
-      version: 2, approved_at: "2026-12-09T06:00:00.000Z",
-    }] }),
+    query: async (sql: string) => {
+      if (sql.includes("FROM airtime_data_price_versions")) return { rows: [{
+        item_key: "data:mtn-data:bundle-1", currency: "NGN", customer_price_kobo: "25000",
+        version: 2, approved_at: "2026-12-09T06:00:00.000Z",
+      }] };
+      if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{
+        markup_basis_points: 0, updated_at: "2026-12-12T06:00:00.000Z", policy_version: 12,
+      }] };
+      if (sql.includes("FROM digital_service_catalog")) return { rows: [
+        { service_code: "MTN_AIRTIME", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
+        { service_code: "AIRTEL_AIRTIME", provider_code: null, provider_readiness_status: "unverified", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
+        { service_code: "GLO_AIRTIME", provider_code: null, provider_readiness_status: "unverified", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
+        { service_code: "NINE_MOBILE_AIRTIME", provider_code: null, provider_readiness_status: "unverified", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
+      ] };
+      return { rows: [] };
+    },
     transaction: async () => ({ rows: [] }),
   };
   await withServer(createInternalAirtimeDataPricingRouter(db as never, "short-secret"), undefined, async url => {
@@ -153,11 +165,18 @@ test("internal feed authenticates and publishes approved selling prices with ver
     const accepted = await fetch(url + "/", { headers: { "x-arftech-pricing-key": "sync-secret-that-is-at-least-32-chars" } });
     assert.equal(accepted.status, 200);
     assert.equal(accepted.headers.get("cache-control"), "no-store");
-    const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
+    const body = await accepted.json() as {
+      prices: Array<Record<string, unknown>>;
+      airtime_fixed_zero_policy: { enabled: boolean; markup_basis_points: number; policy_version: number; networks: Array<Record<string, unknown>> };
+    };
     assert.deepEqual(body.prices[0], {
-      item_key: "airtime:100:500", currency: "NGN", customer_price_kobo: 50000,
+      item_key: "data:mtn-data:bundle-1", currency: "NGN", customer_price_kobo: 25000,
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     });
+    assert.equal(body.airtime_fixed_zero_policy.enabled, true);
+    assert.equal(body.airtime_fixed_zero_policy.markup_basis_points, 0);
+    assert.equal(body.airtime_fixed_zero_policy.policy_version, 12);
+    assert.equal(body.airtime_fixed_zero_policy.networks.find(x => x.network_code === "101")?.provider_readiness_status, "pending_review");
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
   });
 });

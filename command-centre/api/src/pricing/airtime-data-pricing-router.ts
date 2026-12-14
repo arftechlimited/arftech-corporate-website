@@ -304,25 +304,71 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
     }
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const result = await db.query<{
-        item_key: string; currency: string; customer_price_kobo: number | string;
-        version: number | string; approved_at: Date | string;
-      }>(
-        `SELECT DISTINCT ON (item_key)
-           item_key, currency, customer_price_kobo, version, approved_at
-         FROM airtime_data_price_versions
-         WHERE status = 'approved'
-         ORDER BY item_key, version DESC`,
-      );
+      const [pricesResult, policyResult, servicesResult] = await Promise.all([
+        db.query<{
+          item_key: string; currency: string; customer_price_kobo: number | string;
+          version: number | string; approved_at: Date | string;
+        }>(
+          `SELECT DISTINCT ON (item_key)
+             item_key, currency, customer_price_kobo, version, approved_at
+           FROM airtime_data_price_versions
+           WHERE status = 'approved' AND category <> 'airtime'
+           ORDER BY item_key, version DESC`,
+        ),
+        db.query<{
+          markup_basis_points: number | string; updated_at: Date | string; policy_version: number | string;
+        }>(
+          `SELECT s.markup_basis_points, s.updated_at,
+                  GREATEST(COALESCE(MAX(h.id), 1), 1)::bigint AS policy_version
+           FROM airtime_data_markup_settings s
+           LEFT JOIN airtime_data_markup_setting_history h ON h.category = s.category
+           WHERE s.category = 'airtime'
+           GROUP BY s.markup_basis_points, s.updated_at`,
+        ),
+        db.query<{
+          service_code: string; provider_code: string | null;
+          provider_readiness_status: string; service_status: string;
+          category_status: string; category_approved_at: Date | string | null;
+        }>(
+          `SELECT s.service_code, s.provider_code,
+                  s.provider_readiness_status, s.status AS service_status,
+                  c.status AS category_status, c.approved_at AS category_approved_at
+           FROM digital_service_catalog s
+           INNER JOIN digital_service_categories c ON c.category_code = s.category_code
+           WHERE s.service_code IN ('MTN_AIRTIME','AIRTEL_AIRTIME','GLO_AIRTIME','NINE_MOBILE_AIRTIME')`,
+        ),
+      ]);
+      const policy = policyResult.rows[0];
+      const networkByServiceCode: Record<string, string> = {
+        AIRTEL_AIRTIME: "100",
+        MTN_AIRTIME: "101",
+        GLO_AIRTIME: "102",
+        NINE_MOBILE_AIRTIME: "103",
+      };
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
-        prices: result.rows.map(row => ({
+        prices: pricesResult.rows.map(row => ({
           item_key: row.item_key,
           currency: row.currency,
           customer_price_kobo: Number(row.customer_price_kobo),
           version: Number(row.version),
           approved_at: new Date(row.approved_at).toISOString(),
         })),
+        airtime_fixed_zero_policy: {
+          enabled: policy !== undefined && Number(policy.markup_basis_points) === 0,
+          markup_basis_points: policy === undefined ? null : Number(policy.markup_basis_points),
+          min_amount: 50,
+          max_amount: 5000,
+          policy_version: policy === undefined ? null : Number(policy.policy_version),
+          approved_at: policy === undefined ? null : new Date(policy.updated_at).toISOString(),
+          networks: servicesResult.rows.map(row => ({
+            network_code: networkByServiceCode[row.service_code] || null,
+            provider_configured: Boolean(row.provider_code),
+            provider_readiness_status: row.provider_readiness_status,
+            service_status: row.service_status,
+            category_approved: row.category_status === "approved" && row.category_approved_at !== null,
+          })),
+        },
       });
     } catch {
       return res.status(503).json({ error: "pricing_temporarily_unavailable" });
