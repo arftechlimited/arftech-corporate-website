@@ -357,7 +357,7 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
         airtime_fixed_zero_policy: {
           enabled: policy !== undefined && Number(policy.markup_basis_points) === 0,
           markup_basis_points: policy === undefined ? null : Number(policy.markup_basis_points),
-          min_amount: 50,
+          min_amount: 100,
           max_amount: 5000,
           policy_version: policy === undefined ? null : Number(policy.policy_version),
           approved_at: policy === undefined ? null : new Date(policy.updated_at).toISOString(),
