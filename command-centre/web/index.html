@@ -4,6 +4,34 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#151a18"><meta name="description" content="ARFTECH Command Centre — secure internal operations workspace.">
   <title>Command Centre · ARFTECH</title><link rel="stylesheet" href="./styles.css">
+  <script>
+    // Capture browser startup failures before any deferred workspace script executes.
+    (() => {
+      const report = (kind, message) => {
+        const safeMessage = String(message || "Unknown startup error").slice(0, 240);
+        window.__arftechStartupErrors = window.__arftechStartupErrors || [];
+        window.__arftechStartupErrors.push({ kind, message: safeMessage, at: new Date().toISOString() });
+        const show = () => {
+          const title = document.getElementById("connectionTitle");
+          const detail = document.getElementById("connectionText");
+          const status = document.getElementById("connectionStatus");
+          if (!title || !detail || !status) return;
+          title.textContent = "Workspace startup error";
+          detail.textContent = "The browser detected a startup problem (" + kind + "): " + safeMessage + ". Refresh after the issue is corrected.";
+          status.textContent = "STARTUP ERROR";
+        };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true });
+        else show();
+      };
+      window.addEventListener("error", event => {
+        report("script", event.message || "A script failed to load or execute");
+      });
+      window.addEventListener("unhandledrejection", event => {
+        const reason = event.reason;
+        report("async", reason && typeof reason.message === "string" ? reason.message : String(reason || "Unhandled asynchronous error"));
+      });
+    })();
+  </script>
   <script defer src="./loading-screen.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./airtime-data-pricing.js"></script>
