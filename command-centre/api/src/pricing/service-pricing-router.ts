@@ -320,7 +320,8 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
   // Service activation is independent from category markup approval.
-  // It remains blocked until a provider is configured and readiness is verified.
+  // AIRTIME uses its approved zero-markup policy; DATA uses the approved category
+  // markup against live supplier costs. Other services require an approved price version.
   router.post("/admin/service-catalog/:serviceCode/request-activation", requireAnyRole("super_admin"), async (req, res) => {
     const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
     if (!code.success) return res.status(400).json({ error: "invalid_service_code" });
@@ -335,7 +336,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
            AND s.provider_readiness_status = 'verified' AND c.status = 'approved'
            AND c.approved_at IS NOT NULL
            AND (
-             c.category_code = 'AIRTIME'
+             c.category_code IN ('AIRTIME', 'DATA')
              OR EXISTS (
                SELECT 1 FROM digital_service_price_versions p
                WHERE p.service_code = s.service_code AND p.status = 'approved'
@@ -364,7 +365,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
              AND s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'
              AND c.status = 'approved' AND c.approved_at IS NOT NULL
              AND (
-               c.category_code = 'AIRTIME'
+               c.category_code IN ('AIRTIME', 'DATA')
                OR EXISTS (
                  SELECT 1 FROM digital_service_price_versions p
                  WHERE p.service_code = s.service_code AND p.status = 'approved'
