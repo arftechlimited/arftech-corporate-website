@@ -142,8 +142,8 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
         item_key: "data:mtn-data:bundle-1", currency: "NGN", customer_price_kobo: "25000",
         version: 2, approved_at: "2026-12-09T06:00:00.000Z",
       }] };
-      if (sql.includes("FROM airtime_data_markup_settings") && sql.includes("s.category = 'data'")) return { rows: [{
-        markup_basis_points: 500, updated_at: "2026-12-14T06:00:00.000Z", policy_version: 18,
+      if (sql.includes("FROM digital_service_categories c")) return { rows: [{
+        markup_percent: "5.000", approved_at: "2026-12-14T15:36:10.982Z", policy_version: 18,
       }] };
       if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{
         markup_basis_points: 0, updated_at: "2026-12-12T06:00:00.000Z", policy_version: 12,
