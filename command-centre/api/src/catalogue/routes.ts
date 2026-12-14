@@ -188,7 +188,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
             : { error: result.error });
           return;
         }
-        res.status(200).json({ referenceCode: result.referenceCode, delivery });
+        res.status(200).json({ referenceCode: result.referenceCode, delivery: result.delivery });
 
       } catch {
         res.status(503).json({ error: "enquiry_notification_retry_failed" });
