@@ -64,7 +64,7 @@ function setView(key){
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView()+window.airtimeDataPricingPanel(); loadDigitalServicePricing(); loadServiceCategories(); window.loadAirtimeDataPricing(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
- else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); }
+ else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); loadServiceCategories(); loadServiceApprovalAudit(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
  else if(key==="catalogue"){ view.innerHTML=catalogueView(); loadCatalogue(); }
@@ -524,24 +524,32 @@ async function loadServiceCategories(){
   target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
    const services=Array.isArray(category.services)?category.services:[];
    const pending=category.proposed_markup_percent!==null&&category.proposed_markup_percent!==undefined;
-   const canApprove=pending&&String(category.proposed_by||"")!==String(currentUser?.subject||"");
+   const canApprove=pending;
    const serviceRows=services.map(service=>{
     const readiness=String(service.provider_readiness_status||"unverified");
     const proposedBy=String(service.provider_readiness_proposed_by||"");
-    const canReview=readiness==="pending_review"&&proposedBy!==String(currentUser?.subject||"");
+    const canReview=readiness==="pending_review";
     const reviewMeta=readiness==="pending_review"?' · Review proposed by '+esc(proposedBy)+' · Evidence '+esc(String(service.provider_evidence_reference||"—")):"";
     const readinessAction=service.status==="disabled"&&(readiness==="unverified"||readiness==="rejected")
       ?'<button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'">Submit provider for verification</button>'
-      :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button><button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>'
-      :readiness==="pending_review"&&proposedBy===String(currentUser?.subject||"")?'<small>Awaiting a different super administrator to review this provider.</small>':"";
+      :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button>'+(proposedBy!==String(currentUser?.subject||"")?'<button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>':'')
+      :"";
     const activationAction=service.status==="disabled"&&readiness==="verified"
       ?'<button type="button" class="small-button" data-request-service-activation="'+esc(service.service_code)+'">Request activation</button>'
       :service.status==="pending"?'<button type="button" class="small-button" data-approve-service-activation="'+esc(service.service_code)+'">Approve activation</button>':"";
     return '<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(readiness)+reviewMeta+'</small>'+readinessAction+activationAction+'</div>';
    }).join("");
-   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>': '')+(pending&&String(category.proposed_by||"")===String(currentUser?.subject||"")?'<p class="note">Independent super-admin approval required. The proposer cannot approve this markup. Provider verification and service activation remain separate.</p>':'')+'</article>';
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>': '')+''+'</article>';
   }).join("")+'</div>':'<div class="empty-state">No service categories are configured yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Category settings unavailable: '+esc(error.message)+'</div>';}
+}
+async function loadServiceApprovalAudit(){
+ const target=$("#serviceApprovalAudit");if(!target)return;
+ try{
+  const data=await api("/api/admin/service-approval-audit");
+  const rows=Array.isArray(data.decisions)?data.decisions:[];
+  target.innerHTML=rows.length?'<table class="audit-table"><thead><tr><th>Decision</th><th>Item</th><th>Proposed by</th><th>Approved by</th><th>Mode</th><th>Reason</th><th>Date</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(String(row.resource_type||"").replaceAll("_"," "))+'</td><td>'+esc(row.resource_code)+'</td><td>'+esc(row.proposed_by)+'</td><td>'+esc(row.approved_by)+'</td><td>'+esc(String(row.approval_mode||"").replaceAll("_"," "))+'</td><td>'+esc(row.reason)+'</td><td>'+esc(new Date(row.decided_at).toLocaleString("en-NG"))+'</td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No service approval decisions have been recorded yet.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Decision audit history unavailable: '+esc(error.message)+'</div>';}
 }
 document.addEventListener("submit",async event=>{
  const form=event.target.closest("#serviceCategoryMarkupForm");if(!form)return;
@@ -567,7 +575,7 @@ document.addEventListener("click",async event=>{
  if(providerApproval){
   if(!confirm("Confirm provider readiness only after checking the referenced contract/onboarding evidence outside this screen. This does not activate the service."))return;
   providerApproval.disabled=true;
-  try{await api("/api/admin/service-catalog/"+encodeURIComponent(providerApproval.dataset.approveProviderReview)+"/approve-provider-review",{method:"POST"});await loadServiceCategories();}
+  try{const approvalReason=prompt("Record the reason for this provider verification decision (minimum 10 characters). Confirm that you checked the official supplier documentation.");if(!approvalReason||approvalReason.trim().length<10){providerApproval.disabled=false;return;}await api("/api/admin/service-catalog/"+encodeURIComponent(providerApproval.dataset.approveProviderReview)+"/approve-provider-review",{method:"POST",body:JSON.stringify({approvalReason:approvalReason.trim()})});await loadServiceCategories();}
   catch(error){alert("Provider verification failed: "+error.message);providerApproval.disabled=false;}
   return;
  }
@@ -597,9 +605,9 @@ document.addEventListener("click",async event=>{
   return;
  }
  const approve=event.target.closest("[data-approve-category]");if(!approve)return;
- if(!confirm("A different super administrator must approve this category markup. This does not verify providers or activate services."))return;
+ const approvalReason=prompt("Record the reason for approving this markup proposal (minimum 10 characters). This does not verify providers or activate services.");if(!approvalReason||approvalReason.trim().length<10)return;
  approve.disabled=true;
- try{await api("/api/admin/service-categories/"+encodeURIComponent(approve.dataset.approveCategory)+"/approve",{method:"POST"});await loadServiceCategories();}
+ try{await api("/api/admin/service-categories/"+encodeURIComponent(approve.dataset.approveCategory)+"/approve",{method:"POST",body:JSON.stringify({approvalReason:approvalReason.trim()})});await loadServiceCategories();}
  catch(error){alert("Category approval failed: "+error.message);approve.disabled=false;}
 });
 async function loadDigitalServicePricing(){
@@ -1560,7 +1568,8 @@ refreshIdentity();
 
 function approvalGovernanceView(){
  if(!currentUser||!currentUser.roles.includes("super_admin")) return '<section class="panel"><h3>Approval authority register</h3><div class="empty-state">Only a super administrator can view or change approval authority policies.</div></section>';
- return '<div class="admin-toolbar"><div><div class="eyebrow">GOVERNANCE CONTROLS</div><h2>Approval authority register</h2><p class="panel-sub">Configure permitted approver roles, sequential stages and optional currency-specific financial ceilings.</p></div><button class="primary-button" id="refreshApprovalPolicies">Refresh policies</button></div>'+
+ return '<section class="panel"><div class="admin-toolbar"><div><div class="eyebrow">PENDING DECISIONS</div><h2>Digital Services Approval Centre</h2><p class="panel-sub">Review Data, Airtime and other digital-service provider verification and category markup proposals here. Sole-super-admin decisions require a reason and are written to the audit log. Approval does not activate services.</p></div><button class="secondary-button" type="button" data-open-digital-pricing>Open full price control</button></div><div id="serviceCategoryRows" class="directory-wrap"><div class="empty-state">Loading pending service decisions…</div></div><h3>Decision audit history</h3><div id="serviceApprovalAudit" class="directory-wrap"><div class="empty-state">Loading decision history…</div></div></section>'+
+ '<div class="admin-toolbar"><div><div class="eyebrow">GOVERNANCE CONTROLS</div><h2>Approval authority register</h2><p class="panel-sub">Configure permitted approver roles, sequential stages and optional currency-specific financial ceilings.</p></div><button class="primary-button" id="refreshApprovalPolicies">Refresh policies</button></div>'+
  '<section class="panel admin-create"><h3 id="approvalPolicyEditorHeading">Create a category policy</h3><form id="approvalPolicyForm" class="admin-form">'+
  '<label>Approval category<select name="approvalType" required><option value="">Choose an approval category</option><option value="purchase">Procurement / purchase</option><option value="expense">Operating expense</option><option value="payment">Payment authorisation</option><option value="budget">Budget allocation</option><option value="contract">Contracts and agreements</option><option value="recruitment">Recruitment and staffing</option><option value="project">Project approval</option><option value="vendor">Supplier / partner onboarding</option><option value="asset_disposal">Asset disposal</option><option value="travel">Business travel</option><option value="other">Other / custom category</option></select></label><label id="approvalCustomCategoryWrap" hidden>Custom category name<input name="customApprovalType" maxlength="80" placeholder="Enter a clear category name"></label>'+
  '<label>Escalation window (hours)<input name="escalationHours" type="number" min="1" max="720" value="24" required></label><fieldset><legend>Sequential approval stages</legend><p class="panel-sub">Add approval stages in the order they must be completed. Separate multiple permitted roles with commas.</p><div id="approvalStageRows"><label>Stage 1 roles<input name="approvalStageRow" placeholder="finance" value="finance"></label></div><div class="button-row"><button type="button" class="secondary-button" id="addApprovalStage">Add stage</button><button type="button" class="secondary-button" id="clearApprovalStages">Use category default</button></div><textarea name="stages" hidden></textarea></fieldset>'+
@@ -1615,7 +1624,7 @@ document.addEventListener("submit",async event=>{
  catch(error){feedback.textContent=error.message;}
 });
 function addApprovalStageRow(){const host=$("#approvalStageRows");if(!host)return;const n=host.querySelectorAll('input[name="approvalStageRow"]').length+1;const label=document.createElement("label");label.innerHTML="Stage "+n+" roles<input name=\"approvalStageRow\" placeholder=\"finance,executive\">";host.appendChild(label);}function addApprovalTierRow(){const host=$("#approvalTierRows");if(!host)return;const row=document.createElement("div");row.className="approval-tier-row";row.innerHTML="<label>Ceiling<input name=\"approvalTierAmount\" inputmode=\"decimal\" placeholder=\"100000.00\"></label><label>Required roles<input name=\"approvalTierRoles\" placeholder=\"finance,executive\"></label><button type=\"button\" class=\"secondary-button\" data-remove-approval-row>Remove</button>";host.appendChild(row);}document.addEventListener("click",event=>{if(event.target.closest("#addApprovalStage")){addApprovalStageRow();return;}if(event.target.closest("#clearApprovalStages")){$("#approvalStageRows").innerHTML="";return;}if(event.target.closest("#addApprovalTier")){addApprovalTierRow();return;}if(event.target.closest("[data-remove-approval-row]")){const row=event.target.closest(".approval-tier-row");if(row&&$("#approvalTierRows").contains(row)){row.remove();return;}}});document.addEventListener("change",event=>{if(event.target.matches("#approvalPolicyForm select[name=approvalType]")){const wrap=$("#approvalCustomCategoryWrap");if(wrap)wrap.hidden=event.target.value!=="other";}});
-document.addEventListener("click",event=>{if(event.target.closest("#refreshApprovalPolicies")){loadApprovalPolicies();return;}const edit=event.target.closest("[data-edit-approval-policy]");if(edit){editApprovalPolicy(edit.dataset.editApprovalPolicy);return;}if(event.target.closest("#cancelApprovalPolicyEdit")){resetApprovalPolicyEditor();return;}});
+document.addEventListener("click",event=>{if(event.target.closest("[data-open-digital-pricing]")){$('[data-view="digital-pricing"]')?.click();return;}if(event.target.closest("#refreshApprovalPolicies")){loadApprovalPolicies();return;}const edit=event.target.closest("[data-edit-approval-policy]");if(edit){editApprovalPolicy(edit.dataset.editApprovalPolicy);return;}if(event.target.closest("#cancelApprovalPolicyEdit")){resetApprovalPolicyEditor();return;}});
 function readinessView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">LEADERSHIP CONTROL ROOM</div><h2>Production activation checklist</h2><p class="panel-sub">Live configuration preflight. This screen never displays secret values or changes production infrastructure.</p></div><button class="primary-button" id="refreshReadiness">Run checks again</button>'+(currentUser&&currentUser.roles.includes("super_admin")?'<button class="small-button" id="openEmailTest" type="button">Test email delivery</button>':'')+'</div>'+
  '<section class="panel readiness-panel" id="emailTestPanel" hidden><h3>Send a test email</h3><p class="panel-sub">Send a delivery check to an inbox you control. This does not create a user account or invitation.</p><form class="admin-form" id="emailTestForm"><label>Recipient email<input name="email" type="email" maxlength="320" autocomplete="email" placeholder="you@example.com" required></label><button class="primary-button" type="submit">Send test email</button><p class="form-feedback" id="emailTestFeedback" role="status" aria-live="polite"></p></form></section>'+
