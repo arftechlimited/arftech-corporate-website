@@ -103,7 +103,7 @@ const catalogueRouter = createCatalogueRouter(database, publicEnquiryNotifier);
 const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, publicEnquiryNotifier);
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const orderRouter = database ? createOrderRouter(database) : undefined;
-const servicePricingRouter = createServicePricingRouter(database);
+const servicePricingRouter = createServicePricingRouter(database, undefined, process.env.SOLE_SUPER_ADMIN_APPROVAL_SUBJECT);
 const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
