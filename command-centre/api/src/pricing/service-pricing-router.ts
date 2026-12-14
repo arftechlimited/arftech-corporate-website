@@ -430,7 +430,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     }
   });
 
-  router.get("/admin/service-activation-requests", requireAnyRole("super_admin"), async (_req, res) => {
+  router.get("/admin/service-activation-requests", requireAnyRole("super_admin"), async (req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query(
