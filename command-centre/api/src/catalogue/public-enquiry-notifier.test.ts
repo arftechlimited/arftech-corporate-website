@@ -238,11 +238,11 @@ test("exposes only safe transport cause identifiers for outbound HTTPS diagnosti
   const notifier = new ResendPublicEnquiryNotifier("private-test-key", "noreply@arftech.com.ng", "info@arftech.com.ng", fetcher);
   const result = await notifier.checkConnectivity();
   assert.deepEqual(result.workerNetwork, {
-    reachable: false, status: "transport_error", errorName: "TypeError",
+    reachable: false, status: "transport_timeout", errorName: "TypeError",
     causeName: "ConnectError", causeCode: "UND_ERR_CONNECT_TIMEOUT",
   });
   assert.deepEqual(result.resendApi, {
-    reachable: false, status: "transport_error", errorName: "TypeError",
+    reachable: false, status: "transport_timeout", errorName: "TypeError",
     causeName: "ConnectError", causeCode: "UND_ERR_CONNECT_TIMEOUT",
   });
   assert.equal(JSON.stringify(result).includes("private detail"), false);
