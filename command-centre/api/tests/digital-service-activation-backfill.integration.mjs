@@ -24,7 +24,7 @@ try {
   await mkdir(activationMigrationDir);
   const sourceMigrationDir = join(process.cwd(), "migrations");
   const migrationFiles = (await readdir(sourceMigrationDir))
-    .filter((name) => /^\\d{4}_[a-z0-9_-]+\\.sql$/.test(name))
+    .filter((name) => /^\d{4}_[a-z0-9_-]+\.sql$/.test(name))
     .sort();
   assert.ok(migrationFiles.includes("0069_digital_service_activation_approvals.sql"));
   for (const name of migrationFiles) {
