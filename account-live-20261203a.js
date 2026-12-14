@@ -854,10 +854,21 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
       const name = document.createElement("span");
       name.className = "data-plan-name";
       name.textContent = formatDataPlanName(plan.name || plan.code);
+      const details = document.createElement("div");
+      details.style.cssText = "display:grid;gap:3px;min-width:0";
+      const availability = document.createElement("small");
+      availability.className = "data-plan-availability";
+      availability.textContent = plan.purchase_enabled === false
+        ? "Not yet available to buy · provider verification pending"
+        : "Available to buy";
+      availability.style.cssText = plan.purchase_enabled === false
+        ? "color:#8a5a13;font-size:.75rem"
+        : "color:#145b38;font-size:.75rem";
+      details.append(name, availability);
       const price = document.createElement("strong");
       price.className = "data-plan-price";
       price.textContent = money(Number(plan.amount_kobo) / 100);
-      item.append(name, price);
+      item.append(details, price);
       list.append(item);
     }
     category.append(categoryTitle, list);
@@ -1048,7 +1059,7 @@ async function loadCustomerDataPlans() {
       const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error);
       card.hidden = index !== 0; grid.append(card);
       const tab = document.createElement("button"); tab.type = "button"; tab.className = "data-network-tab";
-      tab.textContent = result.network.label + " · " + result.regularPlans.length;
+      tab.textContent = result.network.label + " · " + result.regularPlans.length + " bundles · " + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length + " available";
       tab.setAttribute("aria-pressed", index === 0 ? "true" : "false");
       tab.addEventListener("click", () => {
         cards.forEach((item, cardIndex) => { item.hidden = cardIndex !== index; });
