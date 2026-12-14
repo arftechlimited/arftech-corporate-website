@@ -550,7 +550,6 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         return body.data.decision;
       });
       if (result === "not_pending") return res.status(409).json({ error: "service_activation_not_pending" });
-      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
       if (result === "policy_unavailable") return res.status(503).json({ error: "activation_approval_policy_missing" });
       if (result === "stage_authority") return res.status(403).json({ error: "approval_stage_authority_required" });
       if (result === "service_not_ready") return res.status(409).json({ error: "service_not_ready_or_not_pending" });
