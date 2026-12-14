@@ -323,74 +323,248 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   // AIRTIME uses its approved zero-markup policy; DATA uses the approved category
   // markup against live supplier costs. Other services require an approved price version.
   router.post("/admin/service-catalog/:serviceCode/request-activation", requireAnyRole("staff"), async (req, res) => {
-    const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
-    if (!code.success) return res.status(400).json({ error: "invalid_service_code" });
-    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
-    try {
-      const result = await db.query(
-        `UPDATE digital_service_catalog s
-         SET status = 'pending', activation_proposed_by = $2, activation_proposed_at = now(), updated_at = now()
-         FROM digital_service_categories c
-         WHERE s.service_code = $1 AND s.category_code = c.category_code
-           AND s.status = 'disabled' AND s.provider_code IS NOT NULL
-           AND s.provider_readiness_status = 'verified' AND c.status = 'approved'
-           AND c.approved_at IS NOT NULL
-           AND (
-             c.category_code IN ('AIRTIME', 'DATA')
-             OR EXISTS (
-               SELECT 1 FROM digital_service_price_versions p
-               WHERE p.service_code = s.service_code AND p.status = 'approved'
-             )
-           )
-         RETURNING s.service_code, s.status`,
-        [code.data, req.principal!.subject],
-      );
-      if (!result.rows[0]) return res.status(409).json({ error: "provider_or_category_not_ready" });
-      return res.status(202).json(result.rows[0]);
-    } catch {
-      return res.status(503).json({ error: "service_activation_request_failed" });
-    }
-  });
-
-  router.post("/admin/service-catalog/:serviceCode/approve-activation", requireAnyRole("super_admin"), async (req, res) => {
-    const code = z.string().regex(/^[A-Z0-9_]{2,60}$/).safeParse(String(req.params.serviceCode ?? ""));
+    const code = ServiceCode.safeParse(String(req.params.serviceCode ?? ""));
     if (!code.success) return res.status(400).json({ error: "invalid_service_code" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.transaction(async (tx) => {
-        const pending = await tx.query<{ activation_proposed_by: string }>(
-          `SELECT s.activation_proposed_by FROM digital_service_catalog s
-           INNER JOIN digital_service_categories c ON c.category_code = s.category_code
-           WHERE s.service_code = $1 AND s.status = 'pending'
-             AND s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'
-             AND c.status = 'approved' AND c.approved_at IS NOT NULL
-             AND (
-               c.category_code IN ('AIRTIME', 'DATA')
-               OR EXISTS (
-                 SELECT 1 FROM digital_service_price_versions p
-                 WHERE p.service_code = s.service_code AND p.status = 'approved'
-               )
-             )
-           FOR UPDATE OF s`, [code.data],
+        const actor = await tx.query<{ id: string; organisation_id: string }>(
+          `SELECT u.id, m.organisation_id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id
+           JOIN organisations o ON o.id=m.organisation_id
+           JOIN user_roles r ON r.user_id=u.id AND r.role='staff'
+           WHERE u.identity_subject=$1 AND u.is_active=true
+             AND m.membership_status='active' AND o.status='active'
+           ORDER BY m.created_at LIMIT 1 FOR SHARE`,
+          [req.principal!.subject],
         );
-        const row = pending.rows[0];
-        if (!row) return "not_found";
-        if (row.activation_proposed_by === req.principal!.subject) return "separation_of_duties";
+        const requester = actor.rows[0];
+        if (!requester) throw new Error("activation_staff_membership_required");
+        const service = await tx.query<{ service_code: string; display_name: string; provider_code: string; category_code: string; status: string; activation_proposed_by: string | null }>(
+          `SELECT s.service_code,s.display_name,s.provider_code,s.category_code,s.status,s.activation_proposed_by
+           FROM digital_service_catalog s
+           JOIN digital_service_categories c ON c.category_code=s.category_code
+           WHERE s.service_code=$1 AND s.provider_code IS NOT NULL
+             AND s.provider_readiness_status='verified'
+             AND c.status='approved' AND c.approved_at IS NOT NULL
+             AND (c.category_code IN ('AIRTIME','DATA') OR EXISTS (
+               SELECT 1 FROM digital_service_price_versions p
+               WHERE p.service_code=s.service_code AND p.status='approved'
+             ))
+           FOR UPDATE OF s`,
+          [code.data],
+        );
+        const item = service.rows[0];
+        if (!item) return { kind: "not_ready" as const };
+        if (item.status === "pending") {
+          const existing = await tx.query<{ id: string }>(
+            `SELECT id FROM approvals WHERE organisation_id=$1::uuid
+             AND resource_type='digital_service_activation' AND resource_id=$2 AND status='pending'
+             LIMIT 1`,
+            [requester.organisation_id, code.data],
+          );
+          if (existing.rows[0]) return { kind: "pending" as const, serviceCode: code.data, approvalId: existing.rows[0].id };
+          return { kind: "pending_without_approval" as const };
+        }
+        if (item.status !== "disabled") return { kind: "not_ready" as const };
+        const policy = await tx.query<{ approver_roles: string[]; active: boolean }>(
+          `SELECT approver_roles,active FROM approval_policies
+           WHERE organisation_id=$1::uuid AND approval_type='digital_service_activation' FOR SHARE`,
+          [requester.organisation_id],
+        );
+        if (!policy.rows[0]?.active || !policy.rows[0].approver_roles.includes("super_admin")) {
+          throw new Error("activation_approval_policy_missing");
+        }
+        const stages = await tx.query<{ stage_number: number; approver_roles: string[]; assigned_to_user_id: string | null }>(
+          `SELECT stage_number,approver_roles,assigned_to_user_id FROM approval_policy_stages
+           WHERE organisation_id=$1::uuid AND approval_type='digital_service_activation'
+           ORDER BY stage_number`,
+          [requester.organisation_id],
+        );
+        if (!stages.rows.length || stages.rows.some(stage => !stage.approver_roles.includes("super_admin"))) {
+          throw new Error("activation_approval_policy_missing");
+        }
+        const approvalId = randomUUID();
         await tx.query(
           `UPDATE digital_service_catalog
-           SET status = 'approved', activation_approved_by = $2,
-               activation_approved_at = now(), updated_at = now()
-           WHERE service_code = $1 AND status = 'pending'`,
+           SET status='pending',activation_proposed_by=$2,activation_proposed_at=now(),updated_at=now()
+           WHERE service_code=$1 AND status='disabled'`,
           [code.data, req.principal!.subject],
         );
-        return "approved";
+        await tx.query(
+          `INSERT INTO approvals
+           (id,organisation_id,requested_by_user_id,approval_type,resource_type,resource_id,summary)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'digital_service_activation','digital_service_activation',$4,$5)`,
+          [approvalId, requester.organisation_id, requester.id, code.data, `${item.display_name} activation · ${item.provider_code}`],
+        );
+        for (const stage of stages.rows) {
+          await tx.query(
+            `INSERT INTO approval_stages
+             (id,organisation_id,approval_id,stage_number,approver_roles,assigned_to_user_id)
+             VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5::text[],$6::uuid)`,
+            [randomUUID(), requester.organisation_id, approvalId, stage.stage_number, stage.approver_roles, stage.assigned_to_user_id],
+          );
+        }
+        await tx.query(
+          `INSERT INTO approval_history (id,organisation_id,approval_id,event_type,actor_user_id,metadata)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'submitted',$4::uuid,$5::jsonb)`,
+          [randomUUID(), requester.organisation_id, approvalId, requester.id,
+            JSON.stringify({ approvalType: "digital_service_activation", serviceCode: code.data })],
+        );
+        await tx.query(
+          `INSERT INTO audit_events
+           (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,'approval.submitted','digital_service_activation',$4,'success',$5,$6::jsonb)`,
+          [randomUUID(), requester.organisation_id, requester.id, code.data, randomUUID(),
+            JSON.stringify({ approvalId, providerCode: item.provider_code })],
+        );
+        return { kind: "created" as const, serviceCode: code.data, status: "pending", approvalId };
       });
-      if (result === "not_found") return res.status(409).json({ error: "service_not_ready_or_not_pending" });
-      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
-      return res.status(200).json({ serviceCode: code.data, status: "approved" });
-    } catch {
-      return res.status(503).json({ error: "service_activation_approval_failed" });
+      if (result.kind === "not_ready") return res.status(409).json({ error: "provider_or_category_not_ready" });
+      if (result.kind === "pending_without_approval") return res.status(409).json({ error: "activation_approval_record_missing" });
+      return res.status(202).json(result);
+    } catch (error) {
+      if (error instanceof Error && error.message === "activation_approval_policy_missing") return res.status(503).json({ error: error.message });
+      if (error instanceof Error && error.message === "activation_staff_membership_required") return res.status(403).json({ error: "active_staff_membership_required" });
+      return res.status(503).json({ error: "service_activation_request_failed" });
     }
+  });
+
+  router.get("/admin/service-activation-requests", requireAnyRole("super_admin"), async (req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `SELECT a.id AS approval_id,a.resource_id AS service_code,a.summary,a.created_at,
+                s.display_name,s.provider_code,s.category_code,s.activation_proposed_by,
+                s.provider_readiness_status,c.markup_percent
+         FROM approvals a
+         JOIN digital_service_catalog s ON s.service_code=a.resource_id
+         JOIN digital_service_categories c ON c.category_code=s.category_code
+         WHERE a.organisation_id=$1::uuid
+           AND a.resource_type='digital_service_activation' AND a.approval_type='digital_service_activation'
+           AND a.status='pending' AND s.status='pending'
+         ORDER BY a.created_at ASC`,
+        [req.principal!.organisationId],
+      );
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ requests: result.rows });
+    } catch {
+      return res.status(503).json({ error: "service_activation_queue_unavailable" });
+    }
+  });
+
+  router.post("/admin/service-activation-requests/:approvalId/decision", requireAnyRole("super_admin"), async (req, res) => {
+    const approvalId = z.string().uuid().safeParse(String(req.params.approvalId ?? ""));
+    const body = z.object({ decision: z.enum(["approved", "rejected"]), note: z.string().trim().min(3).max(2000) }).safeParse(req.body);
+    if (!approvalId.success || !body.success) return res.status(400).json({ error: "invalid_service_activation_decision" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const actor = await tx.query<{ id: string; organisation_id: string }>(
+          `SELECT u.id,m.organisation_id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id
+           JOIN organisations o ON o.id=m.organisation_id
+           JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+           WHERE u.identity_subject=$1 AND u.is_active=true
+             AND m.membership_status='active' AND o.status='active'
+           ORDER BY m.created_at LIMIT 1 FOR SHARE`,
+          [req.principal!.subject],
+        );
+        const approver = actor.rows[0];
+        if (!approver) throw new Error("activation_super_admin_membership_required");
+        const locked = await tx.query<{ id: string; resource_id: string; requested_by_user_id: string; status: string }>(
+          `SELECT id,resource_id,requested_by_user_id,status FROM approvals
+           WHERE id=$1::uuid AND organisation_id=$2::uuid
+             AND resource_type='digital_service_activation' AND approval_type='digital_service_activation'
+           FOR UPDATE`,
+          [approvalId.data, approver.organisation_id],
+        );
+        const approval = locked.rows[0];
+        if (!approval || approval.status !== "pending") return "not_pending";
+        const policy = await tx.query<{ approver_roles: string[]; active: boolean }>(
+          `SELECT approver_roles,active FROM approval_policies
+           WHERE organisation_id=$1::uuid AND approval_type='digital_service_activation' FOR SHARE`,
+          [approver.organisation_id],
+        );
+        if (!policy.rows[0]?.active || !policy.rows[0].approver_roles.includes("super_admin")) return "policy_unavailable";
+        const stage = await tx.query<{ id: string; approver_roles: string[]; assigned_to_user_id: string | null }>(
+          `SELECT id,approver_roles,assigned_to_user_id FROM approval_stages
+           WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND decided_at IS NULL
+           ORDER BY stage_number LIMIT 1 FOR UPDATE`,
+          [approver.organisation_id, approvalId.data],
+        );
+        const activeStage = stage.rows[0];
+        if (!activeStage || !activeStage.approver_roles.includes("super_admin")
+            || (activeStage.assigned_to_user_id && activeStage.assigned_to_user_id !== approver.id)) return "stage_authority";
+        const service = await tx.query<{ activation_proposed_by: string; provider_code: string }>(
+          `SELECT s.activation_proposed_by,s.provider_code FROM digital_service_catalog s
+           JOIN digital_service_categories c ON c.category_code=s.category_code
+           WHERE s.service_code=$1 AND s.status='pending'
+             AND s.provider_code IS NOT NULL AND s.provider_readiness_status='verified'
+             AND c.status='approved' AND c.approved_at IS NOT NULL
+             AND (c.category_code IN ('AIRTIME','DATA') OR EXISTS (
+               SELECT 1 FROM digital_service_price_versions p
+               WHERE p.service_code=s.service_code AND p.status='approved'
+             ))
+           FOR UPDATE OF s`,
+          [approval.resource_id],
+        );
+        const item = service.rows[0];
+        if (!item) return "service_not_ready";
+        if (body.data.decision === "approved") {
+          await tx.query(
+            `UPDATE digital_service_catalog SET status='approved',activation_approved_by=$2,
+             activation_approved_at=now(),updated_at=now()
+             WHERE service_code=$1 AND status='pending'`,
+            [approval.resource_id, req.principal!.subject],
+          );
+        } else {
+          await tx.query(
+            `UPDATE digital_service_catalog SET status='disabled',activation_proposed_by=NULL,
+             activation_proposed_at=NULL,activation_approved_by=NULL,activation_approved_at=NULL,updated_at=now()
+             WHERE service_code=$1 AND status='pending'`,
+            [approval.resource_id],
+          );
+        }
+        await tx.query(
+          `UPDATE approval_stages SET decision=$1,note=$2,decided_by_user_id=$3::uuid,decided_at=now()
+           WHERE id=$4::uuid AND decided_at IS NULL`,
+          [body.data.decision, body.data.note, approver.id, activeStage.id],
+        );
+        await tx.query(
+          `UPDATE approvals SET status=$1,decision_note=$2,decided_by_user_id=$3::uuid,decided_at=now(),updated_at=now()
+           WHERE id=$4::uuid AND status='pending'`,
+          [body.data.decision, body.data.note, approver.id, approvalId.data],
+        );
+        await tx.query(
+          `INSERT INTO approval_history (id,organisation_id,approval_id,event_type,actor_user_id,note,metadata)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5::uuid,$6,$7::jsonb)`,
+          [randomUUID(), approver.organisation_id, approvalId.data, body.data.decision, approver.id, body.data.note,
+            JSON.stringify({ serviceCode: approval.resource_id })],
+        );
+        await tx.query(
+          `INSERT INTO audit_events
+           (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,$4,'digital_service_activation',$5,'success',$6,$7::jsonb)`,
+          [randomUUID(), approver.organisation_id, approver.id, `service_activation.${body.data.decision}`,
+            approval.resource_id, randomUUID(), JSON.stringify({ approvalId: approvalId.data, note: body.data.note })],
+        );
+        return body.data.decision;
+      });
+      if (result === "not_pending") return res.status(409).json({ error: "service_activation_not_pending" });
+      if (result === "policy_unavailable") return res.status(503).json({ error: "activation_approval_policy_missing" });
+      if (result === "stage_authority") return res.status(403).json({ error: "approval_stage_authority_required" });
+      if (result === "service_not_ready") return res.status(409).json({ error: "service_not_ready_or_not_pending" });
+      return res.status(200).json({ approvalId: approvalId.data, decision: result });
+    } catch (error) {
+      if (error instanceof Error && error.message === "activation_super_admin_membership_required") return res.status(403).json({ error: "active_super_admin_membership_required" });
+      return res.status(503).json({ error: "service_activation_decision_failed" });
+    }
+  });
+
+  // Legacy direct activation endpoint is deliberately blocked; all decisions must use the audited Admin queue.
+  router.post("/admin/service-catalog/:serviceCode/approve-activation", requireAnyRole("super_admin"), async (_req, res) => {
+    return res.status(409).json({ error: "use_admin_service_activation_approval_queue" });
   });
 
 

@@ -298,55 +298,86 @@ test("provider review rejection requires a different super-admin and records the
   });
 });
 
-test("service activation remains gated for fixed-price services but allows approved AIRTIME and DATA category policies", async () => {
-  let sql = "";
+test("service activation remains gated when provider readiness or category approval is missing", async () => {
+  const statements: string[] = [];
   const db = {
-    query: async (statement: string) => { sql = statement; return { rows: [] }; },
-    transaction: async () => ({ rows: [] }),
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("SELECT u.id, m.organisation_id")) return { rows: [{ id: "staff-user", organisation_id: "00000000-0000-4000-8000-000000000001" }] };
+        return { rows: [] };
+      } }),
   };
   await withServer(createServicePricingRouter(db as never), staff, async url => {
     const response = await fetch(url + "/admin/service-catalog/BVN_VERIFICATION/request-activation", { method: "POST" });
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(), { error: "provider_or_category_not_ready" });
-    assert.match(sql, /provider_readiness_status = 'verified'/);
-    assert.match(sql, /provider_code IS NOT NULL/);
-    assert.match(sql, /c.status = 'approved'/);
-    assert.match(sql, /c.approved_at IS NOT NULL/);
-    assert.match(sql, /c\.category_code IN \('AIRTIME', 'DATA'\)\s+OR EXISTS/);
-    assert.match(sql, /EXISTS \(\s*SELECT 1 FROM digital_service_price_versions p\s*WHERE p.service_code = s.service_code AND p.status = 'approved'/);
-
+    const gate = statements.find(sql => sql.includes("digital_service_categories"));
+    assert.ok(gate);
+    assert.match(gate!, /provider_readiness_status='verified'/);
+    assert.match(gate!, /provider_code IS NOT NULL/);
+    assert.match(gate!, /c.status='approved'/);
+    assert.match(gate!, /c.approved_at IS NOT NULL/);
+    assert.match(gate!, /c.category_code IN \('AIRTIME','DATA'\) OR EXISTS/);
+    assert.match(gate!, /digital_service_price_versions/);
   });
 });
 
-test("verified DATA can enter activation review under the approved category-markup policy without a fixed service price row", async () => {
-  let sql = "";
+test("verified DATA creates a pending Admin approval under the category-markup policy", async () => {
+  const statements: string[] = [];
   const db = {
-    query: async (statement: string) => {
-      sql = statement;
-      return { rows: [{ service_code: "MTN_DATA", status: "pending" }] };
-    },
-    transaction: async () => ({ rows: [] }),
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("SELECT u.id, m.organisation_id")) return { rows: [{ id: "staff-user", organisation_id: "00000000-0000-4000-8000-000000000001" }] };
+        if (sql.includes("FROM digital_service_catalog s")) return { rows: [{ service_code: "MTN_DATA", display_name: "MTN data", provider_code: "arewa", category_code: "DATA", status: "disabled", activation_proposed_by: null }] };
+        if (sql.includes("FROM approval_policies")) return { rows: [{ approver_roles: ["super_admin"], active: true }] };
+        if (sql.includes("FROM approval_policy_stages")) return { rows: [{ stage_number: 1, approver_roles: ["super_admin"], assigned_to_user_id: null }] };
+        return { rows: [] };
+      } }),
   };
   await withServer(createServicePricingRouter(db as never), staff, async url => {
     const response = await fetch(url + "/admin/service-catalog/MTN_DATA/request-activation", { method: "POST" });
     assert.equal(response.status, 202);
-    assert.deepEqual(await response.json(), { service_code: "MTN_DATA", status: "pending" });
-    assert.match(sql, /c.category_code IN \('AIRTIME', 'DATA'\)/);
-    assert.match(sql, /provider_readiness_status = 'verified'/);
-    assert.match(sql, /c.status = 'approved'/);
+    const body = await response.json() as { serviceCode: string; status: string; approvalId: string };
+    assert.equal(body.serviceCode, "MTN_DATA");
+    assert.equal(body.status, "pending");
+    assert.ok(body.approvalId);
+    assert.ok(statements.some(sql => sql.includes("INSERT INTO approvals")));
+    assert.ok(statements.some(sql => sql.includes("INSERT INTO approval_stages")));
+    assert.ok(statements.some(sql => sql.includes("UPDATE digital_service_catalog")));
   });
 });
-
 
 test("only Staff can submit service activation proposals", async () => {
   let writes = 0;
   const db = {
-    query: async () => { writes += 1; return { rows: [{ service_code: "MTN_DATA", status: "pending" }] }; },
-    transaction: async () => ({ rows: [] }),
+    query: async () => ({ rows: [] }),
+    transaction: async () => { writes += 1; return { rows: [] }; },
   };
   await withServer(createServicePricingRouter(db as never), ordinary, async url => {
     const response = await fetch(url + "/admin/service-catalog/MTN_DATA/request-activation", { method: "POST" });
     assert.equal(response.status, 403);
+    assert.equal(writes, 0);
+  });
+});
+
+test("Staff cannot view or decide the Admin activation approval queue", async () => {
+  let writes = 0;
+  const db = {
+    query: async () => { writes += 1; return { rows: [] }; },
+    transaction: async () => { writes += 1; return { rows: [] }; },
+  };
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
+    const queue = await fetch(url + "/admin/service-activation-requests");
+    assert.equal(queue.status, 403);
+    const decision = await fetch(url + "/admin/service-activation-requests/00000000-0000-4000-8000-000000000001/decision", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision: "approved", note: "Approved after review" }),
+    });
+    assert.equal(decision.status, 403);
     assert.equal(writes, 0);
   });
 });

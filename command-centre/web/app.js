@@ -48,6 +48,7 @@ if(inviteToken){
 }
 
 function setView(key){
+ if(key==="approvals"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="The Approvals workspace is restricted to administrators.";$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only authorised administrators can view or decide approval requests.</p></section>';return;}
  if(key==="customer-addresses"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer saved addresses are available only to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">This customer information is limited to authorised super administrators.</p></section>';return;}
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
  const [title,description]=pages[key]||pages.overview;
@@ -64,7 +65,7 @@ function setView(key){
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView()+window.airtimeDataPricingPanel(); loadDigitalServicePricing(); loadServiceCategories(); window.loadAirtimeDataPricing(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
- else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); loadServiceCategories(); loadServiceApprovalAudit(); }
+ else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); loadServiceCategories(); loadServiceApprovalAudit(); loadServiceActivationRequests(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
  else if(key==="catalogue"){ view.innerHTML=catalogueView(); loadCatalogue(); }
@@ -292,7 +293,7 @@ document.addEventListener("change",async event=>{
   panel?.prepend(note);
  }
 });
-document.addEventListener("submit",async event=>{
+document.addocument.adEventListener("submit",async event=>{
  const form=event.target.closest(".catalogue-location-form");if(!form)return;event.preventDefault();
  const feedback=form.querySelector("[data-location-feedback]"),button=form.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(form));
  const payload={state:String(v.state).trim(),city:String(v.city).trim(),stockLocation:String(v.stockLocation).trim(),dispatchPoint:String(v.dispatchPoint).trim(),unitPrice:String(v.unitPrice).trim(),stockQuantity:Number(v.stockQuantity),isActive:true,freeShipping:v.freeShipping==="true"};
@@ -582,6 +583,28 @@ async function loadServiceApprovalAudit(){
   target.innerHTML=rows.length?'<table class="audit-table"><thead><tr><th>Decision</th><th>Item</th><th>Proposed by</th><th>Approved by</th><th>Mode</th><th>Reason</th><th>Date</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(String(row.resource_type||"").replaceAll("_"," "))+'</td><td>'+esc(row.resource_code)+'</td><td>'+esc(row.proposed_by)+'</td><td>'+esc(row.approved_by)+'</td><td>'+esc(String(row.approval_mode||"").replaceAll("_"," "))+'</td><td>'+esc(row.reason)+'</td><td>'+esc(new Date(row.decided_at).toLocaleString("en-NG"))+'</td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No service approval decisions have been recorded yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Decision audit history unavailable: '+esc(error.message)+'</div>';}
 }
+async function loadServiceActivationRequests(){
+ const target=$("#serviceActivationRequests");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading pending activation requests…</div>';
+ try{
+  const data=await api("/api/admin/service-activation-requests");
+  const rows=Array.isArray(data.requests)?data.requests:[];
+  target.innerHTML=rows.length?'<table class="audit-table"><thead><tr><th>Service</th><th>Provider</th><th>Category</th><th>Readiness</th><th>Markup</th><th>Proposed</th><th>Decision</th></tr></thead><tbody>'+rows.map(row=>'<tr><td><b>'+esc(row.display_name)+'</b><small>'+esc(row.service_code)+'</small></td><td>'+esc(row.provider_code)+'</td><td>'+esc(row.category_code)+'</td><td>'+esc(row.provider_readiness_status)+'</td><td>'+esc(String(row.markup_percent??"—"))+(row.markup_percent===null?"":"%")+'</td><td>'+esc(new Date(row.created_at).toLocaleString("en-NG"))+'</td><td><div class="button-row"><button type="button" class="small-button" data-service-activation-decision="approved" data-approval-id="'+esc(row.approval_id)+'" data-service-name="'+esc(row.display_name)+'">Approve</button><button type="button" class="small-button" data-service-activation-decision="rejected" data-approval-id="'+esc(row.approval_id)+'" data-service-name="'+esc(row.display_name)+'">Reject</button></div></td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No service activation requests are waiting for Admin review.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Activation queue unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-service-activation-decision]");if(!button)return;
+ if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Administrator access is required.");return;}
+ const decision=button.dataset.serviceActivationDecision,name=button.dataset.serviceName||"this service";
+ const note=prompt(decision==="approved"?"Enter the Admin approval reason for "+name+":":"Enter the rejection reason for "+name+":");
+ if(!note||note.trim().length<3)return;
+ if(!confirm((decision==="approved"?"Approve and activate ":"Reject and return to disabled status: ")+name+"? This decision will be recorded in the approval audit history."))return;
+ button.disabled=true;
+ try{
+  await api("/api/admin/service-activation-requests/"+encodeURIComponent(button.dataset.approvalId)+"/decision",{method:"POST",body:JSON.stringify({decision,note:note.trim()})});
+  await loadServiceActivationRequests();await loadServiceCategories();await loadServiceApprovalAudit();
+ }catch(error){alert("Activation decision failed: "+error.message);button.disabled=false;}
+});
 document.addEventListener("submit",async event=>{
  const form=event.target.closest("#serviceCategoryMarkupForm");if(!form)return;
  event.preventDefault();const feedback=$("#serviceCategoryMarkupFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
@@ -1601,7 +1624,7 @@ refreshIdentity();
 
 function approvalGovernanceView(){
  if(!currentUser||!currentUser.roles.includes("super_admin")) return '<section class="panel"><h3>Approval authority register</h3><div class="empty-state">Only a super administrator can view or change approval authority policies.</div></section>';
- return '<section class="panel"><div class="admin-toolbar"><div><div class="eyebrow">PENDING DECISIONS</div><h2>Digital Services Approval Centre</h2><p class="panel-sub">Review Data, Airtime and other digital-service provider verification and category markup proposals here. Sole-super-admin decisions require a reason and are written to the audit log. Approval does not activate services.</p></div><button class="secondary-button" type="button" data-open-digital-pricing>Open full price control</button></div><div id="serviceCategoryRows" class="directory-wrap"><div class="empty-state">Loading pending service decisions…</div></div><h3>Decision audit history</h3><div id="serviceApprovalAudit" class="directory-wrap"><div class="empty-state">Loading decision history…</div></div></section>'+
+ return '<section class="panel"><div class="admin-toolbar"><div><div class="eyebrow">ADMIN-ONLY DECISIONS</div><h2>Digital Services Approval Centre</h2><p class="panel-sub">Review service activation proposals here. Only an Admin can approve or reject a request. Activation remains subject to provider readiness and approved category pricing.</p></div><button class="secondary-button" type="button" data-open-digital-pricing>Open full price control</button></div><h3>Service activation requests</h3><div id="serviceActivationRequests" class="directory-wrap"><div class="empty-state">Loading activation requests…</div></div><h3>Other service proposals</h3><div id="serviceCategoryRows" class="directory-wrap"><div class="empty-state">Loading pending service decisions…</div></div><h3>Decision audit history</h3><div id="serviceApprovalAudit" class="directory-wrap"><div class="empty-state">Loading decision history…</div></div></section>'+
  '<div class="admin-toolbar"><div><div class="eyebrow">GOVERNANCE CONTROLS</div><h2>Approval authority register</h2><p class="panel-sub">Configure permitted approver roles, sequential stages and optional currency-specific financial ceilings.</p></div><button class="primary-button" id="refreshApprovalPolicies">Refresh policies</button></div>'+
  '<section class="panel admin-create"><h3 id="approvalPolicyEditorHeading">Create a category policy</h3><form id="approvalPolicyForm" class="admin-form">'+
  '<label>Approval category<select name="approvalType" required><option value="">Choose an approval category</option><option value="purchase">Procurement / purchase</option><option value="expense">Operating expense</option><option value="payment">Payment authorisation</option><option value="budget">Budget allocation</option><option value="contract">Contracts and agreements</option><option value="recruitment">Recruitment and staffing</option><option value="project">Project approval</option><option value="vendor">Supplier / partner onboarding</option><option value="asset_disposal">Asset disposal</option><option value="travel">Business travel</option><option value="other">Other / custom category</option></select></label><label id="approvalCustomCategoryWrap" hidden>Custom category name<input name="customApprovalType" maxlength="80" placeholder="Enter a clear category name"></label>'+
