@@ -1,7 +1,23 @@
 -- Quotation records linked to CRM enquiries. No payment or checkout data is stored here.
 BEGIN;
 
-ALTER TABLE enquiries ADD CONSTRAINT uq_enquiries_id_organisation UNIQUE (id, organisation_id);
+DO $migration$
+BEGIN
+  -- Some existing production databases already have this exact unique
+  -- constraint from an earlier schema rollout that was not recorded as 0031.
+  -- Keep fresh installs equivalent while allowing those databases to continue.
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid = 'public.enquiries'::regclass
+      AND conname = 'uq_enquiries_id_organisation'
+      AND contype = 'u'
+  ) THEN
+    ALTER TABLE enquiries
+      ADD CONSTRAINT uq_enquiries_id_organisation UNIQUE (id, organisation_id);
+  END IF;
+END
+$migration$;
 
 CREATE TABLE crm_quotations (
   id uuid PRIMARY KEY,
