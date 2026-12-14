@@ -142,8 +142,9 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
         item_key: "data:mtn-data:bundle-1", currency: "NGN", customer_price_kobo: "25000",
         version: 2, approved_at: "2026-12-09T06:00:00.000Z",
       }] };
-      if (sql.includes("FROM airtime_data_markup_settings") && sql.includes("s.category = 'data'")) return { rows: [{
-        markup_basis_points: 500, updated_at: "2026-12-14T06:00:00.000Z", policy_version: 18,
+      if (sql.includes("FROM digital_service_categories") && sql.includes("category_code = 'DATA'")) return { rows: [{
+        markup_percent: "5.000", status: "approved",
+        approved_at: "2026-12-14T15:36:10.982Z", policy_version: 1797262570,
       }] };
       if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{
         markup_basis_points: 0, updated_at: "2026-12-12T06:00:00.000Z", policy_version: 12,
@@ -187,7 +188,8 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
     assert.equal(body.airtime_fixed_zero_policy.networks.find(x => x.network_code === "101")?.provider_readiness_status, "pending_review");
     assert.equal(body.data_markup_policy.enabled, true);
     assert.equal(body.data_markup_policy.markup_basis_points, 500);
-    assert.equal(body.data_markup_policy.policy_version, 18);
+    assert.equal(body.data_markup_policy.policy_version, 1797262570);
+    assert.equal(body.data_markup_policy.approved_at, "2026-12-14T15:36:10.982Z");
     assert.equal(body.data_markup_policy.networks.length, 4);
     assert.equal(body.data_markup_policy.networks.every(x => x.provider_readiness_status === "pending_review" && x.service_status === "disabled"), true);
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
