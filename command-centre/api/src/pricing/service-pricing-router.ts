@@ -276,7 +276,6 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         return "verified";
       });
       if (result === "not_found") return res.status(409).json({ error: "provider_review_not_pending" });
-      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
       return res.status(200).json({ serviceCode: code.data, providerReadinessStatus: "verified" });
     } catch {
       return res.status(503).json({ error: "provider_review_approval_failed" });
