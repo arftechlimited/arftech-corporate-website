@@ -1,5 +1,6 @@
 let customerAddressPlatformFetch: typeof fetch | undefined;
 let publicEnquiryFetch: typeof fetch | undefined;
+let oidcProviderFetch: typeof fetch | undefined;
 
 export function setCustomerAddressPlatformFetch(fetcher: typeof fetch | undefined): void {
   customerAddressPlatformFetch = fetcher;
@@ -20,4 +21,13 @@ export function setPublicEnquiryFetch(fetcher: typeof fetch | undefined): void {
 
 export function getPublicEnquiryFetch(): typeof fetch | undefined {
   return publicEnquiryFetch;
+}
+
+/** Uses the Worker-native fetch for external OIDC discovery and token requests. */
+export function setOidcProviderFetch(fetcher: typeof fetch | undefined): void {
+  oidcProviderFetch = fetcher;
+}
+
+export function getOidcProviderFetch(): typeof fetch | undefined {
+  return oidcProviderFetch;
 }
