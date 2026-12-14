@@ -100,6 +100,21 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
 
   // Category markup is proposed and independently approved. It is not a provider
   // activation switch and does not itself publish a customer-facing service.
+  router.get("/admin/service-approval-audit", requireAnyRole("super_admin"), async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `SELECT id, resource_type, resource_code, proposed_by, approved_by,
+                approval_mode, reason, decided_at
+         FROM digital_service_approval_audit
+         ORDER BY decided_at DESC LIMIT 100`,
+      );
+      return res.status(200).json({ decisions: result.rows });
+    } catch {
+      return res.status(503).json({ error: "service_approval_audit_unavailable" });
+    }
+  });
+
   router.get("/admin/service-categories", requireAnyRole("super_admin"), async (_req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
