@@ -582,7 +582,7 @@ async function loadServiceApprovalAudit(){
   target.innerHTML=rows.length?'<table class="audit-table"><thead><tr><th>Decision</th><th>Item</th><th>Proposed by</th><th>Approved by</th><th>Mode</th><th>Reason</th><th>Date</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+esc(String(row.resource_type||"").replaceAll("_"," "))+'</td><td>'+esc(row.resource_code)+'</td><td>'+esc(row.proposed_by)+'</td><td>'+esc(row.approved_by)+'</td><td>'+esc(String(row.approval_mode||"").replaceAll("_"," "))+'</td><td>'+esc(row.reason)+'</td><td>'+esc(new Date(row.decided_at).toLocaleString("en-NG"))+'</td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No service approval decisions have been recorded yet.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Decision audit history unavailable: '+esc(error.message)+'</div>';}
 }
-document.adasync function loadServiceActivationRequests(){
+async function loadServiceActivationRequests(){
  const target=$("#serviceActivationRequests");if(!target)return;
  target.innerHTML='<div class="empty-state">Loading pending activation requests…</div>';
  try{
