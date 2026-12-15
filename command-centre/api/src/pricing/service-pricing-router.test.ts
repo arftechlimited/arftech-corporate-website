@@ -140,9 +140,13 @@ test("Super Admin publishes supplier cost directly using the current category ma
       body: JSON.stringify({ providerCostKobo: 10000 }),
     });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      id: (await response.clone().json() as { id: string }).id,
-      serviceCode: "BVN_VERIFICATION", providerCostKobo: 10000,
+    const body = await response.json() as {
+      id: string; serviceCode: string; providerCostKobo: number;
+      markupPercent: number; customerPriceKobo: number; status: string;
+    };
+    assert.match(body.id, /^[0-9a-f-]{36}$/i);
+    assert.deepEqual({ ...body, id: undefined }, {
+      id: undefined, serviceCode: "BVN_VERIFICATION", providerCostKobo: 10000,
       markupPercent: 10, customerPriceKobo: 11000, status: "published",
     });
     assert.match(statements[2]!, /status='superseded'/);
