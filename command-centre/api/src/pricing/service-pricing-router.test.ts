@@ -145,12 +145,12 @@ test("Super Admin publishes supplier cost directly using the current category ma
       serviceCode: "BVN_VERIFICATION", providerCostKobo: 10000,
       markupPercent: 10, customerPriceKobo: 11000, status: "published",
     });
-    assert.match(statements[1]!, /status='superseded'/);
-    assert.match(statements[2]!, /pricing_mode,status,created_by,approved_by,approved_at/);
-    assert.match(statements[2]!, /'category_markup','approved'/);
-    assert.match(statements[3]!, /service_supplier_cost/);
-    assert.equal(values[2]?.[2], 10000);
-    assert.equal(values[2]?.[3], creator.subject);
+    assert.match(statements[2]!, /status='superseded'/);
+    assert.match(statements[3]!, /pricing_mode,status,created_by,approved_by,approved_at/);
+    assert.match(statements[3]!, /'category_markup','approved'/);
+    assert.match(statements[4]!, /service_supplier_cost/);
+    assert.equal(values[3]?.[2], 10000);
+    assert.equal(values[3]?.[3], creator.subject);
   });
 });
 
