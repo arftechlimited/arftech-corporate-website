@@ -1,12 +1,13 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { setCustomerAddressPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { setCustomerAddressPlatformFetch, setPublicEnquiryFetch, setOidcProviderFetch, getOidcProviderFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
   ASSETS: { fetch(request: Request): Promise<Response> };
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
+  RUNTIME_TEST_MODE?: string;
   [key: string]: unknown;
 }
 
@@ -79,6 +80,9 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       // Resend enquiry delivery must not depend on fetch resolution inside the
       // cloudflare:node HTTP-server adapter.
       setPublicEnquiryFetch((input, init) => fetch(input, init));
+      // OIDC discovery and code exchange must use the Worker's native outbound fetch,
+      // not a fetch implementation resolved inside the Node HTTP-server adapter.
+      setOidcProviderFetch((input, init) => fetch(input, init));
 
       // Bootstrap Express once, then normalize Cloudflare's documented adapter
       // result. Runtime versions may expose it as a fetch function or handler object.
@@ -115,6 +119,51 @@ export default {
           });
         }
         return await env.PLATFORM_API.fetch(request);
+      }
+      // Test-only probe. RUNTIME_TEST_MODE is set exclusively in the isolated
+      // runtime-test Worker config, never on production or candidate Workers.
+      if (
+        env.RUNTIME_TEST_MODE === "true" &&
+        request.method === "GET" &&
+        new URL(request.url).pathname === "/__runtime/oidc-fetch"
+      ) {
+        await getApiHandler(env);
+        const oidcFetch = getOidcProviderFetch();
+        if (typeof oidcFetch !== "function") {
+          return Response.json({ status: "unavailable", code: "oidc_fetch_unbound" }, {
+            status: 503,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
+        try {
+          const discoveryResponse = await oidcFetch(
+            "https://accounts.google.com/.well-known/openid-configuration",
+            { headers: { Accept: "application/json" } },
+          );
+          if (!discoveryResponse.ok) {
+            return Response.json({
+              status: "unavailable",
+              code: "oidc_discovery_http_error",
+              upstreamStatus: discoveryResponse.status,
+            }, { status: 502, headers: { "Cache-Control": "no-store" } });
+          }
+          const metadata = await discoveryResponse.json() as { issuer?: unknown };
+          const issuerMatches = metadata.issuer === "https://accounts.google.com";
+          return Response.json({
+            status: issuerMatches ? "ok" : "unavailable",
+            oidcProviderFetchBound: true,
+            discoveryHttpStatus: discoveryResponse.status,
+            issuerMatches,
+          }, {
+            status: issuerMatches ? 200 : 502,
+            headers: { "Cache-Control": "no-store" },
+          });
+        } catch {
+          return Response.json({ status: "unavailable", code: "oidc_discovery_fetch_failed" }, {
+            status: 502,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
       }
       const handler = await getApiHandler(env);
       const response = await handler(request);
