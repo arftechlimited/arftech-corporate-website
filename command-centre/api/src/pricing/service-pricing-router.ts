@@ -88,7 +88,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
           [code.data, req.principal!.subject, "Super Admin published supplier cost; customer price uses published category markup"],
         );
         const customerPriceKobo = Math.round(cost.data * (1 + Number(row.markup_percent) / 100));
-        return { id, serviceCode: code.data, providerCostKobo: cost.data, markupPercent: Number(row.markup_percent), customerPriceKobo };
+        return { id, serviceCode: code.data, providerCostKobo: cost.data, markupPercent: Number(row.markup_percent), customerPriceKobo, version };
       });
       if (!published) return res.status(404).json({ error: "digital_service_not_found" });
       return res.status(200).json({ ...published, status: "published" });
