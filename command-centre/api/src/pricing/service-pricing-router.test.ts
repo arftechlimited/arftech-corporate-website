@@ -161,12 +161,13 @@ test("Super Admin publishes supplier cost directly using the current category ma
     });
     assert.match(statements[2]!, /MAX\(version\)/);
     assert.match(statements[3]!, /status='superseded'/);
-    assert.match(statements[4]!, /pricing_mode,status,created_by,approved_by,approved_at,version/);
+    assert.match(statements[4]!, /pricing_mode,status,created_by,approved_by,approved_at,version,markup_percent_snapshot/);
     assert.match(statements[4]!, /'category_markup','approved'/);
     assert.match(statements[5]!, /service_supplier_cost/);
     assert.equal(values[4]?.[2], 10000);
     assert.equal(values[4]?.[3], creator.subject);
     assert.equal(values[4]?.[4], 1);
+    assert.equal(values[4]?.[5], 10);
   });
 });
 
@@ -178,6 +179,8 @@ test("Super Admin publishes category markup directly without a second approval",
       work({ query: async (sql, values = []) => {
         statements.push(sql);
         if (sql.includes("SELECT category_code, markup_percent")) return { rows: [{ category_code: "DATA", markup_percent: "5" }] };
+        if (sql.includes("SELECT DISTINCT ON (p.service_code)")) return { rows: [{ service_code: "MTN_DATA", provider_cost_kobo: "10000" }] };
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 2 }] };
         return { rows: [] };
       } }),
   };
@@ -188,12 +191,16 @@ test("Super Admin publishes category markup directly without a second approval",
     });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {
-      categoryCode: "DATA", previousMarkupPercent: 5, markupPercent: 7.5, status: "published",
+      categoryCode: "DATA", previousMarkupPercent: 5, markupPercent: 7.5, republishedServices: 1, status: "published",
     });
     assert.match(statements[1]!, /markup_percent = \$2/);
     assert.match(statements[1]!, /proposed_markup_percent = NULL/);
-    assert.match(statements[2]!, /digital_service_approval_audit/);
-    assert.match(statements[2]!, /sole_super_admin/);
+    assert.match(statements[2]!, /SELECT DISTINCT ON/);
+    assert.match(statements[5]!, /status='superseded'/);
+    assert.match(statements[6]!, /markup_percent_snapshot/);
+    assert.equal(statements[6]!.includes("'category_markup','approved'"), true);
+    assert.match(statements[7]!, /digital_service_approval_audit/);
+    assert.match(statements[7]!, /sole_super_admin/);
   });
 });
 
