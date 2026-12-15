@@ -563,10 +563,9 @@ async function isHistoricalApprovalFinancialTiersSchemaPresent(client: PoolClien
 
 
 async function isCategoryMarkupPricingSchemaPresent(client: PoolClient): Promise<boolean> {
-  const result = await client.query<{
+  const schemaResult = await client.query<{
     matching_columns: number;
     matching_constraints: number;
-    invalid_rows: string;
   }>(`
     /* category_markup_pricing_schema */
     WITH expected_columns(column_name, data_type, is_nullable) AS (
@@ -605,25 +604,28 @@ async function isCategoryMarkupPricingSchemaPresent(client: PoolClient): Promise
            (c.conname = 'digital_service_price_versions_pricing_mode_check'
              AND c.contype = 'c'
              AND pg_get_constraintdef(c.oid) LIKE '%pricing_mode%fixed_override%category_markup%')
-         )) AS matching_constraints,
-      (SELECT count(*)::text
-       FROM public.digital_service_price_versions
-       WHERE NOT (
-         (pricing_mode = 'fixed_override'
-           AND customer_price_kobo IS NOT NULL
-           AND customer_price_kobo > 0
-           AND customer_price_kobo >= provider_cost_kobo)
-         OR
-         (pricing_mode = 'category_markup' AND customer_price_kobo IS NULL)
-       )) AS invalid_rows
+         )) AS matching_constraints
   `);
-  const schema = result.rows[0];
-  return Boolean(
-    schema &&
-    schema.matching_columns === 11 &&
-    schema.matching_constraints === 2 &&
-    schema.invalid_rows === "0"
-  );
+  const schema = schemaResult.rows[0];
+  if (!schema || schema.matching_columns !== 11 || schema.matching_constraints !== 2) {
+    return false;
+  }
+
+  // Only inspect pricing rows after the schema check proves that the queried
+  // column exists. Fresh databases must proceed to the normal migration.
+  const rowsResult = await client.query<{ invalid_rows: string }>(`
+    SELECT count(*)::text AS invalid_rows
+    FROM public.digital_service_price_versions
+    WHERE NOT (
+      (pricing_mode = 'fixed_override'
+        AND customer_price_kobo IS NOT NULL
+        AND customer_price_kobo > 0
+        AND customer_price_kobo >= provider_cost_kobo)
+      OR
+      (pricing_mode = 'category_markup' AND customer_price_kobo IS NULL)
+    )
+  `);
+  return rowsResult.rows[0]?.invalid_rows === "0";
 }
 
 export async function runMigrations(pool: Pick<Pool, "connect">, options: MigrationRunOptions): Promise<MigrationRunResult> {
