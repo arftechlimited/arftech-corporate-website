@@ -561,6 +561,71 @@ async function isHistoricalApprovalFinancialTiersSchemaPresent(client: PoolClien
   );
 }
 
+
+async function isCategoryMarkupPricingSchemaPresent(client: PoolClient): Promise<boolean> {
+  const result = await client.query<{
+    matching_columns: number;
+    matching_constraints: number;
+    valid_rows: string;
+  }>(`
+    /* category_markup_pricing_schema */
+    WITH expected_columns(column_name, data_type, is_nullable) AS (
+      VALUES
+        ('id', 'uuid', 'NO'),
+        ('service_code', 'text', 'NO'),
+        ('currency', 'character', 'NO'),
+        ('provider_cost_kobo', 'bigint', 'NO'),
+        ('customer_price_kobo', 'bigint', 'YES'),
+        ('status', 'text', 'NO'),
+        ('created_by', 'uuid', 'NO'),
+        ('approved_by', 'uuid', 'YES'),
+        ('created_at', 'timestamp with time zone', 'NO'),
+        ('approved_at', 'timestamp with time zone', 'YES'),
+        ('pricing_mode', 'text', 'NO')
+    )
+    SELECT
+      (SELECT count(*)::int
+       FROM information_schema.columns actual
+       JOIN expected_columns expected
+         ON expected.column_name = actual.column_name
+        AND expected.data_type = actual.data_type
+        AND expected.is_nullable = actual.is_nullable
+       WHERE actual.table_schema = 'public'
+         AND actual.table_name = 'digital_service_price_versions') AS matching_columns,
+      (SELECT count(*)::int
+       FROM pg_constraint c
+       WHERE c.conrelid = to_regclass('public.digital_service_price_versions')
+         AND (
+           (c.conname = 'digital_service_price_versions_service_code_fkey'
+             AND c.contype = 'f'
+             AND c.confrelid = to_regclass('public.digital_service_catalog')
+             AND pg_get_constraintdef(c.oid) =
+               'FOREIGN KEY (service_code) REFERENCES digital_service_catalog(service_code)')
+           OR
+           (c.conname = 'digital_service_price_versions_pricing_mode_check'
+             AND c.contype = 'c'
+             AND pg_get_constraintdef(c.oid) LIKE '%pricing_mode%fixed_override%category_markup%')
+         )) AS matching_constraints,
+      (SELECT count(*)::text
+       FROM public.digital_service_price_versions
+       WHERE NOT (
+         (pricing_mode = 'fixed_override'
+           AND customer_price_kobo IS NOT NULL
+           AND customer_price_kobo > 0
+           AND customer_price_kobo >= provider_cost_kobo)
+         OR
+         (pricing_mode = 'category_markup' AND customer_price_kobo IS NULL)
+       )) AS invalid_rows
+  `);
+  const schema = result.rows[0];
+  return Boolean(
+    schema &&
+    schema.matching_columns === 11 &&
+    schema.matching_constraints === 2 &&
+    schema.invalid_rows === "0"
+  );
+}
+
 export async function runMigrations(pool: Pick<Pool, "connect">, options: MigrationRunOptions): Promise<MigrationRunResult> {
   if (options.environment === "production" &&
       (!options.backupConfirmed || !options.allowProduction)) {
@@ -598,6 +663,13 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
       const sql = await readFile(join(options.directory, name), "utf8");
       const checksum = createHash("sha256").update(sql).digest("hex");
       const previous = known.get(name);
+
+      if (!previous && name === "0049_category_markup_price_calculation.sql") {
+        if (await isCategoryMarkupPricingSchemaPresent(client)) {
+          alreadyApplied.push(name);
+          continue;
+        }
+      }
 
       if (!previous && name === "0031_crm_quotations.sql" &&
           known.has("0030_crm_quotations.sql")) {
