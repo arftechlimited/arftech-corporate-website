@@ -62,6 +62,13 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         const row = service.rows[0];
         if (!row) return null;
         await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [code.data]);
+        const versionResult = await tx.query<{ next_version: number | string }>(
+          `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+           FROM digital_service_price_versions WHERE service_code=$1`,
+          [code.data],
+        );
+        const version = Number(versionResult.rows[0]?.next_version ?? 1);
+        if (!Number.isSafeInteger(version) || version < 1) throw new Error("invalid_service_price_version");
         await tx.query(
           `UPDATE digital_service_price_versions SET status='superseded'
            WHERE service_code=$1 AND status='approved'`,
@@ -70,9 +77,9 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         const id = randomUUID();
         await tx.query(
           `INSERT INTO digital_service_price_versions
-           (id,service_code,provider_cost_kobo,customer_price_kobo,pricing_mode,status,created_by,approved_by,approved_at)
-           VALUES ($1::uuid,$2,$3,NULL,'category_markup','approved',$4,$4,now())`,
-          [id, code.data, cost.data, req.principal!.subject],
+           (id,service_code,provider_cost_kobo,customer_price_kobo,pricing_mode,status,created_by,approved_by,approved_at,version)
+           VALUES ($1::uuid,$2,$3,NULL,'category_markup','approved',$4,$4,now(),$5)`,
+          [id, code.data, cost.data, req.principal!.subject, version],
         );
         await tx.query(
           `INSERT INTO digital_service_approval_audit
