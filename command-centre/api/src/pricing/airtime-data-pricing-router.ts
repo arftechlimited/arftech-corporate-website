@@ -366,7 +366,7 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
            INNER JOIN digital_service_categories c ON c.category_code = s.category_code
            WHERE p.status = 'approved'
              AND (p.pricing_mode = 'fixed_override'
-               OR (p.pricing_mode = 'category_markup' AND c.markup_percent IS NOT NULL))
+               OR (p.pricing_mode = 'category_markup' AND p.markup_percent_snapshot IS NOT NULL))
            ORDER BY p.service_code, p.version DESC`,
         ),
         db.query<{
