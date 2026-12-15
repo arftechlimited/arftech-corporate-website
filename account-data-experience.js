@@ -54,6 +54,16 @@
     setNativeSelect(c.category,category);
     return [...c.plan.options].filter(o=>o.value);
   }
+  function cleanDataPlanDisplayName(value) {
+    return String(value || "")
+      .replace(/\s*[-–—|:]\s*(?:₦|#|\bN)\s*[\d,]+(?:\.\d{1,2})?/gi, "")
+      .replace(/(?:₦|#|\bN)\s*[\d,]+(?:\.\d{1,2})?/gi, "")
+      .replace(/\b[\d,]+(?:\.\d{1,2})?\s*Naira\b/gi, "")
+      .replace(/\s*[-–—|:]\s*$/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
   function openDialog(network) {
     selectedNetwork=network;
     selectedCategory="data";
@@ -94,7 +104,7 @@
     const list=document.createElement("div");list.className="arf-data-plan-list";
     for(const option of options){
       const row=document.createElement("div");row.className="arf-data-plan-row";
-      const name=document.createElement("strong");name.textContent=option.textContent.split(" — ")[0];
+      const name=document.createElement("strong");name.textContent=cleanDataPlanDisplayName(option.textContent.split(" — ")[0]);
       const price=document.createElement("span");price.textContent=option.textContent.includes(" — ")?option.textContent.split(" — ").slice(1).join(" — "):"Price shown at review";
       const view=document.createElement("button");view.type="button";view.className="arf-data-view";view.textContent=option.disabled?"View status":"View";
       view.addEventListener("click",()=>openPlanDetail(network,category,option.value,option.textContent,option.disabled));
@@ -110,7 +120,7 @@
     $("#arf-data-dialog-subtitle",dialog).textContent=network.name+" · Data bundle";
     const content=$("#arf-data-dialog-content",dialog);content.replaceChildren();
     const detail=document.createElement("div");detail.className="arf-data-plan-detail";
-    const planName=document.createElement("strong");planName.textContent=label.split(" — ")[0];
+    const planName=document.createElement("strong");planName.textContent=cleanDataPlanDisplayName(label.split(" — ")[0]);
     const price=document.createElement("span");price.className="arf-data-detail-price";price.textContent=label.includes(" — ")?label.split(" — ").slice(1).join(" — "):"Price will be confirmed before purchase";
     const note=document.createElement("p");note.textContent=purchaseDisabled?"This bundle is visible for reference, but purchases are paused until this network is verified and activated. No wallet funds can be used.":"The final approved price is checked again before your wallet is charged. No payment is made at this stage.";
     const actions=document.createElement("div");actions.className="arf-data-detail-actions";
