@@ -141,3 +141,120 @@ test("rejects issuer query strings and insecure provider or redirect endpoints",
   assert.throws(() => setup({ redirectUri: "http://command.arftech.com.ng/auth/oidc/callback" }), /must_be_https/);
   assert.throws(() => setup({ redirectUri: "https://api.arftech.com.ng/auth/oidc/callback" }), /must_share_origin/);
 });
+
+test("OIDC callback verifies a signed ID token, resolves the provisioned user and issues host-only session cookies", async () => {
+  const { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } = await import("jose");
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const publicJwk = await exportJWK(publicKey);
+  const jwks = createLocalJWKSet({ keys: [{ ...publicJwk, kid: "isolated-test-key", alg: "RS256", use: "sig" }] });
+  const subject = "isolated-google-subject";
+  const email = "admin-test@example.invalid";
+  const transactions: Array<{ transaction: Record<string, unknown>; binding: string }> = [];
+  const issued: Array<{ identitySubject: string }> = [];
+  const sessions: Array<{ sessionToken: string; csrfToken: string; expiresAt: string }> = [];
+  let tokenRequestBody = "";
+  let activeTransaction: Record<string, unknown> | undefined;
+
+  const router = createOidcLoginRouter({
+    issuer,
+    clientId,
+    clientSecret: "isolated-test-secret",
+    redirectUri,
+    postLoginRedirectUrl,
+    transactionStore: {
+      async create(transaction, binding) {
+        transactions.push({ transaction: transaction as unknown as Record<string, unknown>, binding });
+      },
+      async consume(state, binding) {
+        const index = transactions.findIndex((item) =>
+          item.transaction.state === state && item.binding === binding);
+        if (index < 0) return null;
+        activeTransaction = transactions[index]!.transaction;
+        return transactions.splice(index, 1)[0]!.transaction as never;
+      },
+    },
+    sessionStore: {
+      async create(input) {
+        issued.push(input);
+        const session = {
+          sessionToken: randomBytes(32).toString("base64url"),
+          csrfToken: randomBytes(32).toString("base64url"),
+          expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        };
+        sessions.push(session);
+        return session;
+      },
+      async revoke() { return true; },
+      async verifyCsrf() { return true; },
+    },
+    principalResolver: {
+      async resolve(session) {
+        return session.identitySubject === subject
+          ? { subject, roles: ["super_admin"], divisionIds: [], projectIds: [], organisationId: "test-org" }
+          : null;
+      },
+    },
+    jwksResolver: () => jwks,
+    fetcher: async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/.well-known/openid-configuration")) {
+        return new Response(JSON.stringify({
+          issuer,
+          authorization_endpoint: "https://identity.example/authorize",
+          token_endpoint: "https://identity.example/token",
+          jwks_uri: "https://identity.example/jwks",
+          token_endpoint_auth_methods_supported: ["client_secret_post"],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      assert.equal(url, "https://identity.example/token");
+      assert.equal(init?.method, "POST");
+      tokenRequestBody = String(init?.body ?? "");
+      assert.ok(activeTransaction);
+      const idToken = await new SignJWT({
+        nonce: activeTransaction.nonce,
+        email,
+        email_verified: true,
+        name: "Isolated Test Administrator",
+      })
+        .setProtectedHeader({ alg: "RS256", kid: "isolated-test-key" })
+        .setIssuer(issuer)
+        .setAudience(clientId)
+        .setSubject(subject)
+        .setIssuedAt()
+        .setExpirationTime("5m")
+        .sign(privateKey);
+      return new Response(JSON.stringify({ id_token: idToken, token_type: "Bearer" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+
+  await withServer(router, async (baseUrl) => {
+    const login = await fetch(`${baseUrl}/auth/oidc/login`, { redirect: "manual" });
+    assert.equal(login.status, 302);
+    const authorizationUrl = new URL(login.headers.get("location")!);
+    const state = authorizationUrl.searchParams.get("state")!;
+    const bindingCookie = login.headers.get("set-cookie")!.split(";")[0]!;
+    const callback = await fetch(
+      `${baseUrl}/auth/oidc/callback?code=isolated-authorization-code&state=${encodeURIComponent(state)}`,
+      { redirect: "manual", headers: { Cookie: bindingCookie } },
+    );
+
+    assert.equal(callback.status, 303);
+    assert.equal(callback.headers.get("location"), postLoginRedirectUrl);
+    assert.equal(issued.length, 1);
+    assert.deepEqual(issued[0], { identityProvider: issuer, identitySubject: subject });
+    assert.equal(sessions.length, 1);
+    assert.match(tokenRequestBody, /client_id=arftech-command-centre/);
+    assert.match(tokenRequestBody, /client_secret=isolated-test-secret/);
+    assert.match(tokenRequestBody, /code_verifier=/);
+
+    const cookies = callback.headers.getSetCookie();
+    assert.ok(cookies.some((cookie) => cookie.startsWith("__Host-arftech_session=")));
+    assert.ok(cookies.some((cookie) => cookie.startsWith("__Host-arftech_csrf=")));
+    assert.ok(cookies.some((cookie) => cookie.startsWith("__Host-arftech_oidc_binding=;")));
+    assert.ok(cookies.every((cookie) => cookie.includes("Secure") && cookie.includes("SameSite=Lax")));
+    assert.equal(callback.headers.get("cache-control"), "no-store");
+  });
+});
