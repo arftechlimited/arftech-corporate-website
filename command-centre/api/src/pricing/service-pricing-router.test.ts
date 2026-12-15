@@ -142,19 +142,21 @@ test("Super Admin publishes supplier cost directly using the current category ma
     assert.equal(response.status, 200);
     const body = await response.json() as {
       id: string; serviceCode: string; providerCostKobo: number;
-      markupPercent: number; customerPriceKobo: number; status: string;
+      markupPercent: number; customerPriceKobo: number; version: number; status: string;
     };
     assert.match(body.id, /^[0-9a-f-]{36}$/i);
     assert.deepEqual({ ...body, id: undefined }, {
       id: undefined, serviceCode: "BVN_VERIFICATION", providerCostKobo: 10000,
-      markupPercent: 10, customerPriceKobo: 11000, status: "published",
+      markupPercent: 10, customerPriceKobo: 11000, version: 1, status: "published",
     });
-    assert.match(statements[2]!, /status='superseded'/);
-    assert.match(statements[3]!, /pricing_mode,status,created_by,approved_by,approved_at/);
-    assert.match(statements[3]!, /'category_markup','approved'/);
-    assert.match(statements[4]!, /service_supplier_cost/);
-    assert.equal(values[3]?.[2], 10000);
-    assert.equal(values[3]?.[3], creator.subject);
+    assert.match(statements[2]!, /MAX\\(version\\)/);
+    assert.match(statements[3]!, /status='superseded'/);
+    assert.match(statements[4]!, /pricing_mode,status,created_by,approved_by,approved_at,version/);
+    assert.match(statements[4]!, /'category_markup','approved'/);
+    assert.match(statements[5]!, /service_supplier_cost/);
+    assert.equal(values[4]?.[2], 10000);
+    assert.equal(values[4]?.[3], creator.subject);
+    assert.equal(values[4]?.[4], 1);
   });
 });
 
