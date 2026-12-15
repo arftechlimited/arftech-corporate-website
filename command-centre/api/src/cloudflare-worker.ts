@@ -128,10 +128,42 @@ export default {
         new URL(request.url).pathname === "/__runtime/oidc-fetch"
       ) {
         await getApiHandler(env);
-        return Response.json({
-          status: "ok",
-          oidcProviderFetchBound: typeof getOidcProviderFetch() === "function",
-        }, { headers: { "Cache-Control": "no-store" } });
+        const oidcFetch = getOidcProviderFetch();
+        if (typeof oidcFetch !== "function") {
+          return Response.json({ status: "unavailable", code: "oidc_fetch_unbound" }, {
+            status: 503,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
+        try {
+          const discoveryResponse = await oidcFetch(
+            "https://accounts.google.com/.well-known/openid-configuration",
+            { headers: { Accept: "application/json" } },
+          );
+          if (!discoveryResponse.ok) {
+            return Response.json({
+              status: "unavailable",
+              code: "oidc_discovery_http_error",
+              upstreamStatus: discoveryResponse.status,
+            }, { status: 502, headers: { "Cache-Control": "no-store" } });
+          }
+          const metadata = await discoveryResponse.json() as { issuer?: unknown };
+          const issuerMatches = metadata.issuer === "https://accounts.google.com";
+          return Response.json({
+            status: issuerMatches ? "ok" : "unavailable",
+            oidcProviderFetchBound: true,
+            discoveryHttpStatus: discoveryResponse.status,
+            issuerMatches,
+          }, {
+            status: issuerMatches ? 200 : 502,
+            headers: { "Cache-Control": "no-store" },
+          });
+        } catch {
+          return Response.json({ status: "unavailable", code: "oidc_discovery_fetch_failed" }, {
+            status: 502,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
       }
       const handler = await getApiHandler(env);
       const response = await handler(request);
