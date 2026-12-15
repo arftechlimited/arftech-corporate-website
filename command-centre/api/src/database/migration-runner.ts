@@ -566,7 +566,7 @@ async function isCategoryMarkupPricingSchemaPresent(client: PoolClient): Promise
   const result = await client.query<{
     matching_columns: number;
     matching_constraints: number;
-    valid_rows: string;
+    invalid_rows: string;
   }>(`
     /* category_markup_pricing_schema */
     WITH expected_columns(column_name, data_type, is_nullable) AS (
