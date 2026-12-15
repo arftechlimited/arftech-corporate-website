@@ -500,12 +500,10 @@ document.addEventListener("click",event=>{if(event.target.closest("#refreshDigit
 
 function digitalPricingView(){
  if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
- return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · COMMERCIAL CONTROL</div><h2>Price versions & approval</h2><p class="panel-sub">Create a proposed supplier-cost and customer-price version. Approved versions are the only versions exposed by the private pricing feed.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh prices</button></div>'+
- '<section class="panel"><h3>Category markup & approval</h3><p class="panel-sub">Set one percentage for a whole category. A different super administrator must approve the proposal. Category approval does not activate providers or identity services.</p><form class="admin-form" id="serviceCategoryMarkupForm"><label>Service category<select name="categoryCode" required><option value="">Choose a category</option></select></label><label>Markup percentage (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required></label><div class="form-actions"><button class="primary-button" type="submit">Submit category markup</button><span class="form-feedback" id="serviceCategoryMarkupFeedback" role="status"></span></div></form><div id="serviceCategoryRows" class="directory-wrap">Loading service categories…</div></section><section class="panel"><h3>Propose a new price version</h3><p class="panel-sub">Amounts are entered in naira. The server stores integer kobo. Customer price cannot be below supplier cost. Proposals do not change the live price until independently approved.</p>'+
- '<form class="admin-form" id="digitalPricingForm"><label>Service category<select name="serviceCategoryCode" required><option value="">Choose a category</option></select></label><label>Service<select name="serviceCode" required disabled><option value="">Choose a category first</option></select></label><label>Supplier cost (NGN)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Pricing method<select name="pricingMode" required><option value="category_markup">Approved category markup</option><option value="fixed_override">Fixed customer-price override</option></select></label><label id="fixedCustomerPriceField" hidden>Fixed customer price (NGN)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01"></label><div class="form-actions"><button class="primary-button" type="submit">Submit price proposal</button><span class="form-feedback" id="digitalPricingFeedback" role="status"></span></div></form><p class="note">For category markup, enter the actual supplier cost only. The customer price is calculated after the category markup is independently approved. Fixed overrides require a separate customer price.</p></section>'+
- '<section class="panel"><div class="directory-heading"><h3>Price history</h3><span id="digitalPricingCount">Loading…</span></div><div id="digitalPricingRows" class="directory-wrap"><div class="empty-state">Loading approved and pending price versions…</div></div></section>'+
- '<section class="panel"><div class="directory-heading"><div><h3>Live supplier catalogue</h3><p class="panel-sub">Read-only Arewa Smart catalogue. Supplier prices are reference costs, not customer prices.</p></div><div class="form-actions"><button class="small-button" id="downloadSupplierCatalogue" type="button" disabled>Download full catalogue (CSV)</button><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div></div><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
- '<p class="note">Supplier catalogue rows are read-only reference data. They do not create customer prices or activate customer services. Individual service prices still require independent approval. Category markup is a separate commercial rule; provider activation and customer visibility remain separate controls. No supplier purchases or customer balance changes are initiated here.</p>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · SUPER ADMIN</div><h2>Digital Services Price List</h2><p class="panel-sub">Edit the markup for a service category, review the current setting and publish. Provider verification and service activation remain separate.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh price list</button></div>'+
+ '<section class="panel"><div id="serviceCategoryRows" class="directory-wrap"><div class="empty-state">Loading the digital services price list…</div></div></section>'+
+ '<section class="panel"><h3>Supplier catalogue reference</h3><p class="panel-sub">Read-only supplier costs and plan references; these are not customer prices.</p><div class="directory-heading"><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div class="form-actions"><button class="small-button" id="downloadSupplierCatalogue" type="button" disabled>Download CSV</button><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div></div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
+ '<p class="note">Only Super Admin can edit and publish markup. Publishing does not change provider readiness, service activation, wallet, checkout or payment settings.</p>';
 }
 let supplierCatalogueSnapshot = null;
 function downloadSupplierCatalogueCsv(){
@@ -565,40 +563,19 @@ const AREWA_PROVIDER_REVIEW_DEFAULTS = Object.freeze({
 
 async function loadServiceCategories(){
  const target=$("#serviceCategoryRows");if(!target)return;
- target.innerHTML='<div class="empty-state">Loading category settings…</div>';
+ target.innerHTML='<div class="empty-state">Loading the digital services price list…</div>';
  try{
   const data=await api("/api/admin/service-categories");
   const categories=Array.isArray(data.categories)?data.categories:[];
   digitalServiceCategories=categories;
-  const categoryOptions='<option value="">Choose a category</option>'+categories.map(category=>'<option value="'+esc(category.category_code)+'">'+esc(category.display_name)+'</option>').join("");
-  const markupCategorySelect=$('#serviceCategoryMarkupForm select[name="categoryCode"]');
-  const priceCategorySelect=$('#digitalPricingForm select[name="serviceCategoryCode"]');
-  const priceServiceSelect=$('#digitalPricingForm select[name="serviceCode"]');
-  if(markupCategorySelect)markupCategorySelect.innerHTML=categoryOptions;
-  if(priceCategorySelect)priceCategorySelect.innerHTML=categoryOptions;
-  if(priceServiceSelect){priceServiceSelect.innerHTML='<option value="">Choose a category first</option>';priceServiceSelect.disabled=true;}
   target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
    const services=Array.isArray(category.services)?category.services:[];
-   const pending=category.proposed_markup_percent!==null&&category.proposed_markup_percent!==undefined;
-   const canApprove=pending;
-   const serviceRows=services.map(service=>{
-    const readiness=String(service.provider_readiness_status||"unverified");
-    const proposedBy=String(service.provider_readiness_proposed_by||"");
-    const canReview=readiness==="pending_review";
-    const reviewMeta=readiness==="pending_review"?' · Review proposed by '+esc(proposedBy)+' · Evidence '+esc(String(service.provider_evidence_reference||"—")):"";
-    const readinessAction=service.status==="disabled"&&(readiness==="unverified"||readiness==="rejected")
-      ?(()=>{const defaults=AREWA_PROVIDER_REVIEW_DEFAULTS[service.service_code];return '<button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'"'+(defaults?' data-provider-code="'+esc(defaults.providerCode)+'" data-evidence-reference="'+esc(defaults.evidenceReference)+'"':'')+'>Submit provider for verification</button>';})()
-      :canReview?'<button type="button" class="small-button" data-approve-provider-review="'+esc(service.service_code)+'">Verify provider</button>'+(proposedBy!==String(currentUser?.subject||"")?'<button type="button" class="small-button" data-reject-provider-review="'+esc(service.service_code)+'">Reject review</button>':'')
-      :"";
-    const activationAction=service.status==="disabled"&&readiness==="verified"
-      ?'<button type="button" class="small-button" data-request-service-activation="'+esc(service.service_code)+'">Request activation</button>'
-      :service.status==="pending"?'<button type="button" class="small-button" data-approve-service-activation="'+esc(service.service_code)+'">Approve activation</button>':"";
-    return '<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(readiness)+reviewMeta+'</small>'+readinessAction+activationAction+'</div>';
-   }).join("");
-   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase()+(pending?" · MARKUP PROPOSAL PENDING":""))+'</span></div><div class="pricing-numbers"><div><small>Approved markup</small><b>'+esc(String(category.markup_percent||0))+'%</b></div><div><small>Proposed markup</small><b>'+esc(category.proposed_markup_percent===null?"—":String(category.proposed_markup_percent)+"%")+'</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by||"—")+'</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"—")+'</b></div></div><div class="pricing-service-list">'+serviceRows+'</div>'+(canApprove?'<button type="button" class="small-button" data-approve-category="'+esc(category.category_code)+'">Approve markup</button>': '')+''+'</article>';
-  }).join("")+'</div>':'<div class="empty-state">No service categories are configured yet.</div>';
- }catch(error){target.innerHTML='<div class="empty-state">Category settings unavailable: '+esc(error.message)+'</div>';}
+   const serviceRows=services.map(service=>'<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(String(service.provider_readiness_status||"unverified").replaceAll("_"," "))+'</small></div>').join("");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Current markup</small><b>'+esc(String(category.markup_percent??0))+'%</b></div><div><small>Published by</small><b>'+esc(category.approved_by||"Not recorded")+'</b></div><div><small>Last published</small><b>'+esc(category.approved_at?new Date(category.approved_at).toLocaleString("en-NG"):"Not recorded")+'</b></div></div><form class="admin-form" data-category-markup-publish="'+esc(category.category_code)+'"><label>Markup (%)<input name="markupPercent" type="number" min="0" max="500" step="0.01" required value="'+esc(String(category.markup_percent??0))+'"></label><div class="form-actions"><button class="primary-button" type="submit">Publish markup</button><span class="form-feedback" role="status"></span></div></form><div class="pricing-service-list">'+serviceRows+'</div></article>';
+  }).join("")+'</div>':'<div class="empty-state">No digital service categories are configured.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Price list unavailable: '+esc(error.message)+'</div>';}
 }
+
 async function loadServiceApprovalAudit(){
  const target=$("#serviceApprovalAudit");if(!target)return;
  try{
@@ -630,12 +607,15 @@ document.addEventListener("click",async event=>{
  }catch(error){alert("Activation decision failed: "+error.message);button.disabled=false;}
 });
 document.addEventListener("submit",async event=>{
- const form=event.target.closest("#serviceCategoryMarkupForm");if(!form)return;
- event.preventDefault();const feedback=$("#serviceCategoryMarkupFeedback"),button=form.querySelector('button[type="submit"]'),values=Object.fromEntries(new FormData(form));
- button.disabled=true;feedback.textContent="Submitting for independent approval…";
- try{await api("/api/admin/service-categories/"+encodeURIComponent(values.categoryCode)+"/markup",{method:"POST",body:JSON.stringify({markupPercent:Number(values.markupPercent)})});feedback.textContent="Markup proposal saved as pending approval.";form.reset();await loadServiceCategories();}
- catch(error){feedback.textContent="Could not submit markup: "+error.message;}
- finally{button.disabled=false;}
+ const form=event.target.closest("[data-category-markup-publish]");if(!form)return;
+ event.preventDefault();
+ const feedback=form.querySelector(".form-feedback"),button=form.querySelector('button[type="submit"]');
+ const markupPercent=Number(new FormData(form).get("markupPercent"));
+ if(!Number.isFinite(markupPercent)||markupPercent<0||markupPercent>500){feedback.textContent="Enter a markup from 0 to 500 percent.";return;}
+ if(!confirm("Publish "+markupPercent+"% markup for "+form.dataset.categoryMarkupPublish+"? This updates the published pricing rule."))return;
+ button.disabled=true;feedback.textContent="Publishing…";
+ try{const result=await api("/api/admin/service-categories/"+encodeURIComponent(form.dataset.categoryMarkupPublish)+"/markup",{method:"POST",body:JSON.stringify({markupPercent})});feedback.textContent="Published "+result.markupPercent+"% markup.";await loadServiceCategories();}
+ catch(error){feedback.textContent="Publish failed: "+error.message;button.disabled=false;}
 });
 document.addEventListener("click",async event=>{
  const providerRequest=event.target.closest("[data-request-provider-review]");
