@@ -400,8 +400,8 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
           max_amount: 5000,
           policy_version: policy === undefined ? null : Number(policy.policy_version),
           approved_at: policy === undefined ? null : new Date(policy.updated_at).toISOString(),
-          networks: servicesResult.rows.map(row => ({
-            network_code: networkByServiceCode[row.service_code] || null,
+          networks: servicesResult.rows.filter(row => row.service_code in networkByServiceCode).map(row => ({
+            network_code: networkByServiceCode[row.service_code],
             provider_configured: Boolean(row.provider_code),
             provider_readiness_status: row.provider_readiness_status,
             service_status: row.service_status,
