@@ -33,13 +33,67 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     try {
       const result = await db.query(
         `SELECT id, service_code, currency, provider_cost_kobo, customer_price_kobo, pricing_mode,
-                status, created_by, approved_by, created_at, approved_at
+                status, created_by, approved_by, created_at, approved_at, version, markup_percent_snapshot
          FROM digital_service_price_versions
          ORDER BY service_code, created_at DESC LIMIT 100`,
       );
       return res.status(200).json({ prices: result.rows });
     } catch {
       return res.status(503).json({ error: "pricing_temporarily_unavailable" });
+    }
+  });
+
+  // Super Admin publishes the supplier cost for a service under its category markup.
+  // This creates the active category_markup price version directly; no second approval is used.
+  router.post("/admin/service-pricing/:serviceCode/cost", requireAnyRole("super_admin"), async (req, res) => {
+    const code = serviceCode(String(req.params.serviceCode ?? ""));
+    const cost = z.number().int().positive().max(1000000000).safeParse(req.body?.providerCostKobo);
+    if (!code.success || !cost.success) return res.status(400).json({ error: "invalid_supplier_cost" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const published = await db.transaction(async (tx) => {
+        const service = await tx.query<{ service_code: string; category_code: string; markup_percent: number | string }>(
+          `SELECT s.service_code, s.category_code, c.markup_percent
+           FROM digital_service_catalog s
+           JOIN digital_service_categories c ON c.category_code=s.category_code
+           WHERE s.service_code=$1 FOR UPDATE OF c`,
+          [code.data],
+        );
+        const row = service.rows[0];
+        if (!row) return null;
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [code.data]);
+        const versionResult = await tx.query<{ next_version: number | string }>(
+          `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+           FROM digital_service_price_versions WHERE service_code=$1`,
+          [code.data],
+        );
+        const version = Number(versionResult.rows[0]?.next_version ?? 1);
+        if (!Number.isSafeInteger(version) || version < 1) throw new Error("invalid_service_price_version");
+        await tx.query(
+          `UPDATE digital_service_price_versions SET status='superseded'
+           WHERE service_code=$1 AND status='approved'`,
+          [code.data],
+        );
+        const id = randomUUID();
+        await tx.query(
+          `INSERT INTO digital_service_price_versions
+           (id,service_code,provider_cost_kobo,customer_price_kobo,pricing_mode,status,created_by,approved_by,approved_at,version,markup_percent_snapshot)
+           VALUES ($1::uuid,$2,$3,NULL,'category_markup','approved',$4,$4,now(),$5,$6)`,
+          [id, code.data, cost.data, req.principal!.subject, version, Number(row.markup_percent)],
+        );
+        await tx.query(
+          `INSERT INTO digital_service_approval_audit
+           (resource_type,resource_code,proposed_by,approved_by,approval_mode,reason)
+           VALUES ('service_supplier_cost',$1,$2,$2,'sole_super_admin',$3)`,
+          [code.data, req.principal!.subject, "Super Admin published supplier cost; customer price uses published category markup"],
+        );
+        const customerPriceKobo = Math.round(cost.data * (1 + Number(row.markup_percent) / 100));
+        return { id, serviceCode: code.data, providerCostKobo: cost.data, markupPercent: Number(row.markup_percent), customerPriceKobo, version };
+      });
+      if (!published) return res.status(404).json({ error: "digital_service_not_found" });
+      return res.status(200).json({ ...published, status: "published" });
+    } catch {
+      return res.status(503).json({ error: "supplier_cost_publish_failed" });
     }
   });
 
@@ -50,14 +104,25 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const id = randomUUID();
-      await db.query(
-        `INSERT INTO digital_service_price_versions
-          (id, service_code, provider_cost_kobo, customer_price_kobo, pricing_mode, created_by)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
-        [id, code.data, input.data.providerCostKobo, input.data.customerPriceKobo ?? null,
-          input.data.pricingMode, req.principal!.subject],
-      );
-      return res.status(201).json({ id, serviceCode: code.data, pricingMode: input.data.pricingMode, status: "pending" });
+      const version = await db.transaction(async (tx) => {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [code.data]);
+        const versionResult = await tx.query<{ next_version: number | string }>(
+          `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+           FROM digital_service_price_versions WHERE service_code=$1`,
+          [code.data],
+        );
+        const nextVersion = Number(versionResult.rows[0]?.next_version ?? 1);
+        if (!Number.isSafeInteger(nextVersion) || nextVersion < 1) throw new Error("invalid_service_price_version");
+        await tx.query(
+          `INSERT INTO digital_service_price_versions
+            (id, service_code, provider_cost_kobo, customer_price_kobo, pricing_mode, created_by, version)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
+          [id, code.data, input.data.providerCostKobo, input.data.customerPriceKobo ?? null,
+            input.data.pricingMode, req.principal!.subject, nextVersion],
+        );
+        return nextVersion;
+      });
+      return res.status(201).json({ id, serviceCode: code.data, pricingMode: input.data.pricingMode, version, status: "pending" });
     } catch {
       return res.status(503).json({ error: "pricing_save_failed" });
     }
@@ -70,7 +135,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     try {
       const approved = await db.transaction(async (tx) => {
         const pending = await tx.query<{ service_code: string; created_by: string }>(
-          `SELECT service_code, created_by FROM digital_service_price_versions
+          `SELECT service_code, created_by, pricing_mode FROM digital_service_price_versions
            WHERE id = $1::uuid AND status = 'pending' FOR UPDATE`, [id.data],
         );
         const row = pending.rows[0];
@@ -83,8 +148,13 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
            WHERE service_code = $1 AND status = 'approved'`, [row.service_code],
         );
         await tx.query(
-          `UPDATE digital_service_price_versions
-           SET status = 'approved', approved_by = $2, approved_at = now()
+          `UPDATE digital_service_price_versions p
+           SET status = 'approved', approved_by = $2, approved_at = now(),
+               markup_percent_snapshot = CASE WHEN p.pricing_mode='category_markup' THEN (
+                 SELECT c.markup_percent FROM digital_service_catalog s
+                 JOIN digital_service_categories c ON c.category_code=s.category_code
+                 WHERE s.service_code=p.service_code
+               ) ELSE NULL END
            WHERE id = $1::uuid AND status = 'pending'`, [id.data, req.principal!.subject],
         );
         return "approved";
@@ -149,7 +219,16 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                   'provider_evidence_reference', s.provider_evidence_reference,
                   'provider_readiness_verified_by', s.provider_readiness_verified_by,
                   'provider_readiness_verified_at', s.provider_readiness_verified_at,
-                  'provider_readiness_review_note', s.provider_readiness_review_note
+                  'provider_readiness_review_note', s.provider_readiness_review_note,
+                  'provider_cost_kobo', (SELECT p.provider_cost_kobo FROM digital_service_price_versions p
+                    WHERE p.service_code=s.service_code AND p.status='approved'
+                    ORDER BY p.version DESC LIMIT 1),
+                  'customer_price_kobo', (SELECT CASE
+                    WHEN p.pricing_mode='fixed_override' THEN p.customer_price_kobo
+                    WHEN p.pricing_mode='category_markup' THEN ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
+                    END FROM digital_service_price_versions p
+                    WHERE p.service_code=s.service_code AND p.status='approved'
+                    ORDER BY p.approved_at DESC LIMIT 1)
                 ) ORDER BY s.display_name) FILTER (WHERE s.service_code IS NOT NULL), '[]'::json) AS services
          FROM digital_service_categories c
          LEFT JOIN digital_service_catalog s ON s.category_code = c.category_code
@@ -161,70 +240,73 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     }
   });
 
+  // Publish category markup directly from the Super Admin price list.
+  // Provider verification and service activation remain separate controls.
   router.post("/admin/service-categories/:categoryCode/markup", requireAnyRole("super_admin"), async (req, res) => {
     const code = z.string().regex(/^[A-Z_]{2,40}$/).safeParse(String(req.params.categoryCode ?? ""));
     const markup = z.number().finite().min(0).max(500).safeParse(req.body?.markupPercent);
     if (!code.success || !markup.success) return res.status(400).json({ error: "invalid_category_markup" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const result = await db.query(
-        `UPDATE digital_service_categories
-         SET proposed_markup_percent = $2, proposed_by = $3, proposed_at = now(),
-             status = CASE WHEN status = 'approved' THEN 'approved' ELSE 'pending' END, updated_at = now()
-         WHERE category_code = $1
-         RETURNING category_code, proposed_markup_percent, status`,
-        [code.data, markup.data, req.principal!.subject],
-      );
-      if (!result.rows[0]) return res.status(404).json({ error: "service_category_not_found" });
-      return res.status(201).json({ ...result.rows[0] });
-    } catch {
-      return res.status(503).json({ error: "category_markup_proposal_failed" });
-    }
-  });
-
-  router.post("/admin/service-categories/:categoryCode/approve", requireAnyRole("super_admin"), async (req, res) => {
-    const approvalReason = z.string().trim().min(10).max(500).safeParse(req.body?.approvalReason);
-    const code = z.string().regex(/^[A-Z_]{2,40}$/).safeParse(String(req.params.categoryCode ?? ""));
-    if (!code.success) return res.status(400).json({ error: "invalid_service_category" });
-    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
-    try {
-      const result = await db.transaction(async (tx) => {
-        const pending = await tx.query<{ proposed_by: string }>(
-          `SELECT proposed_by FROM digital_service_categories
-           WHERE category_code = $1 AND proposed_markup_percent IS NOT NULL FOR UPDATE`, [code.data],
+      const published = await db.transaction(async (tx) => {
+        const current = await tx.query<{ category_code: string; markup_percent: number | string }>(
+          `SELECT category_code, markup_percent FROM digital_service_categories WHERE category_code = $1 FOR UPDATE`,
+          [code.data],
         );
-        const row = pending.rows[0];
-        if (!row) return "not_found";
-        const isSelfApproval = row.proposed_by === req.principal!.subject;
-        if (isSelfApproval && (soleSuperAdminSubject !== req.principal!.subject || !approvalReason.success)) return "separation_of_duties";
-        // Category markup approval must be performed by a different super administrator.
-        // Keep the proposal pending until an independent reviewer approves it.
+        if (!current.rows[0]) return null;
         await tx.query(
           `UPDATE digital_service_categories
-           SET markup_percent = proposed_markup_percent, proposed_markup_percent = NULL,
-               status = 'approved', approved_by = $2, approved_at = now(),
-               updated_at = now()
-           WHERE category_code = $1 AND proposed_markup_percent IS NOT NULL`,
-          [code.data, req.principal!.subject],
+           SET markup_percent = $2, proposed_markup_percent = NULL, proposed_by = NULL, proposed_at = NULL,
+               approved_by = $3, approved_at = now(), updated_at = now()
+           WHERE category_code = $1`,
+          [code.data, markup.data, req.principal!.subject],
         );
+        const affected = await tx.query<{ service_code: string; provider_cost_kobo: number | string }>(
+          `SELECT DISTINCT ON (p.service_code) p.service_code, p.provider_cost_kobo
+           FROM digital_service_price_versions p
+           JOIN digital_service_catalog s ON s.service_code=p.service_code
+           WHERE s.category_code=$1 AND p.status='approved' AND p.pricing_mode='category_markup'
+           ORDER BY p.service_code, p.version DESC`,
+          [code.data],
+        );
+        for (const service of affected.rows) {
+          await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [service.service_code]);
+          const versionResult = await tx.query<{ next_version: number | string }>(
+            `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+             FROM digital_service_price_versions WHERE service_code=$1`,
+            [service.service_code],
+          );
+          const version = Number(versionResult.rows[0]?.next_version ?? 1);
+          if (!Number.isSafeInteger(version) || version < 1) throw new Error("invalid_service_price_version");
+          await tx.query(
+            `UPDATE digital_service_price_versions SET status='superseded'
+             WHERE service_code=$1 AND status='approved'`,
+            [service.service_code],
+          );
+          await tx.query(
+            `INSERT INTO digital_service_price_versions
+             (id,service_code,provider_cost_kobo,customer_price_kobo,pricing_mode,status,created_by,approved_by,approved_at,version,markup_percent_snapshot)
+             VALUES ($1::uuid,$2,$3,NULL,'category_markup','approved',$4,$4,now(),$5,$6)`,
+            [randomUUID(), service.service_code, Number(service.provider_cost_kobo), req.principal!.subject, version, markup.data],
+          );
+        }
         await tx.query(
           `INSERT INTO digital_service_approval_audit
             (resource_type, resource_code, proposed_by, approved_by, approval_mode, reason)
-           VALUES ('category_markup', $1, $2, $3, $4, $5)`,
-          [code.data, row.proposed_by, req.principal!.subject, isSelfApproval ? "sole_super_admin" : "independent",
-            isSelfApproval ? approvalReason.data : "Independent super-admin approval"],
+           VALUES ('category_markup', $1, $2, $2, 'sole_super_admin', $3)`,
+          [code.data, req.principal!.subject, "Super Admin directly published category markup and versioned affected service prices"],
         );
-        return "approved";
+        return {
+          categoryCode: code.data, previousMarkupPercent: Number(current.rows[0].markup_percent),
+          markupPercent: markup.data, republishedServices: affected.rows.length,
+        };
       });
-      if (result === "not_found") return res.status(404).json({ error: "pending_category_markup_not_found" });
-      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
-
-      return res.status(200).json({ categoryCode: code.data, status: "approved" });
+      if (!published) return res.status(404).json({ error: "service_category_not_found" });
+      return res.status(200).json({ ...published, status: "published" });
     } catch {
-      return res.status(503).json({ error: "category_markup_approval_failed" });
+      return res.status(503).json({ error: "category_markup_publish_failed" });
     }
   });
-
 
   // Provider verification is a two-person review. Evidence may be an internal
   // contract/onboarding record identifier or an official supplier documentation URL;
@@ -600,15 +682,15 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query<{
-        service_code: string; currency: string; customer_price_kobo: number | string; approved_at: Date | string;
+        service_code: string; currency: string; customer_price_kobo: number | string; approved_at: Date | string; version: number | string;
       }>(
         `SELECT DISTINCT ON (p.service_code) p.service_code, p.currency,
                 CASE
                   WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo
                   WHEN p.pricing_mode = 'category_markup' THEN
-                    ROUND(p.provider_cost_kobo * (1 + c.markup_percent / 100.0))::bigint
+                    ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
                 END AS customer_price_kobo,
-                p.approved_at
+                p.approved_at, p.version
          FROM digital_service_price_versions p
          INNER JOIN digital_service_catalog s ON s.service_code = p.service_code
          INNER JOIN digital_service_categories c ON c.category_code = s.category_code
@@ -616,8 +698,8 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
            AND s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'
            AND c.status = 'approved' AND c.approved_at IS NOT NULL
            AND (p.pricing_mode = 'fixed_override'
-             OR (p.pricing_mode = 'category_markup' AND c.markup_percent IS NOT NULL))
-         ORDER BY p.service_code, p.approved_at DESC`,
+             OR (p.pricing_mode = 'category_markup' AND p.markup_percent_snapshot IS NOT NULL))
+         ORDER BY p.service_code, p.version DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
@@ -625,6 +707,7 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
           service_code: row.service_code,
           currency: row.currency,
           customer_price_kobo: Number(row.customer_price_kobo),
+          version: Number(row.version),
           approved_at: new Date(row.approved_at).toISOString(),
         })),
       });

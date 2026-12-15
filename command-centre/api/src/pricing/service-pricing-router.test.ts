@@ -34,16 +34,22 @@ test("pricing administration rejects users without super-admin role", async () =
 test("pricing proposal records supplier cost privately and remains pending", async () => {
   let saved: unknown[] = [];
   const db = {
-    query: async (_sql: string, values: readonly unknown[] = []) => { saved = [...values]; return { rows: [] }; },
-    transaction: async () => ({ rows: [] }),
-  };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("INSERT INTO digital_service_price_versions")) saved = [...values];
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 1 }] };
+        return { rows: [] };
+      } }),
+  };  await withServer(createServicePricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ providerCostKobo: 10000, customerPriceKobo: 20000 }),
     });
     assert.equal(response.status, 201);
-    assert.equal((await response.json() as { status: string }).status, "pending");
+    const body = await response.json() as { status: string; version: number };
+    assert.equal(body.status, "pending");
+    assert.equal(body.version, 1);
     assert.equal(saved[1], "BVN_VERIFICATION");
     assert.equal(saved[2], 10000);
     assert.equal(saved[3], 20000);
@@ -56,10 +62,14 @@ test("pricing proposal records supplier cost privately and remains pending", asy
 test("category-markup proposal stores supplier cost without a fixed customer price", async () => {
   let saved: unknown[] = [];
   const db = {
-    query: async (_sql: string, values: readonly unknown[] = []) => { saved = [...values]; return { rows: [] }; },
-    transaction: async () => ({ rows: [] }),
-  };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("INSERT INTO digital_service_price_versions")) saved = [...values];
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 1 }] };
+        return { rows: [] };
+      } }),
+  };  await withServer(createServicePricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/service-pricing/MTN_AIRTIME", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ providerCostKobo: 9500, pricingMode: "category_markup" }),
@@ -120,51 +130,87 @@ test("a different super-admin can approve a pending price", async () => {
   });
 });
 
-test("category markup proposer cannot approve their own proposal", async () => {
+test("Super Admin publishes supplier cost directly using the current category markup", async () => {
+  const statements: string[] = [];
+  const values: unknown[][] = [];
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async () => ({ rows: [{ proposed_by: creator.subject }] }) }),
+      work({ query: async (sql, params = []) => {
+        statements.push(sql); values.push([...params]);
+        if (sql.includes("SELECT s.service_code, s.category_code, c.markup_percent")) {
+          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "IDENTITY", markup_percent: "10" }] };
+        }
+        return { rows: [] };
+      } }),
   };
   await withServer(createServicePricingRouter(db as never), creator, async url => {
-    const response = await fetch(url + "/admin/service-categories/AIRTIME/approve", { method: "POST" });
-    assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
-  });
-});
-
-test("a new markup proposal preserves an already-approved category until independent approval", async () => {
-  let sql = "";
-  const db = { query: async (statement: string) => { sql = statement; return { rows: [{ category_code: "AIRTIME", status: "approved" }] }; }, transaction: async () => ({ rows: [] }) };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
-    const response = await fetch(url + "/admin/service-categories/AIRTIME/markup", {
+    const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION/cost", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ markupPercent: 12.5 }),
+      body: JSON.stringify({ providerCostKobo: 10000 }),
     });
-    assert.equal(response.status, 201);
-    assert.match(sql, /status = CASE WHEN status = 'approved' THEN 'approved' ELSE 'pending' END/);
+    assert.equal(response.status, 200);
+    const body = await response.json() as {
+      id: string; serviceCode: string; providerCostKobo: number;
+      markupPercent: number; customerPriceKobo: number; version: number; status: string;
+    };
+    assert.match(body.id, /^[0-9a-f-]{36}$/i);
+    assert.deepEqual({ ...body, id: undefined }, {
+      id: undefined, serviceCode: "BVN_VERIFICATION", providerCostKobo: 10000,
+      markupPercent: 10, customerPriceKobo: 11000, version: 1, status: "published",
+    });
+    assert.match(statements[2]!, /MAX\(version\)/);
+    assert.match(statements[3]!, /status='superseded'/);
+    assert.match(statements[4]!, /pricing_mode,status,created_by,approved_by,approved_at,version,markup_percent_snapshot/);
+    assert.match(statements[4]!, /'category_markup','approved'/);
+    assert.match(statements[5]!, /service_supplier_cost/);
+    assert.equal(values[4]?.[2], 10000);
+    assert.equal(values[4]?.[3], creator.subject);
+    assert.equal(values[4]?.[4], 1);
+    assert.equal(values[4]?.[5], 10);
   });
 });
 
-test("a different super-admin can approve a pending category markup proposal", async () => {
+test("Super Admin publishes category markup directly without a second approval", async () => {
   const statements: string[] = [];
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async sql => {
+      work({ query: async (sql, values = []) => {
         statements.push(sql);
-        return { rows: [{ proposed_by: creator.subject }] };
+        if (sql.includes("SELECT category_code, markup_percent")) return { rows: [{ category_code: "DATA", markup_percent: "5" }] };
+        if (sql.includes("SELECT DISTINCT ON (p.service_code)")) return { rows: [{ service_code: "MTN_DATA", provider_cost_kobo: "10000" }] };
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 2 }] };
+        return { rows: [] };
       } }),
   };
-  await withServer(createServicePricingRouter(db as never), approver, async url => {
-    const response = await fetch(url + "/admin/service-categories/AIRTIME/approve", { method: "POST" });
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/DATA/markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 7.5 }),
+    });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { categoryCode: "AIRTIME", status: "approved" });
-    assert.match(statements[0]!, /proposed_markup_percent IS NOT NULL FOR UPDATE/);
-    assert.match(statements[1]!, /markup_percent = proposed_markup_percent/);
-    assert.match(statements[1]!, /proposed_markup_percent IS NOT NULL/);
-    assert.match(statements[1]!, /status = 'approved'/);
-    assert.match(statements[1]!, /approved_by = \$2/);
+    assert.deepEqual(await response.json(), {
+      categoryCode: "DATA", previousMarkupPercent: 5, markupPercent: 7.5, republishedServices: 1, status: "published",
+    });
+    assert.match(statements[1]!, /markup_percent = \$2/);
+    assert.match(statements[1]!, /proposed_markup_percent = NULL/);
+    assert.match(statements[2]!, /SELECT DISTINCT ON/);
+    assert.match(statements[5]!, /status='superseded'/);
+    assert.match(statements[6]!, /markup_percent_snapshot/);
+    assert.equal(statements[6]!.includes("'category_markup','approved'"), true);
+    assert.match(statements[7]!, /digital_service_approval_audit/);
+    assert.match(statements[7]!, /sole_super_admin/);
+  });
+});
+
+test("markup publishing is restricted to Super Admin", async () => {
+  await withServer(createServicePricingRouter(), ordinary, async url => {
+    const response = await fetch(url + "/admin/service-categories/DATA/markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 7.5 }),
+    });
+    assert.equal(response.status, 403);
   });
 });
 
@@ -221,25 +267,6 @@ test("a different super-admin can verify a pending provider review", async () =>
     assert.deepEqual(await response.json(), { serviceCode: "MTN_AIRTIME", providerReadinessStatus: "verified" });
     assert.match(statements[1]!, /provider_readiness_status = 'verified'/);
     assert.match(statements[1]!, /provider_readiness_verified_by = \$2/);
-  });
-});
-
-test("configured sole super-admin can approve their own category markup with a reason and audit record", async () => {
-  const statements: string[] = [];
-  const queryValues: unknown[][] = [];
-  const db = {
-    query: async () => ({ rows: [] }),
-    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async (sql, values = []) => { statements.push(sql); queryValues.push([...values]); return { rows: [{ proposed_by: creator.subject, provider_readiness_proposed_by: creator.subject }] }; } }),
-  };
-  await withServer(createServicePricingRouter(db as never, undefined, creator.subject), creator, async url => {
-    const response = await fetch(url + "/admin/service-categories/DATA/approve", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ approvalReason: "Reviewed supplier terms and approved the 5 percent Data markup." }),
-    });
-    assert.equal(response.status, 200);
-    assert.match(statements[2]!, /digital_service_approval_audit/);
-    assert.equal(queryValues[2]?.[3], "sole_super_admin");
   });
 });
 
@@ -414,7 +441,7 @@ test("internal pricing sync requires its secret and filters out services not ind
   let sql = "";
   const db = { query: async (statement: string) => { sql = statement; return { rows: [{
     service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "20000",
-    approved_at: "2026-12-04T12:00:00.000Z",
+    version: 1, approved_at: "2026-12-04T12:00:00.000Z",
   }] }; }, transaction: async () => ({ rows: [] }) };
   await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
     const denied = await fetch(url + "/");
@@ -425,14 +452,14 @@ test("internal pricing sync requires its secret and filters out services not ind
     const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
     assert.deepEqual(body.prices[0], {
       service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: 20000,
-      approved_at: "2026-12-04T12:00:00.000Z",
+      version: 1, approved_at: "2026-12-04T12:00:00.000Z",
     });
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
     assert.match(sql, /INNER JOIN digital_service_catalog/);
     assert.match(sql, /s.status = 'approved'/);
     assert.match(sql, /s.provider_readiness_status = 'verified'/);
     assert.match(sql, /c.approved_at IS NOT NULL/);
-    assert.ok(sql.includes("ROUND(p.provider_cost_kobo * (1 + c.markup_percent / 100.0))::bigint"));
+    assert.ok(sql.includes("ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint"));
     assert.match(sql, /WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo/);
     assert.match(sql, /WHEN p.pricing_mode = 'category_markup' THEN/);
   });

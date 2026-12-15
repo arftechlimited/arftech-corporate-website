@@ -149,6 +149,14 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
       if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{
         markup_basis_points: 0, updated_at: "2026-12-12T06:00:00.000Z", policy_version: 12,
       }] };
+      if (sql.includes("FROM digital_service_price_versions")) return { rows: [{
+        service_code: "TIN_REGISTRATION", currency: "NGN", customer_price_kobo: "11000",
+        version: 3, approved_at: "2026-12-14T16:00:00.000Z",
+      }] };
+      if (sql.includes("FROM digital_service_catalog") && !sql.includes("WHERE s.service_code IN")) return { rows: [
+        { service_code: "TIN_REGISTRATION", provider_code: "arewa", provider_readiness_status: "verified", service_status: "approved", category_status: "approved", category_approved_at: "2026-12-14T06:00:00.000Z" },
+        { service_code: "BVN_VERIFICATION", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-14T06:00:00.000Z" },
+      ] };
       if (sql.includes("FROM digital_service_catalog")) return { rows: [
         { service_code: "MTN_AIRTIME", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-12T06:00:00.000Z" },
         { service_code: "MTN_DATA", provider_code: "arewa", provider_readiness_status: "pending_review", service_status: "disabled", category_status: "approved", category_approved_at: "2026-12-14T06:00:00.000Z" },
@@ -177,11 +185,20 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
       prices: Array<Record<string, unknown>>;
       airtime_fixed_zero_policy: { enabled: boolean; markup_basis_points: number; policy_version: number; networks: Array<Record<string, unknown>> };
       data_markup_policy: { enabled: boolean; markup_basis_points: number; policy_version: number; approved_at: string; networks: Array<Record<string, unknown>> };
+      digital_service_readiness: Array<Record<string, unknown>>;
     };
     assert.deepEqual(body.prices[0], {
       item_key: "data:mtn-data:bundle-1", currency: "NGN", customer_price_kobo: 25000,
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     });
+    assert.deepEqual(body.prices[1], {
+      item_key: "service:TIN_REGISTRATION", currency: "NGN", customer_price_kobo: 11000,
+      version: 3, approved_at: "2026-12-14T16:00:00.000Z",
+    });
+    assert.deepEqual(body.digital_service_readiness, [
+      { service_code: "TIN_REGISTRATION", provider_configured: true, provider_readiness_status: "verified", service_status: "approved", category_approved: true },
+      { service_code: "BVN_VERIFICATION", provider_configured: true, provider_readiness_status: "pending_review", service_status: "disabled", category_approved: true },
+    ]);
     assert.equal(body.airtime_fixed_zero_policy.enabled, true);
     assert.equal(body.airtime_fixed_zero_policy.markup_basis_points, 0);
     assert.equal(body.airtime_fixed_zero_policy.policy_version, 12);

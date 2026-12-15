@@ -304,7 +304,7 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
     }
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const [pricesResult, policyResult, dataPolicyResult, servicesResult] = await Promise.all([
+      const [pricesResult, policyResult, dataPolicyResult, servicesResult, generalPricesResult, generalReadinessResult] = await Promise.all([
         db.query<{
           item_key: string; currency: string; customer_price_kobo: number | string;
           version: number | string; approved_at: Date | string;
@@ -350,6 +350,35 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
              'MTN_DATA','AIRTEL_DATA','GLO_DATA','NINE_MOBILE_DATA'
            )`,
         ),
+        db.query<{
+          service_code: string; currency: string; customer_price_kobo: number | string;
+          version: number | string; approved_at: Date | string;
+        }>(
+          `SELECT DISTINCT ON (p.service_code) p.service_code, p.currency,
+                  CASE
+                    WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo
+                    WHEN p.pricing_mode = 'category_markup' THEN
+                      ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
+                  END AS customer_price_kobo,
+                  p.version, p.approved_at
+           FROM digital_service_price_versions p
+           INNER JOIN digital_service_catalog s ON s.service_code = p.service_code
+           INNER JOIN digital_service_categories c ON c.category_code = s.category_code
+           WHERE p.status = 'approved'
+             AND (p.pricing_mode = 'fixed_override'
+               OR (p.pricing_mode = 'category_markup' AND p.markup_percent_snapshot IS NOT NULL))
+           ORDER BY p.service_code, p.version DESC`,
+        ),
+        db.query<{
+          service_code: string; provider_code: string | null; provider_readiness_status: string;
+          service_status: string; category_status: string; category_approved_at: Date | string | null;
+        }>(
+          `SELECT s.service_code, s.provider_code, s.provider_readiness_status,
+                  s.status AS service_status, c.status AS category_status,
+                  c.approved_at AS category_approved_at
+           FROM digital_service_catalog s
+           INNER JOIN digital_service_categories c ON c.category_code = s.category_code`,
+        ),
       ]);
       const policy = policyResult.rows[0];
       const dataPolicy = dataPolicyResult.rows[0];
@@ -367,12 +396,28 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
       };
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
-        prices: pricesResult.rows.map(row => ({
-          item_key: row.item_key,
-          currency: row.currency,
-          customer_price_kobo: Number(row.customer_price_kobo),
-          version: Number(row.version),
-          approved_at: new Date(row.approved_at).toISOString(),
+        prices: [
+          ...pricesResult.rows.map(row => ({
+            item_key: row.item_key,
+            currency: row.currency,
+            customer_price_kobo: Number(row.customer_price_kobo),
+            version: Number(row.version),
+            approved_at: new Date(row.approved_at).toISOString(),
+          })),
+          ...generalPricesResult.rows.map(row => ({
+            item_key: `service:${row.service_code}`,
+            currency: row.currency,
+            customer_price_kobo: Number(row.customer_price_kobo),
+            version: Number(row.version),
+            approved_at: new Date(row.approved_at).toISOString(),
+          })),
+        ],
+        digital_service_readiness: generalReadinessResult.rows.map(row => ({
+          service_code: row.service_code,
+          provider_configured: Boolean(row.provider_code),
+          provider_readiness_status: row.provider_readiness_status,
+          service_status: row.service_status,
+          category_approved: row.category_status === "approved" && row.category_approved_at !== null,
         })),
         data_markup_policy: {
           enabled: dataPolicy !== undefined && dataPolicy.status === "approved"
