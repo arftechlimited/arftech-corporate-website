@@ -1321,8 +1321,12 @@ function setAuthenticated(user){
 async function refreshIdentity(){
  let identity;
  try{
-  identity=await (window.__arftechIdentityPromise || api("/api/me"));
-  if(!identity) throw new Error("identity_not_authenticated");
+  // The banner check is advisory. If it completed without an identity, make a fresh
+  // same-origin session check rather than treating a transient first request as final.
+  const sharedIdentity=window.__arftechIdentityPromise;
+  if(sharedIdentity) identity=await sharedIdentity;
+  if(!identity) identity=await api("/api/me");
+  if(!identity || typeof identity.subject!=="string" || !Array.isArray(identity.roles)) throw new Error("identity_not_authenticated");
  }catch(error){
   setAuthenticated(null);
   $("#notificationBadge").hidden=true;
