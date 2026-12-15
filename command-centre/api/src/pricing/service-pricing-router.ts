@@ -33,7 +33,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     try {
       const result = await db.query(
         `SELECT id, service_code, currency, provider_cost_kobo, customer_price_kobo, pricing_mode,
-                status, created_by, approved_by, created_at, approved_at
+                status, created_by, approved_by, created_at, approved_at, version, markup_percent_snapshot
          FROM digital_service_price_versions
          ORDER BY service_code, created_at DESC LIMIT 100`,
       );
@@ -222,7 +222,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                   'provider_readiness_review_note', s.provider_readiness_review_note,
                   'provider_cost_kobo', (SELECT p.provider_cost_kobo FROM digital_service_price_versions p
                     WHERE p.service_code=s.service_code AND p.status='approved'
-                    ORDER BY p.approved_at DESC LIMIT 1),
+                    ORDER BY p.version DESC LIMIT 1),
                   'customer_price_kobo', (SELECT CASE
                     WHEN p.pricing_mode='fixed_override' THEN p.customer_price_kobo
                     WHEN p.pricing_mode='category_markup' THEN ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
@@ -699,7 +699,7 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
            AND c.status = 'approved' AND c.approved_at IS NOT NULL
            AND (p.pricing_mode = 'fixed_override'
              OR (p.pricing_mode = 'category_markup' AND c.markup_percent IS NOT NULL))
-         ORDER BY p.service_code, p.approved_at DESC`,
+         ORDER BY p.service_code, p.version DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({
