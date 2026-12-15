@@ -34,16 +34,22 @@ test("pricing administration rejects users without super-admin role", async () =
 test("pricing proposal records supplier cost privately and remains pending", async () => {
   let saved: unknown[] = [];
   const db = {
-    query: async (_sql: string, values: readonly unknown[] = []) => { saved = [...values]; return { rows: [] }; },
-    transaction: async () => ({ rows: [] }),
-  };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("INSERT INTO digital_service_price_versions")) saved = [...values];
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 1 }] };
+        return { rows: [] };
+      } }),
+  };  await withServer(createServicePricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ providerCostKobo: 10000, customerPriceKobo: 20000 }),
     });
     assert.equal(response.status, 201);
-    assert.equal((await response.json() as { status: string }).status, "pending");
+    const body = await response.json() as { status: string; version: number };
+    assert.equal(body.status, "pending");
+    assert.equal(body.version, 1);
     assert.equal(saved[1], "BVN_VERIFICATION");
     assert.equal(saved[2], 10000);
     assert.equal(saved[3], 20000);
@@ -56,10 +62,14 @@ test("pricing proposal records supplier cost privately and remains pending", asy
 test("category-markup proposal stores supplier cost without a fixed customer price", async () => {
   let saved: unknown[] = [];
   const db = {
-    query: async (_sql: string, values: readonly unknown[] = []) => { saved = [...values]; return { rows: [] }; },
-    transaction: async () => ({ rows: [] }),
-  };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("INSERT INTO digital_service_price_versions")) saved = [...values];
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 1 }] };
+        return { rows: [] };
+      } }),
+  };  await withServer(createServicePricingRouter(db as never), creator, async url => {
     const response = await fetch(url + "/admin/service-pricing/MTN_AIRTIME", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ providerCostKobo: 9500, pricingMode: "category_markup" }),
