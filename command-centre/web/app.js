@@ -58,7 +58,7 @@ function setView(key){
  if(key==="overview"){ view.innerHTML=overview(); if(executiveOverviewData) renderExecutiveOverview(executiveOverviewData); }
  else if(key==="notifications"){ view.innerHTML=notificationsView(); loadNotifications(false); loadNotificationPreferences(); }
  else if(key==="action-centre"){ view.innerHTML=actionCentreView(); loadActionCentre(); }
- else if(key==="divisions") view.innerHTML=divisionView();
+ else if(key==="divisions"){ view.innerHTML=divisionView(); loadDivisionDirectory(); }
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
@@ -761,7 +761,9 @@ function overview(){return `
  </div>
  <div class="section-head"><h2>Eight operating divisions</h2><span>APPROVED BUSINESS STRUCTURE</span></div><div class="division-grid">${divisionCards()}</div>`;}
 function divisionCards(){return divisions.map(d=>`<article class="division-card"><div class="division-number">${d[0]}</div><div><h3>${d[1]}</h3><p>${d[2]}</p></div></article>`).join("");}
-function divisionView(){return `<div class="section-head"><h2>Division directory</h2><span>8 DIVISIONS</span></div><div class="division-grid">${divisionCards()}</div><div class="note">Division data visibility will be filtered by the signed-in user's assigned permissions. Executive access and division-level access are enforced by the API, not by this interface.</div>`;}
+function divisionView(){return '<div class="section-head"><h2>Division directory</h2><span id="divisionDirectoryCount">Loading authorised divisions…</span></div><div id="divisionDirectory" class="division-grid"><div class="empty-state">Loading your authorised divisions…</div></div><div class="note">This directory is populated from the authenticated divisions API. Your role and assigned division permissions determine which divisions are shown.</div>';}
+async function loadDivisionDirectory(){const target=$("#divisionDirectory"),count=$("#divisionDirectoryCount");if(!target)return;target.innerHTML='<div class="empty-state">Loading authorised divisions…</div>';if(count)count.textContent='Loading…';try{const data=await api('/api/divisions');const items=Array.isArray(data.divisions)?data.divisions:[];if(count)count.textContent=items.length+' authorised '+(items.length===1?'division':'divisions');if(!items.length){target.innerHTML='<div class="empty-state">No divisions are assigned to your account. Contact an organisation administrator if this is unexpected.</div>';return;}target.innerHTML=items.map(d=>'<article class="division-card"><div class="division-number">'+esc(d.number)+'</div><div><h3>'+esc(d.name)+'</h3><p>'+esc(d.summary)+'</p></div></article>').join('');}catch(error){if(count)count.textContent='Unavailable';target.innerHTML='<div class="empty-state">Division directory is temporarily unavailable. Please refresh and try again.</div>';}}
+
 const moduleInfo={
  projects:["Project portfolio","Project register, owners, status, dates and division scope."],
  tasks:["Work management","Task assignment, due dates, priority and delivery blockers."],
