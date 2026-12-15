@@ -293,7 +293,7 @@ document.addEventListener("change",async event=>{
   panel?.prepend(note);
  }
 });
-document.addocument.adEventListener("submit",async event=>{
+document.addEventListener("submit",async event=>{
  const form=event.target.closest(".catalogue-location-form");if(!form)return;event.preventDefault();
  const feedback=form.querySelector("[data-location-feedback]"),button=form.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(form));
  const payload={state:String(v.state).trim(),city:String(v.city).trim(),stockLocation:String(v.stockLocation).trim(),dispatchPoint:String(v.dispatchPoint).trim(),unitPrice:String(v.unitPrice).trim(),stockQuantity:Number(v.stockQuantity),isActive:true,freeShipping:v.freeShipping==="true"};
@@ -1372,6 +1372,8 @@ async function refreshIdentity(){
  await refreshNotificationCount();
 }
 
+// Restore the authenticated session before optional workspace initialisers run.
+void refreshIdentity();
 
 const notificationPreferenceLabels={
  crm_follow_up_due:["CRM follow-up reminders","Activities assigned to you that are due soon."],
@@ -1653,7 +1655,6 @@ document.addEventListener("click",async event=>{
   try{await api("/api/admin/users/"+encodeURIComponent(id)+"/roles",{method:"PUT",body:JSON.stringify({roles:[{role,...(divisionId?{divisionId}:{})}]})});await loadUsers();}catch(error){alert(error.message);}
  }
 });
-refreshIdentity();
 
 
 
