@@ -149,7 +149,7 @@ test("Super Admin publishes supplier cost directly using the current category ma
       id: undefined, serviceCode: "BVN_VERIFICATION", providerCostKobo: 10000,
       markupPercent: 10, customerPriceKobo: 11000, version: 1, status: "published",
     });
-    assert.match(statements[2]!, /MAX\\(version\\)/);
+    assert.match(statements[2]!, /MAX\(version\)/);
     assert.match(statements[3]!, /status='superseded'/);
     assert.match(statements[4]!, /pricing_mode,status,created_by,approved_by,approved_at,version/);
     assert.match(statements[4]!, /'category_markup','approved'/);
