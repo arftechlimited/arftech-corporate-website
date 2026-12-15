@@ -133,38 +133,40 @@ test("category markup proposer cannot approve their own proposal", async () => {
   });
 });
 
-test("a new markup proposal preserves an already-approved category until independent approval", async () => {
-  let sql = "";
-  const db = { query: async (statement: string) => { sql = statement; return { rows: [{ category_code: "AIRTIME", status: "approved" }] }; }, transaction: async () => ({ rows: [] }) };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
-    const response = await fetch(url + "/admin/service-categories/AIRTIME/markup", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ markupPercent: 12.5 }),
-    });
-    assert.equal(response.status, 201);
-    assert.match(sql, /status = CASE WHEN status = 'approved' THEN 'approved' ELSE 'pending' END/);
-  });
-});
-
-test("a different super-admin can approve a pending category markup proposal", async () => {
+test("Super Admin publishes category markup directly without a second approval", async () => {
   const statements: string[] = [];
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async sql => {
+      work({ query: async (sql, values = []) => {
         statements.push(sql);
-        return { rows: [{ proposed_by: creator.subject }] };
+        if (sql.includes("SELECT category_code, markup_percent")) return { rows: [{ category_code: "DATA", markup_percent: "5" }] };
+        return { rows: [] };
       } }),
   };
-  await withServer(createServicePricingRouter(db as never), approver, async url => {
-    const response = await fetch(url + "/admin/service-categories/AIRTIME/approve", { method: "POST" });
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/DATA/markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 7.5 }),
+    });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { categoryCode: "AIRTIME", status: "approved" });
-    assert.match(statements[0]!, /proposed_markup_percent IS NOT NULL FOR UPDATE/);
-    assert.match(statements[1]!, /markup_percent = proposed_markup_percent/);
-    assert.match(statements[1]!, /proposed_markup_percent IS NOT NULL/);
-    assert.match(statements[1]!, /status = 'approved'/);
-    assert.match(statements[1]!, /approved_by = \$2/);
+    assert.deepEqual(await response.json(), {
+      categoryCode: "DATA", previousMarkupPercent: 5, markupPercent: 7.5, status: "published",
+    });
+    assert.match(statements[1]!, /markup_percent = \$2/);
+    assert.match(statements[1]!, /proposed_markup_percent = NULL/);
+    assert.match(statements[2]!, /digital_service_approval_audit/);
+    assert.match(statements[2]!, /sole_super_admin/);
+  });
+});
+
+test("markup publishing is restricted to Super Admin", async () => {
+  await withServer(createServicePricingRouter(), ordinary, async url => {
+    const response = await fetch(url + "/admin/service-categories/DATA/markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 7.5 }),
+    });
+    assert.equal(response.status, 403);
   });
 });
 
