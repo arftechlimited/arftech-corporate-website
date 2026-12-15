@@ -197,50 +197,6 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     }
   });
 
-  router.post("/admin/service-categories/:categoryCode/approve", requireAnyRole("super_admin"), async (req, res) => {
-    const approvalReason = z.string().trim().min(10).max(500).safeParse(req.body?.approvalReason);
-    const code = z.string().regex(/^[A-Z_]{2,40}$/).safeParse(String(req.params.categoryCode ?? ""));
-    if (!code.success) return res.status(400).json({ error: "invalid_service_category" });
-    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
-    try {
-      const result = await db.transaction(async (tx) => {
-        const pending = await tx.query<{ proposed_by: string }>(
-          `SELECT proposed_by FROM digital_service_categories
-           WHERE category_code = $1 AND proposed_markup_percent IS NOT NULL FOR UPDATE`, [code.data],
-        );
-        const row = pending.rows[0];
-        if (!row) return "not_found";
-        const isSelfApproval = row.proposed_by === req.principal!.subject;
-        if (isSelfApproval && (soleSuperAdminSubject !== req.principal!.subject || !approvalReason.success)) return "separation_of_duties";
-        // Category markup approval must be performed by a different super administrator.
-        // Keep the proposal pending until an independent reviewer approves it.
-        await tx.query(
-          `UPDATE digital_service_categories
-           SET markup_percent = proposed_markup_percent, proposed_markup_percent = NULL,
-               status = 'approved', approved_by = $2, approved_at = now(),
-               updated_at = now()
-           WHERE category_code = $1 AND proposed_markup_percent IS NOT NULL`,
-          [code.data, req.principal!.subject],
-        );
-        await tx.query(
-          `INSERT INTO digital_service_approval_audit
-            (resource_type, resource_code, proposed_by, approved_by, approval_mode, reason)
-           VALUES ('category_markup', $1, $2, $3, $4, $5)`,
-          [code.data, row.proposed_by, req.principal!.subject, isSelfApproval ? "sole_super_admin" : "independent",
-            isSelfApproval ? approvalReason.data : "Independent super-admin approval"],
-        );
-        return "approved";
-      });
-      if (result === "not_found") return res.status(404).json({ error: "pending_category_markup_not_found" });
-      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
-
-      return res.status(200).json({ categoryCode: code.data, status: "approved" });
-    } catch {
-      return res.status(503).json({ error: "category_markup_approval_failed" });
-    }
-  });
-
-
   // Provider verification is a two-person review. Evidence may be an internal
   // contract/onboarding record identifier or an official supplier documentation URL;
   // never store credentials or identity numbers in this field.
