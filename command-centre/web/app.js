@@ -653,10 +653,20 @@ document.addEventListener("click",async event=>{
  }
  const serviceApproval=event.target.closest("[data-approve-service-activation]");
  if(serviceApproval){
-  if(!confirm("Approve this service activation? It will become eligible for customer visibility only when pricing is also approved."))return;
+  const serviceCode=serviceApproval.dataset.approveServiceActivation;
   serviceApproval.disabled=true;
-  try{await api("/api/admin/service-catalog/"+encodeURIComponent(serviceApproval.dataset.approveServiceActivation)+"/approve-activation",{method:"POST"});await loadServiceCategories();}
-  catch(error){alert("Service activation approval failed: "+error.message);serviceApproval.disabled=false;}
+  try{
+   // Resolve the canonical approval ID from the audited Super Admin queue.
+   // Never call the legacy direct-activation endpoint from this UI.
+   const queue=await api("/api/admin/service-activation-requests");
+   const pending=(Array.isArray(queue.requests)?queue.requests:[]).find(row=>row.service_code===serviceCode);
+   if(!pending?.approval_id)throw new Error("No pending Admin approval record was found for this service. Refresh the queue before trying again.");
+   const note=prompt("Enter the Admin approval reason for "+(pending.display_name||serviceCode)+" (minimum 3 characters):");
+   if(!note||note.trim().length<3){serviceApproval.disabled=false;return;}
+   if(!confirm("Approve and activate "+(pending.display_name||serviceCode)+"? This decision will be recorded in the approval audit history.")){serviceApproval.disabled=false;return;}
+   await api("/api/admin/service-activation-requests/"+encodeURIComponent(pending.approval_id)+"/decision",{method:"POST",body:JSON.stringify({decision:"approved",note:note.trim()})});
+   await loadServiceCategories();await loadServiceActivationRequests();await loadServiceApprovalAudit();
+  }catch(error){alert("Service activation approval failed: "+error.message);serviceApproval.disabled=false;}
   return;
  }
  const approve=event.target.closest("[data-approve-category]");if(!approve)return;
