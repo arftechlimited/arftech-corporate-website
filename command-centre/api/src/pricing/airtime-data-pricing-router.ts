@@ -358,7 +358,7 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
                   CASE
                     WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo
                     WHEN p.pricing_mode = 'category_markup' THEN
-                      ROUND(p.provider_cost_kobo * (1 + c.markup_percent / 100.0))::bigint
+                      ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
                   END AS customer_price_kobo,
                   p.version, p.approved_at
            FROM digital_service_price_versions p
