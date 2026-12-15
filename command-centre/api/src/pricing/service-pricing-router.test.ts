@@ -364,6 +364,26 @@ test("only Staff can submit service activation proposals", async () => {
   });
 });
 
+test("Staff can view the limited activation catalogue but not provider evidence or pricing data", async () => {
+  let sql = "";
+  const db = { query: async (statement: string) => { sql = statement; return { rows: [{ service_code: "MTN_DATA", display_name: "MTN Data", status: "disabled", provider_readiness_status: "verified", category_code: "DATA", category_status: "approved" }] }; }, transaction: async () => ({ rows: [] }) };
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
+    const response = await fetch(url + "/admin/service-activation-catalog");
+    assert.equal(response.status, 200);
+    const body = await response.json() as { services: Array<Record<string, unknown>> };
+    assert.equal(body.services[0]?.service_code, "MTN_DATA");
+    assert.equal(body.services[0]?.provider_readiness_status, "verified");
+    assert.doesNotMatch(sql, /provider_code|provider_evidence_reference|provider_cost_kobo|customer_price_kobo/);
+  });
+});
+
+test("non-staff cannot read the activation catalogue", async () => {
+  await withServer(createServicePricingRouter(), ordinary, async url => {
+    const response = await fetch(url + "/admin/service-activation-catalog");
+    assert.equal(response.status, 403);
+  });
+});
+
 test("Staff cannot view or decide the Admin activation approval queue", async () => {
   let writes = 0;
   const db = {
