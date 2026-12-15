@@ -65,7 +65,7 @@ function setView(key){
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
- else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView()+window.airtimeDataPricingPanel(); loadDigitalServicePricing(); loadServiceCategories(); window.loadAirtimeDataPricing(); }
+ else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); }
  else if(key==="digital-activation"){ view.innerHTML=digitalActivationView(); loadDigitalActivationCatalog(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); loadServiceCategories(); loadServiceApprovalAudit(); loadServiceActivationRequests(); }
