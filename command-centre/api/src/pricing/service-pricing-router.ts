@@ -115,6 +115,24 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     }
   });
 
+  // Staff receive only the minimum service state needed to request activation.
+  // Provider codes, evidence references, costs and approval records remain private.
+  router.get("/admin/service-activation-catalog", requireAnyRole("staff"), async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `SELECT s.service_code, s.display_name, s.status,
+                s.provider_readiness_status, c.category_code, c.status AS category_status
+         FROM digital_service_catalog s
+         JOIN digital_service_categories c ON c.category_code = s.category_code
+         ORDER BY c.display_name, s.display_name`,
+      );
+      return res.status(200).json({ services: result.rows });
+    } catch {
+      return res.status(503).json({ error: "service_activation_catalog_unavailable" });
+    }
+  });
+
   router.get("/admin/service-categories", requireAnyRole("super_admin"), async (_req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
