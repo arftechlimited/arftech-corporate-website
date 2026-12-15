@@ -634,7 +634,7 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query<{
-        service_code: string; currency: string; customer_price_kobo: number | string; approved_at: Date | string;
+        service_code: string; currency: string; customer_price_kobo: number | string; approved_at: Date | string; version: number | string;
       }>(
         `SELECT DISTINCT ON (p.service_code) p.service_code, p.currency,
                 CASE
@@ -642,7 +642,7 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
                   WHEN p.pricing_mode = 'category_markup' THEN
                     ROUND(p.provider_cost_kobo * (1 + c.markup_percent / 100.0))::bigint
                 END AS customer_price_kobo,
-                p.approved_at
+                p.approved_at, p.version
          FROM digital_service_price_versions p
          INNER JOIN digital_service_catalog s ON s.service_code = p.service_code
          INNER JOIN digital_service_categories c ON c.category_code = s.category_code
@@ -659,6 +659,7 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
           service_code: row.service_code,
           currency: row.currency,
           customer_price_kobo: Number(row.customer_price_kobo),
+          version: Number(row.version),
           approved_at: new Date(row.approved_at).toISOString(),
         })),
       });
