@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { setCustomerAddressPlatformFetch, setPublicEnquiryFetch, setOidcProviderFetch } from "./runtime-bindings.js";
+import { setCustomerAddressPlatformFetch, setPublicEnquiryFetch, setOidcProviderFetch, getOidcProviderFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
