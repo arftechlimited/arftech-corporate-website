@@ -1363,6 +1363,10 @@ async function refreshIdentity(){
 }
 
 
+// Restore the authenticated session immediately after defining the auth client.
+// This prevents optional workspace setup below from delaying identity detection.
+void refreshIdentity();
+
 const notificationPreferenceLabels={
  crm_follow_up_due:["CRM follow-up reminders","Activities assigned to you that are due soon."],
  crm_assignment:["CRM assignments","New customer enquiries or CRM records assigned to you."],
@@ -1643,7 +1647,7 @@ document.addEventListener("click",async event=>{
   try{await api("/api/admin/users/"+encodeURIComponent(id)+"/roles",{method:"PUT",body:JSON.stringify({roles:[{role,...(divisionId?{divisionId}:{})}]})});await loadUsers();}catch(error){alert(error.message);}
  }
 });
-refreshIdentity();
+
 
 
 
