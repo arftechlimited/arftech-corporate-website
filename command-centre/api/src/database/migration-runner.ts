@@ -577,8 +577,8 @@ async function isCategoryMarkupPricingSchemaPresent(client: PoolClient): Promise
         ('provider_cost_kobo', 'bigint', 'NO'),
         ('customer_price_kobo', 'bigint', 'YES'),
         ('status', 'text', 'NO'),
-        ('created_by', 'uuid', 'NO'),
-        ('approved_by', 'uuid', 'YES'),
+        ('created_by', 'text', 'NO'),
+        ('approved_by', 'text', 'YES'),
         ('created_at', 'timestamp with time zone', 'NO'),
         ('approved_at', 'timestamp with time zone', 'YES'),
         ('pricing_mode', 'text', 'NO')
