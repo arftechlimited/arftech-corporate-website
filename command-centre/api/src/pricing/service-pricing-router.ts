@@ -104,14 +104,25 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const id = randomUUID();
-      await db.query(
-        `INSERT INTO digital_service_price_versions
-          (id, service_code, provider_cost_kobo, customer_price_kobo, pricing_mode, created_by)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
-        [id, code.data, input.data.providerCostKobo, input.data.customerPriceKobo ?? null,
-          input.data.pricingMode, req.principal!.subject],
-      );
-      return res.status(201).json({ id, serviceCode: code.data, pricingMode: input.data.pricingMode, status: "pending" });
+      const version = await db.transaction(async (tx) => {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [code.data]);
+        const versionResult = await tx.query<{ next_version: number | string }>(
+          `SELECT COALESCE(MAX(version), 0) + 1 AS next_version
+           FROM digital_service_price_versions WHERE service_code=$1`,
+          [code.data],
+        );
+        const nextVersion = Number(versionResult.rows[0]?.next_version ?? 1);
+        if (!Number.isSafeInteger(nextVersion) || nextVersion < 1) throw new Error("invalid_service_price_version");
+        await tx.query(
+          `INSERT INTO digital_service_price_versions
+            (id, service_code, provider_cost_kobo, customer_price_kobo, pricing_mode, created_by, version)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
+          [id, code.data, input.data.providerCostKobo, input.data.customerPriceKobo ?? null,
+            input.data.pricingMode, req.principal!.subject, nextVersion],
+        );
+        return nextVersion;
+      });
+      return res.status(201).json({ id, serviceCode: code.data, pricingMode: input.data.pricingMode, version, status: "pending" });
     } catch {
       return res.status(503).json({ error: "pricing_save_failed" });
     }
