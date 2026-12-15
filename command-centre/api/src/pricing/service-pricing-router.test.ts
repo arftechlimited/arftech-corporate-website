@@ -120,6 +120,40 @@ test("a different super-admin can approve a pending price", async () => {
   });
 });
 
+test("Super Admin publishes supplier cost directly using the current category markup", async () => {
+  const statements: string[] = [];
+  const values: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, params = []) => {
+        statements.push(sql); values.push([...params]);
+        if (sql.includes("SELECT s.service_code, s.category_code, c.markup_percent")) {
+          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "IDENTITY", markup_percent: "10" }] };
+        }
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION/cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 10000 }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      id: (await response.clone().json() as { id: string }).id,
+      serviceCode: "BVN_VERIFICATION", providerCostKobo: 10000,
+      markupPercent: 10, customerPriceKobo: 11000, status: "published",
+    });
+    assert.match(statements[1]!, /status='superseded'/);
+    assert.match(statements[2]!, /pricing_mode,status,created_by,approved_by,approved_at/);
+    assert.match(statements[2]!, /'category_markup','approved'/);
+    assert.match(statements[3]!, /service_supplier_cost/);
+    assert.equal(values[2]?.[2], 10000);
+    assert.equal(values[2]?.[3], creator.subject);
+  });
+});
+
 test("Super Admin publishes category markup directly without a second approval", async () => {
   const statements: string[] = [];
   const db = {
