@@ -570,7 +570,11 @@ async function loadServiceCategories(){
   digitalServiceCategories=categories;
   target.innerHTML=categories.length?'<div class="pricing-version-list">'+categories.map(category=>{
    const services=Array.isArray(category.services)?category.services:[];
-   const serviceRows=services.map(service=>'<div class="pricing-service-row"><span>'+esc(service.display_name)+' · '+esc(service.status)+'</span><small>Provider readiness: '+esc(String(service.provider_readiness_status||"unverified").replaceAll("_"," "))+'</small></div>').join("");
+   const serviceRows=services.map(service=>{
+    const costKobo=Number(service.provider_cost_kobo||0);
+    const sellingKobo=service.customer_price_kobo===null||service.customer_price_kobo===undefined?null:Number(service.customer_price_kobo);
+    return '<article class="pricing-service-row"><div><b>'+esc(service.display_name)+'</b><small>'+esc(service.service_code)+' · '+esc(service.status)+' · Provider readiness: '+esc(String(service.provider_readiness_status||"unverified").replaceAll("_"," "))+'</small></div><div class="pricing-numbers"><div><small>Published supplier cost</small><b>'+(costKobo>0?'₦'+(costKobo/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}):'Not set')+'</b></div><div><small>Calculated customer price</small><b>'+(sellingKobo!==null?'₦'+(sellingKobo/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}):'Not published')+'</b></div></div><form class="admin-form" data-service-cost-publish="'+esc(service.service_code)+'"><label>Supplier cost (₦)<input name="providerCostNaira" type="number" min="0.01" max="10000000" step="0.01" required value="'+(costKobo>0?(costKobo/100).toFixed(2):'')+'" placeholder="Enter verified supplier cost"></label><div class="form-actions"><button class="small-button" type="submit">Publish supplier cost</button><span class="form-feedback" role="status"></span></div></form></article>';
+   }).join("");
    return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Current markup</small><b>'+esc(String(category.markup_percent??0))+'%</b></div><div><small>Published by</small><b>'+esc(category.approved_by||"Not recorded")+'</b></div><div><small>Last published</small><b>'+esc(category.approved_at?new Date(category.approved_at).toLocaleString("en-NG"):"Not recorded")+'</b></div></div><form class="admin-form" data-category-markup-publish="'+esc(category.category_code)+'"><label>Markup (%)<input name="markupPercent" type="number" min="0" max="500" step="0.01" required value="'+esc(String(category.markup_percent??0))+'"></label><div class="form-actions"><button class="primary-button" type="submit">Publish markup</button><span class="form-feedback" role="status"></span></div></form><div class="pricing-service-list">'+serviceRows+'</div></article>';
   }).join("")+'</div>':'<div class="empty-state">No digital service categories are configured.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Price list unavailable: '+esc(error.message)+'</div>';}
@@ -607,6 +611,19 @@ document.addEventListener("click",async event=>{
  }catch(error){alert("Activation decision failed: "+error.message);button.disabled=false;}
 });
 document.addEventListener("submit",async event=>{
+ const costForm=event.target.closest("[data-service-cost-publish]");
+ if(costForm){
+  event.preventDefault();
+  const feedback=costForm.querySelector(".form-feedback"),button=costForm.querySelector('button[type="submit"]');
+  const costNaira=Number(new FormData(costForm).get("providerCostNaira"));
+  if(!Number.isFinite(costNaira)||costNaira<=0||costNaira>10000000){feedback.textContent="Enter a valid supplier cost in naira.";return;}
+  const providerCostKobo=Math.round(costNaira*100);
+  if(!confirm("Publish supplier cost ₦"+costNaira.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})+" for "+costForm.dataset.serviceCostPublish+"? The customer price will use the currently published category markup."))return;
+  button.disabled=true;feedback.textContent="Publishing supplier cost…";
+  try{const result=await api("/api/admin/service-pricing/"+encodeURIComponent(costForm.dataset.serviceCostPublish)+"/cost",{method:"POST",body:JSON.stringify({providerCostKobo})});feedback.textContent="Published. Customer price: ₦"+(result.customerPriceKobo/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});await loadServiceCategories();}
+  catch(error){feedback.textContent="Publish failed: "+error.message;button.disabled=false;}
+  return;
+ }
  const form=event.target.closest("[data-category-markup-publish]");if(!form)return;
  event.preventDefault();
  const feedback=form.querySelector(".form-feedback"),button=form.querySelector('button[type="submit"]');
