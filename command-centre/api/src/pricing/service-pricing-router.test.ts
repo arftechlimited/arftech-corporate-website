@@ -424,7 +424,7 @@ test("internal pricing sync requires its secret and filters out services not ind
   let sql = "";
   const db = { query: async (statement: string) => { sql = statement; return { rows: [{
     service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "20000",
-    approved_at: "2026-12-04T12:00:00.000Z",
+    version: 1, approved_at: "2026-12-04T12:00:00.000Z",
   }] }; }, transaction: async () => ({ rows: [] }) };
   await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
     const denied = await fetch(url + "/");
@@ -435,7 +435,7 @@ test("internal pricing sync requires its secret and filters out services not ind
     const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
     assert.deepEqual(body.prices[0], {
       service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: 20000,
-      approved_at: "2026-12-04T12:00:00.000Z",
+      version: 1, approved_at: "2026-12-04T12:00:00.000Z",
     });
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
     assert.match(sql, /INNER JOIN digital_service_catalog/);
