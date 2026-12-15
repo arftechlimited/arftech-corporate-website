@@ -7,6 +7,7 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
+  RUNTIME_TEST_MODE?: string;
   [key: string]: unknown;
 }
 
@@ -118,6 +119,19 @@ export default {
           });
         }
         return await env.PLATFORM_API.fetch(request);
+      }
+      // Test-only probe. RUNTIME_TEST_MODE is set exclusively in the isolated
+      // runtime-test Worker config, never on production or candidate Workers.
+      if (
+        env.RUNTIME_TEST_MODE === "true" &&
+        request.method === "GET" &&
+        new URL(request.url).pathname === "/__runtime/oidc-fetch"
+      ) {
+        await getApiHandler(env);
+        return Response.json({
+          status: "ok",
+          oidcProviderFetchBound: typeof getOidcProviderFetch() === "function",
+        }, { headers: { "Cache-Control": "no-store" } });
       }
       const handler = await getApiHandler(env);
       const response = await handler(request);
