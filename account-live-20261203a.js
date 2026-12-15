@@ -869,6 +869,15 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
       price.className = "data-plan-price";
       price.textContent = money(Number(plan.amount_kobo) / 100);
       item.append(details, price);
+      if (plan.purchase_enabled !== false) {
+        const choose = document.createElement("button");
+        choose.type = "button";
+        choose.className = "account-action data-plan-quick-select";
+        choose.textContent = "Choose bundle";
+        choose.dataset.dataNetwork = network.key;
+        choose.dataset.dataPlan = plan.code;
+        item.append(choose);
+      }
       list.append(item);
     }
     category.append(categoryTitle, list);
@@ -931,8 +940,18 @@ function ensureDataCheckoutControls() {
   form.append(recipient, networkControl.wrap, categoryControl.wrap, planControl.wrap, button, note);
   const catalogue = document.querySelector("#data-network-catalogues");
   panel.insertBefore(form, catalogue || null);
-  networkSelect.addEventListener("change", () => populateDataCategoryOptions());
-  categorySelect.addEventListener("change", () => populateDataPlanOptions());
+  networkSelect.addEventListener("change", () => {
+    populateDataCategoryOptions();
+    recipient.hidden = true;
+  });
+  categorySelect.addEventListener("change", () => {
+    populateDataPlanOptions();
+    recipient.hidden = true;
+  });
+  planSelect.addEventListener("change", () => {
+    const selected = DATA_PLAN_LOOKUP.get(planSelect.value);
+    recipient.hidden = !selected || selected.plan.purchase_enabled === false;
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const selected = DATA_PLAN_LOOKUP.get(planSelect.value);
@@ -1069,9 +1088,34 @@ async function loadCustomerDataPlans() {
       tabs.append(tab); return card;
     });
     grid.prepend(tabs);
+    grid.onclick = event => {
+      const button = event.target.closest("[data-data-network][data-data-plan]");
+      if (!button) return;
+      const networkSelect = document.querySelector("#data-network-select");
+      const categorySelect = document.querySelector("#data-category-select");
+      const planSelect = document.querySelector("#data-plan-select");
+      const mobile = document.querySelector("#data-mobile");
+      if (!networkSelect || !categorySelect || !planSelect) return;
+      networkSelect.value = button.dataset.dataNetwork;
+      populateDataCategoryOptions();
+      categorySelect.value = "data";
+      populateDataPlanOptions();
+      const key = ["data", button.dataset.dataNetwork, button.dataset.dataPlan].join("::");
+      if (!DATA_PLAN_LOOKUP.has(key)) return;
+      planSelect.value = key;
+      planSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      document.querySelector("#data-checkout-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      mobile?.focus({ preventScroll: true });
+    };
     const totalRegular = results.reduce((sum, result) => sum + result.regularPlans.length, 0);
     const purchasable = results.reduce((sum, result) => sum + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length, 0);
-    showSectionNote("#data-catalogue-note", totalRegular + " data bundles loaded. " + purchasable + " currently available to purchase; other bundles remain visible while provider verification is pending.", totalRegular ? "success" : "error");
+    const failedNetworks = results.filter(result => result.error).map(result => result.network.label);
+    const summary = totalRegular
+      ? totalRegular + " data bundles loaded. " + purchasable + " currently available to purchase; other bundles remain visible while provider verification is pending."
+      : failedNetworks.length
+        ? "We could not retrieve the data catalogue for " + failedNetworks.join(", ") + ". Open a network below to see its error, then refresh to retry. No wallet funds were used."
+        : "The supplier returned no current data bundles. Please refresh later. No wallet funds were used.";
+    showSectionNote("#data-catalogue-note", summary, totalRegular ? "success" : "error");
   } finally { if (refresh) refresh.disabled = false; }
 }
 document.querySelector("#data-plans-refresh")?.addEventListener("click", loadCustomerDataPlans);
