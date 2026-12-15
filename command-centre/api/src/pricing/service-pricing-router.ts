@@ -196,7 +196,16 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                   'provider_evidence_reference', s.provider_evidence_reference,
                   'provider_readiness_verified_by', s.provider_readiness_verified_by,
                   'provider_readiness_verified_at', s.provider_readiness_verified_at,
-                  'provider_readiness_review_note', s.provider_readiness_review_note
+                  'provider_readiness_review_note', s.provider_readiness_review_note,
+                  'provider_cost_kobo', (SELECT p.provider_cost_kobo FROM digital_service_price_versions p
+                    WHERE p.service_code=s.service_code AND p.status='approved'
+                    ORDER BY p.approved_at DESC LIMIT 1),
+                  'customer_price_kobo', (SELECT CASE
+                    WHEN p.pricing_mode='fixed_override' THEN p.customer_price_kobo
+                    WHEN p.pricing_mode='category_markup' THEN ROUND(p.provider_cost_kobo * (1 + c.markup_percent / 100.0))::bigint
+                    END FROM digital_service_price_versions p
+                    WHERE p.service_code=s.service_code AND p.status='approved'
+                    ORDER BY p.approved_at DESC LIMIT 1)
                 ) ORDER BY s.display_name) FILTER (WHERE s.service_code IS NOT NULL), '[]'::json) AS services
          FROM digital_service_categories c
          LEFT JOIN digital_service_catalog s ON s.category_code = c.category_code
