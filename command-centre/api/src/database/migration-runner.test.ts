@@ -6,13 +6,18 @@ import { join } from "node:path";
 import type { Pool, PoolClient, QueryResult } from "pg";
 import { isLegacyMigrationApplied, LEGACY_MIGRATION_ALIASES, runMigrations } from "./migration-runner.js";
 
-function fakePool(existing: Array<{ name: string; checksum: string }> = [], historicalApprovalEscalationSchemaPresent = false, historicalCrmQuotationsSchemaPresent = false, crmQuotationsAlreadyExist = false) {
+function fakePool(existing: Array<{ name: string; checksum: string }> = [], historicalApprovalEscalationSchemaPresent = false, historicalCrmQuotationsSchemaPresent = false, crmQuotationsAlreadyExist = false, categoryMarkupSchemaPresent = false) {
   const calls: string[] = [];
   let history = [...existing];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push(sql.trim().split(/\s+/).slice(0, 4).join(" "));
       if (sql.includes("SELECT name, checksum FROM schema_migrations")) return { rows: history };
+      if (sql.includes("category_markup_pricing_schema")) return { rows: [{
+        matching_columns: categoryMarkupSchemaPresent ? 11 : 10,
+        matching_constraints: categoryMarkupSchemaPresent ? 2 : 1,
+        invalid_rows: "0",
+      }] };
       if (sql.includes("historical_crm_quotations_schema")) return { rows: [{
         matching_columns: historicalCrmQuotationsSchemaPresent ? 21 : 20,
         matching_indexes: historicalCrmQuotationsSchemaPresent ? 2 : 1,
@@ -56,6 +61,26 @@ test("migration runner accepts historical CRM quotations only when the complete 
     const freshResult = await runMigrations(fresh.pool, { directory });
     assert.deepEqual(freshResult.applied, [name]);
     assert.deepEqual(freshResult.alreadyApplied, []);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("migration runner skips category markup migration only when the complete post-migration schema is verified", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "arftech-migrations-"));
+  try {
+    const name = "0049_category_markup_price_calculation.sql";
+    await writeFile(join(directory, name), "ALTER TABLE digital_service_price_versions ADD CONSTRAINT digital_service_price_versions_service_code_fkey FOREIGN KEY (service_code) REFERENCES digital_service_catalog(service_code);");
+
+    const verified = fakePool([], false, false, false, true);
+    const result = await runMigrations(verified.pool, { directory });
+    assert.deepEqual(result.applied, []);
+    assert.deepEqual(result.alreadyApplied, [name]);
+
+    const incomplete = fakePool([], false, false, false, false);
+    const incompleteResult = await runMigrations(incomplete.pool, { directory });
+    assert.deepEqual(incompleteResult.applied, [name]);
+    assert.deepEqual(incompleteResult.alreadyApplied, []);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
