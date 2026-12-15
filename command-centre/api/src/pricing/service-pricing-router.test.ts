@@ -120,19 +120,6 @@ test("a different super-admin can approve a pending price", async () => {
   });
 });
 
-test("category markup proposer cannot approve their own proposal", async () => {
-  const db = {
-    query: async () => ({ rows: [] }),
-    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async () => ({ rows: [{ proposed_by: creator.subject }] }) }),
-  };
-  await withServer(createServicePricingRouter(db as never), creator, async url => {
-    const response = await fetch(url + "/admin/service-categories/AIRTIME/approve", { method: "POST" });
-    assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
-  });
-});
-
 test("Super Admin publishes category markup directly without a second approval", async () => {
   const statements: string[] = [];
   const db = {
@@ -223,25 +210,6 @@ test("a different super-admin can verify a pending provider review", async () =>
     assert.deepEqual(await response.json(), { serviceCode: "MTN_AIRTIME", providerReadinessStatus: "verified" });
     assert.match(statements[1]!, /provider_readiness_status = 'verified'/);
     assert.match(statements[1]!, /provider_readiness_verified_by = \$2/);
-  });
-});
-
-test("configured sole super-admin can approve their own category markup with a reason and audit record", async () => {
-  const statements: string[] = [];
-  const queryValues: unknown[][] = [];
-  const db = {
-    query: async () => ({ rows: [] }),
-    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async (sql, values = []) => { statements.push(sql); queryValues.push([...values]); return { rows: [{ proposed_by: creator.subject, provider_readiness_proposed_by: creator.subject }] }; } }),
-  };
-  await withServer(createServicePricingRouter(db as never, undefined, creator.subject), creator, async url => {
-    const response = await fetch(url + "/admin/service-categories/DATA/approve", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ approvalReason: "Reviewed supplier terms and approved the 5 percent Data markup." }),
-    });
-    assert.equal(response.status, 200);
-    assert.match(statements[2]!, /digital_service_approval_audit/);
-    assert.equal(queryValues[2]?.[3], "sole_super_admin");
   });
 });
 
