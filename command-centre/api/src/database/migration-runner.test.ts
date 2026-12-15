@@ -16,8 +16,8 @@ function fakePool(existing: Array<{ name: string; checksum: string }> = [], hist
       if (sql.includes("category_markup_pricing_schema")) return { rows: [{
         matching_columns: categoryMarkupSchemaPresent ? 11 : 10,
         matching_constraints: categoryMarkupSchemaPresent ? 2 : 1,
-        invalid_rows: "0",
       }] };
+      if (sql.includes("FROM public.digital_service_price_versions")) return { rows: [{ invalid_rows: "0" }] };
       if (sql.includes("historical_crm_quotations_schema")) return { rows: [{
         matching_columns: historicalCrmQuotationsSchemaPresent ? 21 : 20,
         matching_indexes: historicalCrmQuotationsSchemaPresent ? 2 : 1,
