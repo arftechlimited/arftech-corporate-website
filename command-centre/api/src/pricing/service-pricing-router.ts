@@ -161,24 +161,39 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     }
   });
 
+  // Publish category markup directly from the Super Admin price list.
+  // Provider verification and service activation remain separate controls.
   router.post("/admin/service-categories/:categoryCode/markup", requireAnyRole("super_admin"), async (req, res) => {
     const code = z.string().regex(/^[A-Z_]{2,40}$/).safeParse(String(req.params.categoryCode ?? ""));
     const markup = z.number().finite().min(0).max(500).safeParse(req.body?.markupPercent);
     if (!code.success || !markup.success) return res.status(400).json({ error: "invalid_category_markup" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const result = await db.query(
-        `UPDATE digital_service_categories
-         SET proposed_markup_percent = $2, proposed_by = $3, proposed_at = now(),
-             status = CASE WHEN status = 'approved' THEN 'approved' ELSE 'pending' END, updated_at = now()
-         WHERE category_code = $1
-         RETURNING category_code, proposed_markup_percent, status`,
-        [code.data, markup.data, req.principal!.subject],
-      );
-      if (!result.rows[0]) return res.status(404).json({ error: "service_category_not_found" });
-      return res.status(201).json({ ...result.rows[0] });
+      const published = await db.transaction(async (tx) => {
+        const current = await tx.query<{ category_code: string; markup_percent: number | string }>(
+          `SELECT category_code, markup_percent FROM digital_service_categories WHERE category_code = $1 FOR UPDATE`,
+          [code.data],
+        );
+        if (!current.rows[0]) return null;
+        await tx.query(
+          `UPDATE digital_service_categories
+           SET markup_percent = $2, proposed_markup_percent = NULL, proposed_by = NULL, proposed_at = NULL,
+               approved_by = $3, approved_at = now(), updated_at = now()
+           WHERE category_code = $1`,
+          [code.data, markup.data, req.principal!.subject],
+        );
+        await tx.query(
+          `INSERT INTO digital_service_approval_audit
+            (resource_type, resource_code, proposed_by, approved_by, approval_mode, reason)
+           VALUES ('category_markup', $1, $2, $2, 'sole_super_admin', $3)`,
+          [code.data, req.principal!.subject, "Super Admin directly published category markup"],
+        );
+        return { categoryCode: code.data, previousMarkupPercent: Number(current.rows[0].markup_percent), markupPercent: markup.data };
+      });
+      if (!published) return res.status(404).json({ error: "service_category_not_found" });
+      return res.status(200).json({ ...published, status: "published" });
     } catch {
-      return res.status(503).json({ error: "category_markup_proposal_failed" });
+      return res.status(503).json({ error: "category_markup_publish_failed" });
     }
   });
 
