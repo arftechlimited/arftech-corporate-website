@@ -26,7 +26,8 @@ const pages={
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
  "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
- "digital-pricing":["Digital Services Price Control","Versioned supplier costs, customer prices and independent approval."]
+ "digital-pricing":["Digital Services Price Control","Versioned supplier costs, customer prices and independent approval."],
+ "digital-activation":["Digital Services Activation","Submit eligible airtime and data services for Admin activation approval."]
 };
 const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
@@ -48,6 +49,7 @@ if(inviteToken){
 }
 
 function setView(key){
+ if(key==="digital-activation"&&!(currentUser&&currentUser.roles.includes("staff"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Digital service activation requests are available to authorised staff.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Sign in with an authorised staff account to submit an activation request.</p></section>';return;}
  if(key==="approvals"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="The Approvals workspace is restricted to administrators.";$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only authorised administrators can view or decide approval requests.</p></section>';return;}
  if(key==="customer-addresses"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer saved addresses are available only to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">This customer information is limited to authorised super administrators.</p></section>';return;}
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
@@ -64,6 +66,7 @@ function setView(key){
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView()+window.airtimeDataPricingPanel(); loadDigitalServicePricing(); loadServiceCategories(); window.loadAirtimeDataPricing(); }
+ else if(key==="digital-activation"){ view.innerHTML=digitalActivationView(); loadDigitalActivationCatalog(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); loadServiceCategories(); loadServiceApprovalAudit(); loadServiceActivationRequests(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
@@ -474,6 +477,27 @@ function supplierCatalogueQualityIssues(name,code,amount,category){
  }
  return issues;
 }
+function digitalActivationView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · STAFF WORKFLOW</div><h2>Request service activation</h2><p class="panel-sub">Staff can request activation only after provider readiness and category pricing are approved. Final activation remains with the Admin approval queue.</p></div><button class="primary-button" id="refreshDigitalActivation" type="button">Refresh services</button></div><section class="panel"><h3>Airtime and data services</h3><div id="digitalActivationRows" class="directory-wrap"><div class="empty-state">Loading eligible services…</div></div></section><p class="note">This workspace cannot verify providers, change prices, approve requests or activate services. Those controls remain restricted to super administrators.</p>';
+}
+async function loadDigitalActivationCatalog(){
+ const target=$("#digitalActivationRows");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading service readiness…</div>';
+ try{
+  const data=await api("/api/admin/service-activation-catalog");
+  const rows=Array.isArray(data.services)?data.services:[];
+  target.innerHTML=rows.length?'<div class="pricing-version-list">'+rows.map(service=>{
+   const status=String(service.status||"disabled");
+   const readiness=String(service.provider_readiness_status||"unverified");
+   const categoryReady=service.category_status==="approved";
+   const eligible=status==="disabled"&&readiness==="verified"&&categoryReady;
+   const action=eligible?'<button type="button" class="small-button" data-request-service-activation="'+esc(service.service_code)+'">Request activation</button>':status==="pending"?'<span class="pricing-status pending">AWAITING ADMIN APPROVAL</span>':status==="active"?'<span class="pricing-status approved">ACTIVE</span>':'<span class="muted-text">Not eligible for activation request</span>';
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(service.display_name)+'</b><small>'+esc(service.service_code)+' · '+esc(service.category_code)+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Provider readiness</small><b>'+esc(readiness.replaceAll("_"," ")) +'</b></div><div><small>Category approval</small><b>'+(categoryReady?"Approved":"Not approved")+'</b></div></div><div class="form-actions">'+action+'</div></article>';
+  }).join("")+'</div>':'<div class="empty-state">No digital services are configured.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Digital service activation list unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",event=>{if(event.target.closest("#refreshDigitalActivation"))loadDigitalActivationCatalog();});
+
 function digitalPricingView(){
  if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
  return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · COMMERCIAL CONTROL</div><h2>Price versions & approval</h2><p class="panel-sub">Create a proposed supplier-cost and customer-price version. Approved versions are the only versions exposed by the private pricing feed.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh prices</button></div>'+
@@ -647,7 +671,7 @@ document.addEventListener("click",async event=>{
  if(request){
   if(!confirm("Request activation? Provider readiness must already be verified."))return;
   request.disabled=true;
-  try{await api("/api/admin/service-catalog/"+encodeURIComponent(request.dataset.requestServiceActivation)+"/request-activation",{method:"POST"});await loadServiceCategories();}
+  try{await api("/api/admin/service-catalog/"+encodeURIComponent(request.dataset.requestServiceActivation)+"/request-activation",{method:"POST"});if($("#digitalActivationRows"))await loadDigitalActivationCatalog();else await loadServiceCategories();}
   catch(error){alert("Activation request blocked: "+error.message);request.disabled=false;}
   return;
  }
@@ -1328,6 +1352,7 @@ function setAuthenticated(user){
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".store-fulfilment-only").forEach(el=>el.hidden=!(user&&user.roles.some(r=>["super_admin","executive","division_lead","staff"].includes(r))));
  document.querySelectorAll(".pricing-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
+ document.querySelectorAll(".activation-only").forEach(el=>el.hidden=!(user&&user.roles.includes("staff")));
  document.querySelectorAll(".customer-addresses-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
 }
 async function refreshIdentity(){
