@@ -185,6 +185,8 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
     assert.equal(body.airtime_fixed_zero_policy.enabled, true);
     assert.equal(body.airtime_fixed_zero_policy.markup_basis_points, 0);
     assert.equal(body.airtime_fixed_zero_policy.policy_version, 12);
+    assert.equal(body.airtime_fixed_zero_policy.networks.length, 4);
+    assert.deepEqual(new Set(body.airtime_fixed_zero_policy.networks.map(x => x.network_code)), new Set(["100", "101", "102", "103"]));
     assert.equal(body.airtime_fixed_zero_policy.networks.find(x => x.network_code === "101")?.provider_readiness_status, "pending_review");
     assert.equal(body.data_markup_policy.enabled, true);
     assert.equal(body.data_markup_policy.markup_basis_points, 500);
