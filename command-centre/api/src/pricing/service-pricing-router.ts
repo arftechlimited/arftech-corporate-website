@@ -698,7 +698,7 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
            AND s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'
            AND c.status = 'approved' AND c.approved_at IS NOT NULL
            AND (p.pricing_mode = 'fixed_override'
-             OR (p.pricing_mode = 'category_markup' AND c.markup_percent IS NOT NULL))
+             OR (p.pricing_mode = 'category_markup' AND p.markup_percent_snapshot IS NOT NULL))
          ORDER BY p.service_code, p.version DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
