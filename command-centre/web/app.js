@@ -26,7 +26,7 @@ const pages={
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
  "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
- "digital-pricing":["Digital Services Price Control","Versioned supplier costs, customer prices and independent approval."],
+ "digital-pricing":["Digital Services Price List","Published category markup and calculated service prices; provider verification and activation remain separate."],
  "digital-activation":["Digital Services Activation","Submit eligible airtime and data services for Admin activation approval."]
 };
 const $=s=>document.querySelector(s);
