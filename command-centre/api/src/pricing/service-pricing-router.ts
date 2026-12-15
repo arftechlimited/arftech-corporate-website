@@ -43,6 +43,53 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     }
   });
 
+  // Super Admin publishes the supplier cost for a service under its category markup.
+  // This creates the active category_markup price version directly; no second approval is used.
+  router.post("/admin/service-pricing/:serviceCode/cost", requireAnyRole("super_admin"), async (req, res) => {
+    const code = serviceCode(String(req.params.serviceCode ?? ""));
+    const cost = z.number().int().positive().max(1000000000).safeParse(req.body?.providerCostKobo);
+    if (!code.success || !cost.success) return res.status(400).json({ error: "invalid_supplier_cost" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const published = await db.transaction(async (tx) => {
+        const service = await tx.query<{ service_code: string; category_code: string; markup_percent: number | string }>(
+          `SELECT s.service_code, s.category_code, c.markup_percent
+           FROM digital_service_catalog s
+           JOIN digital_service_categories c ON c.category_code=s.category_code
+           WHERE s.service_code=$1 FOR UPDATE OF s,c`,
+          [code.data],
+        );
+        const row = service.rows[0];
+        if (!row) return null;
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [code.data]);
+        await tx.query(
+          `UPDATE digital_service_price_versions SET status='superseded'
+           WHERE service_code=$1 AND status='approved'`,
+          [code.data],
+        );
+        const id = randomUUID();
+        await tx.query(
+          `INSERT INTO digital_service_price_versions
+           (id,service_code,provider_cost_kobo,customer_price_kobo,pricing_mode,status,created_by,approved_by,approved_at)
+           VALUES ($1::uuid,$2,$3,NULL,'category_markup','approved',$4,$4,now())`,
+          [id, code.data, cost.data, req.principal!.subject],
+        );
+        await tx.query(
+          `INSERT INTO digital_service_approval_audit
+           (resource_type,resource_code,proposed_by,approved_by,approval_mode,reason)
+           VALUES ('service_supplier_cost',$1,$2,$2,'sole_super_admin',$3)`,
+          [code.data, req.principal!.subject, "Super Admin published supplier cost; customer price uses published category markup"],
+        );
+        const customerPriceKobo = Math.round(cost.data * (1 + Number(row.markup_percent) / 100));
+        return { id, serviceCode: code.data, providerCostKobo: cost.data, markupPercent: Number(row.markup_percent), customerPriceKobo };
+      });
+      if (!published) return res.status(404).json({ error: "digital_service_not_found" });
+      return res.status(200).json({ ...published, status: "published" });
+    } catch {
+      return res.status(503).json({ error: "supplier_cost_publish_failed" });
+    }
+  });
+
   router.post("/admin/service-pricing/:serviceCode", requireAnyRole("super_admin"), async (req, res) => {
     const code = serviceCode(String(req.params.serviceCode ?? ""));
     const input = PriceInput.safeParse(req.body);
