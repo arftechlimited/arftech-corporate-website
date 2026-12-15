@@ -6,13 +6,21 @@ import { join } from "node:path";
 import type { Pool, PoolClient, QueryResult } from "pg";
 import { isLegacyMigrationApplied, LEGACY_MIGRATION_ALIASES, runMigrations } from "./migration-runner.js";
 
-function fakePool(existing: Array<{ name: string; checksum: string }> = [], historicalApprovalEscalationSchemaPresent = false) {
+function fakePool(existing: Array<{ name: string; checksum: string }> = [], historicalApprovalEscalationSchemaPresent = false, historicalCrmQuotationsSchemaPresent = false, crmQuotationsAlreadyExist = false) {
   const calls: string[] = [];
   let history = [...existing];
   const client = {
     query: async (sql: string, values: unknown[] = []) => {
       calls.push(sql.trim().split(/\s+/).slice(0, 4).join(" "));
       if (sql.includes("SELECT name, checksum FROM schema_migrations")) return { rows: history };
+      if (sql.includes("historical_crm_quotations_schema")) return { rows: [{
+        matching_columns: historicalCrmQuotationsSchemaPresent ? 21 : 20,
+        matching_indexes: historicalCrmQuotationsSchemaPresent ? 2 : 1,
+        matching_constraints: historicalCrmQuotationsSchemaPresent ? 9 : 8,
+      }] };
+      if (sql.includes("CREATE TABLE crm_quotations") && crmQuotationsAlreadyExist) {
+        throw new Error('relation "crm_quotations" already exists');
+      }
       if (sql.includes("matching_constraints")) return { rows: [{ matching_constraints: historicalApprovalEscalationSchemaPresent ? 3 : 2, matching_comment: historicalApprovalEscalationSchemaPresent }] };
       if (sql.includes("INSERT INTO schema_migrations")) {
         history.push({ name: String(values[0]), checksum: String(values[1]) });
@@ -24,6 +32,34 @@ function fakePool(existing: Array<{ name: string; checksum: string }> = [], hist
   const pool = { connect: async () => client } as unknown as Pick<Pool, "connect">;
   return { pool, calls, history };
 }
+
+test("migration runner accepts historical CRM quotations only when the complete schema is verified", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "arftech-migrations-"));
+  try {
+    const name = "0031_crm_quotations.sql";
+    await writeFile(join(directory, name), "CREATE TABLE crm_quotations (id uuid PRIMARY KEY);");
+    const historicalChecksum = "c5de1d3705b07f8a07d91933d2a8b511b7b9a7bb0e58631701efb55ed0632be2";
+    const legacy = { name: "0030_crm_quotations.sql", checksum: historicalChecksum };
+
+    const verified = fakePool([legacy], false, true);
+    const result = await runMigrations(verified.pool, { directory });
+    assert.deepEqual(result.applied, []);
+    assert.deepEqual(result.alreadyApplied, [name]);
+
+    const incomplete = fakePool([legacy], false, false, true);
+    await assert.rejects(
+      runMigrations(incomplete.pool, { directory }),
+      /Historical CRM quotations schema verification failed/,
+    );
+
+    const fresh = fakePool();
+    const freshResult = await runMigrations(fresh.pool, { directory });
+    assert.deepEqual(freshResult.applied, [name]);
+    assert.deepEqual(freshResult.alreadyApplied, []);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("migration runner applies files once and records checksums", async () => {
   const directory = await mkdtemp(join(tmpdir(), "arftech-migrations-"));

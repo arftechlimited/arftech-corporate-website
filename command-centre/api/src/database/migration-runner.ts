@@ -23,6 +23,54 @@ export interface MigrationRunResult {
 // schema_migrations. Each pinned checksum must match BOTH the recorded legacy
 // row and the current migration file before the runner skips that file.
 export const LEGACY_MIGRATION_ALIASES: Record<string, { legacyName: string; checksum: string }> = {
+  "0032_crm_quotation_customer_response.sql": {
+    legacyName: "0031_crm_quotation_customer_response.sql",
+    checksum: "b084ebcf4b2ecc2798c409c7ede7752745ef4ffd95d1e06bf2e2222748d87923",
+  },
+  "0033_crm_quotation_revisions.sql": {
+    legacyName: "0032_crm_quotation_revisions.sql",
+    checksum: "bb007bd3e9243d7756d577a7e2402c5f8eb6d118b0f0b0f9ee3fe20f656e8fb1",
+  },
+  "0034_crm_orders.sql": {
+    legacyName: "0033_crm_orders.sql",
+    checksum: "7ffad79dcc9691a3f399ff8d1761110df34b8568173b8c0e72de9822edcad7f0",
+  },
+  "0035_crm_order_updates.sql": {
+    legacyName: "0034_crm_order_updates.sql",
+    checksum: "9d94294a75e0b046bb9de19d44fa7f5397fa548ce6360a4d116d8b8a8ee4d239",
+  },
+  "0036_crm_order_assignment.sql": {
+    legacyName: "0035_crm_order_assignment.sql",
+    checksum: "77cb9bf8a2108567781f4dca1c8a061c2d14a36db8ec2577db174467ea28543a",
+  },
+  "0037_crm_order_fulfilment_checklist.sql": {
+    legacyName: "0036_crm_order_fulfilment_checklist.sql",
+    checksum: "bb571cacd3cd809bb181272f081d57af7fb1f811c939c6678a50cfbb23c91bf2",
+  },
+  "0038_crm_order_delivery_details.sql": {
+    legacyName: "0037_crm_order_delivery_details.sql",
+    checksum: "da43e08a25dea672366632c97ffa07d57cf16ff70f9518c1bc2b641b282196f7",
+  },
+  "0039_crm_order_dispatch.sql": {
+    legacyName: "0038_crm_order_dispatch.sql",
+    checksum: "99ba4734db879a438eb80fe91b44e7c52ba5efee2fe1d24d79b8365ed5b3e42e",
+  },
+  "0040_crm_order_delivery_confirmation.sql": {
+    legacyName: "0039_crm_order_delivery_confirmation.sql",
+    checksum: "54a5fea816c8ca977640ecba9a7a124b3a4098201f19524620fc7d7ed5ffc5b9",
+  },
+  "0041_crm_order_closure.sql": {
+    legacyName: "0040_crm_order_closure.sql",
+    checksum: "55730b09f6899b9111063e10f3f8ebe367630572dd5969ff9a7ef9eafcf31245",
+  },
+  "0042_crm_order_cases.sql": {
+    legacyName: "0041_crm_order_cases.sql",
+    checksum: "8a58c82a009df666b9ed180ecb2dde57fd36eada567d66ed00a5cce30083d9a9",
+  },
+  "0043_crm_support_tickets.sql": {
+    legacyName: "0042_crm_support_tickets.sql",
+    checksum: "698406f080ae9d92fe75ebbd8a4d47d9f3867a2e75ab7c40e9469f5b934b12b4",
+  },
   "0044_crm_support_communications.sql": {
     legacyName: "0043_crm_support_communications.sql",
     checksum: "618b76c939812d4cc0debe0a596dc2bd92bd96df24ecb6a5bf29114cf1f6045f",
@@ -63,6 +111,81 @@ export function isLegacyMigrationApplied(
 interface AppliedMigration {
   name: string;
   checksum: string;
+}
+
+const HISTORICAL_CRM_QUOTATIONS_CHECKSUM =
+  "c5de1d3705b07f8a07d91933d2a8b511b7b9a7bb0e58631701efb55ed0632be2";
+
+async function isHistoricalCrmQuotationsSchemaPresent(client: PoolClient): Promise<boolean> {
+  const result = await client.query<{
+    matching_columns: number;
+    matching_indexes: number;
+    matching_constraints: number;
+  }>(`
+    /* historical_crm_quotations_schema */
+    WITH expected_columns(column_name, data_type, is_nullable) AS (
+      VALUES
+        ('id', 'uuid', 'NO'),
+        ('organisation_id', 'uuid', 'NO'),
+        ('enquiry_id', 'uuid', 'NO'),
+        ('quote_number', 'character varying', 'NO'),
+        ('customer_name', 'character varying', 'NO'),
+        ('customer_email', 'character varying', 'NO'),
+        ('currency', 'character', 'NO'),
+        ('items', 'jsonb', 'NO'),
+        ('subtotal', 'numeric', 'NO'),
+        ('discount_amount', 'numeric', 'NO'),
+        ('delivery_fee', 'numeric', 'NO'),
+        ('tax_amount', 'numeric', 'NO'),
+        ('total_amount', 'numeric', 'NO'),
+        ('notes', 'text', 'YES'),
+        ('valid_until', 'date', 'YES'),
+        ('status', 'character varying', 'NO'),
+        ('created_by_user_id', 'uuid', 'NO'),
+        ('approved_by_user_id', 'uuid', 'YES'),
+        ('sent_at', 'timestamp with time zone', 'YES'),
+        ('created_at', 'timestamp with time zone', 'NO'),
+        ('updated_at', 'timestamp with time zone', 'NO')
+    )
+    SELECT
+      (SELECT count(*)::int
+       FROM information_schema.columns actual
+       JOIN expected_columns expected
+         ON expected.column_name = actual.column_name
+        AND expected.data_type = actual.data_type
+        AND expected.is_nullable = actual.is_nullable
+       WHERE actual.table_schema = 'public'
+         AND actual.table_name = 'crm_quotations') AS matching_columns,
+      (SELECT count(*)::int
+       FROM pg_indexes
+       WHERE schemaname = 'public'
+         AND tablename = 'crm_quotations'
+         AND indexname = ANY($1::text[])) AS matching_indexes,
+      (SELECT count(*)::int
+       FROM pg_constraint
+       WHERE conrelid = to_regclass('public.crm_quotations')
+         AND conname = ANY($2::text[])) AS matching_constraints
+  `, [
+    ["idx_crm_quotations_enquiry", "idx_crm_quotations_status"],
+    [
+      "crm_quotations_pkey",
+      "crm_quotations_number_unique",
+      "crm_quotations_items_array",
+      "crm_quotations_total_valid",
+      "crm_quotations_discount_within_subtotal",
+      "crm_quotations_organisation_id_fkey",
+      "fk_crm_quotations_enquiry_org",
+      "fk_crm_quotations_creator_membership",
+      "fk_crm_quotations_approver_membership",
+    ],
+  ]);
+  const schema = result.rows[0];
+  return Boolean(
+    schema &&
+    schema.matching_columns === 21 &&
+    schema.matching_indexes === 2 &&
+    schema.matching_constraints === 9
+  );
 }
 
 const HISTORICAL_APPROVAL_POLICIES_CHECKSUM =
@@ -475,6 +598,18 @@ export async function runMigrations(pool: Pick<Pool, "connect">, options: Migrat
       const sql = await readFile(join(options.directory, name), "utf8");
       const checksum = createHash("sha256").update(sql).digest("hex");
       const previous = known.get(name);
+
+      if (!previous && name === "0031_crm_quotations.sql" &&
+          known.has("0030_crm_quotations.sql")) {
+        if (known.get("0030_crm_quotations.sql") !== HISTORICAL_CRM_QUOTATIONS_CHECKSUM) {
+          throw new Error("Historical CRM quotations migration checksum mismatch: 0030_crm_quotations.sql");
+        }
+        if (!(await isHistoricalCrmQuotationsSchemaPresent(client))) {
+          throw new Error("Historical CRM quotations schema verification failed: 0030_crm_quotations.sql");
+        }
+        alreadyApplied.push(name);
+        continue;
+      }
 
       if (!previous && isLegacyMigrationApplied(name, checksum, known)) {
         alreadyApplied.push(name);
