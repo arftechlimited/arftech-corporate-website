@@ -1319,22 +1319,40 @@ function setAuthenticated(user){
  document.querySelectorAll(".customer-addresses-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
 }
 async function refreshIdentity(){
+ let identity;
  try{
-  const data=await api("/api/me");setAuthenticated(data);
-  $("#connectionTitle").textContent="Secure session active";
-  $("#connectionText").textContent="Signed in. Access is determined by current organisation membership and server-side roles.";
-  $("#connectionStatus").textContent="AUTHENTICATED";$("#connectionStatus").style.color="#a5d6a7";$(".connection-dot").style.background="#8fc99a";
-  if(data.roles.includes("super_admin")||data.roles.includes("executive")) await loadExecutiveOverview();
-  await refreshNotificationCount();
+  identity=await api("/api/me");
  }catch(error){
   setAuthenticated(null);
   $("#notificationBadge").hidden=true;
-  executiveOverviewData = null;
+  executiveOverviewData=null;
+  $("#connectionStatus").textContent="SIGN-IN REQUIRED";
+  $("#connectionStatus").style.color="";
+  $(".connection-dot").style.background="";
   if(error.message==="identity_provider_not_configured"||error.message.includes("Failed to fetch")){
    $("#connectionTitle").textContent="Secure sign-in is not connected";
-   $("#connectionText").textContent="The interface needs the Command Centre API and identity provider behind the same trusted origin before live records can be accessed.";
-  }else{$("#connectionTitle").textContent="Sign-in required";$("#connectionText").textContent="Sign in through the configured identity provider to access authorised workspaces.";}
+   $("#connectionText").textContent="The Command Centre identity service could not be reached. Please retry secure sign-in.";
+  }else{
+   $("#connectionTitle").textContent="Sign-in required";
+   $("#connectionText").textContent="Sign in through the configured identity provider to access authorised workspaces.";
+  }
+  return;
  }
+ setAuthenticated(identity);
+ $("#connectionTitle").textContent="Secure session active";
+ $("#connectionText").textContent="Signed in. Access is determined by current organisation membership and server-side roles.";
+ $("#connectionStatus").textContent="AUTHENTICATED";
+ $("#connectionStatus").style.color="#a5d6a7";
+ $(".connection-dot").style.background="#8fc99a";
+ if(identity.roles.includes("super_admin")||identity.roles.includes("executive")){
+  try{await loadExecutiveOverview();}
+  catch(error){
+   executiveOverviewData=null;
+   const target=$("#executiveOverview");
+   if(target)target.innerHTML='<div class="empty-state">Your session is active. Executive records could not be loaded; use Refresh to try again.</div>';
+  }
+ }
+ await refreshNotificationCount();
 }
 
 
