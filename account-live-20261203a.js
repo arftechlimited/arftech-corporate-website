@@ -809,14 +809,18 @@ const DATA_NETWORKS = [
 
 function formatDataPlanName(value) {
   let label = String(value || "");
-  const formatAmount = (rawAmount, fallback) => {
-    const amount = Number(rawAmount.replaceAll(",", ""));
-    return Number.isFinite(amount) ? "₦" + amount.toLocaleString("en-NG") : fallback;
-  };
 
-  // Normalize supplier currency text for display only. Never alter plan IDs or prices.
-  label = label.replace(/\bN\s*,?\s*(\d[\d,]*)\b/g, (match, amount) => formatAmount(amount, match));
-  label = label.replace(/\b(\d[\d,]*)\s*Naira\b/gi, (match, amount) => formatAmount(amount, match));
+  // Remove supplier wholesale-price segments from the name only. The approved
+  // ARFTECH selling price remains in amount_kobo and is rendered separately.
+  label = label
+    .replace(/\\s*[-–—|:]\\s*(?:[₦#]|\\bN)\\s*[\\d,]+(?:\\.\\d{1,2})?/gi, "")
+    .replace(/(?:[₦#]|\\bN)\\s*[\\d,]+(?:\\.\\d{1,2})?/gi, "")
+    .replace(/\\b[\\d,]+(?:\\.\\d{1,2})?\\s*Naira\\b/gi, "")
+    .replace(/\\s*[-–—|:]\\s*[\\d,]+(?:\\.\\d{1,2})?\\s*$/g, "")
+    .replace(/\\s*[-–—|:]\\s*$/g, "")
+    .replace(/\\s{2,}/g, " ")
+    .trim();
+
   return label;
 }
 
@@ -960,7 +964,7 @@ function ensureDataCheckoutControls() {
       showSectionNote("#data-purchase-note", "Enter a valid 11-digit Nigerian phone number and select an available plan.", "error");
       return;
     }
-    const description = selected.network.label + " " + selected.categoryLabel + " " + selected.plan.name + " for " + mobileno;
+    const description = selected.network.label + " " + selected.categoryLabel + " " + formatDataPlanName(selected.plan.name || selected.plan.code) + " for " + mobileno;
     if (!window.confirm("Confirm " + description + " for " + money(Number(selected.plan.amount_kobo) / 100) + "? This will use your ARFTECH Wallet balance.")) return;
     let pending;
     try { pending = JSON.parse(sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) || "null"); } catch {}
