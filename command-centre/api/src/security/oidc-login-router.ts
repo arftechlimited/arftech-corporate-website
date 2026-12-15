@@ -202,6 +202,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
     }
 
     let issuedSessionToken: string | undefined;
+    let callbackStage = "transaction_lookup";
     try {
       const transaction = await options.transactionStore.consume(state, browserBinding);
       if (!transaction) {
@@ -213,6 +214,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         return;
       }
 
+      callbackStage = "provider_discovery";
       const metadata = await discovery();
       const supportedAuthMethods = metadata.token_endpoint_auth_methods_supported;
       // Respect the provider metadata order. Google advertises client_secret_post first
@@ -242,6 +244,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         form.set("client_id", options.clientId);
         form.set("client_secret", options.clientSecret);
       }
+      callbackStage = "authorization_code_exchange";
       const tokenResponse = await fetcher(metadata.token_endpoint, {
         method: "POST",
         headers,
@@ -266,6 +269,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         });
         throw new Error("oidc_code_exchange_failed");
       }
+      callbackStage = "id_token_validation";
       const tokenBody = await readJsonResponse(tokenResponse);
       const idToken = typeof tokenBody.id_token === "string" ? tokenBody.id_token : "";
       if (!idToken || idToken.length > 16_384 || !cachedJwks) throw new Error("oidc_id_token_missing");
@@ -287,6 +291,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         throw new Error("oidc_id_token_claims_invalid");
       }
 
+      callbackStage = "organisation_identity_resolution";
       if (transaction.invitationTokenHash) {
         const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
         const emailVerified = payload.email_verified === true;
@@ -337,12 +342,14 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
         return;
       }
 
+      callbackStage = "session_creation";
       const session = await options.sessionStore.create({
         identityProvider: options.issuer,
         identitySubject: payload.sub,
       });
       issuedSessionToken = session.sessionToken;
 
+      callbackStage = "session_cookie_issue";
       setCookies(res, [
         clearOidcBindingCookie(),
         createSessionCookie(session.sessionToken, session.expiresAt),
@@ -357,7 +364,14 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
       if (issuedSessionToken) {
         try { await options.sessionStore.revoke(issuedSessionToken, "oidc_callback_failed"); } catch { /* fail closed */ }
       }
-      res.status(401).json({ error: "oidc_authentication_failed" });
+      const diagnosticCode = error instanceof Error && /^oidc_[a-z0-9_]{1,80}$/.test(error.message)
+        ? error.message
+        : "callback_operation_failed";
+      res.status(401).json({
+        error: "oidc_authentication_failed",
+        diagnostic_stage: callbackStage,
+        diagnostic_code: diagnosticCode,
+      });
     }
   });
 
