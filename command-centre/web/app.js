@@ -1321,7 +1321,8 @@ function setAuthenticated(user){
 async function refreshIdentity(){
  let identity;
  try{
-  identity=await api("/api/me");
+  identity=await (window.__arftechIdentityPromise || api("/api/me"));
+  if(!identity) throw new Error("identity_not_authenticated");
  }catch(error){
   setAuthenticated(null);
   $("#notificationBadge").hidden=true;
