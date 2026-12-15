@@ -57,7 +57,7 @@ jobs:
             sleep 5
           done
           status="$(curl --silent --show-error --output /tmp/oidc-fetch.json --write-out '%{http_code}' "$base/__runtime/oidc-fetch" || true)"
-          if [ "$status" != "200" ] || ! grep -q '"oidcProviderFetchBound":true' /tmp/oidc-fetch.json; then
+          if [ "$status" != "200" ] || ! grep -q '"oidcProviderFetchBound":true' /tmp/oidc-fetch.json || ! grep -q '"issuerMatches":true' /tmp/oidc-fetch.json; then
             echo "Worker-native OIDC fetch binding probe failed with HTTP ${status:-no-response}:"
             cat /tmp/oidc-fetch.json || true
             exit 1
