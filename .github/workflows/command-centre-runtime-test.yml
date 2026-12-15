@@ -56,6 +56,13 @@ jobs:
             fi
             sleep 5
           done
+          status="$(curl --silent --show-error --output /tmp/oidc-fetch.json --write-out '%{http_code}' "$base/__runtime/oidc-fetch" || true)"
+          if [ "$status" != "200" ] || ! grep -q '"oidcProviderFetchBound":true' /tmp/oidc-fetch.json; then
+            echo "Worker-native OIDC fetch binding probe failed with HTTP ${status:-no-response}:"
+            cat /tmp/oidc-fetch.json || true
+            exit 1
+          fi
+          echo "Worker-native OIDC fetch binding passed (HTTP 200)."
           status="$(curl --silent --show-error --output /tmp/dashboard.html --write-out '%{http_code}' "$base/" || true)"
           if [ "$status" != "200" ] || ! grep -qi '<html' /tmp/dashboard.html; then
             echo "Dashboard asset fallback failed with HTTP ${status:-no-response}"
