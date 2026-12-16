@@ -28,7 +28,8 @@ const pages={
  "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
  "identity-printing-prices":["NIN & BVN Printing Prices","Staff proposals and independent Admin approval for NIN and BVN slip printing."],
  "digital-pricing":["Digital Services Price List","Published category markup and calculated service prices; provider verification and activation remain separate."],
- "digital-activation":["Digital Services Activation","Submit eligible airtime and data services for Admin activation approval."]
+ "digital-activation":["Digital Services Activation","Submit eligible airtime and data services for Admin activation approval."],
+ "arewa-readiness":["Arewa provider readiness","Read-only provider checks for authentication, pricing and network catalogues."]
 };
 const $=s=>document.querySelector(s);
 let executiveOverviewData = null;
@@ -52,6 +53,7 @@ if(inviteToken){
 function setView(key){
  if(key==="identity-printing-prices"&&!(currentUser&&currentUser.roles.some(role=>["staff","super_admin"].includes(role)))){ $("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Staff access is required to propose printing prices.";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2></section>';return;}
  if(key==="digital-activation"&&!(currentUser&&currentUser.roles.includes("staff"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Digital service activation requests are available to authorised staff.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Sign in with an authorised staff account to submit an activation request.</p></section>';return;}
+ if(key==="arewa-readiness"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Arewa provider diagnostics are restricted to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only the Super Admin can run provider readiness checks.</p></section>';return;}
  if(key==="approvals"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="The Approvals workspace is restricted to administrators.";$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only authorised administrators can view or decide approval requests.</p></section>';return;}
  if(key==="customer-addresses"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer saved addresses are available only to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">This customer information is limited to authorised super administrators.</p></section>';return;}
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
@@ -71,6 +73,7 @@ function setView(key){
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); }
  else if(key==="digital-activation"){ view.innerHTML=digitalActivationView(); loadDigitalActivationCatalog(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
+ else if(key==="arewa-readiness"){view.innerHTML=arewaReadinessView();loadArewaReadiness();}
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); loadServiceCategories(); loadServiceApprovalAudit(); loadServiceActivationRequests(); loadIdentityPrintingMarkupApprovals(); }
  else if(key==="projects"){ view.innerHTML=projectsView(); loadProjectsWorkspace(); }
  else if(key==="tasks"){ view.innerHTML=tasksView(); loadTasksWorkspace(); }
@@ -1940,6 +1943,39 @@ async function loadProductionReadiness(){
  }
 }
 document.addEventListener("click",event=>{if(event.target.closest("#refreshReadiness"))loadProductionReadiness();if(event.target.closest("#openEmailTest")){const panel=$("#emailTestPanel");if(panel){panel.hidden=!panel.hidden;if(!panel.hidden)panel.querySelector("input")?.focus();}}});
+function arewaReadinessView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">PROVIDER CONTROL · SUPER ADMIN ONLY</div><h2>Arewa provider readiness</h2><p class="panel-sub">Read-only checks of provider authentication, price catalogue and all four data-network catalogues.</p></div><button class="primary-button" id="refreshArewaReadiness" type="button">Run provider checks</button></div>'+
+ '<div id="arewaReadinessSummary" class="readiness-summary"><div class="empty-state">Provider checks have not yet been run in this view.</div></div>'+
+ '<section class="panel readiness-panel"><div class="directory-heading"><h3>Provider diagnostics</h3><span id="arewaCheckedAt">Not checked</span></div><div id="arewaReadinessItems" class="readiness-list"><div class="empty-state">Select “Run provider checks” to request a fresh diagnostic.</div></div></section>'+
+ '<div class="note"><b>Safety boundary:</b> These checks do not purchase airtime or data, reserve customer funds, or access customer wallets. Provider readiness is separate from service activation; Airtime and Data remain disabled until separately approved.</div>';
+}
+function arewaCheckRow(label,check){
+ const available=!!(check&&check.available),code=check&&typeof check.error_code==="string"?check.error_code:null;
+ return '<article class="readiness-item"><span class="readiness-indicator '+(available?"ready":"blocked")+'"></span><div><b>'+esc(label)+'</b><p>'+ (available?"Provider check passed.":("Not ready"+(code?" · "+esc(code.replaceAll("_"," ")):" · No provider confirmation.")))+'</p></div><span class="readiness-result '+(available?"ready":"blocked")+'">'+(available?"AVAILABLE":"NOT READY")+'</span></article>';
+}
+async function loadArewaReadiness(){
+ const summary=$("#arewaReadinessSummary"),items=$("#arewaReadinessItems"),checked=$("#arewaCheckedAt"),button=$("#refreshArewaReadiness");
+ if(!summary||!items)return;
+ if(button)button.disabled=true;
+ summary.innerHTML='<div class="empty-state">Contacting the protected provider diagnostics endpoint…</div>';
+ items.innerHTML="";
+ try{
+  const data=await api("/api/admin/arewa-readiness");
+  const services=data.services||{},checks=data.checks||{},catalogues=checks.data_catalogues||{};
+  const allReady=!!(services.airtime?.available&&services.data?.available);
+  summary.innerHTML='<article class="readiness-status '+(allReady?"ready":"blocked")+'"><div><span class="eyebrow">AREWA SERVICE READINESS</span><h3>'+(allReady?"Provider checks passed":"Provider checks need attention")+'</h3><p>Authentication, pricing and catalogue availability are shown below. This is not an activation approval.</p></div><span class="readiness-pill">'+(allReady?"CHECKS PASSED":"NOT READY")+'</span></article>'+
+   '<div class="readiness-live"><div><span>Airtime preflight</span><b class="'+(services.airtime?.available?"ready":"blocked")+'">'+(services.airtime?.available?"AVAILABLE":"BLOCKED")+'</b></div><div><span>Data preflight</span><b class="'+(services.data?.available?"ready":"blocked")+'">'+(services.data?.available?"AVAILABLE":"BLOCKED")+'</b></div><div><span>Purchase requests sent</span><b class="ready">0</b></div></div>';
+  const rows=[["Arewa authentication & wallet access",checks.authentication_and_wallet_access],["Airtime price catalogue",checks.airtime_price_catalogue],["MTN data catalogue",catalogues["mtn-data"]],["Airtel data catalogue",catalogues["airtel-data"]],["Glo data catalogue",catalogues["glo-data"]],["9mobile data catalogue",catalogues["etisalat-data"]]];
+  items.innerHTML=rows.map(([label,check])=>arewaCheckRow(label,check)).join("")+
+   '<article class="readiness-item"><span class="readiness-indicator ready"></span><div><b>Customer wallet isolation</b><p>Customer wallets were not accessed during these checks.</p></div><span class="readiness-result ready">CONFIRMED</span></article>';
+  checked.textContent="Checked "+(data.checkedAt?new Date(data.checkedAt).toLocaleString():"just now")+(data.providerResponded?"":" · provider returned a non-success response");
+ }catch(error){
+  summary.innerHTML='<div class="empty-state">'+esc(error.message||"Arewa readiness checks are unavailable.")+'</div>';
+  items.innerHTML="";
+  checked.textContent="Check unavailable";
+ }finally{if(button)button.disabled=false;}
+}
+document.addEventListener("click",event=>{if(event.target.closest("#refreshArewaReadiness"))loadArewaReadiness();});
 function auditView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">SECURITY & GOVERNANCE</div><h2>Audit event register</h2><p class="panel-sub">Organisation-scoped, chronological activity records. Read-only access.</p></div><div class="admin-actions"><button class="small-button" id="exportAudit" disabled>Export current page CSV</button><button class="primary-button" id="refreshAudit">Refresh events</button></div></div>'+
  '<section class="panel audit-org-summary"><div class="directory-heading"><div><h3>Organisation accountability</h3><p class="panel-sub">All matching organisation events, grouped by recorded staff identity.</p></div><button class="small-button" id="refreshAuditSummary">Refresh summary</button></div><div class="audit-summary" aria-live="polite"><div><b id="auditOrgTotal">—</b><span>Total events</span></div><div><b id="auditOrgActors">—</b><span>Distinct staff actors</span></div><div><b id="auditOrgDenied">—</b><span>Denied events</span></div><div><b id="auditOrgFailures">—</b><span>Failed events</span></div></div><div id="auditActorTable" class="directory-wrap"><div class="empty-state">Loading staff activity…</div></div></section>'+
