@@ -155,7 +155,7 @@ test("Super Admin publishes supplier cost directly using the current category ma
       work({ query: async (sql, params = []) => {
         statements.push(sql); values.push([...params]);
         if (sql.includes("SELECT s.service_code, s.category_code, c.markup_percent")) {
-          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "IDENTITY", markup_percent: "10" }] };
+          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "BVN_VERIFICATION", markup_percent: "10" }] };
         }
         return { rows: [] };
       } }),
