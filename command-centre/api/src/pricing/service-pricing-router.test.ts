@@ -475,6 +475,8 @@ test("internal pricing sync requires its secret and filters out services not ind
     assert.match(sql, /s.status = 'approved'/);
     assert.match(sql, /s.provider_readiness_status = 'verified'/);
     assert.match(sql, /c.approved_at IS NOT NULL/);
+    assert.match(sql, /c.status = 'approved'/);
+    assert.match(sql, /c.category_code = s.category_code/);
     assert.ok(sql.includes("ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint"));
     assert.match(sql, /WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo/);
     assert.match(sql, /WHEN p.pricing_mode = 'category_markup' THEN/);
