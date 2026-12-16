@@ -36,6 +36,7 @@ import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-ro
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createCustomerShippingAddressesRouter } from "./customer-addresses/routes.js";
 import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createArewaReadinessRouter } from "./arewa-readiness/routes.js";
 
 const port = Number(process.env.PORT ?? 10000);
 const issuer = process.env.OIDC_ISSUER;
@@ -167,6 +168,13 @@ const customerShippingAddressesRouter = createCustomerShippingAddressesRouter({
   fetcher: getCustomerAddressPlatformFetch(),
 });
 
+const arewaReadinessRouter = createArewaReadinessRouter({
+  platformApiBaseUrl: "https://platform.internal",
+  serviceSecret: process.env.AREWA_READINESS_ADMIN_SECRET,
+  auditSink,
+  fetcher: getCustomerAddressPlatformFetch(),
+});
+
 const invitationAdministrationRouter = invitationRepository
   ? createInvitationAdministrationRouter(invitationRepository, invitationEmailSender, process.env.OIDC_POST_LOGIN_REDIRECT_URL)
   : undefined;
@@ -176,7 +184,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter,
 );
 
 const onListening = () => {
