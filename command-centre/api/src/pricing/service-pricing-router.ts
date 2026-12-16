@@ -979,10 +979,58 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     }
   });
 
+  router.post("/admin/identity-printing-options/:optionId/provider-decision", requireAnyRole("super_admin"), async (req, res) => {
+    const id = z.string().uuid().safeParse(String(req.params.optionId ?? ""));
+    const decision = z.enum(["verify","reject"]).safeParse(req.body?.decision);
+    const reason = z.string().trim().min(10).max(500).safeParse(req.body?.reason);
+    if (!id.success || !decision.success || !reason.success) return res.status(400).json({ error: "invalid_provider_option_decision" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async tx => {
+        const current = await tx.query<{ id: string }>("SELECT id FROM identity_printing_options WHERE id=$1::uuid FOR UPDATE",[id.data]);
+        if (!current.rows[0]) return false;
+        const status = decision.data === "verify" ? "verified" : "rejected";
+        await tx.query("UPDATE identity_printing_options SET provider_status=$2,is_available=false,updated_at=now() WHERE id=$1::uuid",[id.data,status]);
+        await tx.query(
+          `INSERT INTO identity_printing_option_audit
+           (id,option_id,event_type,actor_subject,evidence_reference,reason)
+           SELECT $1::uuid,$2::uuid,$3,$4,provider_evidence_reference,$5
+           FROM identity_printing_options WHERE id=$2::uuid`,
+          [randomUUID(),id.data,status==="verified"?"provider_verified":"provider_rejected",req.principal!.subject,reason.data]
+        );
+        return true;
+      });
+      if (!result) return res.status(404).json({ error: "identity_printing_option_not_found" });
+      return res.status(200).json({ id:id.data, providerStatus:decision.data==="verify"?"verified":"rejected", available:false });
+    } catch {
+      return res.status(503).json({ error: "provider_option_decision_failed" });
+    }
+  });
+
+  router.get("/admin/identity-printing-options/:optionId/history", requireAnyRole("staff","super_admin"), async (req,res) => {
+    const id=z.string().uuid().safeParse(String(req.params.optionId??""));
+    if(!id.success)return res.status(400).json({error:"invalid_identity_printing_option_id"});
+    if(!db)return res.status(503).json({error:"pricing_data_source_not_configured"});
+    try{
+      const audit=await db.query(
+        `SELECT event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,
+                actor_subject,evidence_reference,reason,created_at
+         FROM identity_printing_option_audit WHERE option_id=$1::uuid ORDER BY created_at DESC LIMIT 100`,[id.data]
+      );
+      const proposals=await db.query(
+        `SELECT id,proposed_markup_percent,status,proposed_by,proposed_at,decided_by,decided_at,decision_reason
+         FROM identity_printing_markup_proposals WHERE option_id=$1::uuid ORDER BY proposed_at DESC LIMIT 100`,[id.data]
+      );
+      res.setHeader("Cache-Control","no-store");
+      return res.status(200).json({audit:audit.rows,proposals:proposals.rows});
+    }catch{return res.status(503).json({error:"identity_printing_option_history_unavailable"});}
+  });
+
   // Legacy family-wide fixed-price proposals are disabled; prices must be option-specific percentages.
   // NIN/BVN slip printing uses an independent customer-price approval workflow.
   // This is intentionally separate from verification, modification and provider activation.
   router.get("/admin/identity-printing-prices", requireAnyRole("staff", "super_admin"), async (_req, res) => {
+    return res.status(410).json({ error: "use_option_specific_identity_printing_markup" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query(
@@ -1004,6 +1052,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
   router.post("/admin/identity-printing-prices/:serviceCode/propose", requireAnyRole("staff", "super_admin"), async (req, res) => {
+    return res.status(410).json({ error: "fixed_family_price_proposals_disabled" });
     const code = z.enum(["NIN_SLIP", "BVN_SLIP"]).safeParse(String(req.params.serviceCode ?? ""));
     const price = z.number().int().positive().max(100_000_000).safeParse(req.body?.customerPriceKobo);
     if (!code.success || !price.success) return res.status(400).json({ error: "invalid_identity_printing_price_proposal" });
@@ -1044,6 +1093,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
   });
 
   router.post("/admin/identity-printing-prices/:proposalId/decision", requireAnyRole("super_admin"), async (req, res) => {
+    return res.status(410).json({ error: "fixed_family_price_decisions_disabled" });
     const id = z.string().uuid().safeParse(String(req.params.proposalId ?? ""));
     const decision = z.enum(["approve", "reject"]).safeParse(req.body?.decision);
     const reason = z.string().trim().min(10).max(500).safeParse(req.body?.reason);
