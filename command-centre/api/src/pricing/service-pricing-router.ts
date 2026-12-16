@@ -818,7 +818,15 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
             current.rows[0]?.current_price == null ? null : Number(current.rows[0].current_price),
             req.principal!.subject],
         );
-        return inserted.rows[0]?.id ?? null;
+        const proposalId = inserted.rows[0]?.id;
+        if (!proposalId) return null;
+        await tx.query(
+          `INSERT INTO identity_printing_price_audit
+           (id,proposal_id,service_code,event_type,customer_price_kobo,actor_subject)
+           VALUES ($1::uuid,$2::uuid,$3,'proposal_submitted',$4,$5)`,
+          [randomUUID(), proposalId, code.data, price.data, req.principal!.subject],
+        );
+        return proposalId;
       });
       if (!result) return res.status(409).json({ error: "identity_printing_proposal_already_pending" });
       return res.status(202).json({ id: result, serviceCode: code.data, status: "pending" });
@@ -837,19 +845,27 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.transaction(async (tx) => {
-        const pending = await tx.query<{ proposed_by: string; service_code: string }>(
-          `SELECT proposed_by,service_code FROM identity_printing_price_proposals
+        const pending = await tx.query<{ proposed_by: string; service_code: string; proposed_customer_price_kobo: number | string }>(
+          `SELECT proposed_by,service_code,proposed_customer_price_kobo FROM identity_printing_price_proposals
            WHERE id=$1::uuid AND status='pending' FOR UPDATE`, [id.data],
         );
         const row = pending.rows[0];
         if (!row) return "not_pending";
         if (row.proposed_by === req.principal!.subject) return "separation_of_duties";
+        const eventType = decision.data === "approve" ? "proposal_approved" : "proposal_rejected";
         await tx.query(
           `UPDATE identity_printing_price_proposals
            SET status=$2,decided_by=$3,decided_at=now(),decision_reason=$4
            WHERE id=$1::uuid AND status='pending'`,
           [id.data, decision.data === "approve" ? "approved" : "rejected",
             req.principal!.subject, reason.data],
+        );
+        await tx.query(
+          `INSERT INTO identity_printing_price_audit
+           (id,proposal_id,service_code,event_type,customer_price_kobo,actor_subject,reason)
+           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7)`,
+          [randomUUID(), id.data, row.service_code, eventType,
+            Number(row.proposed_customer_price_kobo), req.principal!.subject, reason.data],
         );
         return decision.data;
       });
