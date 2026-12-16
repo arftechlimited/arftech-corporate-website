@@ -477,6 +477,8 @@ test("internal pricing sync requires its secret and filters out services not ind
     assert.match(sql, /c.approved_at IS NOT NULL/);
     assert.match(sql, /c.status = 'approved'/);
     assert.match(sql, /c.category_code = s.category_code/);
+    assert.doesNotMatch(sql, /nin_modification_options/);
+    assert.doesNotMatch(sql, /NIN_MODIFICATION/);
     assert.ok(sql.includes("ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint"));
     assert.match(sql, /WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo/);
     assert.match(sql, /WHEN p.pricing_mode = 'category_markup' THEN/);
@@ -636,6 +638,14 @@ test("identity customer pricing feed requires approved service, verified provide
   });
 });
 
+
+test("NIN modification option pricing endpoints remain restricted to Super Admins", async () => {
+  await withServer(createServicePricingRouter(), ordinary, async url => {
+    const response = await fetch(url + "/admin/nin-modification-options");
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "insufficient_permission" });
+  });
+});
 
 test("NIN modification option list derives prices only from an approved independent markup", async () => {
   let sql = "";
