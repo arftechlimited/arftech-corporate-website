@@ -313,8 +313,6 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
 
   // Identity markup changes are proposed first and require an independent Super Admin decision.
   // They never activate the underlying identity service.
-  const identityPricingCategories = ["BVN_VERIFICATION", "BVN_MODIFICATION", "NIN_VERIFICATION", "NIN_MODIFICATION"];
-
   router.post("/admin/service-categories/:categoryCode/propose-markup", requireAnyRole("super_admin"), async (req, res) => {
     const code = z.enum(["BVN_VERIFICATION", "BVN_MODIFICATION", "NIN_VERIFICATION", "NIN_MODIFICATION"])
       .safeParse(String(req.params.categoryCode ?? ""));
