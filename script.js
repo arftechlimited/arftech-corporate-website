@@ -18,13 +18,13 @@ if (hero && !document.querySelector("main > .header-shortcuts")) {
   shortcuts.className = "header-shortcuts";
   shortcuts.setAttribute("aria-label", "Customer destinations");
   shortcuts.innerHTML = `
-    <a class="header-shortcut header-shortcut-store" href="store.html" aria-label="Open ArfStore" title="ArfStore">
+    <a class="header-shortcut header-shortcut-store" href="store.html" aria-label="Open Store" title="Store">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.5h16l-1.2 11H5.2L4 8.5Z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg>
-      <span>ArfStore</span>
+      <span>Store</span>
     </a>
-    <a class="header-shortcut header-shortcut-digital" href="account.html" aria-label="Open ArfDigital Service" title="ArfDigital Service">
+    <a class="header-shortcut header-shortcut-digital" href="account.html" aria-label="Open Digital Service" title="Digital Service">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4" width="17" height="12.5" rx="1.8"/><path d="M8 20h8M12 16.5V20M8 9h3M8 12h6"/></svg>
-      <span>ArfDigital Service</span>
+      <span>Digital Service</span>
     </a>`;
   hero.parentNode.insertBefore(shortcuts, hero);
 }
