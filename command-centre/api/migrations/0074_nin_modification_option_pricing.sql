@@ -10,8 +10,14 @@ CREATE TABLE IF NOT EXISTS nin_modification_options (
   reference_supplier_cost_kobo BIGINT NOT NULL CHECK (reference_supplier_cost_kobo > 0),
   supplier_cost_kobo BIGINT NULL CHECK (supplier_cost_kobo IS NULL OR supplier_cost_kobo > 0),
   supplier_cost_evidence TEXT NULL,
+  proposed_supplier_cost_kobo BIGINT NULL CHECK (proposed_supplier_cost_kobo IS NULL OR proposed_supplier_cost_kobo > 0),
+  proposed_supplier_cost_evidence TEXT NULL,
+  proposed_by TEXT NULL,
+  proposed_at TIMESTAMPTZ NULL,
+  approved_by TEXT NULL,
+  approved_at TIMESTAMPTZ NULL,
   supplier_cost_status TEXT NOT NULL DEFAULT 'not_set'
-    CHECK (supplier_cost_status IN ('not_set','published','superseded')),
+    CHECK (supplier_cost_status IN ('not_set','pending_review','published','superseded')),
   customer_price_kobo BIGINT NULL CHECK (customer_price_kobo IS NULL OR customer_price_kobo > 0),
   pricing_markup_percent NUMERIC(7,3) NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -20,11 +26,12 @@ CREATE TABLE IF NOT EXISTS nin_modification_options (
   updated_by TEXT NULL,
   CHECK (
     (supplier_cost_status = 'published' AND supplier_cost_kobo IS NOT NULL
-      AND supplier_cost_evidence IS NOT NULL AND customer_price_kobo IS NOT NULL
-      AND pricing_markup_percent IS NOT NULL)
-    OR
-    (supplier_cost_status <> 'published' AND customer_price_kobo IS NULL)
-  )
+      AND supplier_cost_evidence IS NOT NULL)
+    OR supplier_cost_status <> 'published'
+  ),
+  CHECK ((supplier_cost_status = 'pending_review' AND proposed_supplier_cost_kobo IS NOT NULL
+      AND proposed_supplier_cost_evidence IS NOT NULL AND proposed_by IS NOT NULL)
+    OR supplier_cost_status <> 'pending_review')
 );
 
 CREATE TABLE IF NOT EXISTS nin_modification_option_price_audit (
