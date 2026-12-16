@@ -720,6 +720,36 @@ test("a Super Admin cannot approve their own option-specific printing markup", a
   });
 });
 
+test("configured sole Super Admin may approve their own printing markup with an audited reason", async () => {
+  const statements: string[] = [];
+  const decisionValues: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        statements.push(sql);
+        if (sql.includes("SELECT option_id,proposed_by,proposed_markup_percent")) {
+          return { rows: [{ option_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", proposed_by: creator.subject, proposed_markup_percent: "500" }] };
+        }
+        if (sql.includes("SELECT supplier_cost_kobo FROM identity_printing_options")) {
+          return { rows: [{ supplier_cost_kobo: "2000" }] };
+        }
+        if (sql.includes("UPDATE identity_printing_markup_proposals")) decisionValues.push([...values]);
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never, undefined, creator.subject), creator, async url => {
+    const response = await fetch(url + "/admin/identity-printing-options/markup/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/decision", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision: "approve", reason: "I am the configured sole Super Admin and reviewed the provider cost evidence." }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", status: "approved" });
+    assert.ok(statements.some(sql => sql.includes("UPDATE identity_printing_markup_proposals")));
+    assert.match(String(decisionValues[0]?.[3]), /^SOLE SUPER ADMIN EXCEPTION:/);
+  });
+});
+
 test("independent Super Admin approval calculates customer price from the option supplier cost and markup", async () => {
   const statements: string[] = [];
   const auditValues: unknown[][] = [];
