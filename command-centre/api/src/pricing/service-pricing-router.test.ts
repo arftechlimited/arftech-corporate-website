@@ -559,3 +559,79 @@ test("legacy direct markup publishing cannot bypass identity markup review", asy
     assert.equal(queried, false);
   });
 });
+
+
+test("identity supplier-cost publishing resolves its independent 0% category and preserves the submitted supplier cost", async () => {
+  const statements: string[] = [];
+  const values: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, params = []) => {
+        statements.push(sql); values.push([...params]);
+        if (sql.includes("SELECT s.service_code, s.category_code, c.markup_percent")) {
+          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "BVN_VERIFICATION", markup_percent: "0" }] };
+        }
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 1 }] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION/cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 10000 }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { providerCostKobo: number; markupPercent: number; customerPriceKobo: number };
+    assert.equal(body.providerCostKobo, 10000);
+    assert.equal(body.markupPercent, 0);
+    assert.equal(body.customerPriceKobo, 10000);
+    assert.match(statements[0]!, /JOIN digital_service_categories c ON c.category_code=s.category_code/);
+    assert.equal(values.find((v, i) => statements[i]?.includes("INSERT INTO digital_service_price_versions"))?.[2], 10000);
+  });
+});
+
+test("identity activation stays blocked until the service-specific category and approved price gates pass", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("SELECT u.id, m.organisation_id")) return { rows: [{ id: "staff-user", organisation_id: "00000000-0000-4000-8000-000000000001" }] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
+    const response = await fetch(url + "/admin/service-catalog/BVN_VERIFICATION/request-activation", { method: "POST" });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "provider_or_category_not_ready" });
+    const gate = statements.find(sql => sql.includes("FROM digital_service_catalog s"));
+    assert.ok(gate);
+    assert.match(gate!, /JOIN digital_service_categories c ON c.category_code=s.category_code/);
+    assert.match(gate!, /c.status='approved' AND c.approved_at IS NOT NULL/);
+    assert.match(gate!, /p.service_code=s.service_code AND p.status='approved'/);
+  });
+});
+
+test("identity customer pricing feed requires approved service, verified provider and its own approved category", async () => {
+  let sql = "";
+  const db = {
+    query: async (statement: string) => {
+      sql = statement;
+      return { rows: [{ service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "10000", version: 1, approved_at: "2026-12-16T12:00:00.000Z" }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
+    const response = await fetch(url + "/", { headers: { "x-arftech-pricing-key": "sync-secret" } });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { prices: Array<{ service_code: string; customer_price_kobo: number }> };
+    assert.equal(body.prices[0]?.service_code, "BVN_VERIFICATION");
+    assert.equal(body.prices[0]?.customer_price_kobo, 10000);
+    assert.match(sql, /INNER JOIN digital_service_categories c ON c.category_code = s.category_code/);
+    assert.match(sql, /s.status = 'approved'/);
+    assert.match(sql, /s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'/);
+    assert.match(sql, /c.status = 'approved' AND c.approved_at IS NOT NULL/);
+  });
+});
