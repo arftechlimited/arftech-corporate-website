@@ -973,7 +973,6 @@ function ensureDataCheckoutControls() {
       return;
     }
     mobile.value = mobileno;
-    const description = selected.network.label + " " + selected.categoryLabel + " " + formatDataPlanName(selected.plan.name || selected.plan.code) + " for " + mobileno;
     const confirmed = await window.arftechConfirmData?.({
       networkName: selected.network.label,
       planName: formatDataPlanName(selected.plan.name || selected.plan.code),
