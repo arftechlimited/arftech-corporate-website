@@ -782,7 +782,21 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                 supplier_cost_kobo, supplier_cost_evidence, supplier_cost_status,
                 proposed_supplier_cost_kobo, proposed_supplier_cost_evidence,
                 proposed_by, proposed_at, approved_by, approved_at,
-                customer_price_kobo, pricing_markup_percent
+                CASE
+                  WHEN supplier_cost_status='published'
+                    AND EXISTS (SELECT 1 FROM digital_service_categories c
+                      WHERE c.category_code='NIN_MODIFICATION'
+                        AND c.status='approved' AND c.approved_at IS NOT NULL)
+                  THEN ROUND(supplier_cost_kobo * (1 + (
+                    SELECT c.markup_percent FROM digital_service_categories c
+                    WHERE c.category_code='NIN_MODIFICATION'
+                      AND c.status='approved' AND c.approved_at IS NOT NULL
+                  ) / 100.0))::bigint
+                  ELSE NULL
+                END AS customer_price_kobo,
+                (SELECT c.markup_percent FROM digital_service_categories c
+                 WHERE c.category_code='NIN_MODIFICATION'
+                   AND c.status='approved' AND c.approved_at IS NOT NULL) AS pricing_markup_percent
          FROM nin_modification_options ORDER BY option_code`,
       );
       res.setHeader("Cache-Control", "no-store");
