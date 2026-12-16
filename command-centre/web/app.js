@@ -506,6 +506,7 @@ function identityPrintingPricesView(){
  if(!(currentUser&&currentUser.roles.some(role=>["staff","super_admin"].includes(role))))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Staff access is required to manage NIN and BVN printing markup.</p></section>';
  const admin=currentUser.roles.includes("super_admin");
  return '<div class="admin-toolbar"><div><div class="eyebrow">IDENTITY SELF-SERVICE · OPTION-LEVEL PRICING</div><h2>NIN & BVN Printing Prices</h2><p class="panel-sub">Each verified printout option has its own supplier cost and approved markup percentage. Supplier-cost changes recalculate the customer price using the existing approved markup.</p></div><button class="primary-button" id="refreshIdentityPrintingPrices" type="button">Refresh catalogue</button></div>'+
+ (admin?'<section class="panel"><div class="admin-toolbar"><div><h3>Arewa Smart live slip prices</h3><p class="panel-sub">Read-only check of the authenticated Arewa account catalogue (S701–S708). This does not save costs or publish customer prices.</p></div><button class="small-button" id="checkArewaSlipPrices" type="button">Check Arewa Slip Prices</button></div><div id="arewaSlipPriceResults" class="directory-wrap"><div class="empty-state">Not checked in this session.</div></div></section>':'')+
  (admin?'<section class="panel"><h3>Add a provider-documented printout option</h3><p class="panel-sub">Add only an option whose exact provider code and description have been checked against official Arewa Smart evidence. New options remain unavailable until separately verified.</p><form id="identityPrintingOptionCreate" class="admin-form"><label>Service family<select name="serviceFamily" required><option value="NIN">NIN</option><option value="BVN">BVN</option></select></label><label>Provider field code<input name="providerFieldCode" required maxlength="40" placeholder="Exact provider code"></label><label>Option name<input name="displayName" required maxlength="120" placeholder="Provider option name"></label><label>Official evidence URL<input name="evidenceReference" type="url" required placeholder="https://..."></label><label>Description<input name="description" maxlength="500" placeholder="Optional details"></label><button class="primary-button" type="submit">Add unverified option</button><span class="form-feedback" role="status"></span></form></section>':'')+
  '<section class="panel"><div id="identityPrintingOptionsRows" class="directory-wrap"><div class="empty-state">Loading verified NIN and BVN printout options…</div></div></section>'+
  '<section class="panel"><h3>Proposal and pricing history</h3><div id="identityPrintingPriceRows" class="directory-wrap"><div class="empty-state">Loading option pricing history…</div></div></section>'+
@@ -557,6 +558,19 @@ async function loadIdentityPrintingPrices(){
  }catch(error){target.innerHTML='<div class="empty-state">Printing option catalogue unavailable: '+esc(error.message)+'</div>';}
 }
 document.addEventListener("click",async event=>{
+ const arewaCheck=event.target.closest("#checkArewaSlipPrices");
+ if(arewaCheck){
+  const target=$("#arewaSlipPriceResults");if(!target)return;
+  arewaCheck.disabled=true;arewaCheck.textContent="Checking…";target.innerHTML='<div class="empty-state">Requesting the live Arewa Smart slip catalogue…</div>';
+  try{
+   const data=await api("/api/admin/provider-accounts/arewa-slips");
+   const slips=Array.isArray(data.slips)?data.slips:[];
+   const money=value=>value==null?"Not supplied":"₦"+Number(value).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+   target.innerHTML='<div class="directory-heading"><b>'+esc(data.provider||"Arewa Smart")+' · '+esc(data.status||"unknown")+'</b><small>Checked '+esc(data.checkedAt?new Date(data.checkedAt).toLocaleString("en-NG"):"just now")+'</small></div>'+(slips.length?'<div class="table-wrap"><table><thead><tr><th>Field code</th><th>Slip option</th><th>Category</th><th>Account price</th><th>Provider status</th></tr></thead><tbody>'+slips.map(row=>'<tr><td>'+esc(row.code)+'</td><td>'+esc(row.name||"—")+'</td><td>'+esc(row.category||"—")+'</td><td>'+money(row.supplierCostNaira)+'</td><td>'+esc(row.providerStatus||"unknown")+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty-state">No recognised S701–S708 slip rows were returned. Confirm the provider response shape before recording any supplier costs.</div>')+'<p class="note">'+esc(data.note||"Read-only provider catalogue. No supplier costs or customer prices were changed.")+'</p>';
+  }catch(error){target.innerHTML='<div class="empty-state">Arewa slip price check failed: '+esc(error.message)+'. Sign in to the Command Centre as Super Admin and retry.</div>';}
+  finally{arewaCheck.disabled=false;arewaCheck.textContent="Check Arewa Slip Prices";}
+  return;
+ }
  if(event.target.closest("#refreshIdentityPrintingPrices")){loadIdentityPrintingPrices();return;}
  const provider=event.target.closest("[data-identity-provider-decision]");
  if(provider){
