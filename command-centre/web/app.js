@@ -26,7 +26,7 @@ const pages={
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
  "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
- "digital-pricing":["Digital Services Price List","Published category markup and calculated service prices; provider verification and activation remain separate."],
+ "identity-printing-prices":["NIN & BVN Printing Prices","Staff proposals and independent Admin approval for NIN and BVN slip printing."],\n "digital-pricing":["Digital Services Price List","Published category markup and calculated service prices; provider verification and activation remain separate."],
  "digital-activation":["Digital Services Activation","Submit eligible airtime and data services for Admin activation approval."]
 };
 const $=s=>document.querySelector(s);
@@ -65,7 +65,7 @@ function setView(key){
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
- else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); }
+ else if(key==="identity-printing-prices"){ view.innerHTML=identityPrintingPricesView(); loadIdentityPrintingPrices(); }\n else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); }
  else if(key==="digital-activation"){ view.innerHTML=digitalActivationView(); loadDigitalActivationCatalog(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="approvals") { view.innerHTML=approvalGovernanceView(); loadApprovalPolicies(); loadServiceCategories(); loadServiceApprovalAudit(); loadServiceActivationRequests(); }
@@ -498,6 +498,46 @@ async function loadDigitalActivationCatalog(){
 }
 document.addEventListener("click",event=>{if(event.target.closest("#refreshDigitalActivation"))loadDigitalActivationCatalog();});
 
+
+function identityPrintingPricesView(){
+ if(!(currentUser&&currentUser.roles.some(role=>["staff","super_admin"].includes(role))))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Staff access is required to propose NIN and BVN printing prices.</p></section>';
+ const form=(code,label)=>'<article class="pricing-version"><div class="pricing-version-head"><div><b>'+label+'</b><small>'+code+' · Customer price proposal</small></div></div><form class="admin-form" data-identity-printing-proposal="'+code+'"><label>Proposed customer price (₦)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01" required placeholder="Enter proposed price"></label><div class="form-actions"><button class="primary-button" type="submit">Submit price for Admin approval</button><span class="form-feedback" role="status"></span></div></form></article>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">IDENTITY SELF-SERVICE · STAFF PRICING</div><h2>NIN & BVN Printing Prices</h2><p class="panel-sub">Staff may propose customer prices. Only a different authorised Super Admin can approve or reject. No pending proposal is customer-visible.</p></div><button class="primary-button" id="refreshIdentityPrintingPrices" type="button">Refresh proposals</button></div><div class="pricing-version-list">'+form("NIN_SLIP","NIN slip / printout")+form("BVN_SLIP","BVN printout")+'</div><section class="panel"><h3>Proposal and approval history</h3><div id="identityPrintingPriceRows" class="directory-wrap"><div class="empty-state">Loading proposal history…</div></div></section><p class="note">These are ARFTECH customer-price proposals, not supplier-cost declarations. Approval does not activate Arewa Smart provider transactions or enable printing yet.</p>';
+}
+async function loadIdentityPrintingPrices(){
+ const target=$("#identityPrintingPriceRows");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading printing price proposals…</div>';
+ try{
+  const data=await api("/api/admin/identity-printing-prices");
+  const rows=Array.isArray(data.proposals)?data.proposals:[];
+  target.innerHTML=rows.length?'<div class="pricing-version-list">'+rows.map(row=>{
+   const status=String(row.status||"pending"),code=String(row.service_code||"");
+   const price=Number(row.proposed_customer_price_kobo||0),current=row.current_customer_price_kobo==null?null:Number(row.current_customer_price_kobo);
+   const canDecide=currentUser?.roles?.includes("super_admin")&&status==="pending"&&String(row.proposed_by)!==String(currentUser?.subject);
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+(code==="NIN_SLIP"?"NIN slip / printout":"BVN printout")+'</b><small>Submitted '+esc(row.proposed_at?new Date(row.proposed_at).toLocaleString("en-NG"):"—")+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Proposed customer price</small><b>₦'+(price/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})+'</b></div><div><small>Current approved price</small><b>'+(current===null?"Not set":"₦"+(current/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}))+'</b></div><div><small>Proposed by</small><b>'+esc(row.proposed_by)+'</b></div><div><small>Decision</small><b>'+esc(row.decided_by||"Awaiting Admin")+'</b></div></div>'+(row.decision_reason?'<p class="panel-sub">Reason: '+esc(row.decision_reason)+'</p>':"")+(canDecide?'<div class="button-row"><button type="button" class="small-button" data-identity-printing-decision="approve" data-proposal-id="'+esc(row.id)+'">Approve price</button><button type="button" class="small-button" data-identity-printing-decision="reject" data-proposal-id="'+esc(row.id)+'">Reject proposal</button></div>':status==="pending"&&String(row.proposed_by)===String(currentUser?.subject)?'<p class="note">You submitted this proposal and cannot approve it yourself.</p>':"")+'</article>';
+  }).join("")+'</div>':'<div class="empty-state">No NIN or BVN printing price proposals yet.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Printing price proposals unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",async event=>{
+ if(event.target.closest("#refreshIdentityPrintingPrices")){loadIdentityPrintingPrices();return;}
+ const decision=event.target.closest("[data-identity-printing-decision]");if(!decision)return;
+ const reason=prompt("Enter the reason for this "+decision.dataset.identityPrintingDecision+" decision (at least 10 characters):");
+ if(reason===null)return;
+ if(reason.trim().length<10){alert("Please provide a reason of at least 10 characters.");return;}
+ decision.disabled=true;
+ try{await api("/api/admin/identity-printing-prices/"+encodeURIComponent(decision.dataset.proposalId)+"/decision",{method:"POST",body:JSON.stringify({decision:decision.dataset.identityPrintingDecision,reason:reason.trim()})});await loadIdentityPrintingPrices();}
+ catch(error){alert("Price decision failed: "+error.message);decision.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("[data-identity-printing-proposal]");if(!form)return;
+ event.preventDefault();
+ const feedback=form.querySelector(".form-feedback"),button=form.querySelector('button[type="submit"]');
+ const naira=Number(new FormData(form).get("customerPriceNaira"));
+ if(!Number.isFinite(naira)||naira<=0){feedback.textContent="Enter a valid proposed customer price.";return;}
+ button.disabled=true;feedback.textContent="Submitting proposal…";
+ try{await api("/api/admin/identity-printing-prices/"+encodeURIComponent(form.dataset.identityPrintingProposal)+"/propose",{method:"POST",body:JSON.stringify({customerPriceKobo:Math.round(naira*100)})});feedback.textContent="Submitted for independent Admin approval.";form.reset();await loadIdentityPrintingPrices();}
+ catch(error){feedback.textContent="Proposal failed: "+error.message;button.disabled=false;}
+});
 function digitalPricingView(){
  if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';
  return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · SUPER ADMIN</div><h2>Digital Services Price List</h2><p class="panel-sub">Edit the markup for a service category, review the current setting and publish. Provider verification and service activation remain separate.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh price list</button></div>'+
