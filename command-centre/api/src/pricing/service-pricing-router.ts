@@ -1015,8 +1015,10 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     if(!id.success)return res.status(400).json({error:"invalid_identity_printing_option_id"});
     if(!db)return res.status(503).json({error:"pricing_data_source_not_configured"});
     try{
+      const isAdmin=req.principal!.roles.includes("super_admin");
+      const supplierCostColumn=isAdmin?"supplier_cost_kobo":"NULL::bigint AS supplier_cost_kobo";
       const audit=await db.query(
-        `SELECT event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,
+        `SELECT event_type,${supplierCostColumn},markup_percent,calculated_customer_price_kobo,
                 actor_subject,evidence_reference,reason,created_at
          FROM identity_printing_option_audit WHERE option_id=$1::uuid ORDER BY created_at DESC LIMIT 100`,[id.data]
       );
