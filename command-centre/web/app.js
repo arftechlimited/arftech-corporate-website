@@ -611,8 +611,9 @@ document.addEventListener("click",async event=>{
  if(!button)return;
  if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Super Admin access is required.");return;}
  const categoryCode=button.dataset.approveIdentityMarkup;
- const approvalReason=prompt("Enter the approval reason (minimum 10 characters). This is required if the configured sole-Super-Admin exception is used.");
- if(approvalReason!==null&&approvalReason.trim().length>0&&approvalReason.trim().length<10){alert("The approval reason must contain at least 10 characters.");return;}
+ const approvalReason=prompt("Enter an approval reason (minimum 10 characters when using the configured sole-Super-Admin exception). Leave blank for a separate approver.");
+ if(approvalReason===null)return;
+ if(approvalReason.trim().length>0&&approvalReason.trim().length<10){alert("The approval reason must contain at least 10 characters.");return;}
  if(!confirm("Approve the proposed markup for "+categoryCode+"? This does not activate the identity service."))return;
  button.disabled=true;
  try{
