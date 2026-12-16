@@ -1036,17 +1036,39 @@ function ensureDataCheckoutControls() {
       total: money(Number(selected.plan.amount_kobo) / 100),
     });
     if (confirmed !== true) return;
-    let pending;
-    try { pending = JSON.parse(sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) || "null"); } catch {}
     const fingerprint = selected.category === "sme_data" ? ["sme_data", selected.network.key, selected.plan.code, mobileno].join("|") : [selected.network.key, selected.plan.code, mobileno].join("|");
-    if (pending && pending.fingerprint !== fingerprint) {
-      showSectionNote("#data-purchase-note", "An earlier data request is still being retained safely. Complete or resolve that request before starting a different one.", "error");
-      return;
+    // Store idempotency references per exact data purchase. A pending request
+    // for another plan or recipient must not block an insufficient-balance
+    // check for this attempt; the API still protects funded purchases.
+    const requestStorageKey = DATA_REQUEST_STORAGE_KEY + ":" + encodeURIComponent(fingerprint);
+    let pending = null;
+    try {
+      pending = JSON.parse(sessionStorage.getItem(requestStorageKey) || "null");
+      if (!pending) {
+        const legacyStoredRequest = sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY);
+        if (legacyStoredRequest) {
+          try {
+            const legacyRequest = JSON.parse(legacyStoredRequest);
+            if (legacyRequest && typeof legacyRequest === "object" &&
+                (!legacyRequest.fingerprint || legacyRequest.fingerprint === fingerprint)) {
+              pending = legacyRequest;
+              sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+            }
+          } catch {
+            pending = { request_id: legacyStoredRequest, fingerprint };
+            sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+          }
+        }
+      }
+    } catch {
+      pending = null;
     }
-    if (!pending) {
+    if (!pending || typeof pending.request_id !== "string" || !pending.request_id) {
       pending = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint };
-      sessionStorage.setItem(DATA_REQUEST_STORAGE_KEY, JSON.stringify(pending));
+    } else if (!pending.fingerprint) {
+      pending.fingerprint = fingerprint;
     }
+    sessionStorage.setItem(requestStorageKey, JSON.stringify(pending));
     button.disabled = true; button.textContent = "Processing data…";
     showSectionNote("#data-purchase-note", "Processing your data purchase securely. Please do not submit it again.");
     const sme = selected.category === "sme_data";
@@ -1059,11 +1081,11 @@ function ensureDataCheckoutControls() {
       });
       const order = result.order || {};
       if (order.status === "success") {
-        sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+        sessionStorage.removeItem(requestStorageKey);
         showSectionNote("#data-purchase-note", "Data purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
         await loadCustomerWallet();
       } else if (order.status === "failed") {
-        sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+        sessionStorage.removeItem(requestStorageKey);
         showSectionNote("#data-purchase-note", result.message || "The data purchase was not completed. Your wallet reservation was released.", "error");
         await loadCustomerWallet();
       } else {
@@ -1072,9 +1094,9 @@ function ensureDataCheckoutControls() {
       }
     } catch (error) {
       const message = error.message || "Data purchase could not be completed.";
-      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable|sme_data_plan_unavailable|service_price_unavailable|service_price_changed|invalid_expected_service_price|purchase was rejected|wallet reservation has been released/i.test(String(error.code || "") + " " + message)) sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable|sme_data_plan_unavailable|service_price_unavailable|service_price_changed|invalid_expected_service_price|purchase was rejected|wallet reservation has been released/i.test(String(error.code || "") + " " + message)) sessionStorage.removeItem(requestStorageKey);
       if (!showInsufficientWalletPrompt("#data-purchase-note", error, Number(selected.plan.amount_kobo))) {
-        showSectionNote("#data-purchase-note", message + (sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+        showSectionNote("#data-purchase-note", message + (sessionStorage.getItem(requestStorageKey) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
       }
       await loadCustomerWallet();
     } finally { button.disabled = false; button.textContent = "Review data purchase"; }
