@@ -464,3 +464,80 @@ test("internal pricing sync requires its secret and filters out services not ind
     assert.match(sql, /WHEN p.pricing_mode = 'category_markup' THEN/);
   });
 });
+
+test("identity markup proposal is independently queued without changing the published markup", async () => {
+  let sql = "", values: readonly unknown[] = [];
+  const db = {
+    query: async (statement: string, params: readonly unknown[] = []) => {
+      sql = statement; values = params;
+      return { rows: [{ category_code: "BVN_VERIFICATION", markup_percent: "0", proposed_markup_percent: "5", proposed_by: creator.subject }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/propose-markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 5 }),
+    });
+    assert.equal(response.status, 202);
+    assert.match(sql, /proposed_markup_percent=\$2/);
+    assert.match(sql, /proposed_by=\$3/);
+    assert.doesNotMatch(sql, /SET markup_percent=/);
+    assert.deepEqual(values, ["BVN_VERIFICATION", 5, creator.subject]);
+  });
+});
+
+test("identity markup approval requires a different super-admin", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async () => ({ rows: [{ markup_percent: "0", proposed_markup_percent: "5", proposed_by: creator.subject }] }) }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/approve-markup", { method: "POST" });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
+  });
+});
+
+test("independent super-admin approval publishes identity markup and writes an audit record", async () => {
+  const statements: string[] = [];
+  const values: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, params = []) => {
+        statements.push(sql); values.push([...params]);
+        if (sql.includes("SELECT markup_percent, proposed_markup_percent")) {
+          return { rows: [{ markup_percent: "0", proposed_markup_percent: "5", proposed_by: creator.subject }] };
+        }
+        if (sql.includes("SELECT DISTINCT ON")) return { rows: [] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/approve-markup", { method: "POST" });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { markupPercent: number; status: string };
+    assert.equal(body.markupPercent, 5);
+    assert.equal(body.status, "approved");
+    assert.ok(statements.some(sql => sql.includes("UPDATE digital_service_categories")));
+    assert.ok(statements.some(sql => sql.includes("INSERT INTO digital_service_approval_audit")));
+    const auditValues = values.find((v, i) => statements[i]?.includes("INSERT INTO digital_service_approval_audit"));
+    assert.deepEqual(auditValues, ["BVN_VERIFICATION", creator.subject, approver.subject, "independent", "Independent Super Admin approval of identity service markup"]);
+  });
+});
+
+test("legacy direct markup publishing cannot bypass identity markup review", async () => {
+  let queried = false;
+  const db = { query: async () => { queried = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 5 }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "identity_markup_requires_independent_review" });
+    assert.equal(queried, false);
+  });
+});
