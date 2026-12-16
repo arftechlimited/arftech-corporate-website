@@ -748,7 +748,7 @@ test("independent Super Admin approval calculates customer price from the option
     assert.ok(statements.some(sql => sql.includes("UPDATE identity_printing_markup_proposals")));
     assert.equal(auditValues.length, 2);
     assert.equal(auditValues[0]?.[5], 25000);
-    assert.equal(auditValues[1]?.[5], 25000);
+    assert.equal(auditValues[1]?.[4], 25000);
   });
 });
 
@@ -774,8 +774,8 @@ test("supplier cost updates recalculate customer price using the already approve
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "supplier_cost_verified" });
     assert.equal(auditValues.length, 2);
-    assert.equal(auditValues[0]?.[4], 25);
-    assert.equal(auditValues[0]?.[5], 37500);
-    assert.equal(auditValues[1]?.[5], 37500);
+    assert.equal(auditValues[0]?.[3], 25);
+    assert.equal(auditValues[0]?.[4], 37500);
+    assert.equal(auditValues[1]?.[4], 37500);
   });
 });
