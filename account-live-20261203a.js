@@ -807,13 +807,13 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
           if (legacyRequest && typeof legacyRequest === "object" &&
               (!legacyRequest.fingerprint || legacyRequest.fingerprint === fingerprint)) {
             pendingRequest = legacyRequest;
-            sessionStorage.removeItem(requestStorageKey);
+            sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
           }
         } catch {
           // Migrate the older plain-string request ID without generating a new
           // supplier reference for a reload of that original request.
           pendingRequest = { request_id: legacyStoredRequest, fingerprint };
-          sessionStorage.removeItem(requestStorageKey);
+          sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
         }
       }
     }
