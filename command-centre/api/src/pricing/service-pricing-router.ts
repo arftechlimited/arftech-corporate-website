@@ -771,6 +771,132 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
 
 
 
+
+  // NIN Modification is priced per option. Cost proposals require an independent
+  // Super Admin approval and never trigger provider verification or activation.
+  router.get("/admin/nin-modification-options", requireAnyRole("super_admin"), async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `SELECT option_code, display_name, reference_supplier_cost_kobo,
+                supplier_cost_kobo, supplier_cost_evidence, supplier_cost_status,
+                proposed_supplier_cost_kobo, proposed_supplier_cost_evidence,
+                proposed_by, proposed_at, approved_by, approved_at,
+                CASE
+                  WHEN supplier_cost_status='published'
+                    AND EXISTS (SELECT 1 FROM digital_service_categories c
+                      WHERE c.category_code='NIN_MODIFICATION'
+                        AND c.status='approved' AND c.approved_at IS NOT NULL)
+                  THEN ROUND(supplier_cost_kobo * (1 + (
+                    SELECT c.markup_percent FROM digital_service_categories c
+                    WHERE c.category_code='NIN_MODIFICATION'
+                      AND c.status='approved' AND c.approved_at IS NOT NULL
+                  ) / 100.0))::bigint
+                  ELSE NULL
+                END AS customer_price_kobo,
+                (SELECT c.markup_percent FROM digital_service_categories c
+                 WHERE c.category_code='NIN_MODIFICATION'
+                   AND c.status='approved' AND c.approved_at IS NOT NULL) AS pricing_markup_percent
+         FROM nin_modification_options ORDER BY option_code`,
+      );
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ options: result.rows });
+    } catch {
+      return res.status(503).json({ error: "nin_modification_options_unavailable" });
+    }
+  });
+
+  router.post("/admin/nin-modification-options/:optionCode/propose-cost", requireAnyRole("super_admin"), async (req, res) => {
+    const optionCode = z.string().regex(/^(032|033|034|035|036|037|0141|NIN100|NIN1001)$/).safeParse(String(req.params.optionCode ?? ""));
+    const input = z.object({
+      providerCostKobo: z.number().int().positive().max(100_000_000),
+      evidenceReference: z.string().trim().min(3).max(300),
+    }).safeParse(req.body);
+    if (!optionCode.success || !input.success) return res.status(400).json({ error: "invalid_nin_option_cost_proposal" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `UPDATE nin_modification_options
+         SET supplier_cost_status='pending_review', proposed_supplier_cost_kobo=$2,
+             proposed_supplier_cost_evidence=$3, proposed_by=$4, proposed_at=now(),
+             updated_by=$4, updated_at=now()
+         WHERE option_code=$1 AND supplier_cost_status <> 'pending_review'
+         RETURNING option_code, display_name, proposed_supplier_cost_kobo,
+                   proposed_supplier_cost_evidence, proposed_by, proposed_at, supplier_cost_status`,
+        [optionCode.data, input.data.providerCostKobo, input.data.evidenceReference, req.principal!.subject],
+      );
+      if (!result.rows[0]) return res.status(409).json({ error: "option_missing_or_cost_review_already_pending" });
+      return res.status(202).json({ ...result.rows[0], status: "pending_review" });
+    } catch {
+      return res.status(503).json({ error: "nin_option_cost_proposal_failed" });
+    }
+  });
+
+  router.post("/admin/nin-modification-options/:optionCode/approve-cost", requireAnyRole("super_admin"), async (req, res) => {
+    const optionCode = z.string().regex(/^(032|033|034|035|036|037|0141|NIN100|NIN1001)$/).safeParse(String(req.params.optionCode ?? ""));
+    const reason = z.string().trim().min(10).max(500).safeParse(req.body?.approvalReason);
+    if (!optionCode.success || !reason.success) return res.status(400).json({ error: "invalid_nin_option_cost_approval" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const pending = await tx.query<{
+          display_name: string; proposed_supplier_cost_kobo: number | string;
+          proposed_supplier_cost_evidence: string; proposed_by: string;
+          supplier_cost_kobo: number | string | null; supplier_cost_evidence: string | null;
+          supplier_cost_status: string;
+        }>(
+          `SELECT display_name, proposed_supplier_cost_kobo, proposed_supplier_cost_evidence, proposed_by,
+                  supplier_cost_kobo, supplier_cost_evidence, supplier_cost_status
+           FROM nin_modification_options
+           WHERE option_code=$1 AND supplier_cost_status='pending_review'
+           FOR UPDATE`, [optionCode.data],
+        );
+        const row = pending.rows[0];
+        if (!row) return "not_pending";
+        if (row.proposed_by === req.principal!.subject) return "separation_of_duties";
+        const policy = await tx.query<{ markup_percent: number | string; status: string; approved_at: Date | string | null }>(
+          `SELECT markup_percent,status,approved_at FROM digital_service_categories
+           WHERE category_code='NIN_MODIFICATION' FOR SHARE`,
+        );
+        const approvedPolicy = policy.rows[0];
+        const cost = Number(row.proposed_supplier_cost_kobo);
+        const markup = approvedPolicy?.status === "approved" && approvedPolicy.approved_at
+          ? Number(approvedPolicy.markup_percent) : null;
+        const customerPrice = markup === null ? null : Math.round(cost * (1 + markup / 100));
+        if (row.supplier_cost_status === "published" && row.supplier_cost_kobo !== null) {
+          await tx.query(
+            `INSERT INTO nin_modification_option_price_audit
+             (option_code,event_type,supplier_cost_kobo,customer_price_kobo,markup_percent,evidence_reference,actor_subject,approval_reason)
+             VALUES ($1,'supplier_cost_superseded',$2,NULL,NULL,$3,$4,$5)`,
+            [optionCode.data, Number(row.supplier_cost_kobo), row.supplier_cost_evidence, req.principal!.subject, reason.data],
+          );
+        }
+        await tx.query(
+          `UPDATE nin_modification_options
+           SET supplier_cost_kobo=$2, supplier_cost_evidence=$3,
+               supplier_cost_status='published', proposed_supplier_cost_kobo=NULL,
+               proposed_supplier_cost_evidence=NULL, proposed_by=NULL, proposed_at=NULL,
+               approved_by=$4, approved_at=now(), customer_price_kobo=$5,
+               pricing_markup_percent=$6, updated_by=$4, updated_at=now()
+           WHERE option_code=$1 AND supplier_cost_status='pending_review'`,
+          [optionCode.data, cost, row.proposed_supplier_cost_evidence, req.principal!.subject, customerPrice, markup],
+        );
+        await tx.query(
+          `INSERT INTO nin_modification_option_price_audit
+           (option_code,event_type,supplier_cost_kobo,customer_price_kobo,markup_percent,evidence_reference,actor_subject,approval_reason)
+           VALUES ($1,'supplier_cost_published',$2,$3,$4,$5,$6,$7)`,
+          [optionCode.data, cost, customerPrice, markup, row.proposed_supplier_cost_evidence, req.principal!.subject, reason.data],
+        );
+        return { optionCode: optionCode.data, providerCostKobo: cost, markupPercent: markup, customerPriceKobo: customerPrice };
+      });
+      if (result === "not_pending") return res.status(409).json({ error: "nin_option_cost_not_pending" });
+      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+      return res.status(200).json({ ...result, status: "published" });
+    } catch {
+      return res.status(503).json({ error: "nin_option_cost_approval_failed" });
+    }
+  });
+
   return router;
 }
 

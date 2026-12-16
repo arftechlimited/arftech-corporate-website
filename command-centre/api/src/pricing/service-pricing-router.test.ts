@@ -477,6 +477,8 @@ test("internal pricing sync requires its secret and filters out services not ind
     assert.match(sql, /c.approved_at IS NOT NULL/);
     assert.match(sql, /c.status = 'approved'/);
     assert.match(sql, /c.category_code = s.category_code/);
+    assert.doesNotMatch(sql, /nin_modification_options/);
+    assert.doesNotMatch(sql, /NIN_MODIFICATION/);
     assert.ok(sql.includes("ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint"));
     assert.match(sql, /WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo/);
     assert.match(sql, /WHEN p.pricing_mode = 'category_markup' THEN/);
@@ -633,5 +635,165 @@ test("identity customer pricing feed requires approved service, verified provide
     assert.match(sql, /s.status = 'approved'/);
     assert.match(sql, /s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'/);
     assert.match(sql, /c.status = 'approved' AND c.approved_at IS NOT NULL/);
+  });
+});
+
+
+test("NIN modification option pricing endpoints remain restricted to Super Admins", async () => {
+  await withServer(createServicePricingRouter(), ordinary, async url => {
+    const response = await fetch(url + "/admin/nin-modification-options");
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "insufficient_permission" });
+  });
+});
+
+test("NIN modification option list derives prices only from an approved independent markup", async () => {
+  let sql = "";
+  const db = {
+    query: async (statement: string) => {
+      sql = statement;
+      return { rows: [{ option_code: "0141", display_name: "Change of State of Origin", customer_price_kobo: null }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/nin-modification-options");
+    assert.equal(response.status, 200);
+    const body = await response.json() as { options: Array<{ option_code: string; customer_price_kobo: number | null }> };
+    assert.equal(body.options[0]?.option_code, "0141");
+    assert.equal(body.options[0]?.customer_price_kobo, null);
+    assert.match(sql, /category_code='NIN_MODIFICATION'/);
+    assert.match(sql, /c.status='approved' AND c.approved_at IS NOT NULL/);
+    assert.match(sql, /ELSE NULL/);
+    assert.match(sql, /FROM nin_modification_options ORDER BY option_code/);
+  });
+});
+
+test("NIN modification option cost proposal is stored pending with evidence and cannot overwrite another pending review", async () => {
+  let sql = "";
+  let values: readonly unknown[] = [];
+  const db = {
+    query: async (statement: string, params: readonly unknown[] = []) => {
+      sql = statement; values = params;
+      return { rows: [{ option_code: "0141", supplier_cost_status: "pending_review" }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/nin-modification-options/0141/propose-cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 3500000, evidenceReference: "AREWA-DOC-REF-0141" }),
+    });
+    assert.equal(response.status, 202);
+    assert.equal(values[0], "0141");
+    assert.equal(values[1], 3500000);
+    assert.equal(values[2], "AREWA-DOC-REF-0141");
+    assert.equal(values[3], creator.subject);
+    assert.match(sql, /supplier_cost_status='pending_review'/);
+    assert.match(sql, /supplier_cost_status <> 'pending_review'/);
+    assert.match(sql, /proposed_supplier_cost_evidence/);
+  });
+});
+
+test("NIN modification option cost proposal validates option code, cost and evidence", async () => {
+  let queried = false;
+  const db = {
+    query: async () => { queried = true; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/nin-modification-options/014/propose-cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: -1, evidenceReference: "x" }),
+    });
+    assert.equal(response.status, 400);
+    assert.equal(queried, false);
+  });
+});
+
+test("NIN modification option cost cannot be approved by its proposer", async () => {
+  let statements = 0;
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async () => { statements++; return { rows: [{ proposed_by: creator.subject }] }; } }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/nin-modification-options/0141/approve-cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ approvalReason: "Reviewed supplier evidence and pricing reference." }),
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
+    assert.equal(statements, 1);
+  });
+});
+
+test("independent NIN modification option cost approval calculates from its own approved markup and audits publication", async () => {
+  const statements: string[] = [];
+  const values: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, params = []) => {
+        statements.push(sql); values.push([...params]);
+        if (sql.includes("SELECT display_name, proposed_supplier_cost_kobo")) {
+          return { rows: [{ display_name: "Change of State of Origin", proposed_supplier_cost_kobo: "3500000", proposed_supplier_cost_evidence: "AREWA-DOC-REF-0141", proposed_by: creator.subject }] };
+        }
+        if (sql.includes("SELECT markup_percent,status,approved_at")) {
+          return { rows: [{ markup_percent: "0", status: "approved", approved_at: "2026-12-16T11:00:00.000Z" }] };
+        }
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/nin-modification-options/0141/approve-cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ approvalReason: "Reviewed supplier evidence and approved the verified cost." }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { optionCode: string; providerCostKobo: number; markupPercent: number; customerPriceKobo: number; status: string };
+    assert.deepEqual(body, { optionCode: "0141", providerCostKobo: 3500000, markupPercent: 0, customerPriceKobo: 3500000, status: "published" });
+    assert.match(statements[0]!, /FOR UPDATE/);
+    assert.match(statements[1]!, /category_code='NIN_MODIFICATION'/);
+    assert.match(statements[2]!, /supplier_cost_status='published'/);
+    assert.match(statements[3]!, /nin_modification_option_price_audit/);
+    assert.equal(values[2]?.[0], "0141");
+    assert.equal(values[2]?.[1], 3500000);
+    assert.equal(values[2]?.[4], 3500000);
+    assert.equal(values[2]?.[5], 0);
+    assert.equal(values[3]?.[1], 3500000);
+    assert.equal(values[3]?.[2], 3500000);
+  });
+});
+
+test("NIN modification option cost can be independently approved while customer price remains unpublished without approved markup", async () => {
+  const statements: string[] = [];
+  const values: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, params = []) => {
+        statements.push(sql); values.push([...params]);
+        if (sql.includes("SELECT display_name, proposed_supplier_cost_kobo")) {
+          return { rows: [{ display_name: "Change of State of Origin", proposed_supplier_cost_kobo: "3500000", proposed_supplier_cost_evidence: "AREWA-DOC-REF-0141", proposed_by: creator.subject }] };
+        }
+        if (sql.includes("SELECT markup_percent,status,approved_at")) {
+          return { rows: [{ markup_percent: "0", status: "disabled", approved_at: null }] };
+        }
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/nin-modification-options/0141/approve-cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ approvalReason: "Verified supplier cost only; markup remains unapproved." }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { customerPriceKobo: number | null; markupPercent: number | null };
+    assert.equal(body.customerPriceKobo, null);
+    assert.equal(body.markupPercent, null);
+    assert.equal(values[2]?.[4], null);
+    assert.equal(values[2]?.[5], null);
   });
 });
