@@ -9,6 +9,56 @@
     {key:"glo-data", name:"Glo", tone:"glo", logo:"assets/network-logos/glo.svg"},
     {key:"etisalat-data", name:"9mobile", tone:"9mobile", logo:"assets/network-logos/9mobile.svg"}
   ];
+  function ensurePurchaseConfirmation() {
+    let dialog = $("#arf-data-confirm-dialog");
+    if (dialog) return dialog;
+    dialog = document.createElement("dialog");
+    dialog.id = "arf-data-confirm-dialog";
+    dialog.className = "arf-data-confirm-dialog";
+    dialog.setAttribute("aria-labelledby", "arf-data-confirm-title");
+    dialog.innerHTML = `
+      <div class="arf-data-confirm-head">
+        <span class="arf-data-eyebrow">ARFTECH WALLET CHECKOUT</span>
+        <button class="arf-data-confirm-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="arf-data-confirm-icon" aria-hidden="true">✓</div>
+      <h2 id="arf-data-confirm-title">Review data purchase</h2>
+      <p class="arf-data-confirm-copy">Check these details before confirming your wallet payment.</p>
+      <dl class="arf-data-confirm-summary">
+        <div><dt>Network</dt><dd data-confirm-network></dd></div>
+        <div><dt>Bundle</dt><dd data-confirm-plan></dd></div>
+        <div><dt>Recipient</dt><dd data-confirm-mobile></dd></div>
+        <div class="arf-data-confirm-total"><dt>Total wallet charge</dt><dd data-confirm-total></dd></div>
+      </dl>
+      <p class="arf-data-confirm-note">Your wallet will only be charged after you choose “Confirm and pay”. The approved price is checked again by ARFTECH before processing.</p>
+      <div class="arf-data-confirm-actions">
+        <button class="arf-data-confirm-cancel" type="button">Cancel</button>
+        <button class="arf-data-confirm-yes" type="button">Confirm and pay</button>
+      </div>`;
+    document.body.append(dialog);
+    const close = () => dialog.close("cancel");
+    $(".arf-data-confirm-close", dialog).addEventListener("click", close);
+    $(".arf-data-confirm-cancel", dialog).addEventListener("click", close);
+    dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
+    return dialog;
+  }
+
+  window.arftechConfirmData = ({networkName, planName, mobileno, total}) => new Promise(resolve => {
+    const dialog = ensurePurchaseConfirmation();
+    $("[data-confirm-network]", dialog).textContent = String(networkName || "");
+    $("[data-confirm-plan]", dialog).textContent = String(planName || "");
+    $("[data-confirm-mobile]", dialog).textContent = String(mobileno || "");
+    $("[data-confirm-total]", dialog).textContent = String(total || "");
+    const confirm = $(".arf-data-confirm-yes", dialog);
+    const onConfirm = () => dialog.close("confirm");
+    confirm.addEventListener("click", onConfirm);
+    dialog.addEventListener("close", () => {
+      confirm.removeEventListener("click", onConfirm);
+      resolve(dialog.returnValue === "confirm");
+    }, {once:true});
+    dialog.showModal();
+  });
+
   let observer;
   let selectedNetwork = networks[0];
   let selectedCategory = "data";

@@ -973,8 +973,13 @@ function ensureDataCheckoutControls() {
       return;
     }
     mobile.value = mobileno;
-    const description = selected.network.label + " " + selected.categoryLabel + " " + formatDataPlanName(selected.plan.name || selected.plan.code) + " for " + mobileno;
-    if (!window.confirm("Confirm " + description + " for " + money(Number(selected.plan.amount_kobo) / 100) + "? This will use your ARFTECH Wallet balance.")) return;
+    const confirmed = await window.arftechConfirmData?.({
+      networkName: selected.network.label,
+      planName: formatDataPlanName(selected.plan.name || selected.plan.code),
+      mobileno,
+      total: money(Number(selected.plan.amount_kobo) / 100),
+    });
+    if (confirmed !== true) return;
     let pending;
     try { pending = JSON.parse(sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) || "null"); } catch {}
     const fingerprint = selected.category === "sme_data" ? ["sme_data", selected.network.key, selected.plan.code, mobileno].join("|") : [selected.network.key, selected.plan.code, mobileno].join("|");
