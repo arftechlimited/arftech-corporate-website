@@ -23,6 +23,22 @@ async function withServer(router: express.Router, principal?: AuthenticatedPrinc
   finally { server.close(); await once(server, "close"); }
 }
 
+test("identity markup cannot overwrite an existing pending proposal", async () => {
+  let sql = "";
+  const db = {
+    query: async (statement: string) => { sql = statement; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/propose-markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 12 }),
+    });
+    assert.equal(response.status, 409);
+    assert.match(sql, /proposed_markup_percent IS NULL AND proposed_by IS NULL/);
+  });
+});
+
 test("pricing administration rejects users without super-admin role", async () => {
   await withServer(createServicePricingRouter(), ordinary, async url => {
     const response = await fetch(url + "/admin/service-pricing");
@@ -139,7 +155,7 @@ test("Super Admin publishes supplier cost directly using the current category ma
       work({ query: async (sql, params = []) => {
         statements.push(sql); values.push([...params]);
         if (sql.includes("SELECT s.service_code, s.category_code, c.markup_percent")) {
-          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "IDENTITY", markup_percent: "10" }] };
+          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "BVN_VERIFICATION", markup_percent: "10" }] };
         }
         return { rows: [] };
       } }),
@@ -459,8 +475,163 @@ test("internal pricing sync requires its secret and filters out services not ind
     assert.match(sql, /s.status = 'approved'/);
     assert.match(sql, /s.provider_readiness_status = 'verified'/);
     assert.match(sql, /c.approved_at IS NOT NULL/);
+    assert.match(sql, /c.status = 'approved'/);
+    assert.match(sql, /c.category_code = s.category_code/);
     assert.ok(sql.includes("ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint"));
     assert.match(sql, /WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo/);
     assert.match(sql, /WHEN p.pricing_mode = 'category_markup' THEN/);
+  });
+});
+
+test("identity markup proposal is independently queued without changing the published markup", async () => {
+  let sql = "", values: readonly unknown[] = [];
+  const db = {
+    query: async (statement: string, params: readonly unknown[] = []) => {
+      sql = statement; values = params;
+      return { rows: [{ category_code: "BVN_VERIFICATION", markup_percent: "0", proposed_markup_percent: "5", proposed_by: creator.subject }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/propose-markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 5 }),
+    });
+    assert.equal(response.status, 202);
+    assert.match(sql, /proposed_markup_percent=\$2/);
+    assert.match(sql, /proposed_by=\$3/);
+    assert.doesNotMatch(sql, /SET markup_percent=/);
+    assert.deepEqual(values, ["BVN_VERIFICATION", 5, creator.subject]);
+  });
+});
+
+test("identity markup approval requires a different super-admin", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async () => ({ rows: [{ markup_percent: "0", proposed_markup_percent: "5", proposed_by: creator.subject }] }) }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/approve-markup", { method: "POST" });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "independent_approval_required" });
+  });
+});
+
+test("independent super-admin approval publishes identity markup and writes an audit record", async () => {
+  const statements: string[] = [];
+  const values: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, params = []) => {
+        statements.push(sql); values.push([...params]);
+        if (sql.includes("SELECT markup_percent, proposed_markup_percent")) {
+          return { rows: [{ markup_percent: "0", proposed_markup_percent: "5", proposed_by: creator.subject }] };
+        }
+        if (sql.includes("SELECT DISTINCT ON")) return { rows: [] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/approve-markup", { method: "POST" });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { markupPercent: number; status: string };
+    assert.equal(body.markupPercent, 5);
+    assert.equal(body.status, "approved");
+    assert.ok(statements.some(sql => sql.includes("UPDATE digital_service_categories")));
+    assert.ok(statements.some(sql => sql.includes("INSERT INTO digital_service_approval_audit")));
+    const auditValues = values.find((v, i) => statements[i]?.includes("INSERT INTO digital_service_approval_audit"));
+    assert.deepEqual(auditValues, ["BVN_VERIFICATION", creator.subject, approver.subject, "independent", "Independent Super Admin approval of identity service markup"]);
+  });
+});
+
+test("legacy direct markup publishing cannot bypass identity markup review", async () => {
+  let queried = false;
+  const db = { query: async () => { queried = true; return { rows: [] }; }, transaction: async () => ({ rows: [] }) };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 5 }),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "identity_markup_requires_independent_review" });
+    assert.equal(queried, false);
+  });
+});
+
+
+test("identity supplier-cost publishing resolves its independent 0% category and preserves the submitted supplier cost", async () => {
+  const statements: string[] = [];
+  const values: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, params = []) => {
+        statements.push(sql); values.push([...params]);
+        if (sql.includes("SELECT s.service_code, s.category_code, c.markup_percent")) {
+          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "BVN_VERIFICATION", markup_percent: "0" }] };
+        }
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 1 }] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION/cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 10000 }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { providerCostKobo: number; markupPercent: number; customerPriceKobo: number };
+    assert.equal(body.providerCostKobo, 10000);
+    assert.equal(body.markupPercent, 0);
+    assert.equal(body.customerPriceKobo, 10000);
+    assert.match(statements[0]!, /JOIN digital_service_categories c ON c.category_code=s.category_code/);
+    assert.equal(values.find((v, i) => statements[i]?.includes("INSERT INTO digital_service_price_versions"))?.[2], 10000);
+  });
+});
+
+test("identity activation stays blocked until the service-specific category and approved price gates pass", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("SELECT u.id, m.organisation_id")) return { rows: [{ id: "staff-user", organisation_id: "00000000-0000-4000-8000-000000000001" }] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
+    const response = await fetch(url + "/admin/service-catalog/BVN_VERIFICATION/request-activation", { method: "POST" });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), { error: "provider_or_category_not_ready" });
+    const gate = statements.find(sql => sql.includes("FROM digital_service_catalog s"));
+    assert.ok(gate);
+    assert.match(gate!, /JOIN digital_service_categories c ON c.category_code=s.category_code/);
+    assert.match(gate!, /c.status='approved' AND c.approved_at IS NOT NULL/);
+    assert.match(gate!, /p.service_code=s.service_code AND p.status='approved'/);
+  });
+});
+
+test("identity customer pricing feed requires approved service, verified provider and its own approved category", async () => {
+  let sql = "";
+  const db = {
+    query: async (statement: string) => {
+      sql = statement;
+      return { rows: [{ service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "10000", version: 1, approved_at: "2026-12-16T12:00:00.000Z" }] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
+    const response = await fetch(url + "/", { headers: { "x-arftech-pricing-key": "sync-secret" } });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { prices: Array<{ service_code: string; customer_price_kobo: number }> };
+    assert.equal(body.prices[0]?.service_code, "BVN_VERIFICATION");
+    assert.equal(body.prices[0]?.customer_price_kobo, 10000);
+    assert.match(sql, /INNER JOIN digital_service_categories c ON c.category_code = s.category_code/);
+    assert.match(sql, /s.status = 'approved'/);
+    assert.match(sql, /s.provider_code IS NOT NULL AND s.provider_readiness_status = 'verified'/);
+    assert.match(sql, /c.status = 'approved' AND c.approved_at IS NOT NULL/);
   });
 });

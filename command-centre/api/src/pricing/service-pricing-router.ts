@@ -246,6 +246,9 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
     const code = z.string().regex(/^[A-Z_]{2,40}$/).safeParse(String(req.params.categoryCode ?? ""));
     const markup = z.number().finite().min(0).max(500).safeParse(req.body?.markupPercent);
     if (!code.success || !markup.success) return res.status(400).json({ error: "invalid_category_markup" });
+    if (["BVN_VERIFICATION", "BVN_MODIFICATION", "NIN_VERIFICATION", "NIN_MODIFICATION"].includes(code.data)) {
+      return res.status(409).json({ error: "identity_markup_requires_independent_review" });
+    }
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const published = await db.transaction(async (tx) => {
@@ -305,6 +308,105 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
       return res.status(200).json({ ...published, status: "published" });
     } catch {
       return res.status(503).json({ error: "category_markup_publish_failed" });
+    }
+  });
+
+  // Identity markup changes are proposed first and require an independent Super Admin decision.
+  // They never activate the underlying identity service.
+  router.post("/admin/service-categories/:categoryCode/propose-markup", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.enum(["BVN_VERIFICATION", "BVN_MODIFICATION", "NIN_VERIFICATION", "NIN_MODIFICATION"])
+      .safeParse(String(req.params.categoryCode ?? ""));
+    const markup = z.number().finite().min(0).max(500).safeParse(req.body?.markupPercent);
+    if (!code.success || !markup.success) return res.status(400).json({ error: "invalid_identity_markup_proposal" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `UPDATE digital_service_categories
+         SET proposed_markup_percent=$2, proposed_by=$3, proposed_at=now(), updated_at=now()
+         WHERE category_code=$1
+           AND proposed_markup_percent IS NULL AND proposed_by IS NULL
+         RETURNING category_code, markup_percent, proposed_markup_percent, proposed_by, proposed_at`,
+        [code.data, markup.data, req.principal!.subject],
+      );
+      if (!result.rows[0]) return res.status(409).json({ error: "identity_markup_proposal_already_pending_or_missing" });
+      return res.status(202).json({ ...result.rows[0], status: "pending_review" });
+    } catch {
+      return res.status(503).json({ error: "identity_markup_proposal_failed" });
+    }
+  });
+
+  router.post("/admin/service-categories/:categoryCode/approve-markup", requireAnyRole("super_admin"), async (req, res) => {
+    const code = z.enum(["BVN_VERIFICATION", "BVN_MODIFICATION", "NIN_VERIFICATION", "NIN_MODIFICATION"])
+      .safeParse(String(req.params.categoryCode ?? ""));
+    const approvalReason = z.string().trim().min(10).max(500).safeParse(req.body?.approvalReason);
+    if (!code.success) return res.status(400).json({ error: "invalid_identity_markup_category" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const pending = await tx.query<{ markup_percent: number | string; proposed_markup_percent: number | string; proposed_by: string }>(
+          `SELECT markup_percent, proposed_markup_percent, proposed_by
+           FROM digital_service_categories
+           WHERE category_code=$1 AND proposed_markup_percent IS NOT NULL AND proposed_by IS NOT NULL
+           FOR UPDATE`,
+          [code.data],
+        );
+        const row = pending.rows[0];
+        if (!row) return "not_pending";
+        const selfApproval = row.proposed_by === req.principal!.subject;
+        if (selfApproval && (soleSuperAdminSubject !== req.principal!.subject || !approvalReason.success)) return "separation_of_duties";
+        const markup = Number(row.proposed_markup_percent);
+        if (!Number.isFinite(markup) || markup < 0 || markup > 500) throw new Error("invalid_pending_identity_markup");
+        await tx.query(
+          `UPDATE digital_service_categories
+           SET markup_percent=$2, proposed_markup_percent=NULL, proposed_by=NULL, proposed_at=NULL,
+               status='approved', approved_by=$3, approved_at=now(), updated_at=now()
+           WHERE category_code=$1`,
+          [code.data, markup, req.principal!.subject],
+        );
+        const affected = await tx.query<{ service_code: string; provider_cost_kobo: number | string }>(
+          `SELECT DISTINCT ON (p.service_code) p.service_code, p.provider_cost_kobo
+           FROM digital_service_price_versions p
+           JOIN digital_service_catalog s ON s.service_code=p.service_code
+           WHERE s.category_code=$1 AND p.status='approved' AND p.pricing_mode='category_markup'
+           ORDER BY p.service_code, p.version DESC`,
+          [code.data],
+        );
+        for (const service of affected.rows) {
+          await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [service.service_code]);
+          const next = await tx.query<{ next_version: number | string }>(
+            `SELECT COALESCE(MAX(version),0)+1 AS next_version
+             FROM digital_service_price_versions WHERE service_code=$1`,
+            [service.service_code],
+          );
+          const version = Number(next.rows[0]?.next_version ?? 1);
+          if (!Number.isSafeInteger(version) || version < 1) throw new Error("invalid_service_price_version");
+          await tx.query(
+            `UPDATE digital_service_price_versions SET status='superseded'
+             WHERE service_code=$1 AND status='approved'`,
+            [service.service_code],
+          );
+          await tx.query(
+            `INSERT INTO digital_service_price_versions
+             (id,service_code,provider_cost_kobo,customer_price_kobo,pricing_mode,status,created_by,approved_by,approved_at,version,markup_percent_snapshot)
+             VALUES ($1::uuid,$2,$3,NULL,'category_markup','approved',$4,$4,now(),$5,$6)`,
+            [randomUUID(), service.service_code, Number(service.provider_cost_kobo), req.principal!.subject, version, markup],
+          );
+        }
+        await tx.query(
+          `INSERT INTO digital_service_approval_audit
+           (resource_type,resource_code,proposed_by,approved_by,approval_mode,reason)
+           VALUES ('identity_service_markup',$1,$2,$3,$4,$5)`,
+          [code.data, row.proposed_by, req.principal!.subject,
+            selfApproval ? "sole_super_admin" : "independent",
+            selfApproval ? approvalReason.data : "Independent Super Admin approval of identity service markup"],
+        );
+        return { previousMarkupPercent: Number(row.markup_percent), markupPercent: markup, republishedServices: affected.rows.length };
+      });
+      if (result === "not_pending") return res.status(409).json({ error: "identity_markup_not_pending" });
+      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+      return res.status(200).json({ categoryCode: code.data, ...result, status: "approved" });
+    } catch {
+      return res.status(503).json({ error: "identity_markup_approval_failed" });
     }
   });
 
