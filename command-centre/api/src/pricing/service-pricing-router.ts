@@ -790,6 +790,9 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                 (SELECT m.id FROM identity_printing_markup_proposals m
                  WHERE m.option_id=o.id AND m.status='pending'
                  ORDER BY m.proposed_at DESC LIMIT 1) AS pending_proposal_id,
+                (SELECT m.proposed_by FROM identity_printing_markup_proposals m
+                 WHERE m.option_id=o.id AND m.status='pending'
+                 ORDER BY m.proposed_at DESC LIMIT 1) AS pending_proposed_by,
                 CASE WHEN o.supplier_cost_kobo IS NOT NULL AND (
                   SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
                   WHERE m.option_id=o.id AND m.status='approved'
@@ -807,7 +810,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         id: row.id, service_family: row.service_family, provider_field_code: row.provider_field_code,
         display_name: row.display_name, description: row.description, provider_status: row.provider_status,
         is_available: row.is_available, approved_markup_percent: row.approved_markup_percent,
-        pending_markup_percent: row.pending_markup_percent, pending_proposal_id: row.pending_proposal_id,
+        pending_markup_percent: row.pending_markup_percent, pending_proposal_id: row.pending_proposal_id, pending_proposed_by: row.pending_proposed_by,
         calculated_customer_price_kobo: row.calculated_customer_price_kobo,
         supplier_cost_verified: row.supplier_cost_kobo != null
       })) });
