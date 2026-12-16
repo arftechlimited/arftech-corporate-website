@@ -51,8 +51,11 @@
     $("[data-confirm-total]", dialog).textContent = String(total || "");
     const confirm = $(".arf-data-confirm-yes", dialog);
     const onConfirm = () => dialog.close("confirm");
-    confirm.addEventListener("click", onConfirm, {once:true});
-    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), {once:true});
+    confirm.addEventListener("click", onConfirm);
+    dialog.addEventListener("close", () => {
+      confirm.removeEventListener("click", onConfirm);
+      resolve(dialog.returnValue === "confirm");
+    }, {once:true});
     dialog.showModal();
   });
 
