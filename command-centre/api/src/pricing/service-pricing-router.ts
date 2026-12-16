@@ -323,7 +323,8 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
       const result = await db.query(
         `UPDATE digital_service_categories
          SET proposed_markup_percent=$2, proposed_by=$3, proposed_at=now(), updated_at=now()
-         WHERE category_code=$1 AND status <> 'pending'
+         WHERE category_code=$1
+           AND proposed_markup_percent IS NULL AND proposed_by IS NULL
          RETURNING category_code, markup_percent, proposed_markup_percent, proposed_by, proposed_at`,
         [code.data, markup.data, req.principal!.subject],
       );
