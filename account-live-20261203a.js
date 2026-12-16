@@ -97,7 +97,11 @@ async function customerRequest(path, options = {}) {
     const message = result.error === "unauthorized"
       ? "Your Google session is active, but the customer API could not verify its access token."
       : "Customer API returned HTTP " + response.status + " from " + response.url + " (" + detail + ").";
-    throw new Error(message);
+    const requestError = new Error(message);
+    requestError.code = result.error || null;
+    requestError.status = response.status;
+    requestError.payload = result;
+    throw requestError;
   }
   return result;
 }
@@ -216,6 +220,39 @@ function showSectionNote(selector, message, state = "") {
   if (!el) return;
   el.textContent = message || "";
   el.dataset.state = state;
+}
+
+function showInsufficientWalletPrompt(selector, error, fallbackRequiredKobo = 0) {
+  if (error?.code !== "insufficient_wallet_balance") return false;
+  const el = document.querySelector(selector);
+  if (!el) return false;
+  const details = error.payload || {};
+  const available = Number(details.available_balance_kobo);
+  const required = Number(details.required_amount_kobo || fallbackRequiredKobo);
+  const shortfall = Number(details.shortfall_kobo ?? (required - available));
+  const parts = ["Your ARFTECH Wallet balance is insufficient. No debit was made."];
+  if (Number.isSafeInteger(available) && available >= 0 &&
+      Number.isSafeInteger(required) && required > 0 &&
+      Number.isSafeInteger(shortfall) && shortfall > 0) {
+    parts.push("Available: " + money(available / 100) + ". Required: " + money(required / 100) + ". Please add at least " + money(shortfall / 100) + ".");
+  } else {
+    parts.push("Please add funds to your wallet, then try again.");
+  }
+  const message = document.createElement("span");
+  message.textContent = parts.join(" ");
+  const addButton = document.createElement("button");
+  addButton.type = "button";
+  addButton.className = "account-action";
+  addButton.textContent = "Add money to wallet";
+  addButton.style.cssText = "display:block;margin-top:10px";
+  addButton.addEventListener("click", () => {
+    const fundingButton = document.querySelector("#wallet-funding-panel button");
+    if (fundingButton) fundingButton.click();
+    else document.querySelector("#open-wallet-funding")?.click();
+  });
+  el.replaceChildren(message, addButton);
+  el.dataset.state = "error";
+  return true;
 }
 async function loadCustomerProfile() {
   try {
@@ -797,10 +834,12 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     }
   } catch (error) {
     const message = error.message || "Airtime purchase could not be completed.";
-    if (/insufficient_wallet_balance|An earlier airtime request|reservation was released|invalid_network|invalid_mobile_number|invalid_airtime_amount|invalid_request_id/i.test(message)) {
+    if (/insufficient_wallet_balance|An earlier airtime request|reservation was released|invalid_network|invalid_mobile_number|invalid_airtime_amount|invalid_request_id/i.test(String(error.code || "") + " " + message)) {
       sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
     }
-    showSectionNote("#airtime-purchase-note", message + (sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+    if (!showInsufficientWalletPrompt("#airtime-purchase-note", error, amount * 100)) {
+      showSectionNote("#airtime-purchase-note", message + (sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+    }
     await loadCustomerWallet();
   } finally {
     button.disabled = false;
@@ -1016,8 +1055,10 @@ function ensureDataCheckoutControls() {
       }
     } catch (error) {
       const message = error.message || "Data purchase could not be completed.";
-      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable|sme_data_plan_unavailable|service_price_unavailable|service_price_changed|invalid_expected_service_price|purchase was rejected|wallet reservation has been released/i.test(message)) sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
-      showSectionNote("#data-purchase-note", message + (sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+      if (/insufficient_wallet_balance|invalid_mobile_number|invalid_request_id|invalid_data_bundle|data_plan_unavailable|sme_data_plan_unavailable|service_price_unavailable|service_price_changed|invalid_expected_service_price|purchase was rejected|wallet reservation has been released/i.test(String(error.code || "") + " " + message)) sessionStorage.removeItem(DATA_REQUEST_STORAGE_KEY);
+      if (!showInsufficientWalletPrompt("#data-purchase-note", error, Number(selected.plan.amount_kobo))) {
+        showSectionNote("#data-purchase-note", message + (sessionStorage.getItem(DATA_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+      }
       await loadCustomerWallet();
     } finally { button.disabled = false; button.textContent = "Review data purchase"; }
   });
