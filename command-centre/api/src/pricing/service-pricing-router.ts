@@ -842,8 +842,11 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         const pending = await tx.query<{
           display_name: string; proposed_supplier_cost_kobo: number | string;
           proposed_supplier_cost_evidence: string; proposed_by: string;
+          supplier_cost_kobo: number | string | null; supplier_cost_evidence: string | null;
+          supplier_cost_status: string;
         }>(
-          `SELECT display_name, proposed_supplier_cost_kobo, proposed_supplier_cost_evidence, proposed_by
+          `SELECT display_name, proposed_supplier_cost_kobo, proposed_supplier_cost_evidence, proposed_by,
+                  supplier_cost_kobo, supplier_cost_evidence, supplier_cost_status
            FROM nin_modification_options
            WHERE option_code=$1 AND supplier_cost_status='pending_review'
            FOR UPDATE`, [optionCode.data],
@@ -860,6 +863,14 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         const markup = approvedPolicy?.status === "approved" && approvedPolicy.approved_at
           ? Number(approvedPolicy.markup_percent) : null;
         const customerPrice = markup === null ? null : Math.round(cost * (1 + markup / 100));
+        if (row.supplier_cost_status === "published" && row.supplier_cost_kobo !== null) {
+          await tx.query(
+            `INSERT INTO nin_modification_option_price_audit
+             (option_code,event_type,supplier_cost_kobo,customer_price_kobo,markup_percent,evidence_reference,actor_subject,approval_reason)
+             VALUES ($1,'supplier_cost_superseded',$2,NULL,NULL,$3,$4,$5)`,
+            [optionCode.data, Number(row.supplier_cost_kobo), row.supplier_cost_evidence, req.principal!.subject, reason.data],
+          );
+        }
         await tx.query(
           `UPDATE nin_modification_options
            SET supplier_cost_kobo=$2, supplier_cost_evidence=$3,
@@ -872,9 +883,9 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         );
         await tx.query(
           `INSERT INTO nin_modification_option_price_audit
-           (option_code,event_type,supplier_cost_kobo,customer_price_kobo,markup_percent,evidence_reference,actor_subject)
-           VALUES ($1,'supplier_cost_published',$2,$3,$4,$5,$6)`,
-          [optionCode.data, cost, customerPrice, markup, row.proposed_supplier_cost_evidence, req.principal!.subject],
+           (option_code,event_type,supplier_cost_kobo,customer_price_kobo,markup_percent,evidence_reference,actor_subject,approval_reason)
+           VALUES ($1,'supplier_cost_published',$2,$3,$4,$5,$6,$7)`,
+          [optionCode.data, cost, customerPrice, markup, row.proposed_supplier_cost_evidence, req.principal!.subject, reason.data],
         );
         return { optionCode: optionCode.data, providerCostKobo: cost, markupPercent: markup, customerPriceKobo: customerPrice };
       });
