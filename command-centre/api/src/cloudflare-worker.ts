@@ -60,6 +60,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "PAYSTACK_WEBHOOK_SECRET",
         "STORE_OPERATIONS_SECRET",
         "SERVICE_PRICING_SYNC_SECRET",
+        "AREWA_READINESS_ADMIN_SECRET",
       ] as const;
       for (const name of runtimeEnvironmentKeys) {
         const value = env[name];
