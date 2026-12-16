@@ -1430,7 +1430,7 @@ function setAuthenticated(user){
  document.querySelectorAll(".report-only").forEach(el=>el.hidden=!(user&&(user.roles.includes("super_admin")||user.roles.includes("executive"))));
  document.querySelectorAll(".store-fulfilment-only").forEach(el=>el.hidden=!(user&&user.roles.some(r=>["super_admin","executive","division_lead","staff"].includes(r))));
  document.querySelectorAll(".pricing-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
- document.querySelectorAll(".activation-only").forEach(el=>el.hidden=!(user&&user.roles.includes("staff")));
+ document.querySelectorAll(".activation-only").forEach(el=>el.hidden=!(user&&user.roles.includes("staff")));\n document.querySelectorAll(".printing-prices-only").forEach(el=>el.hidden=!(user&&user.roles.some(role=>["staff","super_admin"].includes(role))));
  document.querySelectorAll(".customer-addresses-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
 }
 async function refreshIdentity(){
