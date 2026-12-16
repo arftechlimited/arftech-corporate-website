@@ -23,6 +23,22 @@ async function withServer(router: express.Router, principal?: AuthenticatedPrinc
   finally { server.close(); await once(server, "close"); }
 }
 
+test("identity markup cannot overwrite an existing pending proposal", async () => {
+  let sql = "";
+  const db = {
+    query: async (statement: string) => { sql = statement; return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-categories/BVN_VERIFICATION/propose-markup", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markupPercent: 12 }),
+    });
+    assert.equal(response.status, 409);
+    assert.match(sql, /proposed_markup_percent IS NULL AND proposed_by IS NULL/);
+  });
+});
+
 test("pricing administration rejects users without super-admin role", async () => {
   await withServer(createServicePricingRouter(), ordinary, async url => {
     const response = await fetch(url + "/admin/service-pricing");
