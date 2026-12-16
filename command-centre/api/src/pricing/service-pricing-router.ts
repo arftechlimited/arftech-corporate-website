@@ -771,6 +771,112 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
 
 
 
+
+  // NIN/BVN slip printing uses an independent customer-price approval workflow.
+  // This is intentionally separate from verification, modification and provider activation.
+  router.get("/admin/identity-printing-prices", requireAnyRole("staff", "super_admin"), async (_req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.query(
+        `SELECT p.id, p.service_code, p.proposed_customer_price_kobo,
+                p.previous_customer_price_kobo, p.status, p.proposed_by, p.proposed_at,
+                p.decided_by, p.decided_at, p.decision_reason,
+                (SELECT a.proposed_customer_price_kobo FROM identity_printing_price_proposals a
+                 WHERE a.service_code=p.service_code AND a.status='approved'
+                 ORDER BY a.decided_at DESC LIMIT 1) AS current_customer_price_kobo
+         FROM identity_printing_price_proposals p
+         WHERE p.service_code IN ('NIN_SLIP','BVN_SLIP')
+         ORDER BY p.proposed_at DESC LIMIT 100`,
+      );
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ proposals: result.rows });
+    } catch {
+      return res.status(503).json({ error: "identity_printing_prices_unavailable" });
+    }
+  });
+
+  router.post("/admin/identity-printing-prices/:serviceCode/propose", requireAnyRole("staff", "super_admin"), async (req, res) => {
+    const code = z.enum(["NIN_SLIP", "BVN_SLIP"]).safeParse(String(req.params.serviceCode ?? ""));
+    const price = z.number().int().positive().max(100_000_000).safeParse(req.body?.customerPriceKobo);
+    if (!code.success || !price.success) return res.status(400).json({ error: "invalid_identity_printing_price_proposal" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const current = await tx.query<{ current_price: number | string | null }>(
+          `SELECT proposed_customer_price_kobo AS current_price
+           FROM identity_printing_price_proposals
+           WHERE service_code=$1 AND status='approved'
+           ORDER BY decided_at DESC LIMIT 1`, [code.data],
+        );
+        const inserted = await tx.query<{ id: string }>(
+          `INSERT INTO identity_printing_price_proposals
+           (id,service_code,proposed_customer_price_kobo,previous_customer_price_kobo,proposed_by)
+           VALUES ($1::uuid,$2,$3,$4,$5)
+           ON CONFLICT (service_code) WHERE status='pending' DO NOTHING
+           RETURNING id`,
+          [randomUUID(), code.data, price.data,
+            current.rows[0]?.current_price == null ? null : Number(current.rows[0].current_price),
+            req.principal!.subject],
+        );
+        const proposalId = inserted.rows[0]?.id;
+        if (!proposalId) return null;
+        await tx.query(
+          `INSERT INTO identity_printing_price_audit
+           (id,proposal_id,service_code,event_type,customer_price_kobo,actor_subject)
+           VALUES ($1::uuid,$2::uuid,$3,'proposal_submitted',$4,$5)`,
+          [randomUUID(), proposalId, code.data, price.data, req.principal!.subject],
+        );
+        return proposalId;
+      });
+      if (!result) return res.status(409).json({ error: "identity_printing_proposal_already_pending" });
+      return res.status(202).json({ id: result, serviceCode: code.data, status: "pending" });
+    } catch {
+      return res.status(503).json({ error: "identity_printing_proposal_failed" });
+    }
+  });
+
+  router.post("/admin/identity-printing-prices/:proposalId/decision", requireAnyRole("super_admin"), async (req, res) => {
+    const id = z.string().uuid().safeParse(String(req.params.proposalId ?? ""));
+    const decision = z.enum(["approve", "reject"]).safeParse(req.body?.decision);
+    const reason = z.string().trim().min(10).max(500).safeParse(req.body?.reason);
+    if (!id.success || !decision.success || !reason.success) {
+      return res.status(400).json({ error: "invalid_identity_printing_price_decision" });
+    }
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async (tx) => {
+        const pending = await tx.query<{ proposed_by: string; service_code: string; proposed_customer_price_kobo: number | string }>(
+          `SELECT proposed_by,service_code,proposed_customer_price_kobo FROM identity_printing_price_proposals
+           WHERE id=$1::uuid AND status='pending' FOR UPDATE`, [id.data],
+        );
+        const row = pending.rows[0];
+        if (!row) return "not_pending";
+        if (row.proposed_by === req.principal!.subject) return "separation_of_duties";
+        const eventType = decision.data === "approve" ? "proposal_approved" : "proposal_rejected";
+        await tx.query(
+          `UPDATE identity_printing_price_proposals
+           SET status=$2,decided_by=$3,decided_at=now(),decision_reason=$4
+           WHERE id=$1::uuid AND status='pending'`,
+          [id.data, decision.data === "approve" ? "approved" : "rejected",
+            req.principal!.subject, reason.data],
+        );
+        await tx.query(
+          `INSERT INTO identity_printing_price_audit
+           (id,proposal_id,service_code,event_type,customer_price_kobo,actor_subject,reason)
+           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7)`,
+          [randomUUID(), id.data, row.service_code, eventType,
+            Number(row.proposed_customer_price_kobo), req.principal!.subject, reason.data],
+        );
+        return decision.data;
+      });
+      if (result === "not_pending") return res.status(409).json({ error: "identity_printing_proposal_not_pending" });
+      if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
+      return res.status(200).json({ id: id.data, decision: result });
+    } catch {
+      return res.status(503).json({ error: "identity_printing_price_decision_failed" });
+    }
+  });
+
   return router;
 }
 
