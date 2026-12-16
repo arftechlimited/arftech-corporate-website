@@ -588,7 +588,54 @@ async function loadServiceCategories(){
    return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Current approved markup</small><b>'+esc(String(category.markup_percent??0))+'%</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"Not recorded")+'</b></div><div><small>Last approved</small><b>'+esc(category.approved_at?new Date(category.approved_at).toLocaleString("en-NG"):"Not recorded")+'</b></div></div>'+identityControls+(identityCategory?'<p class="panel-sub">Identity markup is independently reviewed per service. This control does not verify a provider, publish supplier costs, or activate the service.</p>':'')+'<div class="pricing-service-list">'+serviceRows+'</div></article>';
   }).join("")+'</div>':'<div class="empty-state">No digital service categories are configured.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Price list unavailable: '+esc(error.message)+'</div>';}
+ if(currentUser&&currentUser.roles.includes("super_admin")) await loadNinModificationOptions();
 }
+
+async function loadNinModificationOptions(){
+ const existing=document.querySelector("#ninModificationOptionPricing");
+ const anchor=$("#serviceCategoryRows");if(!anchor)return;
+ if(existing)existing.innerHTML='<div class="empty-state">Refreshing NIN Modification options…</div>';
+ else anchor.insertAdjacentHTML("afterend",'<section class="panel" id="ninModificationOptionPricing"><div class="directory-heading"><div><h3>NIN Modification · Individual option pricing</h3><p class="panel-sub">Each option has its own supplier cost, evidence and independent approval. This panel does not activate NIN Modification.</p></div><span>9 options</span></div><div id="ninModificationOptionRows" class="directory-wrap"><div class="empty-state">Loading individual options…</div></div></section>');
+ const host=$("#ninModificationOptionRows");if(!host)return;
+ try{
+  const data=await api("/api/admin/nin-modification-options");
+  const rows=Array.isArray(data.options)?data.options:[];
+  const money=value=>value===null||value===undefined?"Not published":"₦"+(Number(value)/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+  host.innerHTML=rows.length?'<div class="pricing-service-list">'+rows.map(option=>{
+   const pending=option.supplier_cost_status==="pending_review";
+   return '<article class="pricing-service-row"><div><b>'+esc(option.display_name)+'</b><small>Option code: '+esc(option.option_code)+' · '+esc(String(option.supplier_cost_status||"not_set").replaceAll("_"," "))+'</small></div><div class="pricing-numbers"><div><small>Published supplier cost</small><b>'+money(option.supplier_cost_kobo)+'</b></div><div><small>Official reference only · not approved ARFTECH cost</small><b>'+money(option.reference_supplier_cost_kobo)+'</b></div><div><small>Approved markup</small><b>'+(option.pricing_markup_percent===null||option.pricing_markup_percent===undefined?"Not approved":esc(String(option.pricing_markup_percent))+"%")+'</b></div><div><small>Customer price</small><b>'+money(option.customer_price_kobo)+'</b></div></div>'+(pending?'<div class="provider-review-panel"><b>Supplier cost awaiting independent review</b><div class="pricing-numbers"><div><small>Proposed cost</small><b>'+money(option.proposed_supplier_cost_kobo)+'</b></div><div><small>Submitted by</small><b>'+esc(option.proposed_by||"Not recorded")+'</b></div><div><small>Evidence reference</small><b>'+esc(option.proposed_supplier_cost_evidence||"Not supplied")+'</b></div></div><button type="button" class="small-button" data-approve-nin-option-cost="'+esc(option.option_code)+'">Review and approve cost</button><small class="panel-sub">The proposer cannot approve their own submission. Approval does not activate the service.</small></div>':'<form class="admin-form" data-propose-nin-option-cost="'+esc(option.option_code)+'"><label>Verified supplier cost (₦)<input name="providerCostNaira" type="number" min="0.01" max="1000000" step="0.01" required placeholder="Enter verified cost"></label><label>Evidence reference<input name="evidenceReference" required minlength="3" maxlength="300" placeholder="Official supplier document or contract reference"></label><button class="small-button" type="submit">Submit cost for independent approval</button><span class="form-feedback" role="status"></span></form>')+'</article>';
+  }).join("")+'</div>':'<div class="empty-state">No NIN Modification options are available.</div>';
+ }catch(error){host.innerHTML='<div class="empty-state">NIN Modification options unavailable: '+esc(error.message)+'</div>';}
+}
+
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("[data-propose-nin-option-cost]");
+ if(!form)return;
+ event.preventDefault();
+ if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Super Admin access is required.");return;}
+ const feedback=form.querySelector(".form-feedback"),button=form.querySelector('button[type="submit"]');
+ const values=new FormData(form),naira=Number(values.get("providerCostNaira")),evidenceReference=String(values.get("evidenceReference")||"").trim();
+ if(!Number.isFinite(naira)||naira<=0||naira>1000000||!evidenceReference){feedback.textContent="Enter a valid supplier cost and evidence reference.";return;}
+ if(!confirm("Submit this supplier cost for "+form.dataset.proposeNinOptionCost+" for independent review? This does not publish the customer price or activate NIN Modification."))return;
+ button.disabled=true;feedback.textContent="Submitting for review…";
+ try{
+  await api("/api/admin/nin-modification-options/"+encodeURIComponent(form.dataset.proposeNinOptionCost)+"/propose-cost",{method:"POST",body:JSON.stringify({providerCostKobo:Math.round(naira*100),evidenceReference})});
+  await loadNinModificationOptions();
+ }catch(error){feedback.textContent="Submission failed: "+error.message;button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-approve-nin-option-cost]");if(!button)return;
+ if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Super Admin access is required.");return;}
+ const reason=prompt("Record the reason for approving this supplier cost (at least 10 characters).");
+ if(reason===null)return;
+ if(reason.trim().length<10){alert("Enter an approval reason of at least 10 characters.");return;}
+ if(!confirm("Approve the verified supplier cost for NIN Modification option "+button.dataset.approveNinOptionCost+"? The service remains disabled."))return;
+ button.disabled=true;
+ try{
+  await api("/api/admin/nin-modification-options/"+encodeURIComponent(button.dataset.approveNinOptionCost)+"/approve-cost",{method:"POST",body:JSON.stringify({approvalReason:reason.trim()})});
+  await loadNinModificationOptions();await loadServiceApprovalAudit();
+ }catch(error){alert("Cost approval failed: "+error.message);button.disabled=false;}
+});
 
 document.addEventListener("submit",async event=>{
  const form=event.target.closest("[data-identity-markup-proposal]");
