@@ -694,6 +694,14 @@ async function loadCustomerWallet() {
   }
 }
 
+function normalizeNigerianMobile(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  const local = digits.length === 13 && digits.startsWith("234")
+    ? "0" + digits.slice(3)
+    : digits;
+  return /^0[789]\d{9}$/.test(local) ? local : "";
+}
+
 const AIRTIME_REQUEST_STORAGE_KEY = "arftech:pending-airtime-request";
 
 document.querySelectorAll('input[name="airtime-network-choice"]').forEach((choice) => {
@@ -707,7 +715,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   const form = event.currentTarget;
   const button = document.querySelector("#airtime-purchase-submit");
   const network = document.querySelector("#airtime-network").value;
-  const mobileno = document.querySelector("#airtime-mobile").value.trim();
+  const mobileno = normalizeNigerianMobile(document.querySelector("#airtime-mobile").value);
   const amount = Number(document.querySelector("#airtime-amount").value);
   if (!/^0[789]\d{9}$/.test(mobileno) || !Number.isSafeInteger(amount) || amount < 100 || amount > 5000) {
     showSectionNote("#airtime-purchase-note", "Enter a valid 11-digit Nigerian number and an amount from ₦100 to ₦5,000.", "error");
@@ -959,11 +967,12 @@ function ensureDataCheckoutControls() {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const selected = DATA_PLAN_LOOKUP.get(planSelect.value);
-    const mobileno = mobile.value.trim();
-    if (!selected || !/^0[789]\\d{9}$/.test(mobileno)) {
+    const mobileno = normalizeNigerianMobile(mobile.value);
+    if (!selected || !mobileno) {
       showSectionNote("#data-purchase-note", "Enter a valid 11-digit Nigerian phone number and select an available plan.", "error");
       return;
     }
+    mobile.value = mobileno;
     const description = selected.network.label + " " + selected.categoryLabel + " " + formatDataPlanName(selected.plan.name || selected.plan.code) + " for " + mobileno;
     if (!window.confirm("Confirm " + description + " for " + money(Number(selected.plan.amount_kobo) / 100) + "? This will use your ARFTECH Wallet balance.")) return;
     let pending;
