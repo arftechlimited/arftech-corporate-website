@@ -524,7 +524,8 @@ async function loadIdentityPrintingPrices(){
    const status=String(option.provider_status||"unverified");
    const admin=currentUser?.roles?.includes("super_admin");
    return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(option.display_name)+'</b><small>'+esc(option.service_family)+' · Provider code: '+esc(option.provider_field_code)+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Supplier cost</small><b>'+(cost===null?(option.supplier_cost_verified===false?"Not verified":"Not set"):"₦"+(cost/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}))+'</b></div><div><small>Approved markup</small><b>'+(markup===null?"Not approved":markup.toFixed(3)+"%")+'</b></div><div><small>Calculated customer price</small><b>'+(calculated===null?"Not published":"₦"+(calculated/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}))+'</b></div><div><small>Availability</small><b>'+(option.is_available?"Available":"Unavailable")+'</b></div></div>'+
-   (option.pending_markup_percent!=null?'<p class="note">Pending markup proposal: '+Number(option.pending_markup_percent).toFixed(3)+'%. Awaiting independent Admin decision.</p>':'')+
+   (status==="unverified"&&admin?'<div class="button-row"><button type="button" class="small-button" data-identity-provider-decision="verify" data-option-id="'+esc(option.id)+'">Verify provider option</button><button type="button" class="small-button" data-identity-provider-decision="reject" data-option-id="'+esc(option.id)+'">Reject option</button></div>':'')+
+   (option.pending_markup_percent!=null?'<p class="note">Pending markup proposal: '+Number(option.pending_markup_percent).toFixed(3)+'%. Awaiting independent Admin decision.</p>'+(admin&&String(option.pending_proposed_by)!==String(currentUser?.subject)?'<div class="button-row"><button type="button" class="small-button" data-identity-markup-decision="approve" data-proposal-id="'+esc(option.pending_proposal_id)+'">Approve markup</button><button type="button" class="small-button" data-identity-markup-decision="reject" data-proposal-id="'+esc(option.pending_proposal_id)+'">Reject markup</button></div>':'<p class="note">The proposer cannot approve their own markup.</p>'):'')+
    (status==="verified"&&cost!==null?'<form class="admin-form" data-identity-option-markup="'+esc(option.id)+'"><label>Proposed markup (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required placeholder="Enter percentage"></label><button class="primary-button" type="submit">Submit markup for Admin approval</button><span class="form-feedback" role="status"></span></form>':'<p class="note">Markup proposal becomes available after provider option and supplier cost are verified.</p>')+
    (admin&&status==="verified"?'<form class="admin-form" data-identity-option-cost="'+esc(option.id)+'"><label>Verified supplier cost (₦)<input name="supplierCostNaira" type="number" min="0.01" step="0.01" required placeholder="Supplier cost"></label><label>Evidence URL<input name="evidenceReference" type="url" required placeholder="Official evidence"></label><button class="small-button" type="submit">Record verified supplier cost</button><span class="form-feedback" role="status"></span></form>':'')+
    '</article>';
@@ -532,8 +533,24 @@ async function loadIdentityPrintingPrices(){
   if(history)history.innerHTML='<div class="empty-state">Option-specific markup and supplier-cost history will appear as verified options and proposals are recorded.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Printing option catalogue unavailable: '+esc(error.message)+'</div>';}
 }
-document.addEventListener("click",event=>{
- if(event.target.closest("#refreshIdentityPrintingPrices"))loadIdentityPrintingPrices();
+document.addEventListener("click",async event=>{
+ if(event.target.closest("#refreshIdentityPrintingPrices")){loadIdentityPrintingPrices();return;}
+ const provider=event.target.closest("[data-identity-provider-decision]");
+ if(provider){
+  const reason=prompt("Enter the provider review reason (at least 10 characters):");if(reason===null)return;
+  if(reason.trim().length<10){alert("A reason of at least 10 characters is required.");return;}
+  provider.disabled=true;
+  try{await api("/api/admin/identity-printing-options/"+encodeURIComponent(provider.dataset.optionId)+"/provider-decision",{method:"POST",body:JSON.stringify({decision:provider.dataset.identityProviderDecision,reason:reason.trim()})});await loadIdentityPrintingPrices();}
+  catch(error){alert("Provider review failed: "+error.message);provider.disabled=false;}return;
+ }
+ const markup=event.target.closest("[data-identity-markup-decision]");
+ if(markup){
+  const reason=prompt("Enter the markup decision reason (at least 10 characters):");if(reason===null)return;
+  if(reason.trim().length<10){alert("A reason of at least 10 characters is required.");return;}
+  markup.disabled=true;
+  try{await api("/api/admin/identity-printing-options/markup/"+encodeURIComponent(markup.dataset.proposalId)+"/decision",{method:"POST",body:JSON.stringify({decision:markup.dataset.identityMarkupDecision,reason:reason.trim()})});await loadIdentityPrintingPrices();}
+  catch(error){alert("Markup decision failed: "+error.message);markup.disabled=false;}return;
+ }
 });
 document.addEventListener("submit",async event=>{
  const create=event.target.closest("#identityPrintingOptionCreate");
