@@ -579,11 +579,47 @@ async function loadServiceCategories(){
     const providerRequest=(readiness==="unverified"||readiness==="rejected")&&providerDefaults?'<div class="provider-review-panel"><div class="panel-sub">Provider verification has not been submitted. Confirm the configured Arewa Smart provider code and official documentation before submitting.</div><div class="button-row"><button type="button" class="small-button" data-request-provider-review="'+esc(service.service_code)+'" data-provider-code="'+esc(providerDefaults.providerCode)+'" data-evidence-reference="'+esc(providerDefaults.evidenceReference)+'">Submit provider for verification</button></div></div>':"";
     return '<article class="pricing-service-row"><div><b>'+esc(service.display_name)+'</b><small>'+esc(service.service_code)+' · '+esc(service.status)+' · Provider readiness: '+esc(readiness.replaceAll("_"," "))+'</small></div>'+providerRequest+providerReview+'<div class="pricing-numbers"><div><small>Published supplier cost</small><b>'+(costKobo>0?'₦'+(costKobo/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}):'Not set')+'</b></div><div><small>Calculated customer price</small><b>'+(sellingKobo!==null?'₦'+(sellingKobo/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}):'Not published')+'</b></div></div><form class="admin-form" data-service-cost-publish="'+esc(service.service_code)+'"><label>Supplier cost (₦)<input name="providerCostNaira" type="number" min="0.01" max="10000000" step="0.01" required value="'+(costKobo>0?(costKobo/100).toFixed(2):'')+'" placeholder="Enter verified supplier cost"></label><div class="form-actions"><button class="small-button" type="submit">Publish supplier cost</button><span class="form-feedback" role="status"></span></div></form></article>';
    }).join("");
-   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Current markup</small><b>'+esc(String(category.markup_percent??0))+'%</b></div><div><small>Published by</small><b>'+esc(category.approved_by||"Not recorded")+'</b></div><div><small>Last published</small><b>'+esc(category.approved_at?new Date(category.approved_at).toLocaleString("en-NG"):"Not recorded")+'</b></div></div><form class="admin-form" data-category-markup-publish="'+esc(category.category_code)+'"><label>Markup (%)<input name="markupPercent" type="number" min="0" max="500" step="0.01" required value="'+esc(String(category.markup_percent??0))+'"></label><div class="form-actions"><button class="primary-button" type="submit">Publish markup</button><span class="form-feedback" role="status"></span></div></form><div class="pricing-service-list">'+serviceRows+'</div></article>';
+   const identityCategory=["BVN_VERIFICATION","BVN_MODIFICATION","NIN_VERIFICATION","NIN_MODIFICATION"].includes(category.category_code);
+   const proposalPending=category.proposed_markup_percent!==null&&category.proposed_markup_percent!==undefined&&category.proposed_by;
+   const identityControls=identityCategory?(proposalPending
+    ? '<div class="provider-review-panel"><b>Markup proposal awaiting approval</b><div class="pricing-numbers"><div><small>Proposed markup</small><b>'+esc(String(category.proposed_markup_percent))+'%</b></div><div><small>Proposed by</small><b>'+esc(category.proposed_by)+'</b></div><div><small>Submitted</small><b>'+esc(category.proposed_at?new Date(category.proposed_at).toLocaleString("en-NG"):"Not recorded")+'</b></div></div><button type="button" class="small-button" data-approve-identity-markup="'+esc(category.category_code)+'">Review and approve proposal</button><small class="panel-sub">Approval requires a different Super Admin, unless the configured sole-Super-Admin exception applies with a recorded reason.</small></div>'
+    : '<form class="admin-form" data-identity-markup-proposal="'+esc(category.category_code)+'"><label>Proposed markup (%)<input name="markupPercent" type="number" min="0" max="500" step="0.01" required value="'+esc(String(category.markup_percent??0))+'"></label><div class="form-actions"><button class="primary-button" type="submit">Submit markup for approval</button><span class="form-feedback" role="status"></span></div></form>')
+    : '<form class="admin-form" data-category-markup-publish="'+esc(category.category_code)+'"><label>Markup (%)<input name="markupPercent" type="number" min="0" max="500" step="0.01" required value="'+esc(String(category.markup_percent??0))+'"></label><div class="form-actions"><button class="primary-button" type="submit">Publish markup</button><span class="form-feedback" role="status"></span></div></form>';
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(category.display_name)+'</b><small>'+esc(category.category_code)+' · '+services.length+' listed services</small></div><span class="pricing-status '+esc(category.status)+'">'+esc(String(category.status).toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Current approved markup</small><b>'+esc(String(category.markup_percent??0))+'%</b></div><div><small>Approved by</small><b>'+esc(category.approved_by||"Not recorded")+'</b></div><div><small>Last approved</small><b>'+esc(category.approved_at?new Date(category.approved_at).toLocaleString("en-NG"):"Not recorded")+'</b></div></div>'+identityControls+(identityCategory?'<p class="panel-sub">Identity markup is independently reviewed per service. This control does not verify a provider, publish supplier costs, or activate the service.</p>':'')+'<div class="pricing-service-list">'+serviceRows+'</div></article>';
   }).join("")+'</div>':'<div class="empty-state">No digital service categories are configured.</div>';
  }catch(error){target.innerHTML='<div class="empty-state">Price list unavailable: '+esc(error.message)+'</div>';}
 }
 
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("[data-identity-markup-proposal]");
+ if(!form)return;
+ event.preventDefault();
+ if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Super Admin access is required.");return;}
+ const feedback=form.querySelector(".form-feedback"),button=form.querySelector('button[type="submit"]');
+ const markupPercent=Number(new FormData(form).get("markupPercent"));
+ if(!Number.isFinite(markupPercent)||markupPercent<0||markupPercent>500){feedback.textContent="Enter a markup from 0 to 500 percent.";return;}
+ if(!confirm("Submit "+markupPercent+"% as a proposed markup for "+form.dataset.identityMarkupProposal+"? The current approved markup will not change until separately approved."))return;
+ button.disabled=true;feedback.textContent="Submitting for review…";
+ try{
+  await api("/api/admin/service-categories/"+encodeURIComponent(form.dataset.identityMarkupProposal)+"/propose-markup",{method:"POST",body:JSON.stringify({markupPercent})});
+  feedback.textContent="Proposal submitted. Current published markup remains unchanged.";
+  await loadServiceCategories();
+ }catch(error){feedback.textContent="Proposal failed: "+error.message;button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-approve-identity-markup]");
+ if(!button)return;
+ if(!currentUser||!currentUser.roles.includes("super_admin")){alert("Super Admin access is required.");return;}
+ const categoryCode=button.dataset.approveIdentityMarkup;
+ const approvalReason=prompt("Enter the approval reason (minimum 10 characters). This is required if the configured sole-Super-Admin exception is used.");
+ if(approvalReason!==null&&approvalReason.trim().length>0&&approvalReason.trim().length<10){alert("The approval reason must contain at least 10 characters.");return;}
+ if(!confirm("Approve the proposed markup for "+categoryCode+"? This does not activate the identity service."))return;
+ button.disabled=true;
+ try{
+  await api("/api/admin/service-categories/"+encodeURIComponent(categoryCode)+"/approve-markup",{method:"POST",body:JSON.stringify(approvalReason?{approvalReason:approvalReason.trim()}:{})});
+  await loadServiceCategories();await loadServiceApprovalAudit();
+ }catch(error){alert("Markup approval failed: "+error.message);button.disabled=false;}
+});
 async function loadServiceApprovalAudit(){
  const target=$("#serviceApprovalAudit");if(!target)return;
  try{
