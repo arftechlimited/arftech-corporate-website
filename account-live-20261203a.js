@@ -790,25 +790,42 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   }
 
   const fingerprint = [network, mobileno, amount].join("|");
-  const storedRequest = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
+  // Keep idempotency references per exact purchase fingerprint. An older
+  // unknown request must not block a different attempt before the API can
+  // return the correct insufficient-balance response. The API remains the
+  // authority that blocks a funded purchase while an earlier order is unknown.
+  const requestStorageKey = AIRTIME_REQUEST_STORAGE_KEY + ":" + encodeURIComponent(fingerprint);
+  const storedRequest = sessionStorage.getItem(requestStorageKey);
   let pendingRequest = null;
   try {
     pendingRequest = storedRequest ? JSON.parse(storedRequest) : null;
+    if (!pendingRequest) {
+      const legacyStoredRequest = sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY);
+      if (legacyStoredRequest) {
+        try {
+          const legacyRequest = JSON.parse(legacyStoredRequest);
+          if (legacyRequest && typeof legacyRequest === "object" &&
+              (!legacyRequest.fingerprint || legacyRequest.fingerprint === fingerprint)) {
+            pendingRequest = legacyRequest;
+            sessionStorage.removeItem(requestStorageKey);
+          }
+        } catch {
+          // Migrate the older plain-string request ID without generating a new
+          // supplier reference for a reload of that original request.
+          pendingRequest = { request_id: legacyStoredRequest, fingerprint };
+          sessionStorage.removeItem(requestStorageKey);
+        }
+      }
+    }
   } catch {
-    // Older sessions stored only the request ID. Preserve that ID so a reload
-    // cannot accidentally submit a second provider purchase.
-    if (storedRequest) pendingRequest = { request_id: storedRequest, fingerprint };
-  }
-  if (pendingRequest && pendingRequest.fingerprint && pendingRequest.fingerprint !== fingerprint) {
-    showSectionNote("#airtime-purchase-note", "An earlier airtime request is still being retained safely. Keep its original network, phone number and amount until it is resolved.", "error");
-    return;
+    pendingRequest = null;
   }
   if (!pendingRequest || typeof pendingRequest.request_id !== "string" || !pendingRequest.request_id) {
     pendingRequest = { request_id: "ARFTECH-" + crypto.randomUUID().replaceAll("-", ""), fingerprint };
   } else if (!pendingRequest.fingerprint) {
     pendingRequest.fingerprint = fingerprint;
   }
-  sessionStorage.setItem(AIRTIME_REQUEST_STORAGE_KEY, JSON.stringify(pendingRequest));
+  sessionStorage.setItem(requestStorageKey, JSON.stringify(pendingRequest));
   const requestId = pendingRequest.request_id;
   button.disabled = true;
   button.textContent = "Processing airtime…";
@@ -820,12 +837,12 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     });
     const order = result.order || {};
     if (order.status === "success") {
-      sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
+      sessionStorage.removeItem(requestStorageKey);
       showSectionNote("#airtime-purchase-note", "Airtime purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
       form.reset();
       await loadCustomerWallet();
     } else if (order.status === "failed") {
-      sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
+      sessionStorage.removeItem(requestStorageKey);
       showSectionNote("#airtime-purchase-note", result.message || "The airtime request was not completed. Your wallet reservation was released.", "error");
       await loadCustomerWallet();
     } else {
@@ -835,10 +852,10 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   } catch (error) {
     const message = error.message || "Airtime purchase could not be completed.";
     if (/insufficient_wallet_balance|An earlier airtime request|reservation was released|invalid_network|invalid_mobile_number|invalid_airtime_amount|invalid_request_id/i.test(String(error.code || "") + " " + message)) {
-      sessionStorage.removeItem(AIRTIME_REQUEST_STORAGE_KEY);
+      sessionStorage.removeItem(requestStorageKey);
     }
     if (!showInsufficientWalletPrompt("#airtime-purchase-note", error, amount * 100)) {
-      showSectionNote("#airtime-purchase-note", message + (sessionStorage.getItem(AIRTIME_REQUEST_STORAGE_KEY) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
+      showSectionNote("#airtime-purchase-note", message + (sessionStorage.getItem(requestStorageKey) ? " Keep this request unchanged; retrying will reuse its original reference." : ""), "error");
     }
     await loadCustomerWallet();
   } finally {
