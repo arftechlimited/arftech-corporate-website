@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS nin_modification_option_price_audit (
   markup_percent NUMERIC(7,3) NULL,
   evidence_reference TEXT NULL,
   actor_subject TEXT NOT NULL,
+  approval_reason TEXT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
