@@ -639,11 +639,14 @@ test("identity customer pricing feed requires approved service, verified provide
 
 test("staff can propose a separate NIN slip customer price without publishing it", async () => {
   let inserted: unknown[] = [];
+  let insertedSql = "";
+  const auditSql: string[] = [];
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
       work({ query: async (sql, values = []) => {
-        if (sql.includes("INSERT INTO identity_printing_price_proposals")) inserted = [...values];
+        if (sql.includes("INSERT INTO identity_printing_price_proposals")) { inserted = [...values]; insertedSql = sql; }
+        if (sql.includes("INSERT INTO identity_printing_price_audit")) auditSql.push(sql);
         if (sql.includes("SELECT proposed_customer_price_kobo AS current_price")) return { rows: [{ current_price: null }] };
         return { rows: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] };
       } }),
@@ -661,6 +664,8 @@ test("staff can propose a separate NIN slip customer price without publishing it
     assert.equal(inserted[2], 25000);
     assert.equal(inserted[3], null);
     assert.equal(inserted[4], staff.subject);
+    assert.match(insertedSql, /identity_printing_price_proposals/);
+    assert.ok(auditSql.some(sql => sql.includes("INSERT INTO identity_printing_price_audit")));
   });
 });
 
@@ -714,5 +719,8 @@ test("independent Super Admin can approve a printing price with a reason", async
     assert.equal(values[1]?.[1], "approved");
     assert.equal(values[1]?.[2], approver.subject);
     assert.equal(values[1]?.[3], "Verified the requested BVN printout price.");
+    assert.match(statements[2]!, /INSERT INTO identity_printing_price_audit/);
+    assert.equal(values[2]?.[3], "proposal_approved");
+    assert.equal(values[2]?.[5], approver.subject);
   });
 });
