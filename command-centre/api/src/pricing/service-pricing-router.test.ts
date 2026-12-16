@@ -779,3 +779,24 @@ test("supplier cost updates recalculate customer price using the already approve
     assert.equal(auditValues[1]?.[4], 37500);
   });
 });
+
+
+test("staff can read printing history without receiving confidential supplier-cost amounts", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async (sql: string) => { statements.push(sql); return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
+    const response = await fetch(url + "/admin/identity-printing-options/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/history");
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { audit: [], proposals: [] });
+    assert.match(statements[0]!, /NULL::bigint AS supplier_cost_kobo/);
+  });
+  statements.length = 0;
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/identity-printing-options/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/history");
+    assert.equal(response.status, 200);
+    assert.match(statements[0]!, /SELECT event_type,supplier_cost_kobo/);
+  });
+});
