@@ -947,12 +947,15 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         );
         const row = pending.rows[0];
         if (!row) return "not_pending";
-        if (row.proposed_by === req.principal!.subject) return "separation_of_duties";
+        const selfApproval = row.proposed_by === req.principal!.subject;
+        const soleAdminSelfApproval = selfApproval && soleSuperAdminSubject === req.principal!.subject;
+        if (selfApproval && !soleAdminSelfApproval) return "separation_of_duties";
         const status = decision.data === "approve" ? "approved" : "rejected";
         await tx.query(
           `UPDATE identity_printing_markup_proposals SET status=$2,decided_by=$3,decided_at=now(),decision_reason=$4
            WHERE id=$1::uuid AND status='pending'`,
-          [id.data,status,req.principal!.subject,reason.data]
+          [id.data,status,req.principal!.subject,soleAdminSelfApproval
+            ? `SOLE SUPER ADMIN EXCEPTION: ${reason.data}` : reason.data]
         );
         const option = await tx.query<{ supplier_cost_kobo: number | string | null }>(
           "SELECT supplier_cost_kobo FROM identity_printing_options WHERE id=$1::uuid",[row.option_id]
