@@ -364,3 +364,9 @@
 .customer-address-pagination{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}
 .customer-address-pagination .panel-sub{margin-left:auto}
 @media(max-width:640px){.customer-address-record{padding:13px}.customer-address-pagination .panel-sub{width:100%;margin-left:0}}
+
+/* Arewa provider readiness */
+.readiness-status.ready{border-color:#315d3d;background:#17251b}
+.readiness-status.blocked{border-color:#654a35;background:#29231d}
+.arewa-readiness-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:720px){.arewa-readiness-grid{grid-template-columns:1fr}}
