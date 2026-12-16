@@ -19,6 +19,13 @@ try {
   await admin.query(`CREATE DATABASE "${databaseName}"`);
   baseUrl.pathname = `/${databaseName}`;
   pool = new Pool({ connectionString: baseUrl.toString(), max: 4 });
+  // DROP DATABASE ... WITH (FORCE) can emit 57P01 for idle pooled clients during teardown.
+  // Handle that expected shutdown event, while still surfacing unexpected pool errors.
+  pool.on("error", (error) => {
+    if (error.code !== "57P01") {
+      process.stderr.write(`Unexpected activation backfill pool error: ${error.message}\\n`);
+    }
+  });
 
   await mkdir(preMigrationDir);
   await mkdir(activationMigrationDir);

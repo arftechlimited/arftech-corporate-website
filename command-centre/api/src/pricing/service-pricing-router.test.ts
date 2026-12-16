@@ -637,35 +637,14 @@ test("identity customer pricing feed requires approved service, verified provide
 });
 
 
-test("staff can propose a separate NIN slip customer price without publishing it", async () => {
-  let inserted: unknown[] = [];
-  let insertedSql = "";
-  const auditSql: string[] = [];
-  const db = {
-    query: async () => ({ rows: [] }),
-    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async (sql, values = []) => {
-        if (sql.includes("INSERT INTO identity_printing_price_proposals")) { inserted = [...values]; insertedSql = sql; }
-        if (sql.includes("INSERT INTO identity_printing_price_audit")) auditSql.push(sql);
-        if (sql.includes("SELECT proposed_customer_price_kobo AS current_price")) return { rows: [{ current_price: null }] };
-        return { rows: [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }] };
-      } }),
-  };
-  await withServer(createServicePricingRouter(db as never), staff, async url => {
+test("legacy family-wide fixed NIN/BVN customer price proposals are retired", async () => {
+  await withServer(createServicePricingRouter(), staff, async url => {
     const response = await fetch(url + "/admin/identity-printing-prices/NIN_SLIP/propose", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ customerPriceKobo: 25000 }),
     });
-    assert.equal(response.status, 202);
-    assert.deepEqual(await response.json(), {
-      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", serviceCode: "NIN_SLIP", status: "pending",
-    });
-    assert.equal(inserted[1], "NIN_SLIP");
-    assert.equal(inserted[2], 25000);
-    assert.equal(inserted[3], null);
-    assert.equal(inserted[4], staff.subject);
-    assert.match(insertedSql, /identity_printing_price_proposals/);
-    assert.ok(auditSql.some(sql => sql.includes("INSERT INTO identity_printing_price_audit")));
+    assert.equal(response.status, 410);
+    assert.deepEqual(await response.json(), { error: "fixed_family_price_proposals_disabled" });
   });
 });
 
@@ -679,48 +658,145 @@ test("non-staff users cannot propose identity printing prices", async () => {
   });
 });
 
-test("printing price proposer cannot approve their own proposal", async () => {
-  const id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+test("legacy family-wide fixed NIN/BVN price decisions are retired", async () => {
+  await withServer(createServicePricingRouter(), approver, async url => {
+    const response = await fetch(url + "/admin/identity-printing-prices/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/decision", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision: "approve", reason: "Verified the requested BVN printout price." }),
+    });
+    assert.equal(response.status, 410);
+    assert.deepEqual(await response.json(), { error: "fixed_family_price_decisions_disabled" });
+  });
+});
+
+
+test("staff can propose an option-specific printing markup after provider and supplier cost verification", async () => {
+  const statements: string[] = [];
+  let proposalValues: readonly unknown[] = [];
+  const proposalId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async () => ({ rows: [{ proposed_by: staff.subject, service_code: "BVN_SLIP" }] }) }),
+      work({ query: async (sql, values = []) => {
+        statements.push(sql);
+        if (sql.includes("SELECT id,provider_status,supplier_cost_kobo")) {
+          return { rows: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", provider_status: "verified", supplier_cost_kobo: "20000" }] };
+        }
+        if (sql.includes("INSERT INTO identity_printing_markup_proposals")) {
+          proposalValues = [...values];
+          return { rows: [{ id: proposalId }] };
+        }
+        return { rows: [] };
+      } }),
   };
-  await withServer(createServicePricingRouter(db as never), { ...staff, roles: ["super_admin"] }, async url => {
-    const response = await fetch(url + `/admin/identity-printing-prices/${id}/decision`, {
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
+    const response = await fetch(url + "/admin/identity-printing-options/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/markup/propose", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ decision: "approve", reason: "Reviewed the proposed customer price." }),
+      body: JSON.stringify({ markupPercent: 25 }),
+    });
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { id: proposalId, status: "pending" });
+    assert.ok(statements.some(sql => sql.includes("INSERT INTO identity_printing_option_audit")));
+    assert.equal(proposalValues[2], 25);
+    assert.equal(proposalValues[3], staff.subject);
+  });
+});
+
+test("a Super Admin cannot approve their own option-specific printing markup", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => sql.includes("SELECT option_id,proposed_by,proposed_markup_percent")
+        ? { rows: [{ option_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", proposed_by: creator.subject, proposed_markup_percent: "25" }] }
+        : { rows: [] } }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/identity-printing-options/markup/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/decision", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decision: "approve", reason: "Reviewed the supplier evidence and markup." }),
     });
     assert.equal(response.status, 403);
     assert.deepEqual(await response.json(), { error: "independent_approval_required" });
   });
 });
 
-test("independent Super Admin can approve a printing price with a reason", async () => {
-  const id = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+test("independent Super Admin approval calculates customer price from the option supplier cost and markup", async () => {
   const statements: string[] = [];
-  const values: unknown[][] = [];
+  const auditValues: unknown[][] = [];
   const db = {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
-      work({ query: async (sql, params = []) => {
-        statements.push(sql); values.push([...params]);
-        return { rows: [{ proposed_by: staff.subject, service_code: "BVN_SLIP" }] };
+      work({ query: async (sql, values = []) => {
+        statements.push(sql);
+        if (sql.includes("SELECT option_id,proposed_by,proposed_markup_percent")) {
+          return { rows: [{ option_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", proposed_by: staff.subject, proposed_markup_percent: "25" }] };
+        }
+        if (sql.includes("SELECT supplier_cost_kobo FROM identity_printing_options")) {
+          return { rows: [{ supplier_cost_kobo: "20000" }] };
+        }
+        if (sql.includes("INSERT INTO identity_printing_option_audit")) auditValues.push([...values]);
+        return { rows: [] };
       } }),
   };
   await withServer(createServicePricingRouter(db as never), approver, async url => {
-    const response = await fetch(url + `/admin/identity-printing-prices/${id}/decision`, {
+    const response = await fetch(url + "/admin/identity-printing-options/markup/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/decision", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ decision: "approve", reason: "Verified the requested BVN printout price." }),
+      body: JSON.stringify({ decision: "approve", reason: "Verified the supplier cost and approved markup." }),
     });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { id, decision: "approve" });
-    assert.match(statements[1]!, /SET status=\$2,decided_by=\$3,decided_at=now\(\),decision_reason=\$4/);
-    assert.equal(values[1]?.[1], "approved");
-    assert.equal(values[1]?.[2], approver.subject);
-    assert.equal(values[1]?.[3], "Verified the requested BVN printout price.");
-    assert.match(statements[2]!, /INSERT INTO identity_printing_price_audit/);
-    assert.equal(values[2]?.[3], "proposal_approved");
-    assert.equal(values[2]?.[5], approver.subject);
+    assert.deepEqual(await response.json(), { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", status: "approved" });
+    assert.ok(statements.some(sql => sql.includes("UPDATE identity_printing_markup_proposals")));
+    assert.equal(auditValues.length, 2);
+    assert.equal(auditValues[0]?.[5], 25000);
+    assert.equal(auditValues[1]?.[4], 25000);
+  });
+});
+
+test("supplier cost updates recalculate customer price using the already approved option markup", async () => {
+  const auditValues: unknown[][] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("SELECT id,provider_status FROM identity_printing_options")) {
+          return { rows: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", provider_status: "verified" }] };
+        }
+        if (sql.includes("SELECT proposed_markup_percent AS markup")) return { rows: [{ markup: "25" }] };
+        if (sql.includes("INSERT INTO identity_printing_option_audit")) auditValues.push([...values]);
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/identity-printing-options/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/supplier-cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ supplierCostKobo: 30000, evidenceReference: "https://api.arewasmart.com.ng/docs/slips" }),
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", status: "supplier_cost_verified" });
+    assert.equal(auditValues.length, 2);
+    assert.equal(auditValues[0]?.[3], 25);
+    assert.equal(auditValues[0]?.[4], 37500);
+    assert.equal(auditValues[1]?.[4], 37500);
+  });
+});
+
+
+test("staff can read printing history without receiving confidential supplier-cost amounts", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async (sql: string) => { statements.push(sql); return { rows: [] }; },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createServicePricingRouter(db as never), staff, async url => {
+    const response = await fetch(url + "/admin/identity-printing-options/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/history");
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { audit: [], proposals: [] });
+    assert.match(statements[0]!, /NULL::bigint AS supplier_cost_kobo/);
+  });
+  statements.length = 0;
+  await withServer(createServicePricingRouter(db as never), approver, async url => {
+    const response = await fetch(url + "/admin/identity-printing-options/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/history");
+    assert.equal(response.status, 200);
+    assert.match(statements[0]!, /SELECT event_type,supplier_cost_kobo/);
   });
 });

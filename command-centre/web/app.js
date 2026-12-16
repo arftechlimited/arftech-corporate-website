@@ -503,43 +503,102 @@ document.addEventListener("click",event=>{if(event.target.closest("#refreshDigit
 
 
 function identityPrintingPricesView(){
- if(!(currentUser&&currentUser.roles.some(role=>["staff","super_admin"].includes(role))))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Staff access is required to propose NIN and BVN printing prices.</p></section>';
- const form=(code,label)=>'<article class="pricing-version"><div class="pricing-version-head"><div><b>'+label+'</b><small>'+code+' · Customer price proposal</small></div></div><form class="admin-form" data-identity-printing-proposal="'+code+'"><label>Proposed customer price (₦)<input name="customerPriceNaira" type="number" min="0.01" max="1000000" step="0.01" required placeholder="Enter proposed price"></label><div class="form-actions"><button class="primary-button" type="submit">Submit price for Admin approval</button><span class="form-feedback" role="status"></span></div></form></article>';
- return '<div class="admin-toolbar"><div><div class="eyebrow">IDENTITY SELF-SERVICE · STAFF PRICING</div><h2>NIN & BVN Printing Prices</h2><p class="panel-sub">Staff may propose customer prices. Only a different authorised Super Admin can approve or reject. No pending proposal is customer-visible.</p></div><button class="primary-button" id="refreshIdentityPrintingPrices" type="button">Refresh proposals</button></div><div class="pricing-version-list">'+form("NIN_SLIP","NIN slip / printout")+form("BVN_SLIP","BVN printout")+'</div><section class="panel"><h3>Proposal and approval history</h3><div id="identityPrintingPriceRows" class="directory-wrap"><div class="empty-state">Loading proposal history…</div></div></section><p class="note">These are ARFTECH customer-price proposals, not supplier-cost declarations. Approval does not activate Arewa Smart provider transactions or enable printing yet.</p>';
+ if(!(currentUser&&currentUser.roles.some(role=>["staff","super_admin"].includes(role))))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Staff access is required to manage NIN and BVN printing markup.</p></section>';
+ const admin=currentUser.roles.includes("super_admin");
+ return '<div class="admin-toolbar"><div><div class="eyebrow">IDENTITY SELF-SERVICE · OPTION-LEVEL PRICING</div><h2>NIN & BVN Printing Prices</h2><p class="panel-sub">Each verified printout option has its own supplier cost and approved markup percentage. Supplier-cost changes recalculate the customer price using the existing approved markup.</p></div><button class="primary-button" id="refreshIdentityPrintingPrices" type="button">Refresh catalogue</button></div>'+
+ (admin?'<section class="panel"><h3>Add a provider-documented printout option</h3><p class="panel-sub">Add only an option whose exact provider code and description have been checked against official Arewa Smart evidence. New options remain unavailable until separately verified.</p><form id="identityPrintingOptionCreate" class="admin-form"><label>Service family<select name="serviceFamily" required><option value="NIN">NIN</option><option value="BVN">BVN</option></select></label><label>Provider field code<input name="providerFieldCode" required maxlength="40" placeholder="Exact provider code"></label><label>Option name<input name="displayName" required maxlength="120" placeholder="Provider option name"></label><label>Official evidence URL<input name="evidenceReference" type="url" required placeholder="https://..."></label><label>Description<input name="description" maxlength="500" placeholder="Optional details"></label><button class="primary-button" type="submit">Add unverified option</button><span class="form-feedback" role="status"></span></form></section>':'')+
+ '<section class="panel"><div id="identityPrintingOptionsRows" class="directory-wrap"><div class="empty-state">Loading verified NIN and BVN printout options…</div></div></section>'+
+ '<section class="panel"><h3>Proposal and pricing history</h3><div id="identityPrintingPriceRows" class="directory-wrap"><div class="empty-state">Loading option pricing history…</div></div></section>'+
+ '<p class="note">Markup proposals require independent Super Admin approval. Supplier cost and provider evidence are separate from ARFTECH markup. Price approval does not activate Arewa Smart transactions or enable customer printing.</p>';
 }
 async function loadIdentityPrintingPrices(){
- const target=$("#identityPrintingPriceRows");if(!target)return;
- target.innerHTML='<div class="empty-state">Loading printing price proposals…</div>';
+ const target=$("#identityPrintingOptionsRows"),history=$("#identityPrintingPriceRows");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading printing options…</div>';
  try{
-  const data=await api("/api/admin/identity-printing-prices");
-  const rows=Array.isArray(data.proposals)?data.proposals:[];
-  target.innerHTML=rows.length?'<div class="pricing-version-list">'+rows.map(row=>{
-   const status=String(row.status||"pending"),code=String(row.service_code||"");
-   const price=Number(row.proposed_customer_price_kobo||0),current=row.current_customer_price_kobo==null?null:Number(row.current_customer_price_kobo);
-   const canDecide=currentUser?.roles?.includes("super_admin")&&status==="pending"&&String(row.proposed_by)!==String(currentUser?.subject);
-   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+(code==="NIN_SLIP"?"NIN slip / printout":"BVN printout")+'</b><small>Submitted '+esc(row.proposed_at?new Date(row.proposed_at).toLocaleString("en-NG"):"—")+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Proposed customer price</small><b>₦'+(price/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})+'</b></div><div><small>Current approved price</small><b>'+(current===null?"Not set":"₦"+(current/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}))+'</b></div><div><small>Proposed by</small><b>'+esc(row.proposed_by)+'</b></div><div><small>Decision</small><b>'+esc(row.decided_by||"Awaiting Admin")+'</b></div></div>'+(row.decision_reason?'<p class="panel-sub">Reason: '+esc(row.decision_reason)+'</p>':"")+(canDecide?'<div class="button-row"><button type="button" class="small-button" data-identity-printing-decision="approve" data-proposal-id="'+esc(row.id)+'">Approve price</button><button type="button" class="small-button" data-identity-printing-decision="reject" data-proposal-id="'+esc(row.id)+'">Reject proposal</button></div>':status==="pending"&&String(row.proposed_by)===String(currentUser?.subject)?'<p class="note">You submitted this proposal and cannot approve it yourself.</p>':"")+'</article>';
-  }).join("")+'</div>':'<div class="empty-state">No NIN or BVN printing price proposals yet.</div>';
- }catch(error){target.innerHTML='<div class="empty-state">Printing price proposals unavailable: '+esc(error.message)+'</div>';}
+  const data=await api("/api/admin/identity-printing-options");
+  const options=Array.isArray(data.options)?data.options:[];
+  target.innerHTML=options.length?'<div class="pricing-version-list">'+options.map(option=>{
+   const cost=option.supplier_cost_kobo==null?null:Number(option.supplier_cost_kobo);
+   const markup=option.approved_markup_percent==null?null:Number(option.approved_markup_percent);
+   const calculated=option.calculated_customer_price_kobo==null?null:Number(option.calculated_customer_price_kobo);
+   const status=String(option.provider_status||"unverified");
+   const admin=currentUser?.roles?.includes("super_admin");
+   return '<article class="pricing-version"><div class="pricing-version-head"><div><b>'+esc(option.display_name)+'</b><small>'+esc(option.service_family)+' · Provider code: '+esc(option.provider_field_code)+'</small></div><span class="pricing-status '+esc(status)+'">'+esc(status.toUpperCase())+'</span></div><div class="pricing-numbers"><div><small>Supplier cost</small><b>'+(admin?(cost===null?"Not set":"₦"+(cost/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2})):(option.supplier_cost_verified?"Verified (restricted)":"Not verified"))+'</b></div><div><small>Approved markup</small><b>'+(markup===null?"Not approved":markup.toFixed(3)+"%")+'</b></div><div><small>Calculated customer price</small><b>'+(calculated===null?"Not published":"₦"+(calculated/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}))+'</b></div><div><small>Availability</small><b>'+(option.is_available?"Available":"Unavailable")+'</b></div></div>'+
+   (status==="unverified"&&admin?'<div class="button-row"><button type="button" class="small-button" data-identity-provider-decision="verify" data-option-id="'+esc(option.id)+'">Verify provider option</button><button type="button" class="small-button" data-identity-provider-decision="reject" data-option-id="'+esc(option.id)+'">Reject option</button></div>':'')+
+   (option.pending_markup_percent!=null?'<p class="note">Pending markup proposal: '+Number(option.pending_markup_percent).toFixed(3)+'%. Awaiting independent Admin decision.</p>'+(admin&&String(option.pending_proposed_by)!==String(currentUser?.subject)?'<div class="button-row"><button type="button" class="small-button" data-identity-markup-decision="approve" data-proposal-id="'+esc(option.pending_proposal_id)+'">Approve markup</button><button type="button" class="small-button" data-identity-markup-decision="reject" data-proposal-id="'+esc(option.pending_proposal_id)+'">Reject markup</button></div>':'<p class="note">The proposer cannot approve their own markup.</p>'):'')+
+   (status==="verified"&&(admin?cost!==null:option.supplier_cost_verified===true)?'<form class="admin-form" data-identity-option-markup="'+esc(option.id)+'"><label>Proposed markup (%)<input name="markupPercent" type="number" min="0" max="500" step="0.001" required placeholder="Enter percentage"></label><button class="primary-button" type="submit">Submit markup for Admin approval</button><span class="form-feedback" role="status"></span></form>':'<p class="note">Markup proposal becomes available after provider option and supplier cost are verified.</p>')+
+   (admin&&status==="verified"?'<form class="admin-form" data-identity-option-cost="'+esc(option.id)+'"><label>Verified supplier cost (₦)<input name="supplierCostNaira" type="number" min="0.01" step="0.01" required placeholder="Supplier cost"></label><label>Evidence URL<input name="evidenceReference" type="url" required placeholder="Official evidence"></label><button class="small-button" type="submit">Record verified supplier cost</button><span class="form-feedback" role="status"></span></form>':'')+
+   '</article>';
+  }).join("")+'</div>':'<div class="empty-state">No NIN or BVN printout options have been added and provider-verified yet. The generic family-wide price fields have been replaced. Add only options supported by official provider evidence; no guessed codes or prices will be used.</div>';
+  if(history){
+   if(!options.length){history.innerHTML='<div class="empty-state">No option-specific pricing history yet.</div>';}
+   else{
+    const historyRows=await Promise.all(options.map(async option=>{
+     try{return {option,entry:await api("/api/admin/identity-printing-options/"+encodeURIComponent(option.id)+"/history")};}
+     catch(error){return {option,error};}
+    }));
+    history.innerHTML=historyRows.map(({option,entry,error})=>{
+     if(error)return '<article class="pricing-version"><b>'+esc(option.display_name)+'</b><p class="note">History unavailable: '+esc(error.message)+'</p></article>';
+     const money=value=>"₦"+(Number(value)/100).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+     const audit=Array.isArray(entry.audit)?entry.audit:[];
+     const proposals=Array.isArray(entry.proposals)?entry.proposals:[];
+     const auditHtml=audit.length?audit.map(item=>{
+      const details=[];
+      if(currentUser?.roles?.includes("super_admin")&&item.supplier_cost_kobo!=null)details.push("Supplier cost "+money(item.supplier_cost_kobo));
+      if(item.markup_percent!=null)details.push(Number(item.markup_percent).toFixed(3)+"% markup");
+      if(item.calculated_customer_price_kobo!=null)details.push("Customer price "+money(item.calculated_customer_price_kobo));
+      return '<li><b>'+esc(String(item.event_type||"event").replaceAll("_"," "))+'</b> · '+esc(item.created_at?new Date(item.created_at).toLocaleString("en-NG"):"—")+'<br><span class="muted-text">'+esc(details.join(" · ")||item.reason||"Recorded")+'</span><br><small>'+esc(item.actor_subject||"—")+'</small></li>';
+     }).join(""):'<li class="muted-text">No audit events recorded.</li>';
+     const proposalHtml=proposals.length?proposals.map(item=>'<li><b>'+Number(item.proposed_markup_percent).toFixed(3)+'%</b> · '+esc(String(item.status||"pending").toUpperCase())+' · proposed by '+esc(item.proposed_by||"—")+(item.decided_by?' · decided by '+esc(item.decided_by):"")+(item.decision_reason?' · '+esc(item.decision_reason):"")+'</li>').join(""):'<li class="muted-text">No markup proposals recorded.</li>';
+     return '<article class="pricing-version"><div class="pricing-version-head"><b>'+esc(option.display_name)+'</b><small>'+esc(option.service_family)+' · '+esc(option.provider_field_code)+'</small></div><div class="pricing-numbers"><div><small>Markup proposals</small><b>'+proposals.length+'</b></div><div><small>Audit events</small><b>'+audit.length+'</b></div></div><details><summary>View pricing and approval history</summary><h4>Markup proposals</h4><ul>'+proposalHtml+'</ul><h4>Audit trail</h4><ul>'+auditHtml+'</ul></details></article>';
+    }).join("");
+   }
+  }
+ }catch(error){target.innerHTML='<div class="empty-state">Printing option catalogue unavailable: '+esc(error.message)+'</div>';}
 }
 document.addEventListener("click",async event=>{
  if(event.target.closest("#refreshIdentityPrintingPrices")){loadIdentityPrintingPrices();return;}
- const decision=event.target.closest("[data-identity-printing-decision]");if(!decision)return;
- const reason=prompt("Enter the reason for this "+decision.dataset.identityPrintingDecision+" decision (at least 10 characters):");
- if(reason===null)return;
- if(reason.trim().length<10){alert("Please provide a reason of at least 10 characters.");return;}
- decision.disabled=true;
- try{await api("/api/admin/identity-printing-prices/"+encodeURIComponent(decision.dataset.proposalId)+"/decision",{method:"POST",body:JSON.stringify({decision:decision.dataset.identityPrintingDecision,reason:reason.trim()})});await loadIdentityPrintingPrices();}
- catch(error){alert("Price decision failed: "+error.message);decision.disabled=false;}
+ const provider=event.target.closest("[data-identity-provider-decision]");
+ if(provider){
+  const reason=prompt("Enter the provider review reason (at least 10 characters):");if(reason===null)return;
+  if(reason.trim().length<10){alert("A reason of at least 10 characters is required.");return;}
+  provider.disabled=true;
+  try{await api("/api/admin/identity-printing-options/"+encodeURIComponent(provider.dataset.optionId)+"/provider-decision",{method:"POST",body:JSON.stringify({decision:provider.dataset.identityProviderDecision,reason:reason.trim()})});await loadIdentityPrintingPrices();}
+  catch(error){alert("Provider review failed: "+error.message);provider.disabled=false;}return;
+ }
+ const markup=event.target.closest("[data-identity-markup-decision]");
+ if(markup){
+  const reason=prompt("Enter the markup decision reason (at least 10 characters):");if(reason===null)return;
+  if(reason.trim().length<10){alert("A reason of at least 10 characters is required.");return;}
+  markup.disabled=true;
+  try{await api("/api/admin/identity-printing-options/markup/"+encodeURIComponent(markup.dataset.proposalId)+"/decision",{method:"POST",body:JSON.stringify({decision:markup.dataset.identityMarkupDecision,reason:reason.trim()})});await loadIdentityPrintingPrices();}
+  catch(error){alert("Markup decision failed: "+error.message);markup.disabled=false;}return;
+ }
 });
 document.addEventListener("submit",async event=>{
- const form=event.target.closest("[data-identity-printing-proposal]");if(!form)return;
- event.preventDefault();
- const feedback=form.querySelector(".form-feedback"),button=form.querySelector('button[type="submit"]');
- const naira=Number(new FormData(form).get("customerPriceNaira"));
- if(!Number.isFinite(naira)||naira<=0){feedback.textContent="Enter a valid proposed customer price.";return;}
- button.disabled=true;feedback.textContent="Submitting proposal…";
- try{await api("/api/admin/identity-printing-prices/"+encodeURIComponent(form.dataset.identityPrintingProposal)+"/propose",{method:"POST",body:JSON.stringify({customerPriceKobo:Math.round(naira*100)})});feedback.textContent="Submitted for independent Admin approval.";form.reset();await loadIdentityPrintingPrices();}
- catch(error){feedback.textContent="Proposal failed: "+error.message;button.disabled=false;}
+ const create=event.target.closest("#identityPrintingOptionCreate");
+ if(create){
+  event.preventDefault();const feedback=create.querySelector(".form-feedback"),button=create.querySelector('button[type="submit"]');
+  const values=new FormData(create);button.disabled=true;feedback.textContent="Adding unverified option…";
+  try{await api("/api/admin/identity-printing-options",{method:"POST",body:JSON.stringify({serviceFamily:values.get("serviceFamily"),providerFieldCode:values.get("providerFieldCode"),displayName:values.get("displayName"),description:values.get("description"),evidenceReference:values.get("evidenceReference")})});create.reset();feedback.textContent="Option added as unavailable pending verification.";await loadIdentityPrintingPrices();}
+  catch(error){feedback.textContent="Could not add option: "+error.message;button.disabled=false;}return;
+ }
+ const markupForm=event.target.closest("[data-identity-option-markup]");
+ if(markupForm){
+  event.preventDefault();const feedback=markupForm.querySelector(".form-feedback"),button=markupForm.querySelector('button[type="submit"]'),markup=Number(new FormData(markupForm).get("markupPercent"));
+  if(!Number.isFinite(markup)||markup<0||markup>500){feedback.textContent="Enter a markup from 0% to 500%.";return;}
+  button.disabled=true;feedback.textContent="Submitting markup proposal…";
+  try{await api("/api/admin/identity-printing-options/"+encodeURIComponent(markupForm.dataset.identityOptionMarkup)+"/markup/propose",{method:"POST",body:JSON.stringify({markupPercent:markup})});feedback.textContent="Submitted for independent Admin approval.";markupForm.reset();await loadIdentityPrintingPrices();}
+  catch(error){feedback.textContent="Proposal failed: "+error.message;button.disabled=false;}return;
+ }
+ const costForm=event.target.closest("[data-identity-option-cost]");
+ if(costForm){
+  event.preventDefault();const feedback=costForm.querySelector(".form-feedback"),button=costForm.querySelector('button[type="submit"]'),values=new FormData(costForm),naira=Number(values.get("supplierCostNaira"));
+  if(!Number.isFinite(naira)||naira<=0){feedback.textContent="Enter a valid supplier cost.";return;}
+  button.disabled=true;feedback.textContent="Recording evidence-backed cost…";
+  try{await api("/api/admin/identity-printing-options/"+encodeURIComponent(costForm.dataset.identityOptionCost)+"/supplier-cost",{method:"POST",body:JSON.stringify({supplierCostKobo:Math.round(naira*100),evidenceReference:values.get("evidenceReference")})});feedback.textContent="Supplier cost updated; existing approved markup retained.";costForm.reset();await loadIdentityPrintingPrices();}
+  catch(error){feedback.textContent="Cost update failed: "+error.message;button.disabled=false;}return;
+ }
 });
 function digitalPricingView(){
  if(!(currentUser&&currentUser.roles.includes("super_admin")))return '<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Digital service pricing is restricted to super administrators.</p></section>';

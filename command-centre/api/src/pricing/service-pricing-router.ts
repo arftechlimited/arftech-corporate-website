@@ -772,110 +772,272 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
 
 
 
-  // NIN/BVN slip printing uses an independent customer-price approval workflow.
-  // This is intentionally separate from verification, modification and provider activation.
-  router.get("/admin/identity-printing-prices", requireAnyRole("staff", "super_admin"), async (_req, res) => {
+  // Per-option NIN/BVN printing catalogue. Percentage markup is independent per option.
+  router.get("/admin/identity-printing-options", requireAnyRole("staff", "super_admin"), async (req, res) => {
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
+      const isAdmin = req.principal!.roles.includes("super_admin");
       const result = await db.query(
-        `SELECT p.id, p.service_code, p.proposed_customer_price_kobo,
-                p.previous_customer_price_kobo, p.status, p.proposed_by, p.proposed_at,
-                p.decided_by, p.decided_at, p.decision_reason,
-                (SELECT a.proposed_customer_price_kobo FROM identity_printing_price_proposals a
-                 WHERE a.service_code=p.service_code AND a.status='approved'
-                 ORDER BY a.decided_at DESC LIMIT 1) AS current_customer_price_kobo
-         FROM identity_printing_price_proposals p
-         WHERE p.service_code IN ('NIN_SLIP','BVN_SLIP')
-         ORDER BY p.proposed_at DESC LIMIT 100`,
+        `SELECT o.id, o.service_family, o.provider_field_code, o.display_name, o.description,
+                o.provider_status, o.is_available, o.supplier_cost_kobo,
+                o.supplier_cost_evidence_reference, o.supplier_cost_verified_at,
+                (SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
+                 WHERE m.option_id=o.id AND m.status='approved'
+                 ORDER BY m.decided_at DESC LIMIT 1) AS approved_markup_percent,
+                (SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
+                 WHERE m.option_id=o.id AND m.status='pending'
+                 ORDER BY m.proposed_at DESC LIMIT 1) AS pending_markup_percent,
+                (SELECT m.id FROM identity_printing_markup_proposals m
+                 WHERE m.option_id=o.id AND m.status='pending'
+                 ORDER BY m.proposed_at DESC LIMIT 1) AS pending_proposal_id,
+                (SELECT m.proposed_by FROM identity_printing_markup_proposals m
+                 WHERE m.option_id=o.id AND m.status='pending'
+                 ORDER BY m.proposed_at DESC LIMIT 1) AS pending_proposed_by,
+                CASE WHEN o.supplier_cost_kobo IS NOT NULL AND (
+                  SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
+                  WHERE m.option_id=o.id AND m.status='approved'
+                  ORDER BY m.decided_at DESC LIMIT 1
+                ) IS NOT NULL THEN ROUND(o.supplier_cost_kobo * (
+                  1 + (SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
+                       WHERE m.option_id=o.id AND m.status='approved'
+                       ORDER BY m.decided_at DESC LIMIT 1) / 100.0
+                ))::bigint ELSE NULL END AS calculated_customer_price_kobo
+         FROM identity_printing_options o
+         ORDER BY o.service_family, o.display_name`,
       );
       res.setHeader("Cache-Control", "no-store");
-      return res.status(200).json({ proposals: result.rows });
+      return res.status(200).json({ options: result.rows.map(row => isAdmin ? row : ({
+        id: row.id, service_family: row.service_family, provider_field_code: row.provider_field_code,
+        display_name: row.display_name, description: row.description, provider_status: row.provider_status,
+        is_available: row.is_available, approved_markup_percent: row.approved_markup_percent,
+        pending_markup_percent: row.pending_markup_percent, pending_proposal_id: row.pending_proposal_id, pending_proposed_by: row.pending_proposed_by,
+        calculated_customer_price_kobo: row.calculated_customer_price_kobo,
+        supplier_cost_verified: row.supplier_cost_kobo != null
+      })) });
     } catch {
-      return res.status(503).json({ error: "identity_printing_prices_unavailable" });
+      return res.status(503).json({ error: "identity_printing_options_unavailable" });
     }
   });
 
-  router.post("/admin/identity-printing-prices/:serviceCode/propose", requireAnyRole("staff", "super_admin"), async (req, res) => {
-    const code = z.enum(["NIN_SLIP", "BVN_SLIP"]).safeParse(String(req.params.serviceCode ?? ""));
-    const price = z.number().int().positive().max(100_000_000).safeParse(req.body?.customerPriceKobo);
-    if (!code.success || !price.success) return res.status(400).json({ error: "invalid_identity_printing_price_proposal" });
+  router.post("/admin/identity-printing-options", requireAnyRole("super_admin"), async (req, res) => {
+    const input = z.object({
+      serviceFamily: z.enum(["NIN", "BVN"]),
+      providerFieldCode: z.string().trim().min(1).max(40),
+      displayName: z.string().trim().min(2).max(120),
+      description: z.string().trim().max(500).optional(),
+      evidenceReference: z.string().url().max(1000)
+    }).safeParse(req.body);
+    if (!input.success) return res.status(400).json({ error: "invalid_identity_printing_option" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const result = await db.transaction(async (tx) => {
-        const current = await tx.query<{ current_price: number | string | null }>(
-          `SELECT proposed_customer_price_kobo AS current_price
-           FROM identity_printing_price_proposals
-           WHERE service_code=$1 AND status='approved'
-           ORDER BY decided_at DESC LIMIT 1`, [code.data],
+      const id = randomUUID();
+      await db.transaction(async tx => {
+        await tx.query(
+          `INSERT INTO identity_printing_options
+           (id,service_family,provider_field_code,display_name,description,provider_evidence_reference,created_by)
+           VALUES ($1::uuid,$2,$3,$4,$5,$6,$7)`,
+          [id,input.data.serviceFamily,input.data.providerFieldCode,input.data.displayName,
+            input.data.description ?? null,input.data.evidenceReference,req.principal!.subject]
         );
+        await tx.query(
+          `INSERT INTO identity_printing_option_audit
+           (id,option_id,event_type,actor_subject,evidence_reference,reason)
+           VALUES ($1::uuid,$2::uuid,'option_created',$3,$4,'Option added for provider verification; unavailable by default')`,
+          [randomUUID(),id,req.principal!.subject,input.data.evidenceReference]
+        );
+      });
+      return res.status(201).json({ id, status: "unverified", available: false });
+    } catch {
+      return res.status(409).json({ error: "identity_printing_option_create_failed_or_duplicate" });
+    }
+  });
+
+  router.post("/admin/identity-printing-options/:optionId/supplier-cost", requireAnyRole("super_admin"), async (req, res) => {
+    const id = z.string().uuid().safeParse(String(req.params.optionId ?? ""));
+    const cost = z.number().int().positive().max(100_000_000).safeParse(req.body?.supplierCostKobo);
+    const evidence = z.string().url().max(1000).safeParse(req.body?.evidenceReference);
+    if (!id.success || !cost.success || !evidence.success) return res.status(400).json({ error: "verified_supplier_cost_and_evidence_required" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async tx => {
+        const option = await tx.query<{ id: string; provider_status: string }>(
+          "SELECT id,provider_status FROM identity_printing_options WHERE id=$1::uuid FOR UPDATE",[id.data]
+        );
+        if (!option.rows[0] || option.rows[0].provider_status !== "verified") return false;
+        await tx.query(
+          `UPDATE identity_printing_options SET supplier_cost_kobo=$2,
+             supplier_cost_evidence_reference=$3,supplier_cost_verified_by=$4,
+             supplier_cost_verified_at=now(),updated_at=now() WHERE id=$1::uuid`,
+          [id.data,cost.data,evidence.data,req.principal!.subject]
+        );
+        const approved = await tx.query<{ markup: number | string }>(
+          `SELECT proposed_markup_percent AS markup FROM identity_printing_markup_proposals
+           WHERE option_id=$1::uuid AND status='approved' ORDER BY decided_at DESC LIMIT 1`,[id.data]
+        );
+        const markup = approved.rows[0]?.markup == null ? null : Number(approved.rows[0].markup);
+        const calculated = markup == null ? null : Math.round(cost.data * (1 + markup / 100));
+        await tx.query(
+          `INSERT INTO identity_printing_option_audit
+           (id,option_id,event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,actor_subject,evidence_reference,reason)
+           VALUES ($1::uuid,$2::uuid,'supplier_cost_verified',$3,$4,$5,$6,$7,'Evidence-backed supplier cost update')`,
+          [randomUUID(),id.data,cost.data,markup,calculated,req.principal!.subject,evidence.data]
+        );
+        if (calculated != null) await tx.query(
+          `INSERT INTO identity_printing_option_audit
+           (id,option_id,event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,actor_subject,evidence_reference,reason)
+           VALUES ($1::uuid,$2::uuid,'customer_price_recalculated',$3,$4,$5,$6,$7,'Recalculated using the existing approved markup')`,
+          [randomUUID(),id.data,cost.data,markup,calculated,req.principal!.subject,evidence.data]
+        );
+        return true;
+      });
+      if (!result) return res.status(409).json({ error: "provider_option_must_be_verified_first" });
+      return res.status(200).json({ id: id.data, status: "supplier_cost_verified" });
+    } catch {
+      return res.status(503).json({ error: "identity_printing_supplier_cost_update_failed" });
+    }
+  });
+
+  router.post("/admin/identity-printing-options/:optionId/markup/propose", requireAnyRole("staff", "super_admin"), async (req, res) => {
+    const id = z.string().uuid().safeParse(String(req.params.optionId ?? ""));
+    const markup = z.number().min(0).max(500).safeParse(req.body?.markupPercent);
+    if (!id.success || !markup.success) return res.status(400).json({ error: "invalid_identity_printing_markup" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async tx => {
+        const option = await tx.query<{ id: string; provider_status: string; supplier_cost_kobo: number | string | null }>(
+          "SELECT id,provider_status,supplier_cost_kobo FROM identity_printing_options WHERE id=$1::uuid FOR UPDATE",[id.data]
+        );
+        if (!option.rows[0] || option.rows[0].provider_status !== "verified" || option.rows[0].supplier_cost_kobo == null) return "not_ready";
         const inserted = await tx.query<{ id: string }>(
-          `INSERT INTO identity_printing_price_proposals
-           (id,service_code,proposed_customer_price_kobo,previous_customer_price_kobo,proposed_by)
-           VALUES ($1::uuid,$2,$3,$4,$5)
-           ON CONFLICT (service_code) WHERE status='pending' DO NOTHING
-           RETURNING id`,
-          [randomUUID(), code.data, price.data,
-            current.rows[0]?.current_price == null ? null : Number(current.rows[0].current_price),
-            req.principal!.subject],
+          `INSERT INTO identity_printing_markup_proposals
+           (id,option_id,proposed_markup_percent,proposed_by)
+           VALUES ($1::uuid,$2::uuid,$3,$4)
+           ON CONFLICT (option_id) WHERE status='pending' DO NOTHING RETURNING id`,
+          [randomUUID(),id.data,markup.data,req.principal!.subject]
         );
         const proposalId = inserted.rows[0]?.id;
-        if (!proposalId) return null;
+        if (!proposalId) return "pending";
         await tx.query(
-          `INSERT INTO identity_printing_price_audit
-           (id,proposal_id,service_code,event_type,customer_price_kobo,actor_subject)
-           VALUES ($1::uuid,$2::uuid,$3,'proposal_submitted',$4,$5)`,
-          [randomUUID(), proposalId, code.data, price.data, req.principal!.subject],
+          `INSERT INTO identity_printing_option_audit
+           (id,option_id,event_type,supplier_cost_kobo,markup_percent,actor_subject,reason)
+           VALUES ($1::uuid,$2::uuid,'markup_proposed',$3,$4,$5,'Staff proposed an option-specific markup percentage')`,
+          [randomUUID(),id.data,Number(option.rows[0].supplier_cost_kobo),markup.data,req.principal!.subject]
         );
         return proposalId;
       });
-      if (!result) return res.status(409).json({ error: "identity_printing_proposal_already_pending" });
-      return res.status(202).json({ id: result, serviceCode: code.data, status: "pending" });
+      if (result === "not_ready") return res.status(409).json({ error: "provider_option_and_supplier_cost_must_be_verified" });
+      if (result === "pending") return res.status(409).json({ error: "identity_printing_markup_already_pending" });
+      return res.status(202).json({ id: result, status: "pending" });
     } catch {
-      return res.status(503).json({ error: "identity_printing_proposal_failed" });
+      return res.status(503).json({ error: "identity_printing_markup_proposal_failed" });
     }
   });
 
-  router.post("/admin/identity-printing-prices/:proposalId/decision", requireAnyRole("super_admin"), async (req, res) => {
+  router.post("/admin/identity-printing-options/markup/:proposalId/decision", requireAnyRole("super_admin"), async (req, res) => {
     const id = z.string().uuid().safeParse(String(req.params.proposalId ?? ""));
-    const decision = z.enum(["approve", "reject"]).safeParse(req.body?.decision);
+    const decision = z.enum(["approve","reject"]).safeParse(req.body?.decision);
     const reason = z.string().trim().min(10).max(500).safeParse(req.body?.reason);
-    if (!id.success || !decision.success || !reason.success) {
-      return res.status(400).json({ error: "invalid_identity_printing_price_decision" });
-    }
+    if (!id.success || !decision.success || !reason.success) return res.status(400).json({ error: "invalid_identity_printing_markup_decision" });
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
-      const result = await db.transaction(async (tx) => {
-        const pending = await tx.query<{ proposed_by: string; service_code: string; proposed_customer_price_kobo: number | string }>(
-          `SELECT proposed_by,service_code,proposed_customer_price_kobo FROM identity_printing_price_proposals
-           WHERE id=$1::uuid AND status='pending' FOR UPDATE`, [id.data],
+      const result = await db.transaction(async tx => {
+        const pending = await tx.query<{ option_id: string; proposed_by: string; proposed_markup_percent: number | string }>(
+          `SELECT option_id,proposed_by,proposed_markup_percent FROM identity_printing_markup_proposals
+           WHERE id=$1::uuid AND status='pending' FOR UPDATE`,[id.data]
         );
         const row = pending.rows[0];
         if (!row) return "not_pending";
         if (row.proposed_by === req.principal!.subject) return "separation_of_duties";
-        const eventType = decision.data === "approve" ? "proposal_approved" : "proposal_rejected";
+        const status = decision.data === "approve" ? "approved" : "rejected";
         await tx.query(
-          `UPDATE identity_printing_price_proposals
-           SET status=$2,decided_by=$3,decided_at=now(),decision_reason=$4
+          `UPDATE identity_printing_markup_proposals SET status=$2,decided_by=$3,decided_at=now(),decision_reason=$4
            WHERE id=$1::uuid AND status='pending'`,
-          [id.data, decision.data === "approve" ? "approved" : "rejected",
-            req.principal!.subject, reason.data],
+          [id.data,status,req.principal!.subject,reason.data]
         );
+        const option = await tx.query<{ supplier_cost_kobo: number | string | null }>(
+          "SELECT supplier_cost_kobo FROM identity_printing_options WHERE id=$1::uuid",[row.option_id]
+        );
+        const cost = option.rows[0]?.supplier_cost_kobo == null ? null : Number(option.rows[0].supplier_cost_kobo);
+        const markupValue = Number(row.proposed_markup_percent);
+        const calculated = status === "approved" && cost != null ? Math.round(cost * (1 + markupValue / 100)) : null;
         await tx.query(
-          `INSERT INTO identity_printing_price_audit
-           (id,proposal_id,service_code,event_type,customer_price_kobo,actor_subject,reason)
-           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7)`,
-          [randomUUID(), id.data, row.service_code, eventType,
-            Number(row.proposed_customer_price_kobo), req.principal!.subject, reason.data],
+          `INSERT INTO identity_printing_option_audit
+           (id,option_id,event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,actor_subject,reason)
+           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8)`,
+          [randomUUID(),row.option_id,status === "approved" ? "markup_approved" : "markup_rejected",cost,markupValue,calculated,req.principal!.subject,reason.data]
         );
-        return decision.data;
+        if (status === "approved" && calculated != null) await tx.query(
+          `INSERT INTO identity_printing_option_audit
+           (id,option_id,event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,actor_subject,reason)
+           VALUES ($1::uuid,$2::uuid,'customer_price_recalculated',$3,$4,$5,$6,'Markup approval recalculated the option customer price')`,
+          [randomUUID(),row.option_id,cost,markupValue,calculated,req.principal!.subject]
+        );
+        return status;
       });
-      if (result === "not_pending") return res.status(409).json({ error: "identity_printing_proposal_not_pending" });
+      if (result === "not_pending") return res.status(409).json({ error: "identity_printing_markup_not_pending" });
       if (result === "separation_of_duties") return res.status(403).json({ error: "independent_approval_required" });
-      return res.status(200).json({ id: id.data, decision: result });
+      return res.status(200).json({ id: id.data, status: result });
     } catch {
-      return res.status(503).json({ error: "identity_printing_price_decision_failed" });
+      return res.status(503).json({ error: "identity_printing_markup_decision_failed" });
     }
   });
+
+  router.post("/admin/identity-printing-options/:optionId/provider-decision", requireAnyRole("super_admin"), async (req, res) => {
+    const id = z.string().uuid().safeParse(String(req.params.optionId ?? ""));
+    const decision = z.enum(["verify","reject"]).safeParse(req.body?.decision);
+    const reason = z.string().trim().min(10).max(500).safeParse(req.body?.reason);
+    if (!id.success || !decision.success || !reason.success) return res.status(400).json({ error: "invalid_provider_option_decision" });
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    try {
+      const result = await db.transaction(async tx => {
+        const current = await tx.query<{ id: string }>("SELECT id FROM identity_printing_options WHERE id=$1::uuid FOR UPDATE",[id.data]);
+        if (!current.rows[0]) return false;
+        const status = decision.data === "verify" ? "verified" : "rejected";
+        await tx.query("UPDATE identity_printing_options SET provider_status=$2,is_available=false,updated_at=now() WHERE id=$1::uuid",[id.data,status]);
+        await tx.query(
+          `INSERT INTO identity_printing_option_audit
+           (id,option_id,event_type,actor_subject,evidence_reference,reason)
+           SELECT $1::uuid,$2::uuid,$3,$4,provider_evidence_reference,$5
+           FROM identity_printing_options WHERE id=$2::uuid`,
+          [randomUUID(),id.data,status==="verified"?"provider_verified":"provider_rejected",req.principal!.subject,reason.data]
+        );
+        return true;
+      });
+      if (!result) return res.status(404).json({ error: "identity_printing_option_not_found" });
+      return res.status(200).json({ id:id.data, providerStatus:decision.data==="verify"?"verified":"rejected", available:false });
+    } catch {
+      return res.status(503).json({ error: "provider_option_decision_failed" });
+    }
+  });
+
+  router.get("/admin/identity-printing-options/:optionId/history", requireAnyRole("staff","super_admin"), async (req,res) => {
+    const id=z.string().uuid().safeParse(String(req.params.optionId??""));
+    if(!id.success)return res.status(400).json({error:"invalid_identity_printing_option_id"});
+    if(!db)return res.status(503).json({error:"pricing_data_source_not_configured"});
+    try{
+      const isAdmin=req.principal!.roles.includes("super_admin");
+      const supplierCostColumn=isAdmin?"supplier_cost_kobo":"NULL::bigint AS supplier_cost_kobo";
+      const audit=await db.query(
+        `SELECT event_type,${supplierCostColumn},markup_percent,calculated_customer_price_kobo,
+                actor_subject,evidence_reference,reason,created_at
+         FROM identity_printing_option_audit WHERE option_id=$1::uuid ORDER BY created_at DESC LIMIT 100`,[id.data]
+      );
+      const proposals=await db.query(
+        `SELECT id,proposed_markup_percent,status,proposed_by,proposed_at,decided_by,decided_at,decision_reason
+         FROM identity_printing_markup_proposals WHERE option_id=$1::uuid ORDER BY proposed_at DESC LIMIT 100`,[id.data]
+      );
+      res.setHeader("Cache-Control","no-store");
+      return res.status(200).json({audit:audit.rows,proposals:proposals.rows});
+    }catch{return res.status(503).json({error:"identity_printing_option_history_unavailable"});}
+  });
+
+  // Family-wide fixed-price proposal endpoints are retired. Use option-specific markup.
+  router.get("/admin/identity-printing-prices", requireAnyRole("staff", "super_admin"), (_req,res) =>
+    res.status(410).json({ error: "use_option_specific_identity_printing_markup" }));
+  router.post("/admin/identity-printing-prices/:serviceCode/propose", requireAnyRole("staff", "super_admin"), (_req,res) =>
+    res.status(410).json({ error: "fixed_family_price_proposals_disabled" }));
+  router.post("/admin/identity-printing-prices/:proposalId/decision", requireAnyRole("super_admin"), (_req,res) =>
+    res.status(410).json({ error: "fixed_family_price_decisions_disabled" }));
 
   return router;
 }
