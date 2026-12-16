@@ -26,7 +26,8 @@ const pages={
  security:["Security audit centre","Review organisation-scoped administrative and security activity."],
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
  "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
- "identity-printing-prices":["NIN & BVN Printing Prices","Staff proposals and independent Admin approval for NIN and BVN slip printing."],\n "digital-pricing":["Digital Services Price List","Published category markup and calculated service prices; provider verification and activation remain separate."],
+ "identity-printing-prices":["NIN & BVN Printing Prices","Staff proposals and independent Admin approval for NIN and BVN slip printing."],
+ "digital-pricing":["Digital Services Price List","Published category markup and calculated service prices; provider verification and activation remain separate."],
  "digital-activation":["Digital Services Activation","Submit eligible airtime and data services for Admin activation approval."]
 };
 const $=s=>document.querySelector(s);
