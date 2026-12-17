@@ -57,7 +57,7 @@ export class ResendDigitalServiceReceiptSender implements DigitalServiceReceiptS
         ["Amount paid", money(receipt.amountKobo)], ["Payment reference", receipt.reference],
         ["Payment date", paidAt], ["Status", "PAID"]]
         .map(([label, value]) => "<tr><td style=\"padding:9px;border-bottom:1px solid #e5e7eb\">" + label
-          + "</td><td style=\"padding:9px;text-align:right;border-bottom:1px solid #e5e7eb\">" + escapeHtml(value) + "</td></tr>").join("")
+          + "</td><td style=\"padding:9px;text-align:right;border-bottom:1px solid #e5e7eb\">" + escapeHtml(String(value)) + "</td></tr>").join("")
       + "</table><p>This receipt confirms the successful service transaction.</p>"
       + "<p>Thank you,<br><b>ArfDigital Service</b><br>Building practical technology for a connected world</p></div>";
     const text = [
