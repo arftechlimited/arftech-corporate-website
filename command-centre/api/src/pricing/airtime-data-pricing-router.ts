@@ -93,7 +93,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery, arewaApiKey?: 
     }));
     try {
       for (const result of results) {
-        const stats = summary[result.network];
+        const stats = summary[result.network]!;
         if (!result.rows) { stats.unavailable = true; continue; }
         stats.received = result.rows.length;
         const unique = new Map<string, number>();
@@ -102,7 +102,7 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery, arewaApiKey?: 
           if (!value || typeof value !== "object" || Array.isArray(value)) { stats.skippedInvalid++; continue; }
           const plan = value as Record<string, unknown>;
           const code = [plan.bundle, plan.variation_code, plan.code, plan.data_id, plan.variationCode]
-            .find(item => typeof item === "string" && item.trim());
+            .find((item): item is string => typeof item === "string" && item.trim().length > 0);
           const cost = parseCost(plan);
           const inactive = plan.is_active === false || plan.active === false ||
             ["inactive", "disabled", "unavailable"].includes(String(plan.status ?? "").toLowerCase());
