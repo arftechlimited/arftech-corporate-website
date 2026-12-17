@@ -888,7 +888,7 @@ function formatDataPlanName(value) {
   return label;
 }
 
-function renderDataNetworkCard(network, regularPlans, smePlans, error) {
+function renderDataNetworkCard(network, regularPlans, smePlans, error, regularError = "", smeError = "") {
   const card = document.createElement("section");
   card.className = "data-network-card";
   card.style.minWidth = "0";
@@ -907,7 +907,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
     card.append(message);
     return card;
   }
-  const addCategory = (label, plans) => {
+  const addCategory = (label, plans, categoryKey) => {
     if (!plans.length) return;
     const category = document.createElement("div");
     category.className = "data-plan-category";
@@ -944,6 +944,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
         choose.textContent = "Choose bundle";
         choose.dataset.dataNetwork = network.key;
         choose.dataset.dataPlan = plan.code;
+        choose.dataset.dataCategory = categoryKey;
         item.append(choose);
       }
       list.append(item);
@@ -951,10 +952,24 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
     category.append(categoryTitle, list);
     card.append(category);
   };
-  addCategory("Data bundles", regularPlans);
-  if (!regularPlans.length) {
+  addCategory("Regular Data bundles", regularPlans, "data");
+  addCategory("Cheaper Data — SME Data Bundles", smePlans, "sme_data");
+  if (regularError) {
     const message = document.createElement("p");
-    message.textContent = "No current data bundles are available for this network.";
+    message.textContent = "Regular Data: " + regularError;
+    card.append(message);
+  } else if (!regularPlans.length) {
+    const message = document.createElement("p");
+    message.textContent = "No current Regular Data bundles are available for this network.";
+    card.append(message);
+  }
+  if (smeError) {
+    const message = document.createElement("p");
+    message.textContent = "Cheaper Data (SME): " + smeError;
+    card.append(message);
+  } else if (!smePlans.length) {
+    const message = document.createElement("p");
+    message.textContent = "Cheaper Data — SME bundles are being prepared for this network. Approved plans will appear here.";
     card.append(message);
   }
   return card;
@@ -1111,11 +1126,12 @@ function populateDataCategoryOptions() {
   const previous = categorySelect.value;
   categorySelect.replaceChildren();
   const options = [];
-  if (result?.regularPlans.length) options.push({ value: "data", label: "Data bundles" });
-  for (const item of options) { const option = document.createElement("option"); option.value = item.value; option.textContent = item.label; categorySelect.append(option); }
-  categorySelect.disabled = options.length === 0;
-  if (options.some(item => item.value === previous)) categorySelect.value = previous;
-  else if (options.length) categorySelect.value = options[0].value;
+  if (result?.regularPlans.length) options.push({ value: "data", label: "Regular Data bundles" });
+  options.push({ value: "sme_data", label: "Cheaper Data — SME Data Bundles", disabled: !result?.smePlans.length });
+  for (const item of options) { const option = document.createElement("option"); option.value = item.value; option.textContent = item.label + (item.disabled ? " · Coming soon" : ""); option.disabled = Boolean(item.disabled); categorySelect.append(option); }
+  categorySelect.disabled = options.every(item => item.disabled);
+  if (options.some(item => item.value === previous && !item.disabled)) categorySelect.value = previous;
+  else if (options.some(item => !item.disabled)) categorySelect.value = options.find(item => !item.disabled).value;
   populateDataPlanOptions();
 }
 
@@ -1160,23 +1176,28 @@ async function loadCustomerDataPlans() {
   showSectionNote("#data-catalogue-note", "Loading current MTN, Airtel, Glo and 9mobile data bundles. Prices use ARFTECH’s approved 5% data markup. Purchases open only when a network is verified and activated.");
   try {
     const results = await Promise.all(DATA_NETWORKS.map(async network => {
-      const regularResult = await Promise.allSettled([
-        customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(network.key)),
+      const smeNetwork = SME_DATA_NETWORK_KEYS[network.key];
+      const [regularResult, smeResult] = await Promise.all([
+        Promise.allSettled([customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(network.key))]),
+        Promise.allSettled([customerRequest("/api/customer/sme-data/plans?network=" + encodeURIComponent(smeNetwork))]),
       ]);
       const validPlans = value => Array.isArray(value?.plans) ? value.plans.filter(plan => plan && plan.active !== false && typeof plan.code === "string" && Number.isSafeInteger(Number(plan.amount_kobo)) && Number(plan.amount_kobo) > 0) : [];
       const regularPlans = regularResult[0].status === "fulfilled" ? validPlans(regularResult[0].value) : [];
-      const error = regularResult[0].status === "rejected" ? "This network’s catalogue is temporarily unavailable. Refresh to retry." : "";
-      return { network, regularPlans, smePlans: [], plans: regularPlans, error };
+      const smePlans = smeResult[0].status === "fulfilled" ? validPlans(smeResult[0].value) : [];
+      const regularError = regularResult[0].status === "rejected" ? "Catalogue temporarily unavailable. Refresh to retry." : "";
+      const smeError = smeResult[0].status === "rejected" ? "Catalogue temporarily unavailable. Refresh to retry." : "";
+      const error = regularError && smeError ? "Both data catalogues are temporarily unavailable. Refresh to retry." : "";
+      return { network, regularPlans, smePlans, plans: regularPlans, error, regularError, smeError };
     }));
     DATA_CATALOGUE_RESULTS = results;
     grid.replaceChildren();
     populateDataPlanOptionsForAll(results);
     const tabs = document.createElement("div"); tabs.className = "data-network-tabs"; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Choose data network");
     const cards = results.map((result, index) => {
-      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error);
+      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error, result.regularError, result.smeError);
       card.hidden = index !== 0; grid.append(card);
       const tab = document.createElement("button"); tab.type = "button"; tab.className = "data-network-tab";
-      tab.textContent = result.network.label + " · " + result.regularPlans.length + " bundles · " + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length + " available";
+      tab.textContent = result.network.label + " · " + result.regularPlans.length + " Regular · " + result.smePlans.length + " Cheaper";
       tab.setAttribute("aria-pressed", index === 0 ? "true" : "false");
       tab.addEventListener("click", () => {
         cards.forEach((item, cardIndex) => { item.hidden = cardIndex !== index; });
@@ -1187,7 +1208,7 @@ async function loadCustomerDataPlans() {
     });
     grid.prepend(tabs);
     grid.onclick = event => {
-      const button = event.target.closest("[data-data-network][data-data-plan]");
+      const button = event.target.closest("[data-data-network][data-data-plan][data-data-category]");
       if (!button) return;
       const networkSelect = document.querySelector("#data-network-select");
       const categorySelect = document.querySelector("#data-category-select");
@@ -1196,9 +1217,10 @@ async function loadCustomerDataPlans() {
       if (!networkSelect || !categorySelect || !planSelect) return;
       networkSelect.value = button.dataset.dataNetwork;
       populateDataCategoryOptions();
-      categorySelect.value = "data";
+      const selectedCategory = button.dataset.dataCategory === "sme_data" ? "sme_data" : "data";
+      categorySelect.value = selectedCategory;
       populateDataPlanOptions();
-      const key = ["data", button.dataset.dataNetwork, button.dataset.dataPlan].join("::");
+      const key = [selectedCategory, button.dataset.dataNetwork, button.dataset.dataPlan].join("::");
       if (!DATA_PLAN_LOOKUP.has(key)) return;
       planSelect.value = key;
       planSelect.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1206,10 +1228,11 @@ async function loadCustomerDataPlans() {
       mobile?.focus({ preventScroll: true });
     };
     const totalRegular = results.reduce((sum, result) => sum + result.regularPlans.length, 0);
-    const purchasable = results.reduce((sum, result) => sum + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length, 0);
+    const totalSme = results.reduce((sum, result) => sum + result.smePlans.length, 0);
+    const purchasable = results.reduce((sum, result) => sum + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length + result.smePlans.filter(plan => plan.purchase_enabled !== false).length, 0);
     const failedNetworks = results.filter(result => result.error).map(result => result.network.label);
-    const summary = totalRegular
-      ? totalRegular + " data bundles loaded. " + purchasable + " currently available to purchase; other bundles remain visible while provider verification is pending."
+    const summary = totalRegular + totalSme
+      ? totalRegular + " Regular Data bundles and " + totalSme + " Cheaper Data (SME) bundles loaded. " + purchasable + " currently available to purchase; bundles without approved prices remain unavailable."
       : failedNetworks.length
         ? "We could not retrieve the data catalogue for " + failedNetworks.join(", ") + ". Open a network below to see its error, then refresh to retry. No wallet funds were used."
         : "The supplier returned no current data bundles. Please refresh later. No wallet funds were used.";
