@@ -840,7 +840,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     if (order.status === "success") {
       sessionStorage.removeItem(requestStorageKey);
       showSectionNote("#airtime-purchase-note", "Airtime purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
-      showTransactionConfirmation({ service: "Airtime", network: order.network || network, recipient: order.mobileno || mobileno, amount: order.amount ?? amount, reference: order.provider_reference, requestId: order.request_id || requestId });
+      showTransactionConfirmation({ service: "Airtime", network: order.network || network, recipient: order.mobileno || mobileno, amount, reference: order.provider_reference, requestId: order.request_id || requestId });
       form.reset();
       await loadCustomerWallet();
     } else if (order.status === "failed") {
@@ -1085,7 +1085,7 @@ function ensureDataCheckoutControls() {
       if (order.status === "success") {
         sessionStorage.removeItem(requestStorageKey);
         showSectionNote("#data-purchase-note", "Data purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
-        showTransactionConfirmation({ service: selected.category === "sme_data" ? "SME Data" : "Data", network: order.network || apiNetwork, recipient: order.mobileno || mobileno, amount: Number(order.amount ?? (Number(selected.plan.amount_kobo) / 100)), reference: order.provider_reference, requestId: order.request_id || pending.request_id, description: order.plan_name || formatDataPlanName(selected.plan.name || selected.plan.code) });
+        showTransactionConfirmation({ service: selected.category === "sme_data" ? "SME Data" : "Data", network: order.network || apiNetwork, recipient: order.mobileno || mobileno, amount: Number(selected.plan.amount_kobo) / 100, reference: order.provider_reference, requestId: order.request_id || pending.request_id, description: order.plan_name || formatDataPlanName(selected.plan.name || selected.plan.code) });
         await loadCustomerWallet();
       } else if (order.status === "failed") {
         sessionStorage.removeItem(requestStorageKey);
