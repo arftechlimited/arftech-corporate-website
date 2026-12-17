@@ -1173,7 +1173,7 @@ async function loadCustomerDataPlans() {
   const loading = document.createElement("div"); loading.className = "dash-empty"; loading.style.gridColumn = "1 / -1";
   loading.textContent = "Retrieving current data bundles…"; grid.append(loading);
   if (refresh) refresh.disabled = true;
-  showSectionNote("#data-catalogue-note", "Loading current MTN, Airtel, Glo and 9mobile data bundles. Prices use ARFTECH’s approved 5% data markup. Purchases open only when a network is verified and activated.");
+  showSectionNote("#data-catalogue-note", "Loading Regular Data and Cheaper Data (SME) for MTN, Airtel, Glo and 9mobile. Each category uses its own approved ARFTECH prices; bundles without an approved customer price cannot be purchased.");
   try {
     const results = await Promise.all(DATA_NETWORKS.map(async network => {
       const smeNetwork = SME_DATA_NETWORK_KEYS[network.key];
