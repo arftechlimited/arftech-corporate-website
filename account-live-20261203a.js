@@ -1239,6 +1239,50 @@ async function loadCustomerDataPlans() {
       document.querySelector("#data-checkout-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
       mobile?.focus({ preventScroll: true });
     };
+    const smeGrid = document.querySelector("#sme-data-network-catalogues");
+    if (smeGrid) {
+      smeGrid.replaceChildren();
+      const smeTabs = document.createElement("div");
+      smeTabs.className = "data-network-tabs";
+      smeTabs.setAttribute("role", "group");
+      smeTabs.setAttribute("aria-label", "Choose SME data network");
+      const smeCards = results.map((result, index) => {
+        const card = renderDataNetworkCard(result.network, [], result.smePlans, "", result.smeError);
+        card.hidden = index !== 0;
+        smeGrid.append(card);
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = "data-network-tab";
+        tab.textContent = result.network.label + " · " + result.smePlans.length + " SME plans";
+        tab.setAttribute("aria-pressed", index === 0 ? "true" : "false");
+        tab.addEventListener("click", () => {
+          smeCards.forEach((item, cardIndex) => { item.hidden = cardIndex !== index; });
+          smeTabs.querySelectorAll("button").forEach((button, tabIndex) => button.setAttribute("aria-pressed", tabIndex === index ? "true" : "false"));
+        });
+        smeTabs.append(tab);
+        return card;
+      });
+      smeGrid.prepend(smeTabs);
+      smeGrid.onclick = event => {
+        const button = event.target.closest("[data-data-network][data-data-plan]");
+        if (!button) return;
+        const networkSelect = document.querySelector("#data-network-select");
+        const categorySelect = document.querySelector("#data-category-select");
+        const planSelect = document.querySelector("#data-plan-select");
+        const mobile = document.querySelector("#data-mobile");
+        if (!networkSelect || !categorySelect || !planSelect) return;
+        networkSelect.value = button.dataset.dataNetwork;
+        populateDataCategoryOptions();
+        categorySelect.value = "sme_data";
+        populateDataPlanOptions();
+        const key = ["sme_data", button.dataset.dataNetwork, button.dataset.dataPlan].join("::");
+        if (!DATA_PLAN_LOOKUP.has(key)) return;
+        planSelect.value = key;
+        planSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        document.querySelector("#data-checkout-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        mobile?.focus({ preventScroll: true });
+      };
+    }
     const totalRegular = results.reduce((sum, result) => sum + result.regularPlans.length, 0);
     const totalSme = results.reduce((sum, result) => sum + result.smePlans.length, 0);
     const purchasable = results.reduce((sum, result) => sum + [...result.regularPlans, ...result.smePlans].filter(plan => plan.purchase_enabled !== false).length, 0);
