@@ -75,3 +75,22 @@ test("rejects rows inside an explicitly unsuccessful supplier wrapper", () => {
   assert.equal(result.slips.length, 0);
   assert.equal(result.diagnostics.responseShape, "supplier_error");
 });
+
+test("rejects explicit error and failed supplier wrapper statuses", () => {
+  for (const status of ["error", "failed", "failure"]) {
+    const result = normalizeArewaSlipCatalogue({
+      status,
+      data: [{ code: "S701", price: 1500, currency: "NGN", status: "active" }],
+    });
+    assert.equal(result.status, "unrecognised");
+    assert.equal(result.slips.length, 0);
+  }
+});
+
+test("rejects an unsuccessful nested supplier data wrapper", () => {
+  const result = normalizeArewaSlipCatalogue({
+    data: { status: false, slips: [{ code: "S701", price: 1500, currency: "NGN", status: "active" }] },
+  });
+  assert.equal(result.status, "unrecognised");
+  assert.equal(result.slips.length, 0);
+});
