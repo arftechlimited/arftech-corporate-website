@@ -55,13 +55,13 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery, arewaApiKey?: 
     const parseCost = (plan: Record<string, unknown>): number | null => {
       const kobo = plan.amount_kobo ?? plan.price_kobo ?? plan.cost_kobo;
       if (kobo !== undefined && kobo !== null) {
-        const n = typeof kobo === "string" && /^\\d+$/.test(kobo.trim()) ? Number(kobo) : kobo;
+        const n = typeof kobo === "string" && /^\d+$/.test(kobo.trim()) ? Number(kobo) : kobo;
         return typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= 100_000_000 ? n : null;
       }
       const naira = plan.amount ?? plan.price ?? plan.variation_amount ?? plan.selling_price ?? plan.cost;
       if (typeof naira !== "number" && typeof naira !== "string") return null;
       const value = String(naira).trim();
-      if (!/^\\d+(?:\\.\\d{1,2})?$/.test(value)) return null;
+      if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;
       const [whole, fraction = ""] = value.split(".");
       const amount = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
       return Number.isSafeInteger(amount) && amount > 0 && amount <= 100_000_000 ? amount : null;
@@ -174,13 +174,13 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery, arewaApiKey?: 
     const parseCost = (plan: Record<string, unknown>): number | null => {
       const kobo = plan.amount_kobo ?? plan.price_kobo ?? plan.cost_kobo;
       if (kobo !== undefined && kobo !== null) {
-        const n = typeof kobo === "string" && /^\\d+$/.test(kobo.trim()) ? Number(kobo) : kobo;
+        const n = typeof kobo === "string" && /^\d+$/.test(kobo.trim()) ? Number(kobo) : kobo;
         return typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= 100_000_000 ? n : null;
       }
       const naira = plan.amount ?? plan.price ?? plan.variation_amount ?? plan.selling_price ?? plan.cost;
       if (typeof naira !== "number" && typeof naira !== "string") return null;
       const value = String(naira).trim();
-      if (!/^\\d+(?:\\.\\d{1,2})?$/.test(value)) return null;
+      if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return null;
       const [whole, fraction = ""] = value.split(".");
       const amount = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
       return Number.isSafeInteger(amount) && amount > 0 && amount <= 100_000_000 ? amount : null;
