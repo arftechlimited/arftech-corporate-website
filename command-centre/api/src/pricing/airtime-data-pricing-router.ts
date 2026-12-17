@@ -45,6 +45,123 @@ function secretMatches(expected: string, supplied: string | undefined): boolean 
 export function createAirtimeDataPricingRouter(db?: PricingQuery, arewaApiKey?: string, fetcher: typeof fetch = fetch) {
   const router = Router();
 
+  router.post("/admin/airtime-data-pricing/import-sme", requireAnyRole("super_admin"), async (req, res) => {
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    if (!arewaApiKey) return res.status(503).json({ error: "sme_supplier_not_configured" });
+    const networks = [
+      { key: "mtn", supplier: "MTN" }, { key: "airtel", supplier: "AIRTEL" },
+      { key: "glo", supplier: "GLO" }, { key: "9mobile", supplier: "9MOBILE" },
+    ] as const;
+    const parseCost = (plan: Record<string, unknown>): number | null => {
+      const kobo = plan.amount_kobo ?? plan.price_kobo ?? plan.cost_kobo;
+      if (kobo !== undefined && kobo !== null) {
+        const n = typeof kobo === "string" && /^\\d+$/.test(kobo.trim()) ? Number(kobo) : kobo;
+        return typeof n === "number" && Number.isSafeInteger(n) && n > 0 && n <= 100_000_000 ? n : null;
+      }
+      const naira = plan.amount ?? plan.price ?? plan.variation_amount ?? plan.selling_price ?? plan.cost;
+      if (typeof naira !== "number" && typeof naira !== "string") return null;
+      const value = String(naira).trim();
+      if (!/^\\d+(?:\\.\\d{1,2})?$/.test(value)) return null;
+      const [whole, fraction = ""] = value.split(".");
+      const amount = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+      return Number.isSafeInteger(amount) && amount > 0 && amount <= 100_000_000 ? amount : null;
+    };
+    const rowsFrom = (body: unknown): unknown[] => {
+      const root = body && typeof body === "object" ? body as Record<string, unknown> : {};
+      const data = root.data && typeof root.data === "object" ? root.data as Record<string, unknown> : {};
+      const candidates = [root.data, data.plans, data.variations, data.data, data.bundles, root.plans, root.variations, root.bundles];
+      for (const candidate of candidates) {
+        if (Array.isArray(candidate)) return candidate;
+        if (candidate && typeof candidate === "object") {
+          const nested = candidate as Record<string, unknown>;
+          for (const key of ["plans", "variations", "bundles", "data"]) if (Array.isArray(nested[key])) return nested[key] as unknown[];
+        }
+      }
+      return [];
+    };
+    const summary: Record<string, { received: number; valid: number; proposed: number; alreadyPending: number; pendingConflict: number; skippedInvalid: number; unavailable: boolean }> = {};
+    for (const network of networks) summary[network.key] = { received: 0, valid: 0, proposed: 0, alreadyPending: 0, pendingConflict: 0, skippedInvalid: 0, unavailable: false };
+    const results = await Promise.all(networks.map(async network => {
+      try {
+        const response = await fetcher("https://api.arewasmart.com.ng/api/v1/sme-data/variations?network=" + network.supplier, {
+          method: "GET", headers: { Authorization: "Bearer " + arewaApiKey, Accept: "application/json" },
+          cache: "no-store", signal: AbortSignal.timeout(12_000),
+        });
+        if (!response.ok) return { network: network.key, rows: null as unknown[] | null };
+        return { network: network.key, rows: rowsFrom(await response.json()) };
+      } catch { return { network: network.key, rows: null as unknown[] | null }; }
+    }));
+    try {
+      for (const result of results) {
+        const stats = summary[result.network];
+        if (!result.rows) { stats.unavailable = true; continue; }
+        stats.received = result.rows.length;
+        const unique = new Map<string, number>();
+        const ambiguous = new Set<string>();
+        for (const value of result.rows) {
+          if (!value || typeof value !== "object" || Array.isArray(value)) { stats.skippedInvalid++; continue; }
+          const plan = value as Record<string, unknown>;
+          const code = [plan.bundle, plan.variation_code, plan.code, plan.data_id, plan.variationCode]
+            .find(item => typeof item === "string" && item.trim());
+          const cost = parseCost(plan);
+          const inactive = plan.is_active === false || plan.active === false ||
+            ["inactive", "disabled", "unavailable"].includes(String(plan.status ?? "").toLowerCase());
+          if (!code || !/^[a-z0-9][a-z0-9._-]{0,79}$/i.test(code.trim()) || !cost || inactive) {
+            stats.skippedInvalid++; continue;
+          }
+          const key = "sme-data:" + result.network + ":" + code.trim().toLowerCase();
+          if (ambiguous.has(key)) continue;
+          const previous = unique.get(key);
+          if (previous !== undefined && previous !== cost) {
+            stats.pendingConflict++; unique.delete(key); ambiguous.add(key); continue;
+          }
+          if (previous === undefined) unique.set(key, cost);
+        }
+        stats.valid = unique.size;
+        for (const [itemKey, supplierCost] of unique) {
+          const outcome = await db.transaction(async tx => {
+            await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [itemKey]);
+            const pending = await tx.query<{ provider_cost_kobo: number | string; customer_price_kobo: number | string }>(
+              "SELECT provider_cost_kobo, customer_price_kobo FROM airtime_data_price_versions WHERE item_key = $1 AND category = 'sme_data' AND status = 'pending' FOR UPDATE", [itemKey],
+            );
+            const networkKey = itemKey.split(":")[1];
+            const override = await tx.query<{ markup_basis_points: number | string }>(
+              `SELECT markup_basis_points FROM airtime_data_markup_overrides WHERE category = 'sme_data' AND
+               ((scope_type = 'item' AND scope_key = $1) OR (scope_type = 'network' AND scope_key = $2))
+               ORDER BY CASE scope_type WHEN 'item' THEN 1 WHEN 'network' THEN 2 ELSE 3 END LIMIT 1`,
+              [itemKey, networkKey],
+            );
+            const configured = override.rows[0] ? override : await tx.query<{ markup_basis_points: number | string }>(
+              "SELECT markup_basis_points FROM airtime_data_markup_settings WHERE category = 'sme_data'",
+            );
+            const setting = configured.rows[0];
+            if (!setting) throw new Error("sme_markup_not_configured");
+            const basisPoints = Number(setting.markup_basis_points);
+            if (!Number.isSafeInteger(basisPoints) || basisPoints < 0 || basisPoints > 100000) throw new Error("invalid_sme_markup");
+            const customerPrice = supplierCost + Math.floor((supplierCost * basisPoints + 5000) / 10000);
+            if (customerPrice > 100_000_000) throw new Error("sme_price_limit");
+            const existing = pending.rows[0];
+            if (existing) return Number(existing.provider_cost_kobo) === supplierCost && Number(existing.customer_price_kobo) === customerPrice ? "existing" : "conflict";
+            await tx.query(
+              `INSERT INTO airtime_data_price_versions
+               (id, item_key, category, provider_cost_kobo, customer_price_kobo, created_by)
+               VALUES ($1::uuid, $2, 'sme_data', $3, $4, $5)`,
+              [randomUUID(), itemKey, supplierCost, customerPrice, req.principal!.subject],
+            );
+            return "created";
+          });
+          if (outcome === "created") stats.proposed++;
+          else if (outcome === "existing") stats.alreadyPending++;
+          else stats.pendingConflict++;
+        }
+      }
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ status: "pending_proposals_only", networks: summary, note: "No prices were approved or published. Independent approval is required." });
+    } catch {
+      return res.status(503).json({ error: "sme_proposal_import_failed", networks: summary });
+    }
+  });
+
   // Imports supplier SME plans into pending proposals only. Approval remains a separate,
   // independently authenticated action handled by the existing approval route.
   router.post("/admin/airtime-data-pricing/import-sme", requireAnyRole("super_admin"), async (req, res) => {
