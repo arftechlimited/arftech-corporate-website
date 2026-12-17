@@ -49,3 +49,19 @@ test("filters unsupported codes and reports row counts without exposing raw rows
   assert.equal(result.diagnostics.rejectedRows, 1);
   assert.equal(JSON.stringify(result).includes("not-returned"), false);
 });
+
+test("does not interpret generic success as an active slip status", () => {
+  const result = normalizeArewaSlipCatalogue([{ code: "S701", price: 1500, currency: "NGN", status: "success" }]);
+  assert.equal(result.slips[0]?.providerStatus, "unknown");
+  assert.equal(result.slips[0]?.supplierCostNaira, null);
+});
+
+test("accepts explicit boolean active state and rejects explicit inactive state", () => {
+  const result = normalizeArewaSlipCatalogue([
+    { code: "S701", price: 1500, currency: "NGN", is_active: true },
+    { code: "S702", price: 1500, currency: "NGN", is_active: false },
+  ]);
+  assert.equal(result.slips[0]?.supplierCostNaira, "1500.00");
+  assert.equal(result.slips[1]?.providerStatus, "unavailable");
+  assert.equal(result.slips[1]?.supplierCostNaira, null);
+});
