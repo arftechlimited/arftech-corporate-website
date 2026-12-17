@@ -1124,7 +1124,7 @@ function populateDataCategoryOptions() {
   categorySelect.replaceChildren();
   const options = [];
   if (result?.regularPlans.length) options.push({ value: "data", label: "Regular Data bundles" });
-  if (result?.smePlans.length) options.push({ value: "sme_data", label: "SME Cheaper Data" });
+  if (result?.smePlans.length) options.push({ value: "sme_data", label: "SME Data" });
   for (const item of options) { const option = document.createElement("option"); option.value = item.value; option.textContent = item.label; categorySelect.append(option); }
   categorySelect.disabled = options.length === 0;
   if (options.some(item => item.value === previous)) categorySelect.value = previous;
