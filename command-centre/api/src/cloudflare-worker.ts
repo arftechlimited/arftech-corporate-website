@@ -144,9 +144,10 @@ export default {
         errorName: details.name,
         errorMessage: details.message,
       });
-      const body = env.RUNTIME_DIAGNOSTICS === "true"
-        ? { status: "unavailable", service: "arftech-command-centre", diagnostic: details }
-        : { status: "unavailable", service: "arftech-command-centre" };
+      // Keep diagnostic details exclusively in server-side logs. Never expose
+      // internal error names or messages in caller-facing responses, even in
+      // isolated diagnostic or preview environments.
+      const body = { status: "unavailable", service: "arftech-command-centre" };
       return Response.json(body, {
         status: 503,
         headers: { "Cache-Control": "no-store" },
