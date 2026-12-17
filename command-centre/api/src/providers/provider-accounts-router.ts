@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAnyRole } from "../security/authorization.js";
+import { normalizeArewaSlipCatalogue } from "./arewa-slip-catalogue.js";
 
 type ProviderStatus = "available" | "not_configured" | "unavailable";
 
@@ -35,44 +36,9 @@ export function createProviderAccountsRouter(paystackSecret?: string, arewaApiKe
       return res.status(503).json({ status: "not_configured", error: "arewa_provider_not_configured" });
     }
     try {
-      const body = await readJson("https://api.arewasmart.com.ng/api/v1/slips", arewaApiKey) as {
-        data?: unknown;
-        slips?: unknown;
-      };
-      const payload = body && typeof body === "object" && "data" in body ? body.data : body;
-      const rows = Array.isArray(payload)
-        ? payload
-        : payload && typeof payload === "object" && "slips" in payload && Array.isArray(payload.slips)
-          ? payload.slips
-          : [];
-      const allowed = new Set(["S701", "S702", "S703", "S704", "S705", "S706", "S707", "S708"]);
-      const slips = rows.flatMap((item) => {
-        if (!item || typeof item !== "object") return [];
-        const row = item as Record<string, unknown>;
-        const code = String(row.field_code || row.code || "");
-        if (!allowed.has(code)) return [];
-        const rawPrice = row.price;
-        const price = rawPrice === null || rawPrice === undefined || rawPrice === ""
-          ? null : finiteAmount(rawPrice);
-        return [{
-          code,
-          name: typeof row.name === "string" ? row.name : typeof row.slip_name === "string" ? row.slip_name : "",
-          category: typeof row.verification_type === "string" ? row.verification_type : typeof row.category === "string" ? row.category : "",
-          supplierCostNaira: price,
-          currency: "NGN",
-          providerStatus: typeof row.status === "string" ? row.status : row.is_active === false ? "inactive" : "available",
-        }];
-      });
-      return res.status(200).json({
-        status: slips.length ? "available" : "empty_or_unrecognised",
-        provider: "Arewa Smart",
-        source: "/api/v1/slips",
-        checkedAt: new Date().toISOString(),
-        expectedCodes: [...allowed],
-        returnedCount: slips.length,
-        slips,
-        note: "Live account catalogue only. Values are not saved as ARFTECH supplier costs and do not publish customer prices.",
-      });
+      const body: unknown = await readJson("https://api.arewasmart.com.ng/api/v1/slips", arewaApiKey);
+      const catalogue = normalizeArewaSlipCatalogue(body);
+      return res.status(200).json({ ...catalogue, checkedAt: new Date().toISOString() });
     } catch {
       return res.status(502).json({ status: "unavailable", error: "arewa_slip_catalogue_unavailable" });
     }
