@@ -2,7 +2,8 @@
   "name": "arftech-corporate-website-checks",
   "private": true,
   "scripts": {
-    "test:checkout-browser": "node --test tests/store-checkout-browser.test.js tests/store-wallet-browser.test.js"
+    "test:checkout-browser": "node --test tests/store-checkout-browser.test.js tests/store-wallet-browser.test.js",
+    "test:ui-safety": "node --test tests/store-checkout-ui-safety.test.js"
   },
   "devDependencies": {
     "playwright": "^1.57.0"
