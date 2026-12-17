@@ -927,7 +927,7 @@ function formatDataPlanName(value) {
   return label;
 }
 
-function renderDataNetworkCard(network, regularPlans, smePlans, error) {
+function renderDataNetworkCard(network, regularPlans, smePlans, error, purchaseStatus) {
   const card = document.createElement("section");
   card.className = "data-network-card";
   card.style.minWidth = "0";
@@ -965,7 +965,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
       details.style.cssText = "display:grid;gap:3px;min-width:0";
       const availability = document.createElement("small");
       availability.className = "data-plan-availability";
-      const readinessStatus = String(result.purchase_status || "").toLowerCase();
+      const readinessStatus = String(purchaseStatus || "").toLowerCase();
       const availabilityMessages = {
         pricing_policy_unavailable: "Purchases temporarily unavailable · pricing approval required",
         provider_verification_pending: "Not yet available · provider verification pending",
@@ -1218,14 +1218,14 @@ async function loadCustomerDataPlans() {
       const error = regularResult.status === "rejected" && smeResult.status === "rejected"
         ? "Regular Data and SME Data catalogues are temporarily unavailable. Refresh to retry."
         : "";
-      return { network, regularPlans, smePlans, plans: regularPlans, error };
+      return { network, regularPlans, smePlans, plans: regularPlans, error, purchaseStatus: regularResult.status === "fulfilled" ? String(regularResult.value?.purchase_status || "") : "" };
     }));
     DATA_CATALOGUE_RESULTS = results;
     grid.replaceChildren();
     populateDataPlanOptionsForAll(results);
     const tabs = document.createElement("div"); tabs.className = "data-network-tabs"; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Choose data network");
     const cards = results.map((result, index) => {
-      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error);
+      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error, result.purchaseStatus);
       card.hidden = index !== 0; grid.append(card);
       const tab = document.createElement("button"); tab.type = "button"; tab.className = "data-network-tab";
       const allPlans = [...result.regularPlans, ...result.smePlans];
