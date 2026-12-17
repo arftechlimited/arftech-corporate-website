@@ -41,6 +41,7 @@
         <label>Supplier cost (NGN)<input id="adpSupplierCost" type="number" min="0.01" max="1000000" step="0.01" required></label>
         <div class="form-actions"><button class="primary-button" id="submitAirtimeDataProposal" type="button">Submit data price proposal</button><span id="adpProposalFeedback" class="form-feedback" role="status"></span></div>
       </div>
+      <div class="panel-sub" style="margin:14px 0 8px"><strong>Price status guide:</strong> Pending = proposal only; not an active customer price. Approved = independently approved version eligible for the central approved-price feed, subject to provider and service readiness. Superseded = historical version replaced by a newer approval. Saving a markup or proposal alone never publishes a customer price.</div>
       <div id="airtimeDataPriceRows" class="directory-wrap"><div class="empty-state">Loading price versions…</div></div>
       <p class="panel-sub">Data and SME Data continue to require independent approval. Supplier costs stay internal. No supplier purchases or customer wallet deductions are triggered here.</p>
     </section>`;
@@ -63,8 +64,8 @@
         ]);
         rows.innerHTML = (prices.prices || []).map(item => `
           <div class="directory-row">
-            <div><strong>${escapeHtml(item.item_key)}</strong><div class="panel-sub">${escapeHtml(item.category)} · ${escapeHtml(item.status)} · version ${escapeHtml(item.version ?? "pending")}</div>
-            <div class="panel-sub">Supplier ${naira(item.provider_cost_kobo)} · Customer ${naira(item.customer_price_kobo)}</div></div>
+            <div><strong>${escapeHtml(item.item_key)}</strong><div class="panel-sub">${escapeHtml(item.category)} · ${escapeHtml(item.status === "pending" ? "PROPOSAL ONLY — NOT ACTIVE" : item.status === "approved" ? "APPROVED PRICE VERSION" : String(item.status || "unknown").toUpperCase())} · version ${escapeHtml(item.version ?? "pending")}</div>
+            <div class="panel-sub">Supplier ${naira(item.provider_cost_kobo)} · Proposed / approved customer price ${naira(item.customer_price_kobo)}</div></div>
             ${item.status === "pending" ? `<button class="small-button" data-adp-approve="${escapeHtml(item.id)}" type="button">Approve</button>` : ""}
           </div>`).join("") || '<div class="empty-state">No price proposals yet.</div>';
         overrideRows.innerHTML = (overrides.overrides || []).map(item => "<div class=\"directory-row\"><div><strong>" + escapeHtml(item.category) + " · " + escapeHtml(item.scopeType) + "</strong><div class=\"panel-sub\">" + escapeHtml(item.scopeKey) + " · " + escapeHtml(item.markupPercent) + "% markup</div></div><button class=\"small-button\" data-adp-delete-override=\"1\" data-category=\"" + escapeHtml(item.category) + "\" data-scope=\"" + escapeHtml(item.scopeType) + "\" data-key=\"" + escapeHtml(item.scopeKey) + "\" type=\"button\">Remove</button></div>").join("") || '<div class="empty-state">No network or bundle overrides configured.</div>';
