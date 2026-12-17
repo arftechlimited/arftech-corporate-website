@@ -4,6 +4,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
 import { registerGuestPaystackRoutes } from "./paystack-routes.js";
 import type { GuestStoreReceiptSender } from "./receipt-email.js";
+import type { DigitalServiceReceiptSender } from "./digital-service-receipt-email.js";
 import { canonicalizeNigerianLga, canonicalizeNigerianState } from "./nigeria-state-lgas.js";
 
 interface GuestTx {
@@ -88,6 +89,20 @@ const InternalReceiptSchema = z.object({
   }).strict()).min(1).max(100),
 }).strict();
 
+const InternalDigitalReceiptSchema = z.object({
+  serviceOrderId: Uuid,
+  serviceType: z.enum(["airtime", "data", "sme_data"]),
+  receiptType: z.enum(["customer", "company"]),
+  recipient: z.string().email().max(320),
+  customerName: z.string().min(1).max(120),
+  serviceName: z.string().min(1).max(160),
+  network: z.enum(["MTN", "AIRTEL", "GLO", "9MOBILE"]),
+  phone: z.string().regex(/^0[789][0-9]{9}$/),
+  amountKobo: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  reference: z.string().min(1).max(160),
+  paidAt: z.string().datetime().nullable(),
+}).strict();
+
 function matchesOperationsSecret(expected: string | undefined, supplied: string | undefined): boolean {
   if (!expected || expected.length < 32 || !supplied || supplied.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(supplied, "utf8"));
@@ -105,7 +120,7 @@ export function guestStoreRateLimitKey(req: Pick<express.Request, "ip" | "get">)
   return clientIp ? ipKeyGenerator(clientIp) : "unknown";
 }
 
-export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender, operationsSecret?: string) {
+export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receiptSender?: GuestStoreReceiptSender, operationsSecret?: string, digitalReceiptSender?: DigitalServiceReceiptSender) {
   const router = express.Router();
   router.use(rateLimit({
     windowMs: 60_000,
@@ -144,6 +159,32 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
   });
 
 
+
+  // Separate internal contract for Airtime, regular Data and SME Data receipts.
+  // Store receipt validation and templates above remain unchanged.
+  router.post("/internal/customer-platform-digital-receipt", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!matchesOperationsSecret(operationsSecret, req.header("x-arftech-store-operations-secret"))) {
+      return fail(res, 401, "invalid_internal_receipt_authorization");
+    }
+    if (!digitalReceiptSender) return fail(res, 503, "digital_receipt_email_sender_not_configured");
+    const parsed = InternalDigitalReceiptSchema.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, "invalid_internal_digital_receipt_payload");
+    const receipt = parsed.data;
+    if ((receipt.receiptType === "company" && receipt.recipient.toLowerCase() !== "info@arftech.com.ng")
+      || (receipt.receiptType === "customer" && receipt.recipient.toLowerCase() === "info@arftech.com.ng")) {
+      return fail(res, 409, "internal_digital_receipt_recipient_rejected");
+    }
+    try {
+      const sent = await digitalReceiptSender.send(receipt);
+      return res.status(200).json({ status: "sent", providerMessageId: sent.providerMessageId });
+    } catch (error) {
+      const code = error instanceof Error && /^digital_receipt_provider_rejected_[1-5][0-9]{2}$/.test(error.message)
+        ? error.message : "digital_receipt_delivery_failed";
+      console.error("arftech_digital_service_receipt_email_failed", { receiptType: receipt.receiptType, serviceType: receipt.serviceType, code });
+      return fail(res, 503, code);
+    }
+  });
 
   router.post("/guest-checkout", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
