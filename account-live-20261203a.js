@@ -1242,6 +1242,7 @@ async function loadCustomerDataPlans() {
     const smeGrid = document.querySelector("#sme-data-network-catalogues");
     if (smeGrid) {
       smeGrid.replaceChildren();
+      smeGrid.dataset.loaded = "true";
       const smeTabs = document.createElement("div");
       smeTabs.className = "data-network-tabs";
       smeTabs.setAttribute("role", "group");
@@ -1296,6 +1297,10 @@ async function loadCustomerDataPlans() {
   } finally { if (refresh) refresh.disabled = false; }
 }
 document.querySelector("#data-plans-refresh")?.addEventListener("click", loadCustomerDataPlans);
+document.addEventListener("arftech:sme-data-open", () => {
+  const smeGrid = document.querySelector("#sme-data-network-catalogues");
+  if (smeGrid && smeGrid.dataset.loaded !== "true") loadCustomerDataPlans();
+});
 
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
