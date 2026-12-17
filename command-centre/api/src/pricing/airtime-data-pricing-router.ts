@@ -351,10 +351,12 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
            )`,
         ),
         db.query<{
-          service_code: string; currency: string; customer_price_kobo: number | string;
+          service_code: string; display_name: string; category_code: string; category_name: string;
+          currency: string; customer_price_kobo: number | string;
           version: number | string; approved_at: Date | string;
         }>(
-          `SELECT DISTINCT ON (p.service_code) p.service_code, p.currency,
+          `SELECT DISTINCT ON (p.service_code) p.service_code, s.display_name,
+                  c.category_code, c.display_name AS category_name, p.currency,
                   CASE
                     WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo
                     WHEN p.pricing_mode = 'category_markup' THEN
@@ -406,6 +408,10 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
           })),
           ...generalPricesResult.rows.map(row => ({
             item_key: `service:${row.service_code}`,
+            service_code: row.service_code,
+            display_name: row.display_name,
+            category_code: row.category_code,
+            category_name: row.category_name,
             currency: row.currency,
             customer_price_kobo: Number(row.customer_price_kobo),
             version: Number(row.version),
