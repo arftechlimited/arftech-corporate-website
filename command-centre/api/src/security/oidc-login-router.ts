@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import {
   createOidcBindingCookie,
   clearOidcBindingCookie,
@@ -36,6 +36,8 @@ export interface OidcLoginRouterOptions {
   invitationAcceptance?: InvitationAcceptanceService;
   firstAdminBootstrap?: Pick<FirstAdminBootstrap, "provision">;
   fetcher?: typeof fetch;
+  /** Test seam for validating signed callback tokens without a live identity provider. */
+  jwksResolver?: (url: URL) => JWTVerifyGetKey;
 }
 
 function httpsUrl(value: string, name: string): URL {
@@ -114,7 +116,7 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
   const router = Router();
   const fetcher = options.fetcher ?? fetch;
   let cachedMetadata: { value: OidcDiscovery; expiresAt: number } | undefined;
-  let cachedJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+  let cachedJwks: JWTVerifyGetKey | undefined;
 
   async function discovery(): Promise<OidcDiscovery> {
     if (cachedMetadata && cachedMetadata.expiresAt > Date.now()) return cachedMetadata.value;
@@ -129,7 +131,9 @@ export function createOidcLoginRouter(options: OidcLoginRouterOptions) {
     if (!response.ok) throw new Error("oidc_discovery_unavailable");
     const metadata = metadataFrom(await readJsonResponse(response), options.issuer);
     cachedMetadata = { value: metadata, expiresAt: Date.now() + 5 * 60_000 };
-    cachedJwks = createRemoteJWKSet(new URL(metadata.jwks_uri));
+    cachedJwks = options.jwksResolver
+      ? options.jwksResolver(new URL(metadata.jwks_uri))
+      : createRemoteJWKSet(new URL(metadata.jwks_uri));
     return metadata;
   }
 
