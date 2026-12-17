@@ -965,9 +965,15 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
       details.style.cssText = "display:grid;gap:3px;min-width:0";
       const availability = document.createElement("small");
       availability.className = "data-plan-availability";
-      availability.textContent = plan.purchase_enabled === false
-        ? "Not yet available to buy · provider verification pending"
-        : "Available to buy";
+      const readinessStatus = String(result.purchase_status || "").toLowerCase();
+      const availabilityMessages = {
+        pricing_policy_unavailable: "Purchases temporarily unavailable · pricing approval required",
+        provider_verification_pending: "Not yet available · provider verification pending",
+        available: "Available to buy",
+      };
+      availability.textContent = plan.purchase_enabled === true
+        ? "Available to buy"
+        : (availabilityMessages[readinessStatus] || "Not currently available to buy · check back later");
       availability.style.cssText = plan.purchase_enabled === false
         ? "color:#8a5a13;font-size:.75rem"
         : "color:#145b38;font-size:.75rem";
@@ -1199,7 +1205,7 @@ async function loadCustomerDataPlans() {
   const loading = document.createElement("div"); loading.className = "dash-empty"; loading.style.gridColumn = "1 / -1";
   loading.textContent = "Retrieving current data bundles…"; grid.append(loading);
   if (refresh) refresh.disabled = true;
-  showSectionNote("#data-catalogue-note", "Loading current MTN, Airtel, Glo and 9mobile data bundles. Prices use ARFTECH’s approved 5% data markup. Purchases open only when a network is verified and activated.");
+  showSectionNote("#data-catalogue-note", "Loading current MTN, Airtel, Glo and 9mobile data bundles. Prices reflect the approved ARFTECH pricing policy. Purchases open only when pricing approval and provider readiness are both confirmed.");
   try {
     const results = await Promise.all(DATA_NETWORKS.map(async network => {
       const [regularResult, smeResult] = await Promise.allSettled([
