@@ -195,10 +195,19 @@
           ],true);
           d.addEventListener("click",e=>{if(e.target===d)d.close();});
         }
+        if(key==="data"){
+          d.addEventListener("close",()=>{
+            const regularGrid=document.querySelector("#data-network-catalogues");
+            const regularRefresh=document.querySelector("#data-plans-refresh");
+            if(regularGrid)regularGrid.hidden=false;
+            if(regularRefresh)regularRefresh.hidden=false;
+          });
+        }
         button.addEventListener("click",()=>{
           d.showModal();
           if(key==="data"){
             window.arftechPreferSmeData = true;
+            document.dispatchEvent(new Event("arftech:sme-data-open"));
             const regularGrid=document.querySelector("#data-network-catalogues");
             const regularRefresh=document.querySelector("#data-plans-refresh");
             if(regularGrid)regularGrid.hidden=true;
