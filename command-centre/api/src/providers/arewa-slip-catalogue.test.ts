@@ -65,3 +65,13 @@ test("accepts explicit boolean active state and rejects explicit inactive state"
   assert.equal(result.slips[1]?.providerStatus, "unavailable");
   assert.equal(result.slips[1]?.supplierCostNaira, null);
 });
+
+test("rejects rows inside an explicitly unsuccessful supplier wrapper", () => {
+  const result = normalizeArewaSlipCatalogue({
+    status: false,
+    data: [{ code: "S701", price: 1500, currency: "NGN", status: "active" }],
+  });
+  assert.equal(result.status, "unrecognised");
+  assert.equal(result.slips.length, 0);
+  assert.equal(result.diagnostics.responseShape, "supplier_error");
+});
