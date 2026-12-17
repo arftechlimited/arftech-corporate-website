@@ -426,6 +426,6 @@ test("markup override listing is super-admin only and returns normalized network
       { category: "data", scopeType: "network", scopeKey: "mtn-data", markupPercent: 7.5, updatedBy: "price-maker", updatedAt: "2026-12-17T10:00:00.000Z" },
       { category: "sme_data", scopeType: "item", scopeKey: "sme-data:9mobile:bundle-a", markupPercent: 8.25, updatedBy: "price-maker", updatedAt: "2026-12-17T11:00:00.000Z" },
     ]);
-    assert.match(reads[0], /ORDER BY category, scope_type, scope_key/);
+    assert.match(reads[0] ?? "", /ORDER BY category, scope_type, scope_key/);
   });
 });
