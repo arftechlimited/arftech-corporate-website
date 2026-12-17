@@ -189,6 +189,7 @@
         button.addEventListener("click",()=>{
           d.showModal();
           if(key==="data"){
+            window.arftechPreferSmeData = true;
             const category=document.querySelector("#data-category-select");
             if(category&&[...category.options].some(option=>option.value==="sme_data")){
               category.value="sme_data";
