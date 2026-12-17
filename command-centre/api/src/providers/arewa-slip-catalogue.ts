@@ -9,9 +9,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function positiveAmount(value: unknown): string | null {
   if (typeof value !== "number" && typeof value !== "string") return null;
-  if (typeof value === "string" && !/^\\d+(?:\\.\\d{1,2})?$/.test(value.trim())) return null;
-  const amount = Number(value);
+  const text = String(value).trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return null;
+  const amount = Number(text);
   return Number.isFinite(amount) && amount > 0 ? amount.toFixed(2) : null;
+}
 }
 
 function providerStatus(row: Record<string, unknown>): ArewaSlipProviderStatus {
