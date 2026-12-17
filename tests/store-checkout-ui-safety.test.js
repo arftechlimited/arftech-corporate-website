@@ -155,3 +155,28 @@ test("guest and Wallet checkout never expose manual delivery speed choices", () 
   assert.doesNotMatch(checkout, /deliveryOptions\.hidden = false/);
   assert.doesNotMatch(checkout, /deliveryOptions\.hidden = error\.message/);
 });
+
+
+test("customer data catalogue independently loads Regular Data and SME Data for each network", () => {
+  assert.match(accountLive, /\/api\/customer\/data\/plans\?network=/);
+  assert.match(accountLive, /\/api\/customer\/sme-data\/plans\?network=/);
+  assert.match(accountLive, /const \[regularResult, smeResult\] = await Promise\.allSettled/);
+  assert.match(accountLive, /options\.push\(\{ value: "sme_data", label: "SME Data" \}\)/);
+  assert.match(accountLive, /addCategory\("SME Data bundles", smePlans, "sme_data"\)/);
+  assert.match(accountLive, /button\.dataset\.dataCategory/);
+});
+
+test("SME Data quick selection keeps the SME category and uses its own purchase endpoint", () => {
+  assert.match(accountLive, /categorySelect\.value = category/);
+  assert.match(accountLive, /selected\.category === "sme_data"/);
+  assert.match(accountLive, /\/api\/customer\/sme-data\/purchase\?network=/);
+  assert.match(accountLive, /SME_DATA_NETWORK_KEYS\[selected\.network\.key\]/);
+});
+
+test("pending Paystack funding response reuses the existing reference instead of inviting a new checkout", () => {
+  assert.match(accountLive, /error\.code === "wallet_funding_pending"/);
+  assert.match(accountLive, /error\.payload\?\.funding/);
+  assert.match(accountLive, /referenceInput\.value = String\(pendingFunding\.reference/);
+  assert.match(accountLive, /Resume existing Paystack checkout/);
+  assert.match(accountLive, /Verify or complete that payment before starting another/);
+});
