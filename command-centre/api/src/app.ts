@@ -70,7 +70,27 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
     validate: false,
     legacyHeaders: false,
   }));
-  app.use(auditRequest(auditSink));
+  app.use(auditRequest(auditSink, (error, event) => {
+    // Emit only safe operational metadata. Never log SQL text, parameters,
+    // connection strings, credentials, actor identifiers or request payloads.
+    const candidateCode = error && typeof error === "object"
+      ? (error as { code?: unknown }).code
+      : undefined;
+    const databaseCode = typeof candidateCode === "string" && /^[0-9A-Z]{5}$/.test(candidateCode)
+      ? candidateCode
+      : undefined;
+    const errorName = error instanceof Error && /^[A-Za-z0-9_.-]{1,80}$/.test(error.name)
+      ? error.name
+      : "UnknownError";
+    console.error("command_centre_audit_persistence_failed", {
+      requestId: event.requestId,
+      action: event.action,
+      resourceType: event.resourceType,
+      outcome: event.outcome,
+      errorName,
+      ...(databaseCode ? { databaseCode } : {}),
+    });
+  }));
   if (authenticationRouter) app.use(authenticationRouter);
 
   app.get("/healthz", (_req, res) => res.status(200).json({ status: "ok" }));
