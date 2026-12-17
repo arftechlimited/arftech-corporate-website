@@ -11,6 +11,7 @@ export interface DigitalServiceReceipt {
   amountKobo: number;
   reference: string;
   paidAt: string | null;
+  testOnly?: boolean;
 }
 export interface DigitalServiceReceiptSender {
   send(receipt: DigitalServiceReceipt): Promise<{ providerMessageId: string }>;
@@ -48,20 +49,21 @@ export class ResendDigitalServiceReceiptSender implements DigitalServiceReceiptS
       || !receipt.reference || receipt.reference.length > 160) {
       throw new Error("invalid_digital_service_receipt");
     }
-    const paidAt = receipt.paidAt ? new Date(receipt.paidAt).toUTCString() : "Payment confirmed";
+    if (receipt.testOnly !== undefined && typeof receipt.testOnly !== "boolean") throw new Error("invalid_digital_service_receipt");
+    const paidAt = receipt.testOnly ? "Test delivery — no purchase or payment" : receipt.paidAt ? new Date(receipt.paidAt).toUTCString() : "Payment confirmed";
     const html = "<div style=\"font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17251c\">"
       + "<div style=\"background:#102b1b;padding:22px;color:white\"><div style=\"font-size:12px;letter-spacing:2px\">ARFTECH</div><h1 style=\"margin:10px 0 0\">Digital service receipt</h1></div>"
-      + "<p>Hello " + escapeHtml(receipt.customerName) + ",</p><p>Your " + escapeHtml(receipt.serviceType.replace("_", " ")) + " purchase has been confirmed.</p>"
+      + "<p>Hello " + escapeHtml(receipt.customerName) + ",</p><p>" + (receipt.testOnly ? "This is a test of ARFTECH digital receipt email delivery. No service was purchased and no payment was taken." : "Your " + escapeHtml(receipt.serviceType.replace("_", " ")) + " purchase has been confirmed.") + "</p>"
       + "<table style=\"width:100%;border-collapse:collapse\">"
       + [["Service", receipt.serviceName], ["Network", receipt.network], ["Recipient", receipt.phone],
         ["Amount paid", money(receipt.amountKobo)], ["Payment reference", receipt.reference],
-        ["Payment date", paidAt], ["Status", "PAID"]]
+        ["Payment date", paidAt], ["Status", receipt.testOnly ? "TEST ONLY — NO PURCHASE OR PAYMENT" : "PAID"]]
         .map(([label, value]) => "<tr><td style=\"padding:9px;border-bottom:1px solid #e5e7eb\">" + label
           + "</td><td style=\"padding:9px;text-align:right;border-bottom:1px solid #e5e7eb\">" + escapeHtml(String(value)) + "</td></tr>").join("")
       + "</table><p>This receipt confirms the successful service transaction.</p>"
       + "<p>Thank you,<br><b>ArfDigital Service</b><br>Building practical technology for a connected world</p></div>";
     const text = [
-      "ARFTECH — DIGITAL SERVICE RECEIPT",
+      receipt.testOnly ? "ARFTECH — TEST ONLY DIGITAL RECEIPT (NO PURCHASE OR PAYMENT)" : "ARFTECH — DIGITAL SERVICE RECEIPT",
       "Service: " + receipt.serviceName,
       "Type: " + receipt.serviceType,
       "Network: " + receipt.network,
@@ -69,7 +71,7 @@ export class ResendDigitalServiceReceiptSender implements DigitalServiceReceiptS
       "Amount paid: " + money(receipt.amountKobo),
       "Payment reference: " + receipt.reference,
       "Payment date: " + paidAt,
-      "Status: PAID",
+      "Status: " + (receipt.testOnly ? "TEST ONLY — NO PURCHASE OR PAYMENT" : "PAID"),
       "",
       "Thank you,",
       "ArfDigital Service",
@@ -85,7 +87,7 @@ export class ResendDigitalServiceReceiptSender implements DigitalServiceReceiptS
       body: JSON.stringify({
         from: this.from,
         to: [receipt.recipient],
-        subject: "ArfDigital Service — " + receipt.serviceName + " receipt",
+        subject: (receipt.testOnly ? "TEST ONLY — " : "") + "ArfDigital Service — " + receipt.serviceName + " receipt",
         html,
         text,
       }),
