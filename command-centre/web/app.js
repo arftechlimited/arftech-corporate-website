@@ -27,7 +27,7 @@ const pages={
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
  "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
  "identity-printing-prices":["NIN & BVN Printing Prices","Staff proposals and independent Admin approval for NIN and BVN slip printing."],
- "digital-pricing":["Digital Services Price List","Published category markup and calculated service prices; provider verification and activation remain separate."],
+ "digital-pricing":["Digital Services Price Control","Manage published category pricing, Airtime face values, Regular Data and SME Data bundle proposals, and independent price approvals. Provider verification and service activation remain separate."],
  "digital-activation":["Digital Services Activation","Submit eligible airtime and data services for Admin activation approval."],
  "arewa-readiness":["Arewa provider readiness","Read-only provider checks for authentication, pricing and network catalogues."]
 };
@@ -70,7 +70,7 @@ function setView(key){
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="identity-printing-prices"){ view.innerHTML=identityPrintingPricesView(); loadIdentityPrintingPrices(); }
- else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); }
+ else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView() + (typeof window.airtimeDataPricingPanel==="function" ? window.airtimeDataPricingPanel() : '<section class="panel"><h3>Digital services pricing controls</h3><p class="panel-sub">The pricing controls could not be loaded. Refresh the workspace and try again.</p></section>'); loadServiceCategories(); loadSupplierCatalogue(); if(typeof window.loadAirtimeDataPricing==="function") window.loadAirtimeDataPricing(); }
  else if(key==="digital-activation"){ view.innerHTML=digitalActivationView(); loadDigitalActivationCatalog(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="arewa-readiness"){view.innerHTML=arewaReadinessView();loadArewaReadiness();}
