@@ -429,3 +429,19 @@ test("markup override listing is super-admin only and returns normalized network
     assert.match(reads[0] ?? "", /ORDER BY category, scope_type, scope_key/);
   });
 });
+
+test("removing a missing markup override returns 404 without writing a deletion audit event", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => { statements.push(sql); return { rows: [] }; } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides?category=data&scopeType=network&scopeKey=mtn-data", { method: "DELETE" });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "markup_override_not_found" });
+    assert.equal(statements.some(sql => sql.includes("DELETE FROM airtime_data_markup_overrides")), false);
+    assert.equal(statements.some(sql => sql.includes("INSERT INTO airtime_data_markup_override_history")), false);
+  });
+});
