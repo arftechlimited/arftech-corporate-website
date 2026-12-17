@@ -1055,9 +1055,11 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
     if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
     try {
       const result = await db.query<{
-        service_code: string; currency: string; customer_price_kobo: number | string; approved_at: Date | string; version: number | string;
+        service_code: string; display_name: string; category_code: string; category_name: string;
+        currency: string; customer_price_kobo: number | string; approved_at: Date | string; version: number | string;
       }>(
-        `SELECT DISTINCT ON (p.service_code) p.service_code, p.currency,
+        `SELECT DISTINCT ON (p.service_code) p.service_code, s.display_name,
+                c.category_code, c.display_name AS category_name, p.currency,
                 CASE
                   WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo
                   WHEN p.pricing_mode = 'category_markup' THEN
@@ -1078,6 +1080,9 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
       return res.status(200).json({
         prices: result.rows.map((row) => ({
           service_code: row.service_code,
+          display_name: row.display_name,
+          category_code: row.category_code,
+          category_name: row.category_name,
           currency: row.currency,
           customer_price_kobo: Number(row.customer_price_kobo),
           version: Number(row.version),
