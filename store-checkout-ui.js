@@ -393,7 +393,9 @@
       '<div><span>Delivery</span><strong>' + (Number(order.delivery_total_kobo || 0) === 0 ? "FREE" : money(order.delivery_total_kobo)) + '</strong></div>' +
       (paymentMethod === "paystack" && Number(order.paystack_fees_kobo || 0) > 0 ? '<div><span>Paystack processing fee</span><strong>' + money(order.paystack_fees_kobo) + '</strong></div>' : '') +
       '<div class="total"><span>Total paid</span><strong>' + money(amount) + '</strong></div>';
-    $("[data-receipt-status]").textContent = message || "Payment confirmed. Your receipt is ready to download. An email copy is being processed for you and ARFTECH LIMITED.";
+    const stockConfirmed = String(order.stock_commit_status || "").toLowerCase() === "committed";
+    $("[data-receipt-content]").insertAdjacentHTML("beforeend", '<div><span>Payment status</span><strong>PAID</strong></div><div><span>Order status</span><strong>' + (stockConfirmed ? "Order confirmed · stock secured" : "Stock settlement processing") + '</strong></div>');
+    $("[data-receipt-status]").textContent = (message || "Payment confirmed. Your receipt is ready to download. An email copy is being processed for you and ARFTECH LIMITED.") + " Thank you for choosing ARFTECH Unique Store. We appreciate your patronage.";
     $("[data-receipt-download]").hidden = false;
     $("[data-receipt-retry]").hidden = true;
   }
@@ -545,6 +547,7 @@
       message.textContent = error.message || "We could not confirm the payment yet. Do not pay again; check this same order again shortly.";
       retry.hidden = false;
     }
+    message.textContent += " Thank you for choosing ARFTECH Unique Store. We appreciate your patronage.";
     const cleanUrl = new URL(window.location.href);
     cleanUrl.searchParams.delete("store_order");
     cleanUrl.searchParams.delete("reference");
@@ -567,7 +570,10 @@
         throw new Error("A confirmed ARFTECH Wallet payment receipt was not found for this order.");
       }
       state.orderId = order.id;
-      renderPaidReceipt(order, "wallet", "Your ARFTECH Wallet payment is confirmed. Download your receipt below. The payment confirmation email is being processed.");
+      const stockConfirmed = String(order.stock_commit_status || "").toLowerCase() === "committed";
+      renderPaidReceipt(order, "wallet", stockConfirmed
+        ? "Your ARFTECH Wallet payment is confirmed and your order is secured. Download your receipt below. Your email copy is being processed. Delivery updates will follow separately."
+        : "Your ARFTECH Wallet payment is confirmed. Stock settlement is still being checked, so your order is not yet confirmed. Do not pay again. Your email receipt is being processed.");
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete("wallet_receipt");
       window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
