@@ -100,8 +100,9 @@
       markupFeedback.textContent = "";
       try {
         const selected = root.querySelector("#adpMarkupCategory").value;
-        const percent = Number(root.querySelector("#adpMarkupPercent").value);
-        if (!Number.isFinite(percent) || percent < 0 || percent > 1000) throw new Error("Enter a markup from 0 to 1000 percent.");
+        const markupInput = root.querySelector("#adpMarkupPercent").value.trim();
+        const percent = Number(markupInput);
+        if (markupInput === "" || !Number.isFinite(percent) || percent < 0 || percent > 1000) throw new Error("Enter a markup from 0 to 1000 percent.");
         await request("/api/admin/airtime-data-pricing/markup-settings", {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({settings:[{category:selected,markupPercent:percent}]})});
         markupFeedback.textContent = "Saved. Applies to future proposals.";
         await refresh();
