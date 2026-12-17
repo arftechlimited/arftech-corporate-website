@@ -209,3 +209,10 @@ test("Regular Data readiness status is propagated from the API response into eac
   assert.match(accountLive, /String\(purchaseStatus \|\| ""\)\.toLowerCase\(\)/);
   assert.doesNotMatch(accountLive, /String\(result\.purchase_status \|\| ""\)/);
 });
+
+
+test("an available catalogue does not label an individually unapproved bundle as purchasable", () => {
+  assert.match(accountLive, /available: "This bundle is not approved for purchase yet"/);
+  assert.match(accountLive, /availability\.textContent = plan\.purchase_enabled === true/);
+  assert.match(accountLive, /if \(plan\.purchase_enabled === true\) \{/);
+});
