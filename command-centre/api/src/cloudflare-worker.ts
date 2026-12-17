@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { setCustomerAddressPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -147,11 +147,7 @@ export default {
       // Keep diagnostic details exclusively in server-side logs. Never expose
       // internal error names or messages in caller-facing responses, even in
       // isolated diagnostic or preview environments.
-      const body = { status: "unavailable", service: "arftech-command-centre" };
-      return Response.json(body, {
-        status: 503,
-        headers: { "Cache-Control": "no-store" },
-      });
+      return createCommandCentreUnavailableResponse();
     }
   },
 };
