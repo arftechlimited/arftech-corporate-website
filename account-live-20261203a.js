@@ -405,7 +405,19 @@ function renderWalletFundingPanel() {
   verifySubmit.textContent = "Verify Payment";
   verifyForm.append(referenceLabel, verifySubmit);
 
-  shell.append(dialogHead, status, fundingForm, verifyForm);
+  const resumePendingButton = document.createElement("button");
+  resumePendingButton.type = "button";
+  resumePendingButton.className = "account-action";
+  resumePendingButton.textContent = "Resume existing Paystack checkout";
+  resumePendingButton.hidden = true;
+  resumePendingButton.addEventListener("click", () => {
+    const checkoutUrl = new URL(String(resumePendingButton.dataset.checkoutUrl || ""));
+    if (checkoutUrl.protocol === "https:" && checkoutUrl.hostname === "checkout.paystack.com") {
+      window.location.assign(checkoutUrl.href);
+    }
+  });
+
+  shell.append(dialogHead, status, fundingForm, resumePendingButton, verifyForm);
   dialog.append(shell);
 
   addButton.addEventListener("click", () => {
@@ -447,7 +459,27 @@ function renderWalletFundingPanel() {
       status.textContent = "Checkout is ready. Redirecting you to Paystack…";
       window.location.assign(checkoutUrl.href);
     } catch (error) {
-      status.textContent = error.message || "Wallet funding could not be started.";
+      if (error.code === "wallet_funding_pending") {
+        const pendingFunding = error.payload?.funding || {};
+        referenceInput.value = String(pendingFunding.reference || "");
+        fundingForm.hidden = true;
+        fundingForm.style.display = "none";
+        verifyForm.hidden = false;
+        verifyForm.style.display = "grid";
+        const pendingUrl = String(pendingFunding.authorization_url || "");
+        try {
+          const checkoutUrl = new URL(pendingUrl);
+          if (checkoutUrl.protocol === "https:" && checkoutUrl.hostname === "checkout.paystack.com") {
+            resumePendingButton.dataset.checkoutUrl = checkoutUrl.href;
+            resumePendingButton.hidden = false;
+          }
+        } catch {
+          resumePendingButton.hidden = true;
+        }
+        status.textContent = "An earlier wallet payment is still awaiting confirmation. Verify its reference or resume that same checkout before starting another payment.";
+      } else {
+        status.textContent = error.message || "Wallet funding could not be started.";
+      }
       showSectionNote("#wallet-note", status.textContent, "error");
       continueButton.disabled = false;
       continueButton.textContent = "Try again";
@@ -627,6 +659,13 @@ async function loadCustomerWallet() {
     const welcomeState = document.querySelector("#welcome-wallet-state");
     if (welcomeBalance) welcomeBalance.textContent = money(walletBalance, wallet.currency || "NGN");
     if (welcomeState) welcomeState.textContent = "Wallet service connected";
+    const reservationSummary = document.querySelector("#welcome-wallet-reservations");
+    const pendingReservationsKobo = Number(wallet.pending_debit_reservations_kobo);
+    if (reservationSummary) {
+      reservationSummary.textContent = Number.isSafeInteger(pendingReservationsKobo) && pendingReservationsKobo >= 0
+        ? "Pending reservations: " + money(pendingReservationsKobo / 100, wallet.currency || "NGN")
+        : "Pending reservations: unavailable";
+    }
 
     if (count) count.textContent = String(wallet.posted_transactions ?? 0);
     status.textContent = "Wallet service connected";
@@ -888,7 +927,7 @@ function formatDataPlanName(value) {
   return label;
 }
 
-function renderDataNetworkCard(network, regularPlans, smePlans, error) {
+function renderDataNetworkCard(network, regularPlans, smePlans, error, purchaseStatus) {
   const card = document.createElement("section");
   card.className = "data-network-card";
   card.style.minWidth = "0";
@@ -898,7 +937,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
   title.textContent = network.label + " data plans";
   const count = document.createElement("span");
   count.className = "order-status";
-  count.textContent = regularPlans.length + " bundles";
+  count.textContent = (regularPlans.length + smePlans.length) + " bundles";
   heading.append(title, count);
   card.append(heading);
   if (error) {
@@ -907,7 +946,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
     card.append(message);
     return card;
   }
-  const addCategory = (label, plans) => {
+  const addCategory = (label, plans, categoryKey) => {
     if (!plans.length) return;
     const category = document.createElement("div");
     category.className = "data-plan-category";
@@ -926,10 +965,16 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
       details.style.cssText = "display:grid;gap:3px;min-width:0";
       const availability = document.createElement("small");
       availability.className = "data-plan-availability";
-      availability.textContent = plan.purchase_enabled === false
-        ? "Not yet available to buy · provider verification pending"
-        : "Available to buy";
-      availability.style.cssText = plan.purchase_enabled === false
+      const readinessStatus = String(purchaseStatus || "").toLowerCase();
+      const availabilityMessages = {
+        pricing_policy_unavailable: "Purchases temporarily unavailable · pricing approval required",
+        provider_verification_pending: "Not yet available · provider verification pending",
+        available: "This bundle is not approved for purchase yet",
+      };
+      availability.textContent = plan.purchase_enabled === true
+        ? "Available to buy"
+        : (availabilityMessages[readinessStatus] || "Not currently available to buy · check back later");
+      availability.style.cssText = plan.purchase_enabled !== true
         ? "color:#8a5a13;font-size:.75rem"
         : "color:#145b38;font-size:.75rem";
       details.append(name, availability);
@@ -937,12 +982,13 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
       price.className = "data-plan-price";
       price.textContent = money(Number(plan.amount_kobo) / 100);
       item.append(details, price);
-      if (plan.purchase_enabled !== false) {
+      if (plan.purchase_enabled === true) {
         const choose = document.createElement("button");
         choose.type = "button";
         choose.className = "account-action data-plan-quick-select";
         choose.textContent = "Choose bundle";
         choose.dataset.dataNetwork = network.key;
+        choose.dataset.dataCategory = categoryKey;
         choose.dataset.dataPlan = plan.code;
         item.append(choose);
       }
@@ -951,10 +997,11 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
     category.append(categoryTitle, list);
     card.append(category);
   };
-  addCategory("Data bundles", regularPlans);
-  if (!regularPlans.length) {
+  addCategory("Regular Data bundles", regularPlans, "data");
+  addCategory("SME Data bundles", smePlans, "sme_data");
+  if (!regularPlans.length && !smePlans.length) {
     const message = document.createElement("p");
-    message.textContent = "No current data bundles are available for this network.";
+    message.textContent = "No approved Regular Data or SME Data bundles are currently available for this network.";
     card.append(message);
   }
   return card;
@@ -1018,7 +1065,7 @@ function ensureDataCheckoutControls() {
   });
   planSelect.addEventListener("change", () => {
     const selected = DATA_PLAN_LOOKUP.get(planSelect.value);
-    recipient.hidden = !selected || selected.plan.purchase_enabled === false;
+    recipient.hidden = !selected || selected.plan.purchase_enabled !== true;
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1111,7 +1158,8 @@ function populateDataCategoryOptions() {
   const previous = categorySelect.value;
   categorySelect.replaceChildren();
   const options = [];
-  if (result?.regularPlans.length) options.push({ value: "data", label: "Data bundles" });
+  if (result?.regularPlans.length) options.push({ value: "data", label: "Regular Data" });
+  if (result?.smePlans.length) options.push({ value: "sme_data", label: "SME Data" });
   for (const item of options) { const option = document.createElement("option"); option.value = item.value; option.textContent = item.label; categorySelect.append(option); }
   categorySelect.disabled = options.length === 0;
   if (options.some(item => item.value === previous)) categorySelect.value = previous;
@@ -1135,13 +1183,13 @@ function populateDataPlanOptions() {
     const key = [category, result.network.key, plan.code].join("::");
     DATA_PLAN_LOOKUP.set(key, { network: result.network, plan, category, categoryLabel });
     const option = document.createElement("option"); option.value = key;
-    option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + money(Number(plan.amount_kobo) / 100) + (plan.purchase_enabled === false ? " · Not yet available" : "");
-    option.disabled = plan.purchase_enabled === false;
+    option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + money(Number(plan.amount_kobo) / 100) + (plan.purchase_enabled !== true ? " · Not yet available" : "");
+    option.disabled = plan.purchase_enabled !== true;
     planSelect.append(option);
   }
   if (DATA_PLAN_LOOKUP.has(selectedValue)) planSelect.value = selectedValue;
   const button = document.querySelector("#data-purchase-submit");
-  if (button) button.disabled = ![...plans].some(plan => plan.purchase_enabled !== false);
+  if (button) button.disabled = ![...plans].some(plan => plan.purchase_enabled === true);
 }
 
 function populateDataPlanOptionsForAll(results) {
@@ -1157,26 +1205,31 @@ async function loadCustomerDataPlans() {
   const loading = document.createElement("div"); loading.className = "dash-empty"; loading.style.gridColumn = "1 / -1";
   loading.textContent = "Retrieving current data bundles…"; grid.append(loading);
   if (refresh) refresh.disabled = true;
-  showSectionNote("#data-catalogue-note", "Loading current MTN, Airtel, Glo and 9mobile data bundles. Prices use ARFTECH’s approved 5% data markup. Purchases open only when a network is verified and activated.");
+  showSectionNote("#data-catalogue-note", "Loading current MTN, Airtel, Glo and 9mobile data bundles. Prices reflect the approved ARFTECH pricing policy. Purchases open only when pricing approval and provider readiness are both confirmed.");
   try {
     const results = await Promise.all(DATA_NETWORKS.map(async network => {
-      const regularResult = await Promise.allSettled([
+      const [regularResult, smeResult] = await Promise.allSettled([
         customerRequest("/api/customer/data/plans?network=" + encodeURIComponent(network.key)),
+        customerRequest("/api/customer/sme-data/plans?network=" + encodeURIComponent(SME_DATA_NETWORK_KEYS[network.key])),
       ]);
       const validPlans = value => Array.isArray(value?.plans) ? value.plans.filter(plan => plan && plan.active !== false && typeof plan.code === "string" && Number.isSafeInteger(Number(plan.amount_kobo)) && Number(plan.amount_kobo) > 0) : [];
-      const regularPlans = regularResult[0].status === "fulfilled" ? validPlans(regularResult[0].value) : [];
-      const error = regularResult[0].status === "rejected" ? "This network’s catalogue is temporarily unavailable. Refresh to retry." : "";
-      return { network, regularPlans, smePlans: [], plans: regularPlans, error };
+      const regularPlans = regularResult.status === "fulfilled" ? validPlans(regularResult.value) : [];
+      const smePlans = smeResult.status === "fulfilled" ? validPlans(smeResult.value) : [];
+      const error = regularResult.status === "rejected" && smeResult.status === "rejected"
+        ? "Regular Data and SME Data catalogues are temporarily unavailable. Refresh to retry."
+        : "";
+      return { network, regularPlans, smePlans, plans: regularPlans, error, purchaseStatus: regularResult.status === "fulfilled" ? String(regularResult.value?.purchase_status || "") : "" };
     }));
     DATA_CATALOGUE_RESULTS = results;
     grid.replaceChildren();
     populateDataPlanOptionsForAll(results);
     const tabs = document.createElement("div"); tabs.className = "data-network-tabs"; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Choose data network");
     const cards = results.map((result, index) => {
-      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error);
+      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error, result.purchaseStatus);
       card.hidden = index !== 0; grid.append(card);
       const tab = document.createElement("button"); tab.type = "button"; tab.className = "data-network-tab";
-      tab.textContent = result.network.label + " · " + result.regularPlans.length + " bundles · " + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length + " available";
+      const allPlans = [...result.regularPlans, ...result.smePlans];
+      tab.textContent = result.network.label + " · " + allPlans.length + " bundles · " + allPlans.filter(plan => plan.purchase_enabled === true).length + " available";
       tab.setAttribute("aria-pressed", index === 0 ? "true" : "false");
       tab.addEventListener("click", () => {
         cards.forEach((item, cardIndex) => { item.hidden = cardIndex !== index; });
@@ -1198,7 +1251,10 @@ async function loadCustomerDataPlans() {
       populateDataCategoryOptions();
       categorySelect.value = "data";
       populateDataPlanOptions();
-      const key = ["data", button.dataset.dataNetwork, button.dataset.dataPlan].join("::");
+      const category = button.dataset.dataCategory === "sme_data" ? "sme_data" : "data";
+      categorySelect.value = category;
+      populateDataPlanOptions();
+      const key = [category, button.dataset.dataNetwork, button.dataset.dataPlan].join("::");
       if (!DATA_PLAN_LOOKUP.has(key)) return;
       planSelect.value = key;
       planSelect.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1206,14 +1262,16 @@ async function loadCustomerDataPlans() {
       mobile?.focus({ preventScroll: true });
     };
     const totalRegular = results.reduce((sum, result) => sum + result.regularPlans.length, 0);
-    const purchasable = results.reduce((sum, result) => sum + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length, 0);
+    const totalSme = results.reduce((sum, result) => sum + result.smePlans.length, 0);
+    const totalPlans = totalRegular + totalSme;
+    const purchasable = results.reduce((sum, result) => sum + [...result.regularPlans, ...result.smePlans].filter(plan => plan.purchase_enabled === true).length, 0);
     const failedNetworks = results.filter(result => result.error).map(result => result.network.label);
-    const summary = totalRegular
-      ? totalRegular + " data bundles loaded. " + purchasable + " currently available to purchase; other bundles remain visible while provider verification is pending."
+    const summary = totalPlans
+      ? totalRegular + " Regular Data and " + totalSme + " SME Data bundles loaded. " + purchasable + " currently available to purchase; other bundles remain visible while provider verification is pending."
       : failedNetworks.length
         ? "We could not retrieve the data catalogue for " + failedNetworks.join(", ") + ". Open a network below to see its error, then refresh to retry. No wallet funds were used."
         : "The supplier returned no current data bundles. Please refresh later. No wallet funds were used.";
-    showSectionNote("#data-catalogue-note", summary, totalRegular ? "success" : "error");
+    showSectionNote("#data-catalogue-note", summary, totalPlans ? "success" : "error");
   } finally { if (refresh) refresh.disabled = false; }
 }
 document.querySelector("#data-plans-refresh")?.addEventListener("click", loadCustomerDataPlans);

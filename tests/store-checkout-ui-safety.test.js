@@ -155,3 +155,64 @@ test("guest and Wallet checkout never expose manual delivery speed choices", () 
   assert.doesNotMatch(checkout, /deliveryOptions\.hidden = false/);
   assert.doesNotMatch(checkout, /deliveryOptions\.hidden = error\.message/);
 });
+
+
+test("customer data catalogue independently loads Regular Data and SME Data for each network", () => {
+  assert.match(accountLive, /\/api\/customer\/data\/plans\?network=/);
+  assert.match(accountLive, /\/api\/customer\/sme-data\/plans\?network=/);
+  assert.match(accountLive, /const \[regularResult, smeResult\] = await Promise\.allSettled/);
+  assert.match(accountLive, /options\.push\(\{ value: "sme_data", label: "SME Data" \}\)/);
+  assert.match(accountLive, /addCategory\("SME Data bundles", smePlans, "sme_data"\)/);
+  assert.match(accountLive, /button\.dataset\.dataCategory/);
+});
+
+test("SME Data quick selection keeps the SME category and uses its own purchase endpoint", () => {
+  assert.match(accountLive, /categorySelect\.value = category/);
+  assert.match(accountLive, /selected\.category === "sme_data"/);
+  assert.match(accountLive, /\/api\/customer\/sme-data\/purchase\?network=/);
+  assert.match(accountLive, /SME_DATA_NETWORK_KEYS\[selected\.network\.key\]/);
+});
+
+test("pending Paystack funding response reuses the existing reference instead of inviting a new checkout", () => {
+  assert.match(accountLive, /error\.code === "wallet_funding_pending"/);
+  assert.match(accountLive, /error\.payload\?\.funding/);
+  assert.match(accountLive, /referenceInput\.value = String\(pendingFunding\.reference/);
+  assert.match(accountLive, /Resume existing Paystack checkout/);
+  assert.match(accountLive, /An earlier wallet payment is still awaiting confirmation/);
+});
+
+test("wallet overview displays pending reservations from the complete API ledger summary", () => {
+  assert.match(accountLive, /wallet\.pending_debit_reservations_kobo/);
+  assert.match(accountLive, /#welcome-wallet-reservations/);
+  assert.match(accountLive, /Pending reservations:/);
+  assert.match(accountLive, /Pending reservations: unavailable/);
+});
+
+
+test("Regular Data catalogue shows API readiness reasons and fails closed unless purchase is explicitly enabled", () => {
+  assert.match(accountLive, /pricing_policy_unavailable: "Purchases temporarily unavailable/);
+  assert.match(accountLive, /provider_verification_pending: "Not yet available/);
+  assert.match(accountLive, /availabilityMessages\[readinessStatus\]/);
+  assert.match(accountLive, /plan\.purchase_enabled === true/);
+  assert.match(accountLive, /option\.disabled = plan\.purchase_enabled !== true/);
+  assert.match(accountLive, /plan\.purchase_enabled !== true \?/);
+  assert.match(accountLive, /filter\(plan => plan\.purchase_enabled === true\)/);
+  assert.doesNotMatch(accountLive, /purchase_enabled !== false|purchase_enabled === false/);
+  assert.doesNotMatch(accountLive, /approved 5% data markup/);
+});
+
+
+test("Regular Data readiness status is propagated from the API response into each network card", () => {
+  assert.match(accountLive, /function renderDataNetworkCard\(network, regularPlans, smePlans, error, purchaseStatus\)/);
+  assert.match(accountLive, /purchaseStatus: regularResult\.status === "fulfilled" \? String\(regularResult\.value\?\.purchase_status \|\| ""\) : ""/);
+  assert.match(accountLive, /renderDataNetworkCard\(result\.network, result\.regularPlans, result\.smePlans, result\.error, result\.purchaseStatus\)/);
+  assert.match(accountLive, /String\(purchaseStatus \|\| ""\)\.toLowerCase\(\)/);
+  assert.doesNotMatch(accountLive, /String\(result\.purchase_status \|\| ""\)/);
+});
+
+
+test("an available catalogue does not label an individually unapproved bundle as purchasable", () => {
+  assert.match(accountLive, /available: "This bundle is not approved for purchase yet"/);
+  assert.match(accountLive, /availability\.textContent = plan\.purchase_enabled === true/);
+  assert.match(accountLive, /if \(plan\.purchase_enabled === true\) \{/);
+});
