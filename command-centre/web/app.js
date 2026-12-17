@@ -27,7 +27,7 @@ const pages={
  readiness:["Production readiness","Leadership view of identity, database and communications activation requirements."],
  "store-fulfilment":["Store fulfilment","Review customer orders and issue delivery quotations for acceptance."],
  "identity-printing-prices":["NIN & BVN Printing Prices","Staff proposals and independent Admin approval for NIN and BVN slip printing."],
- "digital-pricing":["Digital Services Price List","Published category markup and calculated service prices; provider verification and activation remain separate."],
+ "digital-pricing":["Digital Services Price Control","Manage published category pricing, Airtime face values, Regular Data and SME Data bundle proposals, and independent price approvals. Provider verification and service activation remain separate."],
  "digital-activation":["Digital Services Activation","Submit eligible airtime and data services for Admin activation approval."],
  "arewa-readiness":["Arewa provider readiness","Read-only provider checks for authentication, pricing and network catalogues."]
 };
@@ -51,6 +51,7 @@ if(inviteToken){
 }
 
 function setView(key){
+ if(key==="digital-pricing"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Digital service pricing controls are restricted to super administrators.";$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only a Super Admin can view or change Airtime, Regular Data and SME Data pricing proposals.</p></section>';return;}
  if(key==="identity-printing-prices"&&!(currentUser&&currentUser.roles.some(role=>["staff","super_admin"].includes(role)))){ $("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Staff access is required to propose printing prices.";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2></section>';return;}
  if(key==="digital-activation"&&!(currentUser&&currentUser.roles.includes("staff"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Digital service activation requests are available to authorised staff.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Sign in with an authorised staff account to submit an activation request.</p></section>';return;}
  if(key==="arewa-readiness"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Arewa provider diagnostics are restricted to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only the Super Admin can run provider readiness checks.</p></section>';return;}
@@ -70,7 +71,7 @@ function setView(key){
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="identity-printing-prices"){ view.innerHTML=identityPrintingPricesView(); loadIdentityPrintingPrices(); }
- else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); }
+ else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView() + (typeof window.airtimeDataPricingPanel==="function" ? window.airtimeDataPricingPanel() : '<section class="panel"><h3>Digital services pricing controls</h3><p class="panel-sub">The pricing controls could not be loaded. Refresh the workspace and try again.</p></section>'); loadServiceCategories(); loadSupplierCatalogue(); if(typeof window.loadAirtimeDataPricing==="function") window.loadAirtimeDataPricing(); }
  else if(key==="digital-activation"){ view.innerHTML=digitalActivationView(); loadDigitalActivationCatalog(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="arewa-readiness"){view.innerHTML=arewaReadinessView();loadArewaReadiness();}

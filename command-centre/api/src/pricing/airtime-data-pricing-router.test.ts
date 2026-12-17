@@ -129,7 +129,11 @@ test("independent approval assigns the next immutable item version", async () =>
     const response = await fetch(url + `/admin/airtime-data-pricing/${id}/approve`, { method: "POST" });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { id, status: "approved" });
+    const pendingLock = statements.find(item => item.sql.includes("SELECT item_key, created_by"));
+    assert.match(pendingLock?.sql || "", /status = 'pending' FOR UPDATE/);
     const versionUpdate = statements.find(item => item.sql.includes("SET status = 'approved'"));
+    assert.ok((versionUpdate?.sql || "").includes("WHERE id = $1::uuid AND status = 'pending'"));
+    assert.ok((versionUpdate?.sql || "").includes("approved_by = $3, approved_at = now()"));
     assert.deepEqual(versionUpdate?.values, [id, 4, approver.subject]);
     assert.equal(statements.some(item => item.sql.includes("pg_advisory_xact_lock")), true);
   });
@@ -388,6 +392,79 @@ test("exact item markup override takes precedence over network and category mark
   });
 });
 
+test("network markup override takes precedence over category markup", async () => {
+  let categoryFallbackRead = false;
+  const db = {
+    query: async (sql: string) => {
+      if (sql.includes("FROM airtime_data_markup_overrides")) return { rows: [{ markup_basis_points: 750 }] };
+      if (sql.includes("FROM airtime_data_markup_settings")) { categoryFallbackRead = true; return { rows: [{ markup_basis_points: 500 }] }; }
+      return { rows: [] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "data:mtn-data:bundle-network", category: "data", providerCostKobo: 10000, customerPriceKobo: 10750 }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(categoryFallbackRead, false);
+  });
+});
+
+test("category markup is used when no item or network override exists", async () => {
+  let overrideRead = false;
+  let categoryRead = false;
+  const db = {
+    query: async (sql: string) => {
+      if (sql.includes("FROM airtime_data_markup_overrides")) { overrideRead = true; return { rows: [] }; }
+      if (sql.includes("FROM airtime_data_markup_settings")) { categoryRead = true; return { rows: [{ markup_basis_points: 500 }] }; }
+      return { rows: [] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "data:mtn-data:bundle-category", category: "data", providerCostKobo: 10000, customerPriceKobo: 10500 }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(overrideRead, true);
+    assert.equal(categoryRead, true);
+  });
+});
+
+test("removing a network override restores category markup for subsequent proposals", async () => {
+  let networkOverridePresent = true;
+  const db = {
+    query: async (sql: string) => {
+      if (sql.includes("FROM airtime_data_markup_overrides")) {
+        return { rows: networkOverridePresent ? [{ markup_basis_points: 750 }] : [] };
+      }
+      if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{ markup_basis_points: 500 }] };
+      return { rows: [] };
+    },
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => {
+        if (sql.includes("SELECT markup_basis_points FROM airtime_data_markup_overrides")) {
+          return { rows: networkOverridePresent ? [{ markup_basis_points: 750 }] : [] };
+        }
+        if (sql.includes("DELETE FROM airtime_data_markup_overrides")) networkOverridePresent = false;
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const removed = await fetch(url + "/admin/airtime-data-pricing/markup-overrides?category=data&scopeType=network&scopeKey=mtn-data", { method: "DELETE" });
+    assert.equal(removed.status, 200);
+    const proposal = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "data:mtn-data:bundle-after-removal", category: "data", providerCostKobo: 10000, customerPriceKobo: 10500 }),
+    });
+    assert.equal(proposal.status, 201);
+    assert.equal(networkOverridePresent, false);
+  });
+});
+
 test("SME Data proposals require their own canonical key and category markup", async () => {
   let inserted = false;
   const db = { query: async (sql: string) => sql.includes("SELECT markup_basis_points") ? ({ rows: [{ markup_basis_points: 650 }] }) : (inserted = true, { rows: [] }), transaction: async () => ({ rows: [] }) };
@@ -398,5 +475,50 @@ test("SME Data proposals require their own canonical key and category markup", a
     const valid = await fetch(url + "/admin/airtime-data-pricing", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemKey: "sme-data:mtn:bundle-1", category: "sme_data", providerCostKobo: 10000 }) });
     assert.equal(valid.status, 201);
     assert.equal(inserted, true);
+  });
+});
+
+
+test("markup override listing is super-admin only and returns normalized network and bundle scopes", async () => {
+  const reads: string[] = [];
+  const db = {
+    query: async (sql: string) => {
+      reads.push(sql);
+      return { rows: [
+        { category: "data", scope_type: "network", scope_key: "mtn-data", markup_basis_points: 750, updated_by: "price-maker", updated_at: "2026-12-17T10:00:00.000Z" },
+        { category: "sme_data", scope_type: "item", scope_key: "sme-data:9mobile:bundle-a", markup_basis_points: 825, updated_by: "price-maker", updated_at: "2026-12-17T11:00:00.000Z" },
+      ] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async url => {
+    const denied = await fetch(url + "/admin/airtime-data-pricing/markup-overrides");
+    assert.equal(denied.status, 403);
+  });
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides");
+    assert.equal(response.status, 200);
+    const body = await response.json() as { overrides: Array<Record<string, unknown>> };
+    assert.deepEqual(body.overrides, [
+      { category: "data", scopeType: "network", scopeKey: "mtn-data", markupPercent: 7.5, updatedBy: "price-maker", updatedAt: "2026-12-17T10:00:00.000Z" },
+      { category: "sme_data", scopeType: "item", scopeKey: "sme-data:9mobile:bundle-a", markupPercent: 8.25, updatedBy: "price-maker", updatedAt: "2026-12-17T11:00:00.000Z" },
+    ]);
+    assert.match(reads[0] ?? "", /ORDER BY category, scope_type, scope_key/);
+  });
+});
+
+test("removing a missing markup override returns 404 without writing a deletion audit event", async () => {
+  const statements: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => { statements.push(sql); return { rows: [] }; } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides?category=data&scopeType=network&scopeKey=mtn-data", { method: "DELETE" });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "markup_override_not_found" });
+    assert.equal(statements.some(sql => sql.includes("DELETE FROM airtime_data_markup_overrides")), false);
+    assert.equal(statements.some(sql => sql.includes("INSERT INTO airtime_data_markup_override_history")), false);
   });
 });

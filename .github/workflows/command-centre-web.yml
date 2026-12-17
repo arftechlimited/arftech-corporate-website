@@ -27,7 +27,9 @@ jobs:
         with:
           node-version: 22
       - name: Validate JavaScript syntax
-        run: node --check app.js
+        run: |
+          node --check app.js
+          node --check airtime-data-pricing.js
       - name: Verify required static assets
         run: |
           test -s index.html
