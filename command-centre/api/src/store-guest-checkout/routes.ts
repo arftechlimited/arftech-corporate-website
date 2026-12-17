@@ -160,6 +160,40 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
 
 
 
+  // Test-only receipt delivery probe. It creates no order and never touches a wallet.
+  // The fixed receipt identity makes repeated requests idempotent at the Resend boundary.
+  router.post("/internal/test-digital-receipt", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!matchesOperationsSecret(operationsSecret, req.header("x-arftech-store-operations-secret"))) {
+      return fail(res, 401, "invalid_internal_receipt_authorization");
+    }
+    if (!digitalReceiptSender) return fail(res, 503, "digital_receipt_email_sender_not_configured");
+    if (Object.keys(req.body ?? {}).length !== 0) return fail(res, 400, "test_receipt_does_not_accept_payload");
+    const receipt = {
+      serviceOrderId: "00000000-0000-4000-8000-000000000024",
+      serviceType: "data" as const,
+      receiptType: "company" as const,
+      recipient: "info@arftech.com.ng",
+      customerName: "ARFTECH team",
+      serviceName: "TEST ONLY — Digital receipt delivery check",
+      network: "MTN",
+      phone: "08000000000",
+      amountKobo: 100,
+      reference: "ARFTECH-RECEIPT-TEST-NO-PURCHASE",
+      paidAt: null,
+      testOnly: true,
+    };
+    try {
+      const sent = await digitalReceiptSender.send(receipt);
+      return res.status(200).json({ status: "sent", testOnly: true, recipient: receipt.recipient, providerMessageId: sent.providerMessageId });
+    } catch (error) {
+      const code = error instanceof Error && /^digital_receipt_provider_rejected_[1-5][0-9]{2}$/.test(error.message)
+        ? error.message : "digital_receipt_delivery_failed";
+      console.error("arftech_digital_service_receipt_test_failed", { code });
+      return fail(res, 503, code);
+    }
+  });
+
   // Separate internal contract for Airtime, regular Data and SME Data receipts.
   // Store receipt validation and templates above remain unchanged.
   router.post("/internal/customer-platform-digital-receipt", async (req, res) => {
