@@ -888,6 +888,12 @@ function formatDataPlanName(value) {
   return label;
 }
 
+function isDataPlanPurchasable(plan, category) {
+  // SME plans must explicitly pass the backend's verified supplier-cost gate.
+  // Missing or malformed purchase_enabled metadata must never enable checkout.
+  return category === "sme_data" ? plan?.purchase_enabled === true : plan?.purchase_enabled !== false;
+}
+
 function renderDataNetworkCard(network, regularPlans, smePlans, error, regularError = "", smeError = "") {
   const card = document.createElement("section");
   card.className = "data-network-card";
@@ -926,18 +932,18 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error, regularEr
       details.style.cssText = "display:grid;gap:3px;min-width:0";
       const availability = document.createElement("small");
       availability.className = "data-plan-availability";
-      availability.textContent = plan.purchase_enabled === false
-        ? "Not yet available to buy · provider verification pending"
-        : "Available to buy";
-      availability.style.cssText = plan.purchase_enabled === false
-        ? "color:#8a5a13;font-size:.75rem"
-        : "color:#145b38;font-size:.75rem";
+      availability.textContent = isDataPlanPurchasable(plan, categoryKey)
+        ? "Available to buy"
+        : "Not yet available to buy · supplier pricing verification pending";
+      availability.style.cssText = isDataPlanPurchasable(plan, categoryKey)
+        ? "color:#145b38;font-size:.75rem"
+        : "color:#8a5a13;font-size:.75rem";
       details.append(name, availability);
       const price = document.createElement("strong");
       price.className = "data-plan-price";
       price.textContent = money(Number(plan.amount_kobo) / 100);
       item.append(details, price);
-      if (plan.purchase_enabled !== false) {
+      if (isDataPlanPurchasable(plan, categoryKey)) {
         const choose = document.createElement("button");
         choose.type = "button";
         choose.className = "account-action data-plan-quick-select";
@@ -1033,13 +1039,13 @@ function ensureDataCheckoutControls() {
   });
   planSelect.addEventListener("change", () => {
     const selected = DATA_PLAN_LOOKUP.get(planSelect.value);
-    recipient.hidden = !selected || selected.plan.purchase_enabled === false;
+    recipient.hidden = !selected || !isDataPlanPurchasable(selected.plan, selected.category);
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const selected = DATA_PLAN_LOOKUP.get(planSelect.value);
     const mobileno = normalizeNigerianMobile(mobile.value);
-    if (!selected || !mobileno) {
+    if (!selected || !isDataPlanPurchasable(selected.plan, selected.category) || !mobileno) {
       showSectionNote("#data-purchase-note", "Enter a valid 11-digit Nigerian phone number and select an available plan.", "error");
       return;
     }
@@ -1151,13 +1157,14 @@ function populateDataPlanOptions() {
     const key = [category, result.network.key, plan.code].join("::");
     DATA_PLAN_LOOKUP.set(key, { network: result.network, plan, category, categoryLabel });
     const option = document.createElement("option"); option.value = key;
-    option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + money(Number(plan.amount_kobo) / 100) + (plan.purchase_enabled === false ? " · Not yet available" : "");
-    option.disabled = plan.purchase_enabled === false;
+    const purchasable = isDataPlanPurchasable(plan, category);
+    option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + money(Number(plan.amount_kobo) / 100) + (purchasable ? "" : " · Not yet available");
+    option.disabled = !purchasable;
     planSelect.append(option);
   }
   if (DATA_PLAN_LOOKUP.has(selectedValue)) planSelect.value = selectedValue;
   const button = document.querySelector("#data-purchase-submit");
-  if (button) button.disabled = ![...plans].some(plan => plan.purchase_enabled !== false);
+  if (button) button.disabled = ![...plans].some(plan => isDataPlanPurchasable(plan, category));
 }
 
 function populateDataPlanOptionsForAll(results) {
@@ -1229,7 +1236,7 @@ async function loadCustomerDataPlans() {
     };
     const totalRegular = results.reduce((sum, result) => sum + result.regularPlans.length, 0);
     const totalSme = results.reduce((sum, result) => sum + result.smePlans.length, 0);
-    const purchasable = results.reduce((sum, result) => sum + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length + result.smePlans.filter(plan => plan.purchase_enabled !== false).length, 0);
+    const purchasable = results.reduce((sum, result) => sum + result.regularPlans.filter(plan => isDataPlanPurchasable(plan, "data")).length + result.smePlans.filter(plan => isDataPlanPurchasable(plan, "sme_data")).length, 0);
     const failedNetworks = results.filter(result => result.error).map(result => result.network.label);
     const summary = totalRegular + totalSme
       ? totalRegular + " Regular Data bundles and " + totalSme + " Cheaper Data (SME) bundles loaded. " + purchasable + " currently available to purchase; bundles without approved prices remain unavailable."
