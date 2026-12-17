@@ -187,3 +187,16 @@ test("wallet overview displays pending reservations from the complete API ledger
   assert.match(accountLive, /Pending reservations:/);
   assert.match(accountLive, /Pending reservations: unavailable/);
 });
+
+
+test("Regular Data catalogue shows API readiness reasons and fails closed unless purchase is explicitly enabled", () => {
+  assert.match(accountLive, /pricing_policy_unavailable: "Purchases temporarily unavailable/);
+  assert.match(accountLive, /provider_verification_pending: "Not yet available/);
+  assert.match(accountLive, /availabilityMessages\[readinessStatus\]/);
+  assert.match(accountLive, /plan\.purchase_enabled === true/);
+  assert.match(accountLive, /option\.disabled = plan\.purchase_enabled !== true/);
+  assert.match(accountLive, /plan\.purchase_enabled !== true \?/);
+  assert.match(accountLive, /filter\(plan => plan\.purchase_enabled === true\)/);
+  assert.doesNotMatch(accountLive, /purchase_enabled !== false|purchase_enabled === false/);
+  assert.doesNotMatch(accountLive, /approved 5% data markup/);
+});
