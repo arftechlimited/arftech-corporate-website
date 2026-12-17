@@ -14,7 +14,6 @@ function positiveAmount(value: unknown): string | null {
   const amount = Number(text);
   return Number.isFinite(amount) && amount > 0 ? amount.toFixed(2) : null;
 }
-}
 
 function providerStatus(row: Record<string, unknown>): ArewaSlipProviderStatus {
   const value = typeof row.status === "string" ? row.status.trim().toLowerCase() : "";
