@@ -24,7 +24,12 @@ function providerStatus(row: Record<string, unknown>): ArewaSlipProviderStatus {
 
 export function normalizeArewaSlipCatalogue(input: unknown) {
   const topLevelKeys = isRecord(input) ? Object.keys(input).sort().slice(0, 30) : [];
-  if (isRecord(input) && input.status === false) {
+  const wrapperStatus = isRecord(input) ? input.status : undefined;
+  const nestedData = isRecord(input) ? input.data : undefined;
+  const nestedStatus = isRecord(nestedData) ? nestedData.status : undefined;
+  const isFailureStatus = (value: unknown) =>
+    value === false || (typeof value === "string" && ["error", "failed", "failure"].includes(value.trim().toLowerCase()));
+  if (isFailureStatus(wrapperStatus) || isFailureStatus(nestedStatus)) {
     return {
       status: "unrecognised" as ArewaSlipCatalogueStatus,
       provider: "Arewa Smart",
