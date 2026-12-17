@@ -430,6 +430,37 @@ test("category markup is used when no item or network override exists", async ()
   });
 });
 
+test("removing a network override restores category markup for subsequent proposals", async () => {
+  let networkOverridePresent = true;
+  const db = {
+    query: async (sql: string) => {
+      if (sql.includes("FROM airtime_data_markup_overrides")) {
+        return { rows: networkOverridePresent ? [{ markup_basis_points: 750 }] : [] };
+      }
+      if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{ markup_basis_points: 500 }] };
+      return { rows: [] };
+    },
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async sql => {
+        if (sql.includes("SELECT markup_basis_points FROM airtime_data_markup_overrides")) {
+          return { rows: networkOverridePresent ? [{ markup_basis_points: 750 }] : [] };
+        }
+        if (sql.includes("DELETE FROM airtime_data_markup_overrides")) networkOverridePresent = false;
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const removed = await fetch(url + "/admin/airtime-data-pricing/markup-overrides?category=data&scopeType=network&scopeKey=mtn-data", { method: "DELETE" });
+    assert.equal(removed.status, 200);
+    const proposal = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "data:mtn-data:bundle-after-removal", category: "data", providerCostKobo: 10000, customerPriceKobo: 10500 }),
+    });
+    assert.equal(proposal.status, 201);
+    assert.equal(networkOverridePresent, false);
+  });
+});
+
 test("SME Data proposals require their own canonical key and category markup", async () => {
   let inserted = false;
   const db = { query: async (sql: string) => sql.includes("SELECT markup_basis_points") ? ({ rows: [{ markup_basis_points: 650 }] }) : (inserted = true, { rows: [] }), transaction: async () => ({ rows: [] }) };
