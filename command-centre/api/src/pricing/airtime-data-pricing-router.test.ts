@@ -132,8 +132,8 @@ test("independent approval assigns the next immutable item version", async () =>
     const pendingLock = statements.find(item => item.sql.includes("SELECT item_key, created_by"));
     assert.match(pendingLock?.sql || "", /status = 'pending' FOR UPDATE/);
     const versionUpdate = statements.find(item => item.sql.includes("SET status = 'approved'"));
-    assert.match(versionUpdate?.sql || "", /WHERE id = \\$1::uuid AND status = 'pending'/);
-    assert.match(versionUpdate?.sql || "", /approved_by = \\$3, approved_at = now\\(\\)/);
+    assert.ok((versionUpdate?.sql || "").includes("WHERE id = $1::uuid AND status = 'pending'"));
+    assert.ok((versionUpdate?.sql || "").includes("approved_by = $3, approved_at = now()"));
     assert.deepEqual(versionUpdate?.values, [id, 4, approver.subject]);
     assert.equal(statements.some(item => item.sql.includes("pg_advisory_xact_lock")), true);
   });
