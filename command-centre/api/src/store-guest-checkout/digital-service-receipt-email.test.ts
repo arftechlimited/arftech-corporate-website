@@ -50,8 +50,8 @@ test("supports SME Data and Airtime receipt labels", async () => {
     });
   await sender.send({ ...receipt, serviceType: "sme_data", serviceName: "SME 2GB" });
   await sender.send({ ...receipt, serviceType: "airtime", serviceName: "Airtime top-up" });
-  assert.match(sent[0], /Type: sme_data/);
-  assert.match(sent[1], /Type: airtime/);
+  assert.match(sent[0] ?? '', /Type: sme_data/);
+  assert.match(sent[1] ?? '', /Type: airtime/);
 });
 
 test("rejects invalid phone, amount, and service type before contacting Resend", async () => {
