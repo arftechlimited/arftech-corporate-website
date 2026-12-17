@@ -659,6 +659,13 @@ async function loadCustomerWallet() {
     const welcomeState = document.querySelector("#welcome-wallet-state");
     if (welcomeBalance) welcomeBalance.textContent = money(walletBalance, wallet.currency || "NGN");
     if (welcomeState) welcomeState.textContent = "Wallet service connected";
+    const reservationSummary = document.querySelector("#welcome-wallet-reservations");
+    const pendingReservationsKobo = Number(wallet.pending_debit_reservations_kobo);
+    if (reservationSummary) {
+      reservationSummary.textContent = Number.isSafeInteger(pendingReservationsKobo) && pendingReservationsKobo >= 0
+        ? "Pending reservations: " + money(pendingReservationsKobo / 100, wallet.currency || "NGN")
+        : "Pending reservations: unavailable";
+    }
 
     if (count) count.textContent = String(wallet.posted_transactions ?? 0);
     status.textContent = "Wallet service connected";
