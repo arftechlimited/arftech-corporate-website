@@ -103,18 +103,18 @@
     let actions=$("#customer-service-actions");
     if(!actions){
       actions=make("div",{id:"customer-service-actions",class:"customer-service-actions","aria-label":"Quick purchase actions"});
-      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","SME Cheaper Data","Browse approved SME data plans","⌁"],["bvn","BVN","Verification and related requests","ID"],["nin","NIN","Verification and related requests","ID"],["utility","Utility","Electricity and cable TV","ϟ"],["education","Education","Education PINs and learning services","ED"]];
+      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Cheaper Data","Browse SME and regular data plans","⌁"],["bvn","BVN","Verification and related requests","ID"],["nin","NIN","Verification and related requests","ID"],["utility","Utility","Electricity and cable TV","ϟ"],["education","Education","Education PINs and learning services","ED"]];
       definitions.forEach(([key,label,detail,icon])=>{
         const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
         const copy=make("span");copy.append(make("strong",{},label),make("small",{},detail));button.append(copy);
-        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"SME Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose MTN, Airtel, Glo or 9mobile to browse approved SME data plans and review your purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
+        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose MTN, Airtel, Glo or 9mobile to browse approved SME and regular data plans and review your purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
         if(key==="airtime"){
           const section=$("#airtime-purchase");
           if(section)d.append(section);
         }else if(key==="data"){
           const smeScreen=make("section",{id:"sme-data-catalogue-screen",class:"sme-data-catalogue-screen"});
-          smeScreen.append(make("h3",{},"SME Cheaper Data"));
+          smeScreen.append(make("h3",{},"Buy SME Data"));
           smeScreen.append(make("p",{class:"customer-category-intro"},"Choose a network to view its approved SME data bundles and prices. Only SME plans are shown here."));
           const smeGrid=make("div",{id:"sme-data-network-catalogues","aria-live":"polite"});
           smeGrid.append(make("p",{class:"customer-category-note"},"Loading MTN, Airtel, Glo and 9mobile SME plans…"));
