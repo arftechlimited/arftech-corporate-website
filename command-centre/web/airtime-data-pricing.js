@@ -88,7 +88,10 @@
       const scopeKey=scopeType==="network"?root.querySelector("#adpOverrideNetwork").value:root.querySelector("#adpOverrideItemKey").value.trim();
       const markupInput=root.querySelector("#adpOverridePercent").value.trim();
       const markupPercent=Number(markupInput);
-      if(!scopeKey||markupInput===""||!Number.isFinite(markupPercent)||markupPercent<0||markupPercent>1000){overrideFeedback.textContent="Enter a valid network or canonical bundle key and markup from 0 to 1000%.";return;}
+      const validNetwork=category==="data"?["mtn-data","airtel-data","glo-data","etisalat-data"].includes(scopeKey):["mtn","airtel","glo","9mobile"].includes(scopeKey);
+      const validItem=category==="data"?/^data:(mtn-data|airtel-data|glo-data|etisalat-data):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey):/^sme-data:(mtn|airtel|glo|9mobile):[a-z0-9][a-z0-9._-]{0,79}$/.test(scopeKey);
+      const validScope=scopeType==="network"?validNetwork:validItem;
+      if(!scopeKey||!validScope||markupInput===""||!Number.isFinite(markupPercent)||markupPercent<0||markupPercent>1000){overrideFeedback.textContent=scopeType==="network"?"Choose a valid network for the selected category.":"Enter a canonical bundle key for the selected category and network.";return;}
       try { await request("/api/admin/airtime-data-pricing/markup-overrides",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({category,scopeType,scopeKey,markupPercent})}); overrideFeedback.textContent="Override saved for future proposals."; root.querySelector("#adpOverrideItemKey").value=""; root.querySelector("#adpOverridePercent").value=""; await refresh(); }
       catch(error){overrideFeedback.textContent=error.message;}
     };
