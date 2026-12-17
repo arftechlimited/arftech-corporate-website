@@ -180,3 +180,10 @@ test("pending Paystack funding response reuses the existing reference instead of
   assert.match(accountLive, /Resume existing Paystack checkout/);
   assert.match(accountLive, /An earlier wallet payment is still awaiting confirmation/);
 });
+
+test("wallet overview displays pending reservations from the complete API ledger summary", () => {
+  assert.match(accountLive, /wallet\.pending_debit_reservations_kobo/);
+  assert.match(accountLive, /#welcome-wallet-reservations/);
+  assert.match(accountLive, /Pending reservations:/);
+  assert.match(accountLive, /Pending reservations: unavailable/);
+});
