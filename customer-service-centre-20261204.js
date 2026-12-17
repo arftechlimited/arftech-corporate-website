@@ -188,6 +188,13 @@
         }
         button.addEventListener("click",()=>{
           d.showModal();
+          if(key==="data"){
+            const category=document.querySelector("#data-category-select");
+            if(category&&[...category.options].some(option=>option.value==="sme_data")){
+              category.value="sme_data";
+              category.dispatchEvent(new Event("change",{bubbles:true}));
+            }
+          }
           if(key==="nin"||key==="bvn")loadIdentityPrices(d,key);
         });
         actions.append(button);
