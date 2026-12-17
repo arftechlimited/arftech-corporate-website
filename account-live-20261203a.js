@@ -974,7 +974,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
       availability.textContent = plan.purchase_enabled === true
         ? "Available to buy"
         : (availabilityMessages[readinessStatus] || "Not currently available to buy · check back later");
-      availability.style.cssText = plan.purchase_enabled === false
+      availability.style.cssText = plan.purchase_enabled !== true
         ? "color:#8a5a13;font-size:.75rem"
         : "color:#145b38;font-size:.75rem";
       details.append(name, availability);
@@ -982,7 +982,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
       price.className = "data-plan-price";
       price.textContent = money(Number(plan.amount_kobo) / 100);
       item.append(details, price);
-      if (plan.purchase_enabled !== false) {
+      if (plan.purchase_enabled === true) {
         const choose = document.createElement("button");
         choose.type = "button";
         choose.className = "account-action data-plan-quick-select";
@@ -1065,7 +1065,7 @@ function ensureDataCheckoutControls() {
   });
   planSelect.addEventListener("change", () => {
     const selected = DATA_PLAN_LOOKUP.get(planSelect.value);
-    recipient.hidden = !selected || selected.plan.purchase_enabled === false;
+    recipient.hidden = !selected || selected.plan.purchase_enabled !== true;
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1183,13 +1183,13 @@ function populateDataPlanOptions() {
     const key = [category, result.network.key, plan.code].join("::");
     DATA_PLAN_LOOKUP.set(key, { network: result.network, plan, category, categoryLabel });
     const option = document.createElement("option"); option.value = key;
-    option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + money(Number(plan.amount_kobo) / 100) + (plan.purchase_enabled === false ? " · Not yet available" : "");
-    option.disabled = plan.purchase_enabled === false;
+    option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + money(Number(plan.amount_kobo) / 100) + (plan.purchase_enabled !== true ? " · Not yet available" : "");
+    option.disabled = plan.purchase_enabled !== true;
     planSelect.append(option);
   }
   if (DATA_PLAN_LOOKUP.has(selectedValue)) planSelect.value = selectedValue;
   const button = document.querySelector("#data-purchase-submit");
-  if (button) button.disabled = ![...plans].some(plan => plan.purchase_enabled !== false);
+  if (button) button.disabled = ![...plans].some(plan => plan.purchase_enabled === true);
 }
 
 function populateDataPlanOptionsForAll(results) {
@@ -1229,7 +1229,7 @@ async function loadCustomerDataPlans() {
       card.hidden = index !== 0; grid.append(card);
       const tab = document.createElement("button"); tab.type = "button"; tab.className = "data-network-tab";
       const allPlans = [...result.regularPlans, ...result.smePlans];
-      tab.textContent = result.network.label + " · " + allPlans.length + " bundles · " + allPlans.filter(plan => plan.purchase_enabled !== false).length + " available";
+      tab.textContent = result.network.label + " · " + allPlans.length + " bundles · " + allPlans.filter(plan => plan.purchase_enabled === true).length + " available";
       tab.setAttribute("aria-pressed", index === 0 ? "true" : "false");
       tab.addEventListener("click", () => {
         cards.forEach((item, cardIndex) => { item.hidden = cardIndex !== index; });
@@ -1264,7 +1264,7 @@ async function loadCustomerDataPlans() {
     const totalRegular = results.reduce((sum, result) => sum + result.regularPlans.length, 0);
     const totalSme = results.reduce((sum, result) => sum + result.smePlans.length, 0);
     const totalPlans = totalRegular + totalSme;
-    const purchasable = results.reduce((sum, result) => sum + [...result.regularPlans, ...result.smePlans].filter(plan => plan.purchase_enabled !== false).length, 0);
+    const purchasable = results.reduce((sum, result) => sum + [...result.regularPlans, ...result.smePlans].filter(plan => plan.purchase_enabled === true).length, 0);
     const failedNetworks = results.filter(result => result.error).map(result => result.network.label);
     const summary = totalPlans
       ? totalRegular + " Regular Data and " + totalSme + " SME Data bundles loaded. " + purchasable + " currently available to purchase; other bundles remain visible while provider verification is pending."
