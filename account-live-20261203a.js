@@ -405,7 +405,19 @@ function renderWalletFundingPanel() {
   verifySubmit.textContent = "Verify Payment";
   verifyForm.append(referenceLabel, verifySubmit);
 
-  shell.append(dialogHead, status, fundingForm, verifyForm);
+  const resumePendingButton = document.createElement("button");
+  resumePendingButton.type = "button";
+  resumePendingButton.className = "account-action";
+  resumePendingButton.textContent = "Resume existing Paystack checkout";
+  resumePendingButton.hidden = true;
+  resumePendingButton.addEventListener("click", () => {
+    const checkoutUrl = new URL(String(resumePendingButton.dataset.checkoutUrl || ""));
+    if (checkoutUrl.protocol === "https:" && checkoutUrl.hostname === "checkout.paystack.com") {
+      window.location.assign(checkoutUrl.href);
+    }
+  });
+
+  shell.append(dialogHead, status, fundingForm, resumePendingButton, verifyForm);
   dialog.append(shell);
 
   addButton.addEventListener("click", () => {
@@ -447,7 +459,27 @@ function renderWalletFundingPanel() {
       status.textContent = "Checkout is ready. Redirecting you to Paystack…";
       window.location.assign(checkoutUrl.href);
     } catch (error) {
-      status.textContent = error.message || "Wallet funding could not be started.";
+      if (error.code === "wallet_funding_pending") {
+        const pendingFunding = error.payload?.funding || {};
+        referenceInput.value = String(pendingFunding.reference || "");
+        fundingForm.hidden = true;
+        fundingForm.style.display = "none";
+        verifyForm.hidden = false;
+        verifyForm.style.display = "grid";
+        const pendingUrl = String(pendingFunding.authorization_url || "");
+        try {
+          const checkoutUrl = new URL(pendingUrl);
+          if (checkoutUrl.protocol === "https:" && checkoutUrl.hostname === "checkout.paystack.com") {
+            resumePendingButton.dataset.checkoutUrl = checkoutUrl.href;
+            resumePendingButton.hidden = false;
+          }
+        } catch {
+          resumePendingButton.hidden = true;
+        }
+        status.textContent = "An earlier wallet payment is still awaiting confirmation. Verify its reference or resume that same checkout before starting another payment.";
+      } else {
+        status.textContent = error.message || "Wallet funding could not be started.";
+      }
       showSectionNote("#wallet-note", status.textContent, "error");
       continueButton.disabled = false;
       continueButton.textContent = "Try again";
