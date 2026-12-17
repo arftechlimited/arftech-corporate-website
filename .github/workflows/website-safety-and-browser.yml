@@ -1,0 +1,30 @@
+name: Website safety and browser checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - fix/customer-sme-data-and-funding-ui
+
+permissions:
+  contents: read
+
+jobs:
+  customer-website-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run UI safety tests
+        run: npm run test:ui-safety
+      - name: Run browser checkout and wallet tests
+        run: npm run test:checkout-browser
