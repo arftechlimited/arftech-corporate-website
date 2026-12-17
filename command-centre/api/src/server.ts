@@ -31,6 +31,7 @@ import { createStoreFulfilmentRouter } from "./store-fulfilment/routes.js";
 import { createCatalogueStockReservationRouter } from "./catalogue/stock-reservations.js";
 import { createGuestStoreCheckoutRouter } from "./store-guest-checkout/routes.js";
 import { ResendGuestStoreReceiptSender } from "./store-guest-checkout/receipt-email.js";
+import { ResendDigitalServiceReceiptSender } from "./store-guest-checkout/digital-service-receipt-email.js";
 import { createProviderAccountsRouter } from "./providers/provider-accounts-router.js";
 import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-router.js";
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
@@ -117,7 +118,10 @@ const stockReservationRouter = createCatalogueStockReservationRouter(
 const guestStoreReceiptSender = emailConfigured
   ? new ResendGuestStoreReceiptSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
   : undefined;
-const guestStoreCheckoutRouter = createGuestStoreCheckoutRouter(database, guestStoreReceiptSender, process.env.INTERNAL_STOCK_SERVICE_SECRET);
+const digitalServiceReceiptSender = emailConfigured
+  ? new ResendDigitalServiceReceiptSender(process.env.RESEND_API_KEY!, process.env.EMAIL_FROM!)
+  : undefined;
+const guestStoreCheckoutRouter = createGuestStoreCheckoutRouter(database, guestStoreReceiptSender, process.env.INTERNAL_STOCK_SERVICE_SECRET, digitalServiceReceiptSender);
 const providerAccountsRouter = createProviderAccountsRouter(process.env.PAYSTACK_SECRET_KEY, process.env.AREWA_API_KEY);
 const supplierCatalogueRouter = createSupplierCatalogueRouter(process.env.AREWA_API_KEY);
 const airtimeDataPricingRouter = createAirtimeDataPricingRouter(database);
