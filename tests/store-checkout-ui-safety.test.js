@@ -178,5 +178,5 @@ test("pending Paystack funding response reuses the existing reference instead of
   assert.match(accountLive, /error\.payload\?\.funding/);
   assert.match(accountLive, /referenceInput\.value = String\(pendingFunding\.reference/);
   assert.match(accountLive, /Resume existing Paystack checkout/);
-  assert.match(accountLive, /Verify or complete that payment before starting another/);
+  assert.match(accountLive, /An earlier wallet payment is still awaiting confirmation/);
 });
