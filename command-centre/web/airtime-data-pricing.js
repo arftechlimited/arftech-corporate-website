@@ -65,7 +65,9 @@
         rows.innerHTML = (prices.prices || []).map(item => `
           <div class="directory-row">
             <div><strong>${escapeHtml(item.item_key)}</strong><div class="panel-sub">${escapeHtml(item.category)} · ${escapeHtml(item.status === "pending" ? "PROPOSAL ONLY — NOT ACTIVE" : item.status === "approved" ? "APPROVED PRICE VERSION" : String(item.status || "unknown").toUpperCase())} · version ${escapeHtml(item.version ?? "pending")}</div>
-            <div class="panel-sub">Supplier ${naira(item.provider_cost_kobo)} · Proposed / approved customer price ${naira(item.customer_price_kobo)}</div></div>
+            <div class="panel-sub">Supplier ${naira(item.provider_cost_kobo)} · Proposed / approved customer price ${naira(item.customer_price_kobo)}</div>
+            <div class="panel-sub">Proposed by ${escapeHtml(item.created_by || "not recorded")}${item.created_at ? " · " + escapeHtml(new Date(item.created_at).toISOString()) : ""}</div>
+            ${item.approved_by ? `<div class="panel-sub">Approved by ${escapeHtml(item.approved_by)}${item.approved_at ? " · " + escapeHtml(new Date(item.approved_at).toISOString()) : ""}</div>` : item.status === "pending" ? '<div class="panel-sub">Independent approval not yet recorded.</div>' : ""}</div>
             ${item.status === "pending" ? `<button class="small-button" data-adp-approve="${escapeHtml(item.id)}" type="button">Approve</button>` : ""}
           </div>`).join("") || '<div class="empty-state">No price proposals yet.</div>';
         overrideRows.innerHTML = (overrides.overrides || []).map(item => "<div class=\"directory-row\"><div><strong>" + escapeHtml(item.category) + " · " + escapeHtml(item.scopeType) + "</strong><div class=\"panel-sub\">" + escapeHtml(item.scopeKey) + " · " + escapeHtml(item.markupPercent) + "% markup</div></div><button class=\"small-button\" data-adp-delete-override=\"1\" data-category=\"" + escapeHtml(item.category) + "\" data-scope=\"" + escapeHtml(item.scopeType) + "\" data-key=\"" + escapeHtml(item.scopeKey) + "\" type=\"button\">Remove</button></div>").join("") || '<div class="empty-state">No network or bundle overrides configured.</div>';
