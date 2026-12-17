@@ -388,6 +388,48 @@ test("exact item markup override takes precedence over network and category mark
   });
 });
 
+test("network markup override takes precedence over category markup", async () => {
+  let categoryFallbackRead = false;
+  const db = {
+    query: async (sql: string) => {
+      if (sql.includes("FROM airtime_data_markup_overrides")) return { rows: [{ markup_basis_points: 750 }] };
+      if (sql.includes("FROM airtime_data_markup_settings")) { categoryFallbackRead = true; return { rows: [{ markup_basis_points: 500 }] }; }
+      return { rows: [] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "data:mtn-data:bundle-network", category: "data", providerCostKobo: 10000, customerPriceKobo: 10750 }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(categoryFallbackRead, false);
+  });
+});
+
+test("category markup is used when no item or network override exists", async () => {
+  let overrideRead = false;
+  let categoryRead = false;
+  const db = {
+    query: async (sql: string) => {
+      if (sql.includes("FROM airtime_data_markup_overrides")) { overrideRead = true; return { rows: [] }; }
+      if (sql.includes("FROM airtime_data_markup_settings")) { categoryRead = true; return { rows: [{ markup_basis_points: 500 }] }; }
+      return { rows: [] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemKey: "data:mtn-data:bundle-category", category: "data", providerCostKobo: 10000, customerPriceKobo: 10500 }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(overrideRead, true);
+    assert.equal(categoryRead, true);
+  });
+});
+
 test("SME Data proposals require their own canonical key and category markup", async () => {
   let inserted = false;
   const db = { query: async (sql: string) => sql.includes("SELECT markup_basis_points") ? ({ rows: [{ markup_basis_points: 650 }] }) : (inserted = true, { rows: [] }), transaction: async () => ({ rows: [] }) };
