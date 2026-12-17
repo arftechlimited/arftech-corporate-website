@@ -400,3 +400,32 @@ test("SME Data proposals require their own canonical key and category markup", a
     assert.equal(inserted, true);
   });
 });
+
+
+test("markup override listing is super-admin only and returns normalized network and bundle scopes", async () => {
+  const reads: string[] = [];
+  const db = {
+    query: async (sql: string) => {
+      reads.push(sql);
+      return { rows: [
+        { category: "data", scope_type: "network", scope_key: "mtn-data", markup_basis_points: 750, updated_by: "price-maker", updated_at: "2026-12-17T10:00:00.000Z" },
+        { category: "sme_data", scope_type: "item", scope_key: "sme-data:9mobile:bundle-a", markup_basis_points: 825, updated_by: "price-maker", updated_at: "2026-12-17T11:00:00.000Z" },
+      ] };
+    },
+    transaction: async () => ({ rows: [] }),
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never), ordinary, async url => {
+    const denied = await fetch(url + "/admin/airtime-data-pricing/markup-overrides");
+    assert.equal(denied.status, 403);
+  });
+  await withServer(createAirtimeDataPricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing/markup-overrides");
+    assert.equal(response.status, 200);
+    const body = await response.json() as { overrides: Array<Record<string, unknown>> };
+    assert.deepEqual(body.overrides, [
+      { category: "data", scopeType: "network", scopeKey: "mtn-data", markupPercent: 7.5, updatedBy: "price-maker", updatedAt: "2026-12-17T10:00:00.000Z" },
+      { category: "sme_data", scopeType: "item", scopeKey: "sme-data:9mobile:bundle-a", markupPercent: 8.25, updatedBy: "price-maker", updatedAt: "2026-12-17T11:00:00.000Z" },
+    ]);
+    assert.match(reads[0], /ORDER BY category, scope_type, scope_key/);
+  });
+});
