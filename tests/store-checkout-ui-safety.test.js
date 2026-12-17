@@ -200,3 +200,12 @@ test("Regular Data catalogue shows API readiness reasons and fails closed unless
   assert.doesNotMatch(accountLive, /purchase_enabled !== false|purchase_enabled === false/);
   assert.doesNotMatch(accountLive, /approved 5% data markup/);
 });
+
+
+test("Regular Data readiness status is propagated from the API response into each network card", () => {
+  assert.match(accountLive, /function renderDataNetworkCard\(network, regularPlans, smePlans, error, purchaseStatus\)/);
+  assert.match(accountLive, /purchaseStatus: regularResult\.status === "fulfilled" \? String\(regularResult\.value\?\.purchase_status \|\| ""\) : ""/);
+  assert.match(accountLive, /renderDataNetworkCard\(result\.network, result\.regularPlans, result\.smePlans, result\.error, result\.purchaseStatus\)/);
+  assert.match(accountLive, /String\(purchaseStatus \|\| ""\)\.toLowerCase\(\)/);
+  assert.doesNotMatch(accountLive, /String\(result\.purchase_status \|\| ""\)/);
+});
