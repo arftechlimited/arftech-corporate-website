@@ -456,9 +456,7 @@ test("Staff cannot approve a service activation proposal", async () => {
 test("internal pricing sync requires its secret and filters out services not independently activated", async () => {
   let sql = "";
   const db = { query: async (statement: string) => { sql = statement; return { rows: [{
-    service_code: "BVN_VERIFICATION", display_name: "BVN verification",
-    category_code: "IDENTITY", category_name: "Identity services",
-    currency: "NGN", customer_price_kobo: "20000",
+    service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "20000",
     version: 1, approved_at: "2026-12-04T12:00:00.000Z",
   }] }; }, transaction: async () => ({ rows: [] }) };
   await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
@@ -469,9 +467,7 @@ test("internal pricing sync requires its secret and filters out services not ind
     assert.equal(accepted.headers.get("cache-control"), "no-store");
     const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
     assert.deepEqual(body.prices[0], {
-      service_code: "BVN_VERIFICATION", display_name: "BVN verification",
-      category_code: "IDENTITY", category_name: "Identity services",
-      currency: "NGN", customer_price_kobo: 20000,
+      service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: 20000,
       version: 1, approved_at: "2026-12-04T12:00:00.000Z",
     });
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
