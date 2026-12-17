@@ -109,8 +109,17 @@
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
         const copy=make("span");copy.append(make("strong",{},label),make("small",{},detail));button.append(copy);
         const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"SME Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose MTN, Airtel, Glo or 9mobile to browse approved SME data plans and review your purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
-        if(key==="airtime"||key==="data"){
-          const section=$("#"+(key==="airtime"?"airtime-purchase":"data-purchase"));
+        if(key==="airtime"){
+          const section=$("#airtime-purchase");
+          if(section)d.append(section);
+        }else if(key==="data"){
+          const smeScreen=make("section",{id:"sme-data-catalogue-screen",class:"sme-data-catalogue-screen"});
+          smeScreen.append(make("p",{class:"customer-category-intro"},"Choose a network to view its approved SME data bundles and prices. Only SME plans are shown here."));
+          const smeGrid=make("div",{id:"sme-data-network-catalogues","aria-live":"polite"});
+          smeGrid.append(make("p",{class:"customer-category-note"},"Loading MTN, Airtel, Glo and 9mobile SME plans…"));
+          smeScreen.append(smeGrid);
+          d.append(smeScreen);
+          const section=$("#data-purchase");
           if(section)d.append(section);
         }else if(key==="utility"||key==="education"){
           const section=make("section",{class:"customer-category-services"});
@@ -190,6 +199,10 @@
           d.showModal();
           if(key==="data"){
             window.arftechPreferSmeData = true;
+            const regularGrid=document.querySelector("#data-network-catalogues");
+            const regularRefresh=document.querySelector("#data-plans-refresh");
+            if(regularGrid)regularGrid.hidden=true;
+            if(regularRefresh)regularRefresh.hidden=true;
             const category=document.querySelector("#data-category-select");
             if(category&&[...category.options].some(option=>option.value==="sme_data")){
               category.value="sme_data";
