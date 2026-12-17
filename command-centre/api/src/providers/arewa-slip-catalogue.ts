@@ -17,7 +17,7 @@ function positiveAmount(value: unknown): string | null {
 
 function providerStatus(row: Record<string, unknown>): ArewaSlipProviderStatus {
   const value = typeof row.status === "string" ? row.status.trim().toLowerCase() : "";
-  if (["active", "available", "enabled", "success"].includes(value) || row.is_active === true) return "available";
+  if (["active", "available", "enabled"].includes(value) || row.is_active === true) return "available";
   if (["inactive", "disabled", "unavailable", "failed"].includes(value) || row.is_active === false) return "unavailable";
   return "unknown";
 }
