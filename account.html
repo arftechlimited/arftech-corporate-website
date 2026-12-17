@@ -301,7 +301,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
       <input id="airtime-amount" type="number" min="100" max="5000" step="1" value="" aria-hidden="true" tabindex="-1" hidden>
       <p class="airtime-quickbuy-hint">Minimum ₦100 · Maximum ₦5,000 · 0% Airtime markup</p>
       <label for="airtime-mobile">3. Recipient phone number</label>
-      <input id="airtime-mobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" pattern="0[789][0-9]{9}" placeholder="08012345678" required>
+      <input id="airtime-mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08012345678 or +2348012345678" required>
       <button id="airtime-purchase-submit" class="account-action" type="submit">Review airtime purchase</button>
       <p id="airtime-purchase-note" class="account-note" role="status" aria-live="polite"></p>
     </section>
@@ -325,7 +325,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 <p class="account-legal" style="margin:0 0 14px">View current MTN, Airtel, Glo and 9mobile data bundles and their live prices. Catalogue retrieval does not use wallet funds.</p>
 <div id="data-catalogue-panel" style="border:1px solid var(--dash-line);border-radius:14px;padding:18px">
 <label for="data-mobile" style="display:block;font-size:.86rem;font-weight:700;color:#445249;margin-bottom:10px">Recipient phone number</label>
-<input id="data-mobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" pattern="0[789][0-9]{9}" placeholder="08012345678" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
+<input id="data-mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="08012345678 or +2348012345678" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
 <div id="data-network-catalogues" class="data-network-grid" aria-live="polite" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px">
 <div class="dash-empty"><p>Data bundles will load when you open this section.</p></div>
 </div>
