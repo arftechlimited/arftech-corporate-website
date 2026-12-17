@@ -404,3 +404,48 @@ test("SME Data proposals require their own canonical key and category markup", a
     assert.equal(inserted, true);
   });
 });
+
+
+test("SME supplier import creates pending proposals for all networks using saved markup only", async () => {
+  const inserts: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  const requested: string[] = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values) => {
+        if (sql.includes("SELECT provider_cost_kobo")) return { rows: [] };
+        if (sql.includes("SELECT markup_basis_points FROM airtime_data_markup_overrides")) return { rows: [] };
+        if (sql.includes("SELECT markup_basis_points FROM airtime_data_markup_settings")) return { rows: [{ markup_basis_points: 500 }] };
+        if (sql.includes("INSERT INTO airtime_data_price_versions")) inserts.push({ sql, values });
+        return { rows: [] };
+      } }),
+  };
+  const fetcher: typeof fetch = async input => {
+    requested.push(String(input));
+    return new Response(JSON.stringify({ data: [{ bundle: "plan-1", amount: "100.00", is_active: true }] }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  };
+  await withServer(createAirtimeDataPricingRouter(db as never, "server-only-key", fetcher), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing/import-sme", { method: "POST" });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { status: string; networks: Record<string, { proposed: number }> };
+    assert.equal(body.status, "pending_proposals_only");
+    assert.deepEqual(Object.keys(body.networks).sort(), ["9mobile", "airtel", "glo", "mtn"]);
+    assert.equal(Object.values(body.networks).every(item => item.proposed === 1), true);
+    assert.equal(requested.length, 4);
+    assert.equal(requested.some(url => url.includes("network=9MOBILE")), true);
+    assert.equal(inserts.length, 4);
+    assert.equal(inserts.every(item => item.sql.includes("'sme_data'")), true);
+    assert.equal(inserts.every(item => item.values?.[2] === 10000 && item.values?.[3] === 10500), true);
+    assert.equal(inserts.some(item => item.sql.includes("'approved'")), false);
+  });
+});
+
+test("SME supplier import fails closed when supplier credential is not configured", async () => {
+  await withServer(createAirtimeDataPricingRouter({ query: async () => ({ rows: [] }), transaction: async () => ({ rows: [] }) } as never), creator, async url => {
+    const response = await fetch(url + "/admin/airtime-data-pricing/import-sme", { method: "POST" });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "sme_supplier_not_configured" });
+  });
+});
