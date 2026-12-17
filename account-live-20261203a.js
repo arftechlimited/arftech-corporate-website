@@ -888,17 +888,17 @@ function formatDataPlanName(value) {
   return label;
 }
 
-function renderDataNetworkCard(network, regularPlans, smePlans, regularError, smeError) {
+function renderDataNetworkCard(network, regularPlans, smePlans, regularError, smeError, smeOnly = false) {
   const card = document.createElement("section");
   card.className = "data-network-card";
   card.style.minWidth = "0";
   const heading = document.createElement("div");
   heading.className = "account-order-head";
   const title = document.createElement("strong");
-  title.textContent = network.label + " data plans";
+  title.textContent = network.label + (smeOnly ? " SME data plans" : " data plans");
   const count = document.createElement("span");
   count.className = "order-status";
-  count.textContent = regularPlans.length + " regular · " + smePlans.length + " SME";
+  count.textContent = smeOnly ? smePlans.length + " SME plans" : regularPlans.length + " regular · " + smePlans.length + " SME";
   heading.append(title, count);
   card.append(heading);
   if (regularError || smeError) {
@@ -1248,7 +1248,7 @@ async function loadCustomerDataPlans() {
       smeTabs.setAttribute("role", "group");
       smeTabs.setAttribute("aria-label", "Choose SME data network");
       const smeCards = results.map((result, index) => {
-        const card = renderDataNetworkCard(result.network, [], result.smePlans, "", result.smeError);
+        const card = renderDataNetworkCard(result.network, [], result.smePlans, "", result.smeError, true);
         card.hidden = index !== 0;
         smeGrid.append(card);
         const tab = document.createElement("button");
