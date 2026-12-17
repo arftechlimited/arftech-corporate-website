@@ -24,6 +24,18 @@ function providerStatus(row: Record<string, unknown>): ArewaSlipProviderStatus {
 
 export function normalizeArewaSlipCatalogue(input: unknown) {
   const topLevelKeys = isRecord(input) ? Object.keys(input).sort().slice(0, 30) : [];
+  if (isRecord(input) && input.status === false) {
+    return {
+      status: "unrecognised" as ArewaSlipCatalogueStatus,
+      provider: "Arewa Smart",
+      source: "/api/v1/slips",
+      expectedCodes: [...EXPECTED_CODES],
+      returnedCount: 0,
+      slips: [],
+      diagnostics: { responseShape: "supplier_error", topLevelKeys, rawRowCount: null, acceptedRows: 0, rejectedRows: null },
+      note: "Supplier explicitly reported an unsuccessful response. No supplier costs are available for approval.",
+    };
+  }
   let payload: unknown = input;
   if (isRecord(input) && "data" in input) payload = input.data;
 
