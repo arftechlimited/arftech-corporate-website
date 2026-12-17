@@ -31,6 +31,11 @@
         <label>Supplier cost (NGN)<input id="adpSupplierCost" type="number" min="0.01" max="1000000" step="0.01" required></label>
         <div class="form-actions"><button class="primary-button" id="submitAirtimeDataProposal" type="button">Submit data price proposal</button><span id="adpProposalFeedback" class="form-feedback" role="status"></span></div>
       </div>
+      <div class="admin-form" style="margin-bottom:18px">
+        <div><strong>SME supplier catalogue import</strong><p class="panel-sub">Fetch current Arewa Smart SME plans for all four networks and create pending proposals using the saved SME markup. Nothing is approved or published automatically.</p></div>
+        <div class="form-actions"><button class="primary-button" id="importSmeSupplierPlans" type="button">Import SME supplier plans</button><span id="adpSmeImportFeedback" class="form-feedback" role="status"></span></div>
+        <div id="adpSmeImportSummary" class="panel-sub" aria-live="polite"></div>
+      </div>
       <div id="airtimeDataPriceRows" class="directory-wrap"><div class="empty-state">Loading price versions…</div></div>
       <p class="panel-sub">Data and SME Data continue to require independent approval. Supplier costs stay internal. No supplier purchases or customer wallet deductions are triggered here.</p>
     </section>`;
@@ -61,6 +66,26 @@
         rows.innerHTML = '<div class="empty-state">Central pricing is unavailable. No prices were changed.</div>';
         proposalFeedback.textContent = error.message;
       }
+    };
+    root.querySelector("#importSmeSupplierPlans").onclick = async () => {
+      const button = root.querySelector("#importSmeSupplierPlans");
+      const feedback = root.querySelector("#adpSmeImportFeedback");
+      const summary = root.querySelector("#adpSmeImportSummary");
+      if (!window.confirm("Fetch all four SME supplier catalogues and create pending price proposals? No prices will be approved or published.")) return;
+      button.disabled = true; feedback.textContent = "Importing supplier plans…"; summary.textContent = "";
+      try {
+        const result = await request("/api/admin/airtime-data-pricing/import-sme", {method:"POST"});
+        feedback.textContent = "Import completed. Review the pending proposals below.";
+        summary.innerHTML = Object.entries(result.networks || {}).map(([network, item]) =>
+          "<div><strong>" + escapeHtml(network.toUpperCase()) + "</strong>: " +
+          (item.unavailable ? "supplier unavailable" :
+            escapeHtml(item.proposed) + " proposed · " + escapeHtml(item.alreadyPending) +
+            " already pending · " + escapeHtml(item.pendingConflict) + " conflicts · " +
+            escapeHtml(item.skippedInvalid) + " skipped") + "</div>"
+        ).join("");
+        await refresh();
+      } catch (error) { feedback.textContent = error.message; }
+      finally { button.disabled = false; }
     };
     root.querySelector("#refreshAirtimeDataPricing").onclick = refresh;
     root.querySelector("#adpMarkupCategory").onchange = refresh;
