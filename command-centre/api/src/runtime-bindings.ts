@@ -21,3 +21,14 @@ export function setPublicEnquiryFetch(fetcher: typeof fetch | undefined): void {
 export function getPublicEnquiryFetch(): typeof fetch | undefined {
   return publicEnquiryFetch;
 }
+
+/**
+ * Shared outer-Worker failure response. Diagnostic flags never affect this
+ * payload, keeping internal exception details out of HTTP responses.
+ */
+export function createCommandCentreUnavailableResponse(): Response {
+  return Response.json(
+    { status: "unavailable", service: "arftech-command-centre" },
+    { status: 503, headers: { "Cache-Control": "no-store" } },
+  );
+}
