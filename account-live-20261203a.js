@@ -969,7 +969,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error, purchaseS
       const availabilityMessages = {
         pricing_policy_unavailable: "Purchases temporarily unavailable · pricing approval required",
         provider_verification_pending: "Not yet available · provider verification pending",
-        available: "Available to buy",
+        available: "This bundle is not approved for purchase yet",
       };
       availability.textContent = plan.purchase_enabled === true
         ? "Available to buy"
