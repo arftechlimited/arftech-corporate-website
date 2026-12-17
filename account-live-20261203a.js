@@ -1200,12 +1200,22 @@ async function loadCustomerDataPlans() {
       const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error, result.smeError);
       card.hidden = index !== 0; grid.append(card);
       const tab = document.createElement("button"); tab.type = "button"; tab.className = "data-network-tab";
-      tab.textContent = result.network.label + " · " + result.regularPlans.length + " bundles · " + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length + " available";
+      tab.textContent = result.network.label + " · " + result.regularPlans.length + " regular / " + result.smePlans.length + " SME";
       tab.setAttribute("aria-pressed", index === 0 ? "true" : "false");
       tab.addEventListener("click", () => {
         cards.forEach((item, cardIndex) => { item.hidden = cardIndex !== index; });
         tabs.querySelectorAll("button").forEach((button, tabIndex) => button.setAttribute("aria-pressed", tabIndex === index ? "true" : "false"));
-        const networkSelect = document.querySelector("#data-network-select"); if (networkSelect) { networkSelect.value = result.network.key; populateDataCategoryOptions(); }
+        const networkSelect = document.querySelector("#data-network-select");
+        if (networkSelect) {
+          networkSelect.value = result.network.key;
+          populateDataCategoryOptions();
+          const category = document.querySelector("#data-category-select");
+          if (window.arftechPreferSmeData === true && category && [...category.options].some(option => option.value === "sme_data")) {
+            category.value = "sme_data";
+            category.dispatchEvent(new Event("change", { bubbles: true }));
+            window.arftechPreferSmeData = false;
+          }
+        }
       });
       tabs.append(tab); return card;
     });
