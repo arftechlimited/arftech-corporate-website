@@ -888,7 +888,7 @@ function formatDataPlanName(value) {
   return label;
 }
 
-function renderDataNetworkCard(network, regularPlans, smePlans, error) {
+function renderDataNetworkCard(network, regularPlans, smePlans, regularError, smeError) {
   const card = document.createElement("section");
   card.className = "data-network-card";
   card.style.minWidth = "0";
@@ -901,11 +901,21 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
   count.textContent = regularPlans.length + " regular · " + smePlans.length + " SME";
   heading.append(title, count);
   card.append(heading);
-  if (error) {
-    const message = document.createElement("p");
-    message.textContent = error;
-    card.append(message);
-    return card;
+  if (regularError || smeError) {
+    const status = document.createElement("div");
+    status.className = "data-catalogue-network-status";
+    status.setAttribute("role", "status");
+    if (regularError) {
+      const message = document.createElement("p");
+      message.textContent = regularError;
+      status.append(message);
+    }
+    if (smeError) {
+      const message = document.createElement("p");
+      message.textContent = smeError;
+      status.append(message);
+    }
+    card.append(status);
   }
   const addCategory = (label, plans) => {
     if (!plans.length) return;
@@ -944,7 +954,6 @@ function renderDataNetworkCard(network, regularPlans, smePlans, error) {
         choose.textContent = "Choose bundle";
         choose.dataset.dataNetwork = network.key;
         choose.dataset.dataPlan = plan.code;
-      choose.dataset.dataCategory = label === "SME Cheaper Data" ? "sme_data" : "data";
         choose.dataset.dataCategory = label === "SME Cheaper Data" ? "sme_data" : "data";
         item.append(choose);
       }
@@ -1178,9 +1187,17 @@ async function loadCustomerDataPlans() {
     DATA_CATALOGUE_RESULTS = results;
     grid.replaceChildren();
     populateDataPlanOptionsForAll(results);
+    if (window.arftechPreferSmeData === true) {
+      const category = document.querySelector("#data-category-select");
+      if (category && [...category.options].some(option => option.value === "sme_data")) {
+        category.value = "sme_data";
+        category.dispatchEvent(new Event("change", { bubbles: true }));
+        window.arftechPreferSmeData = false;
+      }
+    }
     const tabs = document.createElement("div"); tabs.className = "data-network-tabs"; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Choose data network");
     const cards = results.map((result, index) => {
-      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error);
+      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error, result.smeError);
       card.hidden = index !== 0; grid.append(card);
       const tab = document.createElement("button"); tab.type = "button"; tab.className = "data-network-tab";
       tab.textContent = result.network.label + " · " + result.regularPlans.length + " bundles · " + result.regularPlans.filter(plan => plan.purchase_enabled !== false).length + " available";
