@@ -95,7 +95,7 @@
       try { await request("/api/admin/airtime-data-pricing/markup-overrides",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({category,scopeType,scopeKey,markupPercent})}); overrideFeedback.textContent="Override saved for future proposals."; root.querySelector("#adpOverrideItemKey").value=""; root.querySelector("#adpOverridePercent").value=""; await refresh(); }
       catch(error){overrideFeedback.textContent=error.message;}
     };
-    overrideRows.onclick = async event => { const button=event.target.closest("[data-adp-delete-override]"); if(!button)return; button.disabled=true; const query=new URLSearchParams({category:button.dataset.category,scopeType:button.dataset.scope,scopeKey:button.dataset.key}); try { await request("/api/admin/airtime-data-pricing/markup-overrides?"+query.toString(),{method:"DELETE"}); await refresh(); } catch(error){overrideFeedback.textContent=error.message;button.disabled=false;} };
+    overrideRows.onclick = async event => { const button=event.target.closest("[data-adp-delete-override]"); if(!button)return; if(!window.confirm("Remove this markup override? Future proposals will use the next applicable pricing level. Approved historical prices will not change."))return; button.disabled=true; const query=new URLSearchParams({category:button.dataset.category,scopeType:button.dataset.scope,scopeKey:button.dataset.key}); try { await request("/api/admin/airtime-data-pricing/markup-overrides?"+query.toString(),{method:"DELETE"}); await refresh(); } catch(error){overrideFeedback.textContent=error.message;button.disabled=false;} };
     root.querySelector("#saveAirtimeDataMarkup").onclick = async () => {
       markupFeedback.textContent = "";
       try {
