@@ -150,7 +150,9 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
         markup_basis_points: 0, updated_at: "2026-12-12T06:00:00.000Z", policy_version: 12,
       }] };
       if (sql.includes("FROM digital_service_price_versions")) return { rows: [{
-        service_code: "TIN_REGISTRATION", currency: "NGN", customer_price_kobo: "11000",
+        service_code: "TIN_REGISTRATION", display_name: "TIN services",
+        category_code: "GOV_BUSINESS", category_name: "Government & business services",
+        currency: "NGN", customer_price_kobo: "11000",
         version: 3, approved_at: "2026-12-14T16:00:00.000Z",
       }] };
       if (sql.includes("FROM digital_service_catalog") && !sql.includes("WHERE s.service_code IN")) return { rows: [
@@ -192,8 +194,10 @@ test("internal feed publishes fixed-zero Airtime policy and gates each network b
       version: 2, approved_at: "2026-12-09T06:00:00.000Z",
     });
     assert.deepEqual(body.prices[1], {
-      item_key: "service:TIN_REGISTRATION", currency: "NGN", customer_price_kobo: 11000,
-      version: 3, approved_at: "2026-12-14T16:00:00.000Z",
+      item_key: "service:TIN_REGISTRATION", service_code: "TIN_REGISTRATION",
+      display_name: "TIN services", category_code: "GOV_BUSINESS",
+      category_name: "Government & business services", currency: "NGN",
+      customer_price_kobo: 11000, version: 3, approved_at: "2026-12-14T16:00:00.000Z",
     });
     assert.deepEqual(body.digital_service_readiness, [
       { service_code: "TIN_REGISTRATION", provider_configured: true, provider_readiness_status: "verified", service_status: "approved", category_approved: true },
