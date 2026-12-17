@@ -86,8 +86,9 @@
       const category=root.querySelector("#adpOverrideCategory").value;
       const scopeType=root.querySelector("#adpOverrideScope").value;
       const scopeKey=scopeType==="network"?root.querySelector("#adpOverrideNetwork").value:root.querySelector("#adpOverrideItemKey").value.trim();
-      const markupPercent=Number(root.querySelector("#adpOverridePercent").value);
-      if(!scopeKey||!Number.isFinite(markupPercent)||markupPercent<0||markupPercent>1000){overrideFeedback.textContent="Enter a valid network or canonical bundle key and markup from 0 to 1000%.";return;}
+      const markupInput=root.querySelector("#adpOverridePercent").value.trim();
+      const markupPercent=Number(markupInput);
+      if(!scopeKey||markupInput===""||!Number.isFinite(markupPercent)||markupPercent<0||markupPercent>1000){overrideFeedback.textContent="Enter a valid network or canonical bundle key and markup from 0 to 1000%.";return;}
       try { await request("/api/admin/airtime-data-pricing/markup-overrides",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({category,scopeType,scopeKey,markupPercent})}); overrideFeedback.textContent="Override saved for future proposals."; root.querySelector("#adpOverrideItemKey").value=""; root.querySelector("#adpOverridePercent").value=""; await refresh(); }
       catch(error){overrideFeedback.textContent=error.message;}
     };
