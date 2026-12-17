@@ -56,11 +56,11 @@ export class ResendDigitalServiceReceiptSender implements DigitalServiceReceiptS
       + "<p>Hello " + escapeHtml(receipt.customerName) + ",</p><p>" + (receipt.testOnly ? "This is a test of ARFTECH digital receipt email delivery. No service was purchased and no payment was taken." : "Your " + escapeHtml(receipt.serviceType.replace("_", " ")) + " purchase has been confirmed.") + "</p>"
       + "<table style=\"width:100%;border-collapse:collapse\">"
       + [["Service", receipt.serviceName], ["Network", receipt.network], ["Recipient", receipt.phone],
-        ["Amount paid", money(receipt.amountKobo)], ["Payment reference", receipt.reference],
+        ["Amount", money(receipt.amountKobo)], ["Payment reference", receipt.reference],
         ["Payment date", paidAt], ["Status", receipt.testOnly ? "TEST ONLY — NO PURCHASE OR PAYMENT" : "PAID"]]
         .map(([label, value]) => "<tr><td style=\"padding:9px;border-bottom:1px solid #e5e7eb\">" + label
           + "</td><td style=\"padding:9px;text-align:right;border-bottom:1px solid #e5e7eb\">" + escapeHtml(String(value)) + "</td></tr>").join("")
-      + "</table><p>This receipt confirms the successful service transaction.</p>"
+      + "</table><p>" + (receipt.testOnly ? "This test message verifies email delivery only. It is not proof of a purchase or payment." : "This receipt confirms the successful service transaction.") + "</p>"
       + "<p>Thank you,<br><b>ArfDigital Service</b><br>Building practical technology for a connected world</p></div>";
     const text = [
       receipt.testOnly ? "ARFTECH — TEST ONLY DIGITAL RECEIPT (NO PURCHASE OR PAYMENT)" : "ARFTECH — DIGITAL SERVICE RECEIPT",
