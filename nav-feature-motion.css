@@ -366,3 +366,54 @@ main > .header-shortcuts .header-shortcut-digital:hover{
   main > .header-shortcuts .header-shortcut:before,
   main > .header-shortcuts .header-shortcut-digital:before{animation:none}
 }
+
+
+/* Approved homepage-only shortcut sizing: preserve labels, destinations and sticky behaviour. */
+main > .header-shortcuts{
+  width:min(570px,calc(100% - 28px));
+  gap:12px;
+}
+main > .header-shortcuts .header-shortcut,
+main > .header-shortcuts .header-shortcut-digital{
+  min-height:72px;
+  padding:12px 46px;
+  border-radius:13px;
+  font-size:15px;
+  font-weight:800;
+}
+main > .header-shortcuts .header-shortcut svg{
+  left:15px;
+  width:22px;
+  height:22px;
+}
+@media(max-width:480px){
+  main > .header-shortcuts{
+    width:calc(100% - 24px);
+    gap:9px;
+  }
+  main > .header-shortcuts .header-shortcut,
+  main > .header-shortcuts .header-shortcut-digital{
+    min-height:64px;
+    padding:10px 34px;
+    border-radius:11px;
+    font-size:13px;
+  }
+  main > .header-shortcuts .header-shortcut svg{
+    left:10px;
+    width:19px;
+    height:19px;
+  }
+}
+@media(max-width:340px){
+  main > .header-shortcuts .header-shortcut,
+  main > .header-shortcuts .header-shortcut-digital{
+    min-height:60px;
+    padding-inline:29px;
+    font-size:12px;
+  }
+  main > .header-shortcuts .header-shortcut svg{
+    left:8px;
+    width:17px;
+    height:17px;
+  }
+}
