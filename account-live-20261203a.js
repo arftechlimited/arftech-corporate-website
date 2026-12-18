@@ -285,19 +285,44 @@ function walletFundingPanel() {
   return panel;
 }
 
-function showWalletPaymentResult(title, message, state = "") {
+function showWalletPaymentResult(title, message, state = "", details = []) {
   let dialog = document.querySelector("#wallet-payment-result");
   if (!dialog) {
     dialog = document.createElement("dialog");
     dialog.id = "wallet-payment-result";
-    dialog.style.cssText = "width:min(92vw,440px);max-width:440px;border:1px solid var(--dash-line);border-radius:18px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.28)";
-    dialog.innerHTML = '<div style="padding:22px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong data-result-title style="font-size:1.08rem"></strong><button type="button" data-result-close aria-label="Okay, thanks" class="account-action">Okay, thanks</button></div><p data-result-message role="status" aria-live="polite" style="line-height:1.6;margin:14px 0 0"></p></div>';
+    dialog.setAttribute("aria-labelledby", "wallet-payment-result-title");
+    dialog.setAttribute("aria-describedby", "wallet-payment-result-message");
+    dialog.style.cssText = "width:min(92vw,460px);max-width:460px;max-height:min(86vh,720px);overflow:auto;border:1px solid var(--dash-line);border-radius:22px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.32)";
+    dialog.innerHTML = '<div class="wallet-result-shell" style="padding:clamp(20px,5vw,30px);text-align:center"><div data-result-icon aria-hidden="true" style="display:grid;place-items:center;width:64px;height:64px;margin:0 auto 16px;border-radius:50%;font-size:2rem;font-weight:800;background:#e7f6ec;color:#14743d">✓</div><span data-result-kicker style="display:block;font-size:.72rem;font-weight:800;letter-spacing:.14em;color:var(--dash-muted);margin-bottom:8px">ARFDIGITAL SERVICE</span><h2 id="wallet-payment-result-title" data-result-title style="font-size:clamp(1.25rem,5vw,1.55rem);line-height:1.2;margin:0 0 10px"></h2><p id="wallet-payment-result-message" data-result-message role="status" aria-live="polite" style="line-height:1.6;margin:0"></p><div data-result-details style="display:grid;gap:0;text-align:left;margin:20px 0;border:1px solid var(--dash-line);border-radius:14px;overflow:hidden"></div><button type="button" data-result-close class="account-action" style="width:100%;min-height:48px">Done</button></div>';
     document.body.append(dialog);
     dialog.querySelector("[data-result-close]").addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener("cancel", event => { event.preventDefault(); dialog.close(); });
   }
   dialog.querySelector("[data-result-title]").textContent = title;
   dialog.querySelector("[data-result-message]").textContent = message;
+  const icon = dialog.querySelector("[data-result-icon]");
+  const success = state === "success";
+  icon.textContent = success ? "✓" : state === "pending" ? "…" : "!";
+  icon.style.background = success ? "#e7f6ec" : state === "pending" ? "#fff5df" : "#fff0f0";
+  icon.style.color = success ? "#14743d" : state === "pending" ? "#986000" : "#a32828";
+  const detailList = dialog.querySelector("[data-result-details]");
+  detailList.replaceChildren();
+  for (const item of Array.isArray(details) ? details : []) {
+    if (!item || !String(item.label || "").trim() || item.value == null || !String(item.value).trim()) continue;
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:11px 13px;border-bottom:1px solid var(--dash-line);font-size:.86rem";
+    const label = document.createElement("span");
+    label.style.cssText = "color:var(--dash-muted);flex:0 0 auto";
+    label.textContent = String(item.label);
+    const value = document.createElement("strong");
+    value.style.cssText = "text-align:right;overflow-wrap:anywhere;min-width:0";
+    value.textContent = String(item.value);
+    row.append(label, value);
+    detailList.append(row);
+  }
+  if (!detailList.childElementCount) detailList.hidden = true;
+  else detailList.hidden = false;
   dialog.dataset.state = state;
   if (!dialog.open) dialog.showModal();
 }
@@ -841,7 +866,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
       showSectionNote("#airtime-purchase-note", "Your airtime purchase was successful.", "success");
       form.reset();
       await loadCustomerWallet();
-      showWalletPaymentResult("Airtime successful", networkName + " airtime has been successfully delivered to " + mobileno + ". Amount: " + money(amount) + ".", "success");
+      showWalletPaymentResult("Airtime purchase successful", networkName + " airtime has been successfully delivered.", "success", [{ label: "Network", value: networkName }, { label: "Recipient", value: mobileno }, { label: "Amount", value: money(amount) }, { label: "ARFTECH reference", value: order.request_id || requestId }]);
     } else if (order.status === "failed") {
       sessionStorage.removeItem(requestStorageKey);
       showSectionNote("#airtime-purchase-note", result.message || "The airtime request was not completed. Your wallet reservation was released.", "error");
@@ -1098,7 +1123,7 @@ function ensureDataCheckoutControls() {
         sessionStorage.removeItem(requestStorageKey);
         showSectionNote("#data-purchase-note", "Your data purchase was successful.", "success");
         await loadCustomerWallet();
-        showWalletPaymentResult("Data purchase successful", formatDataPlanName(selected.plan.name || selected.plan.code) + " has been successfully delivered to " + mobileno + ".", "success");
+        showWalletPaymentResult("Data purchase successful", "Your data bundle has been successfully delivered.", "success", [{ label: "Network", value: selected.network.label }, { label: "Bundle", value: formatDataPlanName(selected.plan.name || selected.plan.code) }, { label: "Recipient", value: mobileno }, { label: "Amount", value: money(Number(selected.plan.amount_kobo) / 100) }, { label: "ARFTECH reference", value: order.request_id || pending.request_id }]);
       } else if (order.status === "failed") {
         sessionStorage.removeItem(requestStorageKey);
         showSectionNote("#data-purchase-note", result.message || "The data purchase was not completed. Your wallet reservation was released.", "error");
