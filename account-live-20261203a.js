@@ -291,7 +291,7 @@ function showWalletPaymentResult(title, message, state = "") {
     dialog = document.createElement("dialog");
     dialog.id = "wallet-payment-result";
     dialog.style.cssText = "width:min(92vw,440px);max-width:440px;border:1px solid var(--dash-line);border-radius:18px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.28)";
-    dialog.innerHTML = '<div style="padding:22px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong data-result-title style="font-size:1.08rem"></strong><button type="button" data-result-close aria-label="Close" class="account-action">Close</button></div><p data-result-message role="status" aria-live="polite" style="line-height:1.6;margin:14px 0 0"></p></div>';
+    dialog.innerHTML = '<div style="padding:22px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong data-result-title style="font-size:1.08rem"></strong><button type="button" data-result-close aria-label="Okay, thanks" class="account-action">Okay, thanks</button></div><p data-result-message role="status" aria-live="polite" style="line-height:1.6;margin:14px 0 0"></p></div>';
     document.body.append(dialog);
     dialog.querySelector("[data-result-close]").addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
@@ -833,14 +833,15 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   try {
     const result = await customerRequest("/api/customer/airtime/purchase", {
       method: "POST",
-      body: { network, mobileno, amount, expected_selling_price_kobo: confirmedPriceKobo, request_id: requestId },
+      body: { network, mobileno, amount, expected_selling_price_kobo: confirmedPriceKobo, request_id: requestId, network_confirmation: { confirmed: true, network, mobileno } },
     });
     const order = result.order || {};
     if (order.status === "success") {
       sessionStorage.removeItem(requestStorageKey);
-      showSectionNote("#airtime-purchase-note", "Airtime purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
+      showSectionNote("#airtime-purchase-note", "Your airtime purchase was successful.", "success");
       form.reset();
       await loadCustomerWallet();
+      showWalletPaymentResult("Airtime successful", networkName + " airtime has been successfully delivered to " + mobileno + ". Amount: " + money(amount) + ".", "success");
     } else if (order.status === "failed") {
       sessionStorage.removeItem(requestStorageKey);
       showSectionNote("#airtime-purchase-note", result.message || "The airtime request was not completed. Your wallet reservation was released.", "error");
@@ -1095,8 +1096,9 @@ function ensureDataCheckoutControls() {
       const order = result.order || {};
       if (order.status === "success") {
         sessionStorage.removeItem(requestStorageKey);
-        showSectionNote("#data-purchase-note", "Data purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
+        showSectionNote("#data-purchase-note", "Your data purchase was successful.", "success");
         await loadCustomerWallet();
+        showWalletPaymentResult("Data purchase successful", formatDataPlanName(selected.plan.name || selected.plan.code) + " has been successfully delivered to " + mobileno + ".", "success");
       } else if (order.status === "failed") {
         sessionStorage.removeItem(requestStorageKey);
         showSectionNote("#data-purchase-note", result.message || "The data purchase was not completed. Your wallet reservation was released.", "error");
