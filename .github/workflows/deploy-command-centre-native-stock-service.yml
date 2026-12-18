@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "command-centre/api/**"
+      - "command-centre/web/**"
       - ".github/workflows/deploy-command-centre-native-stock-service.yml"
 
 permissions:
