@@ -291,7 +291,7 @@ function showWalletPaymentResult(title, message, state = "") {
     dialog = document.createElement("dialog");
     dialog.id = "wallet-payment-result";
     dialog.style.cssText = "width:min(92vw,440px);max-width:440px;border:1px solid var(--dash-line);border-radius:18px;padding:0;color:var(--dash-text);background:var(--dash-card);box-shadow:0 24px 80px rgba(0,0,0,.28)";
-    dialog.innerHTML = '<div style="padding:22px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong data-result-title style="font-size:1.08rem"></strong><button type="button" data-result-close aria-label="Close" class="account-action">Close</button></div><p data-result-message role="status" aria-live="polite" style="line-height:1.6;margin:14px 0 0"></p></div>';
+    dialog.innerHTML = '<div style="padding:22px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong data-result-title style="font-size:1.08rem"></strong><button type="button" data-result-close aria-label="Okay, thanks" class="account-action">Okay, thanks</button></div><p data-result-message role="status" aria-live="polite" style="line-height:1.6;margin:14px 0 0"></p></div>';
     document.body.append(dialog);
     dialog.querySelector("[data-result-close]").addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
