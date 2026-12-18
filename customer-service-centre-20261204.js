@@ -108,20 +108,24 @@
         const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
         const copy=make("span");copy.append(make("strong",{},label),make("small",{},detail));button.append(copy);
-        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"SME Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose MTN, Airtel, Glo or 9mobile to browse approved SME data plans and review your purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
+        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose MTN, Airtel, Glo or 9mobile to browse approved Regular and SME data plans and review your purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
         if(key==="airtime"){
           const section=$("#airtime-purchase");
           if(section)d.append(section);
         }else if(key==="data"){
           const smeScreen=make("section",{id:"sme-data-catalogue-screen",class:"sme-data-catalogue-screen"});
-          smeScreen.append(make("h3",{},"SME Cheaper Data"));
+          smeScreen.append(make("h3",{},"SME Data"));
           smeScreen.append(make("p",{class:"customer-category-intro"},"Browse available SME data plans. Plans awaiting an approved ARFTECH price are shown as Price pending and cannot be purchased yet. Only classified SME plans are shown here."));
           const smeGrid=make("div",{id:"sme-data-network-catalogues","aria-live":"polite"});
           smeGrid.append(make("p",{class:"customer-category-note"},"Loading MTN, Airtel, Glo and 9mobile SME plans…"));
           smeScreen.append(smeGrid);
           d.append(smeScreen);
           const section=$("#data-purchase");
-          if(section)d.append(section);
+          if(section){
+            const regularHeading=section.querySelector(".dash-section-head h3");
+            if(regularHeading)regularHeading.textContent="Regular data";
+            d.append(section);
+          }
         }else if(key==="utility"||key==="education"){
           const section=make("section",{class:"customer-category-services"});
           const intro=make("p",{class:"customer-category-intro"},"Only self-service products belong here. Services are shown as coming soon until provider availability, ARFTECH customer pricing and secure payment checks are confirmed.");
@@ -196,28 +200,10 @@
           ],true);
           d.addEventListener("click",e=>{if(e.target===d)d.close();});
         }
-        if(key==="data"){
-          d.addEventListener("close",()=>{
-            const regularGrid=document.querySelector("#data-network-catalogues");
-            const regularRefresh=document.querySelector("#data-plans-refresh");
-            if(regularGrid)regularGrid.hidden=false;
-            if(regularRefresh)regularRefresh.hidden=false;
-          });
-        }
         button.addEventListener("click",()=>{
           d.showModal();
           if(key==="data"){
-            window.arftechPreferSmeData = true;
             document.dispatchEvent(new Event("arftech:sme-data-open"));
-            const regularGrid=document.querySelector("#data-network-catalogues");
-            const regularRefresh=document.querySelector("#data-plans-refresh");
-            if(regularGrid)regularGrid.hidden=true;
-            if(regularRefresh)regularRefresh.hidden=true;
-            const category=document.querySelector("#data-category-select");
-            if(category&&[...category.options].some(option=>option.value==="sme_data")){
-              category.value="sme_data";
-              category.dispatchEvent(new Event("change",{bubbles:true}));
-            }
           }
           if(key==="nin"||key==="bvn")loadIdentityPrices(d,key);
         });
