@@ -103,7 +103,7 @@
     let actions=$("#customer-service-actions");
     if(!actions){
       actions=make("div",{id:"customer-service-actions",class:"customer-service-actions","aria-label":"Quick purchase actions"});
-      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","SME Cheaper Data","Browse approved SME data plans","⌁"],["bvn","BVN","Verification and related requests","ID"],["nin","NIN","Verification and related requests","ID"],["utility","Utility","Electricity and cable TV","ϟ"],["education","Education","Education PINs and learning services","ED"]];
+      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Cheaper Data","Browse approved Regular and SME data plans","⌁"],["bvn","BVN","Verification and related requests","ID"],["nin","NIN","Verification and related requests","ID"],["utility","Utility","Electricity and cable TV","ϟ"],["education","Education","Education PINs and learning services","ED"]];
       definitions.forEach(([key,label,detail,icon])=>{
         const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
