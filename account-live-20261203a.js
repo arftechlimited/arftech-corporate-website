@@ -937,7 +937,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, regularError, sm
       const availability = document.createElement("small");
       availability.className = "data-plan-availability";
       availability.textContent = plan.purchase_enabled === false
-        ? "Not yet available to buy · provider verification pending"
+        ? (plan.price_status === "pending" ? "Price pending · not yet available to buy" : "Not yet available to buy")
         : "Available to buy";
       availability.style.cssText = plan.purchase_enabled === false
         ? "color:#8a5a13;font-size:.75rem"
@@ -945,7 +945,7 @@ function renderDataNetworkCard(network, regularPlans, smePlans, regularError, sm
       details.append(name, availability);
       const price = document.createElement("strong");
       price.className = "data-plan-price";
-      price.textContent = money(Number(plan.amount_kobo) / 100);
+      price.textContent = plan.price_status === "pending" ? "Price pending" : money(Number(plan.amount_kobo) / 100);
       item.append(details, price);
       if (plan.purchase_enabled !== false) {
         const choose = document.createElement("button");
@@ -1142,13 +1142,13 @@ function populateDataPlanOptions() {
   const plans = category === "sme_data" ? (result?.smePlans || []) : (result?.regularPlans || []);
   const selectedValue = planSelect.value;
   planSelect.replaceChildren(); DATA_PLAN_LOOKUP.clear();
-  const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Select an approved plan"; planSelect.append(placeholder);
+  const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Select a plan"; planSelect.append(placeholder);
   const categoryLabel = "Data";
   for (const plan of plans) {
     const key = [category, result.network.key, plan.code].join("::");
     DATA_PLAN_LOOKUP.set(key, { network: result.network, plan, category, categoryLabel });
     const option = document.createElement("option"); option.value = key;
-    option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + money(Number(plan.amount_kobo) / 100) + (plan.purchase_enabled === false ? " · Not yet available" : "");
+    option.textContent = formatDataPlanName(plan.name || plan.code) + " — " + (plan.price_status === "pending" ? "Price pending" : money(Number(plan.amount_kobo) / 100)) + (plan.purchase_enabled === false ? " · Not yet available" : "");
     option.disabled = plan.purchase_enabled === false;
     planSelect.append(option);
   }
@@ -1178,8 +1178,12 @@ async function loadCustomerDataPlans() {
         customerRequest("/api/customer/sme-data/plans?network=" + encodeURIComponent(SME_DATA_NETWORK_KEYS[network.key])),
       ]);
       const validPlans = value => Array.isArray(value?.plans) ? value.plans.filter(plan => plan && plan.active !== false && typeof plan.code === "string" && Number.isSafeInteger(Number(plan.amount_kobo)) && Number(plan.amount_kobo) > 0) : [];
+      const validSmePlans = value => Array.isArray(value?.plans) ? value.plans.filter(plan => plan && plan.active !== false && typeof plan.code === "string" && (
+        (plan.price_status === "pending" && plan.purchase_enabled === false) ||
+        (Number.isSafeInteger(Number(plan.amount_kobo)) && Number(plan.amount_kobo) > 0)
+      )) : [];
       const regularPlans = regularResult.status === "fulfilled" ? validPlans(regularResult.value) : [];
-      const smePlans = smeResult.status === "fulfilled" ? validPlans(smeResult.value) : [];
+      const smePlans = smeResult.status === "fulfilled" ? validSmePlans(smeResult.value) : [];
       const error = regularResult.status === "rejected" ? "This network’s regular catalogue is temporarily unavailable. Refresh to retry." : "";
       const smeError = smeResult.status === "rejected" ? "SME plans are temporarily unavailable for this network. No wallet funds were used." : "";
       return { network, regularPlans, smePlans, plans: regularPlans, error, smeError };
