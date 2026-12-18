@@ -124,6 +124,7 @@ const digitalServiceReceiptSender = emailConfigured
 const guestStoreCheckoutRouter = createGuestStoreCheckoutRouter(database, guestStoreReceiptSender, process.env.INTERNAL_STOCK_SERVICE_SECRET, digitalServiceReceiptSender);
 const providerAccountsRouter = createProviderAccountsRouter(process.env.PAYSTACK_SECRET_KEY, process.env.AREWA_API_KEY);
 const supplierCatalogueRouter = createSupplierCatalogueRouter(process.env.AREWA_API_KEY);
+// Keep the one-shot super-admin SME Data catalogue sync on the native Command Centre Worker.
 const airtimeDataPricingRouter = createAirtimeDataPricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET, getPublicEnquiryFetch() ?? fetch);
 const internalAirtimeDataPricingRouter = createInternalAirtimeDataPricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const sessionStore = database ? new PostgresWebSessionStore(database) : undefined;
