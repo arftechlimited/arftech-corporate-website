@@ -445,10 +445,10 @@ test("private SME Data catalogue sync creates pending proposals using saved mark
       { itemKey: "sme-data:airtel:46", status: "pending" },
     ] });
     assert.equal(inserts.length, 2);
-    assert.equal(inserts[0].values?.[2], 21000);
-    assert.equal(inserts[0].values?.[3], 22050);
-    assert.equal(inserts[1].values?.[2], 35000);
-    assert.equal(inserts[1].values?.[3], 36750);
+    assert.equal(inserts[0]!.values?.[2], 21000);
+    assert.equal(inserts[0]!.values?.[3], 22050);
+    assert.equal(inserts[1]!.values?.[2], 35000);
+    assert.equal(inserts[1]!.values?.[3], 36750);
     assert.equal(inserts.every(item => item.values?.[4] === undefined), true);
   });
 });
