@@ -1503,7 +1503,16 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
       form.hidden = true;
       document.querySelector("#email-verification-form").hidden = false;
       document.querySelector("#account-links").hidden = true;
-      showNote("Your account was created. Enter the verification code sent to your email.", "success");
+
+      // Signup creates the account, but the customer verification screen uses
+      // the Email OTP API. Request that OTP explicitly instead of assuming that
+      // signUp.email also dispatched the matching OTP message.
+      const otpResult = await authClient.emailOtp.sendVerificationOtp({
+        email: pendingVerificationEmail,
+        type: "email-verification",
+      });
+      if (otpResult?.error) throw otpResult.error;
+      showNote("Your account was created. A verification code has been sent to your email.", "success");
       return;
     }
     showNote("Signed in successfully.", "success");
