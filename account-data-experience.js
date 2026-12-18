@@ -26,6 +26,8 @@ import { getDataNetworkPrefixWarning } from "./data-network-prefix-warning.js";
       <div class="arf-data-confirm-icon" aria-hidden="true">✓</div>
       <h2 id="arf-data-confirm-title">Review data purchase</h2>
       <p class="arf-data-confirm-copy">Check these details before confirming your wallet payment.</p>
+      <div class="arf-data-network-warning" data-network-warning hidden role="alert"></div>
+      <label class="arf-data-network-ack" data-network-ack hidden><input type="checkbox" data-network-ack-checkbox> <span data-network-ack-copy></span></label>
       <dl class="arf-data-confirm-summary">
         <div><dt>Network</dt><dd data-confirm-network></dd></div>
         <div><dt>Bundle</dt><dd data-confirm-plan></dd></div>
