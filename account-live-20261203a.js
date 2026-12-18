@@ -1191,20 +1191,12 @@ async function loadCustomerDataPlans() {
     DATA_CATALOGUE_RESULTS = results;
     grid.replaceChildren();
     populateDataPlanOptionsForAll(results);
-    if (window.arftechPreferSmeData === true) {
-      const category = document.querySelector("#data-category-select");
-      if (category && [...category.options].some(option => option.value === "sme_data")) {
-        category.value = "sme_data";
-        category.dispatchEvent(new Event("change", { bubbles: true }));
-        window.arftechPreferSmeData = false;
-      }
-    }
     const tabs = document.createElement("div"); tabs.className = "data-network-tabs"; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Choose data network");
     const cards = results.map((result, index) => {
-      const card = renderDataNetworkCard(result.network, result.regularPlans, result.smePlans, result.error, result.smeError);
+      const card = renderDataNetworkCard(result.network, result.regularPlans, [], result.error, "");
       card.hidden = index !== 0; grid.append(card);
       const tab = document.createElement("button"); tab.type = "button"; tab.className = "data-network-tab";
-      tab.textContent = result.network.label + " · " + result.regularPlans.length + " regular / " + result.smePlans.length + " SME";
+      tab.textContent = result.network.label + " · " + result.regularPlans.length + " regular plans";
       tab.setAttribute("aria-pressed", index === 0 ? "true" : "false");
       tab.addEventListener("click", () => {
         cards.forEach((item, cardIndex) => { item.hidden = cardIndex !== index; });
