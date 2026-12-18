@@ -5,8 +5,19 @@
   ];
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const naira = kobo => "₦" + (Number(kobo || 0) / 100).toLocaleString("en-NG", {minimumFractionDigits:2,maximumFractionDigits:2});
+  const csrfToken = () => {
+    const cookie = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith("__Host-arftech_csrf="));
+    return cookie ? decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1)) : "";
+  };
   const request = async (path, options={}) => {
-    const response = await fetch(path, {credentials:"same-origin", cache:"no-store", ...options, headers:{"Accept":"application/json",...(options.headers||{})}});
+    const method = (options.method || "GET").toUpperCase();
+    const headers = {"Accept":"application/json",...(options.headers||{})};
+    if (!["GET","HEAD","OPTIONS"].includes(method)) {
+      const token = csrfToken();
+      if (!token) throw new Error("Secure session token missing. Sign in again.");
+      headers["X-CSRF-Token"] = token;
+    }
+    const response = await fetch(path, {credentials:"same-origin", cache:"no-store", ...options, headers});
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || "Pricing request could not be completed.");
     return body;
