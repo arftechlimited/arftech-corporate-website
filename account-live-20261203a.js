@@ -833,14 +833,15 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
   try {
     const result = await customerRequest("/api/customer/airtime/purchase", {
       method: "POST",
-      body: { network, mobileno, amount, expected_selling_price_kobo: confirmedPriceKobo, request_id: requestId },
+      body: { network, mobileno, amount, expected_selling_price_kobo: confirmedPriceKobo, request_id: requestId, network_confirmation: { confirmed: true, network, mobileno } },
     });
     const order = result.order || {};
     if (order.status === "success") {
       sessionStorage.removeItem(requestStorageKey);
-      showSectionNote("#airtime-purchase-note", "Airtime purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
+      showSectionNote("#airtime-purchase-note", "Your airtime purchase was successful.", "success");
       form.reset();
       await loadCustomerWallet();
+      showWalletPaymentResult("Airtime successful", networkName + " airtime has been successfully delivered to " + mobileno + ". Amount: " + money(amount) + ".", "success");
     } else if (order.status === "failed") {
       sessionStorage.removeItem(requestStorageKey);
       showSectionNote("#airtime-purchase-note", result.message || "The airtime request was not completed. Your wallet reservation was released.", "error");
@@ -1095,8 +1096,9 @@ function ensureDataCheckoutControls() {
       const order = result.order || {};
       if (order.status === "success") {
         sessionStorage.removeItem(requestStorageKey);
-        showSectionNote("#data-purchase-note", "Data purchase confirmed. Supplier reference: " + (order.provider_reference || "confirmed") + ".", "success");
+        showSectionNote("#data-purchase-note", "Your data purchase was successful.", "success");
         await loadCustomerWallet();
+        showWalletPaymentResult("Data purchase successful", formatDataPlanName(selected.plan.name || selected.plan.code) + " has been successfully delivered to " + mobileno + ".", "success");
       } else if (order.status === "failed") {
         sessionStorage.removeItem(requestStorageKey);
         showSectionNote("#data-purchase-note", result.message || "The data purchase was not completed. Your wallet reservation was released.", "error");
