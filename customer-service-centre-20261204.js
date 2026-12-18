@@ -115,7 +115,7 @@
         }else if(key==="data"){
           const smeScreen=make("section",{id:"sme-data-catalogue-screen",class:"sme-data-catalogue-screen"});
           smeScreen.append(make("h3",{},"SME Cheaper Data"));
-          smeScreen.append(make("p",{class:"customer-category-intro"},"Choose a network to view its approved SME data bundles and prices. Only SME plans are shown here."));
+          smeScreen.append(make("p",{class:"customer-category-intro"},"Browse available SME data plans. Plans awaiting an approved ARFTECH price are shown as Price pending and cannot be purchased yet. Only classified SME plans are shown here."));
           const smeGrid=make("div",{id:"sme-data-network-catalogues","aria-live":"polite"});
           smeGrid.append(make("p",{class:"customer-category-note"},"Loading MTN, Airtel, Glo and 9mobile SME plans…"));
           smeScreen.append(smeGrid);
