@@ -1,3 +1,5 @@
+import { getDataNetworkPrefixWarning } from "./data-network-prefix-warning.js";
+
 /* ARFTECH customer data network picker — presentation layer only.
    Existing catalogue endpoints, pricing validation and wallet purchase handler remain authoritative. */
 (() => {
@@ -24,6 +26,8 @@
       <div class="arf-data-confirm-icon" aria-hidden="true">✓</div>
       <h2 id="arf-data-confirm-title">Review data purchase</h2>
       <p class="arf-data-confirm-copy">Check these details before confirming your wallet payment.</p>
+      <div class="arf-data-network-warning" data-network-warning hidden role="alert"></div>
+      <label class="arf-data-network-ack" data-network-ack hidden><input type="checkbox" data-network-ack-checkbox> <span data-network-ack-copy></span></label>
       <dl class="arf-data-confirm-summary">
         <div><dt>Network</dt><dd data-confirm-network></dd></div>
         <div><dt>Bundle</dt><dd data-confirm-plan></dd></div>
@@ -43,17 +47,33 @@
     return dialog;
   }
 
-  window.arftechConfirmData = ({networkName, planName, mobileno, total}) => new Promise(resolve => {
+  window.arftechConfirmData = ({networkKey, networkName, planName, mobileno, total}) => new Promise(resolve => {
     const dialog = ensurePurchaseConfirmation();
     $("[data-confirm-network]", dialog).textContent = String(networkName || "");
     $("[data-confirm-plan]", dialog).textContent = String(planName || "");
     $("[data-confirm-mobile]", dialog).textContent = String(mobileno || "");
     $("[data-confirm-total]", dialog).textContent = String(total || "");
     const confirm = $(".arf-data-confirm-yes", dialog);
+    const warning = $("[data-network-warning]", dialog);
+    const acknowledgement = $("[data-network-ack]", dialog);
+    const acknowledgementCheckbox = $("[data-network-ack-checkbox]", dialog);
+    const acknowledgementCopy = $("[data-network-ack-copy]", dialog);
+    const prefixWarning = getDataNetworkPrefixWarning({ networkKey, mobile: mobileno });
+    warning.hidden = !prefixWarning;
+    acknowledgement.hidden = !prefixWarning;
+    acknowledgementCheckbox.checked = false;
+    confirm.disabled = Boolean(prefixWarning);
+    if (prefixWarning) {
+      warning.textContent = "This number starts with " + prefixWarning.prefix + ", a prefix commonly associated with " + prefixWarning.hintedNetwork + ", not " + prefixWarning.selectedNetwork + ". Nigerian numbers can be ported, so this is only a hint—not a live carrier check. Please verify the recipient’s current network before continuing.";
+      acknowledgementCopy.textContent = "I have checked with the recipient and confirm this number currently uses " + prefixWarning.selectedNetwork + ".";
+    }
+    const onAcknowledgementChange = () => { confirm.disabled = Boolean(prefixWarning) && !acknowledgementCheckbox.checked; };
+    acknowledgementCheckbox.addEventListener("change", onAcknowledgementChange);
     const onConfirm = () => dialog.close("confirm");
     confirm.addEventListener("click", onConfirm);
     dialog.addEventListener("close", () => {
       confirm.removeEventListener("click", onConfirm);
+      acknowledgementCheckbox.removeEventListener("change", onAcknowledgementChange);
       resolve(dialog.returnValue === "confirm");
     }, {once:true});
     dialog.showModal();

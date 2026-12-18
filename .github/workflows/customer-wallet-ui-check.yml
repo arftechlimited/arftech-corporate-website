@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - "account-live-20261203a.js"
+      - "account-data-experience.js"
+      - "data-network-prefix-warning.js"
+      - "account-data-experience.css"
+      - "tests/data-network-prefix-warning.test.js"
+      - "package.json"
       - "account.html"
       - "customer-dashboard-live.html"
       - ".github/workflows/customer-wallet-ui-check.yml"
@@ -18,6 +23,12 @@ jobs:
           node-version: "22"
       - name: Check customer dashboard JavaScript syntax
         run: node --check account-live-20261203a.js
+      - name: Check data confirmation and prefix helper syntax
+        run: |
+          node --check account-data-experience.js
+          node --check data-network-prefix-warning.js
+      - name: Test cautious network prefix advisories
+        run: npm run test:customer-data
       - name: Confirm both customer entry points load the updated script
         run: |
           grep -q 'account-live-20261203a.js' account.html
