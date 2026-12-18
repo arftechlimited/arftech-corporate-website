@@ -70,7 +70,7 @@ function setView(key){
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="identity-printing-prices"){ view.innerHTML=identityPrintingPricesView(); loadIdentityPrintingPrices(); }
- else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); }
+ else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); if(typeof window.loadAirtimeDataPricing==="function") window.loadAirtimeDataPricing(); }
  else if(key==="digital-activation"){ view.innerHTML=digitalActivationView(); loadDigitalActivationCatalog(); }
  else if(key==="readiness") { view.innerHTML=readinessView(); loadProductionReadiness(); }
  else if(key==="arewa-readiness"){view.innerHTML=arewaReadinessView();loadArewaReadiness();}
@@ -622,6 +622,7 @@ function digitalPricingView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">DIGITAL SERVICES · SUPER ADMIN</div><h2>Digital Services Price List</h2><p class="panel-sub">Edit the markup for a service category, review the current setting and publish. Provider verification and service activation remain separate.</p></div><button class="primary-button" id="refreshDigitalPricing" type="button">Refresh price list</button></div>'+
  '<section class="panel"><div id="serviceCategoryRows" class="directory-wrap"><div class="empty-state">Loading the digital services price list…</div></div></section>'+
  '<section class="panel"><h3>Supplier catalogue reference</h3><p class="panel-sub">Read-only supplier costs and plan references; these are not customer prices.</p><div class="directory-heading"><div id="supplierCatalogueCheckedAt" class="muted-text">Not refreshed in this session.</div><div class="form-actions"><button class="small-button" id="downloadSupplierCatalogue" type="button" disabled>Download CSV</button><button class="small-button" id="refreshSupplierCatalogue" type="button">Refresh supplier catalogue</button></div></div><div id="supplierCatalogueRows" class="directory-wrap"><div class="empty-state">Refresh to retrieve supplier catalogue references.</div></div></section>'+
+ (window.airtimeDataPricingPanel ? window.airtimeDataPricingPanel() : "")+
  '<p class="note">Only Super Admin can edit and publish markup. Publishing does not change provider readiness, service activation, wallet, checkout or payment settings.</p>';
 }
 let supplierCatalogueSnapshot = null;
