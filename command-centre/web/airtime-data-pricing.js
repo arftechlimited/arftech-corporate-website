@@ -31,6 +31,10 @@
         <label>Supplier cost (NGN)<input id="adpSupplierCost" type="number" min="0.01" max="1000000" step="0.01" required></label>
         <div class="form-actions"><button class="primary-button" id="submitAirtimeDataProposal" type="button">Submit data price proposal</button><span id="adpProposalFeedback" class="form-feedback" role="status"></span></div>
       </div>
+      <div class="admin-form" style="margin-bottom:18px">
+        <div><strong>SME Data supplier catalogue sync</strong><p class="panel-sub">Fetch the authenticated SMEAPI Vendor catalogue and create pending ARFTECH price proposals. This does not approve prices or enable customer purchases.</p></div>
+        <div class="form-actions"><button class="primary-button" id="syncSmeDataProposals" type="button">Sync SME Data pricing proposals</button><span id="smeDataSyncFeedback" class="form-feedback" role="status" aria-live="polite"></span></div>
+      </div>
       <div id="airtimeDataPriceRows" class="directory-wrap"><div class="empty-state">Loading price versions…</div></div>
       <p class="panel-sub">Data and SME Data continue to require independent approval. Supplier costs stay internal. No supplier purchases or customer wallet deductions are triggered here.</p>
     </section>`;
@@ -60,6 +64,23 @@
       } catch (error) {
         rows.innerHTML = '<div class="empty-state">Central pricing is unavailable. No prices were changed.</div>';
         proposalFeedback.textContent = error.message;
+      }
+    };
+    const syncButton = root.querySelector("#syncSmeDataProposals");
+    const syncFeedback = root.querySelector("#smeDataSyncFeedback");
+    syncButton.onclick = async () => {
+      if (syncButton.disabled) return;
+      if (!window.confirm("Run the one-time SMEAPI catalogue sync? It creates pending pricing proposals only. No purchases, wallet debits, or automatic approvals will occur.")) return;
+      syncButton.disabled = true;
+      syncFeedback.textContent = "Syncing authenticated SMEAPI catalogue…";
+      try {
+        const result = await request("/api/admin/airtime-data-pricing/sme-data-proposals/sync", {method:"POST"});
+        syncFeedback.textContent = "Completed · " + result.received + " plans received · " + result.proposals_created + " pending proposals created · " + result.unchanged + " unchanged. Prices remain unapproved.";
+        syncButton.textContent = "Catalogue sync completed";
+        await refresh();
+      } catch (error) {
+        syncFeedback.textContent = error.message + " Do not retry if the result is unknown; check pricing records first.";
+        syncButton.disabled = true;
       }
     };
     root.querySelector("#refreshAirtimeDataPricing").onclick = refresh;
