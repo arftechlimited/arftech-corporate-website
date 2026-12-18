@@ -1090,7 +1090,7 @@ function ensureDataCheckoutControls() {
     try {
       const result = await customerRequest(endpoint + encodeURIComponent(apiNetwork), {
         method: "POST",
-        body: { network: apiNetwork, mobileno, bundle: selected.plan.code, request_id: pending.request_id, expected_selling_price_kobo: Number(selected.plan.amount_kobo) },
+        body: { network: apiNetwork, mobileno, bundle: selected.plan.code, request_id: pending.request_id, expected_selling_price_kobo: Number(selected.plan.amount_kobo), ...(sme ? { network_confirmation: { confirmed: true, network: apiNetwork, mobileno } } : {}) },
       });
       const order = result.order || {};
       if (order.status === "success") {
