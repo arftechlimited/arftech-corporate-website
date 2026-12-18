@@ -1206,11 +1206,6 @@ async function loadCustomerDataPlans() {
           networkSelect.value = result.network.key;
           populateDataCategoryOptions();
           const category = document.querySelector("#data-category-select");
-          if (window.arftechPreferSmeData === true && category && [...category.options].some(option => option.value === "sme_data")) {
-            category.value = "sme_data";
-            category.dispatchEvent(new Event("change", { bubbles: true }));
-            window.arftechPreferSmeData = false;
-          }
         }
       });
       tabs.append(tab); return card;
