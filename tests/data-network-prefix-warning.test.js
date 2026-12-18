@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { getDataNetworkPrefixWarning } from "../data-network-prefix-warning.js";
 
 test("warns when a common prefix allocation differs from the selected network", () => {
@@ -32,4 +33,12 @@ test("recognizes common prefix hints for each Nigerian network", () => {
   assert.equal(getDataNetworkPrefixWarning({ networkKey: "mtn-data", mobile: "08021234567" })?.hintedNetwork, "Airtel");
   assert.equal(getDataNetworkPrefixWarning({ networkKey: "mtn-data", mobile: "08051234567" })?.hintedNetwork, "Glo");
   assert.equal(getDataNetworkPrefixWarning({ networkKey: "mtn-data", mobile: "08091234567" })?.hintedNetwork, "9mobile");
+});
+
+test("purchase dialog contains the warning and acknowledgement controls used by the confirmation handler", async () => {
+  const source = await readFile(new URL("../account-data-experience.js", import.meta.url), "utf8");
+  assert.match(source, /data-network-warning hidden role="alert"/);
+  assert.match(source, /data-network-ack hidden/);
+  assert.match(source, /data-network-ack-checkbox/);
+  assert.match(source, /data-network-ack-copy/);
 });
