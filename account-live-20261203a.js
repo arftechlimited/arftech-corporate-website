@@ -701,12 +701,21 @@ async function loadCustomerWallet() {
           const title = document.createElement("strong");
           title.textContent = String(tx.description || tx.transaction_type || "Wallet transaction");
           const amount = document.createElement("strong");
-          const sign = tx.direction === "credit" ? "+" : "−";
+          const transactionStatus = String(tx.status || "pending").toLowerCase();
+          const isPosted = transactionStatus === "posted";
+          // Only completed ledger entries are presented as wallet debits/credits.
+          // Failed or pending reservations must not look like completed deductions.
+          const sign = isPosted ? (tx.direction === "credit" ? "+" : "−") : "";
+          amount.className = "wallet-transaction-amount" + (isPosted ? " is-posted" : " is-unposted");
           amount.textContent = sign + money(Number(tx.amount_kobo || 0) / 100, wallet.currency || "NGN");
           head.append(title, amount);
           const meta = document.createElement("p");
+          const statusLabel = transactionStatus === "failed"
+            ? "Failed · no completed debit"
+            : transactionStatus.replaceAll("_", " ");
+          meta.className = "wallet-transaction-meta wallet-transaction-meta-" + transactionStatus.replace(/[^a-z0-9-]/g, "-");
           meta.textContent = [
-            String(tx.status || "pending").replaceAll("_", " "),
+            statusLabel,
             tx.created_at ? new Date(tx.created_at).toLocaleString() : ""
           ].filter(Boolean).join(" · ");
           card.append(head, meta);
