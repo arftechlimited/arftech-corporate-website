@@ -42,7 +42,14 @@ function secretMatches(expected: string, supplied: string | undefined): boolean 
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function createAirtimeDataPricingRouter(db?: PricingQuery) {
+let smeDataSyncInFlight = false;
+let smeDataSyncCompleted = false;
+
+export function createAirtimeDataPricingRouter(
+  db?: PricingQuery,
+  syncSecret?: string,
+  platformFetch: typeof fetch = fetch,
+) {
   const router = Router();
 
   router.get("/admin/airtime-data-pricing/markup-settings", requireAnyRole("super_admin"), async (_req, res) => {
@@ -289,6 +296,57 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
       return res.status(200).json({ id: id.data, status: "approved" });
     } catch {
       return res.status(503).json({ error: "pricing_approval_failed" });
+    }
+  });
+
+  // One-shot, super-admin initiated catalogue sync. The service secret remains server-side.
+  router.post("/admin/airtime-data-pricing/sme-data-proposals/sync", requireAnyRole("super_admin"), async (_req, res) => {
+    if (smeDataSyncCompleted) return res.status(409).json({ error: "sme_data_catalogue_sync_already_completed" });
+    if (smeDataSyncInFlight) return res.status(409).json({ error: "sme_data_catalogue_sync_in_progress" });
+    if (!syncSecret || syncSecret.length < 32) return res.status(503).json({ error: "pricing_sync_service_not_configured" });
+    const base = process.env.ARFTECH_PLATFORM_API_BASE_URL;
+    if (!base) return res.status(503).json({ error: "platform_api_not_configured" });
+    let target: URL;
+    try {
+      target = new URL("/api/internal/sme-data/pricing-proposals/sync", base);
+      if (target.protocol !== "https:" || target.hostname !== "api.arftech.com.ng"
+          || target.pathname !== "/api/internal/sme-data/pricing-proposals/sync"
+          || target.search || target.hash) {
+        return res.status(503).json({ error: "platform_sync_destination_not_allowed" });
+      }
+    } catch {
+      return res.status(503).json({ error: "platform_sync_destination_invalid" });
+    }
+    smeDataSyncInFlight = true;
+    try {
+      const response = await platformFetch(target.toString(), {
+        method: "POST",
+        headers: { "Accept": "application/json", "x-arftech-pricing-key": syncSecret },
+        signal: AbortSignal.timeout(25000),
+        redirect: "error",
+      });
+      const body = await response.json().catch(() => ({})) as Record<string, unknown>;
+      res.setHeader("Cache-Control", "no-store");
+      if (!response.ok) return res.status(response.status >= 500 ? 503 : response.status).json({
+        error: typeof body.error === "string" ? body.error : "sme_data_catalogue_sync_failed",
+      });
+      const summary = {
+        received: Number(body.received ?? 0),
+        proposals_created: Number(body.proposals_created ?? 0),
+        unchanged: Number(body.unchanged ?? 0),
+      };
+      if (![summary.received, summary.proposals_created, summary.unchanged].every(Number.isSafeInteger)
+          || summary.received < 0 || summary.proposals_created < 0 || summary.unchanged < 0
+          || summary.proposals_created + summary.unchanged !== summary.received) {
+        return res.status(502).json({ error: "sme_data_catalogue_sync_response_invalid" });
+      }
+      smeDataSyncCompleted = true;
+      return res.status(200).json({ status: "completed", ...summary });
+    } catch {
+      // Never automatically retry: a timeout may occur after the platform has accepted the sync.
+      return res.status(503).json({ error: "sme_data_catalogue_sync_outcome_unknown", retryAllowed: false });
+    } finally {
+      smeDataSyncInFlight = false;
     }
   });
 
