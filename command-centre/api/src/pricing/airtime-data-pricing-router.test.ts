@@ -404,3 +404,51 @@ test("SME Data proposals require their own canonical key and category markup", a
     assert.equal(inserted, true);
   });
 });
+
+
+test("private SME Data catalogue sync creates pending proposals using saved markup only", async () => {
+  const inserts: Array<{ sql: string; values?: readonly unknown[] }> = [];
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values) => {
+        if (sql.includes("FROM airtime_data_markup_overrides")) return { rows: [] };
+        if (sql.includes("FROM airtime_data_markup_settings")) return { rows: [{ markup_basis_points: 500 }] };
+        if (sql.includes("FROM airtime_data_price_versions")) return { rows: [] };
+        if (sql.includes("INSERT INTO airtime_data_price_versions")) inserts.push({ sql, values });
+        return { rows: [] };
+      } }),
+  };
+  const secret = "sme-data-proposal-sync-secret-minimum-32";
+  await withServer(createInternalAirtimeDataPricingRouter(db as never, secret), undefined, async url => {
+    const denied = await fetch(url + "/sme-data-proposals", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ plans: [{ network: "mtn", planId: "1", providerCostKobo: 21000 }] }),
+    });
+    assert.equal(denied.status, 401);
+    const invalid = await fetch(url + "/sme-data-proposals", {
+      method: "POST", headers: { "content-type": "application/json", "x-arftech-pricing-key": secret },
+      body: JSON.stringify({ plans: [{ network: "mtn", planId: "1", providerCostKobo: 21000, customerPriceKobo: 22000 }] }),
+    });
+    assert.equal(invalid.status, 400);
+    const accepted = await fetch(url + "/sme-data-proposals", {
+      method: "POST", headers: { "content-type": "application/json", "x-arftech-pricing-key": secret },
+      body: JSON.stringify({ plans: [
+        { network: "mtn", planId: "1", providerCostKobo: 21000 },
+        { network: "airtel", planId: "46", providerCostKobo: 35000 },
+      ] }),
+    });
+    assert.equal(accepted.status, 200);
+    const body = await accepted.json() as { received: number; proposals_created: number; unchanged: number };
+    assert.deepEqual(body, { received: 2, proposals_created: 2, unchanged: 0, plans: [
+      { itemKey: "sme-data:mtn:1", status: "pending" },
+      { itemKey: "sme-data:airtel:46", status: "pending" },
+    ] });
+    assert.equal(inserts.length, 2);
+    assert.equal(inserts[0]!.values?.[2], 21000);
+    assert.equal(inserts[0]!.values?.[3], 22050);
+    assert.equal(inserts[1]!.values?.[2], 35000);
+    assert.equal(inserts[1]!.values?.[3], 36750);
+    assert.equal(inserts.every(item => item.values?.[4] === undefined), true);
+  });
+});

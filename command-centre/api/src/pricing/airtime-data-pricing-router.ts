@@ -297,6 +297,91 @@ export function createAirtimeDataPricingRouter(db?: PricingQuery) {
 
 export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSecret?: string) {
   const router = Router();
+  // Trusted platform-to-Command-Centre sync. Supplier costs stay private and every new price starts pending.
+  router.post("/sme-data-proposals", async (req, res) => {
+    if (!syncSecret || syncSecret.length < 32 || !secretMatches(syncSecret, req.header("x-arftech-pricing-key"))) {
+      return res.status(401).json({ error: "invalid_service_pricing_credentials" });
+    }
+    if (!db) return res.status(503).json({ error: "pricing_data_source_not_configured" });
+    const schema = z.object({
+      plans: z.array(z.object({
+        network: z.enum(["mtn", "airtel", "glo", "9mobile"]),
+        planId: z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9._-]+$/),
+        providerCostKobo: z.number().int().positive().max(100_000_000),
+      }).strict()).min(1).max(100),
+    }).strict().refine(value => new Set(value.plans.map(plan => plan.network + ":" + plan.planId.toLowerCase())).size === value.plans.length);
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_sme_data_proposal_batch" });
+    try {
+      const result = await db.transaction(async tx => {
+        const outcomes: Array<{ itemKey: string; status: "pending" | "unchanged" }> = [];
+        for (const plan of parsed.data.plans) {
+          const itemKey = ("sme-data:" + plan.network + ":" + plan.planId).toLowerCase();
+          await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [itemKey]);
+          const overrides = await tx.query<{ markup_basis_points: number | string }>(
+            `SELECT markup_basis_points FROM airtime_data_markup_overrides
+             WHERE category = 'sme_data' AND (
+               (scope_type = 'item' AND scope_key = $1) OR
+               (scope_type = 'network' AND scope_key = $2)
+             )
+             ORDER BY CASE scope_type WHEN 'item' THEN 1 WHEN 'network' THEN 2 ELSE 3 END LIMIT 1`,
+            [itemKey, plan.network],
+          );
+          const configured = overrides.rows[0] ? overrides : await tx.query<{ markup_basis_points: number | string }>(
+            "SELECT markup_basis_points FROM airtime_data_markup_settings WHERE category = 'sme_data'",
+          );
+          const setting = configured.rows[0];
+          if (!setting) throw new Error("sme_data_markup_not_configured");
+          const basisPoints = Number(setting.markup_basis_points);
+          if (!Number.isSafeInteger(basisPoints) || basisPoints < 0 || basisPoints > 100000) throw new Error("invalid_sme_data_markup");
+          const customerPriceKobo = plan.providerCostKobo + Math.floor((plan.providerCostKobo * basisPoints + 5000) / 10000);
+          if (!Number.isSafeInteger(customerPriceKobo) || customerPriceKobo > 100_000_000) throw new Error("sme_data_customer_price_exceeds_limit");
+          const latest = await tx.query<{ status: string; provider_cost_kobo: number | string; customer_price_kobo: number | string }>(
+            `SELECT status, provider_cost_kobo, customer_price_kobo FROM airtime_data_price_versions
+             WHERE item_key = $1 AND status IN ('pending','approved')
+             ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [itemKey],
+          );
+          const current = latest.rows[0];
+          if (current && Number(current.provider_cost_kobo) === plan.providerCostKobo
+              && Number(current.customer_price_kobo) === customerPriceKobo) {
+            outcomes.push({ itemKey, status: "unchanged" });
+            continue;
+          }
+          if (current?.status === "pending") throw new Error("sme_data_pending_proposal_conflict");
+          if (current?.status === "approved") {
+            await tx.query(
+              "UPDATE airtime_data_price_versions SET status = 'superseded' WHERE item_key = $1 AND status = 'approved'",
+              [itemKey],
+            );
+          }
+          await tx.query(
+            `INSERT INTO airtime_data_price_versions
+              (id, item_key, category, provider_cost_kobo, customer_price_kobo, created_by)
+             VALUES ($1::uuid, $2, 'sme_data', $3, $4, 'system:smeapi-catalogue-sync')`,
+            [randomUUID(), itemKey, plan.providerCostKobo, customerPriceKobo],
+          );
+          outcomes.push({ itemKey, status: "pending" });
+        }
+        return outcomes;
+      });
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({
+        received: result.length,
+        proposals_created: result.filter(item => item.status === "pending").length,
+        unchanged: result.filter(item => item.status === "unchanged").length,
+        plans: result,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === "sme_data_pending_proposal_conflict") {
+        return res.status(409).json({ error: "sme_data_pending_proposal_conflict", message: "Resolve the existing pending proposal before syncing a changed supplier cost." });
+      }
+      if (error instanceof Error && error.message === "sme_data_markup_not_configured") {
+        return res.status(409).json({ error: "sme_data_markup_not_configured" });
+      }
+      return res.status(503).json({ error: "sme_data_proposal_sync_failed" });
+    }
+  });
+
   router.get("/", async (req, res) => {
     if (!syncSecret || syncSecret.length < 32 || !secretMatches(syncSecret, req.header("x-arftech-pricing-key"))) {
       return res.status(401).json({ error: "invalid_service_pricing_credentials" });
