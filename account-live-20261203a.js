@@ -1042,6 +1042,7 @@ function ensureDataCheckoutControls() {
     }
     mobile.value = mobileno;
     const confirmed = await window.arftechConfirmData?.({
+      networkKey: selected.network.key,
       networkName: selected.network.label,
       planName: formatDataPlanName(selected.plan.name || selected.plan.code),
       mobileno,
