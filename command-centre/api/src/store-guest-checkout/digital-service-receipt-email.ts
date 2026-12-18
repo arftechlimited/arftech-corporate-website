@@ -52,7 +52,7 @@ export class ResendDigitalServiceReceiptSender implements DigitalServiceReceiptS
     if (receipt.testOnly !== undefined && typeof receipt.testOnly !== "boolean") throw new Error("invalid_digital_service_receipt");
     const paidAt = receipt.testOnly ? "Test delivery — no purchase or payment" : receipt.paidAt ? new Date(receipt.paidAt).toUTCString() : "Payment confirmed";
     const html = "<div style=\"font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17251c\">"
-      + "<div style=\"background:#102b1b;padding:22px;color:white\"><div style=\"font-size:12px;letter-spacing:2px\">ARFTECH</div><h1 style=\"margin:10px 0 0\">Digital service receipt</h1></div>"
+      + "<div style=\"background:#102b1b;padding:22px;color:white\"><div style=\"font-size:12px;letter-spacing:2px\">ArfDigital Service</div><h1 style=\"margin:10px 0 0\">Digital service receipt</h1></div>"
       + "<p>Hello " + escapeHtml(receipt.customerName) + ",</p><p>" + (receipt.testOnly ? "This is a test of ARFTECH digital receipt email delivery. No service was purchased and no payment was taken." : "Your " + escapeHtml(receipt.serviceType.replace("_", " ")) + " purchase has been confirmed.") + "</p>"
       + "<table style=\"width:100%;border-collapse:collapse\">"
       + [["Service", receipt.serviceName], ["Network", receipt.network], ["Recipient", receipt.phone],
@@ -63,7 +63,7 @@ export class ResendDigitalServiceReceiptSender implements DigitalServiceReceiptS
       + "</table><p>" + (receipt.testOnly ? "This test message verifies email delivery only. It is not proof of a purchase or payment." : "This receipt confirms the successful service transaction.") + "</p>"
       + "<p>Thank you,<br><b>ArfDigital Service</b><br>Building practical technology for a connected world</p></div>";
     const text = [
-      receipt.testOnly ? "ARFTECH — TEST ONLY DIGITAL RECEIPT (NO PURCHASE OR PAYMENT)" : "ARFTECH — DIGITAL SERVICE RECEIPT",
+      receipt.testOnly ? "ArfDigital Service — TEST ONLY DIGITAL RECEIPT (NO PURCHASE OR PAYMENT)" : "ArfDigital Service — DIGITAL SERVICE RECEIPT",
       "Service: " + receipt.serviceName,
       "Type: " + receipt.serviceType,
       "Network: " + receipt.network,
