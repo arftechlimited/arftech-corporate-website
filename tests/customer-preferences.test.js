@@ -131,3 +131,15 @@ test("System appearance changes are registered once with modern and legacy brows
   assert.equal(modern.length + legacy.length, 2, "one modern listener and one legacy fallback should be present");
   assert.doesNotMatch(script, /window\.matchMedia\("\(prefers-color-scheme: dark\)"\)\.addEventListener/);
 });
+
+
+test("shared corporate navigation and page headings are translated in every additional language", () => {
+  const phrases = ["Home","About ARFTECH","Our approach","Services","Contact","Quick links","Open navigation","Close navigation","Technology for what comes next.","Designed with purpose. Built for possibility.","WHO WE ARE","WHAT WE DO","GET IN TOUCH"];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("Object.assign(translations."+language+", {");
+    assert.notEqual(start, -1, language+" shared corporate translations must exist");
+    const end = script.indexOf("});", start);
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes('"'+phrase+'"'), language+" missing "+phrase);
+  }
+});
