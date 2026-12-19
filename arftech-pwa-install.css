@@ -1,0 +1,53 @@
+/* Small, fixed install control: does not alter existing page or navigation layout. */
+.arf-pwa-install-button {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: calc(100vw - 28px);
+  padding: 0 15px;
+  border: 1px solid #b8e3c8;
+  border-radius: 999px;
+  background: #126b42;
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(10, 42, 25, .22);
+  font: 700 13px/1.1 inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.arf-pwa-install-button:hover { background: #0e5836; }
+.arf-pwa-install-button:focus-visible { outline: 3px solid #f2b544; outline-offset: 3px; }
+.arf-pwa-install-button svg { width: 17px; height: 17px; flex: 0 0 17px; }
+.arf-pwa-install-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid #dce7df;
+  border-radius: 18px;
+  color: #17221b;
+  background: #fff;
+  box-shadow: 0 24px 80px rgba(0,0,0,.28);
+}
+.arf-pwa-install-dialog::backdrop { background: rgba(7, 17, 11, .58); }
+.arf-pwa-install-dialog h2 { margin: 0 0 10px; font: 800 21px/1.2 system-ui, sans-serif; }
+.arf-pwa-install-dialog p { margin: 0 0 18px; color: #536158; font: 400 15px/1.55 system-ui, sans-serif; }
+.arf-pwa-dialog-close {
+  min-height: 42px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 9px;
+  background: #126b42;
+  color: #fff;
+  font: 700 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+@media (max-width: 420px) {
+  .arf-pwa-install-button { min-height: 42px; padding: 0 12px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arf-pwa-install-button { scroll-behavior: auto; }
+}
