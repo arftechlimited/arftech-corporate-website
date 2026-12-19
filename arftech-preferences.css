@@ -225,3 +225,71 @@ html[data-arf-theme="dark"] .service-filter select{background:#111a14!important;
   .arftech-preferences{width:calc(100% - 20px);justify-content:flex-end;margin:6px auto 10px}
 }
 html[dir="rtl"] .arftech-preferences{direction:rtl}
+
+
+/* Text-only, persistent customer preference links: no buttons, pills or header space. */
+.arftech-preferences{
+  position:fixed!important;
+  top:auto!important;
+  right:14px!important;
+  bottom:10px!important;
+  left:auto!important;
+  z-index:1000!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+  gap:7px!important;
+  width:auto!important;
+  max-width:calc(100% - 20px)!important;
+  margin:0!important;
+  padding:3px 0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:#087a42!important;
+  font:600 11px/1.4 "DM Sans",Arial,sans-serif!important;
+}
+.arf-pref-control{
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:3px!important;
+  min-height:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  color:inherit!important;
+}
+.arf-pref-control select{
+  max-width:100px!important;
+  padding:0 1px!important;
+  border:0!important;
+  border-radius:0!important;
+  outline-offset:3px!important;
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  background:transparent!important;
+  color:inherit!important;
+  font:inherit!important;
+  text-decoration:underline;
+  text-decoration-color:rgba(8,122,66,.42);
+  text-underline-offset:3px;
+  cursor:pointer;
+}
+.arf-pref-control select:focus-visible{outline:2px solid #16834c!important}
+.arf-pref-separator{opacity:.55}
+html[data-arf-theme="dark"] .arftech-preferences{color:#b7e8c8!important}
+html[data-arf-theme="dark"] .arf-pref-control,
+html[data-arf-theme="dark"] .arf-pref-control select{background:transparent!important;color:inherit!important}
+@media(max-width:600px){
+  .arftech-preferences{
+    right:9px!important;
+    bottom:7px!important;
+    gap:5px!important;
+    font-size:10px!important;
+  }
+  .arf-pref-control select{max-width:78px!important}
+}
+html[dir="rtl"] .arftech-preferences{right:auto!important;left:14px!important}
+@media(max-width:600px){html[dir="rtl"] .arftech-preferences{left:9px!important;right:auto!important}}
