@@ -36,7 +36,7 @@ test('Authenticated customer name and wallet balance share the existing compact 
   const calls = []
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
     status:200, contentType:'application/javascript',
-    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>({data:{user:{name:"Ada Customer"}}})}}'
+    body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"wallet-e2e-token",adapter:{getSession:async()=>({data:{user:{name:"Ada Customer"}}})}}}'
   }))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(), url=new URL(req.url())
@@ -71,7 +71,7 @@ test('Guest sees no customer name and existing sign-in wallet state', async () =
   const page = await browser.newPage()
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
     status:200, contentType:'application/javascript',
-    body:'export function createAuthClient(){return {getJWTToken:async()=>"",getSession:async()=>({data:{user:null}})}}'
+    body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"",adapter:{getSession:async()=>({data:{user:null}})}}}'
   }))
   await page.route('https://catalogue-api.arftech.com.ng/**', route => route.fulfill({status:200,contentType:'application/json',body:'{"products":[]}'}))
   await page.goto(base+'/store.html')
@@ -86,7 +86,7 @@ test('Signed-in customer keeps their name and sees unavailable state when wallet
   const page = await browser.newPage()
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
     status:200, contentType:'application/javascript',
-    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>({data:{user:{name:"Ada Customer"}}})}}'
+    body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"wallet-e2e-token",adapter:{getSession:async()=>({data:{user:{name:"Ada Customer"}}})}}}'
   }))
   await page.route('https://api.arftech.com.ng/**', route => route.fulfill({
     status:500,
@@ -108,7 +108,7 @@ test('Wallet balance still loads when optional session profile lookup hangs', as
   const page = await browser.newPage()
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
     status:200, contentType:'application/javascript',
-    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>new Promise(()=>{})}}'
+    body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"wallet-e2e-token",adapter:{getSession:async()=>new Promise(()=>{})}}}'
   }))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request()
