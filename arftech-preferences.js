@@ -748,55 +748,109 @@
     if (document.body) translateRoot(document.body);
   };
   const preferenceLabels = {
-    en: { theme:"Theme", language:"Language", system:"System", light:"Light", dark:"Dark", themeAria:"Colour theme", languageAria:"Language" },
-    fr: { theme:"Thème", language:"Langue", system:"Système", light:"Clair", dark:"Sombre", themeAria:"Thème de couleur", languageAria:"Langue" },
-    ha: { theme:"Jigo", language:"Harshe", system:"Na'ura", light:"Haske", dark:"Duhu", themeAria:"Jigon launi", languageAria:"Harshe" },
-    yo: { theme:"Àwọ̀", language:"Èdè", system:"Ètò", light:"Fẹ́ẹ́rẹ́", dark:"Dúdú", themeAria:"Àwọ̀ ìfihàn", languageAria:"Èdè" },
-    ig: { theme:"Agba", language:"Asụsụ", system:"Sistemu", light:"Ìhè", dark:"Ọchịchịrị", themeAria:"Agba ngosi", languageAria:"Asụsụ" },
-    ar: { theme:"المظهر", language:"اللغة", system:"تلقائي", light:"فاتح", dark:"داكن", themeAria:"مظهر الألوان", languageAria:"اللغة" }
+    en: { language:"Language", system:"System", light:"Light", dark:"Dark", themeAria:"Colour theme", languageAria:"Language" },
+    fr: { language:"Langue", system:"Système", light:"Clair", dark:"Sombre", themeAria:"Thème de couleur", languageAria:"Langue" },
+    ha: { language:"Harshe", system:"Na'ura", light:"Haske", dark:"Duhu", themeAria:"Jigon launi", languageAria:"Harshe" },
+    yo: { language:"Èdè", system:"Ètò", light:"Fẹ́ẹ́rẹ́", dark:"Dúdú", themeAria:"Àwọ̀ ìfihàn", languageAria:"Èdè" },
+    ig: { language:"Asụsụ", system:"Sistemu", light:"Ìhè", dark:"Ọchịchịrị", themeAria:"Agba ngosi", languageAria:"Asụsụ" },
+    ar: { language:"اللغة", system:"تلقائي", light:"فاتح", dark:"داكن", themeAria:"مظهر الألوان", languageAria:"اللغة" }
   };
   const applyPreferenceLabels = () => {
     const host = document.getElementById("arftech-preferences");
     if (!host) return;
     const labels = preferenceLabels[preferences.language] || preferenceLabels.en;
-    host.querySelector(".arf-pref-label")?.replaceChildren(document.createTextNode(labels.language));
-    const theme = host.querySelector("[data-theme]");
-    if (theme) {
-      theme.setAttribute("aria-label", labels.themeAria);
-      theme.textContent = `${labels.theme}: ${labels[preferences.theme]}`;
-      theme.setAttribute("title", labels.themeAria);
+    const themeLink = host.querySelector("[data-theme-trigger]");
+    if (themeLink) {
+      themeLink.textContent = labels[preferences.theme];
+      themeLink.setAttribute("aria-label", `${labels.themeAria}: ${labels[preferences.theme]}`);
+      themeLink.setAttribute("title", labels.themeAria);
     }
-    host.querySelector("[data-language]")?.setAttribute("aria-label", labels.languageAria);
+    const languageLink = host.querySelector("[data-language-trigger]");
+    if (languageLink) {
+      languageLink.textContent = labels.language;
+      languageLink.setAttribute("aria-label", labels.languageAria);
+      languageLink.setAttribute("title", labels.languageAria);
+    }
+    host.querySelector("[data-theme-options]")?.querySelectorAll("[data-theme-option]").forEach(link => {
+      const mode = link.dataset.themeOption;
+      link.textContent = labels[mode];
+      link.setAttribute("aria-checked", String(preferences.theme === mode));
+    });
+    host.querySelector("[data-language-options]")?.querySelectorAll("[data-language-option]").forEach(link => {
+      const language = LANGUAGES.find(([code]) => code === link.dataset.languageOption);
+      if (language) link.textContent = language[1];
+      link.setAttribute("aria-checked", String(preferences.language === link.dataset.languageOption));
+    });
     host.dir = preferences.language === "ar" ? "rtl" : "ltr";
   };
 
   const mount = () => {
     if (document.getElementById("arftech-preferences")) return;
-    const host = document.createElement("div");
+    const host = document.createElement("nav");
     host.id = "arftech-preferences";
     host.className = "arftech-preferences";
+    host.setAttribute("aria-label", "Display preferences");
     host.innerHTML = `
       <span class="arf-pref-control arf-pref-theme-control">
-        <button type="button" data-theme class="arf-pref-theme-button" aria-label="Switch colour theme">Theme: System</button>
+        <a href="#" data-theme-trigger aria-haspopup="true" aria-expanded="false">System</a>
+        <span class="arf-pref-menu" data-theme-options role="menu" aria-label="Colour theme">
+          <a href="#" role="menuitemradio" aria-checked="true" data-theme-option="system">System</a>
+          <a href="#" role="menuitemradio" aria-checked="false" data-theme-option="light">Light</a>
+          <a href="#" role="menuitemradio" aria-checked="false" data-theme-option="dark">Dark</a>
+        </span>
       </span>
       <span class="arf-pref-separator" aria-hidden="true">·</span>
-      <span class="arf-pref-control"><span class="arf-pref-label">Language:</span>
-        <select data-language aria-label="Language">
-          ${LANGUAGES.map(([code, name]) => `<option value="${code}">${name}</option>`).join("")}
-        </select>
+      <span class="arf-pref-control arf-pref-language-control">
+        <a href="#" data-language-trigger aria-haspopup="true" aria-expanded="false">Language</a>
+        <span class="arf-pref-menu arf-pref-language-menu" data-language-options role="menu" aria-label="Language">
+          ${LANGUAGES.map(([code, name]) => `<a href="#" role="menuitemradio" aria-checked="${preferences.language === code}" data-language-option="${code}">${name}</a>`).join("")}
+        </span>
       </span>`;
-    // The announcement strip is outside the navigation flex layout, so the
-    // controls cannot displace the brand, menu button, or navigation links.
+    // Kept outside the page layout: these text links never take space from
+    // navigation, content, checkout, wallet actions or the install prompt.
     document.body.append(host);
-    host.querySelector("[data-language]").value = preferences.language;
     applyPreferenceLabels();
-    host.querySelector("[data-theme]").addEventListener("click", () => {
-      const modes = ["system", "light", "dark"];
-      preferences.theme = modes[(modes.indexOf(preferences.theme) + 1) % modes.length];
-      save(); applyTheme(); applyPreferenceLabels();
+
+    const closeMenus = except => {
+      host.querySelectorAll(".arf-pref-control.is-open").forEach(control => {
+        if (control !== except) {
+          control.classList.remove("is-open");
+          control.querySelector("[aria-haspopup]")?.setAttribute("aria-expanded", "false");
+        }
+      });
+    };
+    host.querySelectorAll("[data-theme-trigger], [data-language-trigger]").forEach(link => {
+      link.addEventListener("click", event => {
+        event.preventDefault();
+        const control = link.closest(".arf-pref-control");
+        const opening = !control.classList.contains("is-open");
+        closeMenus(control);
+        control.classList.toggle("is-open", opening);
+        link.setAttribute("aria-expanded", String(opening));
+      });
     });
-    host.querySelector("[data-language]").addEventListener("change", event => {
-      preferences.language = event.target.value; save(); applyLanguage();
+    host.querySelectorAll("[data-theme-option]").forEach(link => {
+      link.addEventListener("click", event => {
+        event.preventDefault();
+        preferences.theme = link.dataset.themeOption;
+        save(); applyTheme(); applyPreferenceLabels(); closeMenus();
+      });
+    });
+    host.querySelectorAll("[data-language-option]").forEach(link => {
+      link.addEventListener("click", event => {
+        event.preventDefault();
+        preferences.language = link.dataset.languageOption;
+        save(); applyLanguage(); closeMenus();
+      });
+    });
+    document.addEventListener("click", event => {
+      if (!host.contains(event.target)) closeMenus();
+    });
+    host.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        closeMenus();
+        host.querySelector("[aria-haspopup][aria-expanded='true']")?.focus();
+      }
     });
   };
   const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -837,7 +891,7 @@
       if (next.language && LANGUAGES.some(([code]) => code === next.language)) preferences.language = next.language;
       save(); applyTheme(); applyLanguage();
       const ui = document.getElementById("arftech-preferences");
-      if (ui) { applyPreferenceLabels(); ui.querySelector("[data-language]").value = preferences.language; }
+      if (ui) applyPreferenceLabels();
     }
   });
 })();
