@@ -306,10 +306,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
             }
           }
           const result = await tx.query<{
-            id: string; name: string; unit_price: string; stock_quantity: number;
+            id: string; name: string; specifications: Record<string, unknown> | null; unit_price: string; stock_quantity: number;
             location_id: string; state: string; city: string; stock_location: string; dispatch_point: string; free_shipping:boolean;
           }>(
-            `SELECT p.id,p.name,l.unit_price::text AS unit_price,l.stock_quantity,
+            `SELECT p.id,p.name,p.specifications,l.unit_price::text AS unit_price,l.stock_quantity,
                     l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point,l.free_shipping
              FROM public.catalogue_products p
              JOIN public.organisations o ON o.id=p.organisation_id
@@ -331,6 +331,12 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           );
           const product = result.rows[0];
           if (!product) throw Object.assign(new Error("arftech_dispatch_location_unavailable"), { statusCode: 409 });
+          const specifications = product.specifications && typeof product.specifications === "object" ? product.specifications : {};
+          const customerMinimumOrder = Number.isInteger(Number(specifications.customerMinimumOrder)) && Number(specifications.customerMinimumOrder) >= 1
+            ? Number(specifications.customerMinimumOrder) : 1;
+          if (requested.quantity < customerMinimumOrder) {
+            throw Object.assign(new Error("minimum_order_quantity_not_met: " + customerMinimumOrder), { statusCode: 400 });
+          }
           const unitPriceKobo = toKobo(product.unit_price);
           if (!Number.isSafeInteger(Number(product.stock_quantity)) || Number(product.stock_quantity) < requested.quantity) {
             throw Object.assign(new Error("insufficient_stock"), { statusCode: 409 });
