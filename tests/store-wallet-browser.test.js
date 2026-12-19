@@ -104,11 +104,11 @@ test('Signed-in customer keeps their name and sees unavailable state when wallet
   await page.close()
 })
 
-test('Wallet balance still loads when optional session profile lookup fails', async () => {
+test('Wallet balance still loads when optional session profile lookup hangs', async () => {
   const page = await browser.newPage()
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
     status:200, contentType:'application/javascript',
-    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>{throw new Error("Session profile unavailable")}}}'
+    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>new Promise(()=>{})}}'
   }))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request()
