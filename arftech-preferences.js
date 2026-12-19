@@ -891,7 +891,7 @@
       if (next.language && LANGUAGES.some(([code]) => code === next.language)) preferences.language = next.language;
       save(); applyTheme(); applyLanguage();
       const ui = document.getElementById("arftech-preferences");
-      if (ui) { applyPreferenceLabels(); ui.querySelector("[data-language]").value = preferences.language; }
+      if (ui) applyPreferenceLabels();
     }
   });
 })();
