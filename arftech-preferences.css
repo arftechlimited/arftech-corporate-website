@@ -203,3 +203,11 @@ html[data-arf-theme="dark"] .customer-service-dialog::backdrop,
 html[data-arf-theme="dark"] .store-checkout-dialog::backdrop{
   background:rgba(0,0,0,.78);
 }
+
+
+/* Keep the bottom-left preferences clear of the bottom-right install action on narrow screens. */
+@media(max-width:420px){
+  .arftech-preferences{
+    bottom:max(62px,calc(env(safe-area-inset-bottom) + 58px));
+  }
+}
