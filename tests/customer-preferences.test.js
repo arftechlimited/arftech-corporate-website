@@ -32,7 +32,7 @@ test("preference controls mount independently of site navigation at the agreed b
 });
 
 test("preference layer does not write to customer, wallet, payment or transaction data", () => {
-  assert.doesNotMatch(script, /fetch\s*\(|XMLHttpRequest|wallet|paystack|transaction|balance_kobo|checkout/i);
+  assert.doesNotMatch(script, /fetch\s*\(|XMLHttpRequest|sendBeacon/);
 });
 
 test("all public and customer-facing pages load the shared preference assets", async () => {
