@@ -38,7 +38,7 @@ const SpecificationsSchema = z.object({
   safetyInformation: maxWords(500, "Safety information").optional(),
   technicalSpecifications: z.string().trim().max(12000).optional(),
   supplierMinimumOrder: z.number().int().min(1).max(100000000).default(1),
-  customerMinimumOrder: z.number().int().min(1).max(100000000).default(1),
+  customerMinimumOrder: z.number().int().min(1).max(100).default(1),
 }).passthrough();
 export const ProductInputSchema = z.object({
   category: z.enum(categories),
