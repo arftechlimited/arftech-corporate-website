@@ -650,7 +650,8 @@
     }
   });
   const observeTranslations = () => translationObserver.observe(document.body, {
-    childList: true, characterData: true, subtree: true
+    childList: true, characterData: true, attributes: true,
+    attributeFilter: ["placeholder", "aria-label", "title"], subtree: true
   });
   if (document.body) observeTranslations();
   else document.addEventListener("DOMContentLoaded", observeTranslations, { once: true });
