@@ -32,6 +32,7 @@
     document.documentElement.dir = preferences.language === "ar" ? "rtl" : "ltr";
     document.documentElement.dataset.arfLanguage = preferences.language;
     refreshTranslations();
+    applyPreferenceLabels();
     document.dispatchEvent(new CustomEvent("arftech:languagechange", { detail: { language: preferences.language } }));
   };
 
@@ -192,6 +193,29 @@
   const refreshTranslations = () => {
     if (document.body) translateRoot(document.body);
   };
+  const preferenceLabels = {
+    en: { theme:"Theme", language:"Language", system:"System", light:"Light", dark:"Dark", themeAria:"Colour theme" },
+    fr: { theme:"Thème", language:"Langue", system:"Système", light:"Clair", dark:"Sombre", themeAria:"Thème de couleur" },
+    ha: { theme:"Jigo", language:"Harshe", system:"Na'ura", light:"Haske", dark:"Duhu", themeAria:"Jigon launi" },
+    yo: { theme:"Àwọ̀", language:"Èdè", system:"Ètò", light:"Fẹ́ẹ́rẹ́", dark:"Dúdú", themeAria:"Àwọ̀ ìfihàn" },
+    ig: { theme:"Agba", language:"Asụsụ", system:"Sistemu", light:"Ìhè", dark:"Ọchịchịrị", themeAria:"Agba ngosi" },
+    ar: { theme:"المظهر", language:"اللغة", system:"تلقائي", light:"فاتح", dark:"داكن", themeAria:"مظهر الألوان" }
+  };
+  const applyPreferenceLabels = () => {
+    const host = document.getElementById("arftech-preferences");
+    if (!host) return;
+    const labels = preferenceLabels[preferences.language] || preferenceLabels.en;
+    host.querySelector(".arf-pref-label")?.replaceChildren(document.createTextNode(labels.theme));
+    host.querySelectorAll(".arf-pref-label")[1]?.replaceChildren(document.createTextNode(labels.language));
+    const theme = host.querySelector("[data-theme]");
+    if (theme) {
+      theme.setAttribute("aria-label", labels.themeAria);
+      theme.querySelector('[value="system"]').textContent = labels.system;
+      theme.querySelector('[value="light"]').textContent = labels.light;
+      theme.querySelector('[value="dark"]').textContent = labels.dark;
+    }
+    host.dir = preferences.language === "ar" ? "rtl" : "ltr";
+  };
 
   const mount = () => {
     if (document.getElementById("arftech-preferences")) return;
@@ -218,6 +242,7 @@
     else document.body.prepend(host);
     host.querySelector("[data-theme]").value = preferences.theme;
     host.querySelector("[data-language]").value = preferences.language;
+    applyPreferenceLabels();
     host.querySelector("[data-theme]").addEventListener("change", event => {
       preferences.theme = event.target.value; save(); applyTheme();
     });
