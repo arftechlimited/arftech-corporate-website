@@ -155,3 +155,15 @@ test("critical live checkout, address, wallet and account feedback has translati
     for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
   }
 });
+
+
+test("live service-centre pricing and identity-consent feedback is translated in every additional language", () => {
+  const phrases = ["Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.","Checking current provider pricing…","Secure customer session is still loading. Please reopen this service.","Provider catalogue price (not final charge):","Live modification options not confirmed for this account.","Price or account eligibility not confirmed yet.","Live service pricing checked. No identity details were submitted and no wallet charge was made.","Live pricing unavailable. No request or charge was made.","Could not load provider pricing.","Browse approved Regular and SME data plans","Select a network and enter the recipient and amount.","Electricity and cable TV self-service options.","Education PINs and other supported education products.","Choose a self-service option or submit a request for an assisted identity service.","Prepaid and postpaid electricity tokens and bill payments.","Fee confirmation will appear after the live provider price is confirmed.","A single provider catalogue price is not available. You cannot proceed yet.","Verify your NIN details with your explicit consent.","Verify your BVN details with your explicit consent.","Choose an eligible NIN slip format after successful verification.","Requires your NIMC enrolment tracking ID.","Available options and fees depend on the supported banking pipeline."];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("Object.assign(translations."+language+", {", script.indexOf("Live service-centre pricing"));
+    assert.notEqual(start, -1, language+" service-centre translations must exist");
+    const end = script.indexOf("});", start);
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
+  }
+});
