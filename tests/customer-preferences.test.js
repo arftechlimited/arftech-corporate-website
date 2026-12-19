@@ -56,7 +56,7 @@ test("customer commerce and service controls have translations in every supporte
 });
 
 test("language switching restores source phrases and observes live text updates", () => {
-  assert.match(script, /else node\.nodeValue = original/);
+  assert.match(script, /const translated = dictionary\[phrase\] \? match\[1\] \+ dictionary\[phrase\] \+ match\[3\] : original/);
   assert.match(script, /else el\.setAttribute\(attr, original\)/);
   assert.match(script, /characterData:\s*true/);
   assert.match(script, /record\.type === "characterData"/);
