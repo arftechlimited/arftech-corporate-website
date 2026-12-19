@@ -123,3 +123,11 @@ test("System theme follows live operating-system appearance changes without over
   assert.match(script, /systemTheme\.addEventListener\("change", onSystemThemeChange\)/);
   assert.match(script, /systemTheme\.addListener\(onSystemThemeChange\)/);
 });
+
+
+test("System appearance changes are registered once with modern and legacy browser support", () => {
+  const modern = script.match(/systemTheme\.addEventListener\("change", onSystemThemeChange\)/g) || [];
+  const legacy = script.match(/systemTheme\.addListener\(onSystemThemeChange\)/g) || [];
+  assert.equal(modern.length + legacy.length, 2, "one modern listener and one legacy fallback should be present");
+  assert.doesNotMatch(script, /window\.matchMedia\("\(prefers-color-scheme: dark\)"\)\.addEventListener/);
+});
