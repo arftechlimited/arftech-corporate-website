@@ -28,7 +28,7 @@ import { capturePaystackWebhookRawBody } from "./store-guest-checkout/paystack-s
 import type { NotificationRepository } from "./notifications/contracts.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
-export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler, providerAccountsRouter?: RequestHandler, supplierCatalogueRouter?: RequestHandler, airtimeDataPricingRouter?: RequestHandler, internalAirtimeDataPricingRouter?: RequestHandler, customerShippingAddressesRouter?: RequestHandler, arewaReadinessRouter?: RequestHandler) {
+export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler, providerAccountsRouter?: RequestHandler, supplierCatalogueRouter?: RequestHandler, airtimeDataPricingRouter?: RequestHandler, internalAirtimeDataPricingRouter?: RequestHandler, customerShippingAddressesRouter?: RequestHandler, arewaReadinessRouter?: RequestHandler, promotionalAdminRouter?: RequestHandler, publicPromotionalRouter?: RequestHandler) {
   const app = express();
 
   // Correlate failures across the browser, API and Cloudflare without logging request bodies or credentials.
@@ -89,7 +89,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   });
 
   // Public storefront catalogue exposes approved and published products only.
-  if (publicCatalogueRouter) app.use("/public", cors({
+  if (publicPromotionalRouter) app.use("/public", cors({\n    origin: (origin, callback) => {\n      if (!origin || ["https://arftech.com.ng", "https://www.arftech.com.ng"].includes(origin)) callback(null, true);\n      else callback(null, false);\n    },\n    methods: ["GET", "HEAD", "OPTIONS"],\n    allowedHeaders: ["Accept"],\n    maxAge: 600,\n  }), publicPromotionalRouter);\n\n  if (publicCatalogueRouter) app.use("/public", cors({
     origin: (origin, callback) => {
       if (!origin || ["https://arftech.com.ng", "https://www.arftech.com.ng"].includes(origin)) callback(null, true);
       else callback(null, false);
@@ -154,7 +154,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (supplierCatalogueRouter) app.use("/api", supplierCatalogueRouter);
   if (auditAdministrationRouter) app.use("/api/admin", auditAdministrationRouter);
   if (customerShippingAddressesRouter) app.use("/api/admin/customer-shipping-addresses", customerShippingAddressesRouter);
-  if (arewaReadinessRouter) app.use("/api/admin", arewaReadinessRouter);
+  if (arewaReadinessRouter) app.use("/api/admin", arewaReadinessRouter);\n  if (promotionalAdminRouter) app.use("/api/admin", promotionalAdminRouter);
 
   app.get("/api/admin/production-readiness", requireAnyRole("super_admin", "executive"), async (_req, res) => {
     const report = evaluateProductionReadiness(process.env);
