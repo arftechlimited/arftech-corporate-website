@@ -271,6 +271,16 @@
       preferences.language = event.target.value; save(); applyLanguage();
     });
   };
+  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+  // Keep System mode in sync when the device appearance changes while the page is open.
+  const onSystemThemeChange = () => {
+    if (preferences.theme === "system") applyTheme();
+  };
+  if (typeof systemTheme.addEventListener === "function") {
+    systemTheme.addEventListener("change", onSystemThemeChange);
+  } else if (typeof systemTheme.addListener === "function") {
+    systemTheme.addListener(onSystemThemeChange);
+  }
   applyTheme();
   applyLanguage();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
