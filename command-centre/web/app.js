@@ -2323,7 +2323,7 @@ function promotionalPostsView(){
  '<label>Poster headline<input name="title" maxlength="160" required placeholder="Your announcement headline"></label>'+
  '<label>Supporting text<textarea name="body" maxlength="1600" rows="3" placeholder="Short details about this promotion or announcement"></textarea></label>'+
  '<div class="promo-admin-fields"><label>Content type<select name="mediaType"><option value="image">Image</option><option value="video">Video</option><option value="animation">Animation / GIF</option><option value="text">Text only</option></select></label>'+
- '<label>Media URL (public HTTPS)<input name="mediaUrl" type="url" maxlength="2048" placeholder="https://..."></label>'+
+ '<label>Upload image, video or animation<input name="mediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime"></label><input name="mediaUrl" type="hidden"><small class="promo-upload-help">Images up to 15 MB; videos up to 50 MB. GIF animation is supported.</small>'+
  '<label>Poster destination link<input name="destinationUrl" type="url" maxlength="2048" placeholder="https://arftech.com.ng/..."></label>'+
  '<label>Button label<input name="buttonLabel" maxlength="48" placeholder="Learn more"></label>'+
  '<label>Image description<input name="imageAlt" maxlength="240" placeholder="Describe the poster image"></label>'+
@@ -2361,10 +2361,36 @@ async function loadPromotionalPosts(){
  }catch(error){host.innerHTML='<div class="empty-state">Could not load posters: '+esc(error.message)+'</div>';}
 }
 function resetPromotionalForm(){
- const form=$("#promotionalPostForm");if(!form)return;form.reset();form.elements.displayOrder.value="0";editingPromotionalPostId=null;$("#promoFormTitle").textContent="Create a poster";$("#savePromotionalPost").textContent="Save poster";$("#cancelPromotionalEdit").hidden=true;$("#promotionalPostFeedback").textContent="";renderPromotionalPreview();
+ const form=$("#promotionalPostForm");if(!form)return;form.reset();form.elements.mediaUrl.value="";form.elements.displayOrder.value="0";editingPromotionalPostId=null;$("#promoFormTitle").textContent="Create a poster";$("#savePromotionalPost").textContent="Save poster";$("#cancelPromotionalEdit").hidden=true;$("#promotionalPostFeedback").textContent="";renderPromotionalPreview();
 }
 document.addEventListener("input",event=>{if(event.target.closest("#promotionalPostForm"))renderPromotionalPreview();});
-document.addEventListener("change",event=>{if(event.target.closest("#promotionalPostForm")){const form=$("#promotionalPostForm");if(form){const media=form.elements.mediaType;form.elements.mediaUrl.disabled=media.value==="text";if(media.value==="text")form.elements.mediaUrl.value="";}renderPromotionalPreview();}});
+async function uploadPromotionalPostMedia(file){
+ const form=$("#promotionalPostForm"),feedback=$("#promotionalPostFeedback"),button=$("#savePromotionalPost");
+ if(!form||!file)return;
+ const allowed=["image/jpeg","image/png","image/webp","image/avif","image/gif","video/mp4","video/webm","video/quicktime"];
+ if(!allowed.includes(file.type)){feedback.textContent="Choose a supported image, GIF or video file.";form.elements.mediaFile.value="";return;}
+ const max=file.type.startsWith("video/")?50*1024*1024:15*1024*1024;
+ if(file.size>max){feedback.textContent="This file is too large for the selected media type.";form.elements.mediaFile.value="";return;}
+ button.disabled=true;feedback.textContent="Uploading media securely…";
+ try{
+  const response=await fetch("/api/admin/promotional-posts/media",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream","X-Media-Content-Type":file.type,"Accept":"application/json"},body:file});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.mediaUrl)throw new Error(data.message||data.error||"Media upload failed.");
+  form.elements.mediaUrl.value=data.mediaUrl;
+  form.elements.mediaType.value=file.type.startsWith("video/")?"video":file.type==="image/gif"?"animation":"image";
+  feedback.textContent="Media uploaded and ready to publish.";
+  renderPromotionalPreview();
+ }catch(error){feedback.textContent=error.message;form.elements.mediaUrl.value="";}
+ finally{button.disabled=false;}
+}
+document.addEventListener("change",event=>{
+ if(!event.target.closest("#promotionalPostForm"))return;
+ const form=$("#promotionalPostForm");if(!form)return;
+ if(event.target.name==="mediaFile"){const file=event.target.files&&event.target.files[0];if(file)uploadPromotionalPostMedia(file);return;}
+ const media=form.elements.mediaType;
+ if(media.value==="text"){form.elements.mediaUrl.value="";form.elements.mediaFile.value="";}
+ renderPromotionalPreview();
+});
 document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("#promotionalPostForm"))return;event.preventDefault();
  const feedback=$("#promotionalPostFeedback"),button=$("#savePromotionalPost");button.disabled=true;feedback.textContent="Saving…";
@@ -2374,7 +2400,7 @@ document.addEventListener("submit",async event=>{
 document.addEventListener("click",async event=>{
  if(event.target.closest("#refreshPromotionalPosts")){loadPromotionalPosts();return;}
  if(event.target.closest("#cancelPromotionalEdit")){resetPromotionalForm();return;}
- const edit=event.target.closest("[data-promo-edit]");if(edit){const p=promotionalPostCache.find(x=>x.id===edit.dataset.promoEdit);if(!p)return;const f=$("#promotionalPostForm");editingPromotionalPostId=p.id;for(const [key,value] of Object.entries({title:p.title,body:p.body,mediaType:p.mediaType,mediaUrl:p.mediaUrl||"",destinationUrl:p.destinationUrl||"",buttonLabel:p.buttonLabel||"",imageAlt:p.imageAlt||"",mediaFit:p.mediaFit,status:p.status,displayOrder:p.displayOrder,startsAt:p.startsAt?new Date(p.startsAt).toISOString().slice(0,16):"",endsAt:p.endsAt?new Date(p.endsAt).toISOString().slice(0,16):""})){if(f.elements[key])f.elements[key].value=value;}f.elements.mediaUrl.disabled=p.mediaType==="text";$("#promoFormTitle").textContent="Edit poster";$("#savePromotionalPost").textContent="Update poster";$("#cancelPromotionalEdit").hidden=false;renderPromotionalPreview();f.scrollIntoView({behavior:"smooth",block:"start"});return;}
+ const edit=event.target.closest("[data-promo-edit]");if(edit){const p=promotionalPostCache.find(x=>x.id===edit.dataset.promoEdit);if(!p)return;const f=$("#promotionalPostForm");editingPromotionalPostId=p.id;for(const [key,value] of Object.entries({title:p.title,body:p.body,mediaType:p.mediaType,mediaUrl:p.mediaUrl||"",destinationUrl:p.destinationUrl||"",buttonLabel:p.buttonLabel||"",imageAlt:p.imageAlt||"",mediaFit:p.mediaFit,status:p.status,displayOrder:p.displayOrder,startsAt:p.startsAt?new Date(p.startsAt).toISOString().slice(0,16):"",endsAt:p.endsAt?new Date(p.endsAt).toISOString().slice(0,16):""})){if(f.elements[key])f.elements[key].value=value;}f.elements.mediaUrl.value=p.mediaUrl||"";f.elements.mediaUrl.disabled=p.mediaType==="text";$("#promoFormTitle").textContent="Edit poster";$("#savePromotionalPost").textContent="Update poster";$("#cancelPromotionalEdit").hidden=false;renderPromotionalPreview();f.scrollIntoView({behavior:"smooth",block:"start"});return;}
  const status=event.target.closest("[data-promo-status]");if(status){status.disabled=true;try{const p=promotionalPostCache.find(x=>x.id===status.dataset.promoStatus);if(p){await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"PATCH",body:JSON.stringify({...p,status:status.dataset.nextStatus})});await loadPromotionalPosts();}}catch(error){alert(error.message);}finally{status.disabled=false;}return;}
  const del=event.target.closest("[data-promo-delete]");if(del){const p=promotionalPostCache.find(x=>x.id===del.dataset.promoDelete);if(!p||!confirm("Delete this promotional post?"))return;del.disabled=true;try{await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"DELETE"});await loadPromotionalPosts();}catch(error){alert(error.message);}finally{del.disabled=false;}}
 });

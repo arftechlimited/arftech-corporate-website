@@ -32,3 +32,18 @@ export function createCommandCentreUnavailableResponse(): Response {
     { status: 503, headers: { "Cache-Control": "no-store" } },
   );
 }
+
+
+export interface PromotionalR2Bucket {
+  put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: {
+    httpMetadata?: { contentType?: string; cacheControl?: string };
+    customMetadata?: Record<string,string>;
+  }): Promise<unknown>;
+}
+let promotionalMediaBucket: PromotionalR2Bucket | undefined;
+export function setPromotionalMediaBucket(bucket: PromotionalR2Bucket | undefined): void {
+  promotionalMediaBucket = bucket;
+}
+export function getPromotionalMediaBucket(): PromotionalR2Bucket | undefined {
+  return promotionalMediaBucket;
+}

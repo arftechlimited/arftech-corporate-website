@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { Router, type RequestHandler } from "express";
+import { raw, Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
 
+interface PromotionalMediaBucket { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown>; }
 interface PromotionalDatabase {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
 }
@@ -55,9 +56,43 @@ async function actorId(db: PromotionalDatabase, organisationId: string, subject:
     LIMIT 1`, [organisationId, subject]);
   return result.rows[0]?.id;
 }
-export function createPromotionalAdminRouter(db?: PromotionalDatabase): RequestHandler {
+const mediaMime = new Map([
+  ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"],
+  ["image/avif", "avif"], ["image/gif", "gif"],
+  ["video/mp4", "mp4"], ["video/webm", "webm"], ["video/quicktime", "mov"],
+]);
+function validMediaSignature(bytes: Buffer, mime: string): boolean {
+  if (mime === "image/jpeg") return bytes.length > 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+  if (mime === "image/png") return bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+  if (mime === "image/gif") return bytes.subarray(0,6).toString("ascii").startsWith("GIF8");
+  if (mime === "image/webp") return bytes.subarray(0,4).toString("ascii") === "RIFF" && bytes.subarray(8,12).toString("ascii") === "WEBP";
+  if (mime === "image/avif") return bytes.subarray(4,12).toString("ascii").includes("ftypavif") || bytes.subarray(4,12).toString("ascii").includes("ftypavis");
+  if (mime === "video/mp4" || mime === "video/quicktime") return bytes.subarray(4,8).toString("ascii") === "ftyp";
+  if (mime === "video/webm") return bytes.subarray(0,4).equals(Buffer.from([26,69,223,163]));
+  return false;
+}
+export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBucket?: PromotionalMediaBucket, publicMediaBaseUrl = "https://media.arftech.com.ng"): RequestHandler {
   const router = Router();
   router.use(requireAnyRole("super_admin"));
+  router.post("/promotional-posts/media", raw({ type: "application/octet-stream", limit: "50mb" }), async (req,res) => {
+    const org=req.principal?.organisationId;
+    if (!mediaBucket || !org) { res.status(503).json({error:"promotional_media_upload_unavailable"}); return; }
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) { res.status(400).json({error:"media_file_required"}); return; }
+    const mime=String(req.header("x-media-content-type") || "").toLowerCase().split(";")[0]?.trim() ?? "";
+    const extension=mediaMime.get(mime);
+    if (!extension) { res.status(415).json({error:"unsupported_media_type",message:"Use JPEG, PNG, WebP, AVIF, GIF, MP4, WebM or MOV."}); return; }
+    const maxBytes=mime.startsWith("video/") ? 50*1024*1024 : 15*1024*1024;
+    if (req.body.length > maxBytes) { res.status(413).json({error:"media_file_too_large",maxBytes}); return; }
+    if (!validMediaSignature(req.body,mime)) { res.status(415).json({error:"media_content_type_mismatch"}); return; }
+    try {
+      const key="promotional/"+org+"/"+randomUUID()+"."+extension;
+      await mediaBucket.put(key,req.body,{httpMetadata:{contentType:mime,cacheControl:"public, max-age=31536000, immutable"},customMetadata:{organisationId:org,assetType:"promotional-post"}});
+      res.setHeader("Cache-Control","no-store");
+      res.status(201).json({mediaUrl:publicMediaBaseUrl.replace(/\/$/,"")+"/"+key,mediaType:mime,bytes:req.body.length});
+    } catch {
+      res.status(503).json({error:"promotional_media_upload_failed"});
+    }
+  });
   router.get("/promotional-posts", async (req,res) => {
     const org=req.principal?.organisationId;
     if(!db||!org){res.status(503).json({error:"promotional_posts_unavailable"});return;}
