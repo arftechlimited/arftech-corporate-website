@@ -1,47 +1,38 @@
-/* ARFTECH customer preferences — independent controls, fixed bottom-left. */
+/* ARFTECH customer preferences — discreet plain-text links, fixed bottom-left. */
 .arftech-preferences{
   position:fixed;left:max(12px,env(safe-area-inset-left));right:auto;
   bottom:max(10px,env(safe-area-inset-bottom));z-index:90;
-  display:flex;align-items:center;gap:9px;
-  padding:7px 10px;border:1px solid rgba(116,137,121,.38);
-  border-radius:10px;background:rgba(12,19,14,.94);color:#eef6ef;
-  box-shadow:0 5px 24px rgba(0,0,0,.18);
-  font:600 11px/1.35 "DM Sans",Arial,sans-serif;
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  display:flex;align-items:center;gap:7px;
+  padding:0;margin:0;border:0;border-radius:0;background:transparent;color:rgba(238,246,239,.72);
+  box-shadow:none;font:500 11px/1.5 "DM Sans",Arial,sans-serif;backdrop-filter:none;-webkit-backdrop-filter:none;
 }
-.arftech-preferences button,.arftech-preferences select{
-  appearance:none;-webkit-appearance:none;margin:0;
-  border:0;border-radius:5px;background:transparent;color:inherit;
-  font:inherit;line-height:1.4;cursor:pointer;
+.arftech-preferences .arf-pref-control{position:relative;display:inline-flex;align-items:center}
+.arftech-preferences a{
+  display:inline-block;padding:1px 0;border:0;border-radius:0;background:transparent;
+  color:inherit;font:inherit;line-height:1.5;text-decoration:none;cursor:pointer;transition:color .16s ease;
 }
-.arftech-preferences button{padding:3px 2px;border-bottom:1px solid rgba(49,200,120,.65)}
-.arftech-preferences select{max-width:105px;padding:3px 16px 3px 2px;border-bottom:1px solid rgba(49,200,120,.65)}
-.arftech-preferences select option{background:#fff;color:#17221b}
-.arftech-preferences button:focus-visible,.arftech-preferences select:focus-visible{outline:2px solid #31c878;outline-offset:3px}
-.arf-pref-separator{opacity:.5}
+.arftech-preferences a:hover,.arftech-preferences a:focus-visible{color:#31c878;text-decoration:underline;text-underline-offset:3px}
+.arftech-preferences a:focus-visible{outline:2px solid #31c878;outline-offset:3px}
+.arftech-preferences .arf-pref-separator{opacity:.42}
+.arftech-preferences .arf-pref-menu{
+  display:none;position:absolute;left:0;bottom:calc(100% + 8px);z-index:2;
+  min-width:92px;padding:6px 9px;border:1px solid rgba(116,137,121,.3);
+  border-radius:7px;background:rgba(12,19,14,.97);color:#eef6ef;box-shadow:0 5px 20px rgba(0,0,0,.16);
+}
+.arftech-preferences .arf-pref-menu a{display:block;white-space:nowrap;padding:4px 3px}
+.arftech-preferences .arf-pref-menu a[aria-checked="true"]{color:#63d895}
+.arftech-preferences .arf-pref-control:hover .arf-pref-menu,
+.arftech-preferences .arf-pref-control:focus-within .arf-pref-menu,
+.arftech-preferences .arf-pref-control.is-open .arf-pref-menu{display:block}
+.arftech-preferences .arf-pref-language-menu{min-width:108px;max-height:min(55vh,300px);overflow-y:auto}
 html[dir="rtl"] .arftech-preferences{left:max(12px,env(safe-area-inset-left));right:auto}
-html[data-arf-theme="dark"] body{background:#0b100d;color:#edf4ee}
-html[data-arf-theme="dark"] .announcement{background:#050906}
-html[data-arf-theme="dark"] .site-header{background:#080e0a}
-html[data-arf-theme="dark"] .store-page,html[data-arf-theme="dark"] .store-catalogue{background:#0b100d;color:#edf4ee}
-html[data-arf-theme="dark"] .store-sticky-controls,html[data-arf-theme="dark"] .store-product-card,
-html[data-arf-theme="dark"] .account-shell,html[data-arf-theme="dark"] .dash-stat,
-html[data-arf-theme="dark"] .account-order,html[data-arf-theme="dark"] .profile-card{
-  background:#141d17!important;color:#edf4ee!important;border-color:#34443a!important;
-}
-html[data-arf-theme="dark"] .dash-sidebar,html[data-arf-theme="dark"] .dash-empty,
-html[data-arf-theme="dark"] .dash-help{background:#101812!important;color:#dce8df!important;border-color:#34443a!important}
-html[data-arf-theme="dark"] .dash-nav a,html[data-arf-theme="dark"] .dash-action{color:#e5eee7!important}
-html[data-arf-theme="dark"] .dash-action{background:#141d17!important;border-color:#34443a!important}
-html[data-arf-theme="dark"] input,html[data-arf-theme="dark"] select,html[data-arf-theme="dark"] textarea{
-  background-color:#101812;color:#edf4ee;border-color:#526257;
-}
-html[data-arf-theme="dark"] .arftech-preferences{background:rgba(8,14,10,.96);color:#dff5e6;border-color:#3b5544}
-@media(max-width:600px){
- .arftech-preferences{left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));gap:6px;padding:6px 8px;font-size:10px}
- .arftech-preferences select{max-width:90px}
-}
-@media(prefers-reduced-motion:reduce){.arftech-preferences *{scroll-behavior:auto!important;transition:none!important}}
+html[dir="rtl"] .arftech-preferences .arf-pref-menu{left:auto;right:0}
+html[data-arf-theme="dark"] .arftech-preferences{color:rgba(223,245,230,.72)}
+html[data-arf-theme="dark"] .arftech-preferences .arf-pref-menu{background:rgba(8,14,10,.98);color:#dff5e6;border-color:#3b5544}
+@media(max-width:600px){.arftech-preferences{left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));gap:6px;font-size:10px}}
+@media(max-width:420px){.arftech-preferences{bottom:max(62px,calc(env(safe-area-inset-bottom) + 58px))}}
+@media(prefers-reduced-motion:reduce){.arftech-preferences *{transition:none!important}}
+@media(forced-colors:active){.arftech-preferences a{color:LinkText}.arftech-preferences .arf-pref-menu{border:1px solid ButtonText;background:Canvas;color:CanvasText}}
 
 /* Consistent dark surfaces across the corporate, Store and account pages. */
 html[data-arf-theme="dark"] .page-hero,
