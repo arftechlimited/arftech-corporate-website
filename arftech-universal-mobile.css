@@ -1,0 +1,75 @@
+/* ARFTECH universal responsive and low-bandwidth presentation layer.
+   CSS-only enhancement: no new scripts, fonts, images, or network requests. */
+:root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { min-width: 0; max-width: 100%; }
+body { min-width: 0; max-width: 100%; overflow-x: clip; }
+@supports not (overflow: clip) { body { overflow-x: hidden; } }
+*, *::before, *::after { min-width: 0; }
+img, svg, video, canvas, iframe { max-width: 100%; }
+img, video { height: auto; }
+a, button, input, select, textarea { touch-action: manipulation; }
+button, input, select, textarea { max-width: 100%; font: inherit; }
+p, li, small, label, a, h1, h2, h3, h4 { overflow-wrap: anywhere; }
+main, section, header, footer, nav, form, article { min-width: 0; }
+:where(button, a, input, select, textarea) { scroll-margin-block: 12px; }
+:where(button, .button, .nav a, input, select, textarea) { min-height: 42px; }
+input, select, textarea { font-size: max(16px, 1em); }
+
+/* Flexible page gutters and content sizing at every viewport width. */
+@media (max-width: 900px) {
+  .site-header { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .section-pad, .page-content, .page-cta, .page-hero { padding-left: clamp(16px, 5vw, 44px); padding-right: clamp(16px, 5vw, 44px); }
+  .hero, .statement, .footer { padding-left: clamp(16px, 5vw, 44px); padding-right: clamp(16px, 5vw, 44px); }
+  .contact-panel { padding-left: clamp(18px, 5vw, 48px); padding-right: clamp(18px, 5vw, 48px); }
+}
+@media (max-width: 700px) {
+  .site-header { gap: 10px; }
+  .brand { min-width: 0; max-width: calc(100% - 54px); }
+  .brand-copy { min-width: 0; }
+  .brand-copy strong { white-space: nowrap; }
+  .menu-toggle { flex: 0 0 auto; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .nav { box-sizing: border-box; width: 100%; max-width: 100%; }
+  .nav a { min-height: 44px; overflow-wrap: anywhere; }
+  .hero, .page-hero, .statement { min-height: 0; }
+  .hero-content, .intro-layout > *, .section-heading > *, .contact-layout > *, .contact-page > * { min-width: 0; max-width: 100%; }
+  .hero h1, .page-hero h1, .intro h2, .section-heading h2, .statement h2, .contact h2 { max-width: 100%; font-size: clamp(32px, 8.8vw, 48px); }
+  .hero-actions, .contact-layout, .contact-page { flex-wrap: wrap; }
+  .hero-actions .button, .contact-action .button { max-width: 100%; }
+  .solution-grid, .detail-grid, .about-values { grid-template-columns: minmax(0, 1fr); }
+  .sector-list > div { min-width: 0; }
+  .footer-bottom { flex-wrap: wrap; }
+  .promo-showcase { min-height: 0; }
+  .promo-track, .promo-slide { min-width: 0; max-width: 100%; }
+  .promo-controls { max-width: 100%; flex-wrap: wrap; }
+}
+@media (max-width: 380px) {
+  .announcement { padding-left: 10px; padding-right: 10px; font-size: 8px; letter-spacing: .06em; line-height: 1.4; text-align: center; }
+  .site-header { padding-left: 12px; padding-right: 12px; }
+  .brand-symbol { width: 32px; height: 32px; }
+  .brand-copy strong { font-size: 12px; letter-spacing: .12em; }
+  .brand-copy small { font-size: 6px; letter-spacing: .2em; }
+  .hero, .page-hero, .statement, .section-pad, .page-content, .page-cta { padding-left: 14px; padding-right: 14px; }
+  .hero h1, .page-hero h1, .intro h2, .section-heading h2, .statement h2, .contact h2 { font-size: clamp(30px, 9vw, 38px); }
+  .hero-lead, .page-hero > p { font-size: 13px; }
+  .button { gap: 12px; padding-left: 13px; padding-right: 13px; }
+  .promo-controls { gap: 8px; }
+  .promo-arrow, .promo-pause, .promo-dots button { min-width: 40px; min-height: 40px; }
+  .arftech-preferences { bottom: calc(58px + env(safe-area-inset-bottom)) !important; left: max(8px, env(safe-area-inset-left)) !important; right: auto !important; max-width: calc(100vw - 112px) !important; flex-wrap: wrap; font-size: 9px !important; }
+  html[dir="rtl"] .arftech-preferences { left: auto !important; right: max(8px, env(safe-area-inset-right)) !important; }
+  .arf-pwa-install-button { right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); min-height: 42px; max-width: 48vw; padding-left: 9px; padding-right: 9px; font-size: 11px; }
+}
+@media (max-width: 320px) {
+  .brand-copy small { display: none; }
+  .hero h1, .page-hero h1 { font-size: 30px; }
+  .promo-counter { font-size: 10px; }
+  .arftech-preferences { max-width: calc(100vw - 100px) !important; }
+}
+/* Respect user settings and keep essential content visible on constrained devices. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .reveal { opacity: 1 !important; transform: none !important; }
+}
+@media (hover: none) {
+  .button:hover, .solution-card:hover, .nav .nav-feature:hover { transform: none; }
+}
