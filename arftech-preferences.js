@@ -184,8 +184,8 @@
   const originalAttributes = new WeakMap();
   const translateRoot = root => {
     const language = preferences.language;
-    const dictionary = translations[language];
-    if (!dictionary || !root) return;
+    const dictionary = translations[language] || {};
+    if (!root) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
