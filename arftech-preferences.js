@@ -257,8 +257,6 @@
       </span>`;
     // The announcement strip is outside the navigation flex layout, so the
     // controls cannot displace the brand, menu button, or navigation links.
-    const strip = document.querySelector(".announcement");
-    const header = document.querySelector("header, .site-header, .header, .topbar, .dash-topline");
     document.body.append(host);
     host.querySelector("[data-language]").value = preferences.language;
     applyPreferenceLabels();
@@ -300,9 +298,6 @@
   });
   if (document.body) observeTranslations();
   else document.addEventListener("DOMContentLoaded", observeTranslations, { once: true });
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
-    if (preferences.theme === "system") applyTheme();
-  });
   window.ARFTECHPreferences = Object.freeze({
     get: () => ({ ...preferences }),
     set: (next) => {
