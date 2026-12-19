@@ -1,0 +1,59 @@
+name: ARFTECH PWA safety checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "manifest.webmanifest"
+      - "service-worker.js"
+      - "arftech-pwa-install.js"
+      - "arftech-pwa-install.css"
+      - "assets/arftech-pwa-icon.svg"
+      - "*.html"
+      - ".github/workflows/arftech-pwa-safety.yml"
+  push:
+    branches: [main]
+    paths:
+      - "manifest.webmanifest"
+      - "service-worker.js"
+      - "arftech-pwa-install.js"
+      - "arftech-pwa-install.css"
+      - "assets/arftech-pwa-icon.svg"
+      - "*.html"
+      - ".github/workflows/arftech-pwa-safety.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pwa-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate JavaScript syntax
+        run: |
+          node --check arftech-pwa-install.js
+          node --check service-worker.js
+
+      - name: Validate manifest and icon
+        run: |
+          node -e "const fs=require('fs'); const m=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8')); if(m.start_url!=='/account.html'||m.scope!=='/'||m.display!=='standalone'||!Array.isArray(m.icons)||!m.icons.length) process.exit(1);"
+          test -s assets/arftech-pwa-icon.svg
+
+      - name: Verify customer pages include the PWA
+        run: |
+          for file in index.html account.html store.html unique-services.html services.html about.html approach.html contact.html privacy.html customer-dashboard-live.html; do
+            test -s "$file"
+            grep -q 'rel="manifest" href="/manifest.webmanifest"' "$file"
+            grep -q 'arftech-pwa-install.css' "$file"
+            grep -q 'arftech-pwa-install.js' "$file"
+          done
+
+      - name: Protect live transaction requests from service-worker caching
+        run: |
+          if grep -E 'addEventListener.*fetch|caches|respondWith' service-worker.js; then
+            echo "Unexpected request interception or caching found in the PWA service worker."
+            exit 1
+          fi
