@@ -103,3 +103,28 @@ test('Signed-in customer keeps their name and sees unavailable state when wallet
   assert.equal(await wallet.getAttribute('data-wallet-state'),'unavailable')
   await page.close()
 })
+
+test('Wallet balance still loads when optional session profile lookup fails', async () => {
+  const page = await browser.newPage()
+  await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
+    status:200, contentType:'application/javascript',
+    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>{throw new Error("Session profile unavailable")}}}'
+  }))
+  await page.route('https://api.arftech.com.ng/**', async route => {
+    const req=route.request()
+    await route.fulfill({
+      status:200,
+      headers:{'access-control-allow-origin':req.headers().origin || '*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'},
+      contentType:'application/json',
+      body:JSON.stringify({wallet:{balance:8750,currency:'NGN'}})
+    })
+  })
+  await page.route('https://catalogue-api.arftech.com.ng/**', route => route.fulfill({status:200,contentType:'application/json',body:'{"products":[]}'}))
+  await page.goto(base+'/store.html')
+  const wallet=page.locator('[data-store-wallet]')
+  await wallet.waitFor({state:'visible'})
+  await page.waitForFunction(() => document.querySelector('[data-store-wallet-balance]')?.textContent.includes('8,750'))
+  assert.equal(await wallet.locator('[data-store-wallet-customer]').isHidden(),true)
+  assert.equal(await wallet.getAttribute('data-wallet-state'),'ready')
+  await page.close()
+})
