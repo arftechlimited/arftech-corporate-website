@@ -162,6 +162,7 @@
     }
   };
   const originalText = new WeakMap();
+  const lastAppliedText = new WeakMap();
   const originalAttributes = new WeakMap();
   const translateRoot = root => {
     const language = preferences.language;
@@ -172,11 +173,16 @@
     while ((node = walker.nextNode())) {
       if (node.parentElement?.closest("script,style,noscript,#arftech-preferences,[contenteditable=true]")) continue;
       if (!originalText.has(node)) originalText.set(node, node.nodeValue);
+      else if (lastAppliedText.has(node) && node.nodeValue !== lastAppliedText.get(node)) {
+        // The application changed this node after our last translation.
+        originalText.set(node, node.nodeValue);
+      }
       const original = originalText.get(node);
       const match = original.match(/^(\s*)([\s\S]*?)(\s*)$/);
       const phrase = match?.[2] || "";
-      if (dictionary[phrase]) node.nodeValue = match[1] + dictionary[phrase] + match[3];
-      else node.nodeValue = original;
+      const translated = dictionary[phrase] ? match[1] + dictionary[phrase] + match[3] : original;
+      if (node.nodeValue !== translated) node.nodeValue = translated;
+      lastAppliedText.set(node, translated);
     }
     const attrs = ["placeholder", "aria-label", "title"];
     const elements = root.querySelectorAll ? root.querySelectorAll("*") : [];
