@@ -40,8 +40,10 @@ function present(row: Record<string, unknown>) {
     id: row.id, title: row.title, body: row.body, mediaType: row.media_type,
     mediaUrl: row.media_url, destinationUrl: row.destination_url, buttonLabel: row.button_label,
     imageAlt: row.image_alt, mediaFit: row.media_fit, status: row.status,
-    displayOrder: Number(row.display_order), startsAt: row.starts_at instanceof Date ? row.starts_at.toISOString() : row.starts_at,\n    endsAt: row.ends_at instanceof Date ? row.ends_at.toISOString() : row.ends_at,
-    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,\n    updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
+    displayOrder: Number(row.display_order), startsAt: row.starts_at instanceof Date ? row.starts_at.toISOString() : row.starts_at,
+    endsAt: row.ends_at instanceof Date ? row.ends_at.toISOString() : row.ends_at,
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+    updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
   };
 }
 async function actorId(db: PromotionalDatabase, organisationId: string, subject: string) {
