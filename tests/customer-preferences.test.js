@@ -225,7 +225,7 @@ test("customer dashboard overview and airtime journey phrases are covered by eve
   ];
   for (const language of ["fr", "ha", "yo", "ig", "ar"]) {
     const start = script.lastIndexOf(`Object.assign(translations.${language}, {`);
-    const end = script.indexOf("\\n  });", start);
+    const end = script.indexOf("\n  });", start);
     assert.ok(start >= 0 && end > start, `translation section exists for ${language}`);
     const section = script.slice(start, end);
     for (const phrase of phrases) {
