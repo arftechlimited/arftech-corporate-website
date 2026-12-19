@@ -110,10 +110,15 @@
       const token = await getToken();
       const result = await api("/api/customer/wallet", { token });
       const current = result.wallet || {};
-      if (current.balance === undefined || current.balance === null || !Number.isFinite(Number(current.balance))) {
+      // The customer wallet API exposes balance_kobo (minor units); checkout uses
+      // the same field. Keep legacy balance (NGN) support for older responses.
+      const balance = current.balance_kobo !== undefined && current.balance_kobo !== null
+        ? Number(current.balance_kobo) / 100
+        : Number(current.balance);
+      if (!Number.isFinite(balance) || balance < 0) {
         throw new Error("Invalid wallet balance");
       }
-      balanceNode.textContent = naira(current.balance);
+      balanceNode.textContent = naira(balance);
       wallet.dataset.walletState = "ready";
     } catch (error) {
       // Never present a fabricated zero balance as the customer's available funds.
