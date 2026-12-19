@@ -993,8 +993,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
           .slice(0, 240)
       : "Unknown error";
     const safeErrorLocation = error instanceof Error && typeof error.stack === "string"
-      ? error.stack.split("
-").slice(1, 6)
+      ? error.stack.split("\n").slice(1, 6)
           .map((line) => line.trim()
             .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, "[redacted-connection-string]")
             .replace(/https?:\/\/[^\s]+/gi, "[redacted-url]")
