@@ -293,3 +293,32 @@ html[data-arf-theme="dark"] .arf-pref-control select{background:transparent!impo
 }
 html[dir="rtl"] .arftech-preferences{right:auto!important;left:14px!important}
 @media(max-width:600px){html[dir="rtl"] .arftech-preferences{left:9px!important;right:auto!important}}
+
+
+/* Updated preference dock: left side, clear of the install control on the right. */
+.arftech-preferences{
+  left:14px!important;right:auto!important;bottom:10px!important;top:auto!important;
+  justify-content:flex-start!important;gap:9px!important;
+}
+.arf-pref-theme-button{
+  appearance:none!important;-webkit-appearance:none!important;
+  border:0!important;border-bottom:1px solid rgba(8,122,66,.45)!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;
+  padding:2px 0!important;margin:0!important;color:inherit!important;
+  font:inherit!important;line-height:1.4!important;cursor:pointer!important;
+}
+.arf-pref-theme-button:focus-visible,.arf-pref-control select:focus-visible{
+  outline:2px solid #16834c!important;outline-offset:3px!important;
+}
+.arf-pref-control select{
+  max-width:105px!important;border-bottom:1px solid rgba(8,122,66,.45)!important;
+  padding:2px 14px 2px 0!important;
+}
+html[dir="rtl"] .arftech-preferences{left:auto!important;right:14px!important}
+@media(max-width:600px){
+ .arftech-preferences{left:9px!important;right:auto!important;bottom:7px!important;gap:7px!important}
+ .arf-pref-control select{max-width:88px!important}
+ html[dir="rtl"] .arftech-preferences{left:auto!important;right:9px!important}
+}
+html[data-arf-theme="dark"] .arf-pref-theme-button{border-bottom-color:rgba(183,232,200,.55)!important}
+html[data-arf-theme="dark"] .arf-pref-control select{border-bottom-color:rgba(183,232,200,.55)!important}
