@@ -68,3 +68,9 @@ test("dark theme covers the main corporate, Store and customer account surfaces"
   }
   assert.match(css, /html\[data-arf-theme="dark"\]/);
 });
+
+test("translation observer avoids self-triggered loops and preserves app-updated text", () => {
+  assert.match(script, /const lastAppliedText = new WeakMap\(\)/);
+  assert.match(script, /node\.nodeValue !== lastAppliedText\.get\(node\)/);
+  assert.match(script, /if \(node\.nodeValue !== translated\) node\.nodeValue = translated/);
+});
