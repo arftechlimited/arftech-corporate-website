@@ -93,15 +93,15 @@
   async function refreshBalance() {
     // Request the authoritative wallet balance immediately; profile lookup is optional
     // and must never delay or prevent the balance request.
-    customerNode.textContent = "Customer";
-    customerNode.hidden = false;
-    balanceNode.textContent = "₦0.00";
+    customerNode.textContent = "";
+    customerNode.hidden = true;
+    balanceNode.textContent = "Checking…";
     wallet.dataset.walletState = "loading";
     setStatus("");
 
     getSessionUser().then((user) => {
       const name = typeof user?.name === "string" ? user.name.trim() : "";
-      if (name) customerNode.textContent = name;
+      if (name) { customerNode.textContent = name; customerNode.hidden = false; }
     }).catch(() => {
       // The wallet balance does not depend on the optional profile lookup.
     });
@@ -115,10 +115,16 @@
       }
       balanceNode.textContent = naira(current.balance);
       wallet.dataset.walletState = "ready";
-    } catch {
-      // Keep the agreed visual fallback without exposing technical errors.
-      balanceNode.textContent = "₦0.00";
-      wallet.dataset.walletState = "fallback";
+    } catch (error) {
+      // Never present a fabricated zero balance as the customer's available funds.
+      const message = error?.message || "";
+      if (/sign in|session|token|auth/i.test(message)) {
+        balanceNode.textContent = "Sign in";
+        wallet.dataset.walletState = "guest";
+      } else {
+        balanceNode.textContent = "Balance unavailable";
+        wallet.dataset.walletState = "unavailable";
+      }
     }
   }
 
