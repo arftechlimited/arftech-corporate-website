@@ -176,7 +176,7 @@
       const match = original.match(/^(\s*)([\s\S]*?)(\s*)$/);
       const phrase = match?.[2] || "";
       if (dictionary[phrase]) node.nodeValue = match[1] + dictionary[phrase] + match[3];
-      else if (language === "en") node.nodeValue = original;
+      else node.nodeValue = original;
     }
     const attrs = ["placeholder", "aria-label", "title"];
     const elements = root.querySelectorAll ? root.querySelectorAll("*") : [];
@@ -187,7 +187,7 @@
       if (!(attr in saved)) saved[attr] = el.getAttribute(attr);
       const original = saved[attr];
       if (dictionary?.[original]) el.setAttribute(attr, dictionary[original]);
-      else if (language === "en") el.setAttribute(attr, original);
+      else el.setAttribute(attr, original);
     }
   };
   const refreshTranslations = () => {
@@ -254,13 +254,19 @@
   else mount();
   const translationObserver = new MutationObserver(records => {
     if (preferences.language === "en") return;
-    for (const record of records) for (const node of record.addedNodes) {
-      if (node.nodeType === Node.ELEMENT_NODE) translateRoot(node);
-      else if (node.nodeType === Node.TEXT_NODE) translateRoot(node.parentElement);
+    for (const record of records) {
+      if (record.type === "characterData") translateRoot(record.target.parentElement);
+      for (const node of record.addedNodes || []) {
+        if (node.nodeType === Node.ELEMENT_NODE) translateRoot(node);
+        else if (node.nodeType === Node.TEXT_NODE) translateRoot(node.parentElement);
+      }
     }
   });
-  if (document.body) translationObserver.observe(document.body, { childList: true, subtree: true });
-  else document.addEventListener("DOMContentLoaded", () => translationObserver.observe(document.body, { childList: true, subtree: true }), { once: true });
+  const observeTranslations = () => translationObserver.observe(document.body, {
+    childList: true, characterData: true, subtree: true
+  });
+  if (document.body) observeTranslations();
+  else document.addEventListener("DOMContentLoaded", observeTranslations, { once: true });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
     if (preferences.theme === "system") applyTheme();
   });
