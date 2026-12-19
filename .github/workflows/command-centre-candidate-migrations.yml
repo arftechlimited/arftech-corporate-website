@@ -58,13 +58,16 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.NEON_CANDIDATE_DATABASE_URL }}
         run: |
-          node --input-type=module <<'NODE'
+          expected_count="$(find migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d '[:space:]')"
+          EXPECTED_MIGRATIONS="$expected_count" node --input-type=module <<'NODE'
           import pg from "pg";
+          const expected = Number(process.env.EXPECTED_MIGRATIONS);
+          if (!Number.isInteger(expected) || expected < 1) throw new Error("Could not determine repository migration count.");
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: true } });
           try {
             const result = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (result.rows[0].count !== 49) throw new Error(`Expected 49 applied migrations, got ${result.rows[0].count}`);
-            console.log("Candidate database migration history verified: 49.");
+            if (result.rows[0].count !== expected) throw new Error(`Expected ${expected} applied migrations from repository, got ${result.rows[0].count}`);
+            console.log(`Candidate database migration history verified: ${expected}.`);
           } finally {
             await pool.end();
           }

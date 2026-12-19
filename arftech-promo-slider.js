@@ -1,0 +1,141 @@
+(() => {
+  const root = document.querySelector('.promo-showcase');
+  if (!root) return;
+  const track = root.querySelector('[data-promo-track]');
+  const dotsHost = root.querySelector('.promo-dots');
+  const counterTotal = root.querySelector('.promo-counter');
+  const endpoint = 'https://api.arftech.com.ng/public/promotional-posts';
+  const safeLink = value => {
+    if (!value) return '';
+    try { const url = new URL(value, location.href); return url.protocol === 'https:' ? url.href : ''; }
+    catch { return ''; }
+  };
+  const makeManagedSlide = post => {
+    const article = document.createElement('article');
+    article.className = 'promo-slide promo-slide-managed';
+    article.setAttribute('aria-hidden', 'true');
+    const panel = document.createElement('div');
+    panel.className = 'promo-managed-panel';
+    const media = document.createElement('div');
+    media.className = 'promo-managed-media';
+    if (post.mediaType === 'image' || post.mediaType === 'animation') {
+      const image = document.createElement('img');
+      image.src = safeLink(post.mediaUrl);
+      image.alt = String(post.imageAlt || post.title || 'ARFTECH promotional poster');
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.style.objectFit = post.mediaFit === 'cover' ? 'cover' : 'contain';
+      media.append(image);
+    } else if (post.mediaType === 'video') {
+      const video = document.createElement('video');
+      video.src = safeLink(post.mediaUrl);
+      video.controls = true;
+      video.preload = 'metadata';
+      video.playsInline = true;
+      video.setAttribute('aria-label', String(post.imageAlt || post.title || 'ARFTECH promotional video'));
+      media.append(video);
+    } else {
+      media.classList.add('promo-managed-text-media');
+      media.setAttribute('aria-hidden', 'true');
+      media.textContent = 'ARFTECH';
+    }
+    const copy = document.createElement('div');
+    copy.className = 'promo-managed-copy';
+    const eyebrow = document.createElement('div');
+    eyebrow.className = 'eyebrow';
+    eyebrow.textContent = 'ARFTECH • FEATURED';
+    const heading = document.createElement('h2');
+    heading.textContent = String(post.title || 'ARFTECH announcement');
+    const body = document.createElement('p');
+    body.className = 'hero-lead';
+    body.textContent = String(post.body || '');
+    copy.append(eyebrow, heading);
+    if (post.body) copy.append(body);
+    if (post.buttonLabel && safeLink(post.destinationUrl)) {
+      const cta = document.createElement('span');
+      cta.className = 'button button-primary promo-managed-cta';
+      cta.textContent = String(post.buttonLabel);
+      copy.append(cta);
+    }
+    panel.append(media, copy);
+    const destination = safeLink(post.destinationUrl);
+    if (destination) {
+      const link = document.createElement('a');
+      link.className = 'promo-managed-link';
+      link.href = destination;
+      link.setAttribute('aria-label', String(post.title || 'Open ARFTECH announcement'));
+      link.append(panel);
+      article.append(link);
+    } else article.append(panel);
+    return article;
+  };
+  const loadManagedPosts = async () => {
+    try {
+      const response = await fetch(endpoint, { headers: { Accept: 'application/json' }, mode: 'cors', credentials: 'omit', cache: 'no-cache' });
+      if (!response.ok) return;
+      const data = await response.json();
+      const posts = Array.isArray(data.posts) ? data.posts.filter(post =>
+        post && ['image', 'video', 'animation', 'text'].includes(post.mediaType) &&
+        (post.mediaType === 'text' || safeLink(post.mediaUrl))
+      ).slice(0, 20) : [];
+      if (!posts.length) return;
+      track.replaceChildren(...posts.map(makeManagedSlide));
+      dotsHost.replaceChildren(...posts.map((_, index) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.dataset.promoDot = String(index);
+        dot.setAttribute('aria-label', 'Show slide ' + (index + 1));
+        dot.setAttribute('aria-pressed', 'false');
+        return dot;
+      }));
+    } catch {
+      // The original static hero remains available if the publishing API is offline.
+    }
+  };
+  const initialise = () => {
+    const slides = [...root.querySelectorAll('.promo-slide')];
+    const dots = [...root.querySelectorAll('[data-promo-dot]')];
+    const current = root.querySelector('[data-promo-current]');
+    const pauseButton = root.querySelector('[data-promo-pause]');
+    if (!slides.length) return;
+    let active = 0, timer = null;
+    let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const show = index => {
+      active = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        const selected = i === active;
+        slide.classList.toggle('is-active', selected);
+        slide.setAttribute('aria-hidden', String(!selected));
+        slide.inert = !selected;
+      });
+      dots.forEach((dot, i) => {
+        const selected = i === active;
+        dot.classList.toggle('is-active', selected);
+        dot.setAttribute('aria-pressed', String(selected));
+      });
+      if (current) current.textContent = String(active + 1).padStart(2, '0');
+      if (counterTotal) counterTotal.innerHTML = '<span data-promo-current>' + String(active + 1).padStart(2, '0') + '</span> / ' + String(slides.length).padStart(2, '0');
+    };
+    const stop = () => { if (timer) window.clearInterval(timer); timer = null; };
+    const start = () => {
+      stop();
+      if (!paused && !document.hidden && slides.length > 1) timer = window.setInterval(() => show(active + 1), 6500);
+      if (pauseButton) {
+        pauseButton.textContent = paused ? '▶' : 'Ⅱ';
+        pauseButton.setAttribute('aria-label', paused ? 'Resume automatic sliding' : 'Pause automatic sliding');
+      }
+    };
+    root.querySelector('[data-promo-prev]')?.addEventListener('click', () => { show(active - 1); start(); });
+    root.querySelector('[data-promo-next]')?.addEventListener('click', () => { show(active + 1); start(); });
+    dots.forEach(dot => dot.addEventListener('click', () => { show(Number(dot.dataset.promoDot)); start(); }));
+    pauseButton?.addEventListener('click', () => { paused = !paused; start(); });
+    root.addEventListener('mouseenter', stop);
+    root.addEventListener('mouseleave', start);
+    root.addEventListener('focusin', stop);
+    root.addEventListener('focusout', start);
+    document.addEventListener('visibilitychange', start);
+    show(0);
+    start();
+  };
+  loadManagedPosts().finally(initialise);
+})();
