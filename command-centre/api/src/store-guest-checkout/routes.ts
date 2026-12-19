@@ -335,7 +335,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           const customerMinimumOrder = Number.isInteger(Number(specifications.customerMinimumOrder)) && Number(specifications.customerMinimumOrder) >= 1
             ? Number(specifications.customerMinimumOrder) : 1;
           if (requested.quantity < customerMinimumOrder) {
-            throw Object.assign(new Error("minimum_order_quantity_not_met: " + customerMinimumOrder), { statusCode: 400 });
+            throw Object.assign(new Error("minimum_order_quantity_not_met"), { statusCode: 400 });
           }
           const unitPriceKobo = toKobo(product.unit_price);
           if (!Number.isSafeInteger(Number(product.stock_quantity)) || Number(product.stock_quantity) < requested.quantity) {
@@ -394,7 +394,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
     } catch (error) {
       const status = Number((error as { statusCode?: number })?.statusCode) || 503;
       const message = error instanceof Error ? error.message : "guest_checkout_failed";
-      const safe = ["guest_checkout_idempotency_conflict","arftech_dispatch_location_unavailable","insufficient_stock"].includes(message)
+      const safe = ["guest_checkout_idempotency_conflict","arftech_dispatch_location_unavailable","insufficient_stock","minimum_order_quantity_not_met"].includes(message)
         ? message : "guest_checkout_temporarily_unavailable";
       return fail(res, status >= 400 && status < 500 ? status : 503, safe);
     }
