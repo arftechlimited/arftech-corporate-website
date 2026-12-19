@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const script = await readFile(new URL("../arftech-preferences.js", import.meta.url), "utf8");
+const css = await readFile(new URL("../arftech-preferences.css", import.meta.url), "utf8");
+const pages = ["404.html","about.html","approach.html","contact.html","account.html","customer-dashboard-live.html","index.html","privacy.html","services.html","store.html","unique-services.html"];
+
+test("theme and language are independent persisted preferences", () => {
+  assert.match(script, /arftech\.customer\.preferences\.v1/);
+  assert.match(script, /preferences\.theme\s*=\s*modes\[/);
+  assert.match(script, /preferences\.language\s*=\s*event\.target\.value/);
+  assert.match(script, /localStorage\.setItem/);
+  assert.match(script, /\["system", "light", "dark"\]/);
+  for (const code of ["en","fr","ha","yo","ig","ar"]) assert.match(script, new RegExp('\\["'+code+'",'));
+});
+
+test("Arabic sets document RTL and language changes are announced", () => {
+  assert.match(script, /document\.documentElement\.dir\s*=\s*preferences\.language\s*===\s*"ar"\s*\?\s*"rtl"\s*:\s*"ltr"/);
+  assert.match(script, /arftech:languagechange/);
+});
+
+test("preference controls mount independently of site navigation at the agreed bottom-left position", () => {
+  assert.match(script, /host\.className\s*=\s*"arftech-preferences"/);
+  assert.match(script, /document\.body\.append\(host\)/);
+  assert.match(script, /data-theme/);
+  assert.match(script, /data-language/);
+  assert.match(css, /position:\s*fixed/);
+  assert.match(css, /left:\s*max\(/);
+  assert.match(css, /bottom:\s*max\(/);
+  assert.doesNotMatch(css, /right:\s*max\(/);
+});
+
+test("preference layer does not write to customer, wallet, payment or transaction data", () => {
+  assert.doesNotMatch(script, /fetch\s*\(|XMLHttpRequest|wallet|paystack|transaction|balance_kobo|checkout/i);
+});
+
+test("all public and customer-facing pages load the shared preference assets", async () => {
+  for (const path of pages) {
+    const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
+    assert.match(html, /arftech-preferences\.css/, path + " must load preference CSS");
+    assert.match(html, /arftech-preferences\.js/, path + " must load preference JS");
+  }
+});
