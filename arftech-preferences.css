@@ -213,3 +213,15 @@ html[data-arf-theme="dark"] .service-tile p,
 html[data-arf-theme="dark"] .us-service-card p{color:#b4c2b6!important}
 html[data-arf-theme="dark"] .service-search input,
 html[data-arf-theme="dark"] .service-filter select{background:#111a14!important;color:#edf4ee!important;border-color:#4b5c4e!important}
+
+
+/* Keep the original announcement tagline completely untouched. Preferences live in their own row beneath it. */
+.announcement{padding-right:0!important}
+.announcement .arftech-preferences{position:static;right:auto;left:auto;top:auto;transform:none;margin:6px auto 10px}
+.arftech-preferences{position:relative;width:min(100% - 24px,1200px);justify-content:flex-end;margin:6px auto 10px}
+@media(max-width:600px){
+  .announcement{padding-left:0!important;font-size:inherit;letter-spacing:normal}
+  .announcement .arftech-preferences{right:auto;left:auto}
+  .arftech-preferences{width:calc(100% - 20px);justify-content:flex-end;margin:6px auto 10px}
+}
+html[dir="rtl"] .arftech-preferences{direction:rtl}
