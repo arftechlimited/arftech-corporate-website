@@ -238,7 +238,7 @@
     // controls cannot displace the brand, menu button, or navigation links.
     const strip = document.querySelector(".announcement");
     const header = document.querySelector("header, .site-header, .header, .topbar, .dash-topline");
-    if (strip) strip.append(host);
+    if (strip) strip.insertAdjacentElement("afterend", host);
     else if (header) header.append(host);
     else document.body.prepend(host);
     host.querySelector("[data-theme]").value = preferences.theme;
