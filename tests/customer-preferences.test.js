@@ -83,3 +83,16 @@ test("runtime Store checkout and wallet messages are translated in every support
     }
   }
 });
+
+
+test("theme and language labels remain attached to their own controls", () => {
+  assert.match(script, /host\.querySelector\("\.arf-pref-label"\)\?\.replaceChildren\(document\.createTextNode\(labels\.language\)\)/);
+  assert.doesNotMatch(script, /host\.querySelector\("\.arf-pref-label"\)\?\.replaceChildren\(document\.createTextNode\(labels\.theme\)\)/);
+});
+
+test("dark theme preserves the promotional slider's authored backgrounds", () => {
+  assert.doesNotMatch(css, /main:not\(\.store-page\) section:not\(\.hero\)/);
+  for (const selector of [".intro", ".solutions", ".sectors", ".contact"]) {
+    assert.ok(css.includes(selector), "dark theme should explicitly style " + selector);
+  }
+});
