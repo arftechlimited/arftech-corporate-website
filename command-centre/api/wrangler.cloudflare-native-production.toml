@@ -14,6 +14,10 @@ keep_vars = true
 binding = "HYPERDRIVE"
 id = "d4e16d6e98624bb5a4503a604a090ef4"
 
+[[r2_buckets]]
+binding = "PROMOTIONAL_MEDIA"
+bucket_name = "arftech-promotional-media"
+
 # Enable sanitized Worker logs so private stock-service failures can be diagnosed
 # without exposing credentials or requiring a public endpoint.
 [observability]
@@ -28,3 +32,4 @@ not_found_handling = "single-page-application"
 # Verified sender identity for customer and company order receipts.
 [vars]
 EMAIL_FROM = "notifications@mail.arftech.com.ng"
+PROMOTIONAL_MEDIA_PUBLIC_BASE_URL = "https://media.arftech.com.ng"
