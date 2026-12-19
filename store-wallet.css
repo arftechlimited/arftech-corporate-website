@@ -27,3 +27,7 @@
  .store-wallet-balance{max-width:42%}
  .store-wallet-dialog{padding:18px}
 }
+/* The Store wallet strip is deliberately limited to customer name and balance. */
+.store-wallet-add{display:none!important}
+.store-wallet-customer{max-width:58%}
+.store-wallet-balance{max-width:42%;text-align:right}

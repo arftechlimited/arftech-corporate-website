@@ -11,7 +11,7 @@
   wallet.className = "store-wallet-inline";
   wallet.dataset.storeWallet = "true";
   wallet.setAttribute("aria-label", "ARFTECH customer wallet");
-  wallet.innerHTML = '<span class="store-wallet-customer" data-store-wallet-customer hidden></span><span class="store-wallet-balance" data-store-wallet-balance>Wallet: Sign in</span><a class="store-wallet-add" href="account.html#wallet">Add money</a><span class="store-wallet-status" data-store-wallet-status role="status" aria-live="polite"></span>';
+  wallet.innerHTML = '<span class="store-wallet-customer" data-store-wallet-customer>Customer</span><span class="store-wallet-balance" data-store-wallet-balance>₦0.00</span><a class="store-wallet-add" href="account.html#wallet" aria-label="Add money to wallet">Add money</a><span class="store-wallet-status" data-store-wallet-status role="status" aria-live="polite"></span>';
 
   const resultsHeading = toolbar.querySelector(".store-results-heading");
   const resultCount = resultsHeading?.querySelector("#store-result-count");
@@ -91,43 +91,36 @@
     return result;
   }
   async function refreshBalance() {
-    // The customer API token is the authoritative sign-in check. Do not gate
-    // wallet access on getSession() returning a particular SDK response shape.
-    let token;
-    try {
-      token = await getToken();
-    } catch (error) {
-      customerNode.hidden = true;
-      balanceNode.textContent = "Wallet: Sign in";
-      wallet.dataset.walletState = "signed-out";
-      setStatus(error.message || "Sign in to view your wallet balance.");
-      return;
-    }
+    // Keep this header intentionally simple: customer name + wallet balance only.
+    // A missing session or temporary API failure must not expose technical errors.
+    customerNode.textContent = "Customer";
+    customerNode.hidden = false;
+    balanceNode.textContent = "₦0.00";
+    wallet.dataset.walletState = "loading";
+    setStatus("");
 
-    // Session profile lookup is optional; a profile response must never block
-    // the wallet balance request when a valid customer access token exists.
     try {
       const user = await getSessionUser();
       const name = typeof user?.name === "string" ? user.name.trim() : "";
-      customerNode.textContent = name;
-      customerNode.hidden = !name;
+      if (name) customerNode.textContent = name;
     } catch {
-      customerNode.hidden = true;
+      // The compact header remains usable even if profile lookup is unavailable.
     }
 
     try {
+      const token = await getToken();
+      if (!token) return;
       const result = await api("/api/customer/wallet");
       const current = result.wallet || {};
       if (current.balance === undefined || current.balance === null || !Number.isFinite(Number(current.balance))) {
-        throw new Error("The wallet service did not return a valid balance.");
+        throw new Error("Invalid wallet balance");
       }
-      balanceNode.textContent = "Wallet: " + naira(current.balance);
+      balanceNode.textContent = naira(current.balance);
       wallet.dataset.walletState = "ready";
-      setStatus("");
-    } catch (error) {
-      balanceNode.textContent = "Balance unavailable";
-      wallet.dataset.walletState = "unavailable";
-      setStatus(error.message || "Your wallet balance is temporarily unavailable. Please try again shortly.");
+    } catch {
+      // Keep the requested ₦0.00 fallback; never display HTTP errors in the Store header.
+      balanceNode.textContent = "₦0.00";
+      wallet.dataset.walletState = "fallback";
     }
   }
 
