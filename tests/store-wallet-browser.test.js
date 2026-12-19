@@ -56,11 +56,11 @@ test('Authenticated customer name and wallet balance share the existing compact 
   assert.equal(await wallet.locator('[data-store-wallet-customer]').innerText(),'Ada Customer')
   assert.equal(await wallet.evaluate(el => el.previousElementSibling?.classList.contains('store-toolbar')), true)
   assert.equal(await page.locator('#store-result-count').evaluate(el => el.parentElement.classList.contains('store-section-heading')), true)
-  assert.match(await wallet.locator('[data-store-wallet-balance]').innerText(),/Wallet:.*12,500/)
+  assert.match(await wallet.locator('[data-store-wallet-balance]').innerText(),/₦12,500\.00/)
   const layout=await wallet.evaluate(el=>({height:el.getBoundingClientRect().height,display:getComputedStyle(el).display,justify:getComputedStyle(el).justifyContent}))
   assert.equal(layout.display,'flex')
   assert.equal(layout.justify,'space-between')
-  await wallet.getByRole('link',{name:'Add money'}).click()
+  await wallet.getByRole('link',{name:'Add money to wallet'}).click()
   assert.equal(await page.locator('.store-wallet-dialog').evaluate(el=>el.open),true)
   assert.equal(calls.some(call=>call.path==='/api/customer/wallet/fund'),false)
   assert.ok(calls.some(call=>call.path==='/api/customer/wallet' && call.authorization==='Bearer wallet-e2e-token'))
@@ -104,11 +104,11 @@ test('Signed-in customer keeps their name and sees unavailable state when wallet
   await page.close()
 })
 
-test('Wallet balance still loads when optional session profile lookup fails', async () => {
+test('Wallet balance still loads when optional session profile lookup hangs', async () => {
   const page = await browser.newPage()
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route => route.fulfill({
     status:200, contentType:'application/javascript',
-    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>{throw new Error("Session profile unavailable")}}}'
+    body:'export function createAuthClient(){return {getJWTToken:async()=>"wallet-e2e-token",getSession:async()=>new Promise(()=>{})}}'
   }))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request()
