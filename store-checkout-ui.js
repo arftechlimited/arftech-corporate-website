@@ -436,7 +436,7 @@
     const lines = checkoutItems.map(item => {
       const cartActions = state.checkoutItems ? "" :
         '<span class="store-cart-actions">' +
-        '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity">−</button>' +
+        '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity <= (item.minimumOrder || 1) ? 'disabled' : '') + '>−</button>' +
         '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
         '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span>';
       return '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
@@ -643,7 +643,7 @@
         status("Your cart can contain up to 20 different products. Remove an item before adding another.");
         return;
       }
-      state.cart.push({ ...product, quantity: 1 });
+      state.cart.push({ ...product, quantity: product.minimumOrder });
     }
     renderCart();
     status(product.name + " added to your cart.");
