@@ -115,3 +115,11 @@ test("dark theme protects checkout, wallet and identity-service dialog contrast"
 test("mobile preference controls clear the bottom-right PWA install action", () => {
   assert.match(css, /@media\s*\(max-width:\s*420px\)[\s\S]*?\.arftech-preferences\s*\{[\s\S]*?bottom:\s*max\(62px,calc\(env\(safe-area-inset-bottom\) \+ 58px\)\)/);
 });
+
+
+test("System theme follows live operating-system appearance changes without overriding manual choices", () => {
+  assert.match(script, /const systemTheme = window\.matchMedia\("\(prefers-color-scheme: dark\)"\)/);
+  assert.match(script, /if \(preferences\.theme === "system"\) applyTheme\(\)/);
+  assert.match(script, /systemTheme\.addEventListener\("change", onSystemThemeChange\)/);
+  assert.match(script, /systemTheme\.addListener\(onSystemThemeChange\)/);
+});
