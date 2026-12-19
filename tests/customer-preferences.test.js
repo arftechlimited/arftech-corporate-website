@@ -8,8 +8,8 @@ const pages = ["404.html","about.html","approach.html","contact.html","account.h
 
 test("theme and language are independent persisted preferences", () => {
   assert.match(script, /arftech\.customer\.preferences\.v1/);
-  assert.match(script, /preferences\.theme\s*=\s*modes\[/);
-  assert.match(script, /preferences\.language\s*=\s*event\.target\.value/);
+  assert.match(script, /preferences\.theme\s*=\s*link\.dataset\.themeOption/);
+  assert.match(script, /preferences\.language\s*=\s*link\.dataset\.languageOption/);
   assert.match(script, /localStorage\.setItem/);
   assert.match(script, /\["system", "light", "dark"\]/);
   for (const code of ["en","fr","ha","yo","ig","ar"]) assert.match(script, new RegExp('\\["'+code+'",'));
@@ -85,9 +85,16 @@ test("runtime Store checkout and wallet messages are translated in every support
 });
 
 
-test("theme and language labels remain attached to their own controls", () => {
-  assert.match(script, /host\.querySelector\("\.arf-pref-label"\)\?\.replaceChildren\(document\.createTextNode\(labels\.language\)\)/);
-  assert.doesNotMatch(script, /host\.querySelector\("\.arf-pref-label"\)\?\.replaceChildren\(document\.createTextNode\(labels\.theme\)\)/);
+test("theme and language remain discreet text links with separate option menus", () => {
+  assert.match(script, /data-theme-trigger/);
+  assert.match(script, /data-language-trigger/);
+  assert.match(script, /data-theme-options/);
+  assert.match(script, /data-language-options/);
+  assert.match(script, /themeLink\.textContent\s*=\s*labels\[preferences\.theme\]/);
+  assert.match(script, /languageLink\.textContent\s*=\s*labels\.language/);
+  assert.match(script, /aria-expanded/);
+  assert.match(css, /\.arf-pref-control:hover \.arf-pref-menu/);
+  assert.doesNotMatch(css.slice(0, css.indexOf("/* Consistent dark surfaces")), /\.arftech-preferences\s*\{[^}]*background:/s);
 });
 
 test("dark theme preserves the promotional slider's authored backgrounds", () => {
