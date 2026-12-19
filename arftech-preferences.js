@@ -165,21 +165,86 @@
   // Exact runtime labels observed in Store checkout and wallet scripts.
   Object.assign(translations.fr, {
     "Home":"Accueil",
+    "About ARFTECH":"À propos d’ARFTECH",
+    "Our approach":"Notre approche",
+    "Services":"Services",
+    "Contact":"Contact",
+    "Quick links":"Liens rapides",
+    "Open navigation":"Ouvrir la navigation",
+    "Close navigation":"Fermer la navigation",
+    "Technology for what comes next.":"La technologie pour la suite.",
+    "Designed with purpose. Built for possibility.":"Conçu avec intention. Bâti pour ouvrir des possibilités.",
+    "WHO WE ARE":"QUI NOUS SOMMES",
+    "WHAT WE DO":"CE QUE NOUS FAISONS",
+    "GET IN TOUCH":"CONTACTEZ-NOUS",
+    "Home":"Accueil",
     "Update your shipping address":"Mettre à jour votre adresse de livraison","Cart (0)":"Panier (0)","Open shopping cart":"Ouvrir le panier","Close checkout":"Fermer le paiement","Cancel Wallet payment":"Annuler le paiement par portefeuille","ARFTECH customer wallet":"Portefeuille client ARFTECH","Customer":"Client","Balance unavailable":"Solde indisponible","Sign in to your ARFTECH account to access your wallet.":"Connectez-vous à votre compte ARFTECH pour accéder à votre portefeuille.","The secure sign-in service is taking too long to load.":"Le service de connexion sécurisée met trop de temps à se charger.","Wallet service is temporarily unavailable.":"Le service de portefeuille est temporairement indisponible."
   });
   Object.assign(translations.ha, {
+    "Home":"Gida",
+    "About ARFTECH":"Game da ARFTECH",
+    "Our approach":"Hanyarmu",
+    "Services":"Ayyuka",
+    "Contact":"Tuntuɓe mu",
+    "Quick links":"Hanyoyi masu sauri",
+    "Open navigation":"Buɗe menu",
+    "Close navigation":"Rufe menu",
+    "Technology for what comes next.":"Fasaha don abin da ke gaba.",
+    "Designed with purpose. Built for possibility.":"An tsara da manufa. An gina don dama.",
+    "WHO WE ARE":"SU WAYE MU",
+    "WHAT WE DO":"ABIN DA MUKE YI",
+    "GET IN TOUCH":"TUNTUƁE MU",
     "Home":"Gida",
     "Update your shipping address":"Sabunta adireshin isarwa","Cart (0)":"Keken sayayya (0)","Open shopping cart":"Buɗe keken sayayya","Close checkout":"Rufe biyan kuɗi","Cancel Wallet payment":"Soke biyan kuɗin walat","ARFTECH customer wallet":"Walat ɗin abokin ciniki na ARFTECH","Customer":"Abokin ciniki","Balance unavailable":"Ba a samun bayanin kuɗi","Sign in to your ARFTECH account to access your wallet.":"Shiga asusun ARFTECH ɗinka domin amfani da walat ɗinka.","The secure sign-in service is taking too long to load.":"Hanyar shiga mai tsaro tana ɗaukar lokaci kafin ta buɗe.","Wallet service is temporarily unavailable.":"Ba a samun sabis ɗin walat na ɗan lokaci."
   });
   Object.assign(translations.yo, {
     "Home":"Ilé",
+    "About ARFTECH":"Nípa ARFTECH",
+    "Our approach":"Ọ̀nà iṣẹ́ wa",
+    "Services":"Àwọn iṣẹ́",
+    "Contact":"Kàn sí wa",
+    "Quick links":"Àwọn ọ̀nà kíákíá",
+    "Open navigation":"Ṣí àkójọ ìtọ́sọ́nà",
+    "Close navigation":"Pa àkójọ ìtọ́sọ́nà",
+    "Technology for what comes next.":"Ìmọ̀ ẹ̀rọ fún ọjọ́ iwájú.",
+    "Designed with purpose. Built for possibility.":"A ṣe pẹ̀lú ète. A kọ́ fún àǹfààní.",
+    "WHO WE ARE":"TA A JẸ́",
+    "WHAT WE DO":"OHUN TÍ A Ń ṢE",
+    "GET IN TOUCH":"KÀN SÍ WA",
+    "Home":"Ilé",
     "Update your shipping address":"Ṣe àtúnṣe àdírẹ́sì ìfijiṣẹ́ rẹ","Cart (0)":"Apò ọjà (0)","Open shopping cart":"Ṣí apò ọjà","Close checkout":"Pa ìsanwó dé","Cancel Wallet payment":"Fagilé ìsanwó Wallet","ARFTECH customer wallet":"Apò owó oníbàárà ARFTECH","Customer":"Oníbàárà","Balance unavailable":"A kò rí ìwọ̀ntúnwọ̀nsì owó","Sign in to your ARFTECH account to access your wallet.":"Wọlé sí àkọọ́lẹ̀ ARFTECH rẹ láti lo apò owó rẹ.","The secure sign-in service is taking too long to load.":"Iṣẹ́ ìwọlé tó ní ààbò ń pẹ́ láti ṣí.","Wallet service is temporarily unavailable.":"Iṣẹ́ apò owó kò sí fún ìgbà díẹ̀."
   });
   Object.assign(translations.ig, {
     "Home":"Ụlọ",
+    "About ARFTECH":"Maka ARFTECH",
+    "Our approach":"Ụzọ anyị",
+    "Services":"Ọrụ",
+    "Contact":"Kpọtụrụ anyị",
+    "Quick links":"Njikọ ngwa ngwa",
+    "Open navigation":"Mepee menu",
+    "Close navigation":"Mechie menu",
+    "Technology for what comes next.":"Teknụzụ maka ihe na-abịa.",
+    "Designed with purpose. Built for possibility.":"E mere ya na ebumnuche. Ewuru ya maka ohere.",
+    "WHO WE ARE":"NDỊ ANYỊ BỤ",
+    "WHAT WE DO":"IHE ANYỊ NA-EME",
+    "GET IN TOUCH":"KPỌTỤRỤ ANYỊ",
+    "Home":"Ụlọ",
     "Update your shipping address":"Melite adreesị nnyefe gị","Cart (0)":"Akpa ịzụ ahịa (0)","Open shopping cart":"Mepee akpa ịzụ ahịa","Close checkout":"Mechie ịkwụ ụgwọ","Cancel Wallet payment":"Kagbuo ịkwụ ụgwọ Wallet","ARFTECH customer wallet":"Akpa ego ndị ahịa ARFTECH","Customer":"Onye ahịa","Balance unavailable":"Enweghị ike ịhụ ego dị","Sign in to your ARFTECH account to access your wallet.":"Banye na akaụntụ ARFTECH gị iji nweta akpa ego gị.","The secure sign-in service is taking too long to load.":"Ọrụ nbanye echekwara na-ewe ogologo oge imepe.","Wallet service is temporarily unavailable.":"Ọrụ akpa ego adịghị nwa oge."
   });
   Object.assign(translations.ar, {
+    "Home":"الرئيسية",
+    "About ARFTECH":"نبذة عن ARFTECH",
+    "Our approach":"نهجنا",
+    "Services":"الخدمات",
+    "Contact":"اتصل بنا",
+    "Quick links":"روابط سريعة",
+    "Open navigation":"فتح القائمة",
+    "Close navigation":"إغلاق القائمة",
+    "Technology for what comes next.":"تقنية لما هو قادم.",
+    "Designed with purpose. Built for possibility.":"صُمم بهدف وبُني لفتح آفاق الإمكانات.",
+    "WHO WE ARE":"من نحن",
+    "WHAT WE DO":"ماذا نقدم",
+    "GET IN TOUCH":"تواصل معنا",
     "Home":"الرئيسية",
     "Update your shipping address":"حدّث عنوان التوصيل","Cart (0)":"السلة (0)","Open shopping cart":"افتح سلة التسوق","Close checkout":"إغلاق الدفع","Cancel Wallet payment":"إلغاء الدفع بالمحفظة","ARFTECH customer wallet":"محفظة عملاء ARFTECH","Customer":"العميل","Balance unavailable":"الرصيد غير متاح","Sign in to your ARFTECH account to access your wallet.":"سجّل الدخول إلى حساب ARFTECH للوصول إلى محفظتك.","The secure sign-in service is taking too long to load.":"تستغرق خدمة تسجيل الدخول الآمن وقتًا طويلًا للتحميل.","Wallet service is temporarily unavailable.":"خدمة المحفظة غير متاحة مؤقتًا."
   });
