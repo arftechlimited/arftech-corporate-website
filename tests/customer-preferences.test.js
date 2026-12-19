@@ -177,3 +177,16 @@ test("root accessibility attributes and application-updated labels are translate
   assert.match(script, /attributeFilter: \["placeholder", "aria-label", "title"\]/);
   assert.match(script, /record\.type === "attributes"\) translateRoot\(record\.target\)/);
 });
+
+
+test("public-page accessibility labels and catalogue controls are translated in every additional language", () => {
+  const phrases = ["ARFTECH home","ARFTECH emblem","Open navigation","Close navigation","Return to ARFTECH home","ARFTECH featured announcements","Promotional slider controls","Previous slide","Choose a featured slide","Show slide 1","Show slide 2","Show slide 3","Next slide","Pause automatic sliding","Enquire about software and digital platforms","Catalogue search, categories and recommendations","Search the product catalogue","Search products, brands or solutions…","Search products, brands or solutions","Product categories","Sort products","Selected item or what you need","Add specifications or any helpful details","Your name","At least 8 characters","Enter code","Open your customer profile to view or update your details","Your intelligent wallet","Financial and account overview","Back to networks","Airtime amount","Close service centre","Try airtime, data or store","Close profile","Customer dashboard"];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("    "+language+": {");
+    assert.notEqual(start, -1, language+" accessibility dictionary must exist");
+    const end = script.indexOf(language === "ar" ? "\n    }\n  };" : "\n    },", start);
+    assert.notEqual(end, -1, language+" accessibility dictionary must close");
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
+  }
+});
