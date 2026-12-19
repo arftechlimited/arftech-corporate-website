@@ -110,3 +110,8 @@ test("dark theme protects checkout, wallet and identity-service dialog contrast"
   }
   assert.match(css, /\.store-checkout-note[\s\S]*?background:#302817/);
 });
+
+
+test("mobile preference controls clear the bottom-right PWA install action", () => {
+  assert.match(css, /@media\s*\(max-width:\s*420px\)[\s\S]*?\.arftech-preferences\s*\{[\s\S]*?bottom:\s*max\(62px,calc\(env\(safe-area-inset-bottom\) \+ 58px\)\)/);
+});
