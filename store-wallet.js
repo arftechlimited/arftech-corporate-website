@@ -46,6 +46,7 @@
   const amountInput = form.elements.amount;
   const dialogStatus = dialog.querySelector("[data-store-wallet-dialog-status]");
   const submit = form.querySelector("button[type=submit]");
+  let auth = null;
   let authClient = null;
   let authReady = null;
 
@@ -53,24 +54,54 @@
   function naira(value) {
     return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 2 }).format(Number(value) || 0);
   }
-  async function getAuth() {
+  async function withCustomerTimeout(promise, milliseconds, message) {
+    let timer;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), milliseconds); })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function ensureAuthReady() {
     if (!authReady) {
-      authReady = import("https://esm.sh/@neondatabase/auth@latest?bundle").then(({ createAuthClient }) => {
-        if (typeof createAuthClient !== "function") throw new Error("Customer sign-in is temporarily unavailable.");
-        authClient = createAuthClient(authUrl);
+      authReady = withCustomerTimeout(
+        import("https://esm.sh/@neondatabase/auth@latest?bundle"),
+        10000,
+        "The secure sign-in service is taking too long to load."
+      ).then(({ createInternalNeonAuth }) => {
+        if (typeof createInternalNeonAuth !== "function") throw new Error("Customer sign-in is temporarily unavailable.");
+        auth = createInternalNeonAuth(authUrl);
+        authClient = auth.adapter;
+        if (typeof auth.getJWTToken !== "function") throw new Error("Customer wallet authentication is unavailable.");
         return authClient;
+      }).catch(error => {
+        authReady = null;
+        auth = null;
+        authClient = null;
+        throw error;
       });
     }
     return authReady;
   }
   async function getSessionUser() {
-    const client = await getAuth();
-    const result = await client.getSession();
+    const client = await ensureAuthReady();
+    const result = await withCustomerTimeout(
+      client.getSession(),
+      10000,
+      "Customer profile lookup timed out."
+    );
     return result?.data?.user || result?.data?.session?.user || null;
   }
   async function getToken() {
-    const client = await getAuth();
-    const token = await client.getJWTToken();
+    await ensureAuthReady();
+    const token = await withCustomerTimeout(
+      auth.getJWTToken(),
+      12000,
+      "Your secure customer session took too long to respond."
+    );
     if (typeof token !== "string" || !token) throw new Error("Sign in to your ARFTECH account to access your wallet.");
     return token;
   }
