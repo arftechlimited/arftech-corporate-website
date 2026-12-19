@@ -91,30 +91,36 @@
     return result;
   }
   async function refreshBalance() {
-    let user;
+    // The customer API token is the authoritative sign-in check. Do not gate
+    // wallet access on getSession() returning a particular SDK response shape.
+    let token;
     try {
-      user = await getSessionUser();
+      token = await getToken();
     } catch (error) {
       customerNode.hidden = true;
-      balanceNode.textContent = "Balance unavailable";
-      wallet.dataset.walletState = "unavailable";
-      setStatus("We couldn't check your wallet right now. Please try again shortly.");
+      balanceNode.textContent = "Wallet: Sign in";
+      wallet.dataset.walletState = "signed-out";
+      setStatus(error.message || "Sign in to view your wallet balance.");
       return;
     }
 
-    const name = typeof user?.name === "string" ? user.name.trim() : "";
-    customerNode.textContent = name;
-    customerNode.hidden = !name;
-    if (!user) {
-      balanceNode.textContent = "Wallet: Sign in";
-      wallet.dataset.walletState = "signed-out";
-      setStatus("Sign in to view your wallet balance.");
-      return;
+    // Session profile lookup is optional; a profile response must never block
+    // the wallet balance request when a valid customer access token exists.
+    try {
+      const user = await getSessionUser();
+      const name = typeof user?.name === "string" ? user.name.trim() : "";
+      customerNode.textContent = name;
+      customerNode.hidden = !name;
+    } catch {
+      customerNode.hidden = true;
     }
 
     try {
       const result = await api("/api/customer/wallet");
       const current = result.wallet || {};
+      if (current.balance === undefined || current.balance === null || !Number.isFinite(Number(current.balance))) {
+        throw new Error("The wallet service did not return a valid balance.");
+      }
       balanceNode.textContent = "Wallet: " + naira(current.balance);
       wallet.dataset.walletState = "ready";
       setStatus("");
