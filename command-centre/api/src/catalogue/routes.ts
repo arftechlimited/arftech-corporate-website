@@ -44,7 +44,7 @@ export const ProductInputSchema = z.object({
   category: z.enum(categories),
   name: z.string().trim().min(2).max(180),
   description: z.string().trim().min(10).max(4000).refine(value => wordCount(value) <= 150, "Short description must not exceed 150 words."),
-  specifications: SpecificationsSchema.default({}),
+  specifications: SpecificationsSchema.default({ supplierMinimumOrder: 1, customerMinimumOrder: 1 }),
   imageUrls: z.array(httpsUrl).max(3).default([]),
   videoUrl: httpsUrl.optional().or(z.literal("")),
   brochureUrl: httpsUrl.optional().or(z.literal("")),
