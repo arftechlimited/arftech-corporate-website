@@ -75,7 +75,7 @@
     return token;
   }
   async function api(path, options = {}) {
-    const token = await getToken();
+    const token = options.token || await getToken();
     const response = await fetch(apiBase + path, {
       method: options.method || "GET",
       headers: {
@@ -91,26 +91,24 @@
     return result;
   }
   async function refreshBalance() {
-    // Keep this header intentionally simple: customer name + wallet balance only.
-    // A missing session or temporary API failure must not expose technical errors.
+    // Request the authoritative wallet balance immediately; profile lookup is optional
+    // and must never delay or prevent the balance request.
     customerNode.textContent = "Customer";
     customerNode.hidden = false;
     balanceNode.textContent = "₦0.00";
     wallet.dataset.walletState = "loading";
     setStatus("");
 
-    try {
-      const user = await getSessionUser();
+    getSessionUser().then((user) => {
       const name = typeof user?.name === "string" ? user.name.trim() : "";
       if (name) customerNode.textContent = name;
-    } catch {
-      // The compact header remains usable even if profile lookup is unavailable.
-    }
+    }).catch(() => {
+      // The wallet balance does not depend on the optional profile lookup.
+    });
 
     try {
       const token = await getToken();
-      if (!token) return;
-      const result = await api("/api/customer/wallet");
+      const result = await api("/api/customer/wallet", { token });
       const current = result.wallet || {};
       if (current.balance === undefined || current.balance === null || !Number.isFinite(Number(current.balance))) {
         throw new Error("Invalid wallet balance");
@@ -118,7 +116,7 @@
       balanceNode.textContent = naira(current.balance);
       wallet.dataset.walletState = "ready";
     } catch {
-      // Keep the requested ₦0.00 fallback; never display HTTP errors in the Store header.
+      // Keep the agreed visual fallback without exposing technical errors.
       balanceNode.textContent = "₦0.00";
       wallet.dataset.walletState = "fallback";
     }
