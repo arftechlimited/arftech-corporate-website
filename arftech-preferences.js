@@ -31,8 +31,168 @@
     document.documentElement.lang = preferences.language;
     document.documentElement.dir = preferences.language === "ar" ? "rtl" : "ltr";
     document.documentElement.dataset.arfLanguage = preferences.language;
+    refreshTranslations();
     document.dispatchEvent(new CustomEvent("arftech:languagechange", { detail: { language: preferences.language } }));
   };
+
+  // Exact-phrase translation layer for the customer Store and Digital Services.
+  // Only known interface phrases are translated; customer names, balances,
+  // prices, product data, IDs and transaction records remain untouched.
+  const translations = {
+    fr: {
+      "Skip to main content":"Aller au contenu principal","Building practical technology for a connected world":"Créer des technologies utiles pour un monde connecté",
+      "About":"À propos","Solutions":"Solutions","Our approach":"Notre approche","Industries":"Secteurs","Let's talk":"Parlons-en",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"PRODUITS • ÉQUIPEMENTS • SOLUTIONS","Discover the":"Découvrez la","right solution.":"bonne solution.",
+      "Browse the collection":"Parcourir la collection","EXPLORE. FIND. CONNECT.":"EXPLOREZ. TROUVEZ. CONNECTEZ.","THE ARFTECH COLLECTION":"LA COLLECTION ARFTECH",
+      "Find what you":"Trouvez ce dont vous","need.":"avez besoin.","Clear":"Effacer","All categories":"Toutes les catégories","Sort":"Trier",
+      "Recommended":"Recommandé","Newest":"Plus récents","Price: low to high":"Prix : croissant","Price: high to low":"Prix : décroissant","Name":"Nom",
+      "DIRECT ENQUIRY":"DEMANDE DIRECTE","Let’s find the":"Trouvons la","right fit.":"solution adaptée.","Send an enquiry":"Envoyer une demande",
+      "Complete the short form. Your enquiry will be sent securely to ARFTECH.":"Remplissez le court formulaire. Votre demande sera envoyée en toute sécurité à ARFTECH.",
+      "Full name":"Nom complet","Phone number":"Numéro de téléphone","Email address":"Adresse e-mail","Product or service":"Produit ou service",
+      "How can we help?":"Comment pouvons-nous vous aider?","Select an enquiry type":"Sélectionnez un type de demande","Request a quotation":"Demander un devis",
+      "Check availability":"Vérifier la disponibilité","Arrange a booking or demonstration":"Organiser une réservation ou une démonstration","Urgent request":"Demande urgente",
+      "Request advice or consultation":"Demander un conseil ou une consultation","Discuss a business requirement":"Discuter d'un besoin professionnel",
+      "Additional details":"Informations complémentaires","Submit enquiry":"Envoyer la demande","BACK TO TOP ↑":"RETOUR EN HAUT ↑",
+      "Your account.":"Votre compte.","Your connected services.":"Vos services connectés.","Try again":"Réessayer",
+      "Full name (for new accounts)":"Nom complet (pour les nouveaux comptes)","Password":"Mot de passe","Sign in":"Se connecter","Create account":"Créer un compte",
+      "Verify your email":"Vérifiez votre e-mail","Verification code":"Code de vérification","Verify email":"Vérifier l'e-mail","Resend code":"Renvoyer le code",
+      "Reset your password":"Réinitialiser votre mot de passe","New password":"Nouveau mot de passe","Save new password":"Enregistrer le nouveau mot de passe",
+      "Forgot password?":"Mot de passe oublié?","Continue with Google":"Continuer avec Google","Welcome back,":"Bon retour,",
+      "View or update your profile":"Voir ou modifier votre profil","YOUR ACCOUNT AT A GLANCE":"APERÇU DE VOTRE COMPTE",
+      "Available wallet balance":"Solde disponible du portefeuille","Wallet activity":"Activité du portefeuille","Buy mobile airtime":"Acheter du crédit mobile",
+      "Buy mobile data":"Acheter des données mobiles","Recipient phone number":"Numéro de téléphone du destinataire","Refresh all networks":"Actualiser tous les réseaux",
+      "ARFTECH SERVICE CENTRE":"CENTRE DE SERVICES ARFTECH","Choose a category":"Choisissez une catégorie","Search services":"Rechercher des services",
+      "Airtime":"Crédit téléphonique","Data bundles":"Forfaits Internet","Unique Store":"Boutique Unique","Unique Services":"Services Unique",
+      "Your profile":"Votre profil","Phone number":"Numéro de téléphone","Country code":"Indicatif du pays","Preferred currency":"Devise préférée",
+      "Save profile":"Enregistrer le profil","Sign out":"Se déconnecter","Cancel":"Annuler","Available balance":"Solde disponible"
+    },
+    ha: {
+      "Skip to main content":"Tsallaka zuwa babban abun ciki","Building practical technology for a connected world":"Gina fasaha mai amfani don duniya mai haɗin kai",
+      "About":"Game da mu","Solutions":"Hanyoyin warware matsaloli","Our approach":"Hanyarmu","Industries":"Fannonin aiki","Let's talk":"Mu tattauna",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"KAYAYYAKI • KAYAN AIKI • MAFITA","Discover the":"Gano","right solution.":"mafita mai dacewa.",
+      "Browse the collection":"Duba kayayyaki","EXPLORE. FIND. CONNECT.":"Bincika. Nemo. Haɗu.","THE ARFTECH COLLECTION":"TARIN ARFTECH",
+      "Find what you":"Nemo abin da kake","need.":"bukata.","Clear":"Share","All categories":"Dukkan rukuni","Sort":"Jera",
+      "Recommended":"Shawarar da aka bayar","Newest":"Sababbi","Price: low to high":"Farashi: daga ƙasa zuwa sama","Price: high to low":"Farashi: daga sama zuwa ƙasa","Name":"Suna",
+      "DIRECT ENQUIRY":"TAMBAYA KAI TSAYE","Send an enquiry":"Aika tambaya","Full name":"Cikakken suna","Phone number":"Lambar waya","Email address":"Adireshin imel",
+      "Product or service":"Kaya ko sabis","How can we help?":"Yaya za mu taimaka?","Select an enquiry type":"Zaɓi nau'in tambaya","Request a quotation":"Nemi farashi",
+      "Check availability":"Duba samuwa","Urgent request":"Buƙata ta gaggawa","Additional details":"Ƙarin bayani","Submit enquiry":"Aika tambaya",
+      "Your account.":"Asusunka.","Your connected services.":"Ayyukan da aka haɗa da kai.","Try again":"Sake gwadawa",
+      "Password":"Kalmar sirri","Sign in":"Shiga","Create account":"Ƙirƙiri asusu","Verify your email":"Tabbatar da imel ɗinka",
+      "Verification code":"Lambar tabbatarwa","Verify email":"Tabbatar da imel","Resend code":"Sake aika lambar",
+      "Reset your password":"Sake saita kalmar sirri","New password":"Sabuwar kalmar sirri","Save new password":"Ajiye sabuwar kalmar sirri",
+      "Forgot password?":"Ka manta kalmar sirri?","Continue with Google":"Ci gaba da Google","Welcome back,":"Barka da dawowa,",
+      "View or update your profile":"Duba ko gyara bayanan asusunka","YOUR ACCOUNT AT A GLANCE":"TAKAITACCEN ASUSUNKA",
+      "Available wallet balance":"Kuɗin da ke cikin walat","Wallet activity":"Ayyukan walat","Buy mobile airtime":"Sayi katin waya",
+      "Buy mobile data":"Sayi bayanan intanet","Recipient phone number":"Lambar wayar mai karɓa","Refresh all networks":"Sabunta duk hanyoyin sadarwa",
+      "ARFTECH SERVICE CENTRE":"CIBIYAR HIDIMAR ARFTECH","Choose a category":"Zaɓi rukuni","Search services":"Nemo ayyuka",
+      "Airtime":"Katin waya","Data bundles":"Kunshin intanet","Unique Store":"Shagon Unique","Unique Services":"Ayyukan Unique",
+      "Your profile":"Bayanan asusunka","Country code":"Lambar ƙasa","Preferred currency":"Kuɗin da ka fi so",
+      "Save profile":"Ajiye bayanan asusu","Sign out":"Fita","Cancel":"Soke","Available balance":"Kuɗin da ke akwai"
+    },
+    yo: {
+      "Skip to main content":"Fo sí àkóónú pàtàkì","Building practical technology for a connected world":"Ṣíṣe ìmọ̀ ẹ̀rọ tó wúlò fún ayé tó so pọ̀",
+      "About":"Nípa wa","Solutions":"Àwọn ojútùú","Our approach":"Ọ̀nà iṣẹ́ wa","Industries":"Àwọn ẹ̀ka iṣẹ́","Let's talk":"Ẹ jẹ́ ká sọ̀rọ̀",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"ỌJÀ • OHUN ÈLÒ • ÀWỌN OJÚTÙÚ","Discover the":"Ṣàwárí","right solution.":"ojútùú tó yẹ.",
+      "Browse the collection":"Wo àwọn ọjà","EXPLORE. FIND. CONNECT.":"ṢÀWÁRÍ. RÍ. SOPỌ̀.","THE ARFTECH COLLECTION":"ÀKÓJỌ ARFTECH",
+      "Find what you":"Wá ohun tí o","need.":"nílò.","Clear":"Pa rẹ́","All categories":"Gbogbo ẹ̀ka","Sort":"Tò lẹ́sẹẹsẹ",
+      "Recommended":"Èyí tí a dábàá","Newest":"Tuntun jù","Price: low to high":"Iye: kékeré sí ńlá","Price: high to low":"Iye: ńlá sí kékeré","Name":"Orúkọ",
+      "DIRECT ENQUIRY":"ÌBÉÈRÈ TAARA","Send an enquiry":"Fi ìbéèrè ránṣẹ́","Full name":"Orúkọ kíkún","Phone number":"Nọ́ńbà fóònù","Email address":"Àdírẹ́sì í-meèlì",
+      "Product or service":"Ọjà tàbí iṣẹ́","How can we help?":"Báwo la ṣe lè ràn ọ́ lọ́wọ́?","Select an enquiry type":"Yan irú ìbéèrè","Request a quotation":"Béèrè iye owó",
+      "Check availability":"Ṣàyẹ̀wò bó ṣe wà","Urgent request":"Ìbéèrè kánjú","Additional details":"Àlàyé àfikún","Submit enquiry":"Fi ìbéèrè sílẹ̀",
+      "Your account.":"Àkọọ́lẹ̀ rẹ.","Your connected services.":"Àwọn iṣẹ́ tó sopọ̀ mọ́ ọ.","Try again":"Tún gbìyànjú",
+      "Password":"Ọ̀rọ̀ aṣínà","Sign in":"Wọlé","Create account":"Ṣẹ̀dá àkọọ́lẹ̀","Verify your email":"Jẹ́rìí í-meèlì rẹ",
+      "Verification code":"Kóòdù ìjẹ́rìí","Verify email":"Jẹ́rìí í-meèlì","Resend code":" tún fi kóòdù ránṣẹ́",
+      "Reset your password":"Tún ọ̀rọ̀ aṣínà rẹ ṣe","New password":"Ọ̀rọ̀ aṣínà tuntun","Save new password":"Fi ọ̀rọ̀ aṣínà tuntun pamọ́",
+      "Forgot password?":"Ṣé o gbàgbé ọ̀rọ̀ aṣínà?","Continue with Google":"Tẹ̀síwájú pẹ̀lú Google","Welcome back,":"Ẹ káàbọ̀ padà,",
+      "View or update your profile":"Wo tàbí ṣe àtúnṣe profaili rẹ","YOUR ACCOUNT AT A GLANCE":"ÀKÓSÓ ÀKỌỌ́LẸ̀ RẸ",
+      "Available wallet balance":"Ìwọ̀ntúnwọ̀nsì owó tó wà","Wallet activity":"Ìṣe àpamọ́ owó","Buy mobile airtime":"Ra kírẹ́dí fóònù",
+      "Buy mobile data":"Ra dátà fóònù","Recipient phone number":"Nọ́ńbà fóònù olùgbà","Refresh all networks":"Tún gbogbo nẹ́tíwọ́ọ̀kì ṣe",
+      "ARFTECH SERVICE CENTRE":"IṢẸ́ ARFTECH","Choose a category":"Yan ẹ̀ka kan","Search services":"Wá àwọn iṣẹ́",
+      "Airtime":"Kírẹ́dí fóònù","Data bundles":"Àpò dátà","Unique Store":"Ṣọ́ọ̀bù Unique","Unique Services":"Àwọn Iṣẹ́ Unique",
+      "Your profile":"Profaili rẹ","Country code":"Kóòdù orílẹ̀-èdè","Preferred currency":"Owó tí o fẹ́ràn",
+      "Save profile":"Fi profaili pamọ́","Sign out":"Jáde","Cancel":"Fagilé","Available balance":"Owó tó wà"
+    },
+    ig: {
+      "Skip to main content":"Gaa na isi ọdịnaya","Building practical technology for a connected world":"Iwulite teknụzụ bara uru maka ụwa jikọtara ọnụ",
+      "About":"Maka anyị","Solutions":"Ngwọta","Our approach":"Ụzọ anyị","Industries":"Ngalaba ọrụ","Let's talk":"Ka anyị kparịta",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"NGWONGWO • NGWA ỌRỤ • NG פתר","Discover the":"Chọpụta","right solution.":"ngwọta kwesịrị ekwesị.",
+      "Browse the collection":"Lelee ngwongwo","EXPLORE. FIND. CONNECT.":"CHỌỌ. CHỌTA. JIKỌTA.","THE ARFTECH COLLECTION":"NCHỊKỌTA ARFTECH",
+      "Find what you":"Chọta ihe ị","need.":"chọrọ.","Clear":"Hichapụ","All categories":"Ụdị niile","Sort":"Hazie",
+      "Recommended":"Nke akwadoro","Newest":"Ndị kacha ọhụrụ","Price: low to high":"Ọnụahịa: obere ruo nnukwu","Price: high to low":"Ọnụahịa: nnukwu ruo obere","Name":"Aha",
+      "DIRECT ENQUIRY":"AJỤJỤ KWA ỌRỤ","Send an enquiry":"Zipu ajụjụ","Full name":"Aha zuru ezu","Phone number":"Nọmba ekwentị","Email address":"Adreesị ozi-e",
+      "Product or service":"Ngwaahịa ma ọ bụ ọrụ","How can we help?":"Kedu ka anyị ga-esi nyere gị aka?","Select an enquiry type":"Họrọ ụdị ajụjụ","Request a quotation":"Rịọ ọnụahịa",
+      "Check availability":"Lelee ma ọ dị","Urgent request":"Ajụjụ ngwa ngwa","Additional details":"Nkọwa ndị ọzọ","Submit enquiry":"Zipu ajụjụ",
+      "Your account.":"Akaụntụ gị.","Your connected services.":"Ọrụ ndị jikọtara gị.","Try again":"Nwaa ọzọ",
+      "Password":"Okwuntughe","Sign in":"Banye","Create account":"Mepụta akaụntụ","Verify your email":"Kwenye ozi-e gị",
+      "Verification code":"Koodu nkwenye","Verify email":"Kwenye ozi-e","Resend code":"Zipughachi koodu",
+      "Reset your password":"Tọgharịa okwuntughe gị","New password":"Okwuntughe ọhụrụ","Save new password":"Chekwaa okwuntughe ọhụrụ",
+      "Forgot password?":"Ị chefuru okwuntughe?","Continue with Google":"Gaa n'ihu na Google","Welcome back,":"Nnọọ ọzọ,",
+      "View or update your profile":"Lelee ma ọ bụ melite profaịlụ gị","YOUR ACCOUNT AT A GLANCE":"NCHỊKỌTA AKAỤNTỤ GỊ",
+      "Available wallet balance":"Ego dị na obere akpa","Wallet activity":"Ọrụ obere akpa","Buy mobile airtime":"Zụta kredit ekwentị",
+      "Buy mobile data":"Zụta data ekwentị","Recipient phone number":"Nọmba ekwentị onye nnata","Refresh all networks":"Melite netwọkụ niile",
+      "ARFTECH SERVICE CENTRE":"ETITI ỌRỤ ARFTECH","Choose a category":"Họrọ ụdị","Search services":"Chọọ ọrụ",
+      "Airtime":"Kredit ekwentị","Data bundles":"Ngwugwu data","Unique Store":"Ụlọ ahịa Unique","Unique Services":"Ọrụ Unique",
+      "Your profile":"Profaịlụ gị","Country code":"Koodu obodo","Preferred currency":"Ego ị họọrọ",
+      "Save profile":"Chekwaa profaịlụ","Sign out":"Pụọ","Cancel":"Kagbuo","Available balance":"Ego dị"
+    },
+    ar: {
+      "Skip to main content":"انتقل إلى المحتوى الرئيسي","Building practical technology for a connected world":"نبني تقنيات عملية لعالم مترابط",
+      "About":"من نحن","Solutions":"الحلول","Our approach":"نهجنا","Industries":"القطاعات","Let's talk":"لنتحدث",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"منتجات • معدات • حلول","Discover the":"اكتشف","right solution.":"الحل المناسب.",
+      "Browse the collection":"تصفح المجموعة","EXPLORE. FIND. CONNECT.":"استكشف. اعثر. تواصل.","THE ARFTECH COLLECTION":"مجموعة ARFTECH",
+      "Find what you":"اعثر على ما","need.":"تحتاج إليه.","Clear":"مسح","All categories":"كل الفئات","Sort":"ترتيب",
+      "Recommended":"موصى به","Newest":"الأحدث","Price: low to high":"السعر: من الأقل إلى الأعلى","Price: high to low":"السعر: من الأعلى إلى الأقل","Name":"الاسم",
+      "DIRECT ENQUIRY":"استفسار مباشر","Send an enquiry":"إرسال استفسار","Full name":"الاسم الكامل","Phone number":"رقم الهاتف","Email address":"عنوان البريد الإلكتروني",
+      "Product or service":"المنتج أو الخدمة","How can we help?":"كيف يمكننا مساعدتك؟","Select an enquiry type":"اختر نوع الاستفسار","Request a quotation":"طلب عرض سعر",
+      "Check availability":"التحقق من التوفر","Arrange a booking or demonstration":"ترتيب حجز أو عرض توضيحي","Urgent request":"طلب عاجل",
+      "Request advice or consultation":"طلب مشورة أو استشارة","Discuss a business requirement":"مناقشة متطلبات العمل","Additional details":"تفاصيل إضافية","Submit enquiry":"إرسال الاستفسار",
+      "Your account.":"حسابك.","Your connected services.":"خدماتك المتصلة.","Try again":"حاول مرة أخرى",
+      "Password":"كلمة المرور","Sign in":"تسجيل الدخول","Create account":"إنشاء حساب","Verify your email":"تحقق من بريدك الإلكتروني",
+      "Verification code":"رمز التحقق","Verify email":"تأكيد البريد الإلكتروني","Resend code":"إعادة إرسال الرمز",
+      "Reset your password":"إعادة تعيين كلمة المرور","New password":"كلمة مرور جديدة","Save new password":"حفظ كلمة المرور الجديدة",
+      "Forgot password?":"هل نسيت كلمة المرور؟","Continue with Google":"المتابعة باستخدام Google","Welcome back,":"مرحباً بعودتك،",
+      "View or update your profile":"عرض ملفك الشخصي أو تحديثه","YOUR ACCOUNT AT A GLANCE":"نظرة عامة على حسابك",
+      "Available wallet balance":"رصيد المحفظة المتاح","Wallet activity":"نشاط المحفظة","Buy mobile airtime":"شراء رصيد الهاتف",
+      "Buy mobile data":"شراء بيانات الهاتف","Recipient phone number":"رقم هاتف المستلم","Refresh all networks":"تحديث جميع الشبكات",
+      "ARFTECH SERVICE CENTRE":"مركز خدمات ARFTECH","Choose a category":"اختر فئة","Search services":"البحث عن الخدمات",
+      "Airtime":"رصيد الهاتف","Data bundles":"باقات البيانات","Unique Store":"متجر Unique","Unique Services":"خدمات Unique",
+      "Your profile":"ملفك الشخصي","Country code":"رمز الدولة","Preferred currency":"العملة المفضلة",
+      "Save profile":"حفظ الملف الشخصي","Sign out":"تسجيل الخروج","Cancel":"إلغاء","Available balance":"الرصيد المتاح"
+    }
+  };
+  const originalText = new WeakMap();
+  const originalAttributes = new WeakMap();
+  const translateRoot = root => {
+    const language = preferences.language;
+    const dictionary = translations[language];
+    if (!dictionary || !root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.parentElement?.closest("script,style,noscript,#arftech-preferences,[contenteditable=true]")) continue;
+      if (!originalText.has(node)) originalText.set(node, node.nodeValue);
+      const original = originalText.get(node);
+      const match = original.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      const phrase = match?.[2] || "";
+      if (dictionary[phrase]) node.nodeValue = match[1] + dictionary[phrase] + match[3];
+      else if (language === "en") node.nodeValue = original;
+    }
+    const attrs = ["placeholder", "aria-label", "title"];
+    const elements = root.querySelectorAll ? root.querySelectorAll("*") : [];
+    for (const el of elements) for (const attr of attrs) {
+      if (!el.hasAttribute(attr)) continue;
+      let saved = originalAttributes.get(el);
+      if (!saved) { saved = {}; originalAttributes.set(el, saved); }
+      if (!(attr in saved)) saved[attr] = el.getAttribute(attr);
+      const original = saved[attr];
+      if (dictionary?.[original]) el.setAttribute(attr, dictionary[original]);
+      else if (language === "en") el.setAttribute(attr, original);
+    }
+  };
+  const refreshTranslations = () => {
+    if (document.body) translateRoot(document.body);
+  };
+
   const mount = () => {
     if (document.getElementById("arftech-preferences")) return;
     const host = document.createElement("div");
@@ -69,6 +229,15 @@
   applyLanguage();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
   else mount();
+  const translationObserver = new MutationObserver(records => {
+    if (preferences.language === "en") return;
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType === Node.ELEMENT_NODE) translateRoot(node);
+      else if (node.nodeType === Node.TEXT_NODE) translateRoot(node.parentElement);
+    }
+  });
+  if (document.body) translationObserver.observe(document.body, { childList: true, subtree: true });
+  else document.addEventListener("DOMContentLoaded", () => translationObserver.observe(document.body, { childList: true, subtree: true }), { once: true });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
     if (preferences.theme === "system") applyTheme();
   });
