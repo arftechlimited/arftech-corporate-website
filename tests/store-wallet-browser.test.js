@@ -60,7 +60,7 @@ test('Authenticated customer name and wallet balance share the existing compact 
   const layout=await wallet.evaluate(el=>({height:el.getBoundingClientRect().height,display:getComputedStyle(el).display,justify:getComputedStyle(el).justifyContent}))
   assert.equal(layout.display,'flex')
   assert.equal(layout.justify,'space-between')
-  await wallet.getByRole('link',{name:'Add money'}).click()
+  await wallet.getByRole('link',{name:'Add money to wallet'}).click()
   assert.equal(await page.locator('.store-wallet-dialog').evaluate(el=>el.open),true)
   assert.equal(calls.some(call=>call.path==='/api/customer/wallet/fund'),false)
   assert.ok(calls.some(call=>call.path==='/api/customer/wallet' && call.authorization==='Bearer wallet-e2e-token'))
