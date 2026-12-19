@@ -16,7 +16,10 @@
   background: #126b42;
   color: #fff;
   box-shadow: 0 8px 24px rgba(10, 42, 25, .22);
-  font: 700 13px/1.1 inherit;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
