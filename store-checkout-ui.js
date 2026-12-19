@@ -458,9 +458,8 @@
     if (!item) return;
     if (remove) state.cart = state.cart.filter(entry => entry.id !== id);
     else if (plus && item.quantity < item.stock && item.quantity < 100) item.quantity += 1;
-    else if (minus) {
+    else if (minus && item.quantity > (item.minimumOrder || 1)) {
       item.quantity -= 1;
-      if (item.quantity <= 0) state.cart = state.cart.filter(entry => entry.id !== id);
     }
     renderCart();
     status(state.cart.length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
