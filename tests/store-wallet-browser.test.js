@@ -99,7 +99,7 @@ test('Signed-in customer keeps their name and sees unavailable state when wallet
   await wallet.waitFor({state:'visible'})
   await page.waitForFunction(() => document.querySelector('[data-store-wallet]')?.dataset.walletState === 'unavailable')
   assert.equal(await wallet.locator('[data-store-wallet-customer]').innerText(),'Ada Customer')
-  assert.equal(await wallet.locator('[data-store-wallet-balance]').innerText(),'Wallet temporarily unavailable')
+  assert.equal(await wallet.locator('[data-store-wallet-balance]').innerText(),'Balance unavailable')
   assert.equal(await wallet.getAttribute('data-wallet-state'),'unavailable')
   await page.close()
 })

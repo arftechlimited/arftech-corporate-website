@@ -96,7 +96,7 @@
       user = await getSessionUser();
     } catch (error) {
       customerNode.hidden = true;
-      balanceNode.textContent = "Wallet temporarily unavailable";
+      balanceNode.textContent = "Balance unavailable";
       wallet.dataset.walletState = "unavailable";
       setStatus("We couldn't check your wallet right now. Please try again shortly.");
       return;
@@ -119,7 +119,7 @@
       wallet.dataset.walletState = "ready";
       setStatus("");
     } catch (error) {
-      balanceNode.textContent = "Wallet temporarily unavailable";
+      balanceNode.textContent = "Balance unavailable";
       wallet.dataset.walletState = "unavailable";
       setStatus(error.message || "Your wallet balance is temporarily unavailable. Please try again shortly.");
     }
