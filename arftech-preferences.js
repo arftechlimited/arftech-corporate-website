@@ -224,16 +224,17 @@
     host.id = "arftech-preferences";
     host.className = "arftech-preferences";
     host.innerHTML = `
-      <label class="arf-pref-control"><span aria-hidden="true">◐</span><span class="arf-pref-label">Theme</span>
+      <span class="arf-pref-control"><span class="arf-pref-label">Theme:</span>
         <select data-theme aria-label="Colour theme">
           <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
         </select>
-      </label>
-      <label class="arf-pref-control"><span aria-hidden="true">文</span><span class="arf-pref-label">Language</span>
+      </span>
+      <span class="arf-pref-separator" aria-hidden="true">·</span>
+      <span class="arf-pref-control"><span class="arf-pref-label">Language:</span>
         <select data-language aria-label="Language">
           ${LANGUAGES.map(([code, name]) => `<option value="${code}">${name}</option>`).join("")}
         </select>
-      </label>`;
+      </span>`;
     // The announcement strip is outside the navigation flex layout, so the
     // controls cannot displace the brand, menu button, or navigation links.
     const strip = document.querySelector(".announcement");
