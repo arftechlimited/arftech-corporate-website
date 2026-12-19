@@ -101,7 +101,7 @@
       "Check availability":"Ṣàyẹ̀wò bó ṣe wà","Urgent request":"Ìbéèrè kánjú","Additional details":"Àlàyé àfikún","Submit enquiry":"Fi ìbéèrè sílẹ̀",
       "Your account.":"Àkọọ́lẹ̀ rẹ.","Your connected services.":"Àwọn iṣẹ́ tó sopọ̀ mọ́ ọ.","Try again":"Tún gbìyànjú",
       "Password":"Ọ̀rọ̀ aṣínà","Sign in":"Wọlé","Create account":"Ṣẹ̀dá àkọọ́lẹ̀","Verify your email":"Jẹ́rìí í-meèlì rẹ",
-      "Verification code":"Kóòdù ìjẹ́rìí","Verify email":"Jẹ́rìí í-meèlì","Resend code":" tún fi kóòdù ránṣẹ́",
+      "Verification code":"Kóòdù ìjẹ́rìí","Verify email":"Jẹ́rìí í-meèlì","Resend code":"Tún fi kóòdù ránṣẹ́",
       "Reset your password":"Tún ọ̀rọ̀ aṣínà rẹ ṣe","New password":"Ọ̀rọ̀ aṣínà tuntun","Save new password":"Fi ọ̀rọ̀ aṣínà tuntun pamọ́",
       "Forgot password?":"Ṣé o gbàgbé ọ̀rọ̀ aṣínà?","Continue with Google":"Tẹ̀síwájú pẹ̀lú Google","Welcome back,":"Ẹ káàbọ̀ padà,",
       "View or update your profile":"Wo tàbí ṣe àtúnṣe profaili rẹ","YOUR ACCOUNT AT A GLANCE":"ÀKÓSÓ ÀKỌỌ́LẸ̀ RẸ",
@@ -115,7 +115,7 @@
     ig: {
       "Skip to main content":"Gaa na isi ọdịnaya","Building practical technology for a connected world":"Iwulite teknụzụ bara uru maka ụwa jikọtara ọnụ",
       "About":"Maka anyị","Solutions":"Ngwọta","Our approach":"Ụzọ anyị","Industries":"Ngalaba ọrụ","Let's talk":"Ka anyị kparịta",
-      "PRODUCTS • EQUIPMENT • SOLUTIONS":"NGWONGWO • NGWA ỌRỤ • NG פתר","Discover the":"Chọpụta","right solution.":"ngwọta kwesịrị ekwesị.",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"NGWONGWO • NGWA ỌRỤ • NGWETA","Discover the":"Chọpụta","right solution.":"ngwọta kwesịrị ekwesị.",
       "Browse the collection":"Lelee ngwongwo","EXPLORE. FIND. CONNECT.":"CHỌỌ. CHỌTA. JIKỌTA.","THE ARFTECH COLLECTION":"NCHỊKỌTA ARFTECH",
       "Find what you":"Chọta ihe ị","need.":"chọrọ.","Clear":"Hichapụ","All categories":"Ụdị niile","Sort":"Hazie",
       "Recommended":"Nke akwadoro","Newest":"Ndị kacha ọhụrụ","Price: low to high":"Ọnụahịa: obere ruo nnukwu","Price: high to low":"Ọnụahịa: nnukwu ruo obere","Name":"Aha",
