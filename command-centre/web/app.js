@@ -2377,6 +2377,7 @@ async function uploadPromotionalPostMedia(file){
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.mediaUrl)throw new Error(data.message||data.error||"Media upload failed.");
   form.elements.mediaUrl.value=data.mediaUrl;
+  form.elements.mediaType.value=file.type.startsWith("video/")?"video":file.type==="image/gif"?"animation":"image";
   feedback.textContent="Media uploaded and ready to publish.";
   renderPromotionalPreview();
  }catch(error){feedback.textContent=error.message;form.elements.mediaUrl.value="";}
