@@ -74,3 +74,11 @@ test("translation observer avoids self-triggered loops and preserves app-updated
   assert.match(script, /node\.nodeValue !== lastAppliedText\.get\(node\)/);
   assert.match(script, /if \(node\.nodeValue !== translated\) node\.nodeValue = translated/);
 });
+
+test("runtime Store checkout and wallet messages are translated in every supported language", () => {
+  for (const phrase of ["Update your shipping address","Open shopping cart","ARFTECH customer wallet","Wallet service is temporarily unavailable."]) {
+    for (const language of ["fr","ha","yo","ig","ar"]) {
+      assert.match(script, new RegExp("translations\\."+language+"[\\s\\S]{0,14000}"+phrase.replace(/[.*+?^${}()|[\\]\\\\]/g,"\\\\$&")));
+    }
+  }
+});
