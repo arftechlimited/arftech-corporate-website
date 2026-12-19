@@ -229,8 +229,7 @@
     const host = document.getElementById("arftech-preferences");
     if (!host) return;
     const labels = preferenceLabels[preferences.language] || preferenceLabels.en;
-    host.querySelector(".arf-pref-label")?.replaceChildren(document.createTextNode(labels.theme));
-    host.querySelectorAll(".arf-pref-label")[1]?.replaceChildren(document.createTextNode(labels.language));
+    host.querySelector(".arf-pref-label")?.replaceChildren(document.createTextNode(labels.language));
     const theme = host.querySelector("[data-theme]");
     if (theme) {
       theme.setAttribute("aria-label", labels.themeAria);
