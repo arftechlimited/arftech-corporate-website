@@ -94,7 +94,10 @@ test("theme and language remain discreet text links with separate option menus",
   assert.match(script, /languageLink\.textContent\s*=\s*labels\.language/);
   assert.match(script, /aria-expanded/);
   assert.match(css, /\.arf-pref-control:hover \.arf-pref-menu/);
-  assert.doesNotMatch(css.slice(0, css.indexOf("/* Consistent dark surfaces")), /\.arftech-preferences\s*\{[^}]*background:/s);
+  const preferenceStyles = css.slice(0, css.indexOf("/* Consistent dark surfaces"));
+  assert.match(preferenceStyles, /background:transparent/);
+  assert.match(preferenceStyles, /box-shadow:none/);
+  assert.match(preferenceStyles, /padding:0/);
 });
 
 test("dark theme preserves the promotional slider's authored backgrounds", () => {
