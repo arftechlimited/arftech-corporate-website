@@ -96,3 +96,9 @@ test("dark theme preserves the promotional slider's authored backgrounds", () =>
     assert.ok(css.includes(selector), "dark theme should explicitly style " + selector);
   }
 });
+
+
+test("switching back to English restores original interface text", () => {
+  assert.match(script, /const dictionary = translations\[language\] \|\| \{\}/);
+  assert.match(script, /const translated = dictionary\[phrase\] \? match\[1\] \+ dictionary\[phrase\] \+ match\[3\] : original/);
+});
