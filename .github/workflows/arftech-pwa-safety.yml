@@ -53,7 +53,7 @@ jobs:
 
       - name: Protect live transaction requests from service-worker caching
         run: |
-          if grep -E 'addEventListener\(["'\''"]fetch|caches\.open|respondWith' service-worker.js; then
+          if grep -E 'addEventListener.*fetch|caches\\.open|respondWith' service-worker.js; then
             echo "Unexpected request interception or caching found in the PWA service worker."
             exit 1
           fi
