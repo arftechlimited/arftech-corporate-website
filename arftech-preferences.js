@@ -529,6 +529,7 @@
 
   const originalText = new WeakMap();
   const lastAppliedText = new WeakMap();
+  const lastAppliedAttributes = new WeakMap();
   const originalAttributes = new WeakMap();
   const translateRoot = root => {
     const language = preferences.language;
@@ -551,15 +552,21 @@
       lastAppliedText.set(node, translated);
     }
     const attrs = ["placeholder", "aria-label", "title"];
-    const elements = root.querySelectorAll ? root.querySelectorAll("*") : [];
+    const elements = root.nodeType === Node.ELEMENT_NODE
+      ? [root, ...(root.querySelectorAll ? root.querySelectorAll("*") : [])]
+      : (root.querySelectorAll ? [...root.querySelectorAll("*")] : []);
     for (const el of elements) for (const attr of attrs) {
       if (!el.hasAttribute(attr)) continue;
       let saved = originalAttributes.get(el);
       if (!saved) { saved = {}; originalAttributes.set(el, saved); }
-      if (!(attr in saved)) saved[attr] = el.getAttribute(attr);
+      let applied = lastAppliedAttributes.get(el);
+      if (!applied) { applied = {}; lastAppliedAttributes.set(el, applied); }
+      const current = el.getAttribute(attr);
+      if (!(attr in saved) || (attr in applied && current !== applied[attr])) saved[attr] = current;
       const original = saved[attr];
-      if (dictionary?.[original]) el.setAttribute(attr, dictionary[original]);
-      else el.setAttribute(attr, original);
+      const translated = dictionary?.[original] || original;
+      if (current !== translated) el.setAttribute(attr, translated);
+      applied[attr] = translated;
     }
   };
   const refreshTranslations = () => {
@@ -635,6 +642,7 @@
     if (preferences.language === "en") return;
     for (const record of records) {
       if (record.type === "characterData") translateRoot(record.target.parentElement);
+      if (record.type === "attributes") translateRoot(record.target);
       for (const node of record.addedNodes || []) {
         if (node.nodeType === Node.ELEMENT_NODE) translateRoot(node);
         else if (node.nodeType === Node.TEXT_NODE) translateRoot(node.parentElement);
