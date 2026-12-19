@@ -45,7 +45,7 @@ test('Authenticated customer name and wallet balance share the existing compact 
       status:200,
       headers:{'access-control-allow-origin':req.headers().origin || '*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'},
       contentType:'application/json',
-      body:JSON.stringify({wallet:{balance:12500,currency:'NGN'}})
+      body:JSON.stringify({wallet:{balance_kobo:1250000,currency:'NGN'}})
     })
   })
   await page.route('https://catalogue-api.arftech.com.ng/**', route => route.fulfill({status:200,contentType:'application/json',body:'{"products":[]}'}))
@@ -116,7 +116,7 @@ test('Wallet balance still loads when optional session profile lookup hangs', as
       status:200,
       headers:{'access-control-allow-origin':req.headers().origin || '*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS'},
       contentType:'application/json',
-      body:JSON.stringify({wallet:{balance:8750,currency:'NGN'}})
+      body:JSON.stringify({wallet:{balance_kobo:875000,currency:'NGN'}})
     })
   })
   await page.route('https://catalogue-api.arftech.com.ng/**', route => route.fulfill({status:200,contentType:'application/json',body:'{"products":[]}'}))
