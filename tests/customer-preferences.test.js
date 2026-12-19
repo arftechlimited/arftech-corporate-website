@@ -167,3 +167,13 @@ test("live service-centre pricing and identity-consent feedback is translated in
     for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
   }
 });
+
+
+test("root accessibility attributes and application-updated labels are translated without observer loops", () => {
+  assert.match(script, /root\.nodeType === Node\.ELEMENT_NODE/);
+  assert.match(script, /const lastAppliedAttributes = new WeakMap\(\)/);
+  assert.match(script, /current !== applied\[attr\]/);
+  assert.match(script, /attributes: true/);
+  assert.match(script, /attributeFilter: \["placeholder", "aria-label", "title"\]/);
+  assert.match(script, /record\.type === "attributes"\) translateRoot\(record\.target\)/);
+});
