@@ -54,3 +54,10 @@ test("customer commerce and service controls have translations in every supporte
     for (const phrase of phrases) assert.ok(dictionary.includes('"'+phrase+'"'), language+" missing "+phrase);
   }
 });
+
+test("language switching restores source phrases and observes live text updates", () => {
+  assert.match(script, /else node\.nodeValue = original/);
+  assert.match(script, /else el\.setAttribute\(attr, original\)/);
+  assert.match(script, /characterData:\s*true/);
+  assert.match(script, /record\.type === "characterData"/);
+});
