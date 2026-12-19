@@ -56,7 +56,7 @@ test('Authenticated customer name and wallet balance share the existing compact 
   assert.equal(await wallet.locator('[data-store-wallet-customer]').innerText(),'Ada Customer')
   assert.equal(await wallet.evaluate(el => el.previousElementSibling?.classList.contains('store-toolbar')), true)
   assert.equal(await page.locator('#store-result-count').evaluate(el => el.parentElement.classList.contains('store-section-heading')), true)
-  assert.match(await wallet.locator('[data-store-wallet-balance]').innerText(),/Wallet:.*12,500/)
+  assert.match(await wallet.locator('[data-store-wallet-balance]').innerText(),/₦12,500\.00/)
   const layout=await wallet.evaluate(el=>({height:el.getBoundingClientRect().height,display:getComputedStyle(el).display,justify:getComputedStyle(el).justifyContent}))
   assert.equal(layout.display,'flex')
   assert.equal(layout.justify,'space-between')
