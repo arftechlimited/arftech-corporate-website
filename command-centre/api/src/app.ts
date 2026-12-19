@@ -89,7 +89,17 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   });
 
   // Public storefront catalogue exposes approved and published products only.
-  if (publicPromotionalRouter) app.use("/public", cors({\n    origin: (origin, callback) => {\n      if (!origin || ["https://arftech.com.ng", "https://www.arftech.com.ng"].includes(origin)) callback(null, true);\n      else callback(null, false);\n    },\n    methods: ["GET", "HEAD", "OPTIONS"],\n    allowedHeaders: ["Accept"],\n    maxAge: 600,\n  }), publicPromotionalRouter);\n\n  if (publicCatalogueRouter) app.use("/public", cors({
+  if (publicPromotionalRouter) app.use("/public", cors({
+    origin: (origin, callback) => {
+      if (!origin || ["https://arftech.com.ng", "https://www.arftech.com.ng"].includes(origin)) callback(null, true);
+      else callback(null, false);
+    },
+    methods: ["GET", "HEAD", "OPTIONS"],
+    allowedHeaders: ["Accept"],
+    maxAge: 600,
+  }), publicPromotionalRouter);
+
+  if (publicCatalogueRouter) app.use("/public", cors({
     origin: (origin, callback) => {
       if (!origin || ["https://arftech.com.ng", "https://www.arftech.com.ng"].includes(origin)) callback(null, true);
       else callback(null, false);
@@ -154,7 +164,8 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   if (supplierCatalogueRouter) app.use("/api", supplierCatalogueRouter);
   if (auditAdministrationRouter) app.use("/api/admin", auditAdministrationRouter);
   if (customerShippingAddressesRouter) app.use("/api/admin/customer-shipping-addresses", customerShippingAddressesRouter);
-  if (arewaReadinessRouter) app.use("/api/admin", arewaReadinessRouter);\n  if (promotionalAdminRouter) app.use("/api/admin", promotionalAdminRouter);
+  if (arewaReadinessRouter) app.use("/api/admin", arewaReadinessRouter);
+  if (promotionalAdminRouter) app.use("/api/admin", promotionalAdminRouter);
 
   app.get("/api/admin/production-readiness", requireAnyRole("super_admin", "executive"), async (_req, res) => {
     const report = evaluateProductionReadiness(process.env);
@@ -982,7 +993,8 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
           .slice(0, 240)
       : "Unknown error";
     const safeErrorLocation = error instanceof Error && typeof error.stack === "string"
-      ? error.stack.split("\n").slice(1, 6)
+      ? error.stack.split("
+").slice(1, 6)
           .map((line) => line.trim()
             .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, "[redacted-connection-string]")
             .replace(/https?:\/\/[^\s]+/gi, "[redacted-url]")
