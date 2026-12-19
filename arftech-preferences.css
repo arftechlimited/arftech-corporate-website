@@ -144,3 +144,62 @@ html[data-arf-theme="dark"] .solution-grid,
 html[data-arf-theme="dark"] .solution-card{
   border-color:#34443a!important;
 }
+
+
+/* Customer payment, wallet and service dialogs: preserve legibility in dark mode. */
+html[data-arf-theme="dark"] .store-checkout-dialog,
+html[data-arf-theme="dark"] .store-checkout-form-panel,
+html[data-arf-theme="dark"] .store-checkout-wallet-panel,
+html[data-arf-theme="dark"] .customer-service-dialog,
+html[data-arf-theme="dark"] .customer-profile-dialog,
+html[data-arf-theme="dark"] .service-centre-dialog,
+html[data-arf-theme="dark"] .airtime-confirm-panel,
+html[data-arf-theme="dark"] .airtime-quickbuy-panel{
+  background:#111a14!important;color:#edf4ee!important;border-color:#34443a!important;
+}
+html[data-arf-theme="dark"] .store-checkout-product,
+html[data-arf-theme="dark"] .store-checkout-totals,
+html[data-arf-theme="dark"] .store-checkout-choice,
+html[data-arf-theme="dark"] .customer-wallet-strip,
+html[data-arf-theme="dark"] #wallet-account-panel,
+html[data-arf-theme="dark"] .identity-service-item,
+html[data-arf-theme="dark"] .identity-service-review{
+  background:#17231b!important;color:#edf4ee!important;border-color:#3b5141!important;
+}
+html[data-arf-theme="dark"] .store-checkout-choice:hover{
+  background:#1b2b20!important;border-color:#31c878!important;
+}
+html[data-arf-theme="dark"] .store-checkout-dialog p,
+html[data-arf-theme="dark"] .store-checkout-dialog small,
+html[data-arf-theme="dark"] .store-checkout-help,
+html[data-arf-theme="dark"] .store-checkout-status,
+html[data-arf-theme="dark"] .store-checkout-totals>div,
+html[data-arf-theme="dark"] .customer-dialog-head p,
+html[data-arf-theme="dark"] .customer-service-dialog p,
+html[data-arf-theme="dark"] .identity-service-item small,
+html[data-arf-theme="dark"] #wallet-account-panel>p{
+  color:#c4d1c7!important;
+}
+html[data-arf-theme="dark"] .store-checkout-totals strong,
+html[data-arf-theme="dark"] .store-checkout-totals .total,
+html[data-arf-theme="dark"] .store-checkout-totals .total strong{
+  color:#edf4ee!important;
+}
+html[data-arf-theme="dark"] .store-checkout-close,
+html[data-arf-theme="dark"] .customer-dialog-close{
+  background:#17231b!important;color:#edf4ee!important;border-color:#526257!important;
+}
+html[data-arf-theme="dark"] .store-checkout-note,
+html[data-arf-theme="dark"] .identity-service-note{
+  background:#302817!important;color:#f1dfb4!important;border-color:#6b5930!important;
+}
+html[data-arf-theme="dark"] .store-checkout-form-panel label,
+html[data-arf-theme="dark"] .store-checkout-wallet-panel label,
+html[data-arf-theme="dark"] .identity-service-review label,
+html[data-arf-theme="dark"] .identity-service-fee{
+  color:#dce8df!important;
+}
+html[data-arf-theme="dark"] .customer-service-dialog::backdrop,
+html[data-arf-theme="dark"] .store-checkout-dialog::backdrop{
+  background:rgba(0,0,0,.78);
+}
