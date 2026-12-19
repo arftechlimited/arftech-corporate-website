@@ -102,3 +102,11 @@ test("switching back to English restores original interface text", () => {
   assert.match(script, /const dictionary = translations\[language\] \|\| \{\}/);
   assert.match(script, /const translated = dictionary\[phrase\] \? match\[1\] \+ dictionary\[phrase\] \+ match\[3\] : original/);
 });
+
+
+test("dark theme protects checkout, wallet and identity-service dialog contrast", () => {
+  for (const selector of [".store-checkout-dialog",".store-checkout-choice",".store-checkout-totals",".customer-service-dialog",".customer-profile-dialog",".service-centre-dialog",".customer-wallet-strip","#wallet-account-panel",".identity-service-item",".identity-service-review"]) {
+    assert.ok(css.includes(selector), "dark theme should style "+selector);
+  }
+  assert.match(css, /\.store-checkout-note[\s\S]*?background:#302817/);
+});
