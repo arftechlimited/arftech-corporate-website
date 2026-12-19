@@ -37,12 +37,14 @@ const SpecificationsSchema = z.object({
   applicationInstructions: maxWords(500, "Application instructions").optional(),
   safetyInformation: maxWords(500, "Safety information").optional(),
   technicalSpecifications: z.string().trim().max(12000).optional(),
+  supplierMinimumOrder: z.number().int().min(1).max(100000000).default(1),
+  customerMinimumOrder: z.number().int().min(1).max(100).default(1),
 }).passthrough();
 export const ProductInputSchema = z.object({
   category: z.enum(categories),
   name: z.string().trim().min(2).max(180),
   description: z.string().trim().min(10).max(4000).refine(value => wordCount(value) <= 150, "Short description must not exceed 150 words."),
-  specifications: SpecificationsSchema.default({}),
+  specifications: SpecificationsSchema.default({ supplierMinimumOrder: 1, customerMinimumOrder: 1 }),
   imageUrls: z.array(httpsUrl).max(3).default([]),
   videoUrl: httpsUrl.optional().or(z.literal("")),
   brochureUrl: httpsUrl.optional().or(z.literal("")),

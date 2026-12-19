@@ -436,7 +436,7 @@
     const lines = checkoutItems.map(item => {
       const cartActions = state.checkoutItems ? "" :
         '<span class="store-cart-actions">' +
-        '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity">−</button>' +
+        '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity <= (item.minimumOrder || 1) ? 'disabled' : '') + '>−</button>' +
         '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
         '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span>';
       return '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
@@ -458,9 +458,8 @@
     if (!item) return;
     if (remove) state.cart = state.cart.filter(entry => entry.id !== id);
     else if (plus && item.quantity < item.stock && item.quantity < 100) item.quantity += 1;
-    else if (minus) {
+    else if (minus && item.quantity > (item.minimumOrder || 1)) {
       item.quantity -= 1;
-      if (item.quantity <= 0) state.cart = state.cart.filter(entry => entry.id !== id);
     }
     renderCart();
     status(state.cart.length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
@@ -616,14 +615,16 @@
       id: directButton ? button.dataset.checkoutDirectId : button.dataset.checkoutId,
       name: button.dataset.checkoutName || card?.querySelector("h3")?.textContent?.trim() || "Selected product",
       price: Number(button.dataset.checkoutPrice || 0),
-      stock: Number(button.dataset.checkoutStock || 0)
+      stock: Number(button.dataset.checkoutStock || 0),
+      minimumOrder: Math.max(1, Number(button.dataset.checkoutMinimum || 1))
     };
     if (!/^[0-9a-f-]{36}$/i.test(product.id) || !Number.isFinite(product.price) || product.price <= 0 || product.stock < 1) {
       status("This product is not currently eligible for checkout.");
       return;
     }
+    if (product.stock < product.minimumOrder) { status("This product does not currently have enough stock to meet its minimum order of " + product.minimumOrder + "."); return; }
     if (directButton) {
-      state.checkoutItems = [{ ...product, quantity: 1 }];
+      state.checkoutItems = [{ ...product, quantity: product.minimumOrder }];
       state.product = product;
       renderCart();
       dialog.showModal();
@@ -643,7 +644,7 @@
         status("Your cart can contain up to 20 different products. Remove an item before adding another.");
         return;
       }
-      state.cart.push({ ...product, quantity: 1 });
+      state.cart.push({ ...product, quantity: product.minimumOrder });
     }
     renderCart();
     status(product.name + " added to your cart.");

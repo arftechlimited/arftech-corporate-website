@@ -16,7 +16,11 @@ test("catalogue checkout buttons carry product identity, server price and stock 
   assert.match(store, /data-checkout-id=/);
   assert.match(store, /data-checkout-price=/);
   assert.match(store, /data-checkout-stock=/);
-  assert.match(store, /const canCheckout = hasPrice && stockQuantity > 0/);
+  assert.match(store, /const canCheckout = hasPrice && stockQuantity >= customerMinimumOrder && paymentEnabled/);
+  assert.match(store, /data-checkout-minimum=/);
+  assert.match(store, /Minimum order:/);
+  assert.match(checkout, /minimumOrder: Math\.max\(1, Number\(button\.dataset\.checkoutMinimum \|\| 1\)\)/);
+  assert.match(checkout, /item\.quantity > \(item\.minimumOrder \|\| 1\)/);
   assert.match(store, /canCheckout \?/);
   assert.match(store, /stockLabel \?/);
   assert.doesNotMatch(store, /disabled[^\n]*Out of stock/);
