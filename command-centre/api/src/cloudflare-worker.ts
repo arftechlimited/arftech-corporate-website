@@ -5,6 +5,8 @@ import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch
 interface Env {
   HYPERDRIVE: { connectionString: string };
   ASSETS: { fetch(request: Request): Promise<Response> };
+  PROMOTIONAL_MEDIA?: { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown> };
+  PROMOTIONAL_MEDIA_PUBLIC_BASE_URL?: string;
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
@@ -61,6 +63,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "STORE_OPERATIONS_SECRET",
         "SERVICE_PRICING_SYNC_SECRET",
         "AREWA_READINESS_ADMIN_SECRET",
+        "PROMOTIONAL_MEDIA_PUBLIC_BASE_URL",
       ] as const;
       for (const name of runtimeEnvironmentKeys) {
         const value = env[name];
@@ -71,6 +74,9 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       process.env.COMMAND_CENTRE_SERVE_STATIC = "false";
       process.env.PG_CLIENT_PER_OPERATION = "true";
       process.env.CLOUDFLARE_WORKER = "true";
+
+      const runtimeBindings = await import("./runtime-bindings.js");
+      runtimeBindings.setPromotionalMediaBucket(env.PROMOTIONAL_MEDIA);
 
       setCustomerAddressPlatformFetch(env.PLATFORM_API
         ? (input, init) => env.PLATFORM_API!.fetch(new Request(input, init))
