@@ -179,6 +179,43 @@
     "Update your shipping address":"حدّث عنوان التوصيل","Cart (0)":"السلة (0)","Open shopping cart":"افتح سلة التسوق","Close checkout":"إغلاق الدفع","Cancel Wallet payment":"إلغاء الدفع بالمحفظة","ARFTECH customer wallet":"محفظة عملاء ARFTECH","Customer":"العميل","Balance unavailable":"الرصيد غير متاح","Sign in to your ARFTECH account to access your wallet.":"سجّل الدخول إلى حساب ARFTECH للوصول إلى محفظتك.","The secure sign-in service is taking too long to load.":"تستغرق خدمة تسجيل الدخول الآمن وقتًا طويلًا للتحميل.","Wallet service is temporarily unavailable.":"خدمة المحفظة غير متاحة مؤقتًا."
   });
 
+  // Shared corporate navigation and page-level interface phrases.
+  Object.assign(translations.fr, {
+    "Home":"Accueil","About ARFTECH":"À propos d’ARFTECH","Our approach":"Notre approche","Services":"Services",
+    "Contact":"Contact","Quick links":"Liens rapides","Open navigation":"Ouvrir la navigation","Close navigation":"Fermer la navigation",
+    "Technology for what comes next.":"La technologie pour préparer l’avenir.","Designed with purpose. Built for possibility.":"Conçu avec un objectif. Bâti pour ouvrir des possibilités.",
+    "WHO WE ARE":"QUI NOUS SOMMES","WHAT WE DO":"CE QUE NOUS FAISONS","GET IN TOUCH":"CONTACTEZ-NOUS",
+    "A PRACTICAL DELIVERY FRAMEWORK":"UN CADRE DE RÉALISATION PRATIQUE","HAVE A PROJECT IN MIND?":"UN PROJET EN TÊTE ?"
+  });
+  Object.assign(translations.ha, {
+    "Home":"Gida","About ARFTECH":"Game da ARFTECH","Our approach":"Hanyarmu","Services":"Ayyuka",
+    "Contact":"Tuntuɓe mu","Quick links":"Hanyoyi masu sauri","Open navigation":"Buɗe menu","Close navigation":"Rufe menu",
+    "Technology for what comes next.":"Fasaha don abin da ke gaba.","Designed with purpose. Built for possibility.":"An tsara da manufa. An gina don dama.",
+    "WHO WE ARE":"SU WAYE MU","WHAT WE DO":"ABIN DA MUKE YI","GET IN TOUCH":"TUNTUƁE MU",
+    "A PRACTICAL DELIVERY FRAMEWORK":"TSARIN AIWATARWA MAI AMFANI","HAVE A PROJECT IN MIND?":"KANA DA SHIRIN AIKI?"
+  });
+  Object.assign(translations.yo, {
+    "Home":"Ilé","About ARFTECH":"Nípa ARFTECH","Our approach":"Ọ̀nà iṣẹ́ wa","Services":"Àwọn iṣẹ́",
+    "Contact":"Kàn sí wa","Quick links":"Àwọn ọ̀nà kíákíá","Open navigation":"Ṣí àkójọ ìtọ́sọ́nà","Close navigation":"Pa àkójọ ìtọ́sọ́nà",
+    "Technology for what comes next.":"Ìmọ̀ ẹ̀rọ fún ọjọ́ iwájú.","Designed with purpose. Built for possibility.":"A ṣe é pẹ̀lú ète. A kọ́ ọ fún àǹfààní.",
+    "WHO WE ARE":"TA NI WA","WHAT WE DO":"OHUN TÍ A Ń ṢE","GET IN TOUCH":"KÀN SÍ WA",
+    "A PRACTICAL DELIVERY FRAMEWORK":"ÈTÒ ÌṢẸ́ TÓ WÚLÒ","HAVE A PROJECT IN MIND?":"ṢÉ O NI ÈRÒ IṢẸ́ KAN?"
+  });
+  Object.assign(translations.ig, {
+    "Home":"Ụlọ","About ARFTECH":"Maka ARFTECH","Our approach":"Ụzọ anyị","Services":"Ọrụ",
+    "Contact":"Kpọtụrụ anyị","Quick links":"Njikọ ngwa ngwa","Open navigation":"Mepee ụzọ igodo","Close navigation":"Mechie ụzọ igodo",
+    "Technology for what comes next.":"Teknụzụ maka ihe na-abịa n'ihu.","Designed with purpose. Built for possibility.":"E ji ebumnuche hazie ya. E wuru ya maka ohere.",
+    "WHO WE ARE":"NDỊ ANYỊ BỤ","WHAT WE DO":"IHE ANYỊ NA-EME","GET IN TOUCH":"KPỌỤRỤ ANYỊ",
+    "A PRACTICAL DELIVERY FRAMEWORK":"USORO ARỤỌRỤ BARA URU","HAVE A PROJECT IN MIND?":"Ị NWEELA ATỤMATỤ ỌRỤ?"
+  });
+  Object.assign(translations.ar, {
+    "Home":"الرئيسية","About ARFTECH":"نبذة عن ARFTECH","Our approach":"نهجنا","Services":"الخدمات",
+    "Contact":"اتصل بنا","Quick links":"روابط سريعة","Open navigation":"فتح قائمة التنقل","Close navigation":"إغلاق قائمة التنقل",
+    "Technology for what comes next.":"تقنية لما هو قادم.","Designed with purpose. Built for possibility.":"صُمم بهدف وبُني لفتح آفاق جديدة.",
+    "WHO WE ARE":"من نحن","WHAT WE DO":"ماذا نقدم","GET IN TOUCH":"تواصل معنا",
+    "A PRACTICAL DELIVERY FRAMEWORK":"منهج عملي للتنفيذ","HAVE A PROJECT IN MIND?":"هل لديك مشروع في ذهنك؟"
+  });
+
   const originalText = new WeakMap();
   const lastAppliedText = new WeakMap();
   const originalAttributes = new WeakMap();
