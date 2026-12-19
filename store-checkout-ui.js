@@ -616,14 +616,16 @@
       id: directButton ? button.dataset.checkoutDirectId : button.dataset.checkoutId,
       name: button.dataset.checkoutName || card?.querySelector("h3")?.textContent?.trim() || "Selected product",
       price: Number(button.dataset.checkoutPrice || 0),
-      stock: Number(button.dataset.checkoutStock || 0)
+      stock: Number(button.dataset.checkoutStock || 0),
+      minimumOrder: Math.max(1, Number(button.dataset.checkoutMinimum || 1))
     };
     if (!/^[0-9a-f-]{36}$/i.test(product.id) || !Number.isFinite(product.price) || product.price <= 0 || product.stock < 1) {
       status("This product is not currently eligible for checkout.");
       return;
     }
+    if (product.stock < product.minimumOrder) { status("This product does not currently have enough stock to meet its minimum order of " + product.minimumOrder + "."); return; }
     if (directButton) {
-      state.checkoutItems = [{ ...product, quantity: 1 }];
+      state.checkoutItems = [{ ...product, quantity: product.minimumOrder }];
       state.product = product;
       renderCart();
       dialog.showModal();
