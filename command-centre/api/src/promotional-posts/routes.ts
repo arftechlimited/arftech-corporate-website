@@ -75,8 +75,15 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
   const router = Router();
   router.use(requireAnyRole("super_admin"));
   router.post("/promotional-posts/media", raw({ type: "application/octet-stream", limit: "50mb" }), async (req,res) => {
-    const org=req.principal?.organisationId;
-    if (!mediaBucket || !org) { res.status(503).json({error:"promotional_media_upload_unavailable"}); return; }
+    const org=req.principal?.organisationId, subject=req.principal?.subject;
+    if (!mediaBucket || !db || !org || !subject) { res.status(503).json({error:"promotional_media_upload_unavailable"}); return; }
+    try {
+      const actor=await actorId(db,org,subject);
+      if (!actor) { res.status(403).json({error:"active_super_admin_membership_required"}); return; }
+    } catch {
+      res.status(503).json({error:"promotional_media_upload_unavailable"});
+      return;
+    }
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) { res.status(400).json({error:"media_file_required"}); return; }
     const mime=String(req.header("x-media-content-type") || "").toLowerCase().split(";")[0]?.trim() ?? "";
     const extension=mediaMime.get(mime);
