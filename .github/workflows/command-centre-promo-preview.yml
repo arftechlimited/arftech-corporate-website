@@ -1,0 +1,74 @@
+name: Deploy isolated promotional posts preview
+
+on:
+  push:
+    branches:
+      - feat/command-centre-promotional-posts
+    paths:
+      - "command-centre/api/**"
+      - "command-centre/web/**"
+      - ".github/workflows/command-centre-promo-preview.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arftech-command-centre-promo-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-verify:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: c1ac7e92e61272099c055e30b3372d54
+    defaults:
+      run:
+        working-directory: command-centre/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require Cloudflare deployment credential
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret"; exit 1; }
+      - name: Install dependencies and build
+        run: |
+          npm install
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Deploy isolated promotional preview Worker
+        run: npx --yes wrangler@4 deploy --config wrangler.promo-preview.toml
+      - name: Verify preview API and dashboard assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://arftech-command-centre-promo-preview.arftechlimited.workers.dev"
+          for attempt in $(seq 1 12); do
+            status="$(curl --silent --show-error --output /tmp/health.json --write-out '%{http_code}' "$base/healthz" || true)"
+            if [ "$status" = "200" ] && grep -q '"status":"ok"' /tmp/health.json; then
+              echo "Preview API health check passed."
+              break
+            fi
+            if [ "$attempt" = "12" ]; then
+              echo "Preview API health check failed with HTTP ${status:-no-response}:"
+              cat /tmp/health.json || true
+              exit 1
+            fi
+            sleep 5
+          done
+          status="$(curl --silent --show-error --output /tmp/posts.json --write-out '%{http_code}' "$base/public/promotional-posts" || true)"
+          if [ "$status" != "200" ]; then
+            echo "Public promotional feed failed with HTTP ${status:-no-response}:"
+            cat /tmp/posts.json || true
+            exit 1
+          fi
+          node -e 'const fs=require("node:fs"); const v=JSON.parse(fs.readFileSync("/tmp/posts.json","utf8")); if (!v || !Array.isArray(v.posts)) throw new Error("Public promotional feed must return an object with a posts array"); console.log("Public promotional feed passed; post count:",v.posts.length)'
+          status="$(curl --silent --show-error --output /tmp/dashboard.html --write-out '%{http_code}' "$base/" || true)"
+          if [ "$status" != "200" ] || ! grep -qi '<html' /tmp/dashboard.html; then
+            echo "Preview dashboard asset check failed with HTTP ${status:-no-response}"
+            exit 1
+          fi
+          echo "Preview dashboard asset check passed."

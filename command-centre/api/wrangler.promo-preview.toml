@@ -1,0 +1,20 @@
+name = "arftech-command-centre-promo-preview"
+main = "src/cloudflare-worker.ts"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+RUNTIME_DIAGNOSTICS = "false"
+
+# Dedicated snapshot branch only. No production routes or domains.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "eb0e6e0b08fd4f17bf46e4d05d1470cc"
+
+[assets]
+directory = "../web"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "single-page-application"
