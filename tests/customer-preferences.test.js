@@ -184,7 +184,7 @@ test("public-page accessibility labels and catalogue controls are translated in 
   for (const language of ["fr","ha","yo","ig","ar"]) {
     const start = script.indexOf("    "+language+": {");
     assert.notEqual(start, -1, language+" accessibility dictionary must exist");
-    const end = script.indexOf(language === "ar" ? "\\n    }\\n  };" : "\\n    },", start);
+    const end = script.indexOf(language === "ar" ? "\n    }\n  };" : "\n    },", start);
     assert.notEqual(end, -1, language+" accessibility dictionary must close");
     const dictionary = script.slice(start, end);
     for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
