@@ -370,3 +370,37 @@
 .readiness-status.blocked{border-color:#654a35;background:#29231d}
 .arewa-readiness-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:720px){.arewa-readiness-grid{grid-template-columns:1fr}}
+
+
+/* Promotional Posts admin workspace */
+.promo-admin-panel{margin-bottom:22px}
+.promo-admin-form{display:grid;gap:14px}
+.promo-admin-form-heading,.promo-admin-actions,.promo-admin-row,.promo-admin-row-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.promo-admin-form-heading h3{margin:0}
+.promo-admin-form>label,.promo-admin-fields label{display:grid;gap:6px;min-width:0;color:var(--muted);font-size:13px;font-weight:600}
+.promo-admin-form input,.promo-admin-form textarea,.promo-admin-form select{width:100%;min-width:0}
+.promo-admin-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.promo-admin-preview-wrap{display:grid;gap:8px}
+.promo-admin-preview{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(180px,.8fr);align-items:center;gap:18px;min-height:190px;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface-soft);overflow:hidden}
+.promo-admin-preview-media{display:flex;align-items:center;justify-content:center;min-width:0;min-height:150px;max-height:280px;overflow:hidden;border-radius:10px;background:var(--surface)}
+.promo-admin-preview-media img,.promo-admin-preview-media video{display:block;width:100%;height:100%;max-height:280px;object-fit:contain}
+.promo-admin-preview-media.text-only{padding:20px;text-align:center;color:var(--muted)}
+.promo-admin-preview-copy{min-width:0;overflow-wrap:anywhere}
+.promo-admin-preview-copy h4{margin:0 0 8px;font-size:clamp(18px,2vw,28px);line-height:1.15}
+.promo-admin-preview-copy p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.promo-admin-preview-cta{display:inline-flex;padding:8px 12px;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;font-size:12px}
+.promo-admin-list{display:grid;gap:10px}
+.promo-admin-row{padding:12px 0;border-bottom:1px solid var(--border)}
+.promo-admin-row>div:first-child{display:grid;gap:4px;min-width:0}
+.promo-admin-row small{color:var(--muted);overflow-wrap:anywhere}
+.promo-admin-row-actions{justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:680px){
+ .promo-admin-fields{grid-template-columns:minmax(0,1fr)}
+ .promo-admin-preview{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
+ .promo-admin-preview-media{min-height:135px;max-height:210px}
+ .promo-admin-preview-media img,.promo-admin-preview-media video{max-height:210px}
+ .promo-admin-row{align-items:flex-start;flex-direction:column}
+ .promo-admin-row-actions{justify-content:flex-start}
+ .promo-admin-actions{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:360px){.promo-admin-row-actions button{flex:1 1 auto}}
