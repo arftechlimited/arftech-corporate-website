@@ -143,3 +143,15 @@ test("shared corporate navigation and page headings are translated in every addi
     for (const phrase of phrases) assert.ok(dictionary.includes('"'+phrase+'"'), language+" missing "+phrase);
   }
 });
+
+
+test("critical live checkout, address, wallet and account feedback has translations in all supported languages", () => {
+  const phrases = ["Your saved address is ready. Make any changes and save.","We could not load your saved address. You can still enter a new address.","Saving your address securely…","Your shipping address is saved and ready for checkout.","We could not save your address. Please try again.","Your cart is empty. Add products from the catalogue.","Checking free-delivery eligibility and calculating any delivery charge…","Delivery quote calculated. Review the amount and accept before payment.","Automatic delivery pricing is unavailable. No payment was taken.","Your order is already prepared. Complete or allow that checkout to expire before changing the cart.","We could not confirm the payment yet. Do not pay again; check this same order again shortly.","A confirmed ARFTECH Wallet payment receipt was not found for this order.","Wallet service is temporarily unavailable.","Preparing your secure Paystack checkout…","Wallet funding could not be started.","Your profile has been saved.","Profile could not be saved.","Your account was created. Enter the verification code sent to your email.","Signed in successfully."];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("Object.assign(translations."+language+", {", script.indexOf("Critical live checkout"));
+    assert.notEqual(start, -1, language+" live feedback translations must exist");
+    const end = script.indexOf("});", start);
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
+  }
+});
