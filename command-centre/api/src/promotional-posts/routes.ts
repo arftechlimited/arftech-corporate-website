@@ -78,7 +78,7 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
     const org=req.principal?.organisationId;
     if (!mediaBucket || !org) { res.status(503).json({error:"promotional_media_upload_unavailable"}); return; }
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) { res.status(400).json({error:"media_file_required"}); return; }
-    const mime=String(req.header("x-media-content-type") || "").toLowerCase().split(";")[0].trim();
+    const mime=String(req.header("x-media-content-type") || "").toLowerCase().split(";")[0]?.trim() ?? "";
     const extension=mediaMime.get(mime);
     if (!extension) { res.status(415).json({error:"unsupported_media_type",message:"Use JPEG, PNG, WebP, AVIF, GIF, MP4, WebM or MOV."}); return; }
     const maxBytes=mime.startsWith("video/") ? 50*1024*1024 : 15*1024*1024;
