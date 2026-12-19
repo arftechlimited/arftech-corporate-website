@@ -31,7 +31,7 @@
         const list = name === "keyFeatures" || name === "keyBenefits";
         return '<label class="wide-field">' + label + '<textarea name="rich_' + name + '" rows="' + (name === "fullDescription" ? 6 : 3) + '" maxlength="' + (limit ? limit * 40 : 12000) + '" placeholder="' + esc(hint) + '"></textarea><small class="catalogue-field-help">' + esc(hint) + '</small>' + makeCounter(name, list ? 15 : limit, list) + '</label>';
       }).join("") +
-      '<div class="catalogue-moq-fields"><label>Supplier minimum order quantity<input type="number" name="supplierMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity ARFTECH must order from the supplier.</small><label>Customer minimum order quantity<input type="number" name="customerMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity a customer must purchase in one order.</small></div>';
+      '<div class="catalogue-moq-fields"><label>Supplier minimum order quantity<input type="number" name="supplierMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity ARFTECH must order from the supplier.</small><label>Customer minimum order quantity<input type="number" name="customerMinimumOrder" min="1" max="100" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity a customer must purchase in one order.</small></div>';
     form.querySelector(".media-entry")?.before(section);
     form.querySelectorAll("textarea[name^='rich_'], textarea[name='description']").forEach(input => {
       input.addEventListener("input", () => updateCounter(input));
@@ -71,8 +71,8 @@
     }
     for (const name of ["supplierMinimumOrder", "customerMinimumOrder"]) {
       const input = form.elements[name], value = Number(input?.value);
-      if (!Number.isInteger(value) || value < 1 || value > 100000000) {
-        input?.setCustomValidity("Enter a whole-number minimum quantity of at least 1."); input?.reportValidity(); input?.setCustomValidity(""); return false;
+      if (!Number.isInteger(value) || value < 1 || value > (name === "customerMinimumOrder" ? 100 : 100000000)) {
+        input?.setCustomValidity("Enter a whole-number minimum quantity within the allowed range."); input?.reportValidity(); input?.setCustomValidity(""); return false;
       }
     }
     for (const [name, , , limit] of fields) {
