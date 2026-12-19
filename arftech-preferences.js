@@ -194,12 +194,12 @@
     if (document.body) translateRoot(document.body);
   };
   const preferenceLabels = {
-    en: { theme:"Theme", language:"Language", system:"System", light:"Light", dark:"Dark", themeAria:"Colour theme" },
-    fr: { theme:"Thème", language:"Langue", system:"Système", light:"Clair", dark:"Sombre", themeAria:"Thème de couleur" },
-    ha: { theme:"Jigo", language:"Harshe", system:"Na'ura", light:"Haske", dark:"Duhu", themeAria:"Jigon launi" },
-    yo: { theme:"Àwọ̀", language:"Èdè", system:"Ètò", light:"Fẹ́ẹ́rẹ́", dark:"Dúdú", themeAria:"Àwọ̀ ìfihàn" },
-    ig: { theme:"Agba", language:"Asụsụ", system:"Sistemu", light:"Ìhè", dark:"Ọchịchịrị", themeAria:"Agba ngosi" },
-    ar: { theme:"المظهر", language:"اللغة", system:"تلقائي", light:"فاتح", dark:"داكن", themeAria:"مظهر الألوان" }
+    en: { theme:"Theme", language:"Language", system:"System", light:"Light", dark:"Dark", themeAria:"Colour theme", languageAria:"Language" },
+    fr: { theme:"Thème", language:"Langue", system:"Système", light:"Clair", dark:"Sombre", themeAria:"Thème de couleur", languageAria:"Langue" },
+    ha: { theme:"Jigo", language:"Harshe", system:"Na'ura", light:"Haske", dark:"Duhu", themeAria:"Jigon launi", languageAria:"Harshe" },
+    yo: { theme:"Àwọ̀", language:"Èdè", system:"Ètò", light:"Fẹ́ẹ́rẹ́", dark:"Dúdú", themeAria:"Àwọ̀ ìfihàn", languageAria:"Èdè" },
+    ig: { theme:"Agba", language:"Asụsụ", system:"Sistemu", light:"Ìhè", dark:"Ọchịchịrị", themeAria:"Agba ngosi", languageAria:"Asụsụ" },
+    ar: { theme:"المظهر", language:"اللغة", system:"تلقائي", light:"فاتح", dark:"داكن", themeAria:"مظهر الألوان", languageAria:"اللغة" }
   };
   const applyPreferenceLabels = () => {
     const host = document.getElementById("arftech-preferences");
@@ -214,6 +214,7 @@
       theme.querySelector('[value="light"]').textContent = labels.light;
       theme.querySelector('[value="dark"]').textContent = labels.dark;
     }
+    host.querySelector("[data-language]")?.setAttribute("aria-label", labels.languageAria);
     host.dir = preferences.language === "ar" ? "rtl" : "ltr";
   };
 
