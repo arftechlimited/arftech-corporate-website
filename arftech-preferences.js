@@ -9,8 +9,13 @@
   ];
   const defaults = { theme: "system", language: "en" };
   const read = () => {
-    try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; }
-    catch { return { ...defaults }; }
+    try {
+      const stored = JSON.parse(localStorage.getItem(KEY) || "{}");
+      return {
+        theme: ["system", "light", "dark"].includes(stored.theme) ? stored.theme : defaults.theme,
+        language: LANGUAGES.some(([code]) => code === stored.language) ? stored.language : defaults.language
+      };
+    } catch { return { ...defaults }; }
   };
   let preferences = read();
   const save = () => {
@@ -44,10 +49,12 @@
           ${LANGUAGES.map(([code, name]) => `<option value="${code}">${name}</option>`).join("")}
         </select>
       </label>`;
-    // Place within the existing site header where possible; otherwise use a
-    // compact, non-modal preferences strip after the header.
+    // The announcement strip is outside the navigation flex layout, so the
+    // controls cannot displace the brand, menu button, or navigation links.
+    const strip = document.querySelector(".announcement");
     const header = document.querySelector("header, .site-header, .header, .topbar, .dash-topline");
-    if (header) header.append(host);
+    if (strip) strip.append(host);
+    else if (header) header.append(host);
     else document.body.prepend(host);
     host.querySelector("[data-theme]").value = preferences.theme;
     host.querySelector("[data-language]").value = preferences.language;
