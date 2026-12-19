@@ -1,0 +1,213 @@
+/* ARFTECH customer preferences — independent controls, fixed bottom-left. */
+.arftech-preferences{
+  position:fixed;left:max(12px,env(safe-area-inset-left));right:auto;
+  bottom:max(10px,env(safe-area-inset-bottom));z-index:90;
+  display:flex;align-items:center;gap:9px;
+  padding:7px 10px;border:1px solid rgba(116,137,121,.38);
+  border-radius:10px;background:rgba(12,19,14,.94);color:#eef6ef;
+  box-shadow:0 5px 24px rgba(0,0,0,.18);
+  font:600 11px/1.35 "DM Sans",Arial,sans-serif;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.arftech-preferences button,.arftech-preferences select{
+  appearance:none;-webkit-appearance:none;margin:0;
+  border:0;border-radius:5px;background:transparent;color:inherit;
+  font:inherit;line-height:1.4;cursor:pointer;
+}
+.arftech-preferences button{padding:3px 2px;border-bottom:1px solid rgba(49,200,120,.65)}
+.arftech-preferences select{max-width:105px;padding:3px 16px 3px 2px;border-bottom:1px solid rgba(49,200,120,.65)}
+.arftech-preferences select option{background:#fff;color:#17221b}
+.arftech-preferences button:focus-visible,.arftech-preferences select:focus-visible{outline:2px solid #31c878;outline-offset:3px}
+.arf-pref-separator{opacity:.5}
+html[dir="rtl"] .arftech-preferences{left:max(12px,env(safe-area-inset-left));right:auto}
+html[data-arf-theme="dark"] body{background:#0b100d;color:#edf4ee}
+html[data-arf-theme="dark"] .announcement{background:#050906}
+html[data-arf-theme="dark"] .site-header{background:#080e0a}
+html[data-arf-theme="dark"] .store-page,html[data-arf-theme="dark"] .store-catalogue{background:#0b100d;color:#edf4ee}
+html[data-arf-theme="dark"] .store-sticky-controls,html[data-arf-theme="dark"] .store-product-card,
+html[data-arf-theme="dark"] .account-shell,html[data-arf-theme="dark"] .dash-stat,
+html[data-arf-theme="dark"] .account-order,html[data-arf-theme="dark"] .profile-card{
+  background:#141d17!important;color:#edf4ee!important;border-color:#34443a!important;
+}
+html[data-arf-theme="dark"] .dash-sidebar,html[data-arf-theme="dark"] .dash-empty,
+html[data-arf-theme="dark"] .dash-help{background:#101812!important;color:#dce8df!important;border-color:#34443a!important}
+html[data-arf-theme="dark"] .dash-nav a,html[data-arf-theme="dark"] .dash-action{color:#e5eee7!important}
+html[data-arf-theme="dark"] .dash-action{background:#141d17!important;border-color:#34443a!important}
+html[data-arf-theme="dark"] input,html[data-arf-theme="dark"] select,html[data-arf-theme="dark"] textarea{
+  background-color:#101812;color:#edf4ee;border-color:#526257;
+}
+html[data-arf-theme="dark"] .arftech-preferences{background:rgba(8,14,10,.96);color:#dff5e6;border-color:#3b5544}
+@media(max-width:600px){
+ .arftech-preferences{left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));gap:6px;padding:6px 8px;font-size:10px}
+ .arftech-preferences select{max-width:90px}
+}
+@media(prefers-reduced-motion:reduce){.arftech-preferences *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Consistent dark surfaces across the corporate, Store and account pages. */
+html[data-arf-theme="dark"] .page-hero,
+html[data-arf-theme="dark"] .page-content,
+html[data-arf-theme="dark"] .policy-content,
+html[data-arf-theme="dark"] .detail-card,
+html[data-arf-theme="dark"] .contact-form-panel,
+html[data-arf-theme="dark"] .store-form-panel,
+html[data-arf-theme="dark"] .store-hero,
+html[data-arf-theme="dark"] .us-cat-panel,
+html[data-arf-theme="dark"] .welcome-finance-card,
+html[data-arf-theme="dark"] .welcome-record-card,
+html[data-arf-theme="dark"] .welcome-balance-card,
+html[data-arf-theme="dark"] .airtime-quickbuy-panel,
+html[data-arf-theme="dark"] .session-restore-panel,
+html[data-arf-theme="dark"] .signin-panel,
+html[data-arf-theme="dark"] .profile-card,
+html[data-arf-theme="dark"] .account-view{
+  background-color:#111a14!important;
+  color:#edf4ee!important;
+  border-color:#34443a!important;
+}
+html[data-arf-theme="dark"] .page-content p,
+html[data-arf-theme="dark"] .page-content li,
+html[data-arf-theme="dark"] .policy-content p,
+html[data-arf-theme="dark"] .policy-content li,
+html[data-arf-theme="dark"] .detail-card p,
+html[data-arf-theme="dark"] .dash-subtitle,
+html[data-arf-theme="dark"] .dash-hero-note,
+html[data-arf-theme="dark"] .account-note,
+html[data-arf-theme="dark"] .account-legal,
+html[data-arf-theme="dark"] .form-note{
+  color:#c4d1c7;
+}
+html[data-arf-theme="dark"] .site-header a,
+html[data-arf-theme="dark"] .footer a,
+html[data-arf-theme="dark"] .page-content a,
+html[data-arf-theme="dark"] .detail-card a{
+  color:#8ee2ad;
+}
+html[data-arf-theme="dark"] .footer{
+  background:#080e0a!important;
+  color:#edf4ee!important;
+  border-color:#34443a!important;
+}
+html[data-arf-theme="dark"] .account-tabs,
+html[data-arf-theme="dark"] .account-links,
+html[data-arf-theme="dark"] .account-sticky-header,
+html[data-arf-theme="dark"] .dash-topline,
+html[data-arf-theme="dark"] .store-section-heading{
+  border-color:#34443a!important;
+}
+html[data-arf-theme="dark"] .store-form-hint,
+html[data-arf-theme="dark"] .dash-eyebrow,
+html[data-arf-theme="dark"] .section-kicker{
+  color:#9fc8aa;
+}
+html[data-arf-theme="dark"] input::placeholder,
+html[data-arf-theme="dark"] textarea::placeholder{
+  color:#a8b8ad;
+  opacity:1;
+}
+html[data-arf-theme="dark"] button:disabled,
+html[data-arf-theme="dark"] input:disabled,
+html[data-arf-theme="dark"] select:disabled{
+  opacity:.62;
+}
+@media(forced-colors:active){
+  .arftech-preferences{border:1px solid ButtonText;background:Canvas;color:CanvasText}
+}
+
+
+/* Corporate homepage: preserve the promotional slider and its authored visuals.
+   Apply dark surfaces only to the established light content sections. */
+html[data-arf-theme="dark"] .intro,
+html[data-arf-theme="dark"] .solutions,
+html[data-arf-theme="dark"] .sectors,
+html[data-arf-theme="dark"] .contact{
+  background:#101812!important;
+  color:#edf4ee!important;
+}
+html[data-arf-theme="dark"] .solution-card{
+  background:#141d17!important;
+  color:#edf4ee!important;
+  border-color:#34443a!important;
+}
+html[data-arf-theme="dark"] .solution-card p,
+html[data-arf-theme="dark"] .section-heading>p,
+html[data-arf-theme="dark"] .intro-copy p:not(.large-copy),
+html[data-arf-theme="dark"] .sector-list small{
+  color:#c4d1c7!important;
+}
+html[data-arf-theme="dark"] .underlined-link,
+html[data-arf-theme="dark"] .sector-list strong{
+  color:#edf4ee!important;
+}
+html[data-arf-theme="dark"] .sector-list,
+html[data-arf-theme="dark"] .sector-list>div,
+html[data-arf-theme="dark"] .solution-grid,
+html[data-arf-theme="dark"] .solution-card{
+  border-color:#34443a!important;
+}
+
+
+/* Customer payment, wallet and service dialogs: preserve legibility in dark mode. */
+html[data-arf-theme="dark"] .store-checkout-dialog,
+html[data-arf-theme="dark"] .store-checkout-form-panel,
+html[data-arf-theme="dark"] .store-checkout-wallet-panel,
+html[data-arf-theme="dark"] .customer-service-dialog,
+html[data-arf-theme="dark"] .customer-profile-dialog,
+html[data-arf-theme="dark"] .service-centre-dialog,
+html[data-arf-theme="dark"] .airtime-confirm-panel,
+html[data-arf-theme="dark"] .airtime-quickbuy-panel{
+  background:#111a14!important;color:#edf4ee!important;border-color:#34443a!important;
+}
+html[data-arf-theme="dark"] .store-checkout-product,
+html[data-arf-theme="dark"] .store-checkout-totals,
+html[data-arf-theme="dark"] .store-checkout-choice,
+html[data-arf-theme="dark"] .customer-wallet-strip,
+html[data-arf-theme="dark"] #wallet-account-panel,
+html[data-arf-theme="dark"] .identity-service-item,
+html[data-arf-theme="dark"] .identity-service-review{
+  background:#17231b!important;color:#edf4ee!important;border-color:#3b5141!important;
+}
+html[data-arf-theme="dark"] .store-checkout-choice:hover{
+  background:#1b2b20!important;border-color:#31c878!important;
+}
+html[data-arf-theme="dark"] .store-checkout-dialog p,
+html[data-arf-theme="dark"] .store-checkout-dialog small,
+html[data-arf-theme="dark"] .store-checkout-help,
+html[data-arf-theme="dark"] .store-checkout-status,
+html[data-arf-theme="dark"] .store-checkout-totals>div,
+html[data-arf-theme="dark"] .customer-dialog-head p,
+html[data-arf-theme="dark"] .customer-service-dialog p,
+html[data-arf-theme="dark"] .identity-service-item small,
+html[data-arf-theme="dark"] #wallet-account-panel>p{
+  color:#c4d1c7!important;
+}
+html[data-arf-theme="dark"] .store-checkout-totals strong,
+html[data-arf-theme="dark"] .store-checkout-totals .total,
+html[data-arf-theme="dark"] .store-checkout-totals .total strong{
+  color:#edf4ee!important;
+}
+html[data-arf-theme="dark"] .store-checkout-close,
+html[data-arf-theme="dark"] .customer-dialog-close{
+  background:#17231b!important;color:#edf4ee!important;border-color:#526257!important;
+}
+html[data-arf-theme="dark"] .store-checkout-note,
+html[data-arf-theme="dark"] .identity-service-note{
+  background:#302817!important;color:#f1dfb4!important;border-color:#6b5930!important;
+}
+html[data-arf-theme="dark"] .store-checkout-form-panel label,
+html[data-arf-theme="dark"] .store-checkout-wallet-panel label,
+html[data-arf-theme="dark"] .identity-service-review label,
+html[data-arf-theme="dark"] .identity-service-fee{
+  color:#dce8df!important;
+}
+html[data-arf-theme="dark"] .customer-service-dialog::backdrop,
+html[data-arf-theme="dark"] .store-checkout-dialog::backdrop{
+  background:rgba(0,0,0,.78);
+}
+
+
+/* Keep the bottom-left preferences clear of the bottom-right install action on narrow screens. */
+@media(max-width:420px){
+  .arftech-preferences{
+    bottom:max(62px,calc(env(safe-area-inset-bottom) + 58px));
+  }
+}

@@ -1,0 +1,179 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const script = await readFile(new URL("../arftech-preferences.js", import.meta.url), "utf8");
+const css = await readFile(new URL("../arftech-preferences.css", import.meta.url), "utf8");
+const pages = ["404.html","about.html","approach.html","contact.html","account.html","customer-dashboard-live.html","index.html","privacy.html","services.html","store.html","unique-services.html"];
+
+test("theme and language are independent persisted preferences", () => {
+  assert.match(script, /arftech\.customer\.preferences\.v1/);
+  assert.match(script, /preferences\.theme\s*=\s*modes\[/);
+  assert.match(script, /preferences\.language\s*=\s*event\.target\.value/);
+  assert.match(script, /localStorage\.setItem/);
+  assert.match(script, /\["system", "light", "dark"\]/);
+  for (const code of ["en","fr","ha","yo","ig","ar"]) assert.match(script, new RegExp('\\["'+code+'",'));
+});
+
+test("Arabic sets document RTL and language changes are announced", () => {
+  assert.match(script, /document\.documentElement\.dir\s*=\s*preferences\.language\s*===\s*"ar"\s*\?\s*"rtl"\s*:\s*"ltr"/);
+  assert.match(script, /arftech:languagechange/);
+});
+
+test("preference controls mount independently of site navigation at the agreed bottom-left position", () => {
+  assert.match(script, /host\.className\s*=\s*"arftech-preferences"/);
+  assert.match(script, /document\.body\.append\(host\)/);
+  assert.match(script, /data-theme/);
+  assert.match(script, /data-language/);
+  assert.match(css, /position:\s*fixed/);
+  assert.match(css, /left:\s*max\(/);
+  assert.match(css, /bottom:\s*max\(/);
+  assert.doesNotMatch(css, /right:\s*max\(/);
+});
+
+test("preference layer does not write to customer, wallet, payment or transaction data", () => {
+  assert.doesNotMatch(script, /fetch\s*\(|XMLHttpRequest|sendBeacon/);
+});
+
+test("all public and customer-facing pages load the shared preference assets", async () => {
+  for (const path of pages) {
+    const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
+    assert.match(html, /arftech-preferences\.css/, path + " must load preference CSS");
+    assert.match(html, /arftech-preferences\.js/, path + " must load preference JS");
+  }
+});
+
+test("customer commerce and service controls have translations in every supported language", () => {
+  const phrases = ["Add to cart","Checkout","Delivery address","Payment method","Transaction history","Search products","Save changes"];
+  for (const phrase of phrases) assert.ok(script.includes('"'+phrase+'"'), phrase+" source phrase must be defined");
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("    "+language+": {");
+    assert.notEqual(start, -1, language+" dictionary must exist");
+    const end = script.indexOf("\n    }", start);
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes('"'+phrase+'"'), language+" missing "+phrase);
+  }
+});
+
+test("language switching restores source phrases and observes live text updates", () => {
+  assert.match(script, /const translated = dictionary\[phrase\] \? match\[1\] \+ dictionary\[phrase\] \+ match\[3\] : original/);
+  assert.match(script, /const translated = dictionary\?\.\[original\] \|\| original/);
+  assert.match(script, /characterData:\s*true/);
+  assert.match(script, /record\.type === "characterData"/);
+});
+
+test("dark theme covers the main corporate, Store and customer account surfaces", () => {
+  for (const selector of [".page-hero",".page-content",".policy-content",".detail-card",".contact-form-panel",".store-form-panel",".us-cat-panel",".welcome-finance-card",".welcome-balance-card",".airtime-quickbuy-panel",".footer"]) {
+    assert.ok(css.includes(selector), "dark theme should style "+selector);
+  }
+  assert.match(css, /html\[data-arf-theme="dark"\]/);
+});
+
+test("translation observer avoids self-triggered loops and preserves app-updated text", () => {
+  assert.match(script, /const lastAppliedText = new WeakMap\(\)/);
+  assert.match(script, /node\.nodeValue !== lastAppliedText\.get\(node\)/);
+  assert.match(script, /if \(node\.nodeValue !== translated\) node\.nodeValue = translated/);
+});
+
+test("runtime Store checkout and wallet messages are translated in every supported language", () => {
+  for (const phrase of ["Update your shipping address","Open shopping cart","ARFTECH customer wallet","Wallet service is temporarily unavailable."]) {
+    for (const language of ["fr","ha","yo","ig","ar"]) {
+      const escaped = phrase;
+      assert.match(script, new RegExp("Object\\.assign\\(translations\\."+language+",\\s*\\{[\\s\\S]*?"+escaped));
+    }
+  }
+});
+
+
+test("theme and language labels remain attached to their own controls", () => {
+  assert.match(script, /host\.querySelector\("\.arf-pref-label"\)\?\.replaceChildren\(document\.createTextNode\(labels\.language\)\)/);
+  assert.doesNotMatch(script, /host\.querySelector\("\.arf-pref-label"\)\?\.replaceChildren\(document\.createTextNode\(labels\.theme\)\)/);
+});
+
+test("dark theme preserves the promotional slider's authored backgrounds", () => {
+  assert.doesNotMatch(css, /main:not\(\.store-page\) section:not\(\.hero\)/);
+  for (const selector of [".intro", ".solutions", ".sectors", ".contact"]) {
+    assert.ok(css.includes(selector), "dark theme should explicitly style " + selector);
+  }
+});
+
+
+test("switching back to English restores original interface text", () => {
+  assert.match(script, /const dictionary = translations\[language\] \|\| \{\}/);
+  assert.match(script, /const translated = dictionary\[phrase\] \? match\[1\] \+ dictionary\[phrase\] \+ match\[3\] : original/);
+});
+
+
+test("dark theme protects checkout, wallet and identity-service dialog contrast", () => {
+  for (const selector of [".store-checkout-dialog",".store-checkout-choice",".store-checkout-totals",".customer-service-dialog",".customer-profile-dialog",".service-centre-dialog",".customer-wallet-strip","#wallet-account-panel",".identity-service-item",".identity-service-review"]) {
+    assert.ok(css.includes(selector), "dark theme should style "+selector);
+  }
+  assert.match(css, /\.store-checkout-note[\s\S]*?background:#302817/);
+});
+
+
+test("mobile preference controls clear the bottom-right PWA install action", () => {
+  assert.match(css, /@media\s*\(max-width:\s*420px\)[\s\S]*?\.arftech-preferences\s*\{[\s\S]*?bottom:\s*max\(62px,calc\(env\(safe-area-inset-bottom\) \+ 58px\)\)/);
+});
+
+
+test("System theme follows live operating-system appearance changes without overriding manual choices", () => {
+  assert.match(script, /const systemTheme = window\.matchMedia\("\(prefers-color-scheme: dark\)"\)/);
+  assert.match(script, /if \(preferences\.theme === "system"\) applyTheme\(\)/);
+  assert.match(script, /systemTheme\.addEventListener\("change", onSystemThemeChange\)/);
+  assert.match(script, /systemTheme\.addListener\(onSystemThemeChange\)/);
+});
+
+
+test("System appearance changes are registered once with modern and legacy browser support", () => {
+  const modern = script.match(/systemTheme\.addEventListener\("change", onSystemThemeChange\)/g) || [];
+  const legacy = script.match(/systemTheme\.addListener\(onSystemThemeChange\)/g) || [];
+  assert.equal(modern.length + legacy.length, 2, "one modern listener and one legacy fallback should be present");
+  assert.doesNotMatch(script, /window\.matchMedia\("\(prefers-color-scheme: dark\)"\)\.addEventListener/);
+});
+
+
+test("shared corporate navigation and page headings are translated in every additional language", () => {
+  const phrases = ["Home","About ARFTECH","Our approach","Services","Contact","Quick links","Open navigation","Close navigation","Technology for what comes next.","Designed with purpose. Built for possibility.","WHO WE ARE","WHAT WE DO","GET IN TOUCH"];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("Object.assign(translations."+language+", {");
+    assert.notEqual(start, -1, language+" shared corporate translations must exist");
+    const end = script.indexOf("});", start);
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes('"'+phrase+'"'), language+" missing "+phrase);
+  }
+});
+
+
+test("critical live checkout, address, wallet and account feedback has translations in all supported languages", () => {
+  const phrases = ["Your saved address is ready. Make any changes and save.","We could not load your saved address. You can still enter a new address.","Saving your address securely…","Your shipping address is saved and ready for checkout.","We could not save your address. Please try again.","Your cart is empty. Add products from the catalogue.","Checking free-delivery eligibility and calculating any delivery charge…","Delivery quote calculated. Review the amount and accept before payment.","Automatic delivery pricing is unavailable. No payment was taken.","Your order is already prepared. Complete or allow that checkout to expire before changing the cart.","We could not confirm the payment yet. Do not pay again; check this same order again shortly.","A confirmed ARFTECH Wallet payment receipt was not found for this order.","Wallet service is temporarily unavailable.","Preparing your secure Paystack checkout…","Wallet funding could not be started.","Your profile has been saved.","Profile could not be saved.","Your account was created. Enter the verification code sent to your email.","Signed in successfully."];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("Object.assign(translations."+language+", {", script.indexOf("Critical live checkout"));
+    assert.notEqual(start, -1, language+" live feedback translations must exist");
+    const end = script.indexOf("});", start);
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
+  }
+});
+
+
+test("live service-centre pricing and identity-consent feedback is translated in every additional language", () => {
+  const phrases = ["Add money to your wallet","Choose an amount, continue to Paystack, then verify your payment.","Checking current provider pricing…","Secure customer session is still loading. Please reopen this service.","Provider catalogue price (not final charge):","Live modification options not confirmed for this account.","Price or account eligibility not confirmed yet.","Live service pricing checked. No identity details were submitted and no wallet charge was made.","Live pricing unavailable. No request or charge was made.","Could not load provider pricing.","Browse approved Regular and SME data plans","Select a network and enter the recipient and amount.","Electricity and cable TV self-service options.","Education PINs and other supported education products.","Choose a self-service option or submit a request for an assisted identity service.","Prepaid and postpaid electricity tokens and bill payments.","Fee confirmation will appear after the live provider price is confirmed.","A single provider catalogue price is not available. You cannot proceed yet.","Verify your NIN details with your explicit consent.","Verify your BVN details with your explicit consent.","Choose an eligible NIN slip format after successful verification.","Requires your NIMC enrolment tracking ID.","Available options and fees depend on the supported banking pipeline."];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("Object.assign(translations."+language+", {", script.indexOf("Live service-centre pricing"));
+    assert.notEqual(start, -1, language+" service-centre translations must exist");
+    const end = script.indexOf("});", start);
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
+  }
+});
+
+
+test("root accessibility attributes and application-updated labels are translated without observer loops", () => {
+  assert.match(script, /root\.nodeType === Node\.ELEMENT_NODE/);
+  assert.match(script, /const lastAppliedAttributes = new WeakMap\(\)/);
+  assert.match(script, /current !== applied\[attr\]/);
+  assert.match(script, /attributes: true/);
+  assert.match(script, /attributeFilter: \["placeholder", "aria-label", "title"\]/);
+  assert.match(script, /record\.type === "attributes"\) translateRoot\(record\.target\)/);
+});

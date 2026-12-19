@@ -1,0 +1,668 @@
+(() => {
+  "use strict";
+  // ARFTECH customer preferences foundation. Deliberately independent of wallet,
+  // checkout, authentication and payment modules.
+  const KEY = "arftech.customer.preferences.v1";
+  const LANGUAGES = [
+    ["en", "English"], ["fr", "Français"], ["ha", "Hausa"],
+    ["yo", "Yorùbá"], ["ig", "Igbo"], ["ar", "العربية"]
+  ];
+  const defaults = { theme: "system", language: "en" };
+  const read = () => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(KEY) || "{}");
+      return {
+        theme: ["system", "light", "dark"].includes(stored.theme) ? stored.theme : defaults.theme,
+        language: LANGUAGES.some(([code]) => code === stored.language) ? stored.language : defaults.language
+      };
+    } catch { return { ...defaults }; }
+  };
+  let preferences = read();
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(preferences)); } catch {}
+  };
+  const applyTheme = () => {
+    const dark = preferences.theme === "dark" ||
+      (preferences.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.arfTheme = dark ? "dark" : "light";
+    document.documentElement.style.colorScheme = dark ? "dark" : "light";
+  };
+  const applyLanguage = () => {
+    document.documentElement.lang = preferences.language;
+    document.documentElement.dir = preferences.language === "ar" ? "rtl" : "ltr";
+    document.documentElement.dataset.arfLanguage = preferences.language;
+    refreshTranslations();
+    applyPreferenceLabels();
+    document.dispatchEvent(new CustomEvent("arftech:languagechange", { detail: { language: preferences.language } }));
+  };
+
+  // Exact-phrase translation layer for the customer Store and Digital Services.
+  // Only known interface phrases are translated; customer names, balances,
+  // prices, product data, IDs and transaction records remain untouched.
+  const translations = {
+    fr: {
+      "Skip to main content":"Aller au contenu principal","Building practical technology for a connected world":"Créer des technologies utiles pour un monde connecté",
+      "About":"À propos","Solutions":"Solutions","Our approach":"Notre approche","Industries":"Secteurs","Let's talk":"Parlons-en",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"PRODUITS • ÉQUIPEMENTS • SOLUTIONS","Discover the":"Découvrez la","right solution.":"bonne solution.",
+      "Browse the collection":"Parcourir la collection","EXPLORE. FIND. CONNECT.":"EXPLOREZ. TROUVEZ. CONNECTEZ.","THE ARFTECH COLLECTION":"LA COLLECTION ARFTECH",
+      "Find what you":"Trouvez ce dont vous","need.":"avez besoin.","Clear":"Effacer","All categories":"Toutes les catégories","Sort":"Trier",
+      "Recommended":"Recommandé","Newest":"Plus récents","Price: low to high":"Prix : croissant","Price: high to low":"Prix : décroissant","Name":"Nom",
+      "DIRECT ENQUIRY":"DEMANDE DIRECTE","Let’s find the":"Trouvons la","right fit.":"solution adaptée.","Send an enquiry":"Envoyer une demande",
+      "Complete the short form. Your enquiry will be sent securely to ARFTECH.":"Remplissez le court formulaire. Votre demande sera envoyée en toute sécurité à ARFTECH.",
+      "Full name":"Nom complet","Phone number":"Numéro de téléphone","Email address":"Adresse e-mail","Product or service":"Produit ou service",
+      "How can we help?":"Comment pouvons-nous vous aider?","Select an enquiry type":"Sélectionnez un type de demande","Request a quotation":"Demander un devis",
+      "Check availability":"Vérifier la disponibilité","Arrange a booking or demonstration":"Organiser une réservation ou une démonstration","Urgent request":"Demande urgente",
+      "Request advice or consultation":"Demander un conseil ou une consultation","Discuss a business requirement":"Discuter d'un besoin professionnel",
+      "Additional details":"Informations complémentaires","Submit enquiry":"Envoyer la demande","BACK TO TOP ↑":"RETOUR EN HAUT ↑",
+      "Your account.":"Votre compte.","Your connected services.":"Vos services connectés.","Try again":"Réessayer",
+      "Full name (for new accounts)":"Nom complet (pour les nouveaux comptes)","Password":"Mot de passe","Sign in":"Se connecter","Create account":"Créer un compte",
+      "Verify your email":"Vérifiez votre e-mail","Verification code":"Code de vérification","Verify email":"Vérifier l'e-mail","Resend code":"Renvoyer le code",
+      "Reset your password":"Réinitialiser votre mot de passe","New password":"Nouveau mot de passe","Save new password":"Enregistrer le nouveau mot de passe",
+      "Forgot password?":"Mot de passe oublié?","Continue with Google":"Continuer avec Google","Welcome back,":"Bon retour,",
+      "View or update your profile":"Voir ou modifier votre profil","YOUR ACCOUNT AT A GLANCE":"APERÇU DE VOTRE COMPTE",
+      "Available wallet balance":"Solde disponible du portefeuille","Wallet activity":"Activité du portefeuille","Buy mobile airtime":"Acheter du crédit mobile",
+      "Buy mobile data":"Acheter des données mobiles","Recipient phone number":"Numéro de téléphone du destinataire","Refresh all networks":"Actualiser tous les réseaux",
+      "ARFTECH SERVICE CENTRE":"CENTRE DE SERVICES ARFTECH","Choose a category":"Choisissez une catégorie","Search services":"Rechercher des services",
+      "Airtime":"Crédit téléphonique","Data bundles":"Forfaits Internet","Unique Store":"Boutique Unique","Unique Services":"Services Unique",
+      "Your profile":"Votre profil","Phone number":"Numéro de téléphone","Country code":"Indicatif du pays","Preferred currency":"Devise préférée",
+      "Save profile":"Enregistrer le profil","Sign out":"Se déconnecter","Cancel":"Annuler","Available balance":"Solde disponible","Add to cart":"Ajouter au panier","View cart":"Voir le panier","Checkout":"Passer à la caisse","Continue shopping":"Continuer les achats","Your cart":"Votre panier","Shopping cart":"Panier","Order summary":"Récapitulatif de la commande","Subtotal":"Sous-total","Delivery":"Livraison","Delivery fee":"Frais de livraison","Total":"Total","Place order":"Valider la commande","Pay now":"Payer maintenant","Payment method":"Mode de paiement","Pay with Paystack":"Payer avec Paystack","Pay with ARFTECH Wallet":"Payer avec le portefeuille ARFTECH","Free delivery":"Livraison gratuite","Normal delivery":"Livraison standard","Fast delivery":"Livraison express","Update your shipping details":"Mettre à jour vos coordonnées de livraison","Edit delivery address":"Modifier l’adresse de livraison","Delivery address":"Adresse de livraison","State":"État","Local government area":"Zone de gouvernement local","Select state":"Sélectionner un État","Select local government area":"Sélectionner une zone","Search products":"Rechercher des produits","Product details":"Détails du produit","Read more":"Lire la suite","Make enquiry":"Faire une demande","Add money":"Ajouter de l’argent","Transaction history":"Historique des transactions","Recent transactions":"Transactions récentes","Service":"Service","Data":"Données mobiles","Airtime":"Crédit téléphonique","Confirm":"Confirmer","Back":"Retour","Close":"Fermer","Loading...":"Chargement...","No products found":"Aucun produit trouvé","In stock":"En stock","Out of stock":"Rupture de stock","Quantity":"Quantité","Apply":"Appliquer","Save changes":"Enregistrer les modifications"
+    },
+    ha: {
+      "Skip to main content":"Tsallaka zuwa babban abun ciki","Building practical technology for a connected world":"Gina fasaha mai amfani don duniya mai haɗin kai",
+      "About":"Game da mu","Solutions":"Hanyoyin warware matsaloli","Our approach":"Hanyarmu","Industries":"Fannonin aiki","Let's talk":"Mu tattauna",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"KAYAYYAKI • KAYAN AIKI • MAFITA","Discover the":"Gano","right solution.":"mafita mai dacewa.",
+      "Browse the collection":"Duba kayayyaki","EXPLORE. FIND. CONNECT.":"Bincika. Nemo. Haɗu.","THE ARFTECH COLLECTION":"TARIN ARFTECH",
+      "Find what you":"Nemo abin da kake","need.":"bukata.","Clear":"Share","All categories":"Dukkan rukuni","Sort":"Jera",
+      "Recommended":"Shawarar da aka bayar","Newest":"Sababbi","Price: low to high":"Farashi: daga ƙasa zuwa sama","Price: high to low":"Farashi: daga sama zuwa ƙasa","Name":"Suna",
+      "DIRECT ENQUIRY":"TAMBAYA KAI TSAYE","Send an enquiry":"Aika tambaya","Full name":"Cikakken suna","Phone number":"Lambar waya","Email address":"Adireshin imel",
+      "Product or service":"Kaya ko sabis","How can we help?":"Yaya za mu taimaka?","Select an enquiry type":"Zaɓi nau'in tambaya","Request a quotation":"Nemi farashi",
+      "Check availability":"Duba samuwa","Urgent request":"Buƙata ta gaggawa","Additional details":"Ƙarin bayani","Submit enquiry":"Aika tambaya",
+      "Your account.":"Asusunka.","Your connected services.":"Ayyukan da aka haɗa da kai.","Try again":"Sake gwadawa",
+      "Password":"Kalmar sirri","Sign in":"Shiga","Create account":"Ƙirƙiri asusu","Verify your email":"Tabbatar da imel ɗinka",
+      "Verification code":"Lambar tabbatarwa","Verify email":"Tabbatar da imel","Resend code":"Sake aika lambar",
+      "Reset your password":"Sake saita kalmar sirri","New password":"Sabuwar kalmar sirri","Save new password":"Ajiye sabuwar kalmar sirri",
+      "Forgot password?":"Ka manta kalmar sirri?","Continue with Google":"Ci gaba da Google","Welcome back,":"Barka da dawowa,",
+      "View or update your profile":"Duba ko gyara bayanan asusunka","YOUR ACCOUNT AT A GLANCE":"TAKAITACCEN ASUSUNKA",
+      "Available wallet balance":"Kuɗin da ke cikin walat","Wallet activity":"Ayyukan walat","Buy mobile airtime":"Sayi katin waya",
+      "Buy mobile data":"Sayi bayanan intanet","Recipient phone number":"Lambar wayar mai karɓa","Refresh all networks":"Sabunta duk hanyoyin sadarwa",
+      "ARFTECH SERVICE CENTRE":"CIBIYAR HIDIMAR ARFTECH","Choose a category":"Zaɓi rukuni","Search services":"Nemo ayyuka",
+      "Airtime":"Katin waya","Data bundles":"Kunshin intanet","Unique Store":"Shagon Unique","Unique Services":"Ayyukan Unique",
+      "Your profile":"Bayanan asusunka","Country code":"Lambar ƙasa","Preferred currency":"Kuɗin da ka fi so",
+      "Save profile":"Ajiye bayanan asusu","Sign out":"Fita","Cancel":"Soke","Available balance":"Kuɗin da ke akwai","Add to cart":"Ƙara a cikin keken sayayya","View cart":"Duba keken sayayya","Checkout":"Kammala sayayya","Continue shopping":"Ci gaba da sayayya","Your cart":"Keken sayayyarka","Shopping cart":"Keken sayayya","Order summary":"Taƙaitaccen oda","Subtotal":"Jimillar farko","Delivery":"Isarwa","Delivery fee":"Kuɗin isarwa","Total":"Jimilla","Place order":"Aika oda","Pay now":"Biya yanzu","Payment method":"Hanyar biya","Pay with Paystack":"Biya ta Paystack","Pay with ARFTECH Wallet":"Biya ta walat ɗin ARFTECH","Free delivery":"Isarwa kyauta","Normal delivery":"Isarwa ta yau da kullum","Fast delivery":"Isarwa cikin sauri","Update your shipping details":"Sabunta bayanan isarwa","Edit delivery address":"Gyara adireshin isarwa","Delivery address":"Adireshin isarwa","State":"Jiha","Local government area":"Ƙaramar hukuma","Select state":"Zaɓi jiha","Select local government area":"Zaɓi ƙaramar hukuma","Search products":"Nemo kaya","Product details":"Bayanin kaya","Read more":"Karanta ƙari","Make enquiry":"Yi tambaya","Add money":"Ƙara kuɗi","Transaction history":"Tarihin mu'amaloli","Recent transactions":"Mu'amaloli na baya-bayan nan","Service":"Sabis","Data":"Bayanan intanet","Confirm":"Tabbatar","Back":"Koma baya","Close":"Rufe","Loading...":"Ana lodawa...","No products found":"Ba a sami kaya ba","In stock":"Akwai kaya","Out of stock":"Kaya sun ƙare","Quantity":"Adadi","Apply":"Aiwatar","Save changes":"Ajiye canje-canje"
+    },
+    yo: {
+      "Skip to main content":"Fo sí àkóónú pàtàkì","Building practical technology for a connected world":"Ṣíṣe ìmọ̀ ẹ̀rọ tó wúlò fún ayé tó so pọ̀",
+      "About":"Nípa wa","Solutions":"Àwọn ojútùú","Our approach":"Ọ̀nà iṣẹ́ wa","Industries":"Àwọn ẹ̀ka iṣẹ́","Let's talk":"Ẹ jẹ́ ká sọ̀rọ̀",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"ỌJÀ • OHUN ÈLÒ • ÀWỌN OJÚTÙÚ","Discover the":"Ṣàwárí","right solution.":"ojútùú tó yẹ.",
+      "Browse the collection":"Wo àwọn ọjà","EXPLORE. FIND. CONNECT.":"ṢÀWÁRÍ. RÍ. SOPỌ̀.","THE ARFTECH COLLECTION":"ÀKÓJỌ ARFTECH",
+      "Find what you":"Wá ohun tí o","need.":"nílò.","Clear":"Pa rẹ́","All categories":"Gbogbo ẹ̀ka","Sort":"Tò lẹ́sẹẹsẹ",
+      "Recommended":"Èyí tí a dábàá","Newest":"Tuntun jù","Price: low to high":"Iye: kékeré sí ńlá","Price: high to low":"Iye: ńlá sí kékeré","Name":"Orúkọ",
+      "DIRECT ENQUIRY":"ÌBÉÈRÈ TAARA","Send an enquiry":"Fi ìbéèrè ránṣẹ́","Full name":"Orúkọ kíkún","Phone number":"Nọ́ńbà fóònù","Email address":"Àdírẹ́sì í-meèlì",
+      "Product or service":"Ọjà tàbí iṣẹ́","How can we help?":"Báwo la ṣe lè ràn ọ́ lọ́wọ́?","Select an enquiry type":"Yan irú ìbéèrè","Request a quotation":"Béèrè iye owó",
+      "Check availability":"Ṣàyẹ̀wò bó ṣe wà","Urgent request":"Ìbéèrè kánjú","Additional details":"Àlàyé àfikún","Submit enquiry":"Fi ìbéèrè sílẹ̀",
+      "Your account.":"Àkọọ́lẹ̀ rẹ.","Your connected services.":"Àwọn iṣẹ́ tó sopọ̀ mọ́ ọ.","Try again":"Tún gbìyànjú",
+      "Password":"Ọ̀rọ̀ aṣínà","Sign in":"Wọlé","Create account":"Ṣẹ̀dá àkọọ́lẹ̀","Verify your email":"Jẹ́rìí í-meèlì rẹ",
+      "Verification code":"Kóòdù ìjẹ́rìí","Verify email":"Jẹ́rìí í-meèlì","Resend code":"Tún fi kóòdù ránṣẹ́",
+      "Reset your password":"Tún ọ̀rọ̀ aṣínà rẹ ṣe","New password":"Ọ̀rọ̀ aṣínà tuntun","Save new password":"Fi ọ̀rọ̀ aṣínà tuntun pamọ́",
+      "Forgot password?":"Ṣé o gbàgbé ọ̀rọ̀ aṣínà?","Continue with Google":"Tẹ̀síwájú pẹ̀lú Google","Welcome back,":"Ẹ káàbọ̀ padà,",
+      "View or update your profile":"Wo tàbí ṣe àtúnṣe profaili rẹ","YOUR ACCOUNT AT A GLANCE":"ÀKÓSÓ ÀKỌỌ́LẸ̀ RẸ",
+      "Available wallet balance":"Ìwọ̀ntúnwọ̀nsì owó tó wà","Wallet activity":"Ìṣe àpamọ́ owó","Buy mobile airtime":"Ra kírẹ́dí fóònù",
+      "Buy mobile data":"Ra dátà fóònù","Recipient phone number":"Nọ́ńbà fóònù olùgbà","Refresh all networks":"Tún gbogbo nẹ́tíwọ́ọ̀kì ṣe",
+      "ARFTECH SERVICE CENTRE":"IṢẸ́ ARFTECH","Choose a category":"Yan ẹ̀ka kan","Search services":"Wá àwọn iṣẹ́",
+      "Airtime":"Kírẹ́dí fóònù","Data bundles":"Àpò dátà","Unique Store":"Ṣọ́ọ̀bù Unique","Unique Services":"Àwọn Iṣẹ́ Unique",
+      "Your profile":"Profaili rẹ","Country code":"Kóòdù orílẹ̀-èdè","Preferred currency":"Owó tí o fẹ́ràn",
+      "Save profile":"Fi profaili pamọ́","Sign out":"Jáde","Cancel":"Fagilé","Available balance":"Owó tó wà","Add to cart":"Fi kún ọjà kún","View cart":"Wo kẹ̀kẹ́ ọjà","Checkout":"Parí ríra ọjà","Continue shopping":"Tẹ̀síwájú ríra ọjà","Your cart":"Kẹ̀kẹ́ ọjà rẹ","Shopping cart":"Kẹ̀kẹ́ ọjà","Order summary":"Àkótán àṣẹ ọjà","Subtotal":"Àpapọ̀ kékeré","Delivery":"Ìfijiṣẹ́","Delivery fee":"Owó ìfijiṣẹ́","Total":"Àpapọ̀","Place order":"Fi àṣẹ ọjà sílẹ̀","Pay now":"Sanwó báyìí","Payment method":"Ọ̀nà ìsanwó","Pay with Paystack":"Sanwó pẹ̀lú Paystack","Pay with ARFTECH Wallet":"Sanwó pẹ̀lú àpamọ́ ARFTECH","Free delivery":"Ìfijiṣẹ́ ọ̀fẹ́","Normal delivery":"Ìfijiṣẹ́ déédéé","Fast delivery":"Ìfijiṣẹ́ kíákíá","Update your shipping details":"Ṣàtúnṣe àlàyé ìfijiṣẹ́ rẹ","Edit delivery address":"Ṣàtúnṣe àdírẹ́sì ìfijiṣẹ́","Delivery address":"Àdírẹ́sì ìfijiṣẹ́","State":"Ìpínlẹ̀","Local government area":"Agbègbè ìjọba ìbílẹ̀","Select state":"Yan ìpínlẹ̀","Select local government area":"Yan agbègbè ìjọba ìbílẹ̀","Search products":"Wá àwọn ọjà","Product details":"Àlàyé ọjà","Read more":"Ka sí i","Make enquiry":"Ṣe ìbéèrè","Add money":"Fi owó kún un","Transaction history":"Ìtàn àwọn ìṣòwò","Recent transactions":"Àwọn ìṣòwò àìpẹ́","Service":"Iṣẹ́","Data":"Dátà","Confirm":"Jẹ́rìí","Back":"Padà","Close":"Pa","Loading...":"Ó ń gbé wọlé...","No products found":"A kò rí ọjà kankan","In stock":"Ó wà ní ọjà","Out of stock":"Kò sí ní ọjà","Quantity":"Iye","Apply":"Lò ó","Save changes":"Fi àwọn àyípadà pamọ́"
+    },
+    ig: {
+      "Skip to main content":"Gaa na isi ọdịnaya","Building practical technology for a connected world":"Iwulite teknụzụ bara uru maka ụwa jikọtara ọnụ",
+      "About":"Maka anyị","Solutions":"Ngwọta","Our approach":"Ụzọ anyị","Industries":"Ngalaba ọrụ","Let's talk":"Ka anyị kparịta",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"NGWONGWO • NGWA ỌRỤ • NGWETA","Discover the":"Chọpụta","right solution.":"ngwọta kwesịrị ekwesị.",
+      "Browse the collection":"Lelee ngwongwo","EXPLORE. FIND. CONNECT.":"CHỌỌ. CHỌTA. JIKỌTA.","THE ARFTECH COLLECTION":"NCHỊKỌTA ARFTECH",
+      "Find what you":"Chọta ihe ị","need.":"chọrọ.","Clear":"Hichapụ","All categories":"Ụdị niile","Sort":"Hazie",
+      "Recommended":"Nke akwadoro","Newest":"Ndị kacha ọhụrụ","Price: low to high":"Ọnụahịa: obere ruo nnukwu","Price: high to low":"Ọnụahịa: nnukwu ruo obere","Name":"Aha",
+      "DIRECT ENQUIRY":"AJỤJỤ KWA ỌRỤ","Send an enquiry":"Zipu ajụjụ","Full name":"Aha zuru ezu","Phone number":"Nọmba ekwentị","Email address":"Adreesị ozi-e",
+      "Product or service":"Ngwaahịa ma ọ bụ ọrụ","How can we help?":"Kedu ka anyị ga-esi nyere gị aka?","Select an enquiry type":"Họrọ ụdị ajụjụ","Request a quotation":"Rịọ ọnụahịa",
+      "Check availability":"Lelee ma ọ dị","Urgent request":"Ajụjụ ngwa ngwa","Additional details":"Nkọwa ndị ọzọ","Submit enquiry":"Zipu ajụjụ",
+      "Your account.":"Akaụntụ gị.","Your connected services.":"Ọrụ ndị jikọtara gị.","Try again":"Nwaa ọzọ",
+      "Password":"Okwuntughe","Sign in":"Banye","Create account":"Mepụta akaụntụ","Verify your email":"Kwenye ozi-e gị",
+      "Verification code":"Koodu nkwenye","Verify email":"Kwenye ozi-e","Resend code":"Zipughachi koodu",
+      "Reset your password":"Tọgharịa okwuntughe gị","New password":"Okwuntughe ọhụrụ","Save new password":"Chekwaa okwuntughe ọhụrụ",
+      "Forgot password?":"Ị chefuru okwuntughe?","Continue with Google":"Gaa n'ihu na Google","Welcome back,":"Nnọọ ọzọ,",
+      "View or update your profile":"Lelee ma ọ bụ melite profaịlụ gị","YOUR ACCOUNT AT A GLANCE":"NCHỊKỌTA AKAỤNTỤ GỊ",
+      "Available wallet balance":"Ego dị na obere akpa","Wallet activity":"Ọrụ obere akpa","Buy mobile airtime":"Zụta kredit ekwentị",
+      "Buy mobile data":"Zụta data ekwentị","Recipient phone number":"Nọmba ekwentị onye nnata","Refresh all networks":"Melite netwọkụ niile",
+      "ARFTECH SERVICE CENTRE":"ETITI ỌRỤ ARFTECH","Choose a category":"Họrọ ụdị","Search services":"Chọọ ọrụ",
+      "Airtime":"Kredit ekwentị","Data bundles":"Ngwugwu data","Unique Store":"Ụlọ ahịa Unique","Unique Services":"Ọrụ Unique",
+      "Your profile":"Profaịlụ gị","Country code":"Koodu obodo","Preferred currency":"Ego ị họọrọ",
+      "Save profile":"Chekwaa profaịlụ","Sign out":"Pụọ","Cancel":"Kagbuo","Available balance":"Ego dị","Add to cart":"Tinye na nkata ịzụ ahịa","View cart":"Lee nkata ịzụ ahịa","Checkout":"Mechaa ịzụ ahịa","Continue shopping":"Gaa n'ihu n'ịzụ ahịa","Your cart":"Nkata ịzụ ahịa gị","Shopping cart":"Nkata ịzụ ahịa","Order summary":"Nchịkọta iwu ịzụ ahịa","Subtotal":"Ngụkọta obere","Delivery":"Nnyefe","Delivery fee":"Ego nnyefe","Total":"Ngụkọta","Place order":"Nyefee iwu ịzụ ahịa","Pay now":"Kwụọ ụgwọ ugbu a","Payment method":"Ụzọ ịkwụ ụgwọ","Pay with Paystack":"Kwụọ ụgwọ site na Paystack","Pay with ARFTECH Wallet":"Kwụọ ụgwọ site na obere akpa ARFTECH","Free delivery":"Nnyefe efu","Normal delivery":"Nnyefe nkịtị","Fast delivery":"Nnyefe ngwa ngwa","Update your shipping details":"Melite nkọwa nnyefe gị","Edit delivery address":"Dezie adreesị nnyefe","Delivery address":"Adreesị nnyefe","State":"Steeti","Local government area":"Mpaghara ọchịchị ime obodo","Select state":"Họrọ steeti","Select local government area":"Họrọ mpaghara ọchịchị ime obodo","Search products":"Chọọ ngwaahịa","Product details":"Nkọwa ngwaahịa","Read more":"Gụkwuo","Make enquiry":"Jụọ ajụjụ","Add money":"Tinye ego","Transaction history":"Akụkọ azụmahịa","Recent transactions":"Azụmahịa ndị gara aga","Service":"Ọrụ","Data":"Data","Confirm":"Kwenye","Back":"Laghachi","Close":"Mechie","Loading...":"Na-ebu...","No products found":"Ahụghị ngwaahịa ọ bụla","In stock":"Ọ dị n'ụlọ ahịa","Out of stock":"Ọ gwụla","Quantity":"Ọnụọgụ","Apply":"Tinye n'ọrụ","Save changes":"Chekwaa mgbanwe"
+    },
+    ar: {
+      "Skip to main content":"انتقل إلى المحتوى الرئيسي","Building practical technology for a connected world":"نبني تقنيات عملية لعالم مترابط",
+      "About":"من نحن","Solutions":"الحلول","Our approach":"نهجنا","Industries":"القطاعات","Let's talk":"لنتحدث",
+      "PRODUCTS • EQUIPMENT • SOLUTIONS":"منتجات • معدات • حلول","Discover the":"اكتشف","right solution.":"الحل المناسب.",
+      "Browse the collection":"تصفح المجموعة","EXPLORE. FIND. CONNECT.":"استكشف. اعثر. تواصل.","THE ARFTECH COLLECTION":"مجموعة ARFTECH",
+      "Find what you":"اعثر على ما","need.":"تحتاج إليه.","Clear":"مسح","All categories":"كل الفئات","Sort":"ترتيب",
+      "Recommended":"موصى به","Newest":"الأحدث","Price: low to high":"السعر: من الأقل إلى الأعلى","Price: high to low":"السعر: من الأعلى إلى الأقل","Name":"الاسم",
+      "DIRECT ENQUIRY":"استفسار مباشر","Send an enquiry":"إرسال استفسار","Full name":"الاسم الكامل","Phone number":"رقم الهاتف","Email address":"عنوان البريد الإلكتروني",
+      "Product or service":"المنتج أو الخدمة","How can we help?":"كيف يمكننا مساعدتك؟","Select an enquiry type":"اختر نوع الاستفسار","Request a quotation":"طلب عرض سعر",
+      "Check availability":"التحقق من التوفر","Arrange a booking or demonstration":"ترتيب حجز أو عرض توضيحي","Urgent request":"طلب عاجل",
+      "Request advice or consultation":"طلب مشورة أو استشارة","Discuss a business requirement":"مناقشة متطلبات العمل","Additional details":"تفاصيل إضافية","Submit enquiry":"إرسال الاستفسار",
+      "Your account.":"حسابك.","Your connected services.":"خدماتك المتصلة.","Try again":"حاول مرة أخرى",
+      "Password":"كلمة المرور","Sign in":"تسجيل الدخول","Create account":"إنشاء حساب","Verify your email":"تحقق من بريدك الإلكتروني",
+      "Verification code":"رمز التحقق","Verify email":"تأكيد البريد الإلكتروني","Resend code":"إعادة إرسال الرمز",
+      "Reset your password":"إعادة تعيين كلمة المرور","New password":"كلمة مرور جديدة","Save new password":"حفظ كلمة المرور الجديدة",
+      "Forgot password?":"هل نسيت كلمة المرور؟","Continue with Google":"المتابعة باستخدام Google","Welcome back,":"مرحباً بعودتك،",
+      "View or update your profile":"عرض ملفك الشخصي أو تحديثه","YOUR ACCOUNT AT A GLANCE":"نظرة عامة على حسابك",
+      "Available wallet balance":"رصيد المحفظة المتاح","Wallet activity":"نشاط المحفظة","Buy mobile airtime":"شراء رصيد الهاتف",
+      "Buy mobile data":"شراء بيانات الهاتف","Recipient phone number":"رقم هاتف المستلم","Refresh all networks":"تحديث جميع الشبكات",
+      "ARFTECH SERVICE CENTRE":"مركز خدمات ARFTECH","Choose a category":"اختر فئة","Search services":"البحث عن الخدمات",
+      "Airtime":"رصيد الهاتف","Data bundles":"باقات البيانات","Unique Store":"متجر Unique","Unique Services":"خدمات Unique",
+      "Your profile":"ملفك الشخصي","Country code":"رمز الدولة","Preferred currency":"العملة المفضلة",
+      "Save profile":"حفظ الملف الشخصي","Sign out":"تسجيل الخروج","Cancel":"إلغاء","Available balance":"الرصيد المتاح","Add to cart":"أضف إلى السلة","View cart":"عرض السلة","Checkout":"إتمام الشراء","Continue shopping":"مواصلة التسوق","Your cart":"سلتك","Shopping cart":"سلة التسوق","Order summary":"ملخص الطلب","Subtotal":"المجموع الفرعي","Delivery":"التوصيل","Delivery fee":"رسوم التوصيل","Total":"الإجمالي","Place order":"تأكيد الطلب","Pay now":"ادفع الآن","Payment method":"طريقة الدفع","Pay with Paystack":"الدفع عبر Paystack","Pay with ARFTECH Wallet":"الدفع بمحفظة ARFTECH","Free delivery":"توصيل مجاني","Normal delivery":"توصيل عادي","Fast delivery":"توصيل سريع","Update your shipping details":"تحديث بيانات التوصيل","Edit delivery address":"تعديل عنوان التوصيل","Delivery address":"عنوان التوصيل","State":"الولاية","Local government area":"منطقة الحكومة المحلية","Select state":"اختر الولاية","Select local government area":"اختر منطقة الحكومة المحلية","Search products":"البحث عن المنتجات","Product details":"تفاصيل المنتج","Read more":"اقرأ المزيد","Make enquiry":"إرسال استفسار","Add money":"إضافة أموال","Transaction history":"سجل المعاملات","Recent transactions":"المعاملات الأخيرة","Service":"الخدمة","Data":"البيانات","Confirm":"تأكيد","Back":"رجوع","Close":"إغلاق","Loading...":"جارٍ التحميل...","No products found":"لم يتم العثور على منتجات","In stock":"متوفر","Out of stock":"غير متوفر","Quantity":"الكمية","Apply":"تطبيق","Save changes":"حفظ التغييرات"
+    }
+  };
+
+  // Exact runtime labels observed in Store checkout and wallet scripts.
+  Object.assign(translations.fr, {
+    "Home":"Accueil",
+    "About ARFTECH":"À propos d’ARFTECH",
+    "Our approach":"Notre approche",
+    "Services":"Services",
+    "Contact":"Contact",
+    "Quick links":"Liens rapides",
+    "Open navigation":"Ouvrir la navigation",
+    "Close navigation":"Fermer la navigation",
+    "Technology for what comes next.":"La technologie pour la suite.",
+    "Designed with purpose. Built for possibility.":"Conçu avec intention. Bâti pour ouvrir des possibilités.",
+    "WHO WE ARE":"QUI NOUS SOMMES",
+    "WHAT WE DO":"CE QUE NOUS FAISONS",
+    "GET IN TOUCH":"CONTACTEZ-NOUS",
+    "Home":"Accueil",
+    "Update your shipping address":"Mettre à jour votre adresse de livraison","Cart (0)":"Panier (0)","Open shopping cart":"Ouvrir le panier","Close checkout":"Fermer le paiement","Cancel Wallet payment":"Annuler le paiement par portefeuille","ARFTECH customer wallet":"Portefeuille client ARFTECH","Customer":"Client","Balance unavailable":"Solde indisponible","Sign in to your ARFTECH account to access your wallet.":"Connectez-vous à votre compte ARFTECH pour accéder à votre portefeuille.","The secure sign-in service is taking too long to load.":"Le service de connexion sécurisée met trop de temps à se charger.","Wallet service is temporarily unavailable.":"Le service de portefeuille est temporairement indisponible."
+  });
+  Object.assign(translations.ha, {
+    "Home":"Gida",
+    "About ARFTECH":"Game da ARFTECH",
+    "Our approach":"Hanyarmu",
+    "Services":"Ayyuka",
+    "Contact":"Tuntuɓe mu",
+    "Quick links":"Hanyoyi masu sauri",
+    "Open navigation":"Buɗe menu",
+    "Close navigation":"Rufe menu",
+    "Technology for what comes next.":"Fasaha don abin da ke gaba.",
+    "Designed with purpose. Built for possibility.":"An tsara da manufa. An gina don dama.",
+    "WHO WE ARE":"SU WAYE MU",
+    "WHAT WE DO":"ABIN DA MUKE YI",
+    "GET IN TOUCH":"TUNTUƁE MU",
+    "Home":"Gida",
+    "Update your shipping address":"Sabunta adireshin isarwa","Cart (0)":"Keken sayayya (0)","Open shopping cart":"Buɗe keken sayayya","Close checkout":"Rufe biyan kuɗi","Cancel Wallet payment":"Soke biyan kuɗin walat","ARFTECH customer wallet":"Walat ɗin abokin ciniki na ARFTECH","Customer":"Abokin ciniki","Balance unavailable":"Ba a samun bayanin kuɗi","Sign in to your ARFTECH account to access your wallet.":"Shiga asusun ARFTECH ɗinka domin amfani da walat ɗinka.","The secure sign-in service is taking too long to load.":"Hanyar shiga mai tsaro tana ɗaukar lokaci kafin ta buɗe.","Wallet service is temporarily unavailable.":"Ba a samun sabis ɗin walat na ɗan lokaci."
+  });
+  Object.assign(translations.yo, {
+    "Home":"Ilé",
+    "About ARFTECH":"Nípa ARFTECH",
+    "Our approach":"Ọ̀nà iṣẹ́ wa",
+    "Services":"Àwọn iṣẹ́",
+    "Contact":"Kàn sí wa",
+    "Quick links":"Àwọn ọ̀nà kíákíá",
+    "Open navigation":"Ṣí àkójọ ìtọ́sọ́nà",
+    "Close navigation":"Pa àkójọ ìtọ́sọ́nà",
+    "Technology for what comes next.":"Ìmọ̀ ẹ̀rọ fún ọjọ́ iwájú.",
+    "Designed with purpose. Built for possibility.":"A ṣe pẹ̀lú ète. A kọ́ fún àǹfààní.",
+    "WHO WE ARE":"TA A JẸ́",
+    "WHAT WE DO":"OHUN TÍ A Ń ṢE",
+    "GET IN TOUCH":"KÀN SÍ WA",
+    "Home":"Ilé",
+    "Update your shipping address":"Ṣe àtúnṣe àdírẹ́sì ìfijiṣẹ́ rẹ","Cart (0)":"Apò ọjà (0)","Open shopping cart":"Ṣí apò ọjà","Close checkout":"Pa ìsanwó dé","Cancel Wallet payment":"Fagilé ìsanwó Wallet","ARFTECH customer wallet":"Apò owó oníbàárà ARFTECH","Customer":"Oníbàárà","Balance unavailable":"A kò rí ìwọ̀ntúnwọ̀nsì owó","Sign in to your ARFTECH account to access your wallet.":"Wọlé sí àkọọ́lẹ̀ ARFTECH rẹ láti lo apò owó rẹ.","The secure sign-in service is taking too long to load.":"Iṣẹ́ ìwọlé tó ní ààbò ń pẹ́ láti ṣí.","Wallet service is temporarily unavailable.":"Iṣẹ́ apò owó kò sí fún ìgbà díẹ̀."
+  });
+  Object.assign(translations.ig, {
+    "Home":"Ụlọ",
+    "About ARFTECH":"Maka ARFTECH",
+    "Our approach":"Ụzọ anyị",
+    "Services":"Ọrụ",
+    "Contact":"Kpọtụrụ anyị",
+    "Quick links":"Njikọ ngwa ngwa",
+    "Open navigation":"Mepee menu",
+    "Close navigation":"Mechie menu",
+    "Technology for what comes next.":"Teknụzụ maka ihe na-abịa.",
+    "Designed with purpose. Built for possibility.":"E mere ya na ebumnuche. Ewuru ya maka ohere.",
+    "WHO WE ARE":"NDỊ ANYỊ BỤ",
+    "WHAT WE DO":"IHE ANYỊ NA-EME",
+    "GET IN TOUCH":"KPỌTỤRỤ ANYỊ",
+    "Home":"Ụlọ",
+    "Update your shipping address":"Melite adreesị nnyefe gị","Cart (0)":"Akpa ịzụ ahịa (0)","Open shopping cart":"Mepee akpa ịzụ ahịa","Close checkout":"Mechie ịkwụ ụgwọ","Cancel Wallet payment":"Kagbuo ịkwụ ụgwọ Wallet","ARFTECH customer wallet":"Akpa ego ndị ahịa ARFTECH","Customer":"Onye ahịa","Balance unavailable":"Enweghị ike ịhụ ego dị","Sign in to your ARFTECH account to access your wallet.":"Banye na akaụntụ ARFTECH gị iji nweta akpa ego gị.","The secure sign-in service is taking too long to load.":"Ọrụ nbanye echekwara na-ewe ogologo oge imepe.","Wallet service is temporarily unavailable.":"Ọrụ akpa ego adịghị nwa oge."
+  });
+  Object.assign(translations.ar, {
+    "Home":"الرئيسية",
+    "About ARFTECH":"نبذة عن ARFTECH",
+    "Our approach":"نهجنا",
+    "Services":"الخدمات",
+    "Contact":"اتصل بنا",
+    "Quick links":"روابط سريعة",
+    "Open navigation":"فتح القائمة",
+    "Close navigation":"إغلاق القائمة",
+    "Technology for what comes next.":"تقنية لما هو قادم.",
+    "Designed with purpose. Built for possibility.":"صُمم بهدف وبُني لفتح آفاق الإمكانات.",
+    "WHO WE ARE":"من نحن",
+    "WHAT WE DO":"ماذا نقدم",
+    "GET IN TOUCH":"تواصل معنا",
+    "Home":"الرئيسية",
+    "Update your shipping address":"حدّث عنوان التوصيل","Cart (0)":"السلة (0)","Open shopping cart":"افتح سلة التسوق","Close checkout":"إغلاق الدفع","Cancel Wallet payment":"إلغاء الدفع بالمحفظة","ARFTECH customer wallet":"محفظة عملاء ARFTECH","Customer":"العميل","Balance unavailable":"الرصيد غير متاح","Sign in to your ARFTECH account to access your wallet.":"سجّل الدخول إلى حساب ARFTECH للوصول إلى محفظتك.","The secure sign-in service is taking too long to load.":"تستغرق خدمة تسجيل الدخول الآمن وقتًا طويلًا للتحميل.","Wallet service is temporarily unavailable.":"خدمة المحفظة غير متاحة مؤقتًا."
+  });
+
+  // Shared corporate navigation and page-level interface phrases.
+  Object.assign(translations.fr, {
+    "Home":"Accueil","About ARFTECH":"À propos d’ARFTECH","Our approach":"Notre approche","Services":"Services",
+    "Contact":"Contact","Quick links":"Liens rapides","Open navigation":"Ouvrir la navigation","Close navigation":"Fermer la navigation",
+    "Technology for what comes next.":"La technologie pour préparer l’avenir.","Designed with purpose. Built for possibility.":"Conçu avec un objectif. Bâti pour ouvrir des possibilités.",
+    "WHO WE ARE":"QUI NOUS SOMMES","WHAT WE DO":"CE QUE NOUS FAISONS","GET IN TOUCH":"CONTACTEZ-NOUS",
+    "A PRACTICAL DELIVERY FRAMEWORK":"UN CADRE DE RÉALISATION PRATIQUE","HAVE A PROJECT IN MIND?":"UN PROJET EN TÊTE ?"
+  });
+  Object.assign(translations.ha, {
+    "Home":"Gida","About ARFTECH":"Game da ARFTECH","Our approach":"Hanyarmu","Services":"Ayyuka",
+    "Contact":"Tuntuɓe mu","Quick links":"Hanyoyi masu sauri","Open navigation":"Buɗe menu","Close navigation":"Rufe menu",
+    "Technology for what comes next.":"Fasaha don abin da ke gaba.","Designed with purpose. Built for possibility.":"An tsara da manufa. An gina don dama.",
+    "WHO WE ARE":"SU WAYE MU","WHAT WE DO":"ABIN DA MUKE YI","GET IN TOUCH":"TUNTUƁE MU",
+    "A PRACTICAL DELIVERY FRAMEWORK":"TSARIN AIWATARWA MAI AMFANI","HAVE A PROJECT IN MIND?":"KANA DA SHIRIN AIKI?"
+  });
+  Object.assign(translations.yo, {
+    "Home":"Ilé","About ARFTECH":"Nípa ARFTECH","Our approach":"Ọ̀nà iṣẹ́ wa","Services":"Àwọn iṣẹ́",
+    "Contact":"Kàn sí wa","Quick links":"Àwọn ọ̀nà kíákíá","Open navigation":"Ṣí àkójọ ìtọ́sọ́nà","Close navigation":"Pa àkójọ ìtọ́sọ́nà",
+    "Technology for what comes next.":"Ìmọ̀ ẹ̀rọ fún ọjọ́ iwájú.","Designed with purpose. Built for possibility.":"A ṣe é pẹ̀lú ète. A kọ́ ọ fún àǹfààní.",
+    "WHO WE ARE":"TA NI WA","WHAT WE DO":"OHUN TÍ A Ń ṢE","GET IN TOUCH":"KÀN SÍ WA",
+    "A PRACTICAL DELIVERY FRAMEWORK":"ÈTÒ ÌṢẸ́ TÓ WÚLÒ","HAVE A PROJECT IN MIND?":"ṢÉ O NI ÈRÒ IṢẸ́ KAN?"
+  });
+  Object.assign(translations.ig, {
+    "Home":"Ụlọ","About ARFTECH":"Maka ARFTECH","Our approach":"Ụzọ anyị","Services":"Ọrụ",
+    "Contact":"Kpọtụrụ anyị","Quick links":"Njikọ ngwa ngwa","Open navigation":"Mepee ụzọ igodo","Close navigation":"Mechie ụzọ igodo",
+    "Technology for what comes next.":"Teknụzụ maka ihe na-abịa n'ihu.","Designed with purpose. Built for possibility.":"E ji ebumnuche hazie ya. E wuru ya maka ohere.",
+    "WHO WE ARE":"NDỊ ANYỊ BỤ","WHAT WE DO":"IHE ANYỊ NA-EME","GET IN TOUCH":"KPỌỤRỤ ANYỊ",
+    "A PRACTICAL DELIVERY FRAMEWORK":"USORO ARỤỌRỤ BARA URU","HAVE A PROJECT IN MIND?":"Ị NWEELA ATỤMATỤ ỌRỤ?"
+  });
+  Object.assign(translations.ar, {
+    "Home":"الرئيسية","About ARFTECH":"نبذة عن ARFTECH","Our approach":"نهجنا","Services":"الخدمات",
+    "Contact":"اتصل بنا","Quick links":"روابط سريعة","Open navigation":"فتح قائمة التنقل","Close navigation":"إغلاق قائمة التنقل",
+    "Technology for what comes next.":"تقنية لما هو قادم.","Designed with purpose. Built for possibility.":"صُمم بهدف وبُني لفتح آفاق جديدة.",
+    "WHO WE ARE":"من نحن","WHAT WE DO":"ماذا نقدم","GET IN TOUCH":"تواصل معنا",
+    "A PRACTICAL DELIVERY FRAMEWORK":"منهج عملي للتنفيذ","HAVE A PROJECT IN MIND?":"هل لديك مشروع في ذهنك؟"
+  });
+
+
+  // Critical live checkout, address, wallet and account feedback.
+  Object.assign(translations.fr, {
+    "Your saved address is ready. Make any changes and save.": "Votre adresse enregistrée est prête. Modifiez-la si nécessaire, puis enregistrez.",
+    "We could not load your saved address. You can still enter a new address.": "Impossible de charger votre adresse enregistrée. Vous pouvez toujours saisir une nouvelle adresse.",
+    "Saving your address securely…": "Enregistrement sécurisé de votre adresse…",
+    "Your shipping address is saved and ready for checkout.": "Votre adresse de livraison est enregistrée et prête pour le paiement.",
+    "We could not save your address. Please try again.": "Impossible d’enregistrer votre adresse. Veuillez réessayer.",
+    "Your cart is empty. Add products from the catalogue.": "Votre panier est vide. Ajoutez des produits depuis le catalogue.",
+    "Checking free-delivery eligibility and calculating any delivery charge…": "Vérification de l’éligibilité à la livraison gratuite et calcul des frais éventuels…",
+    "Delivery quote calculated. Review the amount and accept before payment.": "Le devis de livraison est calculé. Vérifiez le montant et acceptez-le avant le paiement.",
+    "Automatic delivery pricing is unavailable. No payment was taken.": "Le calcul automatique des frais de livraison est indisponible. Aucun paiement n’a été effectué.",
+    "Your order is already prepared. Complete or allow that checkout to expire before changing the cart.": "Votre commande est déjà préparée. Terminez ce paiement ou laissez-le expirer avant de modifier le panier.",
+    "We could not confirm the payment yet. Do not pay again; check this same order again shortly.": "Nous n’avons pas encore pu confirmer le paiement. Ne payez pas à nouveau ; vérifiez cette même commande dans quelques instants.",
+    "A confirmed ARFTECH Wallet payment receipt was not found for this order.": "Aucun reçu de paiement confirmé par le portefeuille ARFTECH n’a été trouvé pour cette commande.",
+    "Wallet service is temporarily unavailable.": "Le service de portefeuille est temporairement indisponible.",
+    "Preparing your secure Paystack checkout…": "Préparation de votre paiement Paystack sécurisé…",
+    "Wallet funding could not be started.": "Le rechargement du portefeuille n’a pas pu démarrer.",
+    "Your profile has been saved.": "Votre profil a été enregistré.",
+    "Profile could not be saved.": "Le profil n’a pas pu être enregistré.",
+    "Your account was created. Enter the verification code sent to your email.": "Votre compte a été créé. Saisissez le code de vérification envoyé à votre adresse e-mail.",
+    "Signed in successfully.": "Connexion réussie.",
+  });
+  Object.assign(translations.ha, {
+    "Your saved address is ready. Make any changes and save.": "An shirya adireshin da ka ajiye. Yi gyara idan ya cancanta, sannan ka adana.",
+    "We could not load your saved address. You can still enter a new address.": "Ba mu iya loda adireshin da ka ajiye ba. Har yanzu za ka iya shigar da sabon adireshi.",
+    "Saving your address securely…": "Ana adana adireshinka cikin tsaro…",
+    "Your shipping address is saved and ready for checkout.": "An ajiye adireshin isarwarka kuma ya shirya don kammala sayayya.",
+    "We could not save your address. Please try again.": "Ba mu iya adana adireshinka ba. Da fatan sake gwadawa.",
+    "Your cart is empty. Add products from the catalogue.": "Keken sayayyarka babu komai. Ƙara kaya daga kundin kaya.",
+    "Checking free-delivery eligibility and calculating any delivery charge…": "Ana duba cancantar isarwa kyauta da lissafin kuɗin isarwa idan akwai…",
+    "Delivery quote calculated. Review the amount and accept before payment.": "An lissafa kuɗin isarwa. Duba adadin kuma amince kafin biya.",
+    "Automatic delivery pricing is unavailable. No payment was taken.": "Ba a samu lissafin kuɗin isarwa ta atomatik ba. Ba a karɓi kuɗi ba.",
+    "Your order is already prepared. Complete or allow that checkout to expire before changing the cart.": "An riga an shirya odarka. Kammala biya ko jira ta ƙare kafin ka canza keken sayayya.",
+    "We could not confirm the payment yet. Do not pay again; check this same order again shortly.": "Ba mu tabbatar da biyan ba tukuna. Kada ka sake biya; sake duba wannan odar nan ba da jimawa ba.",
+    "A confirmed ARFTECH Wallet payment receipt was not found for this order.": "Ba a sami rasidin biyan ARFTECH Wallet da aka tabbatar don wannan oda ba.",
+    "Wallet service is temporarily unavailable.": "Sabis ɗin walat ba ya samuwa na ɗan lokaci.",
+    "Preparing your secure Paystack checkout…": "Ana shirya biyan Paystack mai tsaro…",
+    "Wallet funding could not be started.": "Ba a iya fara saka kuɗi a walat ba.",
+    "Your profile has been saved.": "An adana bayanan asusunka.",
+    "Profile could not be saved.": "Ba a iya adana bayanan asusu ba.",
+    "Your account was created. Enter the verification code sent to your email.": "An ƙirƙiri asusunka. Shigar da lambar tabbatarwa da aka aika zuwa imel ɗinka.",
+    "Signed in successfully.": "An shiga cikin nasara.",
+  });
+  Object.assign(translations.yo, {
+    "Your saved address is ready. Make any changes and save.": "A ti ṣetán àdírẹ́sì tí o ti fipamọ́. Ṣe àtúnṣe bí ó bá yẹ, kí o sì fi pamọ́.",
+    "We could not load your saved address. You can still enter a new address.": "A kò lè ṣí àdírẹ́sì tí o ti fipamọ́. O tún lè tẹ àdírẹ́sì tuntun sílẹ̀.",
+    "Saving your address securely…": "A ń fi àdírẹ́sì rẹ pamọ́ ní ààbò…",
+    "Your shipping address is saved and ready for checkout.": "A ti fi àdírẹ́sì ìfijiṣẹ́ rẹ pamọ́, ó sì ti ṣetán fún ìsanwó.",
+    "We could not save your address. Please try again.": "A kò lè fi àdírẹ́sì rẹ pamọ́. Jọ̀wọ́ tún gbìyànjú.",
+    "Your cart is empty. Add products from the catalogue.": "Kẹ̀kẹ́ ọjà rẹ ṣófo. Fi àwọn ọjà kún un láti inú àkójọ ọjà.",
+    "Checking free-delivery eligibility and calculating any delivery charge…": "A ń ṣàyẹ̀wò bóyá ìfijiṣẹ́ ọ̀fẹ́ yẹ, a sì ń ṣírò owó ìfijiṣẹ́ bí ó bá wà…",
+    "Delivery quote calculated. Review the amount and accept before payment.": "A ti ṣírò owó ìfijiṣẹ́. Ṣàyẹ̀wò iye náà kí o sì fọwọ́ sí i kí o tó sanwó.",
+    "Automatic delivery pricing is unavailable. No payment was taken.": "Iṣírò owó ìfijiṣẹ́ aládàáṣiṣẹ́ kò sí. A kò gba owó kankan.",
+    "Your order is already prepared. Complete or allow that checkout to expire before changing the cart.": "A ti ṣètò àṣẹ ọjà rẹ tẹ́lẹ̀. Parí ìsanwó náà tàbí jẹ́ kí ó parí kí o tó yí kẹ̀kẹ́ ọjà padà.",
+    "We could not confirm the payment yet. Do not pay again; check this same order again shortly.": "A kò tíì lè jẹ́rìí ìsanwó náà. Má tún sanwó; tún ṣàyẹ̀wò àṣẹ ọjà yìí lẹ́yìn ìgbà díẹ̀.",
+    "A confirmed ARFTECH Wallet payment receipt was not found for this order.": "A kò rí ìwé ẹ̀rí ìsanwó ARFTECH Wallet tí a fọwọ́ sí fún àṣẹ ọjà yìí.",
+    "Wallet service is temporarily unavailable.": "Iṣẹ́ àpamọ́ owó kò sí fún ìgbà díẹ̀.",
+    "Preparing your secure Paystack checkout…": "A ń pèsè ìsanwó Paystack rẹ ní ààbò…",
+    "Wallet funding could not be started.": "A kò lè bẹ̀rẹ̀ fífi owó sínú àpamọ́.",
+    "Your profile has been saved.": "A ti fi profaili rẹ pamọ́.",
+    "Profile could not be saved.": "A kò lè fi profaili pamọ́.",
+    "Your account was created. Enter the verification code sent to your email.": "A ti ṣẹ̀dá àkọọ́lẹ̀ rẹ. Tẹ kóòdù ìjẹ́rìí tí a fi ránṣẹ́ sí í-meèlì rẹ.",
+    "Signed in successfully.": "O ti wọlé dáadáa.",
+  });
+  Object.assign(translations.ig, {
+    "Your saved address is ready. Make any changes and save.": "Adreesị i chekwara adịla njikere. Mee mgbanwe ma ọ bụrụ na ọ dị mkpa, wee chekwaa ya.",
+    "We could not load your saved address. You can still enter a new address.": "Anyị enweghị ike ibudata adreesị i chekwara. Ị ka nwere ike itinye adreesị ọhụrụ.",
+    "Saving your address securely…": "A na-echekwa adreesị gị nke ọma…",
+    "Your shipping address is saved and ready for checkout.": "Echekwala adreesị nnyefe gị, ọ dịkwa njikere maka ịkwụ ụgwọ.",
+    "We could not save your address. Please try again.": "Anyị enweghị ike ichekwa adreesị gị. Biko nwaa ọzọ.",
+    "Your cart is empty. Add products from the catalogue.": "Akpa ịzụ ahịa gị tọgbọ chakoo. Tinye ngwaahịa site na katalọgụ.",
+    "Checking free-delivery eligibility and calculating any delivery charge…": "A na-enyocha ma nnyefe efu ọ ga-ekwe omume ma na-agbakọ ụgwọ nnyefe ma ọ bụrụ na ọ dị…",
+    "Delivery quote calculated. Review the amount and accept before payment.": "Agbakọọla ụgwọ nnyefe. Lelee ego ahụ ma kwenye tupu ịkwụ ụgwọ.",
+    "Automatic delivery pricing is unavailable. No payment was taken.": "Ọnụahịa nnyefe akpaghị aka adịghị ugbu a. Ewepụtaghị ego ọ bụla.",
+    "Your order is already prepared. Complete or allow that checkout to expire before changing the cart.": "E doziela iwu gị. Mechaa ịkwụ ụgwọ ahụ ma ọ bụ hapụ ya ka ọ kubie tupu ịgbanwe akpa ịzụ ahịa.",
+    "We could not confirm the payment yet. Do not pay again; check this same order again shortly.": "Anyị enwebeghị ike kwenye ịkwụ ụgwọ ahụ. Akwụla ọzọ; lelee otu iwu a ọzọ obere oge.",
+    "A confirmed ARFTECH Wallet payment receipt was not found for this order.": "Ahụghị akwụkwọ nnata ịkwụ ụgwọ ARFTECH Wallet akwadoro maka iwu a.",
+    "Wallet service is temporarily unavailable.": "Ọrụ obere akpa ego adịghị nwa oge.",
+    "Preparing your secure Paystack checkout…": "A na-akwadebe ịkwụ ụgwọ Paystack gị nke ọma…",
+    "Wallet funding could not be started.": "Enweghị ike ịmalite itinye ego na obere akpa.",
+    "Your profile has been saved.": "Echekwala profaịlụ gị.",
+    "Profile could not be saved.": "Enweghị ike ichekwa profaịlụ.",
+    "Your account was created. Enter the verification code sent to your email.": "Emeela akaụntụ gị. Tinye koodu nkwenye ezigara na email gị.",
+    "Signed in successfully.": "Nbanye gara nke ọma.",
+  });
+  Object.assign(translations.ar, {
+    "Your saved address is ready. Make any changes and save.": "عنوانك المحفوظ جاهز. أجرِ أي تعديلات ثم احفظها.",
+    "We could not load your saved address. You can still enter a new address.": "تعذر تحميل عنوانك المحفوظ. لا يزال بإمكانك إدخال عنوان جديد.",
+    "Saving your address securely…": "جارٍ حفظ عنوانك بأمان…",
+    "Your shipping address is saved and ready for checkout.": "تم حفظ عنوان التوصيل وأصبح جاهزًا لإتمام الشراء.",
+    "We could not save your address. Please try again.": "تعذر حفظ عنوانك. يُرجى المحاولة مرة أخرى.",
+    "Your cart is empty. Add products from the catalogue.": "سلة التسوق فارغة. أضف منتجات من الكتالوج.",
+    "Checking free-delivery eligibility and calculating any delivery charge…": "جارٍ التحقق من أهلية التوصيل المجاني وحساب أي رسوم توصيل…",
+    "Delivery quote calculated. Review the amount and accept before payment.": "تم احتساب تكلفة التوصيل. راجع المبلغ ووافق عليه قبل الدفع.",
+    "Automatic delivery pricing is unavailable. No payment was taken.": "تسعير التوصيل التلقائي غير متاح. لم يتم خصم أي مبلغ.",
+    "Your order is already prepared. Complete or allow that checkout to expire before changing the cart.": "تم تجهيز طلبك بالفعل. أكمل عملية الدفع أو انتظر انتهاء صلاحيتها قبل تعديل السلة.",
+    "We could not confirm the payment yet. Do not pay again; check this same order again shortly.": "لم نتمكن من تأكيد الدفع بعد. لا تدفع مرة أخرى؛ تحقق من الطلب نفسه بعد قليل.",
+    "A confirmed ARFTECH Wallet payment receipt was not found for this order.": "لم يتم العثور على إيصال دفع مؤكد من محفظة ARFTECH لهذا الطلب.",
+    "Wallet service is temporarily unavailable.": "خدمة المحفظة غير متاحة مؤقتًا.",
+    "Preparing your secure Paystack checkout…": "جارٍ تجهيز عملية دفع Paystack الآمنة…",
+    "Wallet funding could not be started.": "تعذر بدء تمويل المحفظة.",
+    "Your profile has been saved.": "تم حفظ ملفك الشخصي.",
+    "Profile could not be saved.": "تعذر حفظ الملف الشخصي.",
+    "Your account was created. Enter the verification code sent to your email.": "تم إنشاء حسابك. أدخل رمز التحقق المرسل إلى بريدك الإلكتروني.",
+    "Signed in successfully.": "تم تسجيل الدخول بنجاح.",
+  });
+
+
+  // Live service-centre pricing, identity-consent and catalogue feedback.
+  Object.assign(translations.fr, {
+    "Add money to your wallet": "Ajouter de l’argent à votre portefeuille",
+    "Choose an amount, continue to Paystack, then verify your payment.": "Choisissez un montant, continuez vers Paystack, puis vérifiez votre paiement.",
+    "Retry wallet connection": "Réessayer la connexion au portefeuille",
+    "Checking current provider pricing…": "Vérification des tarifs actuels du fournisseur…",
+    "Secure customer session is still loading. Please reopen this service.": "La session client sécurisée est toujours en cours de chargement. Veuillez rouvrir ce service.",
+    "Provider catalogue price (not final charge):": "Prix du catalogue fournisseur (pas le montant final) :",
+    "Live modification options not confirmed for this account.": "Les options de modification en direct ne sont pas confirmées pour ce compte.",
+    "Price or account eligibility not confirmed yet.": "Le prix ou l’éligibilité du compte n’a pas encore été confirmé.",
+    "Live service pricing checked. No identity details were submitted and no wallet charge was made.": "Les tarifs du service ont été vérifiés. Aucune donnée d’identité n’a été soumise et aucun montant n’a été débité du portefeuille.",
+    "Live pricing unavailable. No request or charge was made.": "Les tarifs en direct sont indisponibles. Aucune demande ni aucun débit n’a été effectué.",
+    "Could not load provider pricing.": "Impossible de charger les tarifs du fournisseur.",
+    "Browse approved Regular and SME data plans": "Parcourir les forfaits Regular et SME approuvés",
+    "Select a network and enter the recipient and amount.": "Sélectionnez un réseau et saisissez le destinataire et le montant.",
+    "Electricity and cable TV self-service options.": "Options libre-service pour l’électricité et la télévision câblée.",
+    "Education PINs and other supported education products.": "Codes PIN éducatifs et autres produits éducatifs pris en charge.",
+    "Choose a self-service option or submit a request for an assisted identity service.": "Choisissez une option en libre-service ou soumettez une demande d’assistance pour un service d’identité.",
+    "Prepaid and postpaid electricity tokens and bill payments.": "Jetons et factures d’électricité prépayés et postpayés.",
+    "Fee confirmation will appear after the live provider price is confirmed.": "La confirmation des frais apparaîtra après validation du tarif en direct du fournisseur.",
+    "A single provider catalogue price is not available. You cannot proceed yet.": "Un prix unique du catalogue fournisseur n’est pas disponible. Vous ne pouvez pas continuer pour le moment.",
+    "Verify your NIN details with your explicit consent.": "Vérifiez vos informations NIN avec votre consentement explicite.",
+    "Verify your BVN details with your explicit consent.": "Vérifiez vos informations BVN avec votre consentement explicite.",
+    "Choose an eligible NIN slip format after successful verification.": "Choisissez un format de relevé NIN admissible après vérification réussie.",
+    "Requires your NIMC enrolment tracking ID.": "Votre identifiant de suivi d’inscription NIMC est requis.",
+    "Available options and fees depend on the supported banking pipeline.": "Les options et frais disponibles dépendent du circuit bancaire pris en charge.",
+  });
+  Object.assign(translations.ha, {
+    "Add money to your wallet": "Ƙara kuɗi a cikin walat ɗinka",
+    "Choose an amount, continue to Paystack, then verify your payment.": "Zaɓi adadi, ci gaba zuwa Paystack, sannan tabbatar da biyan kuɗinka.",
+    "Retry wallet connection": "Sake haɗa walat",
+    "Checking current provider pricing…": "Ana duba farashin mai samar da sabis na yanzu…",
+    "Secure customer session is still loading. Please reopen this service.": "Ana ci gaba da loda zaman abokin ciniki mai tsaro. Da fatan sake buɗe wannan sabis.",
+    "Provider catalogue price (not final charge):": "Farashin kundin mai samar da sabis (ba kuɗin ƙarshe ba):",
+    "Live modification options not confirmed for this account.": "Ba a tabbatar da zaɓuɓɓukan gyara kai tsaye ga wannan asusu ba.",
+    "Price or account eligibility not confirmed yet.": "Ba a tabbatar da farashi ko cancantar asusun ba tukuna.",
+    "Live service pricing checked. No identity details were submitted and no wallet charge was made.": "An duba farashin sabis kai tsaye. Ba a aika bayanan shaida ba kuma ba a cire kuɗi daga walat ba.",
+    "Live pricing unavailable. No request or charge was made.": "Farashin kai tsaye ba ya samuwa. Ba a yi buƙata ko cire kuɗi ba.",
+    "Could not load provider pricing.": "Ba a iya loda farashin mai samar da sabis ba.",
+    "Browse approved Regular and SME data plans": "Duba kunshin bayanai Regular da SME da aka amince da su",
+    "Select a network and enter the recipient and amount.": "Zaɓi hanyar sadarwa sannan shigar da mai karɓa da adadi.",
+    "Electricity and cable TV self-service options.": "Zaɓuɓɓukan biyan wutar lantarki da talabijin na USB kai tsaye.",
+    "Education PINs and other supported education products.": "Lambobin PIN na ilimi da sauran kayayyakin ilimi da ake tallafawa.",
+    "Choose a self-service option or submit a request for an assisted identity service.": "Zaɓi sabis na kai tsaye ko aika buƙata don taimakon sabis na shaida.",
+    "Prepaid and postpaid electricity tokens and bill payments.": "Lambobin wutar lantarki na biya kafin amfani da bayan amfani da biyan kuɗi.",
+    "Fee confirmation will appear after the live provider price is confirmed.": "Tabbacin kuɗin sabis zai bayyana bayan an tabbatar da farashin mai samar da sabis kai tsaye.",
+    "A single provider catalogue price is not available. You cannot proceed yet.": "Ba a samu farashi guda daga kundin mai samar da sabis ba. Ba za ka iya ci gaba yanzu ba.",
+    "Verify your NIN details with your explicit consent.": "Tabbatar da bayanan NIN ɗinka tare da cikakken izininka.",
+    "Verify your BVN details with your explicit consent.": "Tabbatar da bayanan BVN ɗinka tare da cikakken izininka.",
+    "Choose an eligible NIN slip format after successful verification.": "Zaɓi nau'in takardar NIN da ya dace bayan an tabbatar cikin nasara.",
+    "Requires your NIMC enrolment tracking ID.": "Ana buƙatar lambar bin diddigin rajistar NIMC ɗinka.",
+    "Available options and fees depend on the supported banking pipeline.": "Zaɓuɓɓuka da kuɗaɗe da ake da su sun danganta da tsarin banki da ake tallafawa.",
+  });
+  Object.assign(translations.yo, {
+    "Add money to your wallet": "Fi owó kún àpamọ́ owó rẹ",
+    "Choose an amount, continue to Paystack, then verify your payment.": "Yan iye owó, tẹ̀síwájú sí Paystack, kí o sì jẹ́rìí ìsanwó rẹ.",
+    "Retry wallet connection": "Tún so àpamọ́ owó pọ̀",
+    "Checking current provider pricing…": "A ń ṣàyẹ̀wò iye owó olùpèsè iṣẹ́ lọ́wọ́lọ́wọ́…",
+    "Secure customer session is still loading. Please reopen this service.": "Ìpàdé oníbàárà tó ní ààbò ṣì ń rù. Jọ̀wọ́ tún ṣí iṣẹ́ yìí.",
+    "Provider catalogue price (not final charge):": "Iye owó àkójọ olùpèsè (kì í ṣe owó ìkẹyìn):",
+    "Live modification options not confirmed for this account.": "A kò tíì jẹ́rìí àwọn àṣàyàn àtúnṣe fún àkọọ́lẹ̀ yìí.",
+    "Price or account eligibility not confirmed yet.": "A kò tíì jẹ́rìí iye owó tàbí bóyá àkọọ́lẹ̀ náà yẹ.",
+    "Live service pricing checked. No identity details were submitted and no wallet charge was made.": "A ti ṣàyẹ̀wò iye owó iṣẹ́. A kò fi àlàyé ìdánimọ̀ ránṣẹ́, a kò sì gba owó kúrò ní àpamọ́.",
+    "Live pricing unavailable. No request or charge was made.": "Iye owó lọ́wọ́lọ́wọ́ kò sí. A kò ṣe ìbéèrè tàbí gba owó kankan.",
+    "Could not load provider pricing.": "A kò lè ṣí iye owó olùpèsè iṣẹ́.",
+    "Browse approved Regular and SME data plans": "Wo àwọn ètò dátà Regular àti SME tí a fọwọ́ sí",
+    "Select a network and enter the recipient and amount.": "Yan nẹ́tíwọ́ọ̀kì kan, kí o sì tẹ olùgbà àti iye owó sílẹ̀.",
+    "Electricity and cable TV self-service options.": "Àwọn àṣàyàn iṣẹ́ iná mànàmáná àti tẹlifíṣọ̀nù káébù fúnra ẹni.",
+    "Education PINs and other supported education products.": "Àwọn PIN ẹ̀kọ́ àti àwọn ọjà ẹ̀kọ́ míì tí a ń ṣe àtìlẹ́yìn fún.",
+    "Choose a self-service option or submit a request for an assisted identity service.": "Yan iṣẹ́ tí o lè ṣe fúnra rẹ tàbí fi ìbéèrè ránṣẹ́ fún ìrànlọ́wọ́ iṣẹ́ ìdánimọ̀.",
+    "Prepaid and postpaid electricity tokens and bill payments.": "Àwọn kóòdù iná mànàmáná ìsanwó ṣáájú àti lẹ́yìn lílo, àti ìsanwó owó.",
+    "Fee confirmation will appear after the live provider price is confirmed.": "Ìjẹ́rìí owó iṣẹ́ yóò hàn lẹ́yìn tí a bá jẹ́rìí iye owó olùpèsè.",
+    "A single provider catalogue price is not available. You cannot proceed yet.": "Iye owó kan ṣoṣo láti inú àkójọ olùpèsè kò sí. O kò lè tẹ̀síwájú báyìí.",
+    "Verify your NIN details with your explicit consent.": "Jẹ́rìí àwọn àlàyé NIN rẹ pẹ̀lú ìfọwọ́sí rẹ kedere.",
+    "Verify your BVN details with your explicit consent.": "Jẹ́rìí àwọn àlàyé BVN rẹ pẹ̀lú ìfọwọ́sí rẹ kedere.",
+    "Choose an eligible NIN slip format after successful verification.": "Yan irú ìwé NIN tó yẹ lẹ́yìn ìjẹ́rìí tó ṣàṣeyọrí.",
+    "Requires your NIMC enrolment tracking ID.": "A nílò nọ́ńbà ìtọpinpin ìforúkọsílẹ̀ NIMC rẹ.",
+    "Available options and fees depend on the supported banking pipeline.": "Àwọn àṣàyàn àti owó iṣẹ́ tó wà sinmi lórí ètò báńkì tí a ń ṣe àtìlẹ́yìn fún.",
+  });
+  Object.assign(translations.ig, {
+    "Add money to your wallet": "Tinye ego na obere akpa gị",
+    "Choose an amount, continue to Paystack, then verify your payment.": "Họrọ ego, gaa n'ihu na Paystack, wee nyochaa ịkwụ ụgwọ gị.",
+    "Retry wallet connection": "Nwaa ijikọ obere akpa ọzọ",
+    "Checking current provider pricing…": "A na-enyocha ọnụahịa onye na-eweta ọrụ ugbu a…",
+    "Secure customer session is still loading. Please reopen this service.": "A ka na-ebudata nnọkọ ndị ahịa echekwara. Biko mepee ọrụ a ọzọ.",
+    "Provider catalogue price (not final charge):": "Ọnụahịa katalọgụ onye na-eweta ọrụ (ọ bụghị ụgwọ ikpeazụ):",
+    "Live modification options not confirmed for this account.": "Ekwenyebeghị nhọrọ mgbanwe ozugbo maka akaụntụ a.",
+    "Price or account eligibility not confirmed yet.": "Ekwenyebeghị ọnụahịa ma ọ bụ ntozu akaụntụ.",
+    "Live service pricing checked. No identity details were submitted and no wallet charge was made.": "Enyochala ọnụahịa ọrụ ugbu a. E tinyebeghị nkọwa njirimara ọ bụla ma ewepụtaghị ego na obere akpa.",
+    "Live pricing unavailable. No request or charge was made.": "Ọnụahịa ozugbo adịghị. Emeghị arịrịọ ma ọ bụ wepụ ego ọ bụla.",
+    "Could not load provider pricing.": "Enweghị ike ibudata ọnụahịa onye na-eweta ọrụ.",
+    "Browse approved Regular and SME data plans": "Chọgharịa atụmatụ data Regular na SME akwadoro",
+    "Select a network and enter the recipient and amount.": "Họrọ netwọkụ ma tinye onye nnata na ego.",
+    "Electricity and cable TV self-service options.": "Nhọrọ ọrụ ọkụ eletrik na telivishọn USB nke onwe.",
+    "Education PINs and other supported education products.": "PIN agụmakwụkwọ na ngwaahịa agụmakwụkwọ ndị ọzọ akwadoro.",
+    "Choose a self-service option or submit a request for an assisted identity service.": "Họrọ nhọrọ ọrụ onwe gị ma ọ bụ nyefee arịrịọ maka enyemaka ọrụ njirimara.",
+    "Prepaid and postpaid electricity tokens and bill payments.": "Token ọkụ eletrik akwụgoro tupu na mgbe e mesịrị yana ịkwụ ụgwọ.",
+    "Fee confirmation will appear after the live provider price is confirmed.": "Nkwenye ụgwọ ga-apụta mgbe akwadoro ọnụahịa onye na-eweta ọrụ ugbu a.",
+    "A single provider catalogue price is not available. You cannot proceed yet.": "Enweghị otu ọnụahịa katalọgụ onye na-eweta ọrụ dị. Ị gaghị aga n'ihu ugbu a.",
+    "Verify your NIN details with your explicit consent.": "Nyochaa nkọwa NIN gị site na nkwenye doro anya gị.",
+    "Verify your BVN details with your explicit consent.": "Nyochaa nkọwa BVN gị site na nkwenye doro anya gị.",
+    "Choose an eligible NIN slip format after successful verification.": "Họrọ ụdị akwụkwọ NIN kwesịrị ekwesị mgbe nyochachara nke ọma.",
+    "Requires your NIMC enrolment tracking ID.": "Achọrọ ID nsochi ndebanye aha NIMC gị.",
+    "Available options and fees depend on the supported banking pipeline.": "Nhọrọ na ụgwọ dị na-adabere na usoro ụlọ akụ akwadoro.",
+  });
+  Object.assign(translations.ar, {
+    "Add money to your wallet": "أضف أموالًا إلى محفظتك",
+    "Choose an amount, continue to Paystack, then verify your payment.": "اختر مبلغًا، ثم تابع إلى Paystack وتحقق من دفعتك.",
+    "Retry wallet connection": "إعادة محاولة الاتصال بالمحفظة",
+    "Checking current provider pricing…": "جارٍ التحقق من أسعار مزود الخدمة الحالية…",
+    "Secure customer session is still loading. Please reopen this service.": "لا تزال جلسة العميل الآمنة قيد التحميل. يُرجى فتح هذه الخدمة مجددًا.",
+    "Provider catalogue price (not final charge):": "سعر قائمة مزود الخدمة (ليس المبلغ النهائي):",
+    "Live modification options not confirmed for this account.": "لم يتم تأكيد خيارات التعديل المباشرة لهذا الحساب.",
+    "Price or account eligibility not confirmed yet.": "لم يتم تأكيد السعر أو أهلية الحساب بعد.",
+    "Live service pricing checked. No identity details were submitted and no wallet charge was made.": "تم التحقق من أسعار الخدمة المباشرة. لم تُرسل أي بيانات هوية ولم يتم خصم أي مبلغ من المحفظة.",
+    "Live pricing unavailable. No request or charge was made.": "الأسعار المباشرة غير متاحة. لم يتم تقديم طلب أو خصم أي مبلغ.",
+    "Could not load provider pricing.": "تعذر تحميل أسعار مزود الخدمة.",
+    "Browse approved Regular and SME data plans": "تصفح باقات البيانات Regular وSME المعتمدة",
+    "Select a network and enter the recipient and amount.": "اختر شبكة وأدخل بيانات المستلم والمبلغ.",
+    "Electricity and cable TV self-service options.": "خيارات الخدمة الذاتية للكهرباء والتلفزيون الكبلي.",
+    "Education PINs and other supported education products.": "أرقام PIN التعليمية وغيرها من المنتجات التعليمية المدعومة.",
+    "Choose a self-service option or submit a request for an assisted identity service.": "اختر خدمة ذاتية أو أرسل طلبًا للحصول على مساعدة في خدمة الهوية.",
+    "Prepaid and postpaid electricity tokens and bill payments.": "رموز الكهرباء مسبقة الدفع وآجلة الدفع وسداد الفواتير.",
+    "Fee confirmation will appear after the live provider price is confirmed.": "سيظهر تأكيد الرسوم بعد التحقق من السعر المباشر لمزود الخدمة.",
+    "A single provider catalogue price is not available. You cannot proceed yet.": "لا يتوفر سعر موحد في قائمة مزود الخدمة. لا يمكنك المتابعة الآن.",
+    "Verify your NIN details with your explicit consent.": "تحقق من بيانات NIN الخاصة بك بموافقتك الصريحة.",
+    "Verify your BVN details with your explicit consent.": "تحقق من بيانات BVN الخاصة بك بموافقتك الصريحة.",
+    "Choose an eligible NIN slip format after successful verification.": "اختر تنسيق مستند NIN المؤهل بعد إتمام التحقق بنجاح.",
+    "Requires your NIMC enrolment tracking ID.": "يتطلب رقم تتبع تسجيل NIMC الخاص بك.",
+    "Available options and fees depend on the supported banking pipeline.": "تعتمد الخيارات والرسوم المتاحة على مسار المعالجة المصرفية المدعوم.",
+  });
+
+  const originalText = new WeakMap();
+  const lastAppliedText = new WeakMap();
+  const lastAppliedAttributes = new WeakMap();
+  const originalAttributes = new WeakMap();
+  const translateRoot = root => {
+    const language = preferences.language;
+    const dictionary = translations[language] || {};
+    if (!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.parentElement?.closest("script,style,noscript,#arftech-preferences,[contenteditable=true]")) continue;
+      if (!originalText.has(node)) originalText.set(node, node.nodeValue);
+      else if (lastAppliedText.has(node) && node.nodeValue !== lastAppliedText.get(node)) {
+        // The application changed this node after our last translation.
+        originalText.set(node, node.nodeValue);
+      }
+      const original = originalText.get(node);
+      const match = original.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      const phrase = match?.[2] || "";
+      const translated = dictionary[phrase] ? match[1] + dictionary[phrase] + match[3] : original;
+      if (node.nodeValue !== translated) node.nodeValue = translated;
+      lastAppliedText.set(node, translated);
+    }
+    const attrs = ["placeholder", "aria-label", "title"];
+    const elements = root.nodeType === Node.ELEMENT_NODE
+      ? [root, ...(root.querySelectorAll ? root.querySelectorAll("*") : [])]
+      : (root.querySelectorAll ? [...root.querySelectorAll("*")] : []);
+    for (const el of elements) for (const attr of attrs) {
+      if (!el.hasAttribute(attr)) continue;
+      let saved = originalAttributes.get(el);
+      if (!saved) { saved = {}; originalAttributes.set(el, saved); }
+      let applied = lastAppliedAttributes.get(el);
+      if (!applied) { applied = {}; lastAppliedAttributes.set(el, applied); }
+      const current = el.getAttribute(attr);
+      if (!(attr in saved) || (attr in applied && current !== applied[attr])) saved[attr] = current;
+      const original = saved[attr];
+      const translated = dictionary?.[original] || original;
+      if (current !== translated) el.setAttribute(attr, translated);
+      applied[attr] = translated;
+    }
+  };
+  const refreshTranslations = () => {
+    if (document.body) translateRoot(document.body);
+  };
+  const preferenceLabels = {
+    en: { theme:"Theme", language:"Language", system:"System", light:"Light", dark:"Dark", themeAria:"Colour theme", languageAria:"Language" },
+    fr: { theme:"Thème", language:"Langue", system:"Système", light:"Clair", dark:"Sombre", themeAria:"Thème de couleur", languageAria:"Langue" },
+    ha: { theme:"Jigo", language:"Harshe", system:"Na'ura", light:"Haske", dark:"Duhu", themeAria:"Jigon launi", languageAria:"Harshe" },
+    yo: { theme:"Àwọ̀", language:"Èdè", system:"Ètò", light:"Fẹ́ẹ́rẹ́", dark:"Dúdú", themeAria:"Àwọ̀ ìfihàn", languageAria:"Èdè" },
+    ig: { theme:"Agba", language:"Asụsụ", system:"Sistemu", light:"Ìhè", dark:"Ọchịchịrị", themeAria:"Agba ngosi", languageAria:"Asụsụ" },
+    ar: { theme:"المظهر", language:"اللغة", system:"تلقائي", light:"فاتح", dark:"داكن", themeAria:"مظهر الألوان", languageAria:"اللغة" }
+  };
+  const applyPreferenceLabels = () => {
+    const host = document.getElementById("arftech-preferences");
+    if (!host) return;
+    const labels = preferenceLabels[preferences.language] || preferenceLabels.en;
+    host.querySelector(".arf-pref-label")?.replaceChildren(document.createTextNode(labels.language));
+    const theme = host.querySelector("[data-theme]");
+    if (theme) {
+      theme.setAttribute("aria-label", labels.themeAria);
+      theme.textContent = `${labels.theme}: ${labels[preferences.theme]}`;
+      theme.setAttribute("title", labels.themeAria);
+    }
+    host.querySelector("[data-language]")?.setAttribute("aria-label", labels.languageAria);
+    host.dir = preferences.language === "ar" ? "rtl" : "ltr";
+  };
+
+  const mount = () => {
+    if (document.getElementById("arftech-preferences")) return;
+    const host = document.createElement("div");
+    host.id = "arftech-preferences";
+    host.className = "arftech-preferences";
+    host.innerHTML = `
+      <span class="arf-pref-control arf-pref-theme-control">
+        <button type="button" data-theme class="arf-pref-theme-button" aria-label="Switch colour theme">Theme: System</button>
+      </span>
+      <span class="arf-pref-separator" aria-hidden="true">·</span>
+      <span class="arf-pref-control"><span class="arf-pref-label">Language:</span>
+        <select data-language aria-label="Language">
+          ${LANGUAGES.map(([code, name]) => `<option value="${code}">${name}</option>`).join("")}
+        </select>
+      </span>`;
+    // The announcement strip is outside the navigation flex layout, so the
+    // controls cannot displace the brand, menu button, or navigation links.
+    document.body.append(host);
+    host.querySelector("[data-language]").value = preferences.language;
+    applyPreferenceLabels();
+    host.querySelector("[data-theme]").addEventListener("click", () => {
+      const modes = ["system", "light", "dark"];
+      preferences.theme = modes[(modes.indexOf(preferences.theme) + 1) % modes.length];
+      save(); applyTheme(); applyPreferenceLabels();
+    });
+    host.querySelector("[data-language]").addEventListener("change", event => {
+      preferences.language = event.target.value; save(); applyLanguage();
+    });
+  };
+  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+  // Keep System mode in sync when the device appearance changes while the page is open.
+  const onSystemThemeChange = () => {
+    if (preferences.theme === "system") applyTheme();
+  };
+  if (typeof systemTheme.addEventListener === "function") {
+    systemTheme.addEventListener("change", onSystemThemeChange);
+  } else if (typeof systemTheme.addListener === "function") {
+    systemTheme.addListener(onSystemThemeChange);
+  }
+  applyTheme();
+  applyLanguage();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
+  else mount();
+  const translationObserver = new MutationObserver(records => {
+    if (preferences.language === "en") return;
+    for (const record of records) {
+      if (record.type === "characterData") translateRoot(record.target.parentElement);
+      if (record.type === "attributes") translateRoot(record.target);
+      for (const node of record.addedNodes || []) {
+        if (node.nodeType === Node.ELEMENT_NODE) translateRoot(node);
+        else if (node.nodeType === Node.TEXT_NODE) translateRoot(node.parentElement);
+      }
+    }
+  });
+  const observeTranslations = () => translationObserver.observe(document.body, {
+    childList: true, characterData: true, attributes: true,
+    attributeFilter: ["placeholder", "aria-label", "title"], subtree: true
+  });
+  if (document.body) observeTranslations();
+  else document.addEventListener("DOMContentLoaded", observeTranslations, { once: true });
+  window.ARFTECHPreferences = Object.freeze({
+    get: () => ({ ...preferences }),
+    set: (next) => {
+      if (next.theme && ["system", "light", "dark"].includes(next.theme)) preferences.theme = next.theme;
+      if (next.language && LANGUAGES.some(([code]) => code === next.language)) preferences.language = next.language;
+      save(); applyTheme(); applyLanguage();
+      const ui = document.getElementById("arftech-preferences");
+      if (ui) { applyPreferenceLabels(); ui.querySelector("[data-language]").value = preferences.language; }
+    }
+  });
+})();
