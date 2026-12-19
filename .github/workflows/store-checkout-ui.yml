@@ -8,6 +8,12 @@ on:
       - "account-live-20261203a.js"
       - "customer-service-centre-20261204.js"
       - "store.html"
+      - "arftech-preferences.js"
+      - "arftech-preferences.css"
+      - "tests/customer-preferences.test.js"
+      - "arftech-preferences.js"
+      - "arftech-preferences.css"
+      - "tests/customer-preferences.test.js"
       - "account.html"
       - "tests/store-checkout-ui-safety.test.js"
       - "tests/store-checkout-browser.test.js"
@@ -45,8 +51,11 @@ jobs:
           node --check account.js
           node --check account-live-20261203a.js
           node --check customer-service-centre-20261204.js
+          node --check arftech-preferences.js
       - name: Test checkout price and stock safeguards
         run: node --test tests/store-checkout-ui-safety.test.js
+      - name: Test customer theme and language preferences
+        run: node --test tests/customer-preferences.test.js
 
   checkout-browser-e2e:
     runs-on: ubuntu-latest
