@@ -36,7 +36,7 @@ import { createProviderAccountsRouter } from "./providers/provider-accounts-rout
 import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-router.js";
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createCustomerShippingAddressesRouter } from "./customer-addresses/routes.js";
-import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch } from "./runtime-bindings.js";
+import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch, getPromotionalMediaBucket } from "./runtime-bindings.js";
 import { createArewaReadinessRouter } from "./arewa-readiness/routes.js";
 import { createPromotionalAdminRouter, createPublicPromotionalPostsRouter } from "./promotional-posts/routes.js";
 
@@ -174,7 +174,7 @@ const customerShippingAddressesRouter = createCustomerShippingAddressesRouter({
   fetcher: getCustomerAddressPlatformFetch(),
 });
 
-const promotionalAdminRouter = createPromotionalAdminRouter(database);
+const promotionalAdminRouter = createPromotionalAdminRouter(database, getPromotionalMediaBucket(), process.env.PROMOTIONAL_MEDIA_PUBLIC_BASE_URL || "https://media.arftech.com.ng");
 const publicPromotionalRouter = createPublicPromotionalPostsRouter(database);
 
 const arewaReadinessRouter = createArewaReadinessRouter({
