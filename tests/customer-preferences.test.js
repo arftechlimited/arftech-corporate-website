@@ -61,3 +61,10 @@ test("language switching restores source phrases and observes live text updates"
   assert.match(script, /characterData:\s*true/);
   assert.match(script, /record\.type === "characterData"/);
 });
+
+test("dark theme covers the main corporate, Store and customer account surfaces", () => {
+  for (const selector of [".page-hero",".page-content",".policy-content",".detail-card",".contact-form-panel",".store-form-panel",".us-cat-panel",".welcome-finance-card",".welcome-balance-card",".airtime-quickbuy-panel",".footer"]) {
+    assert.ok(css.includes(selector), "dark theme should style "+selector);
+  }
+  assert.match(css, /html\[data-arf-theme="dark"\]/);
+});
