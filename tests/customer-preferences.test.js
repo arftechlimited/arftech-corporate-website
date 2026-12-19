@@ -42,3 +42,15 @@ test("all public and customer-facing pages load the shared preference assets", a
     assert.match(html, /arftech-preferences\.js/, path + " must load preference JS");
   }
 });
+
+test("customer commerce and service controls have translations in every supported language", () => {
+  const phrases = ["Add to cart","Checkout","Delivery address","Payment method","Transaction history","Search products","Save changes"];
+  for (const phrase of phrases) assert.ok(script.includes('"'+phrase+'"'), phrase+" source phrase must be defined");
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const start = script.indexOf("    "+language+": {");
+    assert.notEqual(start, -1, language+" dictionary must exist");
+    const end = script.indexOf("\n    }", start);
+    const dictionary = script.slice(start, end);
+    for (const phrase of phrases) assert.ok(dictionary.includes('"'+phrase+'"'), language+" missing "+phrase);
+  }
+});
