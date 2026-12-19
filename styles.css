@@ -421,3 +421,55 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
     padding-bottom:max(22px, env(safe-area-inset-bottom));
   }
 }
+
+/* ARFTECH campaign-ready hero slider */
+.promo-showcase{display:block;min-height:690px;padding:0;isolation:isolate}
+.promo-track{position:relative;min-height:690px}
+.promo-slide{position:absolute;inset:0;min-height:690px;display:flex;align-items:center;padding:100px 7.2% 92px;overflow:hidden;opacity:0;visibility:hidden;transform:translateX(2.2%);transition:opacity .65s ease,transform .65s ease,visibility .65s}
+.promo-slide.is-active{position:relative;opacity:1;visibility:visible;transform:translateX(0);z-index:1}
+.promo-slide-brand{background:#101612;color:#fff}
+.promo-slide-brand .hero-grid{z-index:0}
+.promo-slide-brand .hero-content{z-index:2}
+.promo-slide-feature{background:radial-gradient(ellipse at 76% 50%,rgba(0,166,81,.23),transparent 38%),linear-gradient(120deg,#0b110d,#14231a 62%,#080d0a);color:#fff}
+.promo-copy,.promo-message-inner{position:relative;z-index:2;max-width:640px}
+.promo-copy h2,.promo-message-inner h2{font:600 clamp(48px,6.2vw,82px)/1.04 var(--display);letter-spacing:-.065em;margin:14px 0 0}
+.promo-copy h2 em,.promo-message-inner h2 em{font-style:normal;color:var(--green2)}
+.promo-overline{font-size:9px;letter-spacing:.2em;color:#9aa99d;margin:0 0 16px;font-weight:700}
+.promo-visual{position:absolute;right:9%;top:50%;transform:translateY(-50%);width:min(38vw,470px);aspect-ratio:1;border:1px solid rgba(49,200,120,.3);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(0,166,81,.18),transparent 67%)}
+.promo-orbit{position:absolute;width:82%;height:48%;border:1px solid rgba(49,200,120,.5);border-radius:50%;transform:rotate(-34deg)}
+.promo-glow{position:absolute;width:52%;height:52%;border-radius:50%;background:rgba(0,166,81,.13);filter:blur(28px)}
+.promo-mark{font:800 clamp(80px,13vw,170px)/1 var(--display);letter-spacing:-.1em;color:#f2fff5}
+.promo-mark span{color:var(--green)}
+.promo-side-label{position:absolute;right:-35px;top:50%;font-size:8px;letter-spacing:.2em;color:#91a497;writing-mode:vertical-rl}
+.promo-slide-message{background:linear-gradient(115deg,#07100b 0%,#0d1b12 55%,#123521 100%);color:#fff;justify-content:flex-start}
+.promo-message-inner{max-width:700px}
+.promo-message-index{position:absolute;right:7.2%;bottom:70px;color:#b3c5b8;font:700 10px var(--sans);letter-spacing:.2em}
+.promo-message-index span{color:var(--green2)}
+.promo-controls{position:absolute;z-index:5;left:7.2%;bottom:28px;display:flex;align-items:center;gap:13px;color:#c5d0c8}
+.promo-arrow,.promo-pause{width:36px;height:36px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(8,15,10,.55);color:#fff;font-size:16px;cursor:pointer;display:grid;place-items:center}
+.promo-arrow:hover,.promo-pause:hover{border-color:var(--green2);color:var(--green2)}
+.promo-dots{display:flex;align-items:center;gap:7px;margin:0 4px}
+.promo-dots button{width:7px;height:7px;padding:0;border:0;border-radius:10px;background:#718077;cursor:pointer;transition:width .25s,background .25s}
+.promo-dots button.is-active{width:25px;background:var(--green2)}
+.promo-counter{font:700 9px var(--sans);letter-spacing:.13em;color:#9ba99f;min-width:39px}
+.promo-pause{font-size:12px}
+.promo-showcase .hero-scroll{z-index:3;pointer-events:none}
+.promo-showcase button:focus-visible,.promo-showcase a:focus-visible{outline:3px solid var(--green2);outline-offset:4px}
+@media(max-width:640px){
+ .promo-showcase,.promo-track{min-height:610px}
+ .promo-slide{min-height:610px;padding:64px 6% 104px;align-items:center}
+ .promo-slide .hero-content{max-width:100%}
+ .promo-slide .hero h1{font-size:clamp(39px,10.8vw,48px)}
+ .promo-slide .hero-lead{font-size:13px}
+ .promo-slide .hero-footnote{margin-top:34px}
+ .promo-slide .hero-art{right:-185px;opacity:.16}
+ .promo-copy h2,.promo-message-inner h2{font-size:clamp(40px,10vw,50px)}
+ .promo-visual{width:66vw;right:-15%;top:23%;opacity:.35}
+ .promo-side-label{right:0}
+ .promo-copy,.promo-message-inner{padding-top:48px}
+ .promo-controls{left:6%;bottom:24px;gap:9px}
+ .promo-arrow,.promo-pause{width:34px;height:34px}
+ .promo-message-index{right:6%;bottom:34px;font-size:8px}
+ .promo-showcase .hero-scroll{display:none}
+}
+@media(prefers-reduced-motion:reduce){.promo-slide,.promo-dots button{transition:none}.promo-showcase *{scroll-behavior:auto}}
