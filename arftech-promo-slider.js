@@ -4,7 +4,7 @@
   const track = root.querySelector('[data-promo-track]');
   const dotsHost = root.querySelector('.promo-dots');
   const counterTotal = root.querySelector('.promo-counter');
-  const endpoint = 'https://command-centre.arftech.com.ng/public/promotional-posts';
+  const endpoint = 'https://api.arftech.com.ng/public/promotional-posts';
   const safeLink = value => {
     if (!value) return '';
     try { const url = new URL(value, location.href); return url.protocol === 'https:' ? url.href : ''; }
