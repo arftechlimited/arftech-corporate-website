@@ -334,7 +334,7 @@ function renderStore(selectedCategory = "All categories") {
       const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
       const customerMinimumOrder = Number.isInteger(Number(item.specifications?.customerMinimumOrder)) && Number(item.specifications.customerMinimumOrder) >= 1 ? Number(item.specifications.customerMinimumOrder) : 1;
       const paymentEnabled = item.paymentEnabled === true;
-      const canCheckout = hasPrice && stockQuantity > 0 && paymentEnabled;
+      const canCheckout = hasPrice && stockQuantity >= customerMinimumOrder && paymentEnabled;
       const stockLabel = !hasPrice ? null : { quantity: `${stockQuantity} available`, status: stockQuantity > 0 ? "In stock" : "Out of stock" };
       const freeDelivery = item.freeDelivery === true || item.free_delivery === true ||
         item.specifications?.freeDelivery === true || item.specifications?.free_delivery === true ||
