@@ -1,0 +1,41 @@
+{
+  "id": "/arftech-customer-app",
+  "name": "ARFTECH Customer Platform",
+  "short_name": "ARFTECH",
+  "description": "Access ARFTECH Store, Wallet and Digital Services in one app.",
+  "start_url": "/account.html",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f4f6f1",
+  "theme_color": "#101512",
+  "icons": [
+    {
+      "src": "/assets/arftech-pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/arftech-pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "ARFTECH Store",
+      "short_name": "Store",
+      "url": "/store.html",
+      "icons": [{ "src": "/assets/arftech-pwa-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "ARFTECH Digital Services",
+      "short_name": "Digital Services",
+      "url": "/account.html",
+      "icons": [{ "src": "/assets/arftech-pwa-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}
