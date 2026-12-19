@@ -162,6 +162,7 @@ function openProductDetails(item) {
     return '<section class="store-detail-section"><h3>' + heading + '</h3>' + content + '</section>';
   };
   const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
+  const customerMinimumOrder = Number.isInteger(Number(item.specifications?.customerMinimumOrder)) && Number(item.specifications.customerMinimumOrder) >= 1 ? Number(item.specifications.customerMinimumOrder) : 1;
   const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
   const availability = !hasPrice ? "" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
   const productImages = Array.isArray(item.imageUrls)
@@ -183,6 +184,7 @@ function openProductDetails(item) {
     '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
     galleryMarkup +
     '<div class="store-details-heading"><div><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div>' + (availability ? '<div class="store-details-availability">' + escapeHTML(availability) + '</div>' : "") + '</div>' +
+    '<div class="store-detail-section"><h3>Minimum customer order</h3><p>' + customerMinimumOrder + (customerMinimumOrder === 1 ? " unit" : " units") + '</p></div>' +
     section("Full product description", specs.fullDescription) +
     section("Key features", specs.keyFeatures) +
     section("Key benefits", specs.keyBenefits) +
@@ -330,6 +332,7 @@ function renderStore(selectedCategory = "All categories") {
     productRoot.innerHTML = visible.map(item => {
       const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
       const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
+      const customerMinimumOrder = Number.isInteger(Number(item.specifications?.customerMinimumOrder)) && Number(item.specifications.customerMinimumOrder) >= 1 ? Number(item.specifications.customerMinimumOrder) : 1;
       const paymentEnabled = item.paymentEnabled === true;
       const canCheckout = hasPrice && stockQuantity > 0 && paymentEnabled;
       const stockLabel = !hasPrice ? null : { quantity: `${stockQuantity} available`, status: stockQuantity > 0 ? "In stock" : "Out of stock" };
@@ -347,6 +350,7 @@ function renderStore(selectedCategory = "All categories") {
         </button>
         <div class="store-product-copy">
           <h3>${escapeHTML(item.name)}</h3>
+          <div class="store-card-origin">Minimum order: ${customerMinimumOrder} ${customerMinimumOrder === 1 ? "unit" : "units"}</div>
           ${stockLabel ? '<div class="store-card-stock" data-stock-status="' + escapeHTML(item.availability || "unknown") + '" data-stock-state="' + (stockQuantity > 0 ? "in-stock" : "out-of-stock") + '" role="status" aria-label="Stock: ' + escapeHTML(stockLabel.quantity + ", " + stockLabel.status) + '"><span class="store-card-stock-quantity">' + escapeHTML(stockLabel.quantity) + '</span><span class="store-card-stock-availability">' + escapeHTML(stockLabel.status) + '</span></div>' : ""}
           <p class="store-card-description">${escapeHTML(item.description || "")}</p>
           ${item.originState ? '<div class="store-card-origin">Product origin: ' + escapeHTML(item.originState) + '</div>' : ""}
@@ -358,7 +362,7 @@ function renderStore(selectedCategory = "All categories") {
           <div class="store-product-bottom">
             <div class="store-product-price-delivery"><span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>${freeDelivery ? '<span class="store-free-delivery" aria-label="Free delivery">FREE DELIVERY</span>' : ""}</div>
             <div class="store-product-actions">
-              ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Add this product to your shopping cart.">Add to cart</button><button class="store-pay-button store-direct-pay-button" type="button" data-checkout-direct-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" title="Go straight to checkout with this product.">Checkout direct</button>' : ""}
+              ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" data-checkout-minimum="' + customerMinimumOrder + '" title="Add this product to your shopping cart.">Add to cart</button><button class="store-pay-button store-direct-pay-button" type="button" data-checkout-direct-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" data-checkout-minimum="' + customerMinimumOrder + '" title="Go straight to checkout with this product.">Checkout direct</button>' : ""}
             </div>
           </div>
           ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}
