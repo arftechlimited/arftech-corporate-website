@@ -40,14 +40,14 @@ function present(row: Record<string, unknown>) {
     id: row.id, title: row.title, body: row.body, mediaType: row.media_type,
     mediaUrl: row.media_url, destinationUrl: row.destination_url, buttonLabel: row.button_label,
     imageAlt: row.image_alt, mediaFit: row.media_fit, status: row.status,
-    displayOrder: Number(row.display_order), startsAt: row.starts_at, endsAt: row.ends_at,
-    createdAt: row.created_at, updatedAt: row.updated_at,
+    displayOrder: Number(row.display_order), startsAt: row.starts_at instanceof Date ? row.starts_at.toISOString() : row.starts_at,\n    endsAt: row.ends_at instanceof Date ? row.ends_at.toISOString() : row.ends_at,
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,\n    updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
   };
 }
 async function actorId(db: PromotionalDatabase, organisationId: string, subject: string) {
   const result = await db.query<{id:string}>(`SELECT u.id FROM platform_users u
     JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
-    JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+    JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
     JOIN organisations o ON o.id=m.organisation_id AND o.status='active'
     WHERE u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active'
     LIMIT 1`, [organisationId, subject]);
