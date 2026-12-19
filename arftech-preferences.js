@@ -210,9 +210,8 @@
     const theme = host.querySelector("[data-theme]");
     if (theme) {
       theme.setAttribute("aria-label", labels.themeAria);
-      theme.querySelector('[value="system"]').textContent = labels.system;
-      theme.querySelector('[value="light"]').textContent = labels.light;
-      theme.querySelector('[value="dark"]').textContent = labels.dark;
+      theme.textContent = `${labels.theme}: ${labels[preferences.theme]}`;
+      theme.setAttribute("title", labels.themeAria);
     }
     host.querySelector("[data-language]")?.setAttribute("aria-label", labels.languageAria);
     host.dir = preferences.language === "ar" ? "rtl" : "ltr";
@@ -224,10 +223,8 @@
     host.id = "arftech-preferences";
     host.className = "arftech-preferences";
     host.innerHTML = `
-      <span class="arf-pref-control"><span class="arf-pref-label">Theme:</span>
-        <select data-theme aria-label="Colour theme">
-          <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-        </select>
+      <span class="arf-pref-control arf-pref-theme-control">
+        <button type="button" data-theme class="arf-pref-theme-button" aria-label="Switch colour theme">Theme: System</button>
       </span>
       <span class="arf-pref-separator" aria-hidden="true">·</span>
       <span class="arf-pref-control"><span class="arf-pref-label">Language:</span>
@@ -240,11 +237,12 @@
     const strip = document.querySelector(".announcement");
     const header = document.querySelector("header, .site-header, .header, .topbar, .dash-topline");
     document.body.append(host);
-    host.querySelector("[data-theme]").value = preferences.theme;
     host.querySelector("[data-language]").value = preferences.language;
     applyPreferenceLabels();
-    host.querySelector("[data-theme]").addEventListener("change", event => {
-      preferences.theme = event.target.value; save(); applyTheme();
+    host.querySelector("[data-theme]").addEventListener("click", () => {
+      const modes = ["system", "light", "dark"];
+      preferences.theme = modes[(modes.indexOf(preferences.theme) + 1) % modes.length];
+      save(); applyTheme(); applyPreferenceLabels();
     });
     host.querySelector("[data-language]").addEventListener("change", event => {
       preferences.language = event.target.value; save(); applyLanguage();
@@ -273,7 +271,7 @@
       if (next.language && LANGUAGES.some(([code]) => code === next.language)) preferences.language = next.language;
       save(); applyTheme(); applyLanguage();
       const ui = document.getElementById("arftech-preferences");
-      if (ui) { ui.querySelector("[data-theme]").value = preferences.theme; ui.querySelector("[data-language]").value = preferences.language; }
+      if (ui) { applyPreferenceLabels(); ui.querySelector("[data-language]").value = preferences.language; }
     }
   });
 })();
