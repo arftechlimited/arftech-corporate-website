@@ -42,7 +42,7 @@ test("Google consent recovery is time-limited and uses the authenticated consent
 test("registration recovery persists only email and public policy version identifiers", () => {
   assert.match(source, /arftech-pending-registration-v1/);
   assert.match(source, /policyVersionIds/);
-  assert.match(source, /24\s*\*\s*60\s*\*\s*60\s*1000/);
+  assert.match(source, /age\s*>\s*24\s*\*\s*60\s*\*\s*60\s*\*\s*1000/);
   assert.match(source, /restorePendingRegistrationVerification\(\)/);
 });
 
