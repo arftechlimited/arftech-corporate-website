@@ -11,7 +11,7 @@ test("customer PWA remains standalone and portrait oriented", async () => {
   assert.deepEqual(manifest.display_override, ["standalone"]);
 });
 
-test("customer theme supports system, light and dark with explicit contrast rules", async () => {
+test("customer theme defaults to Light and supports explicit Light or Dark with contrast rules", async () => {
   const js = await read("../arftech-preferences.js");
   const css = await read("../arftech-preferences.css");
   assert.match(js, /theme:\s*"system"/);
