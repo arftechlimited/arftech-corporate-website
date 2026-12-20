@@ -480,6 +480,7 @@ async function refreshSession() {
 
 let pendingVerificationEmail = "";
 let pendingResetEmail = "";
+let pendingRegistrationPolicyVersionIds = [];
 
 document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -493,6 +494,22 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
   if (mode === "signup" && !name) {
     showNote("Enter your full name to create an account.", "error");
     return;
+  }
+  if (mode === "signup") {
+    const consent = document.querySelector("#signup-policy-checkbox");
+    try {
+      const response = await fetch(PLATFORM_API_URL + "/api/policies", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Current customer policies could not be checked.");
+      pendingRegistrationPolicyVersionIds = Array.isArray(data.policies) ? data.policies.map(policy => policy.id).filter(id => typeof id === "string") : [];
+      if (pendingRegistrationPolicyVersionIds.length && !consent?.checked) {
+        showNote("Please read the current customer policies and confirm your agreement before creating an account.", "error");
+        return;
+      }
+    } catch (error) {
+      showNote("We could not verify the current customer policies. Please try again before registering.", "error");
+      return;
+    }
   }
   button.disabled = true;
   showNote(mode === "signup" ? "Creating your ARFTECH customer account…" : "Signing in…");
@@ -540,6 +557,19 @@ document.querySelector("#email-verification-form").addEventListener("submit", as
     pendingVerificationEmail = "";
     showNote("Email verified. Signing you in…", "success");
     await refreshSession();
+    if (pendingRegistrationPolicyVersionIds.length) {
+      try {
+        await customerRequest("/api/customer/policy-consents", {
+          method: "POST",
+          body: { policyVersionIds: pendingRegistrationPolicyVersionIds, source: "registration" },
+        });
+        pendingRegistrationPolicyVersionIds = [];
+        await loadCustomerPolicyAcknowledgements();
+        showNote("Your email is verified and your current policy agreement has been recorded.", "success");
+      } catch (error) {
+        showNote("Your email is verified, but the policy acknowledgement could not be saved. Please open Policy acknowledgements in your profile to complete it.", "error");
+      }
+    }
   } catch (error) {
     reportError(error);
   } finally {
