@@ -224,12 +224,12 @@ test("customer dashboard overview and airtime journey phrases are covered by eve
     "Yes, buy airtime"
   ];
   for (const language of ["fr", "ha", "yo", "ig", "ar"]) {
-    const blocks = [...script.matchAll(new RegExp(
-      `Object\\\\.assign\\\\(translations\\\\.${language}, \\\\{([\\\\s\\\\S]*?)\\\\n  \\\\}\\\\);`,
-      "g"
-    ))];
-    assert.ok(blocks.length > 0, `translation sections exist for ${language}`);
-    const section = blocks.map(match => match[1]).join("\\n");
+    const sections = script
+      .split("Object.assign(translations." + language + ", {")
+      .slice(1)
+      .map(block => block.split("\\n  });")[0]);
+    assert.ok(sections.length > 0, `translation sections exist for ${language}`);
+    const section = sections.join("\\n");
     for (const phrase of phrases) {
       assert.ok(section.includes(JSON.stringify(phrase) + ":"), `${language} translates ${phrase}`);
     }
