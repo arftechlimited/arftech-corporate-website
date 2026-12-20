@@ -6,18 +6,28 @@
 
   const isStandalone = () =>
     window.matchMedia("(display-mode: standalone)").matches ||
-    window.matchMedia("(display-mode: minimal-ui)").matches ||
     window.navigator.standalone === true;
+  const standalone = isStandalone();
+
+  // Installed Android launches always request the physical device viewport.
+  // The manifest's standalone + portrait settings keep the app out of browser
+  // desktop-site chrome; this reinforces the mobile viewport in the app shell.
+  if (standalone) {
+    document.documentElement.dataset.arftechAppMode = "standalone";
+    const viewport = document.querySelector('meta[name="viewport"]');
+    if (viewport) viewport.content = "width=device-width, initial-scale=1, viewport-fit=cover";
+  }
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
+      navigator.serviceWorker.register("/service-worker.js", { scope: "/", updateViaCache: "none" })
+        .then((registration) => registration.update().catch(() => {}))
         .catch((error) => console.warn("ARFTECH app setup could not complete yet.", error));
     }, { once: true });
   }
 
   const isAndroid = /android/i.test(window.navigator.userAgent || "");
-  if (!isAndroid || isStandalone()) return;
+  if (!isAndroid || standalone) return;
 
   let installPrompt = null;
 
