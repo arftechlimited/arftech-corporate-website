@@ -29,7 +29,7 @@ test("PWA install prompt is restricted to Android and does not change standalone
   const js = await read("../arftech-pwa-install.js");
   assert.match(js, /const isAndroid = \/android\/i/);
   assert.match(js, /if \(!isAndroid\) return/);
-  assert.match(js, /data-arftech-app-mode = "mobile"/);
+  assert.match(js, /dataset\.arftechAppMode = "mobile"/);
   assert.match(js, /account\|store\|customer-dashboard-live/);
   assert.match(js, /manifest\.rel = "manifest"/);
   assert.match(js, /if \(standalone\) return/);
