@@ -1468,6 +1468,24 @@ document.querySelector("#policy-consent-submit")?.addEventListener("click", asyn
 
 async function syncCustomerIdentity(user) {
   setText("#account-status", "Verifying");
+  // A Google OAuth registration returns to this page after the provider
+  // redirect. Record the exact policy versions the customer agreed to before
+  // redirecting; retain them if the consent API is temporarily unavailable.
+  try {
+    const pendingGoogle = localStorage.getItem(PENDING_GOOGLE_POLICY_KEY);
+    if (pendingGoogle) {
+      const ids = JSON.parse(pendingGoogle);
+      if (Array.isArray(ids) && ids.length) {
+        await customerRequest("/api/customer/policy-consents", {
+          method: "POST",
+          body: { policyVersionIds: ids.filter(id => typeof id === "string"), source: "registration" },
+        });
+      }
+      localStorage.removeItem(PENDING_GOOGLE_POLICY_KEY);
+    }
+  } catch (error) {
+    showNote("Your Google sign-in succeeded, but policy acknowledgement could not be saved. Please complete it in your profile.", "error");
+  }
 
   // Start each customer area independently. A slow identity check or missing
   // orders endpoint must not hold the wallet or profile in a loading state.
@@ -1571,6 +1589,7 @@ let pendingVerificationEmail = "";
 let pendingRegistrationPolicyVersionIds = [];
 let pendingResetEmail = "";
 const PENDING_REGISTRATION_KEY = "arftech-pending-registration-v1";
+const PENDING_GOOGLE_POLICY_KEY = "arftech-pending-google-policy-v1";
 function savePendingRegistrationVerification() {
   try {
     if (!pendingVerificationEmail) return;
@@ -1791,8 +1810,24 @@ document.querySelector("#password-reset-form").addEventListener("submit", async 
 document.querySelector("#google-signin-button").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
-  showNote("Connecting to Google…");
+  showNote("Checking current customer policies…");
   try {
+    const response = await fetch(PLATFORM_API_URL + "/api/policies", { cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Current customer policies could not be checked.");
+    const ids = Array.isArray(data.policies) ? data.policies.map(policy => policy.id).filter(id => typeof id === "string") : [];
+    const acceptance = document.querySelector("#signup-policy-acceptance");
+    const checkbox = document.querySelector("#signup-policy-checkbox");
+    if (ids.length) {
+      acceptance.hidden = false;
+      if (!checkbox?.checked) {
+        showNote("Please read the current customer policies and confirm your agreement before continuing with Google.", "error");
+        button.disabled = false;
+        return;
+      }
+      localStorage.setItem(PENDING_GOOGLE_POLICY_KEY, JSON.stringify(ids));
+    }
+    showNote("Connecting to Google…");
     await ensureAuthReady();
     const result = await authClient.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
     if (result?.error) throw result.error;
