@@ -69,27 +69,48 @@ async function getCustomerAccessToken() {
 }
 async function customerRequest(path, options = {}) {
   const token = await getCustomerAccessToken();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const method = String(options.method || "GET").toUpperCase();
+  const retryableRead = method === "GET";
   let response;
-  try {
-    response = await fetch(PLATFORM_API_URL + path, {
-      method: options.method || "GET",
-      headers: {
-        Authorization: "Bearer " + token,
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-      },
-      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-      cache: "no-store",
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      throw new Error("The secure customer service did not respond in time. Please try refreshing.");
+  let lastTransportError;
+  for (let attempt = 0; attempt < (retryableRead ? 2 : 1); attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      response = await fetch(PLATFORM_API_URL + path, {
+        method,
+        headers: {
+          Authorization: "Bearer " + token,
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (retryableRead && attempt === 0 && [429, 502, 503, 504].includes(response.status)) {
+        await response.body?.cancel().catch(() => {});
+        await new Promise(resolve => setTimeout(resolve, 300));
+        continue;
+      }
+      break;
+    } catch (error) {
+      lastTransportError = error;
+      if (!retryableRead || attempt > 0) {
+        if (error?.name === "AbortError") {
+          throw new Error("The secure customer service did not respond in time. Please try again shortly.");
+        }
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, 300));
+    } finally {
+      clearTimeout(timer);
     }
-    throw error;
-  } finally {
-    clearTimeout(timer);
+  }
+  if (!response) {
+    if (lastTransportError?.name === "AbortError") {
+      throw new Error("The secure customer service did not respond in time. Please try again shortly.");
+    }
+    throw lastTransportError || new Error("The secure customer service is temporarily unavailable.");
   }
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
