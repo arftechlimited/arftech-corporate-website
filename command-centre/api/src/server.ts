@@ -177,7 +177,7 @@ const customerShippingAddressesRouter = createCustomerShippingAddressesRouter({
 
 const customerAdministrationRouter = createCustomerAdministrationRouter({
   platformApiBaseUrl: "https://platform.internal",
-  serviceSecret: process.env.CUSTOMER_ADMIN_SECRET,
+  serviceSecret: process.env.CUSTOMER_ADDRESSES_ADMIN_SECRET,
   auditSink,
   fetcher: getCustomerAddressPlatformFetch(),
 });
