@@ -25,7 +25,9 @@ test("customer theme supports system, light and dark with explicit contrast rule
 test("PWA install prompt is restricted to Android and does not change standalone launch", async () => {
   const js = await read("../arftech-pwa-install.js");
   assert.match(js, /const isAndroid = \/android\/i/);
-  assert.match(js, /if \(!isAndroid \|\| standalone\) return/);
+  assert.match(js, /if \(!isAndroid\) return/);
+  assert.match(js, /manifest\.rel = "manifest"/);
+  assert.match(js, /if \(standalone\) return/);
   assert.match(js, /serviceWorker\.register\("\/service-worker\.js"/);
 });
 
@@ -61,4 +63,9 @@ test("installed Android app reinforces device viewport and checks for service-wo
   assert.match(js, /dataset\.arftechAppMode = "standalone"/);
   assert.match(js, /width=device-width, initial-scale=1, viewport-fit=cover/);
   assert.match(js, /registration\.update\(\)/);
+});
+
+test("desktop website pages do not expose an installable PWA manifest", async () => {
+  const pages = await Promise.all(["../index.html", "../account.html", "../store.html", "../unique-services.html", "../services.html", "../about.html", "../approach.html", "../contact.html", "../privacy.html", "../customer-dashboard-live.html"].map(read));
+  assert.ok(pages.every((page) => !page.includes('rel="manifest" href="/manifest.webmanifest"')));
 });
