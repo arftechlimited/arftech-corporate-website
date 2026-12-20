@@ -16,7 +16,8 @@
     }, { once: true });
   }
 
-  if (isStandalone()) return;
+  const isAndroid = /android/i.test(window.navigator.userAgent || "");
+  if (!isAndroid || isStandalone()) return;
 
   let installPrompt = null;
 

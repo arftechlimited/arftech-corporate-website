@@ -228,3 +228,42 @@ html[dir="rtl"] .dash-empty{text-align:center}
   html[dir="rtl"] .dash-nav{direction:rtl}
   html[dir="rtl"] .dash-nav a{flex-direction:row}
 }
+
+/* ARFTECH accessible theme standard: consistent contrast across customer pages. */
+:root{color-scheme:light;--arf-bg:#f5f8f5;--arf-surface:#fff;--arf-surface-raised:#f0f5f1;--arf-text:#17231b;--arf-muted:#526157;--arf-line:#d5dfd7;--arf-link:#126b42;--arf-focus:#0b6bcb}
+html[data-arf-theme="light"]{color-scheme:light}
+html[data-arf-theme="light"] body{background-color:var(--arf-bg);color:var(--arf-text)}
+html[data-arf-theme="light"] :is(.account-shell,.signin-panel,.profile-card,.dash-stat,.account-order,.data-network-card,.store-checkout-dialog,.customer-service-dialog,.customer-profile-dialog,.service-centre-dialog,.store-checkout-form-panel,.store-checkout-wallet-panel,.policy,.status,.contact-form-panel,.detail-card){background-color:var(--arf-surface);color:var(--arf-text);border-color:var(--arf-line)}
+html[data-arf-theme="light"] :is(.dash-sidebar,.dash-help,.data-network-tab,.store-checkout-totals,.store-checkout-product,.store-checkout-choice,.customer-wallet-strip,#wallet-account-panel,.identity-service-item,.identity-service-review,.account-form input,.account-form select,.store-checkout-dialog input,.store-checkout-dialog select,.store-checkout-dialog textarea){background-color:var(--arf-surface-raised);color:var(--arf-text);border-color:var(--arf-line)}
+html[data-arf-theme="light"] :is(.dash-title,.dash-section h2,.dash-stat strong,.account-order-head strong,.profile-card strong,.store-checkout-dialog h1,.store-checkout-dialog h2,.customer-service-dialog h1,.customer-service-dialog h2){color:var(--arf-text)}
+html[data-arf-theme="light"] :is(.dash-subtitle,.dash-stat span,.dash-stat small,.dash-user,.account-order p,.account-order-items,.profile-card p,.account-note,.account-legal,.form-note,.store-checkout-dialog p,.store-checkout-dialog small,.store-checkout-help,.store-checkout-status,.identity-service-item small){color:var(--arf-muted)}
+html[data-arf-theme="light"] :is(.dash-nav a,.dash-section-head a,.dash-link,.account-links button,.page-content a,.detail-card a){color:var(--arf-link)}
+html[data-arf-theme="light"] :is(input,select,textarea){color-scheme:light}
+html[data-arf-theme="light"] :is(input,select,textarea)::placeholder{color:#59675e;opacity:1}
+html[data-arf-theme="light"] :is(button,a,[tabindex]):focus-visible{outline-color:var(--arf-focus)}
+html[data-arf-theme="dark"]{color-scheme:dark;--arf-bg:#0b120e;--arf-surface:#111a14;--arf-surface-raised:#17231b;--arf-text:#f0f5f1;--arf-muted:#c1cec4;--arf-line:#3b4b40;--arf-link:#8ee2ad;--arf-focus:#f2c66d}
+html[data-arf-theme="dark"] body{background-color:var(--arf-bg);color:var(--arf-text)}
+html[data-arf-theme="dark"] :is(.account-shell,.signin-panel,.profile-card,.dash-stat,.account-order,.data-network-card,.store-checkout-dialog,.customer-service-dialog,.customer-profile-dialog,.service-centre-dialog,.store-checkout-form-panel,.store-checkout-wallet-panel,.policy,.status,.contact-form-panel,.detail-card,.page-content,.policy-content,.account-view){background-color:var(--arf-surface)!important;color:var(--arf-text)!important;border-color:var(--arf-line)!important}
+html[data-arf-theme="dark"] :is(.dash-sidebar,.dash-help,.data-network-tab,.store-checkout-totals,.store-checkout-product,.store-checkout-choice,.customer-wallet-strip,#wallet-account-panel,.identity-service-item,.identity-service-review,.account-form input,.account-form select,.store-checkout-dialog input,.store-checkout-dialog select,.store-checkout-dialog textarea,.data-network-card .data-plan-item){background-color:var(--arf-surface-raised)!important;color:var(--arf-text)!important;border-color:var(--arf-line)!important}
+html[data-arf-theme="dark"] :is(.dash-title,.dash-section h2,.dash-stat strong,.account-order-head strong,.profile-card strong,.store-checkout-dialog h1,.store-checkout-dialog h2,.customer-service-dialog h1,.customer-service-dialog h2,.page-content h1,.page-content h2,.page-content h3){color:var(--arf-text)!important}
+html[data-arf-theme="dark"] :is(.dash-subtitle,.dash-stat span,.dash-stat small,.dash-user,.account-order p,.account-order-items,.profile-card p,.account-note,.account-legal,.form-note,.store-checkout-dialog p,.store-checkout-dialog small,.store-checkout-help,.store-checkout-status,.identity-service-item small,.page-content p,.page-content li,.policy-content p,.policy-content li){color:var(--arf-muted)!important}
+html[data-arf-theme="dark"] :is(input,select,textarea){color-scheme:dark}
+html[data-arf-theme="dark"] :is(input,select,textarea)::placeholder{color:#b5c3b9!important;opacity:1}
+html[data-arf-theme="dark"] :is(.dash-nav a,.dash-section-head a,.dash-link,.account-links button,.page-content a,.detail-card a){color:var(--arf-link)!important}
+html[data-arf-theme="dark"] :is(button,a,[tabindex]):focus-visible{outline-color:var(--arf-focus)}
+@media(display-mode:standalone) and (pointer:coarse){
+ html,body{width:100%;min-width:320px;max-width:100%;overflow-x:hidden}
+ .account-wrap{width:100%;max-width:720px;margin:16px auto 40px;padding:0 12px}
+ .dashboard-layout{display:grid;grid-template-columns:minmax(0,1fr)!important}
+ .dash-sidebar{min-width:0;padding:14px 12px;border-right:0;border-bottom:1px solid var(--dash-line)}
+ .dash-brand{margin:0 0 10px}
+ .dash-nav{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px}
+ .dash-nav a{min-width:0;padding:10px 8px;font-size:.82rem;overflow-wrap:anywhere}
+ .dash-main{width:100%;min-width:0;padding:18px 13px}
+ .dash-stats,.dash-actions{grid-template-columns:minmax(0,1fr)!important}
+ .account-shell,.store-page,.store-catalogue,.store-hero{width:100%;max-width:100%;min-width:0}
+ .store-page{overflow-x:clip}.store-sticky-controls{min-width:0}.store-toolbar{flex-wrap:wrap}
+ .store-search,.store-search input{min-width:0;max-width:100%}
+ .site-header{max-width:100%}.site-header .menu-toggle{display:inline-flex!important}
+ .site-header .nav{display:none}.site-header .nav.is-open,.site-header .nav.open{display:flex}
+}
