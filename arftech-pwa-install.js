@@ -18,6 +18,30 @@
     if (viewport) viewport.content = "width=device-width, initial-scale=1, viewport-fit=cover";
   }
 
+  if (appRoute) {
+    let networkNotice = null;
+    let networkNoticeTimer = null;
+    const announceNetworkState = (online) => {
+      if (!networkNotice) {
+        networkNotice = document.createElement("div");
+        networkNotice.className = "arf-pwa-network-notice";
+        networkNotice.setAttribute("role", "status");
+        networkNotice.setAttribute("aria-live", "polite");
+        document.body.prepend(networkNotice);
+      }
+      window.clearTimeout(networkNoticeTimer);
+      networkNotice.textContent = online
+        ? "Your device is connected again. Check your order status before retrying any transaction."
+        : "Your device appears offline. Purchases are not queued or retried automatically.";
+      networkNotice.dataset.state = online ? "reconnected" : "offline";
+      networkNotice.hidden = false;
+      if (online) networkNoticeTimer = window.setTimeout(() => { networkNotice.hidden = true; }, 6500);
+    };
+    if (!navigator.onLine) announceNetworkState(false);
+    window.addEventListener("offline", () => announceNetworkState(false));
+    window.addEventListener("online", () => announceNetworkState(true));
+  }
+
   // Only Android exposes the installable PWA prompt. Other devices still get
   // the mobile customer layout, but retain their browser's native install flow.
   if (!isAndroid) return;
