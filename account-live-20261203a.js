@@ -1570,6 +1570,47 @@ window.addEventListener("focus", () => { void refreshDashboardAfterResume(); });
 let pendingVerificationEmail = "";
 let pendingRegistrationPolicyVersionIds = [];
 let pendingResetEmail = "";
+const PENDING_REGISTRATION_KEY = "arftech-pending-registration-v1";
+function savePendingRegistrationVerification() {
+  try {
+    if (!pendingVerificationEmail) return;
+    localStorage.setItem(PENDING_REGISTRATION_KEY, JSON.stringify({
+      email: pendingVerificationEmail,
+      policyVersionIds: pendingRegistrationPolicyVersionIds,
+      savedAt: Date.now(),
+    }));
+  } catch { /* Storage may be disabled; the in-memory flow still works. */ }
+}
+function restorePendingRegistrationVerification() {
+  try {
+    const raw = localStorage.getItem(PENDING_REGISTRATION_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    const age = Date.now() - Number(saved.savedAt || 0);
+    if (!saved || typeof saved.email !== "string" || !saved.email.includes("@") ||
+        !Array.isArray(saved.policyVersionIds) || age < 0 || age > 24 * 60 * 60 * 1000) {
+      localStorage.removeItem(PENDING_REGISTRATION_KEY);
+      return false;
+    }
+    pendingVerificationEmail = saved.email;
+    pendingRegistrationPolicyVersionIds = saved.policyVersionIds.filter(id => typeof id === "string");
+    setText("#verification-email-label", pendingVerificationEmail);
+    document.querySelector("#customer-auth-form").hidden = true;
+    document.querySelector("#email-verification-form").hidden = false;
+    document.querySelector("#account-links").hidden = true;
+    showView("signin");
+    showNote("Continue verifying your email. Your registration policy acknowledgement is preserved on this device.", "success");
+    return true;
+  } catch {
+    try { localStorage.removeItem(PENDING_REGISTRATION_KEY); } catch {}
+    return false;
+  }
+}
+function clearPendingRegistrationVerification() {
+  pendingVerificationEmail = "";
+  pendingRegistrationPolicyVersionIds = [];
+  try { localStorage.removeItem(PENDING_REGISTRATION_KEY); } catch {}
+}
 
 document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1611,6 +1652,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     if (result?.error) throw result.error;
     if (mode === "signup") {
       pendingVerificationEmail = email;
+      savePendingRegistrationVerification();
       setText("#verification-email-label", email);
       form.hidden = true;
       document.querySelector("#email-verification-form").hidden = false;
@@ -1628,7 +1670,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
       return;
     }
     showNote("Signed in successfully.", "success");
-    await refreshSession();
+    await if (!restorePendingRegistrationVerification()) refreshSession();
 
   } catch (error) {
     reportError(error);
@@ -1651,19 +1693,19 @@ document.querySelector("#email-verification-form").addEventListener("submit", as
     await ensureAuthReady();
     const result = await authClient.emailOtp.verifyEmail({ email: pendingVerificationEmail, otp });
     if (result?.error) throw result.error;
+    const verifiedPolicyVersionIds = [...pendingRegistrationPolicyVersionIds];
+    clearPendingRegistrationVerification();
     form.hidden = true;
     document.querySelector("#customer-auth-form").hidden = false;
     document.querySelector("#account-links").hidden = false;
-    pendingVerificationEmail = "";
     showNote("Email verified. Signing you in…", "success");
     await refreshSession();
-    if (pendingRegistrationPolicyVersionIds.length) {
+    if (verifiedPolicyVersionIds.length) {
       try {
         await customerRequest("/api/customer/policy-consents", {
           method: "POST",
-          body: { policyVersionIds: pendingRegistrationPolicyVersionIds, source: "registration" },
+          body: { policyVersionIds: verifiedPolicyVersionIds, source: "registration" },
         });
-        pendingRegistrationPolicyVersionIds = [];
         await loadCustomerPolicyAcknowledgements();
         showNote("Your email is verified and your current policy agreement has been recorded.", "success");
       } catch (error) {
