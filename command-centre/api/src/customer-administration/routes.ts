@@ -40,7 +40,7 @@ export function createCustomerAdministrationRouter(options: {
       res.status(400).json({ error: "invalid_customer_query" }); return;
     }
     try {
-      const url = new URL("/api/internal/admin/customers", options.platformApiBaseUrl);
+      const url = new URL("/api/internal/admin/customers", options.platformApiBaseUrl ?? "https://platform.internal");
       url.searchParams.set("limit", String(limit));
       if (q) url.searchParams.set("q", q);
       const response = await upstream(url.pathname + url.search, { method: "GET" });
