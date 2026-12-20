@@ -35,3 +35,10 @@ test("Command Centre has a system/light/dark theme control and touch layout", as
   assert.match(css, /data-arf-theme="light"/);
   assert.match(css, /@media\(pointer:coarse\)/);
 });
+
+test("customer and Command Centre browser theme-colour metadata follows the active theme", async () => {
+  const customer = await read("../arftech-preferences.js");
+  const commandCentre = await read("../command-centre/web/theme-standard.js");
+  assert.match(customer, /themeColor\.content = dark \? "#0b120e" : "#f5f8f5"/);
+  assert.match(commandCentre, /themeColor\.content = dark \? "#101412" : "#f3f6f4"/);
+});

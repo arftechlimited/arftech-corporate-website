@@ -12,6 +12,8 @@
     const dark = preference === "dark" || (preference === "system" && media.matches);
     document.documentElement.dataset.arfTheme = dark ? "dark" : "light";
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = dark ? "#101412" : "#f3f6f4";
     const button = document.getElementById("themeToggle");
     if (button) {
       button.textContent = preference === "system" ? "Theme: System" : preference === "dark" ? "Theme: Dark" : "Theme: Light";

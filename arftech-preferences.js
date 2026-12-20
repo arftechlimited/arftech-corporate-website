@@ -26,6 +26,8 @@
       (preferences.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.arfTheme = dark ? "dark" : "light";
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = dark ? "#0b120e" : "#f5f8f5";
   };
   const applyLanguage = () => {
     document.documentElement.lang = preferences.language;
