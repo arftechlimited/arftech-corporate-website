@@ -1705,6 +1705,7 @@ document.querySelector("#signout-button").addEventListener("click", async () => 
     await ensureAuthReady();
     const result = await authClient.signOut();
     if (result?.error) throw result.error;
+    activeCustomerUser = null;
     showView("signin");
     showNote("You have signed out.", "success");
   } catch (error) { reportError(error); }
