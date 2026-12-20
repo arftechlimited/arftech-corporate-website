@@ -1,10 +1,14 @@
 /*
  * ARFTECH customer PWA service worker.
- * Only the static offline notice is cached. Account pages, auth, Wallet,
- * checkout, orders, APIs and all transaction data always use the live network.
+ * Never cache HTML, authentication, Wallet, checkout, orders, APIs or transaction data.
+ * Cache only same-origin static assets and the non-sensitive offline notice.
  */
-const SHELL_CACHE = "arftech-pwa-shell-v1";
+const SHELL_CACHE = "arftech-pwa-shell-v2";
+const ASSET_CACHE = "arftech-pwa-assets-v1";
 const OFFLINE_PAGE = "/offline.html";
+const ASSET_TIMEOUT_MS = 3500;
+const MAX_ASSET_ENTRIES = 80;
+const STATIC_DESTINATIONS = new Set(["style", "script", "image", "font"]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -18,28 +22,66 @@ self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys
-      .filter((key) => key.startsWith("arftech-pwa-shell-") && key !== SHELL_CACHE)
+      .filter((key) =>
+        (key.startsWith("arftech-pwa-shell-") && key !== SHELL_CACHE) ||
+        (key.startsWith("arftech-pwa-assets-") && key !== ASSET_CACHE))
       .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
 
+async function trimAssetCache(cache) {
+  const keys = await cache.keys();
+  if (keys.length <= MAX_ASSET_ENTRIES) return;
+  await Promise.all(keys.slice(0, keys.length - MAX_ASSET_ENTRIES).map((key) => cache.delete(key)));
+}
+
+async function fetchStaticAsset(request) {
+  const cache = await caches.open(ASSET_CACHE);
+  const cached = await cache.match(request);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ASSET_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(request, { signal: controller.signal });
+    if (response.ok && response.type === "basic" && !response.headers.has("set-cookie")) {
+      await cache.put(request, response.clone());
+      await trimAssetCache(cache);
+    }
+    return response;
+  } catch (error) {
+    if (cached) return cached;
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  if (request.method !== "GET" || request.mode !== "navigate") return;
+  if (request.method !== "GET") return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  event.respondWith((async () => {
-    try {
-      return await fetch(request);
-    } catch {
-      const offline = await caches.match(OFFLINE_PAGE);
-      return offline || new Response("You are offline. Reconnect and try again.", {
-        status: 503,
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
-      });
-    }
-  })());
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      try {
+        return await fetch(request);
+      } catch {
+        const offline = await caches.match(OFFLINE_PAGE);
+        return offline || new Response("You are offline. Reconnect and try again.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+        });
+      }
+    })());
+    return;
+  }
+
+  // Network-first for static resources keeps deployments fresh; a bounded
+  // cached copy is used only when the connection fails or is too slow.
+  if (STATIC_DESTINATIONS.has(request.destination)) {
+    event.respondWith(fetchStaticAsset(request));
+  }
 });
