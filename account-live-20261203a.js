@@ -1670,7 +1670,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
       return;
     }
     showNote("Signed in successfully.", "success");
-    await if (!restorePendingRegistrationVerification()) refreshSession();
+    await refreshSession();
 
   } catch (error) {
     reportError(error);
@@ -1873,4 +1873,4 @@ document.querySelector("#wallet-activity-refresh")?.addEventListener("click", as
   }
 });
 
-refreshSession();
+if (!restorePendingRegistrationVerification()) refreshSession();
