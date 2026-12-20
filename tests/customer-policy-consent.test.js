@@ -17,7 +17,7 @@ test("email registration requires agreement when published policies exist", () =
   assert.match(signup, /fetch\(PLATFORM_API_URL\s*\+\s*"\/api\/policies"/);
   assert.match(signup, /signup-policy-checkbox/);
   assert.match(signup, /Please read the current customer policies/);
-  assert.match(signup, /pendingRegistrationPolicyVersionIds\s*=\s*policies\.map/);
+  assert.match(signup, /pendingRegistrationPolicyVersionIds\s*=\s*Array\.isArray\(data\.policies\)[\s\S]*?data\.policies\.map/);
 });
 
 test("Google OAuth checks current policies and only stores explicit consent", () => {
