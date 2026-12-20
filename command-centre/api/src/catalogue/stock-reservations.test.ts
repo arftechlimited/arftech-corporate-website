@@ -12,7 +12,7 @@ const customerId = "customer-user-123";
 const locationId = "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554";
 const idempotencyKey = "a".repeat(64);
 
-function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true, dispatchState = "FCT", dispatchCity = "Zuba", dispatchPoint = "Zuba depot", dispatchFreeShipping = true } = {}) {
+function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true, dispatchState = "FCT", dispatchCity = "Zuba", dispatchPoint = "Zuba depot", dispatchFreeShipping = true } = {}) {
   let stock = 8;
   let locationStock = locationStockInitial;
   const reservations = new Map<string, Record<string, unknown>>();
@@ -103,7 +103,7 @@ test("authenticated Wallet reservation uses the explicit Zuba location and repla
     const firstBody = await first.json() as Record<string, unknown>;
     assert.equal(firstBody.status, "reserved");
     assert.equal(firstBody.productName, "Test product");
-    assert.equal(firstBody.unitPrice, "1800.00");
+    assert.equal(firstBody.unitPrice, "1250.00");
     assert.equal(firstBody.locationId, locationId);
     assert.equal((firstBody.locationSnapshot as { city: string }).city, "Zuba");
     assert.equal((firstBody.locationSnapshot as { freeShipping: boolean }).freeShipping, true);
@@ -155,7 +155,7 @@ test("location reservation uses location price and release restores only that lo
     });
     assert.equal(reserved.status, 200);
     const body = await reserved.json() as { reservationReference: string; unitPrice: string; locationId: string; locationSnapshot: { state: string; city: string; stockLocation: string; dispatchPoint: string; freeShipping: boolean } };
-    assert.equal(body.unitPrice, "1800.00");
+    assert.equal(body.unitPrice, "1250.00");
     assert.equal(body.locationId, locationId);
     assert.equal(body.locationSnapshot.state, "Katsina");
     assert.equal(body.locationSnapshot.city, "Katsina");
@@ -183,7 +183,7 @@ test("public Store location feed requires the private stock-service secret and r
       return { rows: [{
         id: locationId, state: "FCT", city: "Zuba",
         stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot",
-        unit_price: "1800.00", stock_quantity: 4, free_shipping: true,
+        unit_price: "1250.00", stock_quantity: 4, free_shipping: true,
       }] };
     },
     transaction: async () => { throw new Error("not_used"); },
@@ -268,7 +268,7 @@ test("guest reservation selects a verified stocked dispatch location outside FCT
     assert.equal(response.status, 200);
     const body = await response.json() as { locationId: string; unitPrice: string; locationSnapshot: { state: string; city: string; dispatchPoint: string; freeShipping: boolean } };
     assert.equal(body.locationId, locationId);
-    assert.equal(body.unitPrice, "1800.00");
+    assert.equal(body.unitPrice, "1250.00");
     assert.equal(body.locationSnapshot.state, "Kaduna");
     assert.equal(body.locationSnapshot.city, "Zaria");
     assert.equal(body.locationSnapshot.dispatchPoint, "Zaria dispatch centre");
@@ -294,19 +294,21 @@ test("guest cannot submit a dispatch location without the private stock-service 
   } finally { server.close(); await once(server, "close"); }
 });
 
-test("reservation rejects a location with no valid selling price", async () => {
-  const state = fakeDatabase({ locationPrice: "0.00" });
+test("reservation uses the advertised catalogue price instead of a stale location price", async () => {
+  const state = fakeDatabase({ productPrice: "22500.00", locationPrice: "1200.00" });
   const { server, url } = await start(state.db);
   try {
     const response = await fetch(url + "/api/internal/stock/reservations", {
       method: "POST",
       headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
       body: JSON.stringify({ action: "reserve", productId, locationId, orderReference: orderId,
-        idempotencyKey: "9".repeat(64), guestTokenHash: "8".repeat(64), quantity: 1 }),
+        idempotencyKey: "9".repeat(64), guestTokenHash: "8".repeat(64), quantity: 2 }),
     });
-    assert.equal(response.status, 409);
-    assert.equal(state.getLocationStock(), 6);
-    assert.equal(state.reservations.size, 0);
+    assert.equal(response.status, 200);
+    const body = await response.json() as { unitPrice: string };
+    assert.equal(body.unitPrice, "22500.00");
+    assert.equal(state.getLocationStock(), 4);
+    assert.equal(state.reservations.size, 1);
   } finally { server.close(); await once(server, "close"); }
 });
 
