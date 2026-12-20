@@ -8,6 +8,7 @@ test("customer PWA remains standalone and portrait oriented", async () => {
   const manifest = JSON.parse(await read("../manifest.webmanifest"));
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.orientation, "portrait");
+  assert.deepEqual(manifest.display_override, ["standalone"]);
 });
 
 test("customer theme supports system, light and dark with explicit contrast rules", async () => {
@@ -41,4 +42,23 @@ test("customer and Command Centre browser theme-colour metadata follows the acti
   const commandCentre = await read("../command-centre/web/theme-standard.js");
   assert.match(customer, /themeColor\.content = dark \? "#0b120e" : "#f5f8f5"/);
   assert.match(commandCentre, /themeColor\.content = dark \? "#101412" : "#f3f6f4"/);
+});
+
+test("offline fallback caches only a static notice and never caches customer or payment data", async () => {
+  const worker = await read("../service-worker.js");
+  const offline = await read("../offline.html");
+  assert.match(worker, /await cache\.add\(OFFLINE_PAGE\)/);
+  assert.match(worker, /request\.mode !== "navigate"/);
+  assert.match(worker, /url\.origin !== self\.location\.origin/);
+  assert.match(worker, /url\.pathname\.startsWith\("\/api\/"\)/);
+  assert.match(worker, /caches\.match\(OFFLINE_PAGE\)/);
+  assert.doesNotMatch(worker, /cache\.put\(|cache\.addAll\(/);
+  assert.match(offline, /Your wallet, orders and transactions have not been changed/);
+});
+
+test("installed Android app reinforces device viewport and checks for service-worker updates", async () => {
+  const js = await read("../arftech-pwa-install.js");
+  assert.match(js, /data\.arftechAppMode = "standalone"/);
+  assert.match(js, /width=device-width, initial-scale=1, viewport-fit=cover/);
+  assert.match(js, /registration\.update\(\)/);
 });
