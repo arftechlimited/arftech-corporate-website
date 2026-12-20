@@ -202,3 +202,29 @@ html[data-arf-theme="dark"] .store-checkout-dialog::backdrop{
     bottom:max(62px,calc(env(safe-area-inset-bottom) + 58px));
   }
 }
+
+
+/* Arabic RTL alignment for customer account and service-directory layouts. */
+html[dir="rtl"] .dash-sidebar{border-right:0;border-left:1px solid var(--dash-line)}
+html[dir="rtl"] .dash-nav a{flex-direction:row-reverse}
+html[dir="rtl"] .dash-topline,
+html[dir="rtl"] .dash-section-head,
+html[dir="rtl"] .dash-bottom{direction:rtl}
+html[dir="rtl"] .dash-user{flex-direction:row-reverse}
+html[dir="rtl"] .dash-action{flex-direction:row-reverse;text-align:right}
+html[dir="rtl"] .dash-section-head a,
+html[dir="rtl"] .dash-link{text-align:left}
+html[dir="rtl"] .account-form,
+html[dir="rtl"] .profile-card,
+html[dir="rtl"] .dash-stat{text-align:right}
+html[dir="rtl"] .account-links{text-align:left}
+html[dir="rtl"] .account-form input,
+html[dir="rtl"] .profile-card>div{direction:rtl;text-align:right}
+html[dir="rtl"] .account-order-head{direction:rtl}
+html[dir="rtl"] .account-order-items{padding-left:0;padding-right:20px}
+html[dir="rtl"] .dash-empty{text-align:center}
+@media(max-width:760px){
+  html[dir="rtl"] .dash-sidebar{border-left:0;border-bottom:1px solid var(--dash-line)}
+  html[dir="rtl"] .dash-nav{direction:rtl}
+  html[dir="rtl"] .dash-nav a{flex-direction:row}
+}
