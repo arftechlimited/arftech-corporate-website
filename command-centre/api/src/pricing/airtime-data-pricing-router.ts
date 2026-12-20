@@ -415,7 +415,7 @@ export function createInternalAirtimeDataPricingRouter(db?: PricingQuery, syncSe
           await tx.query(
             `INSERT INTO airtime_data_price_versions
               (id, item_key, category, provider_cost_kobo, customer_price_kobo, created_by)
-             VALUES ($1::uuid, $2, 'sme_data', $3, $4, 'system:smeapi-catalogue-sync')`,
+             VALUES ($1::uuid, $2, 'sme_data', $3, $4, 'system:arewa-smart-sme-catalogue-sync')`,
             [randomUUID(), itemKey, plan.providerCostKobo, customerPriceKobo],
           );
           outcomes.push({ itemKey, status: "pending" });
