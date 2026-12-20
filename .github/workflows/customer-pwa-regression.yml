@@ -1,0 +1,40 @@
+name: Customer PWA regression tests
+
+on:
+  pull_request:
+    paths:
+      - "account.html"
+      - "store.html"
+      - "arftech-pwa-*.js"
+      - "arftech-pwa-*.css"
+      - "service-worker.js"
+      - "manifest.webmanifest"
+      - "tests/standard-theme-android-pwa.test.js"
+      - ".github/workflows/customer-pwa-regression.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "account.html"
+      - "store.html"
+      - "arftech-pwa-*.js"
+      - "arftech-pwa-*.css"
+      - "service-worker.js"
+      - "manifest.webmanifest"
+      - "tests/standard-theme-android-pwa.test.js"
+      - ".github/workflows/customer-pwa-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  pwa-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run PWA regression tests
+        run: node --test tests/standard-theme-android-pwa.test.js
