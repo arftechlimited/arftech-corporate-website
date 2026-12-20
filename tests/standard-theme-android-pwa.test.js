@@ -62,6 +62,9 @@ test("offline fallback caches only a static notice and never caches customer or 
   assert.match(worker, /STATIC_DESTINATIONS = new Set\(\["style", "script", "image", "font"\]\)/);
   assert.match(worker, /url\.pathname\.startsWith\("\/api\/"\)/);
   assert.match(worker, /MAX_ASSET_ENTRIES = 80/);
+  assert.match(worker, /explicitlyPrivate/);
+  assert.match(worker, /variesByCookie/);
+  assert.match(worker, /publicImagePath/);
   assert.match(worker, /ASSET_TIMEOUT_MS = 3500/);
   assert.match(worker, /await cache\.put\(request, response\.clone\(\)\)/);
   assert.match(offline, /Your wallet, orders and transactions have not been changed/);
