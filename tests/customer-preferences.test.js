@@ -200,3 +200,36 @@ test("public-page accessibility labels and catalogue controls are translated in 
     for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language+" missing "+phrase);
   }
 });
+
+test("customer dashboard overview and airtime journey phrases are covered by every supported translation", () => {
+  const phrases = [
+    "Financial & activity overview",
+    "Key figures and recent records from your account.",
+    "Recent money in",
+    "Recent money out",
+    "Order records",
+    "Wallet records",
+    "Active requests",
+    "Wallet statement & transaction records",
+    "Orders & service request records",
+    "Recent orders",
+    "Loading your order history…",
+    "Checking secure wallet service…",
+    "1. Choose your network",
+    "2. Choose amount",
+    "3. Recipient phone number",
+    "Review airtime purchase",
+    "Confirm airtime purchase",
+    "Please check the network, phone number and amount before proceeding.",
+    "Yes, buy airtime"
+  ];
+  for (const language of ["fr", "ha", "yo", "ig", "ar"]) {
+    const start = script.lastIndexOf(`Object.assign(translations.${language}, {`);
+    const end = script.indexOf("\n  });", start);
+    assert.ok(start >= 0 && end > start, `translation section exists for ${language}`);
+    const section = script.slice(start, end);
+    for (const phrase of phrases) {
+      assert.ok(section.includes(JSON.stringify(phrase) + ":"), `${language} translates ${phrase}`);
+    }
+  }
+});
