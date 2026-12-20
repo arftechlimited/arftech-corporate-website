@@ -1,0 +1,40 @@
+name: Customer policy consent checks
+
+on:
+  push:
+    paths:
+      - "account-live-20261203a.js"
+      - "account.html"
+      - "customer-policies.html"
+      - "tests/customer-policy-consent.test.js"
+      - "package.json"
+      - ".github/workflows/customer-policy-consent.yml"
+  pull_request:
+    paths:
+      - "account-live-20261203a.js"
+      - "account.html"
+      - "customer-policies.html"
+      - "tests/customer-policy-consent.test.js"
+      - "package.json"
+      - ".github/workflows/customer-policy-consent.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  customer-policy-consent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate customer account JavaScript syntax
+        run: node --check account-live-20261203a.js
+      - name: Run customer policy consent regression tests
+        run: npm run test:customer-policy
+      - name: Validate policy centre markup and safe rendering
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const html=fs.readFileSync('customer-policies.html','utf8'); if(!html.includes('api.arftech.com.ng/api/policies') || !html.includes('textContent')) process.exit(1);"
