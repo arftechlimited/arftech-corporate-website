@@ -1538,6 +1538,19 @@ window.addEventListener("focus", () => { void refreshDashboardAfterResume(); });
 let pendingVerificationEmail = "";
 let pendingRegistrationName = null;
 let pendingResetEmail = "";
+try {
+  const pending = JSON.parse(sessionStorage.getItem("arftech:pending-registration:v1") || "null");
+  if (pending && typeof pending.email === "string" && pending.name &&
+      typeof pending.name.first_name === "string" && typeof pending.name.surname === "string") {
+    pendingVerificationEmail = pending.email;
+    pendingRegistrationName = pending.name;
+    setText("#verification-email-label", pendingVerificationEmail);
+    document.querySelector("#customer-auth-form").hidden = true;
+    document.querySelector("#email-verification-form").hidden = false;
+    document.querySelector("#account-links").hidden = true;
+    showNote("Continue verifying the email address used for your new account.", "success");
+  }
+} catch {}
 
 document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1571,7 +1584,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     if (mode === "signup") {
       pendingVerificationEmail = email;
       pendingRegistrationName = registrationName;
-      try { sessionStorage.setItem("arftech:pending-registration-name:v1", JSON.stringify(registrationName)); } catch {}
+      try { sessionStorage.setItem("arftech:pending-registration:v1", JSON.stringify({ email, name: registrationName })); } catch {}
       setText("#verification-email-label", email);
       form.hidden = true;
       document.querySelector("#email-verification-form").hidden = false;
@@ -1624,7 +1637,7 @@ document.querySelector("#email-verification-form").addEventListener("submit", as
         body: pendingRegistrationName,
       });
       pendingRegistrationName = null;
-      try { sessionStorage.removeItem("arftech:pending-registration-name:v1"); } catch {}
+      try { sessionStorage.removeItem("arftech:pending-registration:v1"); } catch {}
       showNote("Your email is verified and your customer profile is ready.", "success");
     } else {
       showNote("Email verified. You are signed in.", "success");
