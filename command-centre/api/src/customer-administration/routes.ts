@@ -102,7 +102,7 @@ export function createCustomerAdministrationRouter(options: {
         organisationId: req.principal?.organisationId, action: "CUSTOMER_" + action,
         resourceType: "customer", outcome: "success", requestId: req.auditRequestId ?? randomUUID(),
         ipAddress: req.ip ?? null, userAgent: req.get("user-agent")?.slice(0, 256) ?? null,
-        occurredAt: new Date().toISOString(), metadata: { customerId: req.params.customerId },
+        occurredAt: new Date().toISOString(), metadata: { customerId },
       });
       res.status(200).json(await response.json());
     } catch { res.status(503).json({ error: "customer_action_unavailable" }); }
