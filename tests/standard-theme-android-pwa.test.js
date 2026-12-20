@@ -19,6 +19,8 @@ test("customer theme supports system, light and dark with explicit contrast rule
   assert.match(css, /data-arf-theme="dark"/);
   assert.match(css, /display-mode:\s*standalone/);
   assert.match(css, /pointer:\s*coarse/);
+  assert.match(css, /store-product-grid\\{display:grid!important;grid-template-columns:repeat\\(2,minmax\\(0,1fr\\)\\)!important/);
+  assert.match(css, /display-mode:standalone/);
 });
 
 test("PWA install prompt is restricted to Android and does not change standalone launch", async () => {
