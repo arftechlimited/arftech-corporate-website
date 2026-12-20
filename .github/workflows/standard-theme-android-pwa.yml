@@ -1,0 +1,44 @@
+name: Standard theme and Android PWA checks
+
+on:
+  pull_request:
+    paths:
+      - "arftech-preferences.css"
+      - "arftech-preferences.js"
+      - "arftech-pwa-install.js"
+      - "manifest.webmanifest"
+      - "command-centre/web/**"
+      - "tests/standard-theme-android-pwa.test.js"
+      - "package.json"
+      - "index.html"
+      - "store.html"
+      - "account.html"
+      - ".github/workflows/standard-theme-android-pwa.yml"
+  push:
+    branches: [main]
+    paths:
+      - "arftech-preferences.css"
+      - "arftech-preferences.js"
+      - "arftech-pwa-install.js"
+      - "manifest.webmanifest"
+      - "command-centre/web/**"
+      - "tests/standard-theme-android-pwa.test.js"
+      - "package.json"
+      - "index.html"
+      - "store.html"
+      - "account.html"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  standard-theme-pwa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate theme and Android PWA behaviour
+        run: node --test tests/standard-theme-android-pwa.test.js
