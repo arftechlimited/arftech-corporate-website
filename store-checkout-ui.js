@@ -122,10 +122,25 @@
       ).join("");
       const selected = state.customerAddresses.find(address => address.isDefault) || state.customerAddresses[0] || null;
       selector.value = selected?.id || "";
-      fillCustomerAddressForm(form, selected);
-      note.textContent = selected
-        ? "Your saved addresses are ready. Select another address or add a new one."
-        : "No saved address yet. Enter your delivery details and save your first address.";
+      if (selected) {
+        fillCustomerAddressForm(form, selected);
+        localStorage.setItem("arftech-customer-shipping-address-saved", "1");
+        note.textContent = "Your saved addresses are ready. Select another address or add a new one.";
+      } else {
+        // Offer the old single profile address for one-time migration into the address book.
+        const legacy = await request("/api/customer/profile");
+        const p = legacy.profile || {};
+        const legacyAddress = p.shipping_address_line1 ? {
+          shipping_recipient_name:p.shipping_recipient_name,email:p.email,
+          shipping_phone_number:p.shipping_phone_number,shipping_address_line1:p.shipping_address_line1,
+          shipping_city:p.shipping_city,shipping_state:p.shipping_state,shipping_lga:p.shipping_lga,
+          shipping_postal_code:p.shipping_postal_code,shipping_delivery_note:p.shipping_delivery_note
+        } : null;
+        fillCustomerAddressForm(form, legacyAddress);
+        note.textContent = legacyAddress
+          ? "Your existing delivery address is ready. Save it to add it to your new address book."
+          : "No saved address yet. Enter your delivery details and save your first address.";
+      }
     } catch (customerError) {
       state.customerAddresses = [];
       const selector = form.elements.namedItem("savedAddressId");
@@ -185,6 +200,7 @@
     try {
       await request("/api/customer/shipping-addresses/" + encodeURIComponent(id), { method: "DELETE" });
       state.customerAddresses = (await request("/api/customer/shipping-addresses")).addresses || [];
+      localStorage.setItem("arftech-customer-address-book-managed", "1");
       const selector = form.elements.namedItem("savedAddressId");
       selector.innerHTML = '<option value="">Add a new address</option>' + state.customerAddresses.map(address =>
         '<option value="' + escapeHTML(address.id) + '">' + escapeHTML([address.recipient,address.line1,address.city,address.state].filter(Boolean).join(" · ")) +
@@ -439,12 +455,15 @@
     }
     try {
       let address = null;
+      if (!state.customerToken) {
+        try { state.customerToken = await getCustomerToken(); } catch { state.customerToken = null; }
+      }
       if (state.customerToken || customerAddressSaved) {
         state.customerToken = state.customerToken || await getCustomerToken();
         const result = await request("/api/customer/shipping-addresses");
         state.customerAddresses = Array.isArray(result.addresses) ? result.addresses : [];
         address = state.customerAddresses.find(item => item.isDefault) || state.customerAddresses[0] || null;
-        if (!address) {
+        if (!address && localStorage.getItem("arftech-customer-address-book-managed") !== "1") {
           const legacy = await request("/api/customer/profile");
           const p = legacy.profile || {};
           address = p.shipping_address_line1 ? {
