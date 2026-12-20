@@ -96,7 +96,7 @@
       <label>Local Government Area (LGA)<select name="lga" autocomplete="address-level3" required disabled><option value="">Choose a state first</option></select></label>
       <label>Postcode <span>(optional)</span><input name="postalCode" autocomplete="postal-code" maxlength="12"></label>
       <label>Delivery instructions <span>(optional)</span><textarea name="deliveryNote" rows="2" maxlength="500"></textarea></label>
-      <button class="store-checkout-primary" type="submit">Save shipping address <b>↗</b></button>
+      <button class="store-checkout-primary" type="submit">Save and use this address <b>↗</b></button>
       <p class="store-checkout-help" data-address-status role="status" aria-live="polite"></p>
     </form>`;
   document.body.append(addressDialog);
@@ -127,20 +127,40 @@
         ? "Your saved addresses are ready. Select another address or add a new one."
         : "No saved address yet. Enter your delivery details and save your first address.";
     } catch (customerError) {
-      state.customerToken = null;
       state.customerAddresses = [];
       const selector = form.elements.namedItem("savedAddressId");
       selector.innerHTML = '<option value="">Add a new address</option>';
-      form.dataset.addressOwner = "guest";
-      try {
-        const result = await request("/api/store/guest-address", {
-          headers: { "X-Guest-Address-Access": guestAddressToken() }
-        });
-        fillCustomerAddressForm(form, result.address || null);
-        note.textContent = "Your guest shipping address is ready. Make changes and save.";
-      } catch (guestError) {
-        fillCustomerAddressForm(form, null);
-        note.textContent = guestError.message || customerError.message || "Enter your delivery details to save an address.";
+      if (state.customerToken) {
+        form.dataset.addressOwner = "customer-legacy";
+        try {
+          const legacy = await request("/api/customer/profile");
+          const p = legacy.profile || {};
+          const address = p.shipping_address_line1 ? {
+            shipping_recipient_name:p.shipping_recipient_name,email:p.email,
+            shipping_phone_number:p.shipping_phone_number,shipping_address_line1:p.shipping_address_line1,
+            shipping_city:p.shipping_city,shipping_state:p.shipping_state,shipping_lga:p.shipping_lga,
+            shipping_postal_code:p.shipping_postal_code,shipping_delivery_note:p.shipping_delivery_note
+          } : null;
+          fillCustomerAddressForm(form, address);
+          note.textContent = address
+            ? "Your existing saved address is ready. The multi-address service is not available yet; changes will use your current profile address."
+            : "No saved address yet. Enter your delivery details and save.";
+        } catch (legacyError) {
+          fillCustomerAddressForm(form, null);
+          note.textContent = legacyError.message || customerError.message || "Customer address service is unavailable.";
+        }
+      } else {
+        form.dataset.addressOwner = "guest";
+        try {
+          const result = await request("/api/store/guest-address", {
+            headers: { "X-Guest-Address-Access": guestAddressToken() }
+          });
+          fillCustomerAddressForm(form, result.address || null);
+          note.textContent = "Your guest shipping address is ready. Make changes and save.";
+        } catch (guestError) {
+          fillCustomerAddressForm(form, null);
+          note.textContent = guestError.message || customerError.message || "Enter your delivery details to save an address.";
+        }
       }
     } finally {
       form.inert = false;
@@ -198,7 +218,16 @@
               method:"POST", body:JSON.stringify({address:shipping_address,isDefault:true})
             });
         state.customerAddresses = (await request("/api/customer/shipping-addresses")).addresses || [];
-        form.elements.namedItem("savedAddressId").value = saved.address?.id || "";
+        const selector = form.elements.namedItem("savedAddressId");
+        selector.innerHTML = '<option value="">Add a new address</option>' + state.customerAddresses.map(address =>
+          '<option value="' + escapeHTML(address.id) + '">' + escapeHTML([address.recipient,address.line1,address.city,address.state].filter(Boolean).join(" · ")) +
+          (address.isDefault ? " (Default)" : "") + '</option>'
+        ).join("");
+        selector.value = saved.address?.id || "";
+        localStorage.setItem("arftech-customer-shipping-address-saved", "1");
+      } else if (form.dataset.addressOwner === "customer-legacy") {
+        state.customerToken = state.customerToken || await getCustomerToken();
+        await request("/api/customer/profile", {method:"PUT",body:JSON.stringify({shipping_address})});
         localStorage.setItem("arftech-customer-shipping-address-saved", "1");
       } else {
         await request("/api/store/guest-address", {
