@@ -43,7 +43,7 @@
         <div class="form-actions"><button class="primary-button" id="submitAirtimeDataProposal" type="button">Submit data price proposal</button><span id="adpProposalFeedback" class="form-feedback" role="status"></span></div>
       </div>
       <div class="admin-form" style="margin-bottom:18px">
-        <div><strong>SME Data supplier catalogue sync</strong><p class="panel-sub">Fetch the authenticated SMEAPI Vendor catalogue and create pending ARFTECH price proposals. This does not approve prices or enable customer purchases.</p></div>
+        <div><strong>SME Data supplier catalogue sync</strong><p class="panel-sub">Fetch the authenticated Arewa Smart SME Data catalogue and create pending ARFTECH price proposals. This does not approve prices or enable customer purchases.</p></div>
         <div class="form-actions"><button class="primary-button" id="syncSmeDataProposals" type="button">Sync SME Data pricing proposals</button><span id="smeDataSyncFeedback" class="form-feedback" role="status" aria-live="polite"></span></div>
       </div>
       <div id="airtimeDataPriceRows" class="directory-wrap"><div class="empty-state">Loading price versions…</div></div>
@@ -83,7 +83,7 @@
       if (syncButton.disabled) return;
       if (!window.confirm("Run the one-time SMEAPI catalogue sync? It creates pending pricing proposals only. No purchases, wallet debits, or automatic approvals will occur.")) return;
       syncButton.disabled = true;
-      syncFeedback.textContent = "Syncing authenticated SMEAPI catalogue…";
+      syncFeedback.textContent = "Syncing authenticated Arewa Smart SME catalogue…";
       try {
         const result = await request("/api/admin/airtime-data-pricing/sme-data-proposals/sync", {method:"POST"});
         syncFeedback.textContent = "Completed · " + result.received + " plans received · " + result.proposals_created + " pending proposals created · " + result.unchanged + " unchanged. Prices remain unapproved.";
