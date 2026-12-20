@@ -11,7 +11,10 @@ test("theme and language are independent persisted preferences", () => {
   assert.match(script, /preferences\.theme\s*=\s*link\.dataset\.themeOption/);
   assert.match(script, /preferences\.language\s*=\s*link\.dataset\.languageOption/);
   assert.match(script, /localStorage\.setItem/);
-  assert.match(script, /\["system", "light", "dark"\]/);
+  assert.match(script, /\["light", "dark"\]/);
+  assert.match(script, /const defaults = \{ theme: "light", language: "en" \}/);
+  assert.match(script, /stored\.theme === "dark" \|\| stored\.theme === "light" \? stored\.theme : defaults\.theme/);
+  assert.doesNotMatch(script, /prefers-color-scheme|theme:\s*"system"|data-theme-option="system"/);
   for (const code of ["en","fr","ha","yo","ig","ar"]) assert.match(script, new RegExp('\\["'+code+'",'));
 });
 
@@ -127,11 +130,11 @@ test("mobile preference controls clear the bottom-right PWA install action", () 
 });
 
 
-test("System theme follows live operating-system appearance changes without overriding manual choices", () => {
-  assert.match(script, /const systemTheme = window\.matchMedia\("\(prefers-color-scheme: dark\)"\)/);
-  assert.match(script, /if \(preferences\.theme === "system"\) applyTheme\(\)/);
-  assert.match(script, /systemTheme\.addEventListener\("change", onSystemThemeChange\)/);
-  assert.match(script, /systemTheme\.addListener\(onSystemThemeChange\)/);
+test("Light is the first-visit default and Dark requires an explicit customer choice", () => {
+  assert.match(script, /const defaults = \\{ theme: "light", language: "en" \\}/);
+  assert.match(script, /const dark = preferences\\.theme === "dark"/);
+  assert.match(script, /preferences\\.theme = link\\.dataset\\.themeOption/);
+  assert.doesNotMatch(script, /prefers-color-scheme|theme:\\s*"system"|data-theme-option="system"/);
 });
 
 
