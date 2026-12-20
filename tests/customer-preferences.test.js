@@ -282,6 +282,6 @@ test("customer pages load refreshed shared language and theme assets", async () 
   for (const path of ["unique-services.html", "store.html"]) {
     const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
     assert.match(html, /arftech-preferences\.css\?v=20261220c/, path + " loads refreshed preference styles");
-    assert.match(html, /arftech-preferences\\.js\\?v=20261220e/, path + " loads refreshed preference translations");
+    assert.ok(html.includes("arftech-preferences.js?v=20261220e"), path + " loads refreshed preference translations");
   }
 });
