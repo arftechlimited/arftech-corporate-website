@@ -7,11 +7,20 @@
   const isStandalone = () =>
     window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true;
-  const standalone = isStandalone();
+  const isAndroid = /android/i.test(window.navigator.userAgent || "");
+  if (!isAndroid) return;
 
-  // Installed Android launches always request the physical device viewport.
-  // The manifest's standalone + portrait settings keep the app out of browser
-  // desktop-site chrome; this reinforces the mobile viewport in the app shell.
+  // Publish the web-app manifest and register its worker only on Android.
+  // Desktop browsers retain the normal responsive website, not an installable
+  // desktop app. The installed Android app launches in standalone portrait mode.
+  if (!document.querySelector('link[rel="manifest"]')) {
+    const manifest = document.createElement("link");
+    manifest.rel = "manifest";
+    manifest.href = "/manifest.webmanifest";
+    document.head.append(manifest);
+  }
+
+  const standalone = isStandalone();
   if (standalone) {
     document.documentElement.dataset.arftechAppMode = "standalone";
     const viewport = document.querySelector('meta[name="viewport"]');
@@ -26,8 +35,7 @@
     }, { once: true });
   }
 
-  const isAndroid = /android/i.test(window.navigator.userAgent || "");
-  if (!isAndroid || standalone) return;
+  if (standalone) return;
 
   let installPrompt = null;
 
