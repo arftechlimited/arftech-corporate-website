@@ -100,3 +100,11 @@ test("PWA static asset fallback is bounded and does not intercept transaction AP
   assert.match(worker, /STATIC_DESTINATIONS\.has\(request\.destination\)/);
   assert.match(worker, /fetch\(request, \{ signal: controller\.signal \}\)/);
 });
+
+test("connectivity feedback never automatically retries customer transactions", async () => {
+  const js = await read("../arftech-pwa-install.js");
+  const css = await read("../arftech-pwa-mobile.css");
+  assert.match(js, /Purchases are not queued or retried automatically/);
+  assert.match(js, /Check your order status before retrying any transaction/);
+  assert.match(css, /\.arf-pwa-network-notice/);
+});
