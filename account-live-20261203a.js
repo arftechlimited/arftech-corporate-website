@@ -131,16 +131,27 @@ function setText(selector, value) {
   const element = document.querySelector(selector);
   if (element) element.textContent = value ?? "";
 }
-const CUSTOMER_LOCAL_AVATAR_KEY = "arftech:customer-avatar:device-local:v1";
-function getCustomerLocalAvatar() {
+const CUSTOMER_LOCAL_AVATAR_LEGACY_KEY = "arftech:customer-avatar:device-local:v1";
+const CUSTOMER_LOCAL_AVATAR_KEY_PREFIX = "arftech:customer-avatar:device-local:v2:";
+function getCustomerLocalAvatarKey(user = activeCustomerUser) {
+  // Never use one browser-wide key: shared devices may have multiple customer accounts.
+  const principal = user && (user.id || user.sub);
+  return principal ? CUSTOMER_LOCAL_AVATAR_KEY_PREFIX + encodeURIComponent(String(principal)) : "";
+}
+function getCustomerLocalAvatar(user = activeCustomerUser) {
+  const key = getCustomerLocalAvatarKey(user);
+  if (!key) return "";
   try {
-    const value = localStorage.getItem(CUSTOMER_LOCAL_AVATAR_KEY) || "";
+    const value = localStorage.getItem(key) || "";
     return value.startsWith("data:image/") ? value : "";
   } catch { return ""; }
 }
+// The previous key was shared by every account on this browser and has no reliable owner.
+// Remove it rather than showing one customer's image to another customer.
+try { localStorage.removeItem(CUSTOMER_LOCAL_AVATAR_LEGACY_KEY); } catch {}
 function showAvatar(user) {
-  // Customer-selected images stay in this browser and are never sent to the API.
-  const src = getCustomerLocalAvatar() || user.image || user.picture || "";
+  // Customer-selected images stay in this browser, under this signed-in account only.
+  const src = getCustomerLocalAvatar(user) || user.image || user.picture || "";
   const fallback = document.querySelector("#customer-avatar-fallback");
   const avatar = document.querySelector("#customer-avatar");
   if (avatar) {
@@ -170,6 +181,12 @@ function bindCustomerLocalAvatar() {
   input.addEventListener("change", () => {
     const file = input.files?.[0];
     if (!file) return;
+    const storageKey = getCustomerLocalAvatarKey(activeCustomerUser);
+    if (!storageKey) {
+      showSectionNote("#profile-note", "Sign in again before saving a profile photo. No photo was uploaded.", "error");
+      input.value = "";
+      return;
+    }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
       showSectionNote("#profile-note", "Choose a JPG, PNG or WebP photo no larger than 2 MB.", "error");
       input.value = "";
@@ -179,9 +196,12 @@ function bindCustomerLocalAvatar() {
     reader.onload = () => {
       try {
         if (typeof reader.result !== "string" || !reader.result.startsWith("data:image/")) throw new Error("invalid_image");
-        localStorage.setItem(CUSTOMER_LOCAL_AVATAR_KEY, reader.result);
-        showAvatar(activeCustomerUser || {});
-        showSectionNote("#profile-note", "Your profile photo is saved on this device only. It has not been uploaded.", "success");
+        if (!storageKey) throw new Error("customer_identity_unavailable");
+        localStorage.setItem(storageKey, reader.result);
+        if (getCustomerLocalAvatarKey(activeCustomerUser) === storageKey) {
+          showAvatar(activeCustomerUser || {});
+          showSectionNote("#profile-note", "Your profile photo is saved on this device for this account only. It has not been uploaded.", "success");
+        }
       } catch {
         showSectionNote("#profile-note", "This browser could not save the photo locally. Your profile details were not changed.", "error");
       }
@@ -190,10 +210,13 @@ function bindCustomerLocalAvatar() {
     reader.readAsDataURL(file);
   });
   clearButton?.addEventListener("click", () => {
-    try { localStorage.removeItem(CUSTOMER_LOCAL_AVATAR_KEY); } catch {}
+    const storageKey = getCustomerLocalAvatarKey(activeCustomerUser);
+    if (storageKey) {
+      try { localStorage.removeItem(storageKey); } catch {}
+    }
     input.value = "";
     showAvatar(activeCustomerUser || {});
-    showSectionNote("#profile-note", "Your device-local profile photo has been removed.", "success");
+    showSectionNote("#profile-note", "Your profile photo for this account has been removed from this device.", "success");
   });
 }
 function appendOrderSupportLink(card, category, reference) {
