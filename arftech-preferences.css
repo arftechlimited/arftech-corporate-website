@@ -291,3 +291,24 @@ html[data-arf-theme="dark"] :is(button,a,[tabindex]):focus-visible{outline-color
   .store-enquiry-section{grid-template-columns:minmax(0,1fr)!important;gap:20px}
   .store-form-row{grid-template-columns:minmax(0,1fr)!important}
 }
+
+
+/* Keep every installed Android customer route in its phone layout, including
+   service-directory pages when Chrome reports a desktop-width viewport. */
+@media (display-mode:standalone) and (pointer:coarse){
+  .page-content,.page-hero,.us-directory,.us-bottom,
+  .service-centre-grid,.detail-grid,.about-values,.contact-page,
+  .page-principles,.solution-grid,.industry-grid,.feature-grid,
+  .us-category-grid{
+    width:100%;max-width:100%;min-width:0;
+  }
+  .us-category-grid,.service-centre-grid,.detail-grid,.about-values,
+  .contact-page,.page-principles,.solution-grid,.industry-grid,
+  .feature-grid{
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  .us-category,.service-centre-option,.detail-card,.solution-card,
+  .feature-card,.industry-card{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .us-hero-inner,.us-directory-head{width:100%;max-width:100%;min-width:0}
+  .us-directory{padding-left:14px;padding-right:14px}
+}
