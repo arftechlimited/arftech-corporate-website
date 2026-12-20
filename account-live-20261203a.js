@@ -973,7 +973,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
       showSectionNote("#airtime-purchase-note", result.message || "The airtime request was not completed. Your wallet reservation was released.", "error");
       await loadCustomerWallet();
     } else {
-      showSectionNote("#airtime-purchase-note", "Arewa Smart is still processing this airtime request. Your wallet amount remains reserved. Keep this request unchanged; ARFTECH will update its status when the supplier confirms the result. Do not submit it again.", "error");
+      showSectionNote("#airtime-purchase-note", "Arewa Smart is still processing this request. Your wallet amount remains reserved. Do not create a new purchase or change the recipient or amount. Returning to this same request will reuse its original reference and check its status.");
       await loadCustomerWallet();
     }
   } catch (error) {
