@@ -115,7 +115,7 @@
         }else if(key==="data"){
           const smeScreen=make("section",{class:"sme-data-catalogue-screen"});
           smeScreen.append(make("h3",{},"SME Data"));
-          smeScreen.append(make("p",{class:"customer-category-intro"},"SME Data is temporarily unavailable while the provider integration is moved to Arewa Smart. Regular data plans remain available below. No request or wallet charge will be made for SME Data at this time."));
+          smeScreen.append(make("p",{class:"customer-category-intro"},"SME Data is a separate service and remains unavailable until ARFTECH approves and publishes its transaction policy. Regular data plans remain available below. No SME data request or wallet charge will be made."));
           const smeStatus=make("span",{class:"customer-category-status"},"Coming soon");
           smeScreen.append(smeStatus);
           d.append(smeScreen);
