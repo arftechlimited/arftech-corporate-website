@@ -1511,10 +1511,36 @@ function csrfToken(){const c=document.cookie.split(";").map(x=>x.trim()).find(x=
 async function api(path,options={}){
  const headers=new Headers(options.headers||{});headers.set("Accept","application/json");
  if(options.body)headers.set("Content-Type","application/json");
- if(!["GET","HEAD","OPTIONS"].includes((options.method||"GET").toUpperCase())){
+ const method=(options.method||"GET").toUpperCase();
+ if(!["GET","HEAD","OPTIONS"].includes(method)){
   const token=csrfToken();if(!token)throw new Error("Secure session token missing. Sign in again.");headers.set("X-CSRF-Token",token);
  }
- const response=await fetch(path,{...options,headers,credentials:"same-origin",cache:"no-store"});
+ const retryableRead=["GET","HEAD"].includes(method);
+ let response,lastTransportError;
+ for(let attempt=0;attempt<(retryableRead?2:1);attempt++){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   response=await fetch(path,{...options,method,headers,credentials:"same-origin",cache:"no-store",signal:controller.signal});
+   if(retryableRead&&attempt===0&&[429,502,503,504].includes(response.status)){
+    await response.body?.cancel().catch(()=>{});
+    await new Promise(resolve=>setTimeout(resolve,300));
+    continue;
+   }
+   break;
+  }catch(error){
+   lastTransportError=error;
+   if(!retryableRead||attempt>0){
+    if(error?.name==="AbortError")throw new Error("The Command Centre service did not respond in time. Please try again shortly.");
+    throw error;
+   }
+   await new Promise(resolve=>setTimeout(resolve,300));
+  }finally{clearTimeout(timer);}
+ }
+ if(!response){
+  if(lastTransportError?.name==="AbortError")throw new Error("The Command Centre service did not respond in time. Please try again shortly.");
+  throw lastTransportError||new Error("The Command Centre service is temporarily unavailable.");
+ }
  if(response.status===204)return null;
  const data=await response.json().catch(()=>({}));
  if(!response.ok){const fieldErrors=data.details?.fieldErrors;const detailText=fieldErrors&&typeof fieldErrors==="object"?Object.entries(fieldErrors).flatMap(([field,issues])=>(Array.isArray(issues)?issues:[]).map(issue=>field+": "+String(issue))).join("; "):"";const provider=data.provider;const providerDiagnostic=provider&&Number.isInteger(provider.status)&&provider.status>=400&&provider.status<=599&&typeof provider.code==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(provider.code)?" (email provider HTTP "+provider.status+": "+provider.code+")":"";const diagnostic=data.diagnostic&&typeof data.diagnostic.name==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(data.diagnostic.name)?" (diagnostic: "+data.diagnostic.name+(typeof data.diagnostic.code==="string"&&/^[A-Za-z0-9_.-]{1,80}$/.test(data.diagnostic.code)?"/"+data.diagnostic.code:"")+(typeof data.diagnostic.message==="string"&&data.diagnostic.message.length>0&&data.diagnostic.message.length<=240?": "+data.diagnostic.message:"")+(typeof data.diagnostic.location==="string"&&data.diagnostic.location.length>0&&data.diagnostic.location.length<=600?"; location: "+data.diagnostic.location:"")+")":"";const requestId=typeof data.requestId==="string"&&/^[0-9a-f-]{36}$/i.test(data.requestId)?data.requestId:response.headers.get("X-Request-Id");const requestDiagnostic=typeof requestId==="string"&&/^[0-9a-f-]{36}$/i.test(requestId)?" (request ID: "+requestId+")":"";throw new Error(detailText?(data.error||"Request failed")+": "+detailText+requestDiagnostic:(data.error?(data.error+diagnostic+providerDiagnostic+requestDiagnostic):"Request failed ("+response.status+")"+diagnostic+requestDiagnostic));}

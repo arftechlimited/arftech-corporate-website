@@ -69,27 +69,48 @@ async function getCustomerAccessToken() {
 }
 async function customerRequest(path, options = {}) {
   const token = await getCustomerAccessToken();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const method = String(options.method || "GET").toUpperCase();
+  const retryableRead = method === "GET";
   let response;
-  try {
-    response = await fetch(PLATFORM_API_URL + path, {
-      method: options.method || "GET",
-      headers: {
-        Authorization: "Bearer " + token,
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-      },
-      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-      cache: "no-store",
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      throw new Error("The secure customer service did not respond in time. Please try refreshing.");
+  let lastTransportError;
+  for (let attempt = 0; attempt < (retryableRead ? 2 : 1); attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      response = await fetch(PLATFORM_API_URL + path, {
+        method,
+        headers: {
+          Authorization: "Bearer " + token,
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (retryableRead && attempt === 0 && [429, 502, 503, 504].includes(response.status)) {
+        await response.body?.cancel().catch(() => {});
+        await new Promise(resolve => setTimeout(resolve, 300));
+        continue;
+      }
+      break;
+    } catch (error) {
+      lastTransportError = error;
+      if (!retryableRead || attempt > 0) {
+        if (error?.name === "AbortError") {
+          throw new Error("The secure customer service did not respond in time. Please try again shortly.");
+        }
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, 300));
+    } finally {
+      clearTimeout(timer);
     }
-    throw error;
-  } finally {
-    clearTimeout(timer);
+  }
+  if (!response) {
+    if (lastTransportError?.name === "AbortError") {
+      throw new Error("The secure customer service did not respond in time. Please try again shortly.");
+    }
+    throw lastTransportError || new Error("The secure customer service is temporarily unavailable.");
   }
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -1432,6 +1453,10 @@ async function syncCustomerIdentity(user) {
   await Promise.allSettled([orderTask, profileTask, walletTask]);
   await verifyWalletFundingReturn();
 }
+let activeCustomerUser = null;
+let lastDashboardResumeSync = 0;
+let dashboardResumeSyncInFlight = false;
+
 async function refreshSession() {
   showView("restoring");
   const retry = document.querySelector("#session-restore-retry");
@@ -1446,7 +1471,8 @@ async function refreshSession() {
       "Session check is taking longer than expected. Please try again.",
     );
     const user = result?.data?.user || result?.data?.session?.user || null;
-    if (!user) { showView("signin"); return; }
+    if (!user) { activeCustomerUser = null; showView("signin"); return; }
+    activeCustomerUser = user;
     if (sessionStorage.getItem("arftech-wallet-store-return") === "1") {
       sessionStorage.removeItem("arftech-wallet-store-return");
       window.location.replace("/store");
@@ -1471,6 +1497,26 @@ async function refreshSession() {
   }
 }
 document.querySelector("#session-restore-retry")?.addEventListener("click", () => refreshSession());
+
+// Revalidate read-only dashboard summaries when an installed PWA or browser tab
+// returns to the foreground. Mutating actions are never replayed automatically.
+async function refreshDashboardAfterResume() {
+  if (!activeCustomerUser || document.visibilityState === "hidden" || dashboardResumeSyncInFlight) return;
+  const now = Date.now();
+  if (now - lastDashboardResumeSync < 30000) return;
+  lastDashboardResumeSync = now;
+  dashboardResumeSyncInFlight = true;
+  try {
+    await Promise.allSettled([loadCustomerWallet(), loadCustomerOrders()]);
+  } finally {
+    dashboardResumeSyncInFlight = false;
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void refreshDashboardAfterResume();
+});
+window.addEventListener("pageshow", () => { void refreshDashboardAfterResume(); });
+window.addEventListener("focus", () => { void refreshDashboardAfterResume(); });
 
 
 let pendingVerificationEmail = "";
@@ -1659,6 +1705,7 @@ document.querySelector("#signout-button").addEventListener("click", async () => 
     await ensureAuthReady();
     const result = await authClient.signOut();
     if (result?.error) throw result.error;
+    activeCustomerUser = null;
     showView("signin");
     showNote("You have signed out.", "success");
   } catch (error) { reportError(error); }
