@@ -200,8 +200,15 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 <h1>Your account.<br><em>Your connected services.</em></h1>
 <p>Sign in or create your ARFTECH customer account. Use email and password or continue with Google. You can browse the Store and Services without signing in.</p>
 <form id="customer-auth-form" class="account-form">
-<label for="customer-name-input">Full name (for new accounts)</label>
-<input id="customer-name-input" name="name" autocomplete="name" placeholder="Your name">
+<fieldset class="account-name-fields" style="border:0;padding:0;margin:0;min-width:0">
+<legend style="font-weight:650;margin-bottom:8px">Your name (for new accounts)</legend>
+<label for="customer-first-name">First name</label>
+<input id="customer-first-name" name="first_name" autocomplete="given-name" maxlength="80" placeholder="First name">
+<label for="customer-other-name">Other name (optional)</label>
+<input id="customer-other-name" name="other_name" autocomplete="additional-name" maxlength="80" placeholder="Other name">
+<label for="customer-surname">Surname</label>
+<input id="customer-surname" name="surname" autocomplete="family-name" maxlength="80" placeholder="Surname">
+</fieldset>
 <label for="customer-email">Email address</label>
 <input id="customer-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
 <label for="customer-password">Password</label>
