@@ -2466,7 +2466,8 @@ async function openManagedCustomer(id){
    '<form id="managedCustomerActionForm" class="admin-form"><label>Reason for this action<textarea name="reason" rows="2" maxlength="500" minlength="5" required placeholder="Enter the verified reason. This is recorded in the audit history."></textarea></label><div class="admin-actions">'+
    '<button class="small-button" name="action" value="'+(customer.account_status==="suspended"?"REACTIVATE":"SUSPEND")+'" type="submit">'+(customer.account_status==="suspended"?"Reactivate account":"Suspend account")+'</button>'+
    '<button class="small-button" name="action" value="'+(customer.fraud_flagged?"CLEAR_FRAUD_FLAG":"FLAG_FRAUD")+'" type="submit">'+(customer.fraud_flagged?"Clear fraud flag":"Flag suspected fraud")+'</button>'+
-   '<button class="small-button" name="action" value="DEACTIVATE" type="submit">Deactivate account</button></div><span id="managedCustomerActionStatus" class="form-feedback" role="status"></span></form>'+
+   '<button class="small-button" name="action" value="DEACTIVATE" type="submit">Deactivate account</button>'+
+   '<button class="small-button" name="action" value="REQUEST_PASSWORD_RESET" type="submit">Send password reset link</button></div><span id="managedCustomerActionStatus" class="form-feedback" role="status"></span></form>'+
    '<h3>Administrative history</h3>'+(Array.isArray(data.history)&&data.history.length?data.history.map(e=>'<p class="panel-sub">'+esc(e.action)+' · '+esc(e.reason)+' · '+esc(e.actor)+' · '+esc(new Date(e.created_at).toLocaleString())+'</p>').join(""):'<div class="empty-state">No administrative actions recorded.</div>');
  }catch(error){panel.innerHTML='<div class="empty-state">Customer profile is temporarily unavailable.</div>';}
 }
