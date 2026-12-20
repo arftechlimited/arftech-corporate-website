@@ -147,3 +147,19 @@ html[data-arftech-app-mode="mobile"] :is(.account-order, .dash-stat, .dash-actio
   html[data-arftech-app-mode="mobile"] *, html[data-arftech-app-mode="mobile"] *::before,
   html[data-arftech-app-mode="mobile"] *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; }
 }
+
+/* Connection feedback is informational only; it never starts or retries a transaction. */
+.arf-pwa-network-notice {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  width: 100%;
+  padding: 11px max(14px, env(safe-area-inset-left));
+  color: #fff;
+  background: #8a2b20;
+  font: 650 12px/1.45 system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,.14);
+}
+.arf-pwa-network-notice[data-state="reconnected"] { background: #245a39; }
+.arf-pwa-network-notice[hidden] { display: none !important; }
