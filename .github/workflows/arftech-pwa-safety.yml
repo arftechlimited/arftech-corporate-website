@@ -47,10 +47,15 @@ jobs:
         run: |
           for file in index.html account.html store.html unique-services.html services.html about.html approach.html contact.html privacy.html customer-dashboard-live.html; do
             test -s "$file"
-            grep -q 'rel="manifest" href="/manifest.webmanifest"' "$file"
             grep -q 'arftech-pwa-install.css' "$file"
             grep -q 'arftech-pwa-install.js' "$file"
+            if grep -q 'rel="manifest"' "$file"; then
+              echo "The manifest must be injected by the Android-only installer, not exposed to desktop pages."
+              exit 1
+            fi
           done
+          grep -q 'manifest.rel = "manifest"' arftech-pwa-install.js
+          grep -q 'if (!isAndroid) return' arftech-pwa-install.js
 
       - name: Allow only a static offline navigation fallback
         run: |
