@@ -62,3 +62,28 @@ test("audit summary aggregates organisation-scoped outcomes and actor activity",
   assert.equal(result.totals.distinctActors, 3);
   assert.equal(result.actors.length, 1);
 });
+
+
+test("customer policy audit history excludes unrelated organisational events", async () => {
+  const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
+  const repository = new PostgresAuditAdministrationRepository({
+    async query<Row>(sql: string, values: readonly unknown[] = []): Promise<{ rows: Row[] }> {
+      calls.push({ sql, values: [...values] });
+      if (sql.includes("count(*)")) return { rows: [{ total: "2" } as Row] };
+      return { rows: [{ id: "policy-event", action: "CUSTOMER_POLICY_PUBLISH" } as Row] };
+    },
+  });
+  const result = await repository.listCustomerPolicyEvents(organisationId, {
+    page: 1, limit: 25,
+  });
+  assert.equal(calls.length, 2);
+  for (const call of calls) {
+    assert.match(call.sql, /ae\.organisation_id = \$1::uuid/);
+    assert.match(call.sql, /ae\.action LIKE 'CUSTOMER_POLICY_%'/);
+    assert.match(call.sql, /ae\.action = 'READ_CUSTOMER_POLICIES'/);
+    assert.match(call.sql, /ae\.resource_type IN \('customer_policy','customer_policies'\)/);
+  }
+  assert.deepEqual(calls[0]!.values, [organisationId]);
+  assert.equal(result.pagination.total, 2);
+  assert.equal(result.events.length, 1);
+});

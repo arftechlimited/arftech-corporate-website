@@ -18,6 +18,7 @@ const pages={
  catalogue:["Product catalogue","Manage product listings, media links and review submissions."],
  crm:["CRM & enquiries","Enquiry pipeline, prospective clients and relationship follow-up."],
  "customer-addresses":["Customer Saved Addresses","Read-only view of current guest and registered Unique Store delivery addresses."],
+ "customer-management":["Customer Management","Review customer accounts, investigate fraud flags and manage account access."],
  partnerships:["Partnerships","Partner directory, opportunities and proposal management."],
  contracts:["Contracts & delivery","Contract obligations, renewal windows and delivery milestones."],
  finance:["Finance & procurement","Budgets, suppliers, requisitions, expenses and financial controls."],
@@ -57,6 +58,8 @@ function setView(key){
  if(key==="digital-activation"&&!(currentUser&&currentUser.roles.includes("staff"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Digital service activation requests are available to authorised staff.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Sign in with an authorised staff account to submit an activation request.</p></section>';return;}
  if(key==="arewa-readiness"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Arewa provider diagnostics are restricted to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only the Super Admin can run provider readiness checks.</p></section>';return;}
  if(key==="approvals"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="The Approvals workspace is restricted to administrators.";$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only authorised administrators can view or decide approval requests.</p></section>';return;}
+ if(key==="customer-policies"&&!(currentUser&&currentUser.roles.some(role=>["super_admin","executive"].includes(role)))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer policy publishing requires executive or super-admin authorisation.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only authorised leadership accounts can manage customer policies.</p></section>';return;}
+ if(key==="customer-management"&&!(currentUser&&currentUser.roles.some(role=>["super_admin","executive"].includes(role)))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer management requires executive or super-admin authorisation.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">Only authorised leadership accounts can manage customer access.</p></section>';return;}
  if(key==="customer-addresses"&&!(currentUser&&currentUser.roles.includes("super_admin"))){$("#pageTitle").textContent="Restricted access";$("#pageDescription").textContent="Customer saved addresses are available only to super administrators.";$("#crumbCurrent").textContent="Restricted";$("#viewContent").innerHTML='<section class="panel"><h2>Restricted access</h2><p class="panel-sub">This customer information is limited to authorised super administrators.</p></section>';return;}
  if(key==="reports"&&!(currentUser&&(currentUser.roles.includes("super_admin")||currentUser.roles.includes("executive")))){$("#pageTitle").textContent="Restricted report access";$("#pageDescription").textContent="Executive reports require leadership authorisation." ;$("#crumbCurrent").textContent="Restricted";document.querySelectorAll(".nav-item").forEach(b=>b.classList.remove("active"));$("#viewContent").innerHTML='<section class="panel"><h2>Restricted report access</h2><p class="panel-sub">Executive reports are available only to authorised executives and super administrators. Contact your organisation administrator if you believe you need access.</p></section>';return;}
  const [title,description]=pages[key]||pages.overview;
@@ -70,6 +73,8 @@ function setView(key){
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
+ else if(key==="customer-management"){ view.innerHTML=customerManagementView(); loadManagedCustomers(); }
+ else if(key==="customer-policies"){ view.innerHTML=customerPoliciesView(); loadCustomerPolicies(); loadCustomerPolicyAudit(); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="identity-printing-prices"){ view.innerHTML=identityPrintingPricesView(); loadIdentityPrintingPrices(); }
  else if(key==="promotional-posts"){ view.innerHTML=promotionalPostsView(); loadPromotionalPosts(); }
@@ -1558,6 +1563,8 @@ function setAuthenticated(user){
  document.querySelectorAll(".activation-only").forEach(el=>el.hidden=!(user&&user.roles.includes("staff")));
  document.querySelectorAll(".printing-prices-only").forEach(el=>el.hidden=!(user&&user.roles.some(role=>["staff","super_admin"].includes(role))));
  document.querySelectorAll(".customer-addresses-only").forEach(el=>el.hidden=!(user&&user.roles.includes("super_admin")));
+ document.querySelectorAll(".customer-management-only").forEach(el=>el.hidden=!(user&&user.roles.some(role=>["super_admin","executive"].includes(role))));
+ document.querySelectorAll(".customer-policy-admin-only").forEach(el=>el.hidden=!(user&&user.roles.some(role=>["super_admin","executive"].includes(role))));
 }
 async function refreshIdentity(){
  let identity;
@@ -2430,3 +2437,125 @@ document.addEventListener("click",async event=>{
  const status=event.target.closest("[data-promo-status]");if(status){status.disabled=true;try{const p=promotionalPostCache.find(x=>x.id===status.dataset.promoStatus);if(p){await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"PATCH",body:JSON.stringify({...p,status:status.dataset.nextStatus})});await loadPromotionalPosts();}}catch(error){alert(error.message);}finally{status.disabled=false;}return;}
  const del=event.target.closest("[data-promo-delete]");if(del){const p=promotionalPostCache.find(x=>x.id===del.dataset.promoDelete);if(!p||!confirm("Delete this promotional post?"))return;del.disabled=true;try{await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"DELETE"});await loadPromotionalPosts();}catch(error){alert(error.message);}finally{del.disabled=false;}}
 });
+
+
+let managedCustomerCurrentId=null;
+let managedCustomerQuery="";
+function customerManagementView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CUSTOMER OPERATIONS · RESTRICTED</div><h2>Customer directory</h2><p class="panel-sub">Review customer accounts, fraud flags and access status. Deactivation does not erase payment or wallet records.</p></div><button class="secondary-button" id="refreshManagedCustomers" type="button">Refresh</button></div>'+
+ '<section class="panel"><form id="managedCustomerSearch" class="admin-form"><label>Search name, email or phone<input name="q" maxlength="100" placeholder="Search registered customers"></label><button class="primary-button" type="submit">Search customers</button><span id="managedCustomerStatus" class="form-feedback" role="status"></span></form></section>'+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Registered customers</h3><span id="managedCustomerCount">Loading…</span></div><div id="managedCustomerRows" class="customer-address-records"><div class="empty-state">Loading customer accounts…</div></div></section>'+
+ '<section class="panel" id="managedCustomerDetail" hidden></section>';
+}
+async function loadManagedCustomers(){
+ const target=$("#managedCustomerRows");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading registered customer accounts…</div>';
+ try{
+  const params=new URLSearchParams({limit:"100"});if(managedCustomerQuery)params.set("q",managedCustomerQuery);
+  const data=await api("/api/admin/customers?"+params.toString());
+  const rows=Array.isArray(data.customers)?data.customers:[];
+  $("#managedCustomerCount").textContent=rows.length+" accounts";
+  target.innerHTML=rows.length?'<table class="user-table"><thead><tr><th>Customer</th><th>Contact</th><th>Account</th><th>Fraud review</th><th></th></tr></thead><tbody>'+rows.map(row=>'<tr><td><b>'+esc(row.name||"Customer")+'</b><small>'+esc(row.customer_id)+'</small></td><td>'+esc(row.email||"—")+'<small>'+esc(row.phone_number||"No phone")+'</small></td><td><span class="work-status '+esc(row.account_status||"active")+'">'+esc((row.account_status||"active").toUpperCase())+'</span></td><td>'+(row.fraud_flagged?'<span class="work-priority high">FLAGGED</span>':'—')+'</td><td><button class="small-button" type="button" data-managed-customer="'+esc(row.customer_id)+'">View</button></td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No registered customers match this search.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Customer records are temporarily unavailable. Check the secure staff session and platform connection.</div>';$("#managedCustomerCount").textContent="Unavailable";$("#managedCustomerStatus").textContent=error.message;}
+}
+async function openManagedCustomer(id){
+ managedCustomerCurrentId=id;const panel=$("#managedCustomerDetail");if(!panel)return;
+ panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading customer profile and administrative history…</div>';
+ try{
+  const data=await api("/api/admin/customers/"+encodeURIComponent(id));const customer=data.customer||{};
+  panel.innerHTML='<div class="directory-heading"><h3>Customer profile</h3><button class="small-button" id="closeManagedCustomer" type="button">Close</button></div>'+
+   '<div class="customer-address-record"><h3>'+esc(customer.name||"Customer")+'</h3><p>'+esc(customer.email||"—")+' · '+esc(customer.phone_number||"No phone")+'</p><p>Account: <b>'+esc(customer.account_status||"active")+'</b> · Fraud flag: <b>'+(customer.fraud_flagged?"Flagged":"Clear")+'</b></p>'+
+   (customer.account_status_reason?'<p>Account note: '+esc(customer.account_status_reason)+'</p>':'')+(customer.fraud_flag_reason?'<p>Fraud note: '+esc(customer.fraud_flag_reason)+'</p>':'')+'</div>'+
+   '<form id="managedCustomerActionForm" class="admin-form"><label>Reason for this action<textarea name="reason" rows="2" maxlength="500" minlength="5" required placeholder="Enter the verified reason. This is recorded in the audit history."></textarea></label><div class="admin-actions">'+
+   '<button class="small-button" name="action" value="'+(customer.account_status==="suspended"?"REACTIVATE":"SUSPEND")+'" type="submit">'+(customer.account_status==="suspended"?"Reactivate account":"Suspend account")+'</button>'+
+   '<button class="small-button" name="action" value="'+(customer.fraud_flagged?"CLEAR_FRAUD_FLAG":"FLAG_FRAUD")+'" type="submit">'+(customer.fraud_flagged?"Clear fraud flag":"Flag suspected fraud")+'</button>'+
+   '<button class="small-button" name="action" value="DEACTIVATE" type="submit">Deactivate account</button>'+
+   '<button class="small-button" name="action" value="REQUEST_PASSWORD_RESET" type="submit">Send password reset link</button></div><span id="managedCustomerActionStatus" class="form-feedback" role="status"></span></form>'+
+   '<h3>Administrative history</h3>'+(Array.isArray(data.history)&&data.history.length?data.history.map(e=>'<p class="panel-sub">'+esc(e.action)+' · '+esc(e.reason)+' · '+esc(e.actor)+' · '+esc(new Date(e.created_at).toLocaleString())+'</p>').join(""):'<div class="empty-state">No administrative actions recorded.</div>');
+ }catch(error){panel.innerHTML='<div class="empty-state">Customer profile is temporarily unavailable.</div>';}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target;
+ if(form?.id==="managedCustomerSearch"){event.preventDefault();managedCustomerQuery=String(new FormData(form).get("q")||"").trim();loadManagedCustomers();return;}
+ if(form?.id==="managedCustomerActionForm"){
+  event.preventDefault();const action=event.submitter?.value;const reason=String(new FormData(form).get("reason")||"").trim();if(!action)return;
+  const status=$("#managedCustomerActionStatus");status.textContent="Saving authorised action…";form.querySelectorAll("button").forEach(b=>b.disabled=true);
+  try{await api("/api/admin/customers/"+encodeURIComponent(managedCustomerCurrentId)+"/actions",{method:"POST",body:JSON.stringify({action,reason})});await openManagedCustomer(managedCustomerCurrentId);await loadManagedCustomers();}
+  catch(error){status.textContent=error.message;form.querySelectorAll("button").forEach(b=>b.disabled=false);}
+ }
+});
+document.addEventListener("click",event=>{
+ const open=event.target.closest?.("[data-managed-customer]");if(open){openManagedCustomer(open.dataset.managedCustomer);return;}
+ if(event.target.closest?.("#refreshManagedCustomers")){loadManagedCustomers();return;}
+ if(event.target.closest?.("#closeManagedCustomer")){$("#managedCustomerDetail").hidden=true;managedCustomerCurrentId=null;}
+});
+
+
+function customerPoliciesView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CUSTOMER TRUST CENTRE · GOVERNANCE</div><h2>Customer policies</h2><p class="panel-sub">Prepare, review and publish controlled policy versions. Publishing makes the approved version current for customers.</p></div><button class="primary-button" id="refreshCustomerPolicies" type="button">Refresh</button></div>'+
+ '<section class="panel"><h3>Create policy draft</h3><form class="admin-form" id="customerPolicyDraftForm"><label>Policy<select name="policyKey" required><option value="TERMS_OF_SERVICE">Terms of Service</option><option value="PRIVACY_POLICY">Privacy Policy</option><option value="ACCOUNT_SECURITY">Account & Security Policy</option><option value="PAYMENTS_WALLET">Payments & Wallet Policy</option><option value="STORE_DELIVERY">Store & Delivery Policy</option><option value="SUPPORT_COMPLAINTS">Customer Support & Complaints Policy</option><option value="DATA_RETENTION_CLOSURE">Data Retention & Account Closure Policy</option></select></label><label>Version<input name="version" maxlength="40" required placeholder="e.g. 1.0"></label><label>Title<input name="title" maxlength="160" required></label><label>Policy content (Markdown)<textarea name="contentMarkdown" rows="12" maxlength="50000" required></textarea></label><label class="checkbox-label"><input type="checkbox" name="requiresRenewedConsent" checked> Require customers to accept this version again</label><label>Reason for creating this draft<input name="reason" minlength="5" maxlength="500" required placeholder="Explain why this policy draft is being created"></label><button class="primary-button" type="submit">Save draft</button></form></section>'+
+ '<section class="panel"><h3>Policy versions</h3><p class="panel-sub">Open a draft to edit and review its complete wording. Published versions are immutable.</p><div id="customerPolicyList"><div class="empty-state">Loading policy versions…</div></div></section>'+
+ '<section class="panel"><div class="admin-toolbar"><div><h3>Customer policy audit history</h3><p class="panel-sub">Policy-only record of who viewed, created, changed or published customer policies, including the recorded reason.</p></div><button class="small-button" id="refreshCustomerPolicyAudit" type="button">Refresh history</button></div><div id="customerPolicyAuditList"><div class="empty-state">Loading policy audit history…</div></div></section>';
+}
+async function loadCustomerPolicies(){
+ const list=$("#customerPolicyList"); if(!list)return; list.innerHTML='<div class="empty-state">Loading policy versions…</div>';
+ try{
+  const data=await api("/api/admin/customer-policies");
+  const rows=data.versions||[];
+  list.innerHTML=rows.length?rows.map(v=>{
+   const draft=v.status==="draft";
+   return '<article class="customer-policy-row"><div><b>'+esc(v.title)+'</b><small>'+esc(v.policy_key)+' · v'+esc(v.version)+' · '+esc(v.status)+(v.active?' · CURRENT':'')+'</small><details class="policy-content-preview"><summary>Review complete policy wording</summary><pre>'+esc(v.content_markdown||"")+'</pre></details></div>'+
+    (draft?'<form class="admin-form customer-policy-editor" data-policy-edit="'+esc(v.id)+'"><label>Title<input name="title" maxlength="160" required value="'+esc(v.title)+'"></label><label>Policy content (Markdown)<textarea name="contentMarkdown" rows="10" maxlength="50000" required>'+esc(v.content_markdown||"")+'</textarea></label><label class="checkbox-label"><input type="checkbox" name="requiresRenewedConsent"'+(v.requires_renewed_consent?' checked':'')+'> Require renewed customer consent</label><label>Reason for this change<input name="reason" minlength="5" maxlength="500" required placeholder="Explain the changes being made"></label><button class="small-button" type="submit">Save draft changes</button><button class="small-button" type="button" data-policy-publish="'+esc(v.id)+'">Review and publish</button></form>':'')+'</article>';
+  }).join(""):'<div class="empty-state">No policy versions have been created.</div>';
+ }catch(error){list.innerHTML='<div class="empty-state">Policy versions unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target;
+ if(!(form instanceof HTMLFormElement))return;
+ if(form.id==="customerPolicyDraftForm"){
+  event.preventDefault(); const values=Object.fromEntries(new FormData(form).entries());
+  try{
+   await api("/api/admin/customer-policies",{method:"POST",body:JSON.stringify({action:"CREATE_DRAFT",policyKey:values.policyKey,version:values.version,title:values.title,contentMarkdown:values.contentMarkdown,requiresRenewedConsent:values.requiresRenewedConsent==="on",reason:values.reason})});
+   form.reset(); await loadCustomerPolicies(); alert("Policy draft saved.");
+  }catch(error){alert("Draft could not be saved: "+error.message);}
+  return;
+ }
+ if(form.matches("[data-policy-edit]")){
+  event.preventDefault(); const values=Object.fromEntries(new FormData(form).entries());
+  try{
+   await api("/api/admin/customer-policies",{method:"POST",body:JSON.stringify({action:"UPDATE_DRAFT",policyVersionId:form.getAttribute("data-policy-edit"),title:values.title,contentMarkdown:values.contentMarkdown,requiresRenewedConsent:values.requiresRenewedConsent==="on",reason:values.reason})});
+   await loadCustomerPolicies(); alert("Draft changes saved.");
+  }catch(error){alert("Draft changes could not be saved: "+error.message);}
+ }
+});
+document.addEventListener("click",async event=>{
+ const target=event.target instanceof Element?event.target.closest("[data-policy-publish]"):null;
+ if(!target)return;
+ const id=target.getAttribute("data-policy-publish"); if(!id)return;
+ const reason=prompt("Enter the review reason and approval basis for publishing this policy (at least 5 characters):");
+ if(reason===null)return;
+ if(reason.trim().length<5){alert("A meaningful publication review reason is required.");return;}
+ if(!confirm("Publish this reviewed policy version and make it current for customers? Published wording cannot be edited."))return;
+ try{await api("/api/admin/customer-policies",{method:"POST",body:JSON.stringify({action:"PUBLISH",policyVersionId:id,reason:reason.trim()})});await loadCustomerPolicies();alert("Policy version published.");}
+ catch(error){alert("Policy publication failed: "+error.message);}
+});
+document.addEventListener("click",event=>{if(event.target?.id==="refreshCustomerPolicies")loadCustomerPolicies();});
+
+
+async function loadCustomerPolicyAudit(){
+ const list=$("#customerPolicyAuditList"); if(!list)return;
+ list.innerHTML='<div class="empty-state">Loading policy audit history…</div>';
+ try{
+  const data=await api("/api/admin/customer-policy-events?page=1&limit=20");
+  const events=Array.isArray(data.events)?data.events:[];
+  list.innerHTML=events.length?events.map(event=>{
+   const metadata=event.metadata&&typeof event.metadata==="object"?event.metadata:{};
+   const actor=event.actor_name||event.actor_email||"System / unavailable actor";
+   const reason=typeof metadata.reason==="string"?metadata.reason:"No reason recorded";
+   const policy=metadata.policyKey||metadata.policy_key||metadata.policyVersionId||"Customer policy";
+   const outcome=String(event.outcome||"unknown").toLowerCase();
+   return '<article class="customer-policy-audit-row"><div class="customer-policy-audit-main"><b>'+esc(String(event.action||"Policy event").replaceAll("_"," "))+'</b><small>'+esc(actor)+' · '+esc(policy)+'</small><p>'+esc(reason)+'</p></div><div class="customer-policy-audit-meta"><span class="audit-outcome">'+esc(outcome)+'</span><time>'+esc(event.occurred_at?new Date(event.occurred_at).toLocaleString():"Date unavailable")+'</time></div></article>';
+  }).join(""):'<div class="empty-state">No customer policy audit events have been recorded yet.</div>';
+ }catch(error){list.innerHTML='<div class="empty-state">Policy audit history unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",event=>{if(event.target?.id==="refreshCustomerPolicyAudit")loadCustomerPolicyAudit();});

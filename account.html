@@ -181,7 +181,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 .account-home-button:hover{background:#f1f7f2!important;border-color:#b8d3c1!important}
 .account-home-button svg{width:16px!important;height:16px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 @media(max-width:640px){.account-announcement{height:auto!important;min-height:32px!important;padding:7px 12px!important;text-align:center!important;line-height:1.35!important;letter-spacing:.09em!important;font-size:8px!important}.account-site-header{min-height:68px!important;padding:0 5.5%!important}.account-site-header .brand{gap:8px!important}.account-site-header .brand-symbol{width:37px!important;height:37px!important;flex-basis:37px!important}.account-site-header .brand-copy strong{font-size:13px!important;letter-spacing:.16em!important}.account-site-header .brand-copy small{font-size:10px!important;letter-spacing:.08em!important}.account-home-button{min-height:34px!important;padding:6px 10px!important}}
-</style>
+.account-policy-acceptance{display:flex;align-items:flex-start;gap:9px;margin:2px 0 8px;color:#536258;font-size:.82rem;font-weight:500!important;line-height:1.5}.account-policy-acceptance input{width:auto;flex:0 0 auto;margin-top:3px}.account-policy-acceptance a{color:#176b43;font-weight:700}</style>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/arftech-pwa-install.css?v=20261219a">
   <link rel="stylesheet" href="/arftech-preferences.css?v=20261220a">
@@ -210,6 +210,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 <button type="submit" data-mode="signin">Sign in</button>
 <button type="submit" data-mode="signup">Create account</button>
 </div>
+<label id="signup-policy-acceptance" class="account-policy-acceptance" hidden><input id="signup-policy-checkbox" type="checkbox"> I have read and agree to the current <a href="/customer-policies.html" target="_blank" rel="noopener">customer policies</a>. This is required when published policies are available.</label>
 </form>
 <form id="email-verification-form" class="account-form" hidden>
 <h2>Verify your email</h2>
@@ -231,7 +232,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 <div id="account-links" class="account-links"><button id="forgot-password-button" type="button">Forgot password?</button></div>
 <button id="google-signin-button" class="google-signin" type="button"><svg class="google-mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 38.05 46.98 31.93 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.55 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.45-4.88 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
 <p id="account-note" class="account-note" role="status" aria-live="polite"></p>
-<p class="account-legal">Sign in with your verified email and password or continue with Google. Your customer identity is separate from ARFTECH staff administration.</p>
+<p class="account-legal">Sign in with your verified email and password or continue with Google. Your customer identity is separate from ARFTECH staff administration. <a href="/customer-policies.html">Read current customer policies</a>.</p>
 </div>
 <div id="signed-in-view" class="account-view" hidden>
 <div class="dashboard-layout">
@@ -370,7 +371,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 <p id="profile-note" class="account-note" role="status" aria-live="polite"></p>
 </div>
 </form>
-<div class="customer-profile-footer"><p class="account-legal">Your customer identity is separate from ARFTECH staff administration.</p><button id="signout-button" class="signout" type="button">Sign out</button></div>
+<section id="customer-policy-consent" class="dash-section" style="border:1px solid var(--dash-line);border-radius:14px;padding:18px;margin-top:14px"><h3 style="margin:0 0 8px">Policy acknowledgements</h3><p id="policy-consent-status" class="account-legal" role="status" aria-live="polite">Checking your current policy acknowledgements…</p><label id="policy-consent-check-wrap" style="display:none;gap:9px;align-items:flex-start;font-size:.86rem;line-height:1.5"><input id="policy-consent-check" type="checkbox" style="margin-top:4px"> I have reviewed the current policy versions and agree to the applicable terms.</label><button id="policy-consent-submit" class="signout" type="button" hidden style="margin-top:12px">Confirm policy acknowledgement</button><a href="/customer-policies.html" style="display:inline-block;margin-top:10px;color:#176b43;font-size:.85rem">Read current customer policies</a></section>\n<div class="customer-profile-footer"><p class="account-legal">Your customer identity is separate from ARFTECH staff administration. <a href="/customer-policies.html">Read current customer policies</a>.</p><button id="signout-button" class="signout" type="button">Sign out</button></div>
 </dialog>
 </div>
 </div>
@@ -379,7 +380,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 </main>
 <footer class="footer"><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH. All rights reserved.</span></div></footer>
 <script>document.getElementById('year').textContent=new Date().getFullYear();</script>
-<script type="module" src="account-live-20261203a.js?v=20261220-reliability-1"></script><script type="module" src="account-experience-20261204.js?v=20261213e"></script><script type="module" src="customer-service-centre-20261204.js?v=20261213a"></script><script defer src="customer-my-activity-20261204.js?v=20261212f"></script><script defer src="account-dashboard-v6-20261212.js?v=20261212v6"></script><script type="module" src="account-data-experience.js?v=20261218b"></script><script type="module" src="account-airtime-quickbuy.js?v=20261218b"></script>
+<script type="module" src="account-live-20261203a.js?v=20261220-policy-consent-1"></script><script type="module" src="account-experience-20261204.js?v=20261213e"></script><script type="module" src="customer-service-centre-20261204.js?v=20261213a"></script><script defer src="customer-my-activity-20261204.js?v=20261212f"></script><script defer src="account-dashboard-v6-20261212.js?v=20261212v6"></script><script type="module" src="account-data-experience.js?v=20261218b"></script><script type="module" src="account-airtime-quickbuy.js?v=20261218b"></script>
 <script defer src="arftech-account-loading.js?v=20261213a"></script>
   <script defer src="/arftech-pwa-install.js?v=20261219a"></script>
   <script defer src="/arftech-preferences.js?v=20261220a"></script>

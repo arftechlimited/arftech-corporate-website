@@ -1418,8 +1418,76 @@ function scheduleDataCatalogueLoad() {
   }
 }
 
+async function loadCustomerPolicyAcknowledgements() {
+  const status = document.querySelector("#policy-consent-status");
+  const wrap = document.querySelector("#policy-consent-check-wrap");
+  const checkbox = document.querySelector("#policy-consent-check");
+  const button = document.querySelector("#policy-consent-submit");
+  if (!status || !wrap || !checkbox || !button) return;
+  status.textContent = "Checking current published policy versions…";
+  wrap.style.display = "none"; button.hidden = true; checkbox.checked = false;
+  try {
+    const [current, recorded] = await Promise.all([
+      fetch(PLATFORM_API_URL + "/api/policies", { cache: "no-store" }).then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Current policies are unavailable.");
+        return data;
+      }),
+      customerRequest("/api/customer/policy-consents"),
+    ]);
+    const policies = Array.isArray(current.policies) ? current.policies : [];
+    const accepted = new Map((recorded.policies || []).map(item => [item.key, item]));
+    const outstanding = policies.filter(policy => {
+      const prior = accepted.get(policy.key);
+      return !prior || prior.version !== policy.version || (policy.requiresRenewedConsent && !prior.accepted);
+    });
+    if (!policies.length) { status.textContent = "No customer policy versions have been published yet. Draft policies are not treated as active."; return; }
+    if (!outstanding.length) { status.textContent = "Your acknowledgement is current for all published customer policies."; return; }
+    status.textContent = outstanding.length + " current policy " + (outstanding.length === 1 ? "version needs" : "versions need") + " your acknowledgement.";
+    wrap.style.display = "flex"; button.hidden = false;
+    button.dataset.policyVersionIds = JSON.stringify(outstanding.map(policy => policy.id));
+  } catch (error) {
+    status.textContent = "Policy acknowledgement status is temporarily unavailable. " + (error.message || "");
+  }
+}
+document.querySelector("#policy-consent-submit")?.addEventListener("click", async event => {
+  const button = event.currentTarget, checkbox = document.querySelector("#policy-consent-check");
+  if (!checkbox?.checked) { document.querySelector("#policy-consent-status").textContent = "Please confirm that you have reviewed the current policies before continuing."; return; }
+  let policyVersionIds;
+  try { policyVersionIds = JSON.parse(button.dataset.policyVersionIds || "[]"); } catch { policyVersionIds = []; }
+  if (!policyVersionIds.length) return;
+  button.disabled = true;
+  try {
+    await customerRequest("/api/customer/policy-consents", { method: "POST", body: { policyVersionIds, source: "profile_reconsent" } });
+    await loadCustomerPolicyAcknowledgements();
+    document.querySelector("#policy-consent-status").textContent = "Your acknowledgement has been recorded for the current policy versions.";
+  } catch (error) {
+    document.querySelector("#policy-consent-status").textContent = "Your acknowledgement could not be saved. " + (error.message || "Please try again.");
+  } finally { button.disabled = false; }
+});
+
 async function syncCustomerIdentity(user) {
   setText("#account-status", "Verifying");
+  // A Google OAuth registration returns to this page after the provider
+  // redirect. Record the exact policy versions the customer agreed to before
+  // redirecting; retain them if the consent API is temporarily unavailable.
+  try {
+    const pendingGoogle = localStorage.getItem(PENDING_GOOGLE_POLICY_KEY);
+    if (pendingGoogle) {
+      const saved = JSON.parse(pendingGoogle);
+      const age = Date.now() - Number(saved?.savedAt || 0);
+      if (saved && Array.isArray(saved.ids) && age >= 0 && age <= 15 * 60 * 1000) {
+        const ids = saved.ids.filter(id => typeof id === "string");
+        if (ids.length) await customerRequest("/api/customer/policy-consents", {
+          method: "POST",
+          body: { policyVersionIds: ids, source: "registration" },
+        });
+      }
+      localStorage.removeItem(PENDING_GOOGLE_POLICY_KEY);
+    }
+  } catch (error) {
+    showNote("Your Google sign-in succeeded, but policy acknowledgement could not be saved. Please complete it in your profile.", "error");
+  }
 
   // Start each customer area independently. A slow identity check or missing
   // orders endpoint must not hold the wallet or profile in a loading state.
@@ -1437,7 +1505,7 @@ async function syncCustomerIdentity(user) {
     setText("#orders-count", "—");
     setText("#active-orders-count", "—");
   });
-  const profileTask = loadCustomerProfile();
+  const profileTask = Promise.all([loadCustomerProfile(), loadCustomerPolicyAcknowledgements()]);
   const walletTask = loadCustomerWallet();
   scheduleDataCatalogueLoad();
 
@@ -1520,7 +1588,50 @@ window.addEventListener("focus", () => { void refreshDashboardAfterResume(); });
 
 
 let pendingVerificationEmail = "";
+let pendingRegistrationPolicyVersionIds = [];
 let pendingResetEmail = "";
+const PENDING_REGISTRATION_KEY = "arftech-pending-registration-v1";
+const PENDING_GOOGLE_POLICY_KEY = "arftech-pending-google-policy-v1";
+function savePendingRegistrationVerification() {
+  try {
+    if (!pendingVerificationEmail) return;
+    localStorage.setItem(PENDING_REGISTRATION_KEY, JSON.stringify({
+      email: pendingVerificationEmail,
+      policyVersionIds: pendingRegistrationPolicyVersionIds,
+      savedAt: Date.now(),
+    }));
+  } catch { /* Storage may be disabled; the in-memory flow still works. */ }
+}
+function restorePendingRegistrationVerification() {
+  try {
+    const raw = localStorage.getItem(PENDING_REGISTRATION_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    const age = Date.now() - Number(saved.savedAt || 0);
+    if (!saved || typeof saved.email !== "string" || !saved.email.includes("@") ||
+        !Array.isArray(saved.policyVersionIds) || age < 0 || age > 24 * 60 * 60 * 1000) {
+      localStorage.removeItem(PENDING_REGISTRATION_KEY);
+      return false;
+    }
+    pendingVerificationEmail = saved.email;
+    pendingRegistrationPolicyVersionIds = saved.policyVersionIds.filter(id => typeof id === "string");
+    setText("#verification-email-label", pendingVerificationEmail);
+    document.querySelector("#customer-auth-form").hidden = true;
+    document.querySelector("#email-verification-form").hidden = false;
+    document.querySelector("#account-links").hidden = true;
+    showView("signin");
+    showNote("Continue verifying your email. Your registration policy acknowledgement is preserved on this device.", "success");
+    return true;
+  } catch {
+    try { localStorage.removeItem(PENDING_REGISTRATION_KEY); } catch {}
+    return false;
+  }
+}
+function clearPendingRegistrationVerification() {
+  pendingVerificationEmail = "";
+  pendingRegistrationPolicyVersionIds = [];
+  try { localStorage.removeItem(PENDING_REGISTRATION_KEY); } catch {}
+}
 
 document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1531,9 +1642,26 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
   const password = form.elements.password.value;
   const name = form.elements.name.value.trim();
   const mode = button.dataset.mode || "signin";
+  const signupPolicyAcceptance = document.querySelector("#signup-policy-acceptance");
+  if (signupPolicyAcceptance) signupPolicyAcceptance.hidden = mode !== "signup";
   if (mode === "signup" && !name) {
     showNote("Enter your full name to create an account.", "error");
     return;
+  }
+  if (mode === "signup") {
+    try {
+      const response = await fetch(PLATFORM_API_URL + "/api/policies", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Current customer policies could not be checked.");
+      pendingRegistrationPolicyVersionIds = Array.isArray(data.policies) ? data.policies.map(policy => policy.id).filter(id => typeof id === "string") : [];
+      if (pendingRegistrationPolicyVersionIds.length && !document.querySelector("#signup-policy-checkbox")?.checked) {
+        showNote("Please read the current customer policies and confirm your agreement before creating an account.", "error");
+        return;
+      }
+    } catch (error) {
+      showNote("We could not verify the current customer policies. Please try again before registering.", "error");
+      return;
+    }
   }
   button.disabled = true;
   showNote(mode === "signup" ? "Creating your ARFTECH customer account…" : "Signing in…");
@@ -1545,6 +1673,7 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     if (result?.error) throw result.error;
     if (mode === "signup") {
       pendingVerificationEmail = email;
+      savePendingRegistrationVerification();
       setText("#verification-email-label", email);
       form.hidden = true;
       document.querySelector("#email-verification-form").hidden = false;
@@ -1585,12 +1714,25 @@ document.querySelector("#email-verification-form").addEventListener("submit", as
     await ensureAuthReady();
     const result = await authClient.emailOtp.verifyEmail({ email: pendingVerificationEmail, otp });
     if (result?.error) throw result.error;
+    const verifiedPolicyVersionIds = [...pendingRegistrationPolicyVersionIds];
+    clearPendingRegistrationVerification();
     form.hidden = true;
     document.querySelector("#customer-auth-form").hidden = false;
     document.querySelector("#account-links").hidden = false;
-    pendingVerificationEmail = "";
     showNote("Email verified. Signing you in…", "success");
     await refreshSession();
+    if (verifiedPolicyVersionIds.length) {
+      try {
+        await customerRequest("/api/customer/policy-consents", {
+          method: "POST",
+          body: { policyVersionIds: verifiedPolicyVersionIds, source: "registration" },
+        });
+        await loadCustomerPolicyAcknowledgements();
+        showNote("Your email is verified and your current policy agreement has been recorded.", "success");
+      } catch (error) {
+        showNote("Your email is verified, but the policy acknowledgement could not be saved. Please open Policy acknowledgements in your profile to complete it.", "error");
+      }
+    }
   } catch (error) {
     reportError(error);
   } finally {
@@ -1670,12 +1812,27 @@ document.querySelector("#password-reset-form").addEventListener("submit", async 
 document.querySelector("#google-signin-button").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
-  showNote("Connecting to Google…");
+  showNote("Checking current customer policies…");
   try {
+    const response = await fetch(PLATFORM_API_URL + "/api/policies", { cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Current customer policies could not be checked.");
+    const ids = Array.isArray(data.policies) ? data.policies.map(policy => policy.id).filter(id => typeof id === "string") : [];
+    const acceptance = document.querySelector("#signup-policy-acceptance");
+    const checkbox = document.querySelector("#signup-policy-checkbox");
+    if (ids.length) {
+      // Google is also used by returning customers. Never force a returning
+      // customer to re-accept before sign-in; record only an explicit choice.
+      acceptance.hidden = false;
+      if (checkbox?.checked) localStorage.setItem(PENDING_GOOGLE_POLICY_KEY, JSON.stringify({ ids, savedAt: Date.now() }));
+      else localStorage.removeItem(PENDING_GOOGLE_POLICY_KEY);
+    }
+    showNote("Connecting to Google…");
     await ensureAuthReady();
     const result = await authClient.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
     if (result?.error) throw result.error;
   } catch (error) {
+    try { localStorage.removeItem(PENDING_GOOGLE_POLICY_KEY); } catch {}
     reportError(error);
     button.disabled = false;
   }
@@ -1752,4 +1909,4 @@ document.querySelector("#wallet-activity-refresh")?.addEventListener("click", as
   }
 });
 
-refreshSession();
+if (!restorePendingRegistrationVerification()) refreshSession();

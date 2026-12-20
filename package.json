@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "test:checkout-browser": "node --test tests/store-checkout-browser.test.js tests/store-wallet-browser.test.js",
-    "test:customer-data": "node --test tests/data-network-prefix-warning.test.js"
+    "test:customer-data": "node --test tests/data-network-prefix-warning.test.js",
+    "test:customer-policy": "node --test tests/customer-policy-consent.test.js",
+    "test": "npm run test:checkout-browser && npm run test:customer-data && npm run test:customer-policy"
   },
   "devDependencies": {
     "playwright": "^1.57.0"
