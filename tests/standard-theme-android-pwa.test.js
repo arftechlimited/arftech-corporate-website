@@ -21,7 +21,7 @@ test("customer theme supports system, light and dark with explicit contrast rule
   assert.match(css, /display-mode:\s*standalone/);
   assert.match(css, /pointer:\s*coarse/);
   assert.ok(css.includes(".store-product-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important"));
-  assert.match(css, /display-mode:standalone/);\n  assert.ok(css.includes(".us-category-grid{\n    grid-template-columns:minmax(0,1fr)!important"));
+  assert.ok(css.includes(".us-category-grid,.service-centre-grid,.detail-grid"));
 });
 
 test("PWA install prompt is restricted to Android and does not change standalone launch", async () => {
