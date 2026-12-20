@@ -25,7 +25,7 @@ test("customer theme supports system, light and dark with explicit contrast rule
 test("PWA install prompt is restricted to Android and does not change standalone launch", async () => {
   const js = await read("../arftech-pwa-install.js");
   assert.match(js, /const isAndroid = \/android\/i/);
-  assert.match(js, /if \(!isAndroid \|\| isStandalone\(\)\) return/);
+  assert.match(js, /if \(!isAndroid \|\| standalone\) return/);
   assert.match(js, /serviceWorker\.register\("\/service-worker\.js"/);
 });
 
@@ -58,7 +58,7 @@ test("offline fallback caches only a static notice and never caches customer or 
 
 test("installed Android app reinforces device viewport and checks for service-worker updates", async () => {
   const js = await read("../arftech-pwa-install.js");
-  assert.match(js, /data\.arftechAppMode = "standalone"/);
+  assert.match(js, /dataset\.arftechAppMode = "standalone"/);
   assert.match(js, /width=device-width, initial-scale=1, viewport-fit=cover/);
   assert.match(js, /registration\.update\(\)/);
 });
