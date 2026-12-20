@@ -121,7 +121,7 @@ test("customer app mobile mode is present before the first page paint", async ()
 
 test("fixed install and preference controls stay inside the centred mobile app frame", async () => {
   const mobile = await read("../arftech-pwa-mobile.css");
-  assert.match(mobile, /100vw - min\(100vw, 520px\)/);
+  assert.ok(mobile.includes("100vw - min(100vw, 520px)"));
   assert.match(mobile, /\.arf-pwa-install-button/);
   assert.match(mobile, /\.arftech-preferences/);
 });
