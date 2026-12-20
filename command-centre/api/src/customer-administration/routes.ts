@@ -4,7 +4,7 @@ import type { AuditSink } from "../security/audit.js";
 import { requireAnyRole } from "../security/authorization.js";
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const actions = new Set(["SUSPEND", "REACTIVATE", "FLAG_FRAUD", "CLEAR_FRAUD_FLAG", "DEACTIVATE"]);
+const actions = new Set(["SUSPEND", "REACTIVATE", "FLAG_FRAUD", "CLEAR_FRAUD_FLAG", "DEACTIVATE", "REQUEST_PASSWORD_RESET"]);
 
 export function createCustomerAdministrationRouter(options: {
   platformApiBaseUrl?: string;
