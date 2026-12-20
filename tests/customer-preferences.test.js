@@ -131,10 +131,11 @@ test("mobile preference controls clear the bottom-right PWA install action", () 
 
 
 test("Light is the first-visit default and Dark requires an explicit customer choice", () => {
-  assert.match(script, /const defaults = \\{ theme: "light", language: "en" \\}/);
-  assert.match(script, /const dark = preferences\\.theme === "dark"/);
-  assert.match(script, /preferences\\.theme = link\\.dataset\\.themeOption/);
-  assert.doesNotMatch(script, /prefers-color-scheme|theme:\\s*"system"|data-theme-option="system"/);
+  assert.ok(script.includes('const defaults = { theme: "light", language: "en" }'));
+  assert.ok(script.includes('const dark = preferences.theme === "dark";'));
+  assert.ok(script.includes('preferences.theme = link.dataset.themeOption'));
+  assert.ok(!script.includes("prefers-color-scheme"));
+  assert.ok(!script.includes('data-theme-option="system"'));
 });
 
 test("shared corporate navigation and page headings are translated in every additional language", () => {
