@@ -2492,33 +2492,50 @@ document.addEventListener("click",event=>{
 
 
 function customerPoliciesView(){
- return '<div class="admin-toolbar"><div><div class="eyebrow">CUSTOMER TRUST CENTRE · GOVERNANCE</div><h2>Customer policies</h2><p class="panel-sub">Prepare and publish controlled policy versions. Publishing makes the selected version current for customers.</p></div><button class="primary-button" id="refreshCustomerPolicies" type="button">Refresh</button></div>'+
- '<section class="panel"><h3>Create policy draft</h3><form class="admin-form" id="customerPolicyDraftForm"><label>Policy<select name="policyKey" required><option value="TERMS_OF_SERVICE">Terms of Service</option><option value="PRIVACY_POLICY">Privacy Policy</option><option value="ACCOUNT_SECURITY">Account & Security Policy</option><option value="PAYMENTS_WALLET">Payments & Wallet Policy</option><option value="STORE_DELIVERY">Store & Delivery Policy</option><option value="SUPPORT_COMPLAINTS">Customer Support & Complaints Policy</option><option value="DATA_RETENTION_CLOSURE">Data Retention & Account Closure Policy</option></select></label><label>Version<input name="version" maxlength="40" required placeholder="e.g. 1.0"></label><label>Title<input name="title" maxlength="160" required></label><label>Policy content (Markdown)<textarea name="contentMarkdown" rows="12" maxlength="50000" required></textarea></label><label class="checkbox-label"><input type="checkbox" name="requiresRenewedConsent" checked> Require customers to accept this version again</label><label>Reason for creating this draft<input name="reason" minlength="5" maxlength="500" required></label><button class="primary-button" type="submit">Save draft</button></form></section>'+
- '<section class="panel"><h3>Policy versions</h3><p class="panel-sub">Published wording is immutable. Review the complete draft before publishing.</p><div id="customerPolicyList"><div class="empty-state">Loading policy versions…</div></div></section>';
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CUSTOMER TRUST CENTRE · GOVERNANCE</div><h2>Customer policies</h2><p class="panel-sub">Prepare, review and publish controlled policy versions. Publishing makes the approved version current for customers.</p></div><button class="primary-button" id="refreshCustomerPolicies" type="button">Refresh</button></div>'+
+ '<section class="panel"><h3>Create policy draft</h3><form class="admin-form" id="customerPolicyDraftForm"><label>Policy<select name="policyKey" required><option value="TERMS_OF_SERVICE">Terms of Service</option><option value="PRIVACY_POLICY">Privacy Policy</option><option value="ACCOUNT_SECURITY">Account & Security Policy</option><option value="PAYMENTS_WALLET">Payments & Wallet Policy</option><option value="STORE_DELIVERY">Store & Delivery Policy</option><option value="SUPPORT_COMPLAINTS">Customer Support & Complaints Policy</option><option value="DATA_RETENTION_CLOSURE">Data Retention & Account Closure Policy</option></select></label><label>Version<input name="version" maxlength="40" required placeholder="e.g. 1.0"></label><label>Title<input name="title" maxlength="160" required></label><label>Policy content (Markdown)<textarea name="contentMarkdown" rows="12" maxlength="50000" required></textarea></label><label class="checkbox-label"><input type="checkbox" name="requiresRenewedConsent" checked> Require customers to accept this version again</label><label>Reason for creating this draft<input name="reason" minlength="5" maxlength="500" required placeholder="Explain why this policy draft is being created"></label><button class="primary-button" type="submit">Save draft</button></form></section>'+
+ '<section class="panel"><h3>Policy versions</h3><p class="panel-sub">Open a draft to edit and review its complete wording. Published versions are immutable.</p><div id="customerPolicyList"><div class="empty-state">Loading policy versions…</div></div></section>';
 }
 async function loadCustomerPolicies(){
  const list=$("#customerPolicyList"); if(!list)return; list.innerHTML='<div class="empty-state">Loading policy versions…</div>';
  try{
   const data=await api("/api/admin/customer-policies");
   const rows=data.versions||[];
-  list.innerHTML=rows.length?rows.map(v=>'<article class="customer-policy-row"><div><b>'+esc(v.title)+'</b><small>'+esc(v.policy_key)+' · v'+esc(v.version)+' · '+esc(v.status)+(v.active?' · CURRENT':'')+'</small><p>'+esc((v.content_markdown||"").slice(0,220))+'</p></div><div class="customer-policy-actions">'+(v.status==="draft"?'<button class="small-button" data-policy-publish="'+esc(v.id)+'">Publish version</button>':'')+'</div></article>').join(""):'<div class="empty-state">No policy versions have been created.</div>';
+  list.innerHTML=rows.length?rows.map(v=>{
+   const draft=v.status==="draft";
+   return '<article class="customer-policy-row"><div><b>'+esc(v.title)+'</b><small>'+esc(v.policy_key)+' · v'+esc(v.version)+' · '+esc(v.status)+(v.active?' · CURRENT':'')+'</small><details class="policy-content-preview"><summary>Review complete policy wording</summary><pre>'+esc(v.content_markdown||"")+'</pre></details></div>'+
+    (draft?'<form class="admin-form customer-policy-editor" data-policy-edit="'+esc(v.id)+'"><label>Title<input name="title" maxlength="160" required value="'+esc(v.title)+'"></label><label>Policy content (Markdown)<textarea name="contentMarkdown" rows="10" maxlength="50000" required>'+esc(v.content_markdown||"")+'</textarea></label><label class="checkbox-label"><input type="checkbox" name="requiresRenewedConsent"'+(v.requires_renewed_consent?' checked':'')+'> Require renewed customer consent</label><label>Reason for this change<input name="reason" minlength="5" maxlength="500" required placeholder="Explain the changes being made"></label><button class="small-button" type="submit">Save draft changes</button><button class="small-button" type="button" data-policy-publish="'+esc(v.id)+'">Review and publish</button></form>':'')+'</article>';
+  }).join(""):'<div class="empty-state">No policy versions have been created.</div>';
  }catch(error){list.innerHTML='<div class="empty-state">Policy versions unavailable: '+esc(error.message)+'</div>';}
 }
 document.addEventListener("submit",async event=>{
  const form=event.target;
- if(!(form instanceof HTMLFormElement)||form.id!=="customerPolicyDraftForm")return;
- event.preventDefault(); const values=Object.fromEntries(new FormData(form).entries());
- try{
-  await api("/api/admin/customer-policies",{method:"POST",body:JSON.stringify({action:"CREATE_DRAFT",policyKey:values.policyKey,version:values.version,title:values.title,contentMarkdown:values.contentMarkdown,requiresRenewedConsent:values.requiresRenewedConsent==="on",reason:values.reason})});
-  form.reset(); await loadCustomerPolicies(); alert("Policy draft saved.");
- }catch(error){alert("Draft could not be saved: "+error.message);}
+ if(!(form instanceof HTMLFormElement))return;
+ if(form.id==="customerPolicyDraftForm"){
+  event.preventDefault(); const values=Object.fromEntries(new FormData(form).entries());
+  try{
+   await api("/api/admin/customer-policies",{method:"POST",body:JSON.stringify({action:"CREATE_DRAFT",policyKey:values.policyKey,version:values.version,title:values.title,contentMarkdown:values.contentMarkdown,requiresRenewedConsent:values.requiresRenewedConsent==="on",reason:values.reason})});
+   form.reset(); await loadCustomerPolicies(); alert("Policy draft saved.");
+  }catch(error){alert("Draft could not be saved: "+error.message);}
+  return;
+ }
+ if(form.matches("[data-policy-edit]")){
+  event.preventDefault(); const values=Object.fromEntries(new FormData(form).entries());
+  try{
+   await api("/api/admin/customer-policies",{method:"POST",body:JSON.stringify({action:"UPDATE_DRAFT",policyVersionId:form.getAttribute("data-policy-edit"),title:values.title,contentMarkdown:values.contentMarkdown,requiresRenewedConsent:values.requiresRenewedConsent==="on",reason:values.reason})});
+   await loadCustomerPolicies(); alert("Draft changes saved.");
+  }catch(error){alert("Draft changes could not be saved: "+error.message);}
+ }
 });
 document.addEventListener("click",async event=>{
  const target=event.target instanceof Element?event.target.closest("[data-policy-publish]"):null;
  if(!target)return;
  const id=target.getAttribute("data-policy-publish"); if(!id)return;
- if(!confirm("Publish this policy version and make it current for customers?"))return;
- try{await api("/api/admin/customer-policies",{method:"POST",body:JSON.stringify({action:"PUBLISH",policyVersionId:id,reason:"Approved for publication"})});await loadCustomerPolicies();alert("Policy version published.");}
+ const reason=prompt("Enter the review reason and approval basis for publishing this policy (at least 5 characters):");
+ if(reason===null)return;
+ if(reason.trim().length<5){alert("A meaningful publication review reason is required.");return;}
+ if(!confirm("Publish this reviewed policy version and make it current for customers? Published wording cannot be edited."))return;
+ try{await api("/api/admin/customer-policies",{method:"POST",body:JSON.stringify({action:"PUBLISH",policyVersionId:id,reason:reason.trim()})});await loadCustomerPolicies();alert("Policy version published.");}
  catch(error){alert("Policy publication failed: "+error.message);}
 });
 document.addEventListener("click",event=>{if(event.target?.id==="refreshCustomerPolicies")loadCustomerPolicies();});
