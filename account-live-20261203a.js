@@ -1580,6 +1580,8 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
   const password = form.elements.password.value;
   const name = form.elements.name.value.trim();
   const mode = button.dataset.mode || "signin";
+  const signupPolicyAcceptance = document.querySelector("#signup-policy-acceptance");
+  if (signupPolicyAcceptance) signupPolicyAcceptance.hidden = mode !== "signup";
   if (mode === "signup" && !name) {
     showNote("Enter your full name to create an account.", "error");
     return;
