@@ -62,9 +62,10 @@ export function createCustomerAdministrationRouter(options: {
 
   router.get("/:customerId", access, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!idPattern.test(req.params.customerId)) { res.status(400).json({ error: "invalid_customer_id" }); return; }
+    const customerId = typeof req.params.customerId === "string" ? req.params.customerId : "";
+    if (!idPattern.test(customerId)) { res.status(400).json({ error: "invalid_customer_id" }); return; }
     try {
-      const response = await upstream("/api/internal/admin/customers/" + req.params.customerId, { method: "GET" });
+      const response = await upstream("/api/internal/admin/customers/" + customerId, { method: "GET" });
       if (response.status === 404) { res.status(404).json({ error: "customer_not_found" }); return; }
       if (!response.ok) { res.status(502).json({ error: "customer_profile_unavailable" }); return; }
       const payload = await response.json() as { customer?: unknown; history?: unknown[] };
@@ -74,21 +75,22 @@ export function createCustomerAdministrationRouter(options: {
         organisationId: req.principal?.organisationId, action: "READ_CUSTOMER_PROFILE",
         resourceType: "customer", outcome: "success", requestId: req.auditRequestId ?? randomUUID(),
         ipAddress: req.ip ?? null, userAgent: req.get("user-agent")?.slice(0, 256) ?? null,
-        occurredAt: new Date().toISOString(), metadata: { customerId: req.params.customerId },
+        occurredAt: new Date().toISOString(), metadata: { customerId },
       });
       res.status(200).json(payload);
     } catch { res.status(503).json({ error: "customer_profile_unavailable" }); }
   });
 
   router.post("/:customerId/actions", access, async (req, res) => {
-    if (!idPattern.test(req.params.customerId)) { res.status(400).json({ error: "invalid_customer_id" }); return; }
+    const customerId = typeof req.params.customerId === "string" ? req.params.customerId : "";
+    if (!idPattern.test(customerId)) { res.status(400).json({ error: "invalid_customer_id" }); return; }
     const action = typeof req.body?.action === "string" ? req.body.action : "";
     const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
     if (!actions.has(action) || reason.length < 5 || reason.length > 500) {
       res.status(400).json({ error: "invalid_customer_admin_action" }); return;
     }
     try {
-      const response = await upstream("/api/internal/admin/customers/" + req.params.customerId, {
+      const response = await upstream("/api/internal/admin/customers/" + customerId, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, reason, actor: req.principal!.subject }),
