@@ -947,7 +947,21 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
       method: "POST",
       body: { network, mobileno, amount, expected_selling_price_kobo: confirmedPriceKobo, request_id: requestId, network_confirmation: { confirmed: true, network, mobileno } },
     });
-    const order = result.order || {};
+    let order = result.order || {};
+    // A supplier-accepted request may remain processing after the initial POST.
+    // Poll only the authenticated order-status endpoint; never submit the purchase again.
+    if (!["success", "failed"].includes(order.status)) {
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        try {
+          const statusResult = await customerRequest("/api/customer/airtime/status?request_id=" + encodeURIComponent(requestId));
+          if (statusResult.order) order = statusResult.order;
+          if (["success", "failed"].includes(order.status)) break;
+        } catch {
+          // A temporary status lookup failure must not generate another supplier purchase.
+        }
+      }
+    }
     if (order.status === "success") {
       sessionStorage.removeItem(requestStorageKey);
       showSectionNote("#airtime-purchase-note", "Your airtime purchase was successful.", "success");
@@ -959,7 +973,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
       showSectionNote("#airtime-purchase-note", result.message || "The airtime request was not completed. Your wallet reservation was released.", "error");
       await loadCustomerWallet();
     } else {
-      showSectionNote("#airtime-purchase-note", result.message || "Your airtime request is still being confirmed. Do not submit another purchase.", "error");
+      showSectionNote("#airtime-purchase-note", "Arewa Smart is still processing this request. Your wallet amount remains reserved. Do not create a new purchase or change the recipient or amount. Returning to this same request will reuse its original reference and check its status.");
       await loadCustomerWallet();
     }
   } catch (error) {
