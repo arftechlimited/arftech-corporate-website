@@ -1,0 +1,149 @@
+/*
+ * ARFTECH customer app mobile shell.
+ * The account and Store remain phone-layout experiences at every viewport width.
+ * Corporate information pages retain their normal responsive website layout.
+ */
+html[data-arftech-app-mode="mobile"] {
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html[data-arftech-app-mode="mobile"] body {
+  width: 100%;
+  min-width: 0;
+  max-width: 520px;
+  min-height: 100svh;
+  margin-inline: auto;
+  overflow-x: clip;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--arf-bg, #f5f8f5);
+}
+html[data-arftech-app-mode="mobile"] *,
+html[data-arftech-app-mode="mobile"] *::before,
+html[data-arftech-app-mode="mobile"] *::after { min-width: 0; }
+html[data-arftech-app-mode="mobile"] img,
+html[data-arftech-app-mode="mobile"] video,
+html[data-arftech-app-mode="mobile"] canvas { max-width: 100%; height: auto; }
+html[data-arftech-app-mode="mobile"] :is(button, input, select, textarea, a) {
+  touch-action: manipulation;
+}
+html[data-arftech-app-mode="mobile"] :is(button, input, select, textarea) {
+  max-width: 100%;
+}
+html[data-arftech-app-mode="mobile"] :is(input, select, textarea) {
+  font-size: max(16px, 1rem);
+}
+html[data-arftech-app-mode="mobile"] :is(button, .button, .account-action, .signout) {
+  min-height: 44px;
+}
+html[data-arftech-app-mode="mobile"] .site-header {
+  min-height: 68px;
+  height: auto;
+  padding: 10px 16px;
+  gap: 12px;
+}
+html[data-arftech-app-mode="mobile"] .menu-toggle { display: flex; flex: 0 0 auto; }
+html[data-arftech-app-mode="mobile"] .nav {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: 12px 16px 18px;
+  background: #101612;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+html[data-arftech-app-mode="mobile"] .nav.open { display: flex; }
+html[data-arftech-app-mode="mobile"] .nav a { padding: 13px 0; }
+html[data-arftech-app-mode="mobile"] .nav .nav-cta { margin-top: 8px; padding: 12px; }
+html[data-arftech-app-mode="mobile"] .account-wrap {
+  width: 100%;
+  max-width: none;
+  margin: 18px auto 32px;
+  padding-inline: 12px;
+}
+html[data-arftech-app-mode="mobile"] .account-shell { border-radius: 16px; }
+html[data-arftech-app-mode="mobile"] .dashboard-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+html[data-arftech-app-mode="mobile"] .dash-sidebar {
+  border-right: 0;
+  border-bottom: 1px solid var(--dash-line, #e6ece7);
+  padding: 16px 12px;
+}
+html[data-arftech-app-mode="mobile"] .dash-nav {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 5px;
+  scrollbar-width: thin;
+}
+html[data-arftech-app-mode="mobile"] .dash-nav a { flex: 0 0 auto; white-space: nowrap; }
+html[data-arftech-app-mode="mobile"] .dash-help { margin: 14px 4px 0; }
+html[data-arftech-app-mode="mobile"] .dash-main { padding: 18px 14px; }
+html[data-arftech-app-mode="mobile"] .dash-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+html[data-arftech-app-mode="mobile"] .dash-stat { padding: 13px 11px; }
+html[data-arftech-app-mode="mobile"] .dash-stat strong { font-size: clamp(1.05rem, 5vw, 1.45rem); overflow-wrap: anywhere; }
+html[data-arftech-app-mode="mobile"] .dash-actions { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+html[data-arftech-app-mode="mobile"] .dash-action { padding: 14px; }
+html[data-arftech-app-mode="mobile"] .dash-topline { align-items: flex-start; }
+html[data-arftech-app-mode="mobile"] .dash-title { font-size: clamp(1.55rem, 7vw, 2rem); }
+html[data-arftech-app-mode="mobile"] .store-page { width: 100%; max-width: none; overflow: clip; }
+html[data-arftech-app-mode="mobile"] .store-hero {
+  min-height: 0;
+  padding: 42px 18px 30px;
+}
+html[data-arftech-app-mode="mobile"] .store-hero-copy { width: 100%; max-width: none; }
+html[data-arftech-app-mode="mobile"] .store-hero h1 { font-size: clamp(2rem, 9vw, 2.8rem); }
+html[data-arftech-app-mode="mobile"] .store-hero-art { display: none; }
+html[data-arftech-app-mode="mobile"] .store-catalogue { padding-inline: 12px; }
+html[data-arftech-app-mode="mobile"] .store-sticky-controls {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  padding: 10px 0;
+  background: var(--arf-bg, #f5f8f5);
+}
+html[data-arftech-app-mode="mobile"] .store-product-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 9px !important;
+}
+html[data-arftech-app-mode="mobile"] .store-product-grid > * { min-width: 0; }
+html[data-arftech-app-mode="mobile"] .store-checkout-dialog,
+html[data-arftech-app-mode="mobile"] .customer-service-dialog,
+html[data-arftech-app-mode="mobile"] .customer-profile-dialog {
+  width: min(100% - 16px, 488px);
+  max-width: 488px;
+  max-height: min(90dvh, 820px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+html[data-arftech-app-mode="mobile"] .footer { padding-inline: 16px; }
+html[data-arftech-app-mode="mobile"] :is(.account-order, .dash-stat, .dash-action, .store-product-card) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 360px) {
+  html[data-arftech-app-mode="mobile"] .dash-stats { grid-template-columns: minmax(0, 1fr); }
+  html[data-arftech-app-mode="mobile"] .store-product-grid { gap: 7px !important; }
+  html[data-arftech-app-mode="mobile"] .store-hero { padding-inline: 14px; }
+}
+@media (display-mode: standalone) {
+  html[data-arftech-app-mode="mobile"] body { min-height: 100svh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-arftech-app-mode="mobile"] *, html[data-arftech-app-mode="mobile"] *::before,
+  html[data-arftech-app-mode="mobile"] *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; }
+}
