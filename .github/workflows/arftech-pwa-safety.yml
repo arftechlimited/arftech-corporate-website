@@ -60,7 +60,7 @@ jobs:
           grep -q 'await cache.add(OFFLINE_PAGE)' service-worker.js
           grep -q 'caches.match(OFFLINE_PAGE)' service-worker.js
           test -s offline.html
-          if grep -E 'cache\\.(put|addAll)|cache\\.addAll' service-worker.js; then
+          if grep -E 'cache[.]put|cache[.]addAll' service-worker.js; then
             echo "Only the single static offline page may be cached."
             exit 1
           fi
