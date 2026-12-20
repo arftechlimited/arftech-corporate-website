@@ -173,8 +173,8 @@ export function createCatalogueStockReservationRouter(
             unitPrice=product.price; availableStock=Number(location.stock_quantity); locationId=location.id;
             locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};;
           }
-          // The actual dispatch location is authoritative for both price and stock.
-          // Never reserve a product whose location has no valid selling price or stock.
+          // The published catalogue price is what customers see and must be charged.
+          // The selected dispatch location is authoritative for available stock and origin.
           if (!Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0 ||
               !Number.isSafeInteger(availableStock) || availableStock < 1) {
             throw Object.assign(new Error("product_location_unavailable"), { statusCode: 409 });
