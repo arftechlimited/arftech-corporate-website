@@ -111,3 +111,10 @@ test("connectivity feedback never automatically retries customer transactions", 
   assert.match(js, /Check your order status before retrying any transaction/);
   assert.match(css, /\.arf-pwa-network-notice/);
 });
+
+test("customer app mobile mode is present before the first page paint", async () => {
+  const account = await read("../account.html");
+  const store = await read("../store.html");
+  assert.match(account, /data-arftech-app-mode="mobile"/);
+  assert.match(store, /data-arftech-app-mode="mobile"/);
+});
