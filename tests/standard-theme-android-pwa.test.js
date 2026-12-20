@@ -55,7 +55,7 @@ test("offline fallback caches only a static notice and never caches customer or 
   const worker = await read("../service-worker.js");
   const offline = await read("../offline.html");
   assert.match(worker, /await cache\.add\(OFFLINE_PAGE\)/);
-  assert.match(worker, /request\\.mode === "navigate"/);
+  assert.match(worker, /request\.mode === "navigate"/);
   assert.match(worker, /url\.origin !== self\.location\.origin/);
   assert.match(worker, /url\.pathname\.startsWith\("\/api\/"\)/);
   assert.match(worker, /caches\.match\(OFFLINE_PAGE\)/);
