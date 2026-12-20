@@ -171,7 +171,7 @@
             headers: { "X-Guest-Address-Access": guestAddressToken() }
           });
           fillCustomerAddressForm(form, result.address || null);
-          note.textContent = "Your guest shipping address is ready. Make changes and save.";
+          note.textContent = "Your saved address is ready. Your guest delivery details are loaded; make changes and save.";
         } catch (guestError) {
           fillCustomerAddressForm(form, null);
           note.textContent = guestError.message || customerError.message || "Enter your delivery details to save an address.";
