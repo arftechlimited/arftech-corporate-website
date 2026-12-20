@@ -131,8 +131,16 @@ function setText(selector, value) {
   const element = document.querySelector(selector);
   if (element) element.textContent = value ?? "";
 }
+const CUSTOMER_LOCAL_AVATAR_KEY = "arftech:customer-avatar:device-local:v1";
+function getCustomerLocalAvatar() {
+  try {
+    const value = localStorage.getItem(CUSTOMER_LOCAL_AVATAR_KEY) || "";
+    return value.startsWith("data:image/") ? value : "";
+  } catch { return ""; }
+}
 function showAvatar(user) {
-  const src = user.image || user.picture || "";
+  // Customer-selected images stay in this browser and are never sent to the API.
+  const src = getCustomerLocalAvatar() || user.image || user.picture || "";
   const fallback = document.querySelector("#customer-avatar-fallback");
   const avatar = document.querySelector("#customer-avatar");
   if (avatar) {
@@ -151,6 +159,42 @@ function showAvatar(user) {
     if (src) { profileAvatar.src = src; profileAvatar.hidden = false; }
     else { profileAvatar.hidden = true; profileAvatar.removeAttribute("src"); }
   }
+  const clearButton = document.querySelector("#profile-avatar-clear");
+  if (clearButton) clearButton.hidden = !getCustomerLocalAvatar();
+}
+function bindCustomerLocalAvatar() {
+  const input = document.querySelector("#profile-avatar-file");
+  const clearButton = document.querySelector("#profile-avatar-clear");
+  if (!input || input.dataset.bound === "true") return;
+  input.dataset.bound = "true";
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      showSectionNote("#profile-note", "Choose a JPG, PNG or WebP photo no larger than 2 MB.", "error");
+      input.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        if (typeof reader.result !== "string" || !reader.result.startsWith("data:image/")) throw new Error("invalid_image");
+        localStorage.setItem(CUSTOMER_LOCAL_AVATAR_KEY, reader.result);
+        showAvatar(activeCustomerUser || {});
+        showSectionNote("#profile-note", "Your profile photo is saved on this device only. It has not been uploaded.", "success");
+      } catch {
+        showSectionNote("#profile-note", "This browser could not save the photo locally. Your profile details were not changed.", "error");
+      }
+    };
+    reader.onerror = () => showSectionNote("#profile-note", "The photo could not be read. Please choose another image.", "error");
+    reader.readAsDataURL(file);
+  });
+  clearButton?.addEventListener("click", () => {
+    try { localStorage.removeItem(CUSTOMER_LOCAL_AVATAR_KEY); } catch {}
+    input.value = "";
+    showAvatar(activeCustomerUser || {});
+    showSectionNote("#profile-note", "Your device-local profile photo has been removed.", "success");
+  });
 }
 function appendOrderSupportLink(card, category, reference) {
   const safeReference = String(reference || "").trim().slice(0, 120);
@@ -1359,6 +1403,8 @@ async function loadCustomerDataPlans() {
   } finally { if (refresh) refresh.disabled = false; }
 }
 document.querySelector("#data-plans-refresh")?.addEventListener("click", loadCustomerDataPlans);
+bindCustomerLocalAvatar();
+
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
