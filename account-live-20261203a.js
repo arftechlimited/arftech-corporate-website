@@ -152,6 +152,26 @@ function showAvatar(user) {
     else { profileAvatar.hidden = true; profileAvatar.removeAttribute("src"); }
   }
 }
+function appendOrderSupportLink(card, category, reference) {
+  const safeReference = String(reference || "").trim().slice(0, 120);
+  const subject = "ARFTECH support — " + String(category || "account").toUpperCase();
+  const body = [
+    "Hello ARFTECH Support,",
+    "",
+    "I need help with this " + String(category || "account") + " record.",
+    "Reference: " + (safeReference || "I do not have the reference"),
+    "",
+    "Please help me review this request.",
+    "",
+    "I will not include passwords, one-time codes, BVN, NIN or other sensitive identity information in this email.",
+  ].join("\n");
+  const link = document.createElement("a");
+  link.className = "dash-link account-order-support";
+  link.href = "mailto:info@arftech.com.ng?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  link.textContent = "Get help with this " + (category === "store order" ? "order" : "service");
+  link.setAttribute("aria-label", "Email ARFTECH support about " + (safeReference || category || "this record"));
+  card.append(link);
+}
 function renderOrders(orders, append = false, serviceOrders = []) {
   const container = document.querySelector("#customer-orders");
   if (!append) container.replaceChildren();
@@ -200,6 +220,7 @@ function renderOrders(orders, append = false, serviceOrders = []) {
       const date = document.createElement("p");
       date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
       card.append(date);
+      appendOrderSupportLink(card, String(order.service_type || 'digital service'), order.request_id || order.provider_reference);
       container.append(card);
       continue;
     }
@@ -219,6 +240,7 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     const date = document.createElement("p");
     date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
     card.append(head, total, date);
+    appendOrderSupportLink(card, 'store order', order.order_number || order.id);
     if (Array.isArray(order.items) && order.items.length) {
       const list = document.createElement("ul");
       list.className = "account-order-items";
