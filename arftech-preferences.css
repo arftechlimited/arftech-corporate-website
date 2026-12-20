@@ -267,3 +267,27 @@ html[data-arf-theme="dark"] :is(button,a,[tabindex]):focus-visible{outline-color
  .site-header{max-width:100%}.site-header .menu-toggle{display:inline-flex!important}
  .site-header .nav{display:none}.site-header .nav.is-open,.site-header .nav.open{display:flex}
 }
+
+/* Installed Android app: retain a compact, readable catalogue even when the
+   browser's desktop-site preference has widened the reported viewport. */
+@media (display-mode:standalone) and (pointer:coarse){
+  .store-catalogue{padding:42px 14px 52px!important}
+  .store-section-heading{display:block!important;margin-bottom:22px}
+  .store-section-heading>p{margin-top:12px}
+  .store-category-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+  .store-category{min-width:0;min-height:42px;white-space:normal;overflow-wrap:anywhere}
+  .store-product-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .store-product-card{min-width:0;overflow:hidden}
+  .store-product-image{height:clamp(112px,32vw,176px)!important}
+  .store-product-copy{padding:11px!important}
+  .store-product-copy h3{font-size:14px!important;line-height:1.3}
+  .store-product-copy p{font-size:10px!important;line-height:1.55}
+  .store-product-bottom{align-items:flex-start;flex-wrap:wrap;gap:7px}
+  .store-product-actions{display:flex;flex-wrap:wrap;gap:6px}
+  .store-product-actions button,.store-product-actions a{min-height:38px}
+  .store-toolbar{align-items:flex-start;flex-direction:column;gap:9px}
+  .store-sort-control{width:100%;justify-content:space-between}
+  .store-sort-control select{max-width:68%;min-height:40px}
+  .store-enquiry-section{grid-template-columns:minmax(0,1fr)!important;gap:20px}
+  .store-form-row{grid-template-columns:minmax(0,1fr)!important}
+}
