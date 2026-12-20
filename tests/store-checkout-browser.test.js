@@ -486,3 +486,64 @@ test('browser E2E: guest saves a reusable shipping address and checkout shows th
   assert.match(await page.locator('[data-checkout-address-text]').innerText(),/18 Updated Guest Road/)
   await page.close()
 })
+
+test('browser E2E: signed-in customer can select and update a saved address-book entry', async () => {
+  const page = await browser.newPage()
+  const first = {id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',recipient:'Customer One',email:'one@example.com',phone:'08011111111',line1:'1 First Road',city:'Abuja',state:'FCT',lga:'Abuja Municipal',postalCode:'',deliveryNote:'',isDefault:true}
+  const second = {id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',recipient:'Customer Two',email:'two@example.com',phone:'08022222222',line1:'2 Second Road',city:'Kano',state:'Kano',lga:'Kano Municipal',postalCode:'',deliveryNote:'',isDefault:false}
+  let addresses=[first,second]
+  const calls=[]
+  await page.route('https://catalogue-api.arftech.com.ng/**', route =>
+    route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
+  await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
+    route.fulfill({status:200,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"customer-e2e-token"}}'}))
+  await page.route('https://api.arftech.com.ng/**', async route => {
+    const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
+    if(method==='OPTIONS') {
+      await route.fulfill({status:204,headers:{
+        'access-control-allow-origin':req.headers().origin || 'http://127.0.0.1',
+        'access-control-allow-methods':'GET,POST,PATCH,DELETE,OPTIONS',
+        'access-control-allow-headers':'authorization,content-type,x-guest-address-access,x-guest-order-access',
+      }});return
+    }
+    if(path==='/api/store/checkout/status') {
+      await route.fulfill({status:200,contentType:'application/json',body:'{"guestEnabled":true,"walletEnabled":true,"available":true}'});return
+    }
+    if(path==='/api/customer/shipping-addresses') {
+      calls.push({method,authorization:req.headers().authorization,body:req.postDataJSON?.()})
+      if(method==='GET') {
+        await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({addresses})});return
+      }
+      if(method==='POST') {
+        const address={...req.postDataJSON().address,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',isDefault:true}
+        addresses=[{...address},...addresses.map(item=>({...item,isDefault:false}))]
+        await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({address})});return
+      }
+    }
+    const match=path.match(/^\/api\/customer\/shipping-addresses\/([0-9a-f-]{36})$/i)
+    if(match && method==='PATCH') {
+      const body=req.postDataJSON(),id=match[1]
+      addresses=addresses.map(item=>item.id===id?{...item,...body.address,isDefault:body.isDefault===true}:({...item,isDefault:false}))
+      const address=addresses.find(item=>item.id===id)
+      calls.push({method,authorization:req.headers().authorization,body})
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({address})});return
+    }
+    await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_customer_address_request"}'})
+  })
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({status:200,body:''}))
+  await page.route('https://fonts.gstatic.com/**', route => route.fulfill({status:200,body:''}))
+  await page.goto(base+'/store.html')
+  await page.getByRole('button',{name:'Update your shipping address'}).click()
+  const selector=page.locator('[data-saved-address-form] select[name="savedAddressId"]')
+  await selector.waitFor()
+  await page.waitForFunction(() => document.querySelectorAll('[data-saved-address-form] select[name="savedAddressId"] option').length===3)
+  await selector.selectOption(second.id)
+  assert.equal(await page.locator('[data-saved-address-form] input[name="recipient"]').inputValue(),'Customer Two')
+  await page.locator('[data-saved-address-form] input[name="line1"]').fill('22 Updated Second Road')
+  await page.locator('[data-saved-address-form] button[type="submit"]').click()
+  await page.waitForFunction(() => !document.querySelector('.store-address-dialog')?.open)
+  assert.equal(calls.some(call=>call.method==='PATCH' && call.authorization==='Bearer customer-e2e-token'),true)
+  assert.equal(addresses.find(item=>item.id===second.id).line1,'22 Updated Second Road')
+  assert.equal(addresses.find(item=>item.id===second.id).isDefault,true)
+  await page.close()
+})
