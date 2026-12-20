@@ -6,6 +6,7 @@ on:
     paths:
       - "manifest.webmanifest"
       - "service-worker.js"
+      - "offline.html"
       - "arftech-pwa-install.js"
       - "arftech-pwa-install.css"
       - "assets/arftech-pwa-icon.svg"
@@ -51,9 +52,15 @@ jobs:
             grep -q 'arftech-pwa-install.js' "$file"
           done
 
-      - name: Protect live transaction requests from service-worker caching
+      - name: Allow only a static offline navigation fallback
         run: |
-          if grep -E 'addEventListener.*fetch|caches|respondWith' service-worker.js; then
-            echo "Unexpected request interception or caching found in the PWA service worker."
+          grep -q 'request.mode !== "navigate"' service-worker.js
+          grep -q 'url.origin !== self.location.origin' service-worker.js
+          grep -q 'url.pathname.startsWith("/api/")' service-worker.js
+          grep -q 'await cache.add(OFFLINE_PAGE)' service-worker.js
+          grep -q 'caches.match(OFFLINE_PAGE)' service-worker.js
+          test -s offline.html
+          if grep -E 'cache\\.(put|addAll)|cache\\.addAll' service-worker.js; then
+            echo "Only the single static offline page may be cached."
             exit 1
           fi
