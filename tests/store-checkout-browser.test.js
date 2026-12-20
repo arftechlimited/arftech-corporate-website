@@ -547,3 +547,27 @@ test('browser E2E: signed-in customer can select and update a saved address-book
   assert.equal(addresses.find(item=>item.id===second.id).isDefault,true)
   await page.close()
 })
+
+
+test('browser E2E: customer Store stays in a phone-width layout from compact phones to wide displays', async () => {
+  const page = await openStore({openCart:false})
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({width,height:900})
+    const metrics = await page.evaluate(() => ({
+      mode: document.documentElement.dataset.arftechAppMode,
+      viewport: document.querySelector('meta[name="viewport"]')?.content || '',
+      bodyWidth: Math.round(document.body.getBoundingClientRect().width),
+      bodyMaxWidth: getComputedStyle(document.body).maxWidth,
+      documentWidth: document.documentElement.clientWidth,
+      documentScrollWidth: document.documentElement.scrollWidth,
+      productColumns: getComputedStyle(document.querySelector('.store-product-grid')).gridTemplateColumns
+    }))
+    assert.equal(metrics.mode,'mobile', 'mobile mode should remain active at viewport '+width)
+    assert.match(metrics.viewport,/width=device-width.*viewport-fit=cover/)
+    assert.equal(metrics.bodyMaxWidth,'520px')
+    assert.ok(metrics.bodyWidth <= Math.min(width,520)+1, 'app width must fit viewport '+width)
+    assert.ok(metrics.documentScrollWidth <= metrics.documentWidth+1, 'no horizontal page overflow at viewport '+width)
+    assert.equal(metrics.productColumns.split(' ').length,2, 'Store keeps a two-column product layout at viewport '+width)
+  }
+  await page.close()
+})
