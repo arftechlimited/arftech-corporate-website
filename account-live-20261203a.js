@@ -973,7 +973,7 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
     let order = result.order || {};
     // A supplier-accepted request may remain processing after the initial POST.
     // Poll only the authenticated order-status endpoint; never submit the purchase again.
-    if (!["success", "failed"].includes(order.status)) {
+    if (!["success", "failed", "unknown"].includes(order.status)) {
       for (let attempt = 0; attempt < 12; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 5000));
         try {
@@ -995,8 +995,11 @@ document.querySelector("#airtime-purchase-form")?.addEventListener("submit", asy
       sessionStorage.removeItem(requestStorageKey);
       showSectionNote("#airtime-purchase-note", result.message || "The airtime request was not completed. Your wallet reservation was released.", "error");
       await loadCustomerWallet();
+    } else if (order.status === "unknown") {
+      showSectionNote("#airtime-purchase-note", result.message || "Airtime delivery could not be confirmed. Your wallet reservation has been released, so you have not been charged. Do not submit this purchase again automatically. Contact ARFTECH support if you need help checking the supplier outcome.", "error");
+      await loadCustomerWallet();
     } else {
-      showSectionNote("#airtime-purchase-note", "Arewa Smart is still processing this request. Your wallet amount remains reserved. Do not create a new purchase or change the recipient or amount. Returning to this same request will reuse its original reference and check its status.");
+      showSectionNote("#airtime-purchase-note", "Arewa Smart has not confirmed the outcome yet. Do not submit another purchase. This screen will keep the original request reference so its status can be checked again.");
       await loadCustomerWallet();
     }
   } catch (error) {
