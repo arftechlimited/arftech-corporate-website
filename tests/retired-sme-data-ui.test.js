@@ -6,7 +6,7 @@ const ui = await readFile(new URL("../customer-service-centre-20261204.js", impo
 const account = await readFile(new URL("../account-live-20261203a.js", import.meta.url), "utf8");
 
 test("SME Data is clearly marked unavailable during the Arewa migration", () => {
-  assert.match(ui, /SME Data is temporarily unavailable while the provider integration is moved to Arewa Smart/);
+  assert.match(ui, /SME Data is a separate service and remains unavailable until ARFTECH approves and publishes its transaction policy/);
   assert.match(ui, /Coming soon/);
   assert.doesNotMatch(ui, /Browse approved Regular and SME data plans/);
 });
