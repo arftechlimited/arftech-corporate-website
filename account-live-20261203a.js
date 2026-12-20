@@ -1819,13 +1819,11 @@ document.querySelector("#google-signin-button").addEventListener("click", async 
     const acceptance = document.querySelector("#signup-policy-acceptance");
     const checkbox = document.querySelector("#signup-policy-checkbox");
     if (ids.length) {
+      // Google is also used by returning customers. Never force a returning
+      // customer to re-accept before sign-in; record only an explicit choice.
       acceptance.hidden = false;
-      if (!checkbox?.checked) {
-        showNote("Please read the current customer policies and confirm your agreement before continuing with Google.", "error");
-        button.disabled = false;
-        return;
-      }
-      localStorage.setItem(PENDING_GOOGLE_POLICY_KEY, JSON.stringify(ids));
+      if (checkbox?.checked) localStorage.setItem(PENDING_GOOGLE_POLICY_KEY, JSON.stringify(ids));
+      else localStorage.removeItem(PENDING_GOOGLE_POLICY_KEY);
     }
     showNote("Connecting to Google…");
     await ensureAuthReady();
