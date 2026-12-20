@@ -103,22 +103,21 @@
     let actions=$("#customer-service-actions");
     if(!actions){
       actions=make("div",{id:"customer-service-actions",class:"customer-service-actions","aria-label":"Quick purchase actions"});
-      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Cheaper Data","Browse approved Regular and SME data plans","⌁"],["bvn","BVN","Verification and related requests","ID"],["nin","NIN","Verification and related requests","ID"],["utility","Utility","Electricity and cable TV","ϟ"],["education","Education","Education PINs and learning services","ED"]];
+      const definitions=[["airtime","Airtime","Buy mobile credit","↗"],["data","Cheaper Data","Browse approved Regular data plans","⌁"],["bvn","BVN","Verification and related requests","ID"],["nin","NIN","Verification and related requests","ID"],["utility","Utility","Electricity and cable TV","ϟ"],["education","Education","Education PINs and learning services","ED"]];
       definitions.forEach(([key,label,detail,icon])=>{
         const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
         const copy=make("span");copy.append(make("strong",{},label),make("small",{},detail));button.append(copy);
-        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose MTN, Airtel, Glo or 9mobile to browse approved Regular and SME data plans and review your purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
+        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose MTN, Airtel, Glo or 9mobile to browse approved Regular data plans and review your purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
         if(key==="airtime"){
           const section=$("#airtime-purchase");
           if(section)d.append(section);
         }else if(key==="data"){
-          const smeScreen=make("section",{id:"sme-data-catalogue-screen",class:"sme-data-catalogue-screen"});
+          const smeScreen=make("section",{class:"sme-data-catalogue-screen"});
           smeScreen.append(make("h3",{},"SME Data"));
-          smeScreen.append(make("p",{class:"customer-category-intro"},"Browse available SME data plans. Plans awaiting an approved ARFTECH price are shown as Price pending and cannot be purchased yet. Only classified SME plans are shown here."));
-          const smeGrid=make("div",{id:"sme-data-network-catalogues","aria-live":"polite"});
-          smeGrid.append(make("p",{class:"customer-category-note"},"Loading MTN, Airtel, Glo and 9mobile SME plans…"));
-          smeScreen.append(smeGrid);
+          smeScreen.append(make("p",{class:"customer-category-intro"},"SME Data is temporarily unavailable while the provider integration is moved to Arewa Smart. Regular data plans remain available below. No request or wallet charge will be made for SME Data at this time."));
+          const smeStatus=make("span",{class:"customer-category-status"},"Coming soon");
+          smeScreen.append(smeStatus);
           d.append(smeScreen);
           const section=$("#data-purchase");
           if(section){
@@ -202,9 +201,6 @@
         }
         button.addEventListener("click",()=>{
           d.showModal();
-          if(key==="data"){
-            document.dispatchEvent(new Event("arftech:sme-data-open"));
-          }
           if(key==="nin"||key==="bvn")loadIdentityPrices(d,key);
         });
         actions.append(button);

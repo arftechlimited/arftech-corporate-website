@@ -1337,11 +1337,6 @@ async function loadCustomerDataPlans() {
   } finally { if (refresh) refresh.disabled = false; }
 }
 document.querySelector("#data-plans-refresh")?.addEventListener("click", loadCustomerDataPlans);
-document.addEventListener("arftech:sme-data-open", () => {
-  const smeGrid = document.querySelector("#sme-data-network-catalogues");
-  if (smeGrid && smeGrid.dataset.loaded !== "true") loadCustomerDataPlans();
-});
-
 document.querySelector("#customer-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = document.querySelector("#profile-save");
