@@ -11,7 +11,10 @@ test("theme and language are independent persisted preferences", () => {
   assert.match(script, /preferences\.theme\s*=\s*link\.dataset\.themeOption/);
   assert.match(script, /preferences\.language\s*=\s*link\.dataset\.languageOption/);
   assert.match(script, /localStorage\.setItem/);
-  assert.match(script, /\["system", "light", "dark"\]/);
+  assert.match(script, /\["light", "dark"\]/);
+  assert.match(script, /const defaults = \{ theme: "light", language: "en" \}/);
+  assert.match(script, /stored\.theme === "dark" \|\| stored\.theme === "light" \? stored\.theme : defaults\.theme/);
+  assert.doesNotMatch(script, /prefers-color-scheme|theme:\s*"system"|data-theme-option="system"/);
   for (const code of ["en","fr","ha","yo","ig","ar"]) assert.match(script, new RegExp('\\["'+code+'",'));
 });
 
@@ -127,21 +130,13 @@ test("mobile preference controls clear the bottom-right PWA install action", () 
 });
 
 
-test("System theme follows live operating-system appearance changes without overriding manual choices", () => {
-  assert.match(script, /const systemTheme = window\.matchMedia\("\(prefers-color-scheme: dark\)"\)/);
-  assert.match(script, /if \(preferences\.theme === "system"\) applyTheme\(\)/);
-  assert.match(script, /systemTheme\.addEventListener\("change", onSystemThemeChange\)/);
-  assert.match(script, /systemTheme\.addListener\(onSystemThemeChange\)/);
+test("Light is the first-visit default and Dark requires an explicit customer choice", () => {
+  assert.ok(script.includes('const defaults = { theme: "light", language: "en" }'));
+  assert.ok(script.includes('const dark = preferences.theme === "dark";'));
+  assert.ok(script.includes('preferences.theme = link.dataset.themeOption'));
+  assert.ok(!script.includes("prefers-color-scheme"));
+  assert.ok(!script.includes('data-theme-option="system"'));
 });
-
-
-test("System appearance changes are registered once with modern and legacy browser support", () => {
-  const modern = script.match(/systemTheme\.addEventListener\("change", onSystemThemeChange\)/g) || [];
-  const legacy = script.match(/systemTheme\.addListener\(onSystemThemeChange\)/g) || [];
-  assert.equal(modern.length + legacy.length, 2, "one modern listener and one legacy fallback should be present");
-  assert.doesNotMatch(script, /window\.matchMedia\("\(prefers-color-scheme: dark\)"\)\.addEventListener/);
-});
-
 
 test("shared corporate navigation and page headings are translated in every additional language", () => {
   const phrases = ["Home","About ARFTECH","Our approach","Services","Contact","Quick links","Open navigation","Close navigation","Technology for what comes next.","Designed with purpose. Built for possibility.","WHO WE ARE","WHAT WE DO","GET IN TOUCH"];
@@ -287,6 +282,6 @@ test("customer pages load refreshed shared language and theme assets", async () 
   for (const path of ["unique-services.html", "store.html"]) {
     const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
     assert.match(html, /arftech-preferences\.css\?v=20261220c/, path + " loads refreshed preference styles");
-    assert.match(html, /arftech-preferences\.js\?v=20261220d/, path + " loads refreshed preference translations");
+    assert.ok(html.includes("arftech-preferences.js?v=20261220e"), path + " loads refreshed preference translations");
   }
 });
