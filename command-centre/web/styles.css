@@ -404,3 +404,17 @@
  .promo-admin-actions{align-items:flex-start;flex-wrap:wrap}
 }
 @media(max-width:360px){.promo-admin-row-actions button{flex:1 1 auto}}
+
+/* Customer policy review workspace */
+.customer-policy-row{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px 0;border-bottom:1px solid #29352d}
+.customer-policy-row:last-child{border-bottom:0}
+.customer-policy-row>b,.customer-policy-row>div>b{display:block;color:#e8efe9;font-size:12px}
+.customer-policy-row small{display:block;margin-top:5px;color:#9aa79e;font-size:10px}
+.customer-policy-row p{color:#b5c1b8;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.policy-content-preview{margin:10px 0;color:#c7d2c9;font-size:11px}
+.policy-content-preview summary{cursor:pointer;color:#a9c8ac}
+.policy-content-preview pre{max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101612;border:1px solid #303d33;border-radius:7px;padding:13px;color:#dce6dd;font:11px/1.65 ui-monospace,SFMono-Regular,monospace}
+.customer-policy-editor{padding:12px;background:#151d17;border:1px solid #2e3b31;border-radius:8px}
+.customer-policy-editor textarea,.admin-form textarea{width:100%;min-width:0;resize:vertical;background:#101612;border:1px solid #3a473e;border-radius:6px;padding:10px;color:#e9f0ea;font:inherit;font-size:11px;line-height:1.55}
+.customer-policy-editor label:has(textarea){grid-column:1/-1}
+@media(max-width:700px){.customer-policy-editor{grid-template-columns:minmax(0,1fr)}.customer-policy-editor label,.customer-policy-editor button{grid-column:1/-1}.policy-content-preview pre{max-height:280px}}
