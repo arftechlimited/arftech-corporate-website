@@ -12,7 +12,7 @@ const customerId = "customer-user-123";
 const locationId = "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554";
 const idempotencyKey = "a".repeat(64);
 
-function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true } = {}) {
+function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true, dispatchState = "FCT", dispatchCity = "Zuba", dispatchPoint = "Zuba depot", dispatchFreeShipping = true } = {}) {
   let stock = 8;
   let locationStock = locationStockInitial;
   const reservations = new Map<string, Record<string, unknown>>();
@@ -22,7 +22,7 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1800.00", loc
         if (sql.includes("SELECT p.id,p.name,p.price::text")) {
           return { rows: [{ id: productId, name: "Test product", price: productPrice, stock_quantity: stock }] };
         }
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("lower(state) IN")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: "FCT", city: "Zuba", stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot", free_shipping: true }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE product_id=$1::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: dispatchState, city: dispatchCity, stock_location: dispatchCity + " Warehouse", dispatch_point: dispatchPoint, free_shipping: dispatchFreeShipping }] };
         if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: explicitLocationState, city: explicitLocationCity, stock_location: explicitLocationCity === "Zuba" ? "Zuba Warehouse" : "Warehouse A", dispatch_point: explicitDispatchPoint, free_shipping: explicitFreeShipping }] };
         if (sql.includes("UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2")) { locationStock -= Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_product_locations") && sql.includes("SET stock_quantity=stock_quantity+$2")) { locationStock += Number(values[1]); return { rows: [] }; }
@@ -248,6 +248,32 @@ test("guest reservation selects the authorised Zuba dispatch location when locat
     assert.equal(body.locationSnapshot.dispatchPoint, "Zuba depot");
     assert.equal(body.locationSnapshot.freeShipping, true);
     assert.equal(state.getLocationStock(), 5);
+    assert.equal(state.getStock(), 8);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+test("guest reservation selects a verified stocked dispatch location outside FCT", async () => {
+  const state = fakeDatabase({
+    dispatchState: "Kaduna", dispatchCity: "Zaria",
+    dispatchPoint: "Zaria dispatch centre", dispatchFreeShipping: false,
+  });
+  const { server, url } = await start(state.db);
+  try {
+    const response = await fetch(url + "/api/internal/stock/reservations", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-arftech-stock-service-secret": secret },
+      body: JSON.stringify({ action: "reserve", productId, orderReference: orderId,
+        idempotencyKey: "1".repeat(64), guestTokenHash: "2".repeat(64), quantity: 2 }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { locationId: string; unitPrice: string; locationSnapshot: { state: string; city: string; dispatchPoint: string; freeShipping: boolean } };
+    assert.equal(body.locationId, locationId);
+    assert.equal(body.unitPrice, "1800.00");
+    assert.equal(body.locationSnapshot.state, "Kaduna");
+    assert.equal(body.locationSnapshot.city, "Zaria");
+    assert.equal(body.locationSnapshot.dispatchPoint, "Zaria dispatch centre");
+    assert.equal(body.locationSnapshot.freeShipping, false);
+    assert.equal(state.getLocationStock(), 4);
     assert.equal(state.getStock(), 8);
   } finally { server.close(); await once(server, "close"); }
 });
