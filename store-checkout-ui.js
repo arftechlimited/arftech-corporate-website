@@ -234,6 +234,7 @@
               method:"POST", body:JSON.stringify({address:shipping_address,isDefault:true})
             });
         state.customerAddresses = (await request("/api/customer/shipping-addresses")).addresses || [];
+        localStorage.setItem("arftech-customer-address-book-managed", "1");
         const selector = form.elements.namedItem("savedAddressId");
         selector.innerHTML = '<option value="">Add a new address</option>' + state.customerAddresses.map(address =>
           '<option value="' + escapeHTML(address.id) + '">' + escapeHTML([address.recipient,address.line1,address.city,address.state].filter(Boolean).join(" · ")) +
