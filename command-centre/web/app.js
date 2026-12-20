@@ -2434,3 +2434,54 @@ document.addEventListener("click",async event=>{
  const status=event.target.closest("[data-promo-status]");if(status){status.disabled=true;try{const p=promotionalPostCache.find(x=>x.id===status.dataset.promoStatus);if(p){await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"PATCH",body:JSON.stringify({...p,status:status.dataset.nextStatus})});await loadPromotionalPosts();}}catch(error){alert(error.message);}finally{status.disabled=false;}return;}
  const del=event.target.closest("[data-promo-delete]");if(del){const p=promotionalPostCache.find(x=>x.id===del.dataset.promoDelete);if(!p||!confirm("Delete this promotional post?"))return;del.disabled=true;try{await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"DELETE"});await loadPromotionalPosts();}catch(error){alert(error.message);}finally{del.disabled=false;}}
 });
+
+
+let managedCustomerCurrentId=null;
+let managedCustomerQuery="";
+function customerManagementView(){
+ return '<div class="admin-toolbar"><div><div class="eyebrow">CUSTOMER OPERATIONS · RESTRICTED</div><h2>Customer directory</h2><p class="panel-sub">Review customer accounts, fraud flags and access status. Deactivation does not erase payment or wallet records.</p></div><button class="secondary-button" id="refreshManagedCustomers" type="button">Refresh</button></div>'+
+ '<section class="panel"><form id="managedCustomerSearch" class="admin-form"><label>Search name, email or phone<input name="q" maxlength="100" placeholder="Search registered customers"></label><button class="primary-button" type="submit">Search customers</button><span id="managedCustomerStatus" class="form-feedback" role="status"></span></form></section>'+
+ '<section class="panel directory-panel"><div class="directory-heading"><h3>Registered customers</h3><span id="managedCustomerCount">Loading…</span></div><div id="managedCustomerRows" class="customer-address-records"><div class="empty-state">Loading customer accounts…</div></div></section>'+
+ '<section class="panel" id="managedCustomerDetail" hidden></section>';
+}
+async function loadManagedCustomers(){
+ const target=$("#managedCustomerRows");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading registered customer accounts…</div>';
+ try{
+  const params=new URLSearchParams({limit:"100"});if(managedCustomerQuery)params.set("q",managedCustomerQuery);
+  const data=await api("/api/admin/customers?"+params.toString());
+  const rows=Array.isArray(data.customers)?data.customers:[];
+  $("#managedCustomerCount").textContent=rows.length+" accounts";
+  target.innerHTML=rows.length?'<table class="user-table"><thead><tr><th>Customer</th><th>Contact</th><th>Account</th><th>Fraud review</th><th></th></tr></thead><tbody>'+rows.map(row=>'<tr><td><b>'+esc(row.name||"Customer")+'</b><small>'+esc(row.customer_id)+'</small></td><td>'+esc(row.email||"—")+'<small>'+esc(row.phone_number||"No phone")+'</small></td><td><span class="work-status '+esc(row.account_status||"active")+'">'+esc((row.account_status||"active").toUpperCase())+'</span></td><td>'+(row.fraud_flagged?'<span class="work-priority high">FLAGGED</span>':'—')+'</td><td><button class="small-button" type="button" data-managed-customer="'+esc(row.customer_id)+'">View</button></td></tr>').join("")+'</tbody></table>':'<div class="empty-state">No registered customers match this search.</div>';
+ }catch(error){target.innerHTML='<div class="empty-state">Customer records are temporarily unavailable. Check the secure staff session and platform connection.</div>';$("#managedCustomerCount").textContent="Unavailable";$("#managedCustomerStatus").textContent=error.message;}
+}
+async function openManagedCustomer(id){
+ managedCustomerCurrentId=id;const panel=$("#managedCustomerDetail");if(!panel)return;
+ panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading customer profile and administrative history…</div>';
+ try{
+  const data=await api("/api/admin/customers/"+encodeURIComponent(id));const customer=data.customer||{};
+  panel.innerHTML='<div class="directory-heading"><h3>Customer profile</h3><button class="small-button" id="closeManagedCustomer" type="button">Close</button></div>'+
+   '<div class="customer-address-record"><h3>'+esc(customer.name||"Customer")+'</h3><p>'+esc(customer.email||"—")+' · '+esc(customer.phone_number||"No phone")+'</p><p>Account: <b>'+esc(customer.account_status||"active")+'</b> · Fraud flag: <b>'+(customer.fraud_flagged?"Flagged":"Clear")+'</b></p>'+
+   (customer.account_status_reason?'<p>Account note: '+esc(customer.account_status_reason)+'</p>':'')+(customer.fraud_flag_reason?'<p>Fraud note: '+esc(customer.fraud_flag_reason)+'</p>':'')+'</div>'+
+   '<form id="managedCustomerActionForm" class="admin-form"><label>Reason for this action<textarea name="reason" rows="2" maxlength="500" minlength="5" required placeholder="Enter the verified reason. This is recorded in the audit history."></textarea></label><div class="admin-actions">'+
+   '<button class="small-button" name="action" value="'+(customer.account_status==="suspended"?"REACTIVATE":"SUSPEND")+'" type="submit">'+(customer.account_status==="suspended"?"Reactivate account":"Suspend account")+'</button>'+
+   '<button class="small-button" name="action" value="'+(customer.fraud_flagged?"CLEAR_FRAUD_FLAG":"FLAG_FRAUD")+'" type="submit">'+(customer.fraud_flagged?"Clear fraud flag":"Flag suspected fraud")+'</button>'+
+   '<button class="small-button" name="action" value="DEACTIVATE" type="submit">Deactivate account</button></div><span id="managedCustomerActionStatus" class="form-feedback" role="status"></span></form>'+
+   '<h3>Administrative history</h3>'+(Array.isArray(data.history)&&data.history.length?data.history.map(e=>'<p class="panel-sub">'+esc(e.action)+' · '+esc(e.reason)+' · '+esc(e.actor)+' · '+esc(new Date(e.created_at).toLocaleString())+'</p>').join(""):'<div class="empty-state">No administrative actions recorded.</div>');
+ }catch(error){panel.innerHTML='<div class="empty-state">Customer profile is temporarily unavailable.</div>';}
+}
+document.addEventListener("submit",async event=>{
+ const form=event.target;
+ if(form?.id==="managedCustomerSearch"){event.preventDefault();managedCustomerQuery=String(new FormData(form).get("q")||"").trim();loadManagedCustomers();return;}
+ if(form?.id==="managedCustomerActionForm"){
+  event.preventDefault();const action=event.submitter?.value;const reason=String(new FormData(form).get("reason")||"").trim();if(!action)return;
+  const status=$("#managedCustomerActionStatus");status.textContent="Saving authorised action…";form.querySelectorAll("button").forEach(b=>b.disabled=true);
+  try{await api("/api/admin/customers/"+encodeURIComponent(managedCustomerCurrentId)+"/actions",{method:"POST",body:JSON.stringify({action,reason})});await openManagedCustomer(managedCustomerCurrentId);await loadManagedCustomers();}
+  catch(error){status.textContent=error.message;form.querySelectorAll("button").forEach(b=>b.disabled=false);}
+ }
+});
+document.addEventListener("click",event=>{
+ const open=event.target.closest?.("[data-managed-customer]");if(open){openManagedCustomer(open.dataset.managedCustomer);return;}
+ if(event.target.closest?.("#refreshManagedCustomers")){loadManagedCustomers();return;}
+ if(event.target.closest?.("#closeManagedCustomer")){$("#managedCustomerDetail").hidden=true;managedCustomerCurrentId=null;}
+});
