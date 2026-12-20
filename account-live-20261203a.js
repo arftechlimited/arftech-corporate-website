@@ -1453,6 +1453,10 @@ async function syncCustomerIdentity(user) {
   await Promise.allSettled([orderTask, profileTask, walletTask]);
   await verifyWalletFundingReturn();
 }
+let activeCustomerUser = null;
+let lastDashboardResumeSync = 0;
+let dashboardResumeSyncInFlight = false;
+
 async function refreshSession() {
   showView("restoring");
   const retry = document.querySelector("#session-restore-retry");
@@ -1467,7 +1471,8 @@ async function refreshSession() {
       "Session check is taking longer than expected. Please try again.",
     );
     const user = result?.data?.user || result?.data?.session?.user || null;
-    if (!user) { showView("signin"); return; }
+    if (!user) { activeCustomerUser = null; showView("signin"); return; }
+    activeCustomerUser = user;
     if (sessionStorage.getItem("arftech-wallet-store-return") === "1") {
       sessionStorage.removeItem("arftech-wallet-store-return");
       window.location.replace("/store");
@@ -1492,6 +1497,26 @@ async function refreshSession() {
   }
 }
 document.querySelector("#session-restore-retry")?.addEventListener("click", () => refreshSession());
+
+// Revalidate read-only dashboard summaries when an installed PWA or browser tab
+// returns to the foreground. Mutating actions are never replayed automatically.
+async function refreshDashboardAfterResume() {
+  if (!activeCustomerUser || document.visibilityState === "hidden" || dashboardResumeSyncInFlight) return;
+  const now = Date.now();
+  if (now - lastDashboardResumeSync < 30000) return;
+  lastDashboardResumeSync = now;
+  dashboardResumeSyncInFlight = true;
+  try {
+    await Promise.allSettled([loadCustomerWallet(), loadCustomerOrders()]);
+  } finally {
+    dashboardResumeSyncInFlight = false;
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void refreshDashboardAfterResume();
+});
+window.addEventListener("pageshow", () => { void refreshDashboardAfterResume(); });
+window.addEventListener("focus", () => { void refreshDashboardAfterResume(); });
 
 
 let pendingVerificationEmail = "";
