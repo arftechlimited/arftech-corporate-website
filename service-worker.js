@@ -44,7 +44,12 @@ async function fetchStaticAsset(request) {
 
   try {
     const response = await fetch(request, { signal: controller.signal });
-    if (response.ok && response.type === "basic" && !response.headers.has("set-cookie")) {
+    const cacheControl = response.headers.get("cache-control") || "";
+    const vary = response.headers.get("vary") || "";
+    const explicitlyPrivate = /(?:^|,)\\s*(?:private|no-store)(?:\\s|,|$)/i.test(cacheControl);
+    const variesByCookie = /(?:^|,)\\s*cookie\\s*(?:,|$)/i.test(vary);
+    if (response.ok && response.type === "basic" &&
+        !response.headers.has("set-cookie") && !explicitlyPrivate && !variesByCookie) {
       await cache.put(request, response.clone());
       await trimAssetCache(cache);
     }
@@ -81,7 +86,9 @@ self.addEventListener("fetch", (event) => {
 
   // Network-first for static resources keeps deployments fresh; a bounded
   // cached copy is used only when the connection fails or is too slow.
-  if (STATIC_DESTINATIONS.has(request.destination)) {
+  const publicImagePath = /^\\/(?:assets|icons)\\//.test(url.pathname);
+  if (STATIC_DESTINATIONS.has(request.destination) &&
+      (request.destination !== "image" || publicImagePath)) {
     event.respondWith(fetchStaticAsset(request));
   }
 });
