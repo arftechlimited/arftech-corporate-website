@@ -152,7 +152,7 @@ export function createCatalogueStockReservationRouter(
                WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true FOR UPDATE`,[input.locationId,input.productId]);
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
-            unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
+            unitPrice=product.price; availableStock=Number(location.stock_quantity); locationId=location.id;
             locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};
           } else {
             // ARFTECH operations selects an active, stocked dispatch location anywhere
@@ -163,14 +163,14 @@ export function createCatalogueStockReservationRouter(
               `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping
                FROM public.catalogue_product_locations
                WHERE product_id=$1::uuid AND is_active=true
-                 AND stock_quantity > 0 AND unit_price > 0
+                 AND stock_quantity > 0
                  AND length(trim(state)) > 0 AND length(trim(city)) > 0
                  AND length(trim(stock_location)) > 0 AND length(trim(dispatch_point)) > 0
                ORDER BY stock_quantity DESC, state, city, id
                LIMIT 1 FOR UPDATE`,[input.productId]);
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('arftech_dispatch_location_unavailable'),{statusCode:409});
-            unitPrice=location.unit_price; availableStock=Number(location.stock_quantity); locationId=location.id;
+            unitPrice=product.price; availableStock=Number(location.stock_quantity); locationId=location.id;
             locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};;
           }
           // The actual dispatch location is authoritative for both price and stock.
