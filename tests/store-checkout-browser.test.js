@@ -496,7 +496,7 @@ test('browser E2E: signed-in customer can select and update a saved address-book
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products:[]})}))
   await page.route('https://esm.sh/@neondatabase/auth@latest?bundle', route =>
-    route.fulfill({status:200,contentType:'application/javascript',body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"customer-e2e-token"}}'}))
+    route.fulfill({status:200,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:'export function createInternalNeonAuth(){return {getJWTToken:async()=>"customer-e2e-token"}}'}))
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method()
     if(method==='OPTIONS') {
