@@ -1536,6 +1536,7 @@ window.addEventListener("focus", () => { void refreshDashboardAfterResume(); });
 
 
 let pendingVerificationEmail = "";
+let pendingRegistrationName = null;
 let pendingResetEmail = "";
 
 document.querySelector("#customer-auth-form").addEventListener("submit", async (event) => {
@@ -1545,10 +1546,18 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
   if (!button) return;
   const email = form.elements.email.value.trim();
   const password = form.elements.password.value;
-  const name = form.elements.name.value.trim();
   const mode = button.dataset.mode || "signin";
-  if (mode === "signup" && !name) {
-    showNote("Enter your full name to create an account.", "error");
+  const registrationName = {
+    first_name: String(form.elements.first_name?.value || "").trim(),
+    other_name: String(form.elements.other_name?.value || "").trim(),
+    surname: String(form.elements.surname?.value || "").trim(),
+  };
+  const name = [registrationName.first_name, registrationName.other_name, registrationName.surname].filter(Boolean).join(" ");
+  if (mode === "signup" &&
+      (registrationName.first_name.length < 2 || registrationName.first_name.length > 80 ||
+       registrationName.surname.length < 2 || registrationName.surname.length > 80 ||
+       (registrationName.other_name && (registrationName.other_name.length < 2 || registrationName.other_name.length > 80)))) {
+    showNote("Enter your first name and surname. Other name is optional.", "error");
     return;
   }
   button.disabled = true;
@@ -1561,6 +1570,8 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     if (result?.error) throw result.error;
     if (mode === "signup") {
       pendingVerificationEmail = email;
+      pendingRegistrationName = registrationName;
+      try { sessionStorage.setItem("arftech:pending-registration-name:v1", JSON.stringify(registrationName)); } catch {}
       setText("#verification-email-label", email);
       form.hidden = true;
       document.querySelector("#email-verification-form").hidden = false;
@@ -1605,8 +1616,19 @@ document.querySelector("#email-verification-form").addEventListener("submit", as
     document.querySelector("#customer-auth-form").hidden = false;
     document.querySelector("#account-links").hidden = false;
     pendingVerificationEmail = "";
-    showNote("Email verified. Signing you in…", "success");
+    showNote("Email verified. Completing your customer profile…", "success");
     await refreshSession();
+    if (pendingRegistrationName) {
+      await customerRequest("/api/customer/profile", {
+        method: "PUT",
+        body: pendingRegistrationName,
+      });
+      pendingRegistrationName = null;
+      try { sessionStorage.removeItem("arftech:pending-registration-name:v1"); } catch {}
+      showNote("Your email is verified and your customer profile is ready.", "success");
+    } else {
+      showNote("Email verified. You are signed in.", "success");
+    }
   } catch (error) {
     reportError(error);
   } finally {
