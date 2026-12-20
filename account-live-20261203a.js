@@ -1474,11 +1474,13 @@ async function syncCustomerIdentity(user) {
   try {
     const pendingGoogle = localStorage.getItem(PENDING_GOOGLE_POLICY_KEY);
     if (pendingGoogle) {
-      const ids = JSON.parse(pendingGoogle);
-      if (Array.isArray(ids) && ids.length) {
-        await customerRequest("/api/customer/policy-consents", {
+      const saved = JSON.parse(pendingGoogle);
+      const age = Date.now() - Number(saved?.savedAt || 0);
+      if (saved && Array.isArray(saved.ids) && age >= 0 && age <= 15 * 60 * 1000) {
+        const ids = saved.ids.filter(id => typeof id === "string");
+        if (ids.length) await customerRequest("/api/customer/policy-consents", {
           method: "POST",
-          body: { policyVersionIds: ids.filter(id => typeof id === "string"), source: "registration" },
+          body: { policyVersionIds: ids, source: "registration" },
         });
       }
       localStorage.removeItem(PENDING_GOOGLE_POLICY_KEY);
@@ -1822,7 +1824,7 @@ document.querySelector("#google-signin-button").addEventListener("click", async 
       // Google is also used by returning customers. Never force a returning
       // customer to re-accept before sign-in; record only an explicit choice.
       acceptance.hidden = false;
-      if (checkbox?.checked) localStorage.setItem(PENDING_GOOGLE_POLICY_KEY, JSON.stringify(ids));
+      if (checkbox?.checked) localStorage.setItem(PENDING_GOOGLE_POLICY_KEY, JSON.stringify({ ids, savedAt: Date.now() }));
       else localStorage.removeItem(PENDING_GOOGLE_POLICY_KEY);
     }
     showNote("Connecting to Google…");
@@ -1830,6 +1832,7 @@ document.querySelector("#google-signin-button").addEventListener("click", async 
     const result = await authClient.signIn.social({ provider: "google", callbackURL: window.location.origin + "/account.html" });
     if (result?.error) throw result.error;
   } catch (error) {
+    try { localStorage.removeItem(PENDING_GOOGLE_POLICY_KEY); } catch {}
     reportError(error);
     button.disabled = false;
   }
