@@ -4,15 +4,48 @@
   if (window.__arftechPwaInstallInitialized) return;
   window.__arftechPwaInstallInitialized = true;
 
+  const appRoute = /^\/(account|store|customer-dashboard-live)\.html$/.test(window.location.pathname);
   const isStandalone = () =>
     window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true;
   const isAndroid = /android/i.test(window.navigator.userAgent || "");
+
+  // The customer app is deliberately phone-shaped even when a browser asks
+  // for a desktop site or is opened on a wide tablet/desktop display.
+  if (appRoute) {
+    document.documentElement.dataset.arftechAppMode = "mobile";
+    const viewport = document.querySelector('meta[name="viewport"]');
+    if (viewport) viewport.content = "width=device-width, initial-scale=1, viewport-fit=cover";
+  }
+
+  if (appRoute) {
+    let networkNotice = null;
+    let networkNoticeTimer = null;
+    const announceNetworkState = (online) => {
+      if (!networkNotice) {
+        networkNotice = document.createElement("div");
+        networkNotice.className = "arf-pwa-network-notice";
+        networkNotice.setAttribute("role", "status");
+        networkNotice.setAttribute("aria-live", "polite");
+        document.body.prepend(networkNotice);
+      }
+      window.clearTimeout(networkNoticeTimer);
+      networkNotice.textContent = online
+        ? "Your device is connected again. Check your order status before retrying any transaction."
+        : "Your device appears offline. Purchases are not queued or retried automatically.";
+      networkNotice.dataset.state = online ? "reconnected" : "offline";
+      networkNotice.hidden = false;
+      if (online) networkNoticeTimer = window.setTimeout(() => { networkNotice.hidden = true; }, 6500);
+    };
+    if (!navigator.onLine) announceNetworkState(false);
+    window.addEventListener("offline", () => announceNetworkState(false));
+    window.addEventListener("online", () => announceNetworkState(true));
+  }
+
+  // Only Android exposes the installable PWA prompt. Other devices still get
+  // the mobile customer layout, but retain their browser's native install flow.
   if (!isAndroid) return;
 
-  // Publish the web-app manifest and register its worker only on Android.
-  // Desktop browsers retain the normal responsive website, not an installable
-  // desktop app. The installed Android app launches in standalone portrait mode.
   if (!document.querySelector('link[rel="manifest"]')) {
     const manifest = document.createElement("link");
     manifest.rel = "manifest";
@@ -21,11 +54,7 @@
   }
 
   const standalone = isStandalone();
-  if (standalone) {
-    document.documentElement.dataset.arftechAppMode = "standalone";
-    const viewport = document.querySelector('meta[name="viewport"]');
-    if (viewport) viewport.content = "width=device-width, initial-scale=1, viewport-fit=cover";
-  }
+  if (standalone) document.documentElement.dataset.arftechAppMode = "mobile";
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
@@ -38,7 +67,6 @@
   if (standalone) return;
 
   let installPrompt = null;
-
   const button = document.createElement("button");
   button.type = "button";
   button.className = "arf-pwa-install-button";
@@ -89,7 +117,7 @@
     } else if (/android/i.test(ua)) {
       message.textContent = "In Chrome, open the three-dot menu and choose “Install app”. If that option is not shown, choose “Add to Home screen”.";
     } else {
-      message.textContent = "If your browser supports app installation, use its Install option in the address bar or browser menu. On Android, open this page in Google Chrome.";
+      message.textContent = "Use your browser's Install option if available. The ARFTECH customer pages remain in their phone layout.";
     }
     if (typeof dialog.showModal === "function") dialog.showModal();
     else window.alert(message.textContent);

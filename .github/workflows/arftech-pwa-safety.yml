@@ -9,6 +9,7 @@ on:
       - "offline.html"
       - "arftech-pwa-install.js"
       - "arftech-pwa-install.css"
+      - "arftech-pwa-mobile.css"
       - "assets/arftech-pwa-icon.svg"
       - "*.html"
       - ".github/workflows/arftech-pwa-safety.yml"
@@ -17,8 +18,10 @@ on:
     paths:
       - "manifest.webmanifest"
       - "service-worker.js"
+      - "offline.html"
       - "arftech-pwa-install.js"
       - "arftech-pwa-install.css"
+      - "arftech-pwa-mobile.css"
       - "assets/arftech-pwa-icon.svg"
       - "*.html"
       - ".github/workflows/arftech-pwa-safety.yml"
@@ -40,7 +43,7 @@ jobs:
 
       - name: Validate manifest and icon
         run: |
-          node -e "const fs=require('fs'); const m=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8')); if(m.start_url!=='/account.html'||m.scope!=='/'||m.display!=='standalone'||!Array.isArray(m.icons)||!m.icons.length) process.exit(1);"
+          node -e "const fs=require('fs'); const m=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8')); if(m.start_url!=='/account.html'||m.scope!=='/'||m.display!=='standalone'||m.orientation!=='portrait'||!Array.isArray(m.icons)||!m.icons.length) process.exit(1);"
           test -s assets/arftech-pwa-icon.svg
 
       - name: Verify customer pages include the PWA
@@ -50,22 +53,28 @@ jobs:
             grep -q 'arftech-pwa-install.css' "$file"
             grep -q 'arftech-pwa-install.js' "$file"
             if grep -q 'rel="manifest"' "$file"; then
-              echo "The manifest must be injected by the Android-only installer, not exposed to desktop pages."
+              echo "The manifest must be injected by the Android-only installer, not exposed in static desktop HTML."
               exit 1
             fi
           done
           grep -q 'manifest.rel = "manifest"' arftech-pwa-install.js
           grep -q 'if (!isAndroid) return' arftech-pwa-install.js
+          grep -q 'data-arftech-app-mode="mobile"' account.html
+          grep -q 'data-arftech-app-mode="mobile"' store.html
 
-      - name: Allow only a static offline navigation fallback
+      - name: Allow only bounded public static assets and offline navigation fallback
         run: |
-          grep -q 'request.mode !== "navigate"' service-worker.js
+          grep -q 'request.mode === "navigate"' service-worker.js
+          grep -q 'request.method !== "GET"' service-worker.js
           grep -q 'url.origin !== self.location.origin' service-worker.js
           grep -q 'url.pathname.startsWith("/api/")' service-worker.js
           grep -q 'await cache.add(OFFLINE_PAGE)' service-worker.js
           grep -q 'caches.match(OFFLINE_PAGE)' service-worker.js
+          grep -q 'STATIC_DESTINATIONS' service-worker.js
+          grep -q 'MAX_ASSET_ENTRIES = 80' service-worker.js
+          grep -q 'ASSET_TIMEOUT_MS = 3500' service-worker.js
+          grep -q 'explicitlyPrivate' service-worker.js
+          grep -q 'variesByCookie' service-worker.js
+          grep -q 'publicImagePath' service-worker.js
+          test "$(grep -c 'await cache.put(request, response.clone())' service-worker.js)" -eq 1
           test -s offline.html
-          if grep -E 'cache[.]put|cache[.]addAll' service-worker.js; then
-            echo "Only the single static offline page may be cached."
-            exit 1
-          fi
