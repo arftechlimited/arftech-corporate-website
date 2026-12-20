@@ -144,7 +144,7 @@ test("release restores stock once and is idempotent", async () => {
 });
 
 
-test("location reservation uses location price and release restores only that location", async () => {
+test("location reservation uses catalogue price and release restores only that location", async () => {
   const state = fakeDatabase({ explicitLocationState: "Katsina", explicitLocationCity: "Katsina", explicitDispatchPoint: "Katsina depot", explicitFreeShipping: false });
   const { server, url } = await start(state.db);
   const headers = { "content-type": "application/json", "x-arftech-stock-service-secret": secret };
