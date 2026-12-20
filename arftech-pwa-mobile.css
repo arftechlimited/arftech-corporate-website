@@ -163,3 +163,12 @@ html[data-arftech-app-mode="mobile"] :is(.account-order, .dash-stat, .dash-actio
 }
 .arf-pwa-network-notice[data-state="reconnected"] { background: #245a39; }
 .arf-pwa-network-notice[hidden] { display: none !important; }
+
+/* Keep fixed PWA controls aligned with the centred phone frame on wide displays. */
+html[data-arftech-app-mode="mobile"] .arf-pwa-install-button {
+  right: max(14px, calc((100vw - min(100vw, 520px)) / 2 + 14px));
+}
+html[data-arftech-app-mode="mobile"] .arftech-preferences {
+  left: max(8px, calc((100vw - min(100vw, 520px)) / 2 + 8px));
+  right: auto;
+}
