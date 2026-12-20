@@ -1356,7 +1356,6 @@ document.querySelector("#customer-profile-form").addEventListener("submit", asyn
       },
       cache: "no-store",
       body: JSON.stringify({
-        phone_number: document.querySelector("#profile-phone").value.trim(),
         country_code: document.querySelector("#profile-country").value.trim().toUpperCase(),
         preferred_currency: document.querySelector("#profile-currency").value,
       }),
