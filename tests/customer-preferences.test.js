@@ -233,3 +233,58 @@ test("customer dashboard overview and airtime journey phrases are covered by eve
     }
   }
 });
+
+test("customer account and Unique Services page copy is translated in every supported language", () => {
+  const phrases = [
+    "Restoring your secure ARFTECH session…",
+    "Checking whether you are already signed in.",
+    "Sign in or create your ARFTECH customer account. Use email and password or continue with Google. You can browse the Store and Services without signing in.",
+    "YOUR ACCOUNT AT A GLANCE",
+    "Loading verified balance…",
+    "Posted transactions",
+    "Figures update from your authenticated ARFTECH account. Money in/out reflects the transaction records loaded for this view, not an all-time accounting statement.",
+    "Purchase MTN, Airtel, Glo or 9mobile airtime using your available ARFTECH Wallet balance. Check the phone number before confirming.",
+    "View current MTN, Airtel, Glo and 9mobile data bundles and their live prices. Catalogue retrieval does not use wallet funds.",
+    "Find the service you need. You will review details before any purchase.",
+    "More ways to move.",
+    "Travel, dining, learning and local services — thoughtfully connected in one place.",
+    "What would you like to do?",
+    "Book a Flight",
+    "Plan Your Travel",
+    "Discover Restaurants",
+    "Digital Training & Certification",
+    "Careers & Opportunities",
+    "Find a Skilled Professional",
+    "My Requests & Bookings",
+    "These categories do not accept bookings, job applications, CV uploads or service requests yet. Existing digital products and services remain in ARFTECH Digital Services.",
+    "Unique Services will be introduced in phases, beginning with carefully selected services and locations."
+  ];
+  for (const language of ["fr", "ha", "yo", "ig", "ar"]) {
+    const start = script.lastIndexOf(`Object.assign(translations.${language}, {`);
+    const end = script.indexOf("\n  });", start);
+    assert.ok(start >= 0 && end > start, `customer page translations exist for ${language}`);
+    const section = script.slice(start, end);
+    for (const phrase of phrases) {
+      assert.ok(section.includes(JSON.stringify(phrase) + ":"), `${language} translates ${phrase}`);
+    }
+  }
+});
+
+test("Arabic RTL customer layout mirrors dashboard navigation and account content", () => {
+  for (const selector of [
+    'html[dir="rtl"] .dash-sidebar',
+    'html[dir="rtl"] .dash-nav a',
+    'html[dir="rtl"] .dash-action',
+    'html[dir="rtl"] .account-form',
+    'html[dir="rtl"] .account-order-items'
+  ]) assert.ok(css.includes(selector), "RTL rules include " + selector);
+  assert.match(script, /document\.documentElement\.dir\s*=\s*preferences\.language\s*===\s*"ar"\s*\?\s*"rtl"\s*:\s*"ltr"/);
+});
+
+test("customer pages load refreshed shared language and theme assets", async () => {
+  for (const path of ["unique-services.html", "store.html"]) {
+    const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
+    assert.match(html, /arftech-preferences\.css\?v=20261220a/, path + " loads refreshed preference styles");
+    assert.match(html, /arftech-preferences\.js\?v=20261220a/, path + " loads refreshed preference translations");
+  }
+});
