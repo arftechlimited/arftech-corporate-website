@@ -74,7 +74,7 @@ function setView(key){
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
  else if(key==="customer-management"){ view.innerHTML=customerManagementView(); loadManagedCustomers(); }
- else if(key==="customer-policies"){ view.innerHTML=customerPoliciesView(); loadCustomerPolicies(); }
+ else if(key==="customer-policies"){ view.innerHTML=customerPoliciesView(); loadCustomerPolicies(); loadCustomerPolicyAudit(); }
  else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); }
  else if(key==="identity-printing-prices"){ view.innerHTML=identityPrintingPricesView(); loadIdentityPrintingPrices(); }
  else if(key==="promotional-posts"){ view.innerHTML=promotionalPostsView(); loadPromotionalPosts(); }
@@ -2494,7 +2494,8 @@ document.addEventListener("click",event=>{
 function customerPoliciesView(){
  return '<div class="admin-toolbar"><div><div class="eyebrow">CUSTOMER TRUST CENTRE · GOVERNANCE</div><h2>Customer policies</h2><p class="panel-sub">Prepare, review and publish controlled policy versions. Publishing makes the approved version current for customers.</p></div><button class="primary-button" id="refreshCustomerPolicies" type="button">Refresh</button></div>'+
  '<section class="panel"><h3>Create policy draft</h3><form class="admin-form" id="customerPolicyDraftForm"><label>Policy<select name="policyKey" required><option value="TERMS_OF_SERVICE">Terms of Service</option><option value="PRIVACY_POLICY">Privacy Policy</option><option value="ACCOUNT_SECURITY">Account & Security Policy</option><option value="PAYMENTS_WALLET">Payments & Wallet Policy</option><option value="STORE_DELIVERY">Store & Delivery Policy</option><option value="SUPPORT_COMPLAINTS">Customer Support & Complaints Policy</option><option value="DATA_RETENTION_CLOSURE">Data Retention & Account Closure Policy</option></select></label><label>Version<input name="version" maxlength="40" required placeholder="e.g. 1.0"></label><label>Title<input name="title" maxlength="160" required></label><label>Policy content (Markdown)<textarea name="contentMarkdown" rows="12" maxlength="50000" required></textarea></label><label class="checkbox-label"><input type="checkbox" name="requiresRenewedConsent" checked> Require customers to accept this version again</label><label>Reason for creating this draft<input name="reason" minlength="5" maxlength="500" required placeholder="Explain why this policy draft is being created"></label><button class="primary-button" type="submit">Save draft</button></form></section>'+
- '<section class="panel"><h3>Policy versions</h3><p class="panel-sub">Open a draft to edit and review its complete wording. Published versions are immutable.</p><div id="customerPolicyList"><div class="empty-state">Loading policy versions…</div></div></section>';
+ '<section class="panel"><h3>Policy versions</h3><p class="panel-sub">Open a draft to edit and review its complete wording. Published versions are immutable.</p><div id="customerPolicyList"><div class="empty-state">Loading policy versions…</div></div></section>'+
+ '<section class="panel"><div class="admin-toolbar"><div><h3>Customer policy audit history</h3><p class="panel-sub">Policy-only record of who viewed, created, changed or published customer policies, including the recorded reason.</p></div><button class="small-button" id="refreshCustomerPolicyAudit" type="button">Refresh history</button></div><div id="customerPolicyAuditList"><div class="empty-state">Loading policy audit history…</div></div></section>';
 }
 async function loadCustomerPolicies(){
  const list=$("#customerPolicyList"); if(!list)return; list.innerHTML='<div class="empty-state">Loading policy versions…</div>';
@@ -2539,3 +2540,22 @@ document.addEventListener("click",async event=>{
  catch(error){alert("Policy publication failed: "+error.message);}
 });
 document.addEventListener("click",event=>{if(event.target?.id==="refreshCustomerPolicies")loadCustomerPolicies();});
+
+
+async function loadCustomerPolicyAudit(){
+ const list=$("#customerPolicyAuditList"); if(!list)return;
+ list.innerHTML='<div class="empty-state">Loading policy audit history…</div>';
+ try{
+  const data=await api("/api/admin/customer-policy-events?page=1&limit=20");
+  const events=Array.isArray(data.events)?data.events:[];
+  list.innerHTML=events.length?events.map(event=>{
+   const metadata=event.metadata&&typeof event.metadata==="object"?event.metadata:{};
+   const actor=event.actor_name||event.actor_email||"System / unavailable actor";
+   const reason=typeof metadata.reason==="string"?metadata.reason:"No reason recorded";
+   const policy=metadata.policyKey||metadata.policy_key||metadata.policyVersionId||"Customer policy";
+   const outcome=String(event.outcome||"unknown").toLowerCase();
+   return '<article class="customer-policy-audit-row"><div class="customer-policy-audit-main"><b>'+esc(String(event.action||"Policy event").replaceAll("_"," "))+'</b><small>'+esc(actor)+' · '+esc(policy)+'</small><p>'+esc(reason)+'</p></div><div class="customer-policy-audit-meta"><span class="audit-outcome">'+esc(outcome)+'</span><time>'+esc(event.occurred_at?new Date(event.occurred_at).toLocaleString():"Date unavailable")+'</time></div></article>';
+  }).join(""):'<div class="empty-state">No customer policy audit events have been recorded yet.</div>';
+ }catch(error){list.innerHTML='<div class="empty-state">Policy audit history unavailable: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",event=>{if(event.target?.id==="refreshCustomerPolicyAudit")loadCustomerPolicyAudit();});
