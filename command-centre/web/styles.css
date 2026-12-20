@@ -418,3 +418,15 @@
 .customer-policy-editor textarea,.admin-form textarea{width:100%;min-width:0;resize:vertical;background:#101612;border:1px solid #3a473e;border-radius:6px;padding:10px;color:#e9f0ea;font:inherit;font-size:11px;line-height:1.55}
 .customer-policy-editor label:has(textarea){grid-column:1/-1}
 @media(max-width:700px){.customer-policy-editor{grid-template-columns:minmax(0,1fr)}.customer-policy-editor label,.customer-policy-editor button{grid-column:1/-1}.policy-content-preview pre{max-height:280px}}
+
+
+/* Customer policy audit history */
+.customer-policy-audit-row{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:14px 0;border-bottom:1px solid var(--line,#e5e7eb)}
+.customer-policy-audit-row:last-child{border-bottom:0}
+.customer-policy-audit-main{min-width:0;flex:1}
+.customer-policy-audit-main>b{display:block;text-transform:capitalize}
+.customer-policy-audit-main>small,.customer-policy-audit-meta>time{display:block;color:var(--muted,#64748b);font-size:.82rem;margin-top:4px}
+.customer-policy-audit-main>p{margin:8px 0 0;overflow-wrap:anywhere}
+.customer-policy-audit-meta{text-align:right;white-space:nowrap}
+.audit-outcome{display:inline-block;padding:3px 8px;border-radius:999px;background:var(--surface-2,#f1f5f9);font-size:.75rem;text-transform:uppercase}
+@media(max-width:640px){.customer-policy-audit-row{display:block}.customer-policy-audit-meta{text-align:left;margin-top:8px}.customer-policy-audit-meta>time{display:inline;margin-left:8px}}
