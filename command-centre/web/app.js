@@ -259,8 +259,9 @@ function storeDispatchKey(){
 }
 function storeDispatchBatchOptions(batches){
  return '<option value="">Choose verified batch</option>'+batches.map(batch=>{
-  const details=[batch.lot_number,"MFG "+storeDispatchDate(batch.manufactured_on),"EXP "+storeDispatchDate(batch.expires_on),Number(batch.received_quantity||0)+" received"].join(" · ");
-  return '<option value="'+esc(batch.id)+'">'+esc(details)+'</option>';
+  const available=Number(batch.unallocated_quantity??batch.received_quantity??0);
+  const details=[batch.lot_number,"MFG "+storeDispatchDate(batch.manufactured_on),"EXP "+storeDispatchDate(batch.expires_on),available+" available"].join(" · ");
+  return '<option value="'+esc(batch.id)+'" data-available="'+available+'">'+esc(details)+'</option>';
  }).join("");
 }
 function storeDispatchAllocationRow(batches,quantity){
@@ -268,14 +269,14 @@ function storeDispatchAllocationRow(batches,quantity){
 }
 function storeDispatchItemMarkup(item,batches){
  const quantity=Math.max(1,Number(item.quantity)||1);
- const available=batches.filter(batch=>batch.status==="verified"&&batch.is_expired!==true);
+ const available=batches.filter(batch=>batch.status==="verified"&&batch.is_expired!==true&&Number(batch.unallocated_quantity??batch.received_quantity??0)>0);
  const location=[item.location_snapshot?.state,item.location_snapshot?.city,item.location_snapshot?.stock_location].filter(Boolean).join(" · ");
  return '<section class="store-dispatch-item" data-dispatch-item data-item-id="'+esc(item.order_item_id)+'" data-item-quantity="'+quantity+'" data-product-id="'+esc(item.product_id)+'" data-location-id="'+esc(item.location_id)+'" data-product-location="'+esc(item.product_id+"|"+item.location_id)+'"><div class="store-dispatch-item-head"><b>'+esc(item.product_name||"Store product")+'</b><span>'+quantity+' unit(s)</span></div><small>'+esc(location||"Reserved dispatch location")+' · '+esc(item.location_id||"Location reference unavailable")+'</small>'+(available.length?'<div class="store-dispatch-allocation-list">'+storeDispatchAllocationRow(available,quantity)+'</div><button type="button" class="small-button" data-add-batch-allocation '+(available.length<2?'disabled':'')+'>Add another batch</button>':'<p class="form-feedback" role="status">No verified, unexpired batch is available for this exact product and dispatch location. Register and verify the batch before dispatch.</p>')+'</section>';
 }
 function storeDispatchOrderMarkup(order){
  const items=Array.isArray(order.items)?order.items:[];
  const allReady=items.length>0&&items.every(item=>storeDispatchBatchCache.some(batch=>
-  batch.product_id===item.product_id&&batch.location_id===item.location_id&&batch.status==="verified"&&batch.is_expired!==true));
+  batch.product_id===item.product_id&&batch.location_id===item.location_id&&batch.status==="verified"&&batch.is_expired!==true&&Number(batch.unallocated_quantity??batch.received_quantity??0)>0));
  const address=typeof order.delivery_address==="string"?order.delivery_address:
   [order.delivery_address_json?.line1,order.delivery_address_json?.city,order.delivery_address_json?.state].filter(Boolean).join(", ");
  return '<article class="panel store-fulfilment-order store-paid-dispatch-order"><div class="store-fulfilment-order-head"><div><div class="eyebrow">PAID · STOCK COMMITTED · DELIVERY ACCEPTED</div><h3>'+esc(order.order_number)+'</h3><p class="panel-sub">'+esc(order.customer_name||"Customer")+' · '+esc(order.customer_phone||"")+' · '+esc(order.customer_email||"")+'</p><p class="panel-sub">'+esc(address||"Delivery address not supplied")+'</p></div><span class="work-status paid">READY FOR DISPATCH</span></div><div class="store-dispatch-items">'+items.map(item=>{
@@ -304,12 +305,17 @@ function refreshStoreDispatchAllocationOptions(item){
  for(const select of selects){
   const used=new Set(selects.filter(other=>other!==select).map(other=>other.value).filter(Boolean));
   [...select.options].forEach(option=>{if(option.value)option.disabled=used.has(option.value);});
+  const selected=select.selectedOptions[0],quantity=select.closest("[data-batch-allocation-row]")?.querySelector("[data-batch-quantity]");
+  if(quantity&&selected?.dataset.available){
+   quantity.max=selected.dataset.available;
+   if(Number(quantity.value)>Number(selected.dataset.available))quantity.value=selected.dataset.available;
+  }
  }
  const total=Number(item.dataset.itemQuantity||0);
  const usedQuantity=[...item.querySelectorAll("[data-batch-quantity]")].reduce((sum,input)=>sum+(Number(input.value)||0),0);
  const add=item.querySelector("[data-add-batch-allocation]");
  if(add)add.disabled=selects.length>=storeDispatchBatchCache.filter(batch=>
-  batch.product_id+"|"+batch.location_id===(item.dataset.productLocation||"")).length||usedQuantity>=total;
+  batch.product_id+"|"+batch.location_id===(item.dataset.productLocation||"")&&batch.status==="verified"&&batch.is_expired!==true&&Number(batch.unallocated_quantity??batch.received_quantity??0)>0).length||usedQuantity>=total;
 }
 
 function catalogueView(){
@@ -1612,7 +1618,7 @@ document.addEventListener("click",event=>{
  if(add){
   const item=add.closest("[data-dispatch-item]");if(!item)return;
   const productId=item.dataset.productId,locationId=item.dataset.locationId;
-  const batches=storeDispatchBatchCache.filter(batch=>batch.product_id===productId&&batch.location_id===locationId&&batch.status==="verified"&&batch.is_expired!==true);
+  const batches=storeDispatchBatchCache.filter(batch=>batch.product_id===productId&&batch.location_id===locationId&&batch.status==="verified"&&batch.is_expired!==true&&Number(batch.unallocated_quantity??batch.received_quantity??0)>0);
   const list=item.querySelector(".store-dispatch-allocation-list");if(!list)return;
   const used=[...list.querySelectorAll("[data-batch-select]")].map(select=>select.value);
   const remaining=batches.filter(batch=>!used.includes(batch.id));
