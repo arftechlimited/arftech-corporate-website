@@ -6,6 +6,7 @@ on:
       - "command-centre/api/**"
       - "command-centre/web/**"
       - ".github/workflows/test-command-centre-delivery-pricing.yml"
+      - ".github/workflows/command-centre-production-migrations.yml"
 
 permissions:
   contents: read
