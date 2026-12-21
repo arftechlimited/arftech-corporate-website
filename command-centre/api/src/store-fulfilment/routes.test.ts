@@ -582,6 +582,7 @@ test("staff dispatch confirmation validates verified batch and calls protected p
   let sentBody: Record<string, unknown> = {};
   let sentHeaders: Headers | undefined;
   const database = {
+    query: async () => ({ rows: [] as Array<Record<string, unknown>> }),
     transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> }) => Promise<T>) =>
       work({ query: async (sql: string) => {
         if (sql.includes("FROM public.catalogue_product_inventory_batch_dispatches") && sql.includes("WHERE order_id")) return { rows: [] };
@@ -633,6 +634,7 @@ test("staff dispatch confirmation rejects unverified batches without contacting 
   const locationId = "55555555-5555-4555-8555-555555555555";
   let upstreamCalled=false;
   const database = {
+    query: async () => ({ rows: [] as Array<Record<string, unknown>> }),
     transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> }) => Promise<T>) =>
       work({ query: async (sql: string) => {
         if (sql.includes("FROM public.catalogue_product_inventory_batch_dispatches") && sql.includes("WHERE order_id")) return { rows: [] };
