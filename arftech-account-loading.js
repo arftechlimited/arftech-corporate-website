@@ -16,7 +16,7 @@
     #arf-global-loading:before{
       content:"";position:absolute;left:50%;top:50%;width:min(94vw,680px);height:min(72svh,760px);
       transform:translate(-50%,-50%);background-image:url("https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Africa_detailed_borders_blank.svg/2151px-Africa_detailed_borders_blank.svg.png");
-      background-repeat:no-repeat;background-position:center;background-size:contain;opacity:.045;
+      background-repeat:no-repeat;background-position:center;background-size:contain;opacity:.025;
       pointer-events:none;z-index:0;
     }
     #arf-global-loading .arf-loading-inner{
@@ -73,5 +73,24 @@
   if (document.readyState === "complete") dismiss();
   else window.addEventListener("load", dismiss, {once:true});
   window.setTimeout(dismiss, 4500);
-  window.setTimeout(() => overlay.remove(), 5200);
+  // Keep the overlay mounted so it can be reused for page-to-page navigation.
+  overlay.setAttribute("aria-hidden","true");
+  overlay.addEventListener("transitionend", () => {}, { once: true });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[href]");
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if ((link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+    let target;
+    try { target = new URL(link.href, window.location.href); } catch { return; }
+    if (target.origin !== window.location.origin) return;
+    if (target.pathname === window.location.pathname && target.search === window.location.search) return;
+    dismissed = false;
+    overlay.classList.remove("arf-loading-hidden");
+    overlay.setAttribute("aria-hidden", "false");
+  }, true);
+  window.addEventListener("pageshow", () => {
+    dismissed = true;
+    overlay.classList.add("arf-loading-hidden");
+    overlay.setAttribute("aria-hidden", "true");
+  });
 })();
