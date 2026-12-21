@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS public.catalogue_product_price_tiers (
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT catalogue_product_price_tiers_quantity_check
     CHECK (minimum_quantity >= 1 AND
-           (maximum_quantity IS NULL OR maximum_quantity >= minimum_quantity)),
+           (maximum_quantity IS NULL OR maximum_quantity >= minimum_quantity AND maximum_quantity <= 100000000)),
   CONSTRAINT catalogue_product_price_tiers_price_check CHECK (unit_price > 0),
   CONSTRAINT catalogue_product_price_tiers_product_minimum_key UNIQUE(product_id, minimum_quantity)
 );
@@ -94,10 +94,10 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.catalogue_product_price_tiers t
-    WHERE t.product_id = NEW.product_id AND t.id <> NEW.id AND t.is_active = true
-      AND (TG_OP = 'INSERT' OR t.id <> NEW.id)
-      AND int4range(t.minimum_quantity, COALESCE(t.maximum_quantity, 2147483647), '[]')
-          && int4range(NEW.minimum_quantity, COALESCE(NEW.maximum_quantity, 2147483647), '[]')
+    WHERE t.product_id = NEW.product_id AND t.is_active = true
+      AND (TG_OP = 'INSERT' OR t.id IS DISTINCT FROM NEW.id)
+      AND int4range(t.minimum_quantity, COALESCE(t.maximum_quantity, 100000000), '[]')
+          && int4range(NEW.minimum_quantity, COALESCE(NEW.maximum_quantity, 100000000), '[]')
   ) THEN
     RAISE EXCEPTION 'overlapping_product_price_tiers' USING ERRCODE = '23514';
   END IF;
