@@ -118,6 +118,15 @@ test("Wallet checkout requires a separate explicit confirmation and supports cus
   assert.match(checkout, /payment_method/);
 });
 
+test("customer order history and Store receipts show only actual dispatched batch snapshots", () => {
+  assert.match(checkout, /renderReceiptBatchDetails/);
+  assert.match(checkout, /batch_allocations/);
+  assert.match(checkout, /Actual dispatch batch details/);
+  assert.match(accountLive, /batch_allocations/);
+  assert.match(accountLive, /formatBatchDate/);
+  assert.match(accountLive, /Actual dispatch batch details/);
+});
+
 test("customer sign-in returns to the same prepared order for Wallet payment", () => {
   assert.match(checkout, /arftech-pending-wallet-order/);
   assert.match(checkout, /arftech-guest-order-/);

@@ -70,7 +70,7 @@ function setView(key){
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
- else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); if(typeof window.loadNationalDeliveryPricing==="function") window.loadNationalDeliveryPricing(); }
+ else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadPaidStoreDispatchQueue(); loadStoreReceiptStatus(); if(typeof window.loadNationalDeliveryPricing==="function") window.loadNationalDeliveryPricing(); }
  else if(key==="identity-printing-prices"){ view.innerHTML=identityPrintingPricesView(); loadIdentityPrintingPrices(); }
  else if(key==="promotional-posts"){ view.innerHTML=promotionalPostsView(); loadPromotionalPosts(); }
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); if(typeof window.loadAirtimeDataPricing==="function") window.loadAirtimeDataPricing(); }
@@ -131,6 +131,7 @@ function storeFulfilmentView(){
  '<div id="deliveryAgreementList" class="store-fulfilment-orders"><div class="empty-state">Loading delivery agreements…</div></div>'+
  '<form class="admin-form" id="bulkDeliveryQuoteForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Quantity<input name="quantity" type="number" min="1" max="1000000" required></label><div class="form-actions"><button class="primary-button" type="submit">Calculate contract quote</button><span class="form-feedback" id="bulkDeliveryQuoteFeedback" role="status"></span></div></form></section>'+
  '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section>' +
+ '<section class="panel"><div class="admin-toolbar"><div><h3>Paid orders ready for dispatch</h3><p class="panel-sub">Select verified inventory batches for every order item. The customer platform rechecks payment, stock commitment, item quantities and dispatch location before confirmation.</p></div><button class="secondary-button" id="refreshPaidStoreDispatch" type="button">Refresh paid orders</button></div><div id="paidStoreDispatchQueue" class="store-fulfilment-orders"><div class="empty-state">Loading paid Store orders…</div></div></section>' +
  '<section class="panel"><div class="admin-toolbar"><div><h3>Customer payment receipts</h3><p class="panel-sub">Receipt delivery status from the live customer-platform order records. Failed jobs retry automatically; repeated failures require manual review.</p></div><button class="secondary-button" id="refreshStoreReceipts" type="button">Refresh receipts</button></div><div id="storeReceiptStatus" class="store-fulfilment-orders"><div class="empty-state">Loading receipt delivery status…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
 }
 
@@ -245,6 +246,78 @@ async function loadStoreFulfilment(){
   }).join("");
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Confirm your secure staff session and that the Store fulfilment integration is configured.</div>';}
 }
+let storeDispatchBatchCache = [];
+
+function storeDispatchDate(value){
+ if(!value)return "Not recorded";
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?"Not recorded":date.toLocaleDateString("en-NG");
+}
+function storeDispatchKey(){
+ const token=globalThis.crypto?.randomUUID?.()||("arfdispatch"+Date.now().toString(36)+Math.random().toString(36).slice(2));
+ return "dispatch-"+String(token).replace(/[^A-Za-z0-9_-]/g,"");
+}
+function storeDispatchBatchOptions(batches){
+ return '<option value="">Choose verified batch</option>'+batches.map(batch=>{
+  const available=Number(batch.unallocated_quantity??batch.received_quantity??0);
+  const details=[batch.lot_number,"MFG "+storeDispatchDate(batch.manufactured_on),"EXP "+storeDispatchDate(batch.expires_on),available+" unallocated"].join(" · ");
+  return '<option value="'+esc(batch.id)+'" data-available="'+available+'">'+esc(details)+'</option>';
+ }).join("");
+}
+function storeDispatchAllocationRow(batches,quantity){
+ return '<div class="store-dispatch-allocation-row" data-batch-allocation-row><label>Verified batch<select data-batch-select required>'+storeDispatchBatchOptions(batches)+'</select></label><label>Quantity<input data-batch-quantity type="number" min="1" max="100000000" step="1" value="'+Math.max(1,Number(quantity)||1)+'" required inputmode="numeric"></label><button type="button" class="small-button" data-remove-batch-allocation>Remove</button></div>';
+}
+function storeDispatchItemMarkup(item,batches){
+ const quantity=Math.max(1,Number(item.quantity)||1);
+ const available=batches.filter(batch=>batch.status==="verified"&&batch.is_expired!==true&&Number(batch.unallocated_quantity??batch.received_quantity??0)>0);
+ const location=[item.location_snapshot?.state,item.location_snapshot?.city,item.location_snapshot?.stock_location].filter(Boolean).join(" · ");
+ return '<section class="store-dispatch-item" data-dispatch-item data-item-id="'+esc(item.order_item_id)+'" data-item-quantity="'+quantity+'" data-product-id="'+esc(item.product_id)+'" data-location-id="'+esc(item.location_id)+'" data-product-location="'+esc(item.product_id+"|"+item.location_id)+'"><div class="store-dispatch-item-head"><b>'+esc(item.product_name||"Store product")+'</b><span>'+quantity+' unit(s)</span></div><small>'+esc(location||"Reserved dispatch location")+' · '+esc(item.location_id||"Location reference unavailable")+'</small>'+(available.length?'<div class="store-dispatch-allocation-list">'+storeDispatchAllocationRow(available,quantity)+'</div><button type="button" class="small-button" data-add-batch-allocation '+(available.length<2?'disabled':'')+'>Add another batch</button>':'<p class="form-feedback" role="status">No verified, unexpired batch is available for this exact product and dispatch location. Register and verify the batch before dispatch.</p>')+'</section>';
+}
+function storeDispatchOrderMarkup(order){
+ const items=Array.isArray(order.items)?order.items:[];
+ const allReady=items.length>0&&items.every(item=>storeDispatchBatchCache.some(batch=>
+  batch.product_id===item.product_id&&batch.location_id===item.location_id&&batch.status==="verified"&&batch.is_expired!==true&&Number(batch.unallocated_quantity??batch.received_quantity??0)>0));
+ const address=typeof order.delivery_address==="string"?order.delivery_address:
+  [order.delivery_address_json?.line1,order.delivery_address_json?.city,order.delivery_address_json?.state].filter(Boolean).join(", ");
+ return '<article class="panel store-fulfilment-order store-paid-dispatch-order"><div class="store-fulfilment-order-head"><div><div class="eyebrow">PAID · STOCK COMMITTED · DELIVERY ACCEPTED</div><h3>'+esc(order.order_number)+'</h3><p class="panel-sub">'+esc(order.customer_name||"Customer")+' · '+esc(order.customer_phone||"")+' · '+esc(order.customer_email||"")+'</p><p class="panel-sub">'+esc(address||"Delivery address not supplied")+'</p></div><span class="work-status paid">READY FOR DISPATCH</span></div><div class="store-dispatch-items">'+items.map(item=>{
+  const key=item.product_id+"|"+item.location_id;
+  return storeDispatchItemMarkup(item,storeDispatchBatchCache.filter(batch=>batch.product_id+"|"+batch.location_id===key));
+ }).join("")+'</div><form class="admin-form store-batch-dispatch-form" data-order-id="'+esc(order.id)+'" data-idempotency-key="'+esc(storeDispatchKey())+'"><label class="wide-field">Dispatch confirmation note<input name="reason" minlength="8" maxlength="500" required value="Order packed and actual inventory batches checked"></label><div class="form-actions"><button class="primary-button" type="submit" '+(allReady?'':'disabled')+'>Confirm dispatch and allocate batches</button><span class="form-feedback" data-dispatch-feedback role="status"></span></div><p class="note">Dispatch is recorded only after the customer platform confirms the complete order allocation. No stock quantity is decremented by this action.</p></form></article>';
+}
+async function loadPaidStoreDispatchQueue(){
+ const target=$("#paidStoreDispatchQueue");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading paid orders and verified inventory batches…</div>';
+ try{
+  const [queue,batchData]=await Promise.all([
+   api("/api/store-fulfilment/dispatch-queue"),
+   api("/api/store-fulfilment/inventory-batches"),
+  ]);
+  storeDispatchBatchCache=Array.isArray(batchData.batches)?batchData.batches:[];
+  const orders=Array.isArray(queue.orders)?queue.orders:[];
+  if(!orders.length){target.innerHTML='<div class="empty-state">No paid, stock-committed orders are currently awaiting dispatch.</div>';return;}
+  target.innerHTML=orders.map(storeDispatchOrderMarkup).join("");
+ }catch(error){
+  target.innerHTML='<div class="empty-state">Paid dispatch queue unavailable: '+esc(error.message||"Check the staff session and Store integrations.")+'</div>';
+ }
+}
+function refreshStoreDispatchAllocationOptions(item){
+ const selects=[...item.querySelectorAll("[data-batch-select]")];
+ for(const select of selects){
+  const used=new Set(selects.filter(other=>other!==select).map(other=>other.value).filter(Boolean));
+  [...select.options].forEach(option=>{if(option.value)option.disabled=used.has(option.value);});
+  const selected=select.selectedOptions[0],quantity=select.closest("[data-batch-allocation-row]")?.querySelector("[data-batch-quantity]");
+  if(quantity&&selected?.dataset.available){
+   quantity.max=selected.dataset.available;
+   if(Number(quantity.value)>Number(selected.dataset.available))quantity.value=selected.dataset.available;
+  }
+ }
+ const total=Number(item.dataset.itemQuantity||0);
+ const usedQuantity=[...item.querySelectorAll("[data-batch-quantity]")].reduce((sum,input)=>sum+(Number(input.value)||0),0);
+ const add=item.querySelector("[data-add-batch-allocation]");
+ if(add)add.disabled=selects.length>=storeDispatchBatchCache.filter(batch=>
+  batch.product_id+"|"+batch.location_id===(item.dataset.productLocation||"")&&batch.status==="verified"&&batch.is_expired!==true&&Number(batch.unallocated_quantity??batch.received_quantity??0)>0).length||usedQuantity>=total;
+}
+
 function catalogueView(){
  const allowed=currentUser&&currentUser.roles.some(r=>["super_admin","executive","division_lead","project_manager","staff"].includes(r));
  if(!allowed)return '<section class="panel"><h3>Product catalogue</h3><div class="empty-state">You do not have permission to manage catalogue records.</div></section>';
@@ -268,12 +341,76 @@ function catalogueView(){
 
 let catalogueNigeriaLocationsCache=null;
 async function populateNigeriaSelects(root){try{if(!catalogueNigeriaLocationsCache){const response=await fetch("nigeria-locations.json",{cache:"no-cache"});if(!response.ok)throw new Error("Nigeria location list unavailable");catalogueNigeriaLocationsCache=await response.json();}const states=catalogueNigeriaLocationsCache.states||[];[...root.querySelectorAll('select[name="state"],select[name="originState"]')].forEach(select=>{const selected=select.value;select.innerHTML=(select.name==="originState"?'<option value="">Not specified</option>':'<option value="">Choose state</option>')+states.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("");if(selected)select.value=selected;});const form=root.querySelector(".catalogue-location-form");if(form){const state=form.elements.state,city=form.elements.city;const update=()=>{const item=states.find(x=>x.name===state.value);city.innerHTML='<option value="">Choose local government area</option>'+(item?item.lgas:[]).map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");city.disabled=!item;};state.addEventListener("change",update);update();}}catch(error){const feedback=root.querySelector("#catalogueFeedback,.form-feedback");if(feedback)feedback.textContent=error.message;}}
+async function loadCatalogueInventoryBatches(productId,locationId,isActive=true){
+ const panel=document.querySelector('[data-location-batches-panel="'+CSS.escape(locationId)+'"]');
+ if(!panel)return;
+ panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading inventory batches…</div>';
+ try{
+  const data=await api("/api/store-fulfilment/inventory-batches?productId="+encodeURIComponent(productId)+"&locationId="+encodeURIComponent(locationId));
+  const batches=Array.isArray(data.batches)?data.batches:[];
+  const senior=!!(currentUser&&currentUser.roles.some(role=>["super_admin","executive"].includes(role)));
+  const statusLabel={pending_verification:"PENDING VERIFICATION",verified:"VERIFIED",quarantined:"QUARANTINED",rejected:"REJECTED"};
+  const rows=batches.length?batches.map(batch=>{
+   const expired=batch.is_expired===true;
+   const status=String(batch.status||"pending_verification");
+   const actions=senior&&status!=="rejected"?
+    (status!=="verified"&&!expired?'<button type="button" class="small-button" data-batch-decision="verified" data-batch-id="'+esc(batch.id)+'" data-product-id="'+esc(productId)+'" data-location-id="'+esc(locationId)+'">Verify</button>':'')+
+    (["pending_verification","verified","quarantined"].includes(status)?'<button type="button" class="small-button" data-batch-decision="quarantined" data-batch-id="'+esc(batch.id)+'" data-product-id="'+esc(productId)+'" data-location-id="'+esc(locationId)+'">Quarantine</button>':'')+
+    (["pending_verification","quarantined"].includes(status)?'<button type="button" class="small-button danger-button" data-batch-decision="rejected" data-batch-id="'+esc(batch.id)+'" data-product-id="'+esc(productId)+'" data-location-id="'+esc(locationId)+'">Reject</button>':''):'';
+   const detail=["Supplier: "+(batch.supplier_name||"Not recorded"),"MFG: "+storeDispatchDate(batch.manufactured_on),"EXP: "+storeDispatchDate(batch.expires_on),"Received: "+Number(batch.received_quantity||0),"Allocated: "+Number(batch.allocated_quantity||0),"Unallocated batch units: "+Number(batch.unallocated_quantity??batch.received_quantity??0)].join(" · ");
+   return '<div class="directory-row"><div><b>'+esc(batch.lot_number)+'</b><small>'+esc(detail)+(expired?' · EXPIRED':'')+' · '+esc(statusLabel[status]||status.toUpperCase())+'</small>'+(batch.notes?'<p>'+esc(batch.notes)+'</p>':'')+'</div><div class="task-update">'+actions+'</div></div>';
+  }).join(""):'<div class="empty-state">No inventory batches are registered for this product and dispatch location.</div>';
+  panel.innerHTML='<div class="store-batch-register"><div class="admin-toolbar"><div><h4>Inventory batch register</h4><p class="panel-sub">Batch quantities are traceability evidence only; catalogue location stock remains authoritative.</p></div><button type="button" class="small-button" data-location-batches-refresh="'+esc(locationId)+'" data-product-id="'+esc(productId)+'" data-location-active="'+String(isActive)+'">Refresh batches</button></div><div class="directory-list">'+rows+'</div>'+(isActive?'<details class="store-record-editor" open><summary>Register a new incoming batch</summary><form class="admin-form" data-inventory-batch-register data-product-id="'+esc(productId)+'" data-location-id="'+esc(locationId)+'"><label>Lot / batch number<input name="lotNumber" maxlength="120" required></label><label>Supplier name<input name="supplierName" maxlength="180"></label><label>Supplier reference<input name="supplierReference" maxlength="120"></label><label>Manufacturing date<input name="manufacturedOn" type="date"></label><label>Expiry date<input name="expiresOn" type="date"></label><label>Received quantity<input name="receivedQuantity" type="number" min="1" max="100000000" step="1" required></label><label class="wide-field">Batch notes<textarea name="notes" rows="2" maxlength="1000"></textarea></label><label class="wide-field">Registration reason<input name="reason" minlength="8" maxlength="500" required placeholder="Supplier delivery note, goods-received record, or other evidence"></label><div class="form-actions"><button class="primary-button" type="submit">Register batch for verification</button><span class="form-feedback" role="status"></span></div></form></details>':'<p class="note">This dispatch location is inactive. New inventory batches cannot be registered here.</p>')+'</div>';
+ }catch(error){panel.innerHTML='<div class="empty-state">Inventory batch register unavailable: '+esc(error.message)+'</div>';}
+}
+
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("[data-inventory-batch-register]");if(!form)return;
+ event.preventDefault();
+ const feedback=form.querySelector(".form-feedback"),button=form.querySelector('button[type="submit"]');
+ const values=Object.fromEntries(new FormData(form));
+ const manufacturedOn=String(values.manufacturedOn||"").trim()||null;
+ const expiresOn=String(values.expiresOn||"").trim()||null;
+ if(manufacturedOn&&expiresOn&&expiresOn<manufacturedOn){feedback.textContent="Expiry date must not precede manufacturing date.";return;}
+ const payload={
+  productId:form.dataset.productId,locationId:form.dataset.locationId,
+  lotNumber:String(values.lotNumber||"").trim(),supplierName:String(values.supplierName||"").trim(),
+  supplierReference:String(values.supplierReference||"").trim(),manufacturedOn,expiresOn,
+  receivedQuantity:Number(values.receivedQuantity),notes:String(values.notes||"").trim(),
+  reason:String(values.reason||"").trim(),
+ };
+ button.disabled=true;feedback.textContent="Registering batch for verification…";
+ try{
+  await api("/api/store-fulfilment/inventory-batches",{method:"POST",body:JSON.stringify(payload)});
+  await loadCatalogueInventoryBatches(form.dataset.productId,form.dataset.locationId);
+ }catch(error){feedback.textContent=error.message||"Batch registration failed.";button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const refresh=event.target.closest("[data-location-batches-refresh]");
+ if(refresh){await loadCatalogueInventoryBatches(refresh.dataset.productId,refresh.dataset.locationBatchesRefresh,refresh.dataset.locationActive!=="false");return;}
+ const open=event.target.closest("[data-location-batches]");
+ if(open){await loadCatalogueInventoryBatches(open.dataset.productId,open.dataset.locationBatches,open.dataset.locationActive!=="false");return;}
+ const decision=event.target.closest("[data-batch-decision]");
+ if(!decision)return;
+ const status=decision.dataset.batchDecision,batchId=decision.dataset.batchId;
+ const reason=prompt("Enter the reason for this "+status+" decision (at least 8 characters).");
+ if(reason===null)return;
+ if(reason.trim().length<8){alert("The decision reason must contain at least 8 characters.");return;}
+ if(!confirm("Confirm "+status+" for this inventory batch?"))return;
+ decision.disabled=true;
+ try{
+  await api("/api/store-fulfilment/inventory-batches/"+encodeURIComponent(batchId)+"/decision",{
+   method:"PATCH",body:JSON.stringify({status,reason:reason.trim()}),
+  });
+  await loadCatalogueInventoryBatches(decision.dataset.productId,decision.dataset.locationId);
+ }catch(error){alert("Batch decision failed: "+error.message);decision.disabled=false;}
+});
 async function loadCatalogueLocations(productId){
  const panel=document.querySelector('[data-product-locations="'+CSS.escape(productId)+'"]');if(!panel)return;
  panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading dispatch locations…</div>';
  try{const data=await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/locations");const locations=Array.isArray(data.locations)?data.locations:[];
  panel.innerHTML='<h4>Dispatch and stock locations</h4>'+
- (locations.length?'<div class="directory-list">'+locations.map(x=>{const hasHistory=Number(x.reservationCount||0)>0;const retained=!x.isActive&&hasHistory;return '<div class="directory-row"><div><b>'+esc(x.state)+' · '+esc(x.city)+'</b><small>'+esc(x.stockLocation)+' · '+esc(x.dispatchPoint)+' · ₦'+Number(x.unitPrice).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+Number(x.stockQuantity)+' units · '+(retained?'Archived · reservation history retained':x.isActive?'Active':'Inactive')+' · Free shipping: '+(x.freeShipping?'Yes':'No')+'</small>'+(hasHistory?'<p class="form-feedback" role="status">Protected record: '+Number(x.reservationCount)+' checkout reservation record(s) are linked to this location. It cannot be deleted; its history is preserved.</p>':'')+'<label>Free shipping for this product at this location<select data-location-free data-product-id="'+esc(productId)+'" data-location-id="'+esc(x.id)+'"><option value="false" '+(!x.freeShipping?'selected':'')+'>No</option><option value="true" '+(x.freeShipping?'selected':'')+'>Yes</option></select></label><div class="catalogue-actions"><button type="button" class="secondary-button" data-location-edit="'+esc(x.id)+'" data-product-id="'+esc(productId)+'">Edit location</button>'+(currentUser&&currentUser.roles.includes("super_admin")&&!hasHistory?'<button type="button" class="secondary-button" data-location-delete="'+esc(x.id)+'" data-product-id="'+esc(productId)+'">Delete location</button>':'')+'</div></div></div>';}).join("")+'</div>':'<p class="empty-state">No dispatch locations recorded for this product yet.</p>')+
+ (locations.length?'<div class="directory-list">'+locations.map(x=>{const hasHistory=Number(x.reservationCount||0)>0;const retained=!x.isActive&&hasHistory;return '<div class="directory-row"><div><b>'+esc(x.state)+' · '+esc(x.city)+'</b><small>'+esc(x.stockLocation)+' · '+esc(x.dispatchPoint)+' · ₦'+Number(x.unitPrice).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+Number(x.stockQuantity)+' units · '+(retained?'Archived · reservation history retained':x.isActive?'Active':'Inactive')+' · Free shipping: '+(x.freeShipping?'Yes':'No')+'</small>'+(hasHistory?'<p class="form-feedback" role="status">Protected record: '+Number(x.reservationCount)+' checkout reservation record(s) are linked to this location. It cannot be deleted; its history is preserved.</p>':'')+'<label>Free shipping for this product at this location<select data-location-free data-product-id="'+esc(productId)+'" data-location-id="'+esc(x.id)+'"><option value="false" '+(!x.freeShipping?'selected':'')+'>No</option><option value="true" '+(x.freeShipping?'selected':'')+'>Yes</option></select></label><div class="catalogue-actions"><button type="button" class="secondary-button" data-location-edit="'+esc(x.id)+'" data-product-id="'+esc(productId)+'">Edit location</button><button type="button" class="secondary-button" data-location-batches="'+esc(x.id)+'" data-product-id="'+esc(productId)+'" data-location-active="'+String(x.isActive)+'">Manage inventory batches</button>'+(currentUser&&currentUser.roles.includes("super_admin")&&!hasHistory?'<button type="button" class="secondary-button" data-location-delete="'+esc(x.id)+'" data-product-id="'+esc(productId)+'">Delete location</button>':'')+'</div></div><div class="store-location-batch-panel" data-location-batches-panel="'+esc(x.id)+'" hidden></div></div>';}).join("")+'</div>':'<p class="empty-state">No dispatch locations recorded for this product yet.</p>')+
  '<form class="admin-form catalogue-location-form" data-product-id="'+esc(productId)+'"><h4 data-location-form-title>Add dispatch location</h4><label>State<select name="state" required><option value="">Choose state</option></select></label><label>Local government area<select name="city" required disabled><option value="">Choose state first</option></select></label><label>Stock location<input name="stockLocation" maxlength="180" required placeholder="Warehouse / store"></label><label>Dispatch point or address<input name="dispatchPoint" maxlength="180" required placeholder="Depot / dispatch address"></label><label>Unit price (NGN)<input name="unitPrice" type="number" min="0.01" step="0.01" required></label><label>Stock quantity<input name="stockQuantity" type="number" min="0" step="1" value="0" required></label><label>Free shipping for this product at this location<select name="freeShipping"><option value="false" selected>No</option><option value="true">Yes</option></select></label><div class="form-actions"><button class="primary-button" type="submit">Save product location</button><button class="secondary-button" type="button" data-location-cancel hidden>Cancel edit</button><span class="form-feedback" data-location-feedback role="status"></span></div></form>';
  await populateNigeriaSelects(panel);
  }catch(error){panel.innerHTML='<div class="empty-state">Locations unavailable: '+esc(error.message)+'</div>';}
@@ -1493,6 +1630,74 @@ document.addEventListener("submit",async event=>{
   feedback.textContent="Quotation saved. The customer can now review and accept it.";
   await loadStoreFulfilment();
  }catch(error){feedback.textContent=error.message;submit.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest(".store-batch-dispatch-form");if(!form)return;
+ event.preventDefault();
+ const feedback=form.querySelector("[data-dispatch-feedback]"),button=form.querySelector('button[type="submit"]');
+ const allocations=[];let invalid="";
+ for(const item of form.querySelectorAll("[data-dispatch-item]")){
+  const itemId=item.dataset.itemId,expected=Number(item.dataset.itemQuantity||0);
+  const rows=[...item.querySelectorAll("[data-batch-allocation-row]")];
+  let allocated=0;
+  for(const row of rows){
+   const batchId=row.querySelector("[data-batch-select]")?.value||"";
+   const quantity=Number(row.querySelector("[data-batch-quantity]")?.value||0);
+   if(!batchId||!Number.isSafeInteger(quantity)||quantity<1){invalid="Choose a verified batch and a positive quantity for every allocation.";break;}
+   allocated+=quantity;allocations.push({orderItemId:itemId,batchId,quantity});
+  }
+  if(invalid)break;
+  if(allocated!==expected){invalid="Batch quantities for each product must total exactly "+expected+" units.";break;}
+ }
+ if(invalid){feedback.textContent=invalid;return;}
+ const reason=String(new FormData(form).get("reason")||"").trim();
+ if(reason.length<8){feedback.textContent="Enter a dispatch confirmation note of at least 8 characters.";return;}
+ const idempotencyKey=form.dataset.idempotencyKey||storeDispatchKey();
+ form.dataset.idempotencyKey=idempotencyKey;
+ button.disabled=true;feedback.textContent="Verifying batches and confirming dispatch…";
+ try{
+  const result=await api("/api/store-fulfilment/orders/"+encodeURIComponent(form.dataset.orderId)+"/dispatch",{
+   method:"POST",body:JSON.stringify({idempotencyKey,reason,allocations}),
+  });
+  feedback.textContent=result.duplicate?"This dispatch was already confirmed.":"Dispatch confirmed and actual batch details recorded.";
+  form.querySelectorAll("input,select,button").forEach(control=>control.disabled=true);
+  await loadPaidStoreDispatchQueue();
+ }catch(error){
+  feedback.textContent=error.message||"Dispatch confirmation failed.";
+  const pending=/pending|unavailable|timeout/i.test(String(error.message||""));
+  if(pending){
+   form.querySelectorAll("input,select,[data-add-batch-allocation],[data-remove-batch-allocation]").forEach(control=>control.disabled=true);
+   button.disabled=false;button.textContent="Retry same dispatch confirmation";
+  }else{
+   button.disabled=false;
+  }
+ }
+});
+document.addEventListener("change",event=>{
+ const item=event.target.closest("[data-dispatch-item]");
+ if(item&&(event.target.matches("[data-batch-select]")||event.target.matches("[data-batch-quantity]")))refreshStoreDispatchAllocationOptions(item);
+});
+document.addEventListener("click",event=>{
+ const add=event.target.closest("[data-add-batch-allocation]");
+ if(add){
+  const item=add.closest("[data-dispatch-item]");if(!item)return;
+  const productId=item.dataset.productId,locationId=item.dataset.locationId;
+  const batches=storeDispatchBatchCache.filter(batch=>batch.product_id===productId&&batch.location_id===locationId&&batch.status==="verified"&&batch.is_expired!==true&&Number(batch.unallocated_quantity??batch.received_quantity??0)>0);
+  const list=item.querySelector(".store-dispatch-allocation-list");if(!list)return;
+  const used=[...list.querySelectorAll("[data-batch-select]")].map(select=>select.value);
+  const remaining=batches.filter(batch=>!used.includes(batch.id));
+  if(!remaining.length)return;
+  const allocated=[...list.querySelectorAll("[data-batch-quantity]")].reduce((sum,input)=>sum+(Number(input.value)||0),0);
+  list.insertAdjacentHTML("beforeend",storeDispatchAllocationRow(remaining,Math.max(1,Number(item.dataset.itemQuantity||1)-allocated)));
+  refreshStoreDispatchAllocationOptions(item);return;
+ }
+ const remove=event.target.closest("[data-remove-batch-allocation]");
+ if(remove){
+  const item=remove.closest("[data-dispatch-item]"),rows=item?.querySelectorAll("[data-batch-allocation-row]");
+  if(rows?.length>1)remove.closest("[data-batch-allocation-row]").remove();
+  if(item)refreshStoreDispatchAllocationOptions(item);return;
+ }
+ if(event.target.closest("#refreshPaidStoreDispatch"))loadPaidStoreDispatchQueue();
 });
 document.addEventListener("click",event=>{
  if(event.target.closest("#refreshStoreFulfilment")){loadStoreFulfilment();loadStoreReceiptStatus();}

@@ -497,6 +497,22 @@
     $("[data-quote-panel]").hidden = name !== "quote";
     $("[data-receipt-panel]").hidden = name !== "receipt";
   };
+  function renderReceiptBatchDetails(allocations) {
+    if (!Array.isArray(allocations) || !allocations.length) return "";
+    return '<div class="receipt-batch-details"><span>Actual dispatch batch details</span>' +
+      allocations.map(allocation => {
+        const formatDate = value => {
+          if (!value) return "Not recorded";
+          const date = new Date(value);
+          return Number.isNaN(date.getTime()) ? "Not recorded" : date.toLocaleDateString();
+        };
+        return '<small>Lot ' + escapeHTML(allocation.lot_number || "Not recorded") +
+          ' · ' + Number(allocation.quantity || 0) + ' unit(s)' +
+          ' · MFG ' + formatDate(allocation.manufactured_on) +
+          ' · EXP ' + formatDate(allocation.expires_on) + '</small>';
+      }).join("") + '</div>';
+  }
+
   function renderPaidReceipt(order, paymentMethod, message) {
     state.receiptOrder = order;
     state.orderId = order.id || state.orderId;
@@ -514,7 +530,7 @@
       '<div><span>Order number</span><strong>' + escapeHTML(order.order_number || order.id || state.orderId) + '</strong></div>' +
       '<div><span>Payment method</span><strong>' + method + '</strong></div>' +
       '<div><span>Payment reference</span><strong>' + escapeHTML(reference) + '</strong></div>' +
-      items.map(item => '<div><span>' + escapeHTML(item.product_name || item.productName || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo ?? item.lineTotalKobo ?? 0)) + '</strong></div>').join("") +
+      items.map(item => '<div><span>' + escapeHTML(item.product_name || item.productName || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo ?? item.lineTotalKobo ?? 0)) + '</strong></div>' + renderReceiptBatchDetails(item.batch_allocations)).join("") +
       '<div><span>Product subtotal</span><strong>' + money(order.subtotal_kobo) + '</strong></div>' +
       receiptDeliveryRows +
       (paymentMethod === "paystack" && Number(order.paystack_fees_kobo || 0) > 0 ? '<div><span>Paystack processing fee</span><strong>' + money(order.paystack_fees_kobo) + '</strong></div>' : '') +
@@ -654,7 +670,7 @@
       const chargedAmount = Number(order.paystack_amount_kobo ?? order.provider_amount_kobo ?? 0);
       state.receiptOrder = order;
       content.innerHTML = '<div><span>Order number</span><strong>' + escapeHTML(order.order_number || returnedOrderId) + '</strong></div>' +
-        items.map(item => '<div><span>' + escapeHTML(item.product_name || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo || 0)) + '</strong></div>').join("") +
+        items.map(item => '<div><span>' + escapeHTML(item.product_name || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo || 0)) + '</strong></div>' + renderReceiptBatchDetails(item.batch_allocations)).join("") +
         '<div><span>Product subtotal</span><strong>' + money(order.subtotal_kobo) + '</strong></div>' +
         '<div><span>Delivery</span><strong>' + money(order.delivery_total_kobo) + '</strong></div>' +
         (isPaid ? '<div><span>Paystack processing fee</span><strong>' + money(paystackFee) + '</strong></div>' : '') +
