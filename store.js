@@ -13,6 +13,22 @@ const enquiryForm = document.querySelector("#store-enquiry-form");
 const enquiryItem = document.querySelector("#store-item");
 const enquiryProductId = document.querySelector("#store-product-id");
 
+function formatStoreNaira(value) {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? "₦" + amount.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "Price on request";
+}
+
+function dispatchLocationLabel(item) {
+  const locations=Array.isArray(item?.dispatchLocations)?item.dispatchLocations.filter(x=>x&&x.state&&x.city):[];
+  if(!locations.length)return item?.originState?String(item.originState):"Dispatch location confirmed before checkout";
+  return [...new Set(locations.map(x=>{
+    const state=String(x.state),key=state.toLowerCase();
+    const centre=key==="fct"||key.includes("federal capital territory")||key==="abuja"?"Abuja Dispatch Centre":
+      key==="kano"?"Kano Dispatch Centre":key==="lagos"?"Lagos Dispatch Centre":"Dispatch location";
+    return centre+" — "+[x.stockLocation,x.city,state].filter(Boolean).map(String).join(", ");
+  }))].join(" · ");
+}
+
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 }
@@ -162,7 +178,12 @@ function openProductDetails(item) {
     return '<section class="store-detail-section"><h3>' + heading + '</h3>' + content + '</section>';
   };
   const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
-  const customerMinimumOrder = Number.isInteger(Number(item.specifications?.customerMinimumOrder)) && Number(item.specifications.customerMinimumOrder) >= 1 ? Number(item.specifications.customerMinimumOrder) : 1;
+  const customerMinimumOrder = Number.isInteger(Number(item.customerMinimumOrder ?? item.specifications?.customerMinimumOrder)) && Number(item.customerMinimumOrder ?? item.specifications.customerMinimumOrder) >= 1 ? Number(item.customerMinimumOrder ?? item.specifications.customerMinimumOrder) : 1;
+  const customerMaximumOrder = item.customerMaximumOrder == null ? null : Number(item.customerMaximumOrder);
+  const pricingTiers = Array.isArray(item.pricingTiers) ? item.pricingTiers.filter(t => t && Number(t.minimumQuantity) >= customerMinimumOrder) : [];
+  const bulkPricingMarkup = item.quantityPricingEnabled && pricingTiers.length
+    ? '<div class="store-detail-section"><h3>Automatic bulk pricing</h3><ul>' + pricingTiers.map(t => '<li>' + Number(t.minimumQuantity) + (t.maximumQuantity == null ? '+ units' : '–' + Number(t.maximumQuantity) + ' units') + ': ' + formatStoreNaira(t.unitPrice) + ' each</li>').join('') + '</ul><p>Bulk prices apply automatically when you order the qualifying quantity.</p></div>'
+    : '';
   const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
   const availability = !hasPrice ? "" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
   const productImages = Array.isArray(item.imageUrls)
@@ -184,7 +205,9 @@ function openProductDetails(item) {
     '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
     galleryMarkup +
     '<div class="store-details-heading"><div><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div>' + (availability ? '<div class="store-details-availability">' + escapeHTML(availability) + '</div>' : "") + '</div>' +
-    '<div class="store-detail-section"><h3>Minimum customer order</h3><p>' + customerMinimumOrder + (customerMinimumOrder === 1 ? " unit" : " units") + '</p></div>' +
+    '<div class="store-detail-section"><h3>Order quantity</h3><p>Minimum: ' + customerMinimumOrder + (customerMinimumOrder === 1 ? ' unit' : ' units') + (customerMaximumOrder ? ' · Maximum: ' + customerMaximumOrder + (customerMaximumOrder === 1 ? ' unit' : ' units') : ' · Maximum: available stock') + '</p></div>' +
+    '<div class="store-detail-section"><h3>Dispatch location</h3><p>' + escapeHTML(dispatchLocationLabel(item)) + '</p><small>Final dispatch location is confirmed with the stock reservation at checkout.</small></div>' +
+    bulkPricingMarkup +
     section("Full product description", specs.fullDescription) +
     section("Key features", specs.keyFeatures) +
     section("Key benefits", specs.keyBenefits) +
@@ -332,9 +355,12 @@ function renderStore(selectedCategory = "All categories") {
     productRoot.innerHTML = visible.map(item => {
       const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
       const stockQuantity = Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0 ? Number(item.stockQuantity) : 0;
-      const customerMinimumOrder = Number.isInteger(Number(item.specifications?.customerMinimumOrder)) && Number(item.specifications.customerMinimumOrder) >= 1 ? Number(item.specifications.customerMinimumOrder) : 1;
+      const customerMinimumOrder = Number.isInteger(Number(item.customerMinimumOrder ?? item.specifications?.customerMinimumOrder)) && Number(item.customerMinimumOrder ?? item.specifications.customerMinimumOrder) >= 1 ? Number(item.customerMinimumOrder ?? item.specifications.customerMinimumOrder) : 1;
+      const customerMaximumOrder = item.customerMaximumOrder == null ? null : Number(item.customerMaximumOrder);
+      const hasBulkPricing = item.quantityPricingEnabled === true && Array.isArray(item.pricingTiers) && item.pricingTiers.length > 0;
       const paymentEnabled = item.paymentEnabled === true;
-      const canCheckout = hasPrice && stockQuantity >= customerMinimumOrder && paymentEnabled;
+      const hasDispatchLocation = Array.isArray(item.dispatchLocations) && item.dispatchLocations.some(location => location && location.state && location.city && Number(location.stockQuantity) > 0);
+      const canCheckout = hasPrice && stockQuantity >= customerMinimumOrder && paymentEnabled && hasDispatchLocation;
       const stockLabel = !hasPrice ? null : { quantity: `${stockQuantity} available`, status: stockQuantity > 0 ? "In stock" : "Out of stock" };
       const freeDelivery = item.freeDelivery === true || item.free_delivery === true ||
         item.specifications?.freeDelivery === true || item.specifications?.free_delivery === true ||
@@ -350,7 +376,9 @@ function renderStore(selectedCategory = "All categories") {
         </button>
         <div class="store-product-copy">
           <h3>${escapeHTML(item.name)}</h3>
-          <div class="store-card-origin">Minimum order: ${customerMinimumOrder} ${customerMinimumOrder === 1 ? "unit" : "units"}</div>
+          <div class="store-card-origin">Order quantity: ${customerMinimumOrder} min · ${customerMaximumOrder ? customerMaximumOrder + ' max' : 'up to available stock'}</div>
+          <div class="store-card-origin">Dispatch: ${escapeHTML(dispatchLocationLabel(item))}</div>
+          ${hasBulkPricing ? '<div class="store-card-origin">Automatic bulk pricing available</div>' : ''}
           ${stockLabel ? '<div class="store-card-stock" data-stock-status="' + escapeHTML(item.availability || "unknown") + '" data-stock-state="' + (stockQuantity > 0 ? "in-stock" : "out-of-stock") + '" role="status" aria-label="Stock: ' + escapeHTML(stockLabel.quantity + ", " + stockLabel.status) + '"><span class="store-card-stock-quantity">' + escapeHTML(stockLabel.quantity) + '</span><span class="store-card-stock-availability">' + escapeHTML(stockLabel.status) + '</span></div>' : ""}
           <p class="store-card-description">${escapeHTML(item.description || "")}</p>
           ${item.originState ? '<div class="store-card-origin">Product origin: ' + escapeHTML(item.originState) + '</div>' : ""}
@@ -362,7 +390,7 @@ function renderStore(selectedCategory = "All categories") {
           <div class="store-product-bottom">
             <div class="store-product-price-delivery"><span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>${freeDelivery ? '<span class="store-free-delivery" aria-label="Free delivery">FREE DELIVERY</span>' : ""}</div>
             <div class="store-product-actions">
-              ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" data-checkout-minimum="' + customerMinimumOrder + '" title="Add this product to your shopping cart.">Add to cart</button><button class="store-pay-button store-direct-pay-button" type="button" data-checkout-direct-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" data-checkout-minimum="' + customerMinimumOrder + '" title="Go straight to checkout with this product.">Checkout direct</button>' : ""}
+              ${canCheckout ? '<button class="store-pay-button" type="button" data-checkout-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" data-checkout-minimum="' + customerMinimumOrder + '" data-checkout-maximum="' + (customerMaximumOrder || "") + '" data-checkout-tiers="' + escapeHTML(JSON.stringify(item.quantityPricingEnabled ? (item.pricingTiers || []) : [])) + '" title="Add this product to your shopping cart.">Add to cart</button><button class="store-pay-button store-direct-pay-button" type="button" data-checkout-direct-id="' + escapeHTML(item.id) + '" data-checkout-name="' + escapeHTML(item.name) + '" data-checkout-price="' + Number(item.price) + '" data-checkout-stock="' + stockQuantity + '" data-checkout-minimum="' + customerMinimumOrder + '" data-checkout-maximum="' + (customerMaximumOrder || "") + '" data-checkout-tiers="' + escapeHTML(JSON.stringify(item.quantityPricingEnabled ? (item.pricingTiers || []) : [])) + '" title="Go straight to checkout with this product.">Checkout direct</button>' : ""}
             </div>
           </div>
           ${item.brochureUrl ? '<a class="store-brochure-link" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View brochure ↗</a>' : ""}

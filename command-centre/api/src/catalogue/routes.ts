@@ -38,8 +38,11 @@ const SpecificationsSchema = z.object({
   safetyInformation: maxWords(500, "Safety information").optional(),
   technicalSpecifications: z.string().trim().max(12000).optional(),
   supplierMinimumOrder: z.number().int().min(1).max(100000000).default(1),
-  customerMinimumOrder: z.number().int().min(1).max(100).default(1),
-}).passthrough();
+  customerMinimumOrder: z.number().int().min(1).max(100000000).default(1),
+  customerMaximumOrder: z.number().int().min(1).max(100000000).optional().nullable(),
+}).passthrough().refine(value => value.customerMaximumOrder == null || value.customerMaximumOrder >= value.customerMinimumOrder, {
+  message: "Maximum order must be at least the minimum order.", path: ["customerMaximumOrder"],
+});
 export const ProductInputSchema = z.object({
   category: z.enum(categories),
   name: z.string().trim().min(2).max(180),
@@ -63,10 +66,23 @@ interface ProductRow {
   specifications: Record<string, unknown>; image_urls: string[];
   video_url: string | null; brochure_url: string | null; price: string | null;
   currency: string; availability: string; stock_quantity: number; verified: boolean; payment_enabled: boolean;
-  workflow_status: string; is_published: boolean; created_at: Date | string; updated_at: Date | string;
+  workflow_status: string; is_published: boolean;
+  customer_minimum_order: number; customer_maximum_order: number | null;
+  minimum_selling_price: string | null; quantity_pricing_enabled: boolean;
+  pricing_tiers: Array<{minimumQuantity:number;maximumQuantity:number|null;unitPrice:string}> | null;
+  dispatch_locations: Array<{state:string;city:string;stockLocation:string;dispatchPoint:string;stockQuantity:number}> | null;
+  created_at: Date | string; updated_at: Date | string;
 }
 const productSelect = `id,category,name,description,specifications,image_urls,video_url,brochure_url,
-  price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,created_at,updated_at`;
+  price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,
+  customer_minimum_order,customer_maximum_order,minimum_selling_price::text AS minimum_selling_price,
+  quantity_pricing_enabled,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+    'minimumQuantity',t.minimum_quantity,'maximumQuantity',t.maximum_quantity,
+    'unitPrice',t.unit_price::text) ORDER BY t.minimum_quantity)
+    FROM catalogue_product_price_tiers t
+    WHERE t.product_id=catalogue_products.id AND t.is_active=true),'[]'::jsonb) AS pricing_tiers,
+  created_at,updated_at`;
 function present(row: ProductRow) {
   const specifications = row.specifications && typeof row.specifications === "object" ? row.specifications : {};
   return { id: row.id, category: row.category, name: row.name, description: row.description,
@@ -75,7 +91,14 @@ function present(row: ProductRow) {
     supplierBusinessName: typeof specifications.supplierBusinessName === "string" ? specifications.supplierBusinessName : null,
     imageUrls: row.image_urls, videoUrl: row.video_url,
     brochureUrl: row.brochure_url, price: row.price, currency: row.currency,
-    stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock", verified: row.verified, paymentEnabled: row.payment_enabled,
+    stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock",
+    customerMinimumOrder: Number(row.customer_minimum_order || 1),
+    customerMaximumOrder: row.customer_maximum_order == null ? null : Number(row.customer_maximum_order),
+    minimumSellingPrice: row.minimum_selling_price,
+    quantityPricingEnabled: row.quantity_pricing_enabled === true,
+    pricingTiers: Array.isArray(row.pricing_tiers) ? row.pricing_tiers : [],
+    dispatchLocations: Array.isArray(row.dispatch_locations) ? row.dispatch_locations : [],
+    verified: row.verified, paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status, isPublished: row.is_published,
     createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
 }
@@ -269,13 +292,18 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           const saved = await tx.query<ProductRow>(
             `INSERT INTO catalogue_products
              (id,organisation_id,category,name,description,specifications,image_urls,video_url,brochure_url,
-              price,availability,stock_quantity,created_by_user_id,updated_by_user_id)
-             VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb,$7::text[],$8,$9,$10::numeric,CASE WHEN $11::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,$11::integer,$12::uuid,$12::uuid)
+              price,availability,stock_quantity,customer_minimum_order,customer_maximum_order,minimum_selling_price,
+              created_by_user_id,updated_by_user_id)
+             VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb,$7::text[],$8,$9,$10::numeric,
+                     CASE WHEN $11::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,$11::integer,
+                     $13::integer,$14::integer,$15::numeric,$12::uuid,$12::uuid)
              RETURNING ${productSelect}`,
             [randomUUID(), principal.organisationId, input.category, input.name, input.description,
               JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }), input.imageUrls, input.videoUrl || null,
               input.brochureUrl || null, input.price === undefined ? null : String(input.price),
-              input.stockQuantity, actorId]);
+              input.stockQuantity, actorId,input.specifications.customerMinimumOrder,
+              input.specifications.customerMaximumOrder ?? null,
+              input.price === undefined ? null : String(input.price)]);
           const row = saved.rows[0];
           if (!row) throw new Error("catalogue_insert_failed");
           await tx.query(
@@ -312,7 +340,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         if (!actorId) throw new Error("active_organisation_membership_required");
         const input = parsed.data;
         const saved = await tx.query<ProductRow>(
-          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
+          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,
+           minimum_selling_price=CASE WHEN price IS DISTINCT FROM $10::numeric THEN $10::numeric ELSE minimum_selling_price END,availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
           [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),actorId]);
         const row = saved.rows[0];
         if (!row) throw new Error("catalogue_edit_not_allowed");
@@ -761,6 +790,119 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     }
   });
 
+
+  const ProductPricingPolicySchema = z.object({
+    customerMinimumOrder:z.number().int().min(1).max(100000000),
+    customerMaximumOrder:z.number().int().min(1).max(100000000).nullable(),
+    minimumSellingPrice:z.number().positive().finite(),
+    quantityPricingEnabled:z.boolean(),
+    reason:z.string().trim().min(3).max(500),
+    tiers:z.array(z.object({
+      minimumQuantity:z.number().int().min(1).max(100000000),
+      maximumQuantity:z.number().int().min(1).max(100000000).nullable(),
+      unitPrice:z.number().positive().finite(),
+    }).strict()).max(50),
+  }).strict().superRefine((v,c)=>{
+    if(v.customerMaximumOrder!==null&&v.customerMaximumOrder<v.customerMinimumOrder)
+      c.addIssue({code:z.ZodIssueCode.custom,path:["customerMaximumOrder"],message:"Maximum must be at least minimum."});
+    if(v.quantityPricingEnabled&&v.tiers.length===0)
+      c.addIssue({code:z.ZodIssueCode.custom,path:["tiers"],message:"Add a tier before enabling bulk pricing."});
+    const sorted=[...v.tiers].sort((a,b)=>a.minimumQuantity-b.minimumQuantity);
+    for(let i=0;i<sorted.length;i++){
+      const t=sorted[i]!;
+      if(t.maximumQuantity!==null&&t.maximumQuantity<t.minimumQuantity)
+        c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Invalid tier quantity range."});
+      if(t.minimumQuantity<v.customerMinimumOrder||
+        (v.customerMaximumOrder!==null&&(t.maximumQuantity===null||t.maximumQuantity>v.customerMaximumOrder)))
+        c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Tier must fit product order limits."});
+      if(i>0){
+        const prior=sorted[i-1]!;
+        if(prior.maximumQuantity===null||prior.maximumQuantity>=t.minimumQuantity)
+          c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Quantity tiers must not overlap."});
+      }
+    }
+  });
+
+  router.get("/catalogue/products/:productId/pricing-policy",requireAnyRole("super_admin"),async(req,res)=>{
+    const principal=req.principal!,productId=String(req.params.productId||"");
+    if(!productIdPattern.test(productId)){res.status(400).json({error:"invalid_product_id"});return;}
+    if(!db||!principal.organisationId){res.status(503).json({error:"catalogue_not_configured"});return;}
+    try{
+      const p=await db.query<{price:string|null;customer_minimum_order:number;customer_maximum_order:number|null;minimum_selling_price:string|null;quantity_pricing_enabled:boolean}>(
+        `SELECT price::text AS price,customer_minimum_order,customer_maximum_order,
+                minimum_selling_price::text AS minimum_selling_price,quantity_pricing_enabled
+         FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid`,[productId,principal.organisationId]);
+      if(!p.rows[0]){res.status(404).json({error:"catalogue_product_not_found"});return;}
+      const tiers=await db.query<{id:string;minimum_quantity:number;maximum_quantity:number|null;unit_price:string;is_active:boolean}>(
+        `SELECT id,minimum_quantity,maximum_quantity,unit_price::text AS unit_price,is_active
+         FROM catalogue_product_price_tiers WHERE product_id=$1::uuid ORDER BY minimum_quantity`,[productId]);
+      res.setHeader("Cache-Control","no-store");
+      res.status(200).json({policy:{standardUnitPrice:p.rows[0].price,
+        customerMinimumOrder:Number(p.rows[0].customer_minimum_order),
+        customerMaximumOrder:p.rows[0].customer_maximum_order==null?null:Number(p.rows[0].customer_maximum_order),
+        minimumSellingPrice:p.rows[0].minimum_selling_price,quantityPricingEnabled:p.rows[0].quantity_pricing_enabled,
+        tiers:tiers.rows.map(t=>({id:t.id,minimumQuantity:Number(t.minimum_quantity),
+          maximumQuantity:t.maximum_quantity==null?null:Number(t.maximum_quantity),unitPrice:t.unit_price,isActive:t.is_active}))}});
+    }catch{res.status(503).json({error:"product_pricing_policy_unavailable"});}
+  });
+
+  router.put("/catalogue/products/:productId/pricing-policy",requireAnyRole("super_admin"),async(req,res)=>{
+    const principal=req.principal!,productId=String(req.params.productId||"");
+    if(!productIdPattern.test(productId)){res.status(400).json({error:"invalid_product_id"});return;}
+    if(!db||!principal.organisationId){res.status(503).json({error:"catalogue_not_configured"});return;}
+    const parsed=ProductPricingPolicySchema.safeParse(req.body);
+    if(!parsed.success){res.status(400).json({error:"invalid_product_pricing_policy",details:parsed.error.flatten()});return;}
+    try{
+      await db.transaction(async tx=>{
+        const actor=await tx.query<{id:string}>(
+          `SELECT u.id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+           JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+           WHERE u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active'
+           LIMIT 1 FOR SHARE OF u,m`,[principal.organisationId,principal.subject]);
+        const actorId=actor.rows[0]?.id;
+        if(!actorId)throw new Error("active_super_admin_membership_required");
+        const found=await tx.query<{price:string|null;customer_minimum_order:number;customer_maximum_order:number|null;minimum_selling_price:string|null;quantity_pricing_enabled:boolean}>(
+          `SELECT price::text AS price,customer_minimum_order,customer_maximum_order,
+                  minimum_selling_price::text AS minimum_selling_price,quantity_pricing_enabled
+           FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid FOR UPDATE`,[productId,principal.organisationId]);
+        const old=found.rows[0];if(!old)throw new Error("catalogue_product_not_found");
+        if(old.price==null||!Number.isFinite(Number(old.price))||Number(old.price)<=0)throw new Error("product_standard_price_required");
+        const v=parsed.data;
+        if(v.minimumSellingPrice>Number(old.price)||v.tiers.some(t=>t.unitPrice<v.minimumSellingPrice||t.unitPrice>Number(old.price)))
+          throw new Error("tier_price_outside_selling_price_floor");
+        const prior=await tx.query<{minimum_quantity:number;maximum_quantity:number|null;unit_price:string;is_active:boolean}>(
+          `SELECT minimum_quantity,maximum_quantity,unit_price::text AS unit_price,is_active
+           FROM catalogue_product_price_tiers WHERE product_id=$1::uuid ORDER BY minimum_quantity`,[productId]);
+        await tx.query(`DELETE FROM catalogue_product_price_tiers WHERE product_id=$1::uuid`,[productId]);
+        await tx.query(
+          `UPDATE catalogue_products SET customer_minimum_order=$2,customer_maximum_order=$3,
+             minimum_selling_price=$4::numeric,quantity_pricing_enabled=$5,
+             updated_by_user_id=$6::uuid,updated_at=now()
+           WHERE id=$1::uuid AND organisation_id=$7::uuid`,
+          [productId,v.customerMinimumOrder,v.customerMaximumOrder,v.minimumSellingPrice,v.quantityPricingEnabled,actorId,principal.organisationId]);
+        for(const t of v.tiers)await tx.query(
+          `INSERT INTO catalogue_product_price_tiers(product_id,minimum_quantity,maximum_quantity,unit_price,is_active)
+           VALUES($1::uuid,$2,$3,$4::numeric,true)`,[productId,t.minimumQuantity,t.maximumQuantity,t.unitPrice]);
+        await tx.query(
+          `INSERT INTO catalogue_product_pricing_audit(product_id,actor_user_id,action,before_value,after_value,reason)
+           VALUES($1::uuid,$2::uuid,'policy_updated',$3::jsonb,$4::jsonb,$5)`,
+          [productId,actorId,JSON.stringify({minimum:old.customer_minimum_order,maximum:old.customer_maximum_order,
+            floor:old.minimum_selling_price,enabled:old.quantity_pricing_enabled,tiers:prior.rows}),
+            JSON.stringify(v),v.reason]);
+      });
+      res.setHeader("Cache-Control","no-store");res.status(200).json({updated:true,productId});
+    }catch(error){
+      const message=error instanceof Error?error.message:"product_pricing_policy_update_failed";
+      if(message==="active_super_admin_membership_required"){res.status(403).json({error:message});return;}
+      if(message==="catalogue_product_not_found"){res.status(404).json({error:message});return;}
+      if(message==="product_standard_price_required"||message==="tier_price_outside_selling_price_floor"){
+        res.status(409).json({error:message});return;
+      }
+      res.status(503).json({error:"product_pricing_policy_update_failed"});
+    }
+  });
+
   return router;
 }
 
@@ -772,8 +914,25 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
     try {
       const rows = await db.query<ProductRow>(
         `SELECT p.id,p.category,p.name,p.description,p.specifications,p.image_urls,p.video_url,p.brochure_url,
-                p.price::text AS price,p.currency,p.availability,p.stock_quantity,p.verified,p.payment_enabled,
-                p.workflow_status,p.is_published,p.created_at,p.updated_at
+                p.price::text AS price,p.currency,p.availability,
+                COALESCE((SELECT max(l.stock_quantity) FROM catalogue_product_locations l
+                          WHERE l.product_id=p.id AND l.is_active=true),p.stock_quantity) AS stock_quantity,
+                p.verified,p.payment_enabled,
+                p.workflow_status,p.is_published,p.customer_minimum_order,p.customer_maximum_order,
+                NULL::text AS minimum_selling_price,p.quantity_pricing_enabled,
+                COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                  'minimumQuantity',t.minimum_quantity,'maximumQuantity',t.maximum_quantity,
+                  'unitPrice',t.unit_price::text) ORDER BY t.minimum_quantity)
+                  FROM catalogue_product_price_tiers t
+                  WHERE t.product_id=p.id AND t.is_active=true),'[]'::jsonb) AS pricing_tiers,
+                COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                  'state',l.state,'city',l.city,'stockLocation',l.stock_location,
+                  'dispatchPoint',l.dispatch_point,'stockQuantity',l.stock_quantity)
+                  ORDER BY l.state,l.city,l.stock_location)
+                  FROM catalogue_product_locations l
+                  WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),
+                  '[]'::jsonb) AS dispatch_locations,
+                p.created_at,p.updated_at
          FROM catalogue_products p
          JOIN organisations o ON o.id=p.organisation_id
          WHERE o.slug=$1 AND o.status='active'

@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   deploy-production:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[apply-store-product-pricing-policy]')
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

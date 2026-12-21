@@ -12,7 +12,7 @@ const customerId = "customer-user-123";
 const locationId = "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554";
 const idempotencyKey = "a".repeat(64);
 
-function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true, dispatchState = "FCT", dispatchCity = "Zuba", dispatchPoint = "Zuba depot", dispatchFreeShipping = true } = {}) {
+function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true, dispatchState = "FCT", dispatchCity = "Zuba", dispatchPoint = "Zuba depot", dispatchFreeShipping = true, customerMinimumOrder = 1, customerMaximumOrder = null as number | null, minimumSellingPrice = "1250.00", quantityPricingEnabled = false, priceTiers = [] as Array<{minimum_quantity:number;maximum_quantity:number|null;unit_price:string}> } = {}) {
   let stock = 8;
   let locationStock = locationStockInitial;
   const reservations = new Map<string, Record<string, unknown>>();
@@ -20,7 +20,14 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", loc
     transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: any[] }> }) => Promise<T>) =>
       work({ query: async (sql, values = []) => {
         if (sql.includes("SELECT p.id,p.name,p.price::text")) {
-          return { rows: [{ id: productId, name: "Test product", price: productPrice, stock_quantity: stock }] };
+          return { rows: [{ id: productId, name: "Test product", price: productPrice, stock_quantity: stock,
+            customer_minimum_order: customerMinimumOrder, customer_maximum_order: customerMaximumOrder,
+            minimum_selling_price: minimumSellingPrice, quantity_pricing_enabled: quantityPricingEnabled }] };
+        }
+        if (sql.includes("FROM public.catalogue_product_price_tiers")) {
+          const quantity=Number(values[1]);
+          const match=priceTiers.filter((tier:any)=>tier.minimum_quantity<=quantity&&(tier.maximum_quantity==null||tier.maximum_quantity>=quantity)).sort((a:any,b:any)=>b.minimum_quantity-a.minimum_quantity)[0];
+          return { rows: match ? [{ unit_price: match.unit_price }] : [] };
         }
         if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE product_id=$1::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: dispatchState, city: dispatchCity, stock_location: dispatchCity + " Warehouse", dispatch_point: dispatchPoint, free_shipping: dispatchFreeShipping }] };
         if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: explicitLocationState, city: explicitLocationCity, stock_location: explicitLocationCity === "Zuba" ? "Zuba Warehouse" : "Warehouse A", dispatch_point: explicitDispatchPoint, free_shipping: explicitFreeShipping }] };
@@ -77,6 +84,48 @@ async function start(database: unknown) {
   const address = server.address() as AddressInfo;
   return { server, url: `http://127.0.0.1:${address.port}` };
 }
+
+test("stock reservation enforces product minimum and maximum quantities", async () => {
+  const state=fakeDatabase({customerMinimumOrder:5,customerMaximumOrder:8,locationStockInitial:20});
+  const {server,url}=await start(state.db);
+  const headers={"content-type":"application/json","x-arftech-stock-service-secret":secret};
+  try{
+    const send=(quantity:number)=>fetch(url+"/api/internal/stock/reservations",{method:"POST",headers,
+      body:JSON.stringify({action:"reserve",productId,locationId,orderReference:orderId,idempotencyKey:"c".repeat(64),customerId,quantity})});
+    const below=await send(4);assert.equal(below.status,409);assert.equal((await below.json() as any).error,"product_minimum_order_not_met");
+    const above=await send(9);assert.equal(above.status,409);assert.equal((await above.json() as any).error,"product_maximum_order_exceeded");
+    assert.equal(state.getLocationStock(),20);
+  }finally{server.close();await once(server,"close");}
+});
+
+test("stock reservation applies the qualifying bulk tier and never crosses the selling price floor", async () => {
+  const state=fakeDatabase({productPrice:"1000.00",minimumSellingPrice:"900.00",quantityPricingEnabled:true,
+    customerMinimumOrder:1,customerMaximumOrder:20,locationStockInitial:20,
+    priceTiers:[{minimum_quantity:10,maximum_quantity:20,unit_price:"900.00"}]});
+  const {server,url}=await start(state.db);
+  try{
+    const response=await fetch(url+"/api/internal/stock/reservations",{method:"POST",
+      headers:{"content-type":"application/json","x-arftech-stock-service-secret":secret},
+      body:JSON.stringify({action:"reserve",productId,locationId,orderReference:orderId,idempotencyKey:"d".repeat(64),customerId,quantity:10})});
+    assert.equal(response.status,200);
+    const body=await response.json() as {unitPrice:string};
+    assert.equal(body.unitPrice,"900.00");
+  }finally{server.close();await once(server,"close");}
+});
+
+test("stock reservation rejects a tier price below the configured minimum selling price", async () => {
+  const state=fakeDatabase({productPrice:"1000.00",minimumSellingPrice:"900.00",quantityPricingEnabled:true,
+    locationStockInitial:20,priceTiers:[{minimum_quantity:5,maximum_quantity:10,unit_price:"850.00"}]});
+  const {server,url}=await start(state.db);
+  try{
+    const response=await fetch(url+"/api/internal/stock/reservations",{method:"POST",
+      headers:{"content-type":"application/json","x-arftech-stock-service-secret":secret},
+      body:JSON.stringify({action:"reserve",productId,locationId,orderReference:orderId,idempotencyKey:"e".repeat(64),customerId,quantity:5})});
+    assert.equal(response.status,409);
+    assert.equal((await response.json() as any).error,"product_pricing_policy_invalid");
+    assert.equal(state.getLocationStock(),20);
+  }finally{server.close();await once(server,"close");}
+});
 
 test("stock reservation endpoint rejects missing internal credentials", async () => {
   const { server, url } = await start(fakeDatabase().db);

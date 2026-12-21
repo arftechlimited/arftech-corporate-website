@@ -124,8 +124,13 @@ export function createCatalogueStockReservationRouter(
           const input = parsed.data;
           const productResult = await tx.query<{
             id: string; name: string; price: string; stock_quantity: number;
+            customer_minimum_order: number; customer_maximum_order: number | null;
+            minimum_selling_price: string | null; quantity_pricing_enabled: boolean;
           }>(
-            `SELECT p.id,p.name,p.price::text AS price,p.stock_quantity
+            `SELECT p.id,p.name,p.price::text AS price,p.stock_quantity,
+                    p.customer_minimum_order,p.customer_maximum_order,
+                    p.minimum_selling_price::text AS minimum_selling_price,
+                    p.quantity_pricing_enabled
              FROM public.catalogue_products p
              JOIN public.organisations o ON o.id=p.organisation_id
              WHERE p.id=$1::uuid AND o.slug='arftech-limited' AND o.status='active'
@@ -136,6 +141,10 @@ export function createCatalogueStockReservationRouter(
           );
           const product = productResult.rows[0];
           if (!product || product.price === null || !Number.isFinite(Number(product.price)) || Number(product.price) <= 0) throw Object.assign(new Error("product_unavailable"), { statusCode: 404 });
+          const minimumOrder = Number(product.customer_minimum_order || 1);
+          const maximumOrder = product.customer_maximum_order == null ? null : Number(product.customer_maximum_order);
+          if (input.quantity < minimumOrder) throw Object.assign(new Error("product_minimum_order_not_met"), { statusCode: 409 });
+          if (maximumOrder !== null && input.quantity > maximumOrder) throw Object.assign(new Error("product_maximum_order_exceeded"), { statusCode: 409 });
           const expired = await tx.query<{ quantity:number; location_id:string|null }>(
             `UPDATE public.catalogue_checkout_stock_reservations SET status='expired',updated_at=now()
              WHERE product_id=$1::uuid AND status='reserved' AND expires_at<=now()
@@ -173,8 +182,29 @@ export function createCatalogueStockReservationRouter(
             unitPrice=product.price; availableStock=Number(location.stock_quantity); locationId=location.id;
             locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};;
           }
-          // The published catalogue price is what customers see and must be charged.
-          // The selected dispatch location is authoritative for available stock and origin.
+          // Resolve quantity pricing inside the authoritative stock transaction.
+          // Browser-supplied prices are never trusted. The catalogue price remains
+          // the standard price; active tiers may only reduce it to the configured floor.
+          if (product.quantity_pricing_enabled) {
+            const tierResult = await tx.query<{ unit_price: string }>(
+              `SELECT unit_price::text AS unit_price
+               FROM public.catalogue_product_price_tiers
+               WHERE product_id=$1::uuid AND is_active=true
+                 AND minimum_quantity <= $2
+                 AND (maximum_quantity IS NULL OR maximum_quantity >= $2)
+               ORDER BY minimum_quantity DESC
+               LIMIT 1`,
+              [input.productId,input.quantity],
+            );
+            if (tierResult.rows[0]) unitPrice = tierResult.rows[0].unit_price;
+          }
+          const minimumSellingPrice = product.minimum_selling_price == null
+            ? Number(product.price) : Number(product.minimum_selling_price);
+          if (!Number.isFinite(Number(unitPrice)) || Number(unitPrice) < minimumSellingPrice ||
+              Number(unitPrice) > Number(product.price)) {
+            throw Object.assign(new Error("product_pricing_policy_invalid"), { statusCode: 409 });
+          }
+          // The selected dispatch location remains authoritative for stock and origin.
           if (!Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0 ||
               !Number.isSafeInteger(availableStock) || availableStock < 1) {
             throw Object.assign(new Error("product_location_unavailable"), { statusCode: 409 });
@@ -226,7 +256,7 @@ export function createCatalogueStockReservationRouter(
         const status = Number((error as {statusCode?:number})?.statusCode) || 503;
         const message = error instanceof Error ? error.message : "stock_reservation_failed";
         replyError(res,status>=400&&status<500?status:503,
-          ["product_unavailable","product_location_unavailable","arftech_dispatch_location_unavailable","stock_idempotency_conflict","stock_reservation_expired","insufficient_stock"].includes(message)
+          ["product_unavailable","product_location_unavailable","arftech_dispatch_location_unavailable","stock_idempotency_conflict","stock_reservation_expired","insufficient_stock","product_minimum_order_not_met","product_maximum_order_exceeded","product_pricing_policy_invalid"].includes(message)
             ? message : "stock_reservation_failed");
       }
       return;
