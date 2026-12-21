@@ -361,7 +361,7 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
     {id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Enquiry-only product',price:null,stockQuantity:0,paymentEnabled:true,category:'Agriculture',description:'Enquiry-only catalogue item'},
     {id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',name:'Price but no stock',price:'250.00',stockQuantity:0,paymentEnabled:true,category:'Agriculture',description:'Temporarily unavailable item'},
     {id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',name:'Stock but no price',price:null,stockQuantity:5,paymentEnabled:true,category:'Agriculture',description:'Enquiry-only item'},
-    {id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',name:'Purchasable product',price:'100.00',stockQuantity:3,paymentEnabled:true,category:'Agriculture',description:'Available for checkout'},
+    {id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',name:'Purchasable product',price:'100.00',stockQuantity:3,paymentEnabled:true,category:'Agriculture',description:'Available for checkout',dispatchLocations:[{state:'Federal Capital Territory',city:'Gwagwalada',stockLocation:'Zuba',stockQuantity:3}]},
     {id:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',name:'Payment disabled product',price:'100.00',stockQuantity:3,paymentEnabled:false,category:'Agriculture',description:'Not enabled for online payment'},
   ]
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
@@ -392,7 +392,8 @@ test('browser E2E: catalogue purchase controls remain visible while checkout is 
   const products = [{
     id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',name:'Available but checkout paused',
     price:'100.00',stockQuantity:8,paymentEnabled:true,category:'Agriculture',
-    description:'A published product with stock and price'
+    description:'A published product with stock and price',
+    dispatchLocations:[{state:'Federal Capital Territory',city:'Gwagwalada',stockLocation:'Zuba',stockQuantity:8}]
   }]
   await page.route('https://catalogue-api.arftech.com.ng/**', route =>
     route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({products})}))
