@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS catalogue_product_cost_audit_product_created_idx
 
 -- Enforce verified landed cost whenever an active bulk tier or selling floor is changed.
 CREATE OR REPLACE FUNCTION public.validate_catalogue_product_price_tier()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   v_floor numeric(14,2);
   v_retail numeric(14,2);
@@ -63,10 +63,10 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.validate_catalogue_product_pricing_floor()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE v_landed_cost numeric(14,2);
 BEGIN
   SELECT total_landed_cost INTO v_landed_cost
@@ -87,18 +87,28 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.validate_catalogue_product_cost_profile()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  v_floor numeric(14,2);
+  v_total_landed_cost numeric(14,2);
 BEGIN
+  -- Generated columns are not populated yet in BEFORE triggers; calculate from NEW inputs.
+  v_total_landed_cost := NEW.supplier_unit_cost + NEW.inbound_freight_per_unit
+    + NEW.import_charges_per_unit + NEW.other_landed_cost_per_unit;
+  SELECT minimum_selling_price INTO v_floor FROM public.catalogue_products WHERE id=NEW.product_id FOR UPDATE;
+  IF v_floor IS NOT NULL AND v_floor<v_total_landed_cost THEN
+    RAISE EXCEPTION 'minimum_selling_price_below_verified_landed_cost' USING ERRCODE='23514';
+  END IF;
   IF EXISTS (SELECT 1 FROM public.catalogue_product_price_tiers t
-    WHERE t.product_id=NEW.product_id AND t.is_active=true AND t.unit_price<NEW.total_landed_cost) THEN
+    WHERE t.product_id=NEW.product_id AND t.is_active=true AND t.unit_price<v_total_landed_cost) THEN
     RAISE EXCEPTION 'landed_cost_exceeds_active_bulk_price' USING ERRCODE='23514';
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS catalogue_product_cost_profile_validate ON public.catalogue_product_cost_profiles;
 CREATE TRIGGER catalogue_product_cost_profile_validate
   BEFORE INSERT OR UPDATE ON public.catalogue_product_cost_profiles
