@@ -70,7 +70,7 @@ function setView(key){
  else if(key==="administration") { view.innerHTML=administrationView(); loadUsers(); loadInvitations(); }
  else if(key==="security") { view.innerHTML=auditView(); loadAudit(); }
  else if(key==="customer-addresses"){ view.innerHTML=customerShippingAddressesView(); loadCustomerShippingAddresses(null); }
- else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadStoreReceiptStatus(); if(typeof window.loadNationalDeliveryPricing==="function") window.loadNationalDeliveryPricing(); }
+ else if(key==="store-fulfilment"){ view.innerHTML=storeFulfilmentView(); loadDeliveryRates(); loadFreeDeliveryEntitlements(); loadStoreGovernance(); loadDeliveryAgreements(); loadStoreFulfilment(); loadPaidStoreDispatchQueue(); loadStoreReceiptStatus(); if(typeof window.loadNationalDeliveryPricing==="function") window.loadNationalDeliveryPricing(); }
  else if(key==="identity-printing-prices"){ view.innerHTML=identityPrintingPricesView(); loadIdentityPrintingPrices(); }
  else if(key==="promotional-posts"){ view.innerHTML=promotionalPostsView(); loadPromotionalPosts(); }
  else if(key==="digital-pricing"){ view.innerHTML=digitalPricingView(); loadServiceCategories(); loadSupplierCatalogue(); if(typeof window.loadAirtimeDataPricing==="function") window.loadAirtimeDataPricing(); }
@@ -131,6 +131,7 @@ function storeFulfilmentView(){
  '<div id="deliveryAgreementList" class="store-fulfilment-orders"><div class="empty-state">Loading delivery agreements…</div></div>'+
  '<form class="admin-form" id="bulkDeliveryQuoteForm"><label>Agreement code<input name="agreementCode" required maxlength="80"></label><label>Customer reference<input name="customerReference" required maxlength="160"></label><label>Dispatch state<input name="dispatchState" required maxlength="80"></label><label>Destination state<input name="destinationState" required maxlength="80"></label><label>Service level<select name="serviceLevel"><option value="normal">Normal</option><option value="fast">Fast</option><option value="free">Free</option></select></label><label>Quantity<input name="quantity" type="number" min="1" max="1000000" required></label><div class="form-actions"><button class="primary-button" type="submit">Calculate contract quote</button><span class="form-feedback" id="bulkDeliveryQuoteFeedback" role="status"></span></div></form></section>'+
  '<section class="panel"><h3>Pending order quotations</h3><div id="storeFulfilmentOrders" class="store-fulfilment-orders"><div class="empty-state">Loading pending Store orders…</div></div></section>' +
+ '<section class="panel"><div class="admin-toolbar"><div><h3>Paid orders ready for dispatch</h3><p class="panel-sub">Select verified inventory batches for every order item. The customer platform rechecks payment, stock commitment, item quantities and dispatch location before confirmation.</p></div><button class="secondary-button" id="refreshPaidStoreDispatch" type="button">Refresh paid orders</button></div><div id="paidStoreDispatchQueue" class="store-fulfilment-orders"><div class="empty-state">Loading paid Store orders…</div></div></section>' +
  '<section class="panel"><div class="admin-toolbar"><div><h3>Customer payment receipts</h3><p class="panel-sub">Receipt delivery status from the live customer-platform order records. Failed jobs retry automatically; repeated failures require manual review.</p></div><button class="secondary-button" id="refreshStoreReceipts" type="button">Refresh receipts</button></div><div id="storeReceiptStatus" class="store-fulfilment-orders"><div class="empty-state">Loading receipt delivery status…</div></div></section><p class="note">Customers must accept delivery charges before Paystack or ARFTECH Wallet checkout. Bulk/agreement delivery remains subject to an agreed fee.</p>';
 }
 
@@ -245,6 +246,72 @@ async function loadStoreFulfilment(){
   }).join("");
  }catch(error){target.innerHTML='<div class="empty-state">'+esc(error.message)+'. Confirm your secure staff session and that the Store fulfilment integration is configured.</div>';}
 }
+let storeDispatchBatchCache = [];
+
+function storeDispatchDate(value){
+ if(!value)return "Not recorded";
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?"Not recorded":date.toLocaleDateString("en-NG");
+}
+function storeDispatchKey(){
+ const token=globalThis.crypto?.randomUUID?.()||("arfdispatch"+Date.now().toString(36)+Math.random().toString(36).slice(2));
+ return "dispatch-"+String(token).replace(/[^A-Za-z0-9_-]/g,"");
+}
+function storeDispatchBatchOptions(batches){
+ return '<option value="">Choose verified batch</option>'+batches.map(batch=>{
+  const details=[batch.lot_number,"MFG "+storeDispatchDate(batch.manufactured_on),"EXP "+storeDispatchDate(batch.expires_on),Number(batch.received_quantity||0)+" received"].join(" · ");
+  return '<option value="'+esc(batch.id)+'">'+esc(details)+'</option>';
+ }).join("");
+}
+function storeDispatchAllocationRow(batches,quantity){
+ return '<div class="store-dispatch-allocation-row" data-batch-allocation-row><label>Verified batch<select data-batch-select required>'+storeDispatchBatchOptions(batches)+'</select></label><label>Quantity<input data-batch-quantity type="number" min="1" max="100000000" step="1" value="'+Math.max(1,Number(quantity)||1)+'" required inputmode="numeric"></label><button type="button" class="small-button" data-remove-batch-allocation>Remove</button></div>';
+}
+function storeDispatchItemMarkup(item,batches){
+ const quantity=Math.max(1,Number(item.quantity)||1);
+ const available=batches.filter(batch=>batch.status==="verified"&&batch.is_expired!==true);
+ const location=[item.location_snapshot?.state,item.location_snapshot?.city,item.location_snapshot?.stock_location].filter(Boolean).join(" · ");
+ return '<section class="store-dispatch-item" data-dispatch-item data-item-id="'+esc(item.order_item_id)+'" data-item-quantity="'+quantity+'"><div class="store-dispatch-item-head"><b>'+esc(item.product_name||"Store product")+'</b><span>'+quantity+' unit(s)</span></div><small>'+esc(location||"Reserved dispatch location")+' · '+esc(item.location_id||"Location reference unavailable")+'</small>'+(available.length?'<div class="store-dispatch-allocation-list">'+storeDispatchAllocationRow(available,quantity)+'</div><button type="button" class="small-button" data-add-batch-allocation '+(available.length<2?'disabled':'')+'>Add another batch</button>':'<p class="form-feedback" role="status">No verified, unexpired batch is available for this exact product and dispatch location. Register and verify the batch before dispatch.</p>')+'</section>';
+}
+function storeDispatchOrderMarkup(order){
+ const items=Array.isArray(order.items)?order.items:[];
+ const allReady=items.length>0&&items.every(item=>storeDispatchBatchCache.some(batch=>
+  batch.product_id===item.product_id&&batch.location_id===item.location_id&&batch.status==="verified"&&batch.is_expired!==true));
+ const address=typeof order.delivery_address==="string"?order.delivery_address:
+  [order.delivery_address_json?.line1,order.delivery_address_json?.city,order.delivery_address_json?.state].filter(Boolean).join(", ");
+ return '<article class="panel store-fulfilment-order store-paid-dispatch-order"><div class="store-fulfilment-order-head"><div><div class="eyebrow">PAID · STOCK COMMITTED · DELIVERY ACCEPTED</div><h3>'+esc(order.order_number)+'</h3><p class="panel-sub">'+esc(order.customer_name||"Customer")+' · '+esc(order.customer_phone||"")+' · '+esc(order.customer_email||"")+'</p><p class="panel-sub">'+esc(address||"Delivery address not supplied")+'</p></div><span class="work-status paid">READY FOR DISPATCH</span></div><div class="store-dispatch-items">'+items.map(item=>{
+  const key=item.product_id+"|"+item.location_id;
+  return storeDispatchItemMarkup(item,storeDispatchBatchCache.filter(batch=>batch.product_id+"|"+batch.location_id===key));
+ }).join("")+'</div><form class="admin-form store-batch-dispatch-form" data-order-id="'+esc(order.id)+'" data-idempotency-key="'+esc(storeDispatchKey())+'"><label class="wide-field">Dispatch confirmation note<input name="reason" minlength="8" maxlength="500" required value="Order packed and actual inventory batches checked"></label><div class="form-actions"><button class="primary-button" type="submit" '+(allReady?'':'disabled')+'>Confirm dispatch and allocate batches</button><span class="form-feedback" data-dispatch-feedback role="status"></span></div><p class="note">Dispatch is recorded only after the customer platform confirms the complete order allocation. No stock quantity is decremented by this action.</p></form></article>';
+}
+async function loadPaidStoreDispatchQueue(){
+ const target=$("#paidStoreDispatchQueue");if(!target)return;
+ target.innerHTML='<div class="empty-state">Loading paid orders and verified inventory batches…</div>';
+ try{
+  const [queue,batchData]=await Promise.all([
+   api("/api/store-fulfilment/dispatch-queue"),
+   api("/api/store-fulfilment/inventory-batches"),
+  ]);
+  storeDispatchBatchCache=Array.isArray(batchData.batches)?batchData.batches:[];
+  const orders=Array.isArray(queue.orders)?queue.orders:[];
+  if(!orders.length){target.innerHTML='<div class="empty-state">No paid, stock-committed orders are currently awaiting dispatch.</div>';return;}
+  target.innerHTML=orders.map(storeDispatchOrderMarkup).join("");
+ }catch(error){
+  target.innerHTML='<div class="empty-state">Paid dispatch queue unavailable: '+esc(error.message||"Check the staff session and Store integrations.")+'</div>';
+ }
+}
+function refreshStoreDispatchAllocationOptions(item){
+ const selects=[...item.querySelectorAll("[data-batch-select]")];
+ for(const select of selects){
+  const used=new Set(selects.filter(other=>other!==select).map(other=>other.value).filter(Boolean));
+  [...select.options].forEach(option=>{if(option.value)option.disabled=used.has(option.value);});
+ }
+ const total=Number(item.dataset.itemQuantity||0);
+ const usedQuantity=[...item.querySelectorAll("[data-batch-quantity]")].reduce((sum,input)=>sum+(Number(input.value)||0),0);
+ const add=item.querySelector("[data-add-batch-allocation]");
+ if(add)add.disabled=selects.length>=storeDispatchBatchCache.filter(batch=>
+  batch.product_id+"|"+batch.location_id===(item.dataset.productLocation||"")).length||usedQuantity>=total;
+}
+
 function catalogueView(){
  const allowed=currentUser&&currentUser.roles.some(r=>["super_admin","executive","division_lead","project_manager","staff"].includes(r));
  if(!allowed)return '<section class="panel"><h3>Product catalogue</h3><div class="empty-state">You do not have permission to manage catalogue records.</div></section>';
@@ -1493,6 +1560,70 @@ document.addEventListener("submit",async event=>{
   feedback.textContent="Quotation saved. The customer can now review and accept it.";
   await loadStoreFulfilment();
  }catch(error){feedback.textContent=error.message;submit.disabled=false;}
+});
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest(".store-batch-dispatch-form");if(!form)return;
+ event.preventDefault();
+ const feedback=form.querySelector("[data-dispatch-feedback]"),button=form.querySelector('button[type="submit"]');
+ const allocations=[];let invalid="";
+ for(const item of form.querySelectorAll("[data-dispatch-item]")){
+  const itemId=item.dataset.itemId,expected=Number(item.dataset.itemQuantity||0);
+  const rows=[...item.querySelectorAll("[data-batch-allocation-row]")];
+  let allocated=0;
+  for(const row of rows){
+   const batchId=row.querySelector("[data-batch-select]")?.value||"";
+   const quantity=Number(row.querySelector("[data-batch-quantity]")?.value||0);
+   if(!batchId||!Number.isSafeInteger(quantity)||quantity<1){invalid="Choose a verified batch and a positive quantity for every allocation.";break;}
+   allocated+=quantity;allocations.push({orderItemId:itemId,batchId,quantity});
+  }
+  if(invalid)break;
+  if(allocated!==expected){invalid="Batch quantities for each product must total exactly "+expected+" units.";break;}
+ }
+ if(invalid){feedback.textContent=invalid;return;}
+ const reason=String(new FormData(form).get("reason")||"").trim();
+ if(reason.length<8){feedback.textContent="Enter a dispatch confirmation note of at least 8 characters.";return;}
+ const idempotencyKey=form.dataset.idempotencyKey||storeDispatchKey();
+ form.dataset.idempotencyKey=idempotencyKey;
+ button.disabled=true;feedback.textContent="Verifying batches and confirming dispatch…";
+ try{
+  const result=await api("/api/store-fulfilment/orders/"+encodeURIComponent(form.dataset.orderId)+"/dispatch",{
+   method:"POST",body:JSON.stringify({idempotencyKey,reason,allocations}),
+  });
+  feedback.textContent=result.duplicate?"This dispatch was already confirmed.":"Dispatch confirmed and actual batch details recorded.";
+  form.querySelectorAll("input,select,button").forEach(control=>control.disabled=true);
+  await loadPaidStoreDispatchQueue();
+ }catch(error){
+  feedback.textContent=error.message||"Dispatch confirmation failed.";
+  const pending=/pending|unavailable|timeout/i.test(String(error.message||""));
+  if(pending){
+   form.querySelectorAll("input,select,[data-add-batch-allocation],[data-remove-batch-allocation]").forEach(control=>control.disabled=true);
+   button.disabled=false;button.textContent="Retry same dispatch confirmation";
+  }else{
+   button.disabled=false;
+  }
+ }
+});
+document.addEventListener("click",event=>{
+ const add=event.target.closest("[data-add-batch-allocation]");
+ if(add){
+  const item=add.closest("[data-dispatch-item]");if(!item)return;
+  const productId=item.dataset.productId,locationId=item.dataset.locationId;
+  const batches=storeDispatchBatchCache.filter(batch=>batch.product_id===productId&&batch.location_id===locationId&&batch.status==="verified"&&batch.is_expired!==true);
+  const list=item.querySelector(".store-dispatch-allocation-list");if(!list)return;
+  const used=[...list.querySelectorAll("[data-batch-select]")].map(select=>select.value);
+  const remaining=batches.filter(batch=>!used.includes(batch.id));
+  if(!remaining.length)return;
+  const allocated=[...list.querySelectorAll("[data-batch-quantity]")].reduce((sum,input)=>sum+(Number(input.value)||0),0);
+  list.insertAdjacentHTML("beforeend",storeDispatchAllocationRow(remaining,Math.max(1,Number(item.dataset.itemQuantity||1)-allocated)));
+  refreshStoreDispatchAllocationOptions(item);return;
+ }
+ const remove=event.target.closest("[data-remove-batch-allocation]");
+ if(remove){
+  const item=remove.closest("[data-dispatch-item]"),rows=item?.querySelectorAll("[data-batch-allocation-row]");
+  if(rows?.length>1)remove.closest("[data-batch-allocation-row]").remove();
+  if(item)refreshStoreDispatchAllocationOptions(item);return;
+ }
+ if(event.target.closest("#refreshPaidStoreDispatch"))loadPaidStoreDispatchQueue();
 });
 document.addEventListener("click",event=>{
  if(event.target.closest("#refreshStoreFulfilment")){loadStoreFulfilment();loadStoreReceiptStatus();}
