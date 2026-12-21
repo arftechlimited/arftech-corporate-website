@@ -563,7 +563,7 @@
       const cartActions = state.checkoutItems ? "" :
         '<span class="store-cart-actions">' +
         '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity <= (item.minimumOrder || 1) ? 'disabled' : '') + '>−</button>' +
-        '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= item.stock || item.quantity >= 100 ? 'disabled' : '') + '>+</button>' +
+        '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= Math.min(item.stock, item.maximumOrder || item.stock) ? 'disabled' : '') + '>+</button>' +
         '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span>';
       return '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
         '<small class="store-cart-quantity">Qty ' + item.quantity + '</small></span>' + cartActions + '</div>';
@@ -583,7 +583,7 @@
     const item = state.cart.find(entry => entry.id === id);
     if (!item) return;
     if (remove) state.cart = state.cart.filter(entry => entry.id !== id);
-    else if (plus && item.quantity < item.stock && item.quantity < 100) item.quantity += 1;
+    else if (plus && item.quantity < Math.min(item.stock, item.maximumOrder || item.stock)) item.quantity += 1;
     else if (minus && item.quantity > (item.minimumOrder || 1)) {
       item.quantity -= 1;
     }
@@ -742,7 +742,8 @@
       name: button.dataset.checkoutName || card?.querySelector("h3")?.textContent?.trim() || "Selected product",
       price: Number(button.dataset.checkoutPrice || 0),
       stock: Number(button.dataset.checkoutStock || 0),
-      minimumOrder: Math.max(1, Number(button.dataset.checkoutMinimum || 1))
+      minimumOrder: Math.max(1, Number(button.dataset.checkoutMinimum || 1)),
+      maximumOrder: Number(button.dataset.checkoutMaximum || 0) || null
     };
     if (!/^[0-9a-f-]{36}$/i.test(product.id) || !Number.isFinite(product.price) || product.price <= 0 || product.stock < 1) {
       status("This product is not currently eligible for checkout.");
@@ -760,7 +761,7 @@
     state.checkoutItems = null;
     const existing = state.cart.find(item => item.id === product.id);
     if (existing) {
-      if (existing.quantity >= product.stock || existing.quantity >= 100) {
+      if (existing.quantity >= Math.min(product.stock, product.maximumOrder || product.stock)) {
         status("The available stock limit for " + product.name + " has been reached.");
         return;
       }
