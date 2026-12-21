@@ -101,6 +101,10 @@ jobs:
                 AND to_regclass('public.crm_quotations') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_products' AND column_name='stock_quantity' AND data_type='integer')
                 AND to_regclass('public.catalogue_product_locations') IS NOT NULL
+                AND to_regclass('public.catalogue_product_inventory_batches') IS NOT NULL
+                AND to_regclass('public.catalogue_product_inventory_batch_audit') IS NOT NULL
+                AND to_regclass('public.catalogue_product_inventory_batch_dispatches') IS NOT NULL
+                AND to_regclass('public.catalogue_product_inventory_batch_dispatch_allocations') IS NOT NULL
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_product_locations' AND column_name='free_shipping' AND data_type='boolean')
                 AND to_regclass('public.store_delivery_state_rates') IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.store_delivery_state_rates'::regclass AND conname='store_delivery_state_rates_dispatch_state_destination_state_key')
