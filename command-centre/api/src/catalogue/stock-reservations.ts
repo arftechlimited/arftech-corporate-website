@@ -22,7 +22,7 @@ const ReserveSchema = z.object({
   productId: Uuid,
   orderReference: Uuid,
   idempotencyKey: z.string().regex(/^[0-9a-f]{64}$/),
-  quantity: z.number().int().min(1).max(100000),
+  quantity: z.number().int().min(1).max(100000000),
   // The stock service selects the authorised ARFTECH dispatch location when omitted.
   locationId: Uuid.optional(),
   customerId: z.string().min(1).max(200).optional(),
