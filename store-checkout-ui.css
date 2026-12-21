@@ -108,3 +108,4 @@
 .receipt-batch-details{display:grid;gap:4px;grid-column:1/-1;padding:8px 10px;border-left:2px solid #8a9a8c;background:#f3f6f2}
 .receipt-batch-details>span{font-size:11px;font-weight:800;color:#27352a}
 .receipt-batch-details small{font-size:11px;line-height:1.45;color:#526055;overflow-wrap:anywhere}
+.store-checkout-totals>.receipt-batch-details{display:grid}
