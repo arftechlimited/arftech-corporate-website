@@ -51,7 +51,7 @@
       '<label>Country of origin<input name="attr_countryOfOrigin" maxlength="100"></label>' +
       '<label>Capacity / dimensions<input name="attr_capacityOrDimensions" maxlength="160" placeholder="e.g. 330 ml capacity or 20 × 10 cm"></label>' +
       '<label>Barcode / GTIN<input name="attr_gtin" maxlength="32" placeholder="If available"></label>' +
-      '</div><small class="catalogue-field-help">Weight and volume are separate. For example, a 50 ml roll-on uses net volume; a 25 kg bag uses net weight. Pack quantity describes how many individual units are included.</small></div>' +;
+      '</div><small class="catalogue-field-help">Weight and volume are separate. For example, a 50 ml roll-on uses net volume; a 25 kg bag uses net weight. Pack quantity describes how many individual units are included.</small></div>';
     form.querySelector(".media-entry")?.before(section);
     if(!currentUser?.roles?.includes("super_admin")){
       section.querySelector(".catalogue-pricing-policy")?.remove();
