@@ -37,6 +37,7 @@
     form.querySelector(".media-entry")?.before(section);
     if(!currentUser?.roles?.includes("super_admin")){
       section.querySelector(".catalogue-pricing-policy")?.remove();
+      section.querySelector(".catalogue-cost-profile")?.remove();
       if(form.elements.customerMinimumOrder)form.elements.customerMinimumOrder.disabled=true;
       if(form.elements.customerMaximumOrder)form.elements.customerMaximumOrder.disabled=true;
     }
