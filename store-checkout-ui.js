@@ -506,13 +506,17 @@
     const amount = Number(order.payment_amount_kobo ?? order.provider_amount_kobo ?? order.paystack_amount_kobo ?? order.grand_total_kobo ?? 0);
     const reference = order.payment_reference || order.provider_reference || order.paystack_reference || "Verified payment";
     const method = paymentMethod === "wallet" ? "ARFTECH Digital Wallet" : "Paystack";
+    const receiptRoutes = Array.isArray(order.delivery_quote_snapshot?.routeBreakdown) ? order.delivery_quote_snapshot.routeBreakdown : [];
+    const receiptDeliveryRows = receiptRoutes.length > 1
+      ? receiptRoutes.map(route => '<div><span>Delivery — ' + escapeHTML(route.dispatchState || "Dispatch centre") + '</span><strong>' + money(route.amountKobo) + '</strong></div>').join("")
+      : '<div><span>Delivery</span><strong>' + (Number(order.delivery_total_kobo || 0) === 0 ? "FREE" : money(order.delivery_total_kobo)) + '</strong></div>';
     $("[data-receipt-content]").innerHTML =
       '<div><span>Order number</span><strong>' + escapeHTML(order.order_number || order.id || state.orderId) + '</strong></div>' +
       '<div><span>Payment method</span><strong>' + method + '</strong></div>' +
       '<div><span>Payment reference</span><strong>' + escapeHTML(reference) + '</strong></div>' +
       items.map(item => '<div><span>' + escapeHTML(item.product_name || item.productName || "Product") + ' × ' + Number(item.quantity || 0) + '</span><strong>' + money(Number(item.line_total_kobo ?? item.lineTotalKobo ?? 0)) + '</strong></div>').join("") +
       '<div><span>Product subtotal</span><strong>' + money(order.subtotal_kobo) + '</strong></div>' +
-      '<div><span>Delivery</span><strong>' + (Number(order.delivery_total_kobo || 0) === 0 ? "FREE" : money(order.delivery_total_kobo)) + '</strong></div>' +
+      receiptDeliveryRows +
       (paymentMethod === "paystack" && Number(order.paystack_fees_kobo || 0) > 0 ? '<div><span>Paystack processing fee</span><strong>' + money(order.paystack_fees_kobo) + '</strong></div>' : '') +
       '<div class="total"><span>Total paid</span><strong>' + money(amount) + '</strong></div>';
     $("[data-receipt-status]").textContent = message || "Payment confirmed. Your receipt is ready to download. An email copy is being processed for you and ARFTECH LIMITED.";
@@ -919,7 +923,11 @@
       if (!Number.isSafeInteger(total) || total <= 0 || total !== subtotal + delivery || order.delivery_quote_status !== "accepted") {
         throw new Error("The final order total could not be verified. No payment was started.");
       }
-      $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + (delivery === 0 ? "FREE" : money(delivery)) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(total) + "</strong></div>";
+      const acceptedRoutes = Array.isArray(order.delivery_quote_snapshot?.routeBreakdown) ? order.delivery_quote_snapshot.routeBreakdown : [];
+      const acceptedDeliveryRows = acceptedRoutes.length > 1
+        ? acceptedRoutes.map(route => "<div><span>Delivery — " + escapeHTML(route.dispatchState || "Dispatch centre") + "</span><strong>" + money(route.amountKobo) + "</strong></div>").join("")
+        : "<div><span>Delivery</span><strong>" + (delivery === 0 ? "FREE" : money(delivery)) + "</strong></div>";
+      $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div>" + acceptedDeliveryRows + "<div class='total'><span>Final total</span><strong>" + money(total) + "</strong></div>";
       $("[data-quote-status]").textContent = "Your final order total is confirmed. Choose one payment method below.";
       button.hidden = true;
       $("[data-final-payment]").hidden = false;
@@ -1135,7 +1143,11 @@
           if (order.delivery_quote_status !== "accepted" || !Number.isSafeInteger(total) || total <= 0) {
             throw new Error("The saved order total is no longer accepted. Please contact ARFTECH before starting another checkout.");
           }
-          $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + (delivery === 0 ? "FREE" : money(delivery)) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(total) + "</strong></div>";
+          const restoredRoutes = Array.isArray(order.delivery_quote_snapshot?.routeBreakdown) ? order.delivery_quote_snapshot.routeBreakdown : [];
+          const restoredDeliveryRows = restoredRoutes.length > 1
+            ? restoredRoutes.map(route => "<div><span>Delivery — " + escapeHTML(route.dispatchState || "Dispatch centre") + "</span><strong>" + money(route.amountKobo) + "</strong></div>").join("")
+            : "<div><span>Delivery</span><strong>" + (delivery === 0 ? "FREE" : money(delivery)) + "</strong></div>";
+          $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div>" + restoredDeliveryRows + "<div class='total'><span>Final total</span><strong>" + money(total) + "</strong></div>";
           $("[data-final-payment]").hidden = false;
           $("[data-final-paystack]").hidden = true;
           $("[data-final-wallet]").hidden = false;
