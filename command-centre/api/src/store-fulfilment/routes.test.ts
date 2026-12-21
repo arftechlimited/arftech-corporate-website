@@ -570,3 +570,93 @@ test("ordinary staff cannot trigger existing Store payment recovery", async () =
   }, ["staff"]);
   assert.equal(providerCalls,0);
 });
+
+
+test("staff dispatch confirmation validates verified batch and calls protected platform endpoint", async () => {
+  const batchId = "22222222-2222-4222-8222-222222222222";
+  const itemId = "33333333-3333-4333-8333-333333333333";
+  const productId = "44444444-4444-4444-8444-444444444444";
+  const locationId = "55555555-5555-4555-8555-555555555555";
+  const platformDispatchId = "66666666-6666-4666-8666-666666666666";
+  let calledUrl = "";
+  let sentBody: Record<string, unknown> = {};
+  let sentHeaders: Headers | undefined;
+  const database = {
+    transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> }) => Promise<T>) =>
+      work({ query: async (sql: string) => {
+        if (sql.includes("FROM public.catalogue_product_inventory_batch_dispatches") && sql.includes("WHERE order_id")) return { rows: [] };
+        if (sql.includes("FROM public.catalogue_product_inventory_batches b")) return { rows: [{
+          id:batchId,product_id:productId,location_id:locationId,lot_number:"LOT-2026-01",
+          supplier_name:"Verified supplier",supplier_reference:"SUP-REF-1",
+          manufactured_on:"2026-01-01",expires_on:"2027-01-01",received_quantity:10,
+          status:"verified",is_expired:false,product_name:"Sample product",
+          state:"FCT",city:"Abuja",stock_location:"Zuba",dispatch_point:"Zuba dispatch",
+        }] };
+        if (sql.includes("SUM(a.quantity)")) return { rows: [{ allocated_quantity:0 }] };
+        if (sql.includes("INSERT INTO public.catalogue_product_inventory_batch_dispatches")) return { rows: [{ id:"77777777-7777-4777-8777-777777777777" }] };
+        if (sql.includes("UPDATE public.catalogue_product_inventory_batch_dispatches")) return { rows: [{ id:"77777777-7777-4777-8777-777777777777" }] };
+        return { rows: [] };
+      } }),
+  };
+  const router = createStoreFulfilmentRouter({
+    platformApiBaseUrl:"https://api.arftech.com.ng",operationsSecret:"d".repeat(48),database,
+    fetcher:async (input,init) => {
+      calledUrl=String(input);sentBody=JSON.parse(String(init?.body)) as Record<string,unknown>;
+      sentHeaders=new Headers(init?.headers);
+      return new Response(JSON.stringify({dispatch:{id:platformDispatchId},duplicate:false}),{status:201});
+    },
+  });
+  await withServer(router,async base=>{
+    const response=await fetch(base+"/api/store-fulfilment/orders/"+orderId+"/dispatch",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({idempotencyKey:"dispatch-order-000001",reason:"Verified packed order and dispatch confirmation",allocations:[{orderItemId:itemId,batchId,quantity:2}]}),
+    });
+    assert.equal(response.status,201);
+    const data=await response.json() as {dispatched:boolean;platformDispatchId:string};
+    assert.equal(data.dispatched,true);
+    assert.equal(data.platformDispatchId,platformDispatchId);
+  },["staff"]);
+  assert.equal(calledUrl,"https://api.arftech.com.ng/api/internal/store/orders/"+orderId+"/dispatch-confirmation");
+  assert.equal(sentHeaders?.get("x-arftech-store-operations-secret"),"d".repeat(48));
+  assert.equal(sentHeaders?.get("x-arftech-store-operations-actor"),"staff-e2e");
+  const sentAllocations=sentBody.allocations as Array<Record<string,unknown>>;
+  assert.equal(sentAllocations[0]?.productId,productId);
+  assert.equal(sentAllocations[0]?.locationId,locationId);
+  assert.equal(sentAllocations[0]?.lotNumber,"LOT-2026-01");
+  assert.equal(sentAllocations[0]?.quantity,2);
+});
+
+test("staff dispatch confirmation rejects unverified batches without contacting the platform", async () => {
+  const batchId = "22222222-2222-4222-8222-222222222222";
+  const itemId = "33333333-3333-4333-8333-333333333333";
+  const productId = "44444444-4444-4444-8444-444444444444";
+  const locationId = "55555555-5555-4555-8555-555555555555";
+  let upstreamCalled=false;
+  const database = {
+    transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> }) => Promise<T>) =>
+      work({ query: async (sql: string) => {
+        if (sql.includes("FROM public.catalogue_product_inventory_batch_dispatches") && sql.includes("WHERE order_id")) return { rows: [] };
+        if (sql.includes("FROM public.catalogue_product_inventory_batches b")) return { rows: [{
+          id:batchId,product_id:productId,location_id:locationId,lot_number:"LOT-PENDING",
+          supplier_name:null,supplier_reference:null,manufactured_on:null,expires_on:null,
+          received_quantity:10,status:"pending_verification",is_expired:false,product_name:"Sample",
+          state:"FCT",city:"Abuja",stock_location:"Zuba",dispatch_point:"Zuba",
+        }] };
+        return { rows: [] };
+      } }),
+  };
+  const router=createStoreFulfilmentRouter({
+    platformApiBaseUrl:"https://api.arftech.com.ng",operationsSecret:"d".repeat(48),database,
+    fetcher:async()=>{upstreamCalled=true;return new Response("{}",{status:200});},
+  });
+  await withServer(router,async base=>{
+    const response=await fetch(base+"/api/store-fulfilment/orders/"+orderId+"/dispatch",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({idempotencyKey:"dispatch-order-000002",reason:"Attempted dispatch with pending batch",allocations:[{orderItemId:itemId,batchId,quantity:2}]}),
+    });
+    assert.equal(response.status,409);
+    const data=await response.json() as {error:string};
+    assert.equal(data.error,"inventory_batch_not_verified_or_expired");
+  },["staff"]);
+  assert.equal(upstreamCalled,false);
+});
