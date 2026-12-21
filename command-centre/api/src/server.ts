@@ -110,7 +110,9 @@ const servicePricingRouter = createServicePricingRouter(database, undefined, pro
 const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
-  operationsSecret: process.env.STORE_OPERATIONS_SECRET,
+  // The stock-service secret is already shared by the Platform API and native Command Centre Worker.
+  // Use it only as a fallback when a dedicated Store operations secret is not provisioned.
+  operationsSecret: process.env.STORE_OPERATIONS_SECRET || process.env.INTERNAL_STOCK_SERVICE_SECRET,
   database,
 });
 const stockReservationRouter = createCatalogueStockReservationRouter(
