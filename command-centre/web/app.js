@@ -270,7 +270,7 @@ function storeDispatchItemMarkup(item,batches){
  const quantity=Math.max(1,Number(item.quantity)||1);
  const available=batches.filter(batch=>batch.status==="verified"&&batch.is_expired!==true);
  const location=[item.location_snapshot?.state,item.location_snapshot?.city,item.location_snapshot?.stock_location].filter(Boolean).join(" · ");
- return '<section class="store-dispatch-item" data-dispatch-item data-item-id="'+esc(item.order_item_id)+'" data-item-quantity="'+quantity+'"><div class="store-dispatch-item-head"><b>'+esc(item.product_name||"Store product")+'</b><span>'+quantity+' unit(s)</span></div><small>'+esc(location||"Reserved dispatch location")+' · '+esc(item.location_id||"Location reference unavailable")+'</small>'+(available.length?'<div class="store-dispatch-allocation-list">'+storeDispatchAllocationRow(available,quantity)+'</div><button type="button" class="small-button" data-add-batch-allocation '+(available.length<2?'disabled':'')+'>Add another batch</button>':'<p class="form-feedback" role="status">No verified, unexpired batch is available for this exact product and dispatch location. Register and verify the batch before dispatch.</p>')+'</section>';
+ return '<section class="store-dispatch-item" data-dispatch-item data-item-id="'+esc(item.order_item_id)+'" data-item-quantity="'+quantity+'" data-product-id="'+esc(item.product_id)+'" data-location-id="'+esc(item.location_id)+'" data-product-location="'+esc(item.product_id+"|"+item.location_id)+'"><div class="store-dispatch-item-head"><b>'+esc(item.product_name||"Store product")+'</b><span>'+quantity+' unit(s)</span></div><small>'+esc(location||"Reserved dispatch location")+' · '+esc(item.location_id||"Location reference unavailable")+'</small>'+(available.length?'<div class="store-dispatch-allocation-list">'+storeDispatchAllocationRow(available,quantity)+'</div><button type="button" class="small-button" data-add-batch-allocation '+(available.length<2?'disabled':'')+'>Add another batch</button>':'<p class="form-feedback" role="status">No verified, unexpired batch is available for this exact product and dispatch location. Register and verify the batch before dispatch.</p>')+'</section>';
 }
 function storeDispatchOrderMarkup(order){
  const items=Array.isArray(order.items)?order.items:[];
@@ -1602,6 +1602,10 @@ document.addEventListener("submit",async event=>{
    button.disabled=false;
   }
  }
+});
+document.addEventListener("change",event=>{
+ const item=event.target.closest("[data-dispatch-item]");
+ if(item&&(event.target.matches("[data-batch-select]")||event.target.matches("[data-batch-quantity]")))refreshStoreDispatchAllocationOptions(item);
 });
 document.addEventListener("click",event=>{
  const add=event.target.closest("[data-add-batch-allocation]");
