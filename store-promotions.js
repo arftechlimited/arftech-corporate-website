@@ -29,9 +29,11 @@
     const result=[];let pi=0,mi=0,fi=0,guard=0;
     while((pi<p.length||mi<m.length||fi<f.length)&&guard++<Math.max(12,p.length*2+8)){
       const count=Math.min(pi<p.length?(1+Math.floor(Math.random()*2)):0,p.length-pi);
-      for(let n=0;n<count;n++)result.push(p[pi++]);
-      if(mi<m.length)result.push(m[mi++]);else if(p.length===0&&fi<f.length)result.push(f[fi++]);
-      if(fi<f.length)result.push(f[fi++]);
+      const block=[];
+      for(let n=0;n<count;n++)block.push(p[pi++]);
+      if(mi<m.length)block.push(m[mi++]);else if(p.length===0&&fi<f.length)block.push(f[fi++]);
+      if(fi<f.length)block.push(f[fi++]);
+      result.push(...shuffle(block));
       if(mi>=m.length&&fi>=f.length&&pi>=p.length)break;
       if(mi>=m.length&&pi<p.length)m.push(svgCard("Small steps. Meaningful impact.","Ideas become progress when people turn them into useful solutions.","motivation"));
       if(fi>=f.length&&pi<p.length)f.push(svgCard("The future is built together.","Connecting people, systems and opportunities across Africa and the world.","future"));
