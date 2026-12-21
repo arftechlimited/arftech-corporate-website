@@ -95,7 +95,7 @@
       panel = document.getElementById('nationalDeliveryPricingPanel');
     }
     try {
-      const data = await api('/store-fulfilment/national-pricing');
+      const data = await api('/api/store-fulfilment/national-pricing');
       render(data || {});
     } catch (error) {
       const host = document.getElementById('nationalDeliveryProfiles');
@@ -111,7 +111,7 @@
       const button = profileForm.querySelector('button[type="submit"]');
       if (button) { button.disabled = true; button.textContent = 'Saving…'; }
       try {
-        await api('/store-fulfilment/national-pricing/profiles/' + encodeURIComponent(dispatchState), {
+        await api('/api/store-fulfilment/national-pricing/profiles/' + encodeURIComponent(dispatchState), {
           method: 'PATCH', body: JSON.stringify(values),
         });
         await loadNationalDeliveryPricing();
@@ -133,7 +133,7 @@
       const button = classificationForm.querySelector('button[type="submit"]');
       if (button) { button.disabled = true; button.textContent = 'Saving…'; }
       try {
-        await api('/store-fulfilment/national-pricing/classifications/' + encodeURIComponent(dispatchState), {
+        await api('/api/store-fulfilment/national-pricing/classifications/' + encodeURIComponent(dispatchState), {
           method: 'PUT', body: JSON.stringify({ assignments, reason }),
         });
         await loadNationalDeliveryPricing();
