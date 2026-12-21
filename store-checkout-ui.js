@@ -553,6 +553,13 @@
 
 
   const activeCheckoutItems = () => state.checkoutItems || state.cart;
+  function effectiveUnitPrice(item) {
+    const quantity=Number(item.quantity||1),tiers=Array.isArray(item.pricingTiers)?item.pricingTiers:[];
+    const tier=tiers.filter(t=>Number(t.minimumQuantity)<=quantity&&(t.maximumQuantity==null||Number(t.maximumQuantity)>=quantity))
+      .sort((a,b)=>Number(b.minimumQuantity)-Number(a.minimumQuantity))[0];
+    const price=tier?Number(tier.unitPrice):Number(item.price);
+    return Number.isFinite(price)&&price>0?price:Number(item.price);
+  }
   function renderCart() {
     const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
     const checkoutItems = activeCheckoutItems();
@@ -565,10 +572,10 @@
         '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity <= (item.minimumOrder || 1) ? 'disabled' : '') + '>−</button>' +
         '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= Math.min(item.stock, item.maximumOrder || item.stock) ? 'disabled' : '') + '>+</button>' +
         '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span>';
-      return '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(item.price * 100) * item.quantity) +
+      return '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(effectiveUnitPrice(item) * 100) * item.quantity) +
         '<small class="store-cart-quantity">Qty ' + item.quantity + '</small></span>' + cartActions + '</div>';
     }).join("");
-    const subtotal = checkoutItems.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    const subtotal = checkoutItems.reduce((sum, item) => sum + Math.round(effectiveUnitPrice(item) * 100) * item.quantity, 0);
     $("[data-checkout-product]").innerHTML = lines
       ? lines + '<div class="store-cart-line store-cart-subtotal"><strong>Cart subtotal</strong><strong>' + money(subtotal) + '</strong></div>'
       : "Your cart is empty.";
@@ -737,13 +744,16 @@
     if (!checkoutModes.available && directButton) { status("Secure checkout is reconnecting. Your product is eligible, but no order or payment can start until the checkout service confirms availability."); return; }
     if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before starting another."); return; }
     const card = button.closest(".store-product-card");
+    let pricingTiers=[];
+    try{const parsed=JSON.parse(button.dataset.checkoutTiers||"[]");if(Array.isArray(parsed))pricingTiers=parsed;}catch{}
     const product = {
       id: directButton ? button.dataset.checkoutDirectId : button.dataset.checkoutId,
       name: button.dataset.checkoutName || card?.querySelector("h3")?.textContent?.trim() || "Selected product",
       price: Number(button.dataset.checkoutPrice || 0),
       stock: Number(button.dataset.checkoutStock || 0),
       minimumOrder: Math.max(1, Number(button.dataset.checkoutMinimum || 1)),
-      maximumOrder: Number(button.dataset.checkoutMaximum || 0) || null
+      maximumOrder: Number(button.dataset.checkoutMaximum || 0) || null,
+      pricingTiers
     };
     if (!/^[0-9a-f-]{36}$/i.test(product.id) || !Number.isFinite(product.price) || product.price <= 0 || product.stock < 1) {
       status("This product is not currently eligible for checkout.");
