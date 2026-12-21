@@ -37,8 +37,13 @@ CREATE TABLE IF NOT EXISTS public.catalogue_product_inventory_batch_dispatch_all
   order_item_id uuid NOT NULL,
   product_id uuid NOT NULL,
   location_id uuid NOT NULL,
+  lot_number text NOT NULL,
+  manufactured_on date,
+  expires_on date,
   quantity integer NOT NULL CHECK (quantity > 0),
   batch_snapshot jsonb NOT NULL CHECK (jsonb_typeof(batch_snapshot) = 'object'),
+  CONSTRAINT catalogue_product_inventory_batch_dispatch_allocations_dates_check
+    CHECK (manufactured_on IS NULL OR expires_on IS NULL OR expires_on >= manufactured_on),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS catalogue_product_inventory_batch_dispatch_allocations_unique
