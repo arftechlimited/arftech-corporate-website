@@ -396,3 +396,19 @@ The CRM quotation workflow is available under each customer enquiry:
 - Recipient name, phone and address must be supplied together; reference and instructions are optional.
 - `PATCH /api/orders/:orderId/delivery-details` validates input and applies the same organisation/division/ownership/assignment access scope as order operations. Updates are audit-recorded without placing customer contact details in the audit metadata.
 - Migration `0037_crm_order_delivery_details.sql` adds the fields and a database completeness constraint. Apply after migrations `0030`–`0036` using the approved backup and migration procedure.
+
+
+## ARFTECH National Delivery Pricing Engine
+
+The Store fulfilment workspace now provides a national pricing engine for the Abuja/FCT, Kano and Lagos dispatch centres.
+
+- GET /api/store-fulfilment/national-pricing returns the three fee profiles, all 37 destination-state classifications for each centre, and the latest audit entries. Read/write access is restricted to super_admin and executive.
+- PATCH /api/store-fulfilment/national-pricing/profiles/:dispatchState updates the local, neighbouring, other and far-distance fees. The request requires a reason; prices are stored as integer kobo.
+- PUT /api/store-fulfilment/national-pricing/classifications/:dispatchState updates destination-state categories in one request. Categories are local, neighbouring, other, far_distance or unconfigured.
+- POST /api/internal/store/delivery-quote is a private service-binding endpoint protected by the Store operations secret. It resolves a destination-LGA override first, then the dispatch-centre profile and state classification. An unconfigured or suspended route returns HTTP 409 and must not proceed to payment.
+- Destination-LGA/state route overrides remain managed in the Store fulfilment rate table. Create, edit and activation changes require an administrator reason and are written to store_delivery_pricing_audit.
+- Initial profiles: Abuja/FCT ₦2,700 local / ₦6,000 neighbouring / ₦7,000 other / ₦8,000 far-distance; Kano ₦2,000 / ₦4,000 / ₦5,000 / ₦6,000; Lagos ₦4,000 / ₦5,000 / ₦7,000 / ₦7,000.
+- The initial verified neighbouring-state assignments are FCT → Niger, Kaduna, Nasarawa and Kogi; Kano → Katsina, Jigawa, Bauchi and Kaduna; Lagos → Ogun. Remaining destinations are deliberately unconfigured until Operations assigns Other or Far-distance. This avoids inventing a distance band or charging an unverified amount.
+- Migration 0067_national_delivery_pricing_engine.sql creates the pricing profiles, state categories and append-only audit table. Apply it only through the protected production migration workflow after creating a restorable Neon production backup and confirming the production target.
+- The customer Platform API calls the private Command Centre quote endpoint through the existing COMMAND_CENTRE_API service binding. It groups stock reservations by canonical dispatch state, charges each configured dispatch centre once, sums the fees, and stores the route breakdown in the order quote snapshot. Unknown origin states and unconfigured destination routes fail closed.
+- No wallet funding, Paystack settlement, stock deduction, product catalogue, airtime or data transaction logic is changed by this delivery-pricing release.

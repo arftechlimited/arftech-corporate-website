@@ -1,0 +1,40 @@
+name: Validate Command Centre delivery pricing changes
+
+on:
+  pull_request:
+    paths:
+      - "command-centre/api/**"
+      - "command-centre/web/**"
+      - ".github/workflows/test-command-centre-delivery-pricing.yml"
+      - ".github/workflows/command-centre-production-migrations.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install API dependencies
+        working-directory: command-centre/api
+        run: npm install
+      - name: Type-check API
+        working-directory: command-centre/api
+        run: npm run typecheck
+      - name: Run API regression tests
+        working-directory: command-centre/api
+        run: npm test
+      - name: Build API
+        working-directory: command-centre/api
+        run: npm run build
+      - name: Dry-run private native Worker bundle without deploying
+        working-directory: command-centre/api
+        env:
+          CLOUDFLARE_ACCOUNT_ID: c1ac7e92e61272099c055e30b3372d54
+        run: npx --yes wrangler@4 deploy --config wrangler.cloudflare-native-production.toml --dry-run

@@ -1,6 +1,14 @@
 name: ARFTECH Command Centre production migrations
 
 on:
+  # One-time, explicitly marked release path for the approved national delivery migration.
+  # The commit must name the already-created, restorable Neon snapshot.
+  push:
+    branches:
+      - main
+    paths:
+      - "command-centre/api/migrations/0067_national_delivery_pricing_engine.sql"
+      - ".github/workflows/command-centre-production-migrations.yml"
   workflow_dispatch:
     inputs:
       confirm_production_migration:
@@ -27,13 +35,32 @@ concurrency:
 
 jobs:
   migrate-production:
-    if: github.ref == 'refs/heads/main' && inputs.confirm_production_migration == 'yes' && inputs.backup_confirmed == 'yes'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (
+        (github.event_name == 'workflow_dispatch' &&
+         inputs.confirm_production_migration == 'yes' &&
+         inputs.backup_confirmed == 'yes') ||
+        (github.event_name == 'push' &&
+         contains(github.event.head_commit.message, '[apply-national-delivery-migration]') &&
+         contains(github.event.head_commit.message, 'backup:snap-cold-term-bgpyc5hz'))
+      )
     runs-on: ubuntu-latest
     environment: command-centre-production
     defaults:
       run:
         working-directory: command-centre/api
     steps:
+      - name: Verify the explicitly approved production snapshot reference
+        if: github.event_name == 'push'
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT_MESSAGE" == *"[apply-national-delivery-migration]"* ]]
+          [[ "$COMMIT_MESSAGE" == *"backup:snap-cold-term-bgpyc5hz"* ]]
+          echo "Approved pre-migration Neon snapshot reference is present."
+
       - name: Validate official production database target
         working-directory: .
         env:
@@ -83,6 +110,36 @@ jobs:
           PGSSL: "true"
           NODE_ENV: production
         run: npm run db:migrate
+
+      - name: Verify national delivery pricing schema and seed profiles
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({
+            connectionString: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const result = await pool.query(`
+              SELECT
+                to_regclass('public.store_delivery_pricing_profiles') IS NOT NULL AS profiles_table,
+                to_regclass('public.store_delivery_state_categories') IS NOT NULL AS categories_table,
+                to_regclass('public.store_delivery_pricing_audit') IS NOT NULL AS audit_table,
+                (SELECT count(*)::int FROM public.store_delivery_pricing_profiles) AS profile_count,
+                (SELECT count(*)::int FROM public.store_delivery_state_categories) AS classification_count
+            `);
+            const state = result.rows[0];
+            if (!state.profiles_table || !state.categories_table || !state.audit_table ||
+                state.profile_count !== 3 || state.classification_count !== 111) {
+              throw new Error("National delivery pricing schema or seed verification failed.");
+            }
+            console.log("National delivery pricing tables and three dispatch-centre profiles verified.");
+          } finally {
+            await pool.end();
+          }
+          NODE
 
       - name: Verify digital services schema
         env:

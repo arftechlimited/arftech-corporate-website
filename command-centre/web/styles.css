@@ -452,3 +452,22 @@ html[data-arf-theme="dark"] :is(button,a,[tabindex]):focus-visible{outline:3px s
  .audit-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
  .user-table,.audit-table,.session-table{min-width:760px}
 }
+
+
+/* National delivery pricing workspace */
+.national-delivery-panel{margin-top:22px}
+.national-delivery-centre{border:1px solid var(--line,#d8dee8);border-radius:12px;padding:14px;margin:14px 0;background:var(--surface,#fff)}
+.national-delivery-centre>summary{font-weight:700;cursor:pointer;padding:4px 0}
+.national-delivery-profile-form,.national-delivery-classifications-form{margin-top:14px;padding-top:14px;border-top:1px solid var(--line,#d8dee8)}
+.national-delivery-fees{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.national-delivery-fees label,.national-delivery-reason{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.national-delivery-fees input,.national-delivery-reason input,.national-delivery-table select{width:100%;min-width:0;padding:10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.national-delivery-reason{margin:12px 0}
+.national-delivery-table-wrap{max-height:390px;overflow:auto;border:1px solid var(--line,#d8dee8);border-radius:8px}
+.national-delivery-table{width:100%;border-collapse:collapse;font-size:13px}
+.national-delivery-table th,.national-delivery-table td{padding:9px 10px;border-bottom:1px solid var(--line,#e2e8f0);text-align:left}
+.national-delivery-table th{position:sticky;top:0;background:var(--surface,#fff);z-index:1}
+.national-delivery-table td:last-child{min-width:220px}
+.national-delivery-audit{margin-top:22px}
+.national-delivery-audit h3{margin-bottom:12px}
+@media(max-width:640px){.national-delivery-centre{padding:10px}.national-delivery-table td:last-child{min-width:180px}}

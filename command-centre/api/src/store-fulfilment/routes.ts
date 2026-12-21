@@ -49,6 +49,36 @@ function platformBaseUrl(value: string | undefined): string | null {
   } catch { return null; }
 }
 
+const NationalProfileInputSchema = z.object({
+  localFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+  neighbouringFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+  otherFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+  farDistanceFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+  reason: z.string().trim().min(8).max(500),
+}).strict();
+const NationalClassificationInputSchema = z.object({
+  assignments: z.array(z.object({
+    destinationState: z.string().trim().min(2).max(100),
+    category: z.enum(["local","neighbouring","other","far_distance","unconfigured"]),
+  }).strict()).min(1).max(37),
+  reason: z.string().trim().min(8).max(500),
+}).strict();
+const DeliveryRateStatusInputSchema = z.object({
+  isActive: z.boolean(),
+  reason: z.string().trim().min(8).max(500),
+}).strict();
+const InternalDeliveryQuoteInputSchema = z.object({
+  dispatchState: z.string().trim().min(2).max(100),
+  destinationState: z.string().trim().min(2).max(100),
+  destinationLga: z.string().trim().max(100).optional().default(""),
+}).strict();
+
+function canonicalDeliveryState(value: string): string {
+  const state=value.trim().replace(/\s+/g," ").toUpperCase();
+  if(["FCT","FEDERAL CAPITAL TERRITORY","ABUJA"].includes(state)) return "FCT";
+  return state;
+}
+
 const DeliveryRateInputSchema = z.object({
   dispatchState: z.string().trim().min(2).max(80),
   destinationState: z.string().trim().min(2).max(80),
@@ -57,6 +87,7 @@ const DeliveryRateInputSchema = z.object({
   amountNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
   etaLabel: z.string().trim().max(120).optional().default(""),
   etaEvidence: z.string().trim().max(300).optional().default(""),
+  reason: z.string().trim().min(8).max(500),
 }).strict().refine(value => Boolean(value.etaLabel) === Boolean(value.etaEvidence) && (!value.etaEvidence || value.etaEvidence.length >= 8), {
   message: "ETA requires supporting evidence",
 });
@@ -107,6 +138,112 @@ export function createStoreFulfilmentRouter(options: {
     }
   });
 
+  router.get("/store-fulfilment/national-pricing", requireAnyRole(...RateManagerRoles), async (_req,res) => {
+    res.setHeader("Cache-Control","no-store");
+    if(!database)return res.status(503).json({error:"delivery_pricing_database_unavailable"});
+    try{
+      const [profiles,categories,audit]=await Promise.all([
+        database.query(`SELECT dispatch_state,local_fee_kobo,neighbouring_fee_kobo,other_fee_kobo,
+          far_distance_fee_kobo,is_active,updated_by,updated_at
+          FROM public.store_delivery_pricing_profiles ORDER BY dispatch_state`),
+        database.query(`SELECT dispatch_state,destination_state,category,is_active,updated_by,updated_at
+          FROM public.store_delivery_state_categories ORDER BY dispatch_state,destination_state`),
+        database.query(`SELECT id,entity_type,dispatch_state,destination_state,before_value,after_value,reason,actor,created_at
+          FROM public.store_delivery_pricing_audit ORDER BY created_at DESC LIMIT 100`)
+      ]);
+      return res.status(200).json({profiles:profiles.rows,classifications:categories.rows,audit:audit.rows});
+    }catch{return res.status(503).json({error:"national_delivery_pricing_unavailable"});}
+  });
+
+  router.patch("/store-fulfilment/national-pricing/profiles/:dispatchState", requireAnyRole(...RateManagerRoles), async (req,res) => {
+    res.setHeader("Cache-Control","no-store");
+    const dispatchState=canonicalDeliveryState(String(req.params.dispatchState||""));
+    const parsed=NationalProfileInputSchema.safeParse(req.body);
+    if(!["FCT","KANO","LAGOS"].includes(dispatchState)||!parsed.success)
+      return res.status(400).json({error:"invalid_national_delivery_profile"});
+    if(!database)return res.status(503).json({error:"delivery_pricing_database_unavailable"});
+    let fees:number[];
+    try{fees=[
+      nairaToKobo(parsed.data.localFeeNaira),
+      nairaToKobo(parsed.data.neighbouringFeeNaira),
+      nairaToKobo(parsed.data.otherFeeNaira),
+      nairaToKobo(parsed.data.farDistanceFeeNaira)
+    ];}catch{return res.status(400).json({error:"invalid_delivery_amount"});}
+    const actor=String(req.principal?.subject||"command-centre").slice(0,200);
+    try{
+      const result=await database.query(
+        `WITH old_row AS (
+           SELECT to_jsonb(p) AS before_value FROM public.store_delivery_pricing_profiles p
+           WHERE p.dispatch_state=$1 FOR UPDATE
+         ), saved AS (
+           INSERT INTO public.store_delivery_pricing_profiles
+             (dispatch_state,local_fee_kobo,neighbouring_fee_kobo,other_fee_kobo,far_distance_fee_kobo,is_active,updated_by,updated_at)
+           VALUES($1,$2,$3,$4,$5,true,$7,now())
+           ON CONFLICT(dispatch_state) DO UPDATE SET
+             local_fee_kobo=EXCLUDED.local_fee_kobo,
+             neighbouring_fee_kobo=EXCLUDED.neighbouring_fee_kobo,
+             other_fee_kobo=EXCLUDED.other_fee_kobo,
+             far_distance_fee_kobo=EXCLUDED.far_distance_fee_kobo,
+             is_active=true,updated_by=EXCLUDED.updated_by,updated_at=now()
+           RETURNING *
+         ), logged AS (
+           INSERT INTO public.store_delivery_pricing_audit
+             (entity_type,dispatch_state,before_value,after_value,reason,actor)
+           SELECT 'profile',$1,COALESCE((SELECT before_value FROM old_row),'null'::jsonb),
+             to_jsonb(saved),$6,$7 FROM saved
+         )
+         SELECT * FROM saved`,
+        [dispatchState,...fees,parsed.data.reason,actor]
+      );
+      return res.status(200).json({profile:result.rows[0]});
+    }catch{return res.status(503).json({error:"national_delivery_profile_save_failed"});}
+  });
+
+  router.put("/store-fulfilment/national-pricing/classifications/:dispatchState", requireAnyRole(...RateManagerRoles), async (req,res) => {
+    res.setHeader("Cache-Control","no-store");
+    const dispatchState=canonicalDeliveryState(String(req.params.dispatchState||""));
+    const parsed=NationalClassificationInputSchema.safeParse(req.body);
+    if(!["FCT","KANO","LAGOS"].includes(dispatchState)||!parsed.success)
+      return res.status(400).json({error:"invalid_delivery_state_classifications"});
+    if(!database)return res.status(503).json({error:"delivery_pricing_database_unavailable"});
+    const assignments=parsed.data.assignments.map(item=>({
+      destinationState:canonicalDeliveryState(item.destinationState),
+      category:item.category
+    }));
+    if(new Set(assignments.map(item=>item.destinationState)).size!==assignments.length)
+      return res.status(400).json({error:"duplicate_destination_state"});
+    const actor=String(req.principal?.subject||"command-centre").slice(0,200);
+    try{
+      const result=await database.query(
+        `WITH incoming AS (
+           SELECT upper(trim(x.destination_state)) AS destination_state,x.category
+           FROM jsonb_to_recordset($2::jsonb) AS x(destination_state text,category text)
+         ), old_rows AS (
+           SELECT c.destination_state,to_jsonb(c) AS before_value
+           FROM public.store_delivery_state_categories c
+           JOIN incoming i ON i.destination_state=c.destination_state
+           WHERE c.dispatch_state=$1 FOR UPDATE
+         ), saved AS (
+           INSERT INTO public.store_delivery_state_categories
+             (dispatch_state,destination_state,category,is_active,updated_by,updated_at)
+           SELECT $1,i.destination_state,i.category,true,$4,now() FROM incoming i
+           ON CONFLICT(dispatch_state,destination_state) DO UPDATE SET
+             category=EXCLUDED.category,is_active=true,updated_by=EXCLUDED.updated_by,updated_at=now()
+           RETURNING *
+         ), logged AS (
+           INSERT INTO public.store_delivery_pricing_audit
+             (entity_type,dispatch_state,destination_state,before_value,after_value,reason,actor)
+           SELECT 'classification',$1,s.destination_state,
+             COALESCE(o.before_value,'null'::jsonb),to_jsonb(s),$3,$4
+           FROM saved s LEFT JOIN old_rows o ON o.destination_state=s.destination_state
+         )
+         SELECT * FROM saved ORDER BY destination_state`,
+        [dispatchState,JSON.stringify(assignments),parsed.data.reason,actor]
+      );
+      return res.status(200).json({classifications:result.rows});
+    }catch{return res.status(503).json({error:"delivery_state_classification_save_failed"});}
+  });
+
   router.get("/store-fulfilment/delivery-rates", requireAnyRole(...RateManagerRoles), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!database) return res.status(503).json({ error: "delivery_rate_database_unavailable" });
@@ -135,19 +272,34 @@ export function createStoreFulfilmentRouter(options: {
     const dispatchState = parsed.data.dispatchState.trim().replace(/\s+/g, " ").toUpperCase();
     const destinationState = parsed.data.destinationState.trim().replace(/\s+/g, " ").toUpperCase();
     try {
+      const actor=String(req.principal?.subject||"command-centre").slice(0,200);
       const result = await database.query(
-        `INSERT INTO public.store_delivery_state_rates
-          (dispatch_state, destination_state, dispatch_lga, destination_lga, service_level, amount_kobo,
-           eta_label, eta_evidence, eta_verified, is_active, updated_at)
-         VALUES ($1, $2, NULLIF($3,''), NULLIF($4,''), 'normal', $5, $6, $7, $8, true, now())
-         ON CONFLICT (lower(trim(dispatch_state)), lower(trim(destination_state)), coalesce(lower(trim(dispatch_lga)), ''), coalesce(lower(trim(destination_lga)), ''), service_level)
-         DO UPDATE SET amount_kobo = EXCLUDED.amount_kobo,
-           eta_label = EXCLUDED.eta_label, eta_evidence = EXCLUDED.eta_evidence,
-           eta_verified = EXCLUDED.eta_verified, is_active = true, updated_at = now()
-         RETURNING id, dispatch_state, destination_state, dispatch_lga, destination_lga, amount_kobo,
-                   eta_label, eta_verified, is_active, updated_at`,
-        [dispatchState, destinationState, parsed.data.dispatchLga || "", parsed.data.destinationLga || "", amountKobo, parsed.data.etaLabel || null,
-          parsed.data.etaEvidence || null, Boolean(parsed.data.etaLabel && parsed.data.etaEvidence)],
+        `WITH old_row AS (
+           SELECT to_jsonb(r) AS before_value FROM public.store_delivery_state_rates r
+           WHERE lower(trim(r.dispatch_state))=lower($1) AND lower(trim(r.destination_state))=lower($2)
+             AND lower(coalesce(r.dispatch_lga,''))=lower($3) AND lower(coalesce(r.destination_lga,''))=lower($4)
+             AND r.service_level='normal' FOR UPDATE
+         ), saved AS (
+           INSERT INTO public.store_delivery_state_rates
+             (dispatch_state,destination_state,dispatch_lga,destination_lga,service_level,amount_kobo,
+              eta_label,eta_evidence,eta_verified,is_active,updated_at)
+           VALUES($1,$2,NULLIF($3,''),NULLIF($4,''),'normal',$5,$6,$7,$8,true,now())
+           ON CONFLICT (lower(trim(dispatch_state)), lower(trim(destination_state)), coalesce(lower(trim(dispatch_lga)), ''), coalesce(lower(trim(destination_lga)), ''), service_level)
+           DO UPDATE SET amount_kobo=EXCLUDED.amount_kobo,eta_label=EXCLUDED.eta_label,
+             eta_evidence=EXCLUDED.eta_evidence,eta_verified=EXCLUDED.eta_verified,is_active=true,updated_at=now()
+           RETURNING id,dispatch_state,destination_state,dispatch_lga,destination_lga,amount_kobo,
+             eta_label,eta_verified,is_active,updated_at
+         ), logged AS (
+           INSERT INTO public.store_delivery_pricing_audit
+             (entity_type,dispatch_state,destination_state,before_value,after_value,reason,actor)
+           SELECT 'lga_override',saved.dispatch_state,saved.destination_state,
+             COALESCE(old_row.before_value,'null'::jsonb),to_jsonb(saved),$9,$10
+           FROM saved LEFT JOIN old_row ON true
+         )
+         SELECT * FROM saved`,
+        [dispatchState,destinationState,parsed.data.dispatchLga||"",parsed.data.destinationLga||"",amountKobo,
+          parsed.data.etaLabel||null,parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence),
+          parsed.data.reason,actor],
       );
       return res.status(200).json({ rate: result.rows[0] });
     } catch {
@@ -162,23 +314,49 @@ export function createStoreFulfilmentRouter(options: {
     if(!database)return res.status(503).json({error:"delivery_rate_database_unavailable"});
     let amount:number;try{amount=nairaToKobo(parsed.data.amountNaira);}catch{return res.status(400).json({error:"invalid_delivery_amount"});}
     try{
+      const actor=String(req.principal?.subject||"command-centre").slice(0,200);
       const result=await database.query(
-        `UPDATE public.store_delivery_state_rates SET dispatch_lga=NULLIF($2,''),destination_lga=NULLIF($3,''),amount_kobo=$4,eta_label=$5,eta_evidence=$6,
-          eta_verified=$7,updated_at=now() WHERE id=$1 AND service_level='normal'
-          RETURNING id,dispatch_state,destination_state,dispatch_lga,destination_lga,amount_kobo,eta_label,eta_verified,is_active,updated_at`,
-        [id.data,parsed.data.dispatchLga||"",parsed.data.destinationLga||"",amount,parsed.data.etaLabel||null,parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence)]);
+        `WITH old_row AS (
+           SELECT to_jsonb(r) AS before_value FROM public.store_delivery_state_rates r WHERE r.id=$1 FOR UPDATE
+         ), saved AS (
+           UPDATE public.store_delivery_state_rates SET dispatch_lga=NULLIF($2,''),destination_lga=NULLIF($3,''),
+             amount_kobo=$4,eta_label=$5,eta_evidence=$6,eta_verified=$7,updated_at=now()
+           WHERE id=$1 AND service_level='normal'
+           RETURNING id,dispatch_state,destination_state,dispatch_lga,destination_lga,amount_kobo,eta_label,eta_verified,is_active,updated_at
+         ), logged AS (
+           INSERT INTO public.store_delivery_pricing_audit
+             (entity_type,dispatch_state,destination_state,before_value,after_value,reason,actor)
+           SELECT 'lga_override',saved.dispatch_state,saved.destination_state,
+             COALESCE(old_row.before_value,'null'::jsonb),to_jsonb(saved),$8,$9
+           FROM saved LEFT JOIN old_row ON true
+         )
+         SELECT * FROM saved`,
+        [id.data,parsed.data.dispatchLga||"",parsed.data.destinationLga||"",amount,parsed.data.etaLabel||null,
+          parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence),parsed.data.reason,actor]);
       if(!result.rows[0])return res.status(404).json({error:"delivery_rate_not_found"});
       return res.status(200).json({rate:result.rows[0]});
     }catch{return res.status(503).json({error:"delivery_rate_update_failed"});}
   });
   router.patch("/store-fulfilment/delivery-rates/:id/status", requireAnyRole(...RateManagerRoles), async (req,res)=>{
     res.setHeader("Cache-Control","no-store");
-    const id=UuidSchema.safeParse(req.params.id),active=z.boolean().safeParse(req.body?.isActive);
-    if(!id.success||!active.success)return res.status(400).json({error:"invalid_delivery_rate_status"});
+    const id=UuidSchema.safeParse(req.params.id),parsed=DeliveryRateStatusInputSchema.safeParse(req.body);
+    if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_delivery_rate_status"});
     if(!database)return res.status(503).json({error:"delivery_rate_database_unavailable"});
+    const actor=String(req.principal?.subject||"command-centre").slice(0,200);
     try{const result=await database.query(
-      `UPDATE public.store_delivery_state_rates SET is_active=$2,updated_at=now()
-       WHERE id=$1 AND service_level='normal' RETURNING id,is_active,updated_at`,[id.data,active.data]);
+      `WITH old_row AS (
+         SELECT to_jsonb(r) AS before_value FROM public.store_delivery_state_rates r WHERE r.id=$1 FOR UPDATE
+       ), saved AS (
+         UPDATE public.store_delivery_state_rates SET is_active=$2,updated_at=now()
+         WHERE id=$1 AND service_level='normal' RETURNING id,dispatch_state,destination_state,is_active,updated_at
+       ), logged AS (
+         INSERT INTO public.store_delivery_pricing_audit
+           (entity_type,dispatch_state,destination_state,before_value,after_value,reason,actor)
+         SELECT 'lga_override',saved.dispatch_state,saved.destination_state,
+           COALESCE(old_row.before_value,'null'::jsonb),to_jsonb(saved),$3,$4
+         FROM saved LEFT JOIN old_row ON true
+       )
+       SELECT * FROM saved`,[id.data,parsed.data.isActive,parsed.data.reason,actor]);
       if(!result.rows[0])return res.status(404).json({error:"delivery_rate_not_found"});
       return res.status(200).json({rate:result.rows[0]});
     }catch{return res.status(503).json({error:"delivery_rate_status_update_failed"});}
@@ -192,6 +370,73 @@ export function createStoreFulfilmentRouter(options: {
       if(!result.rows[0])return res.status(409).json({error:"only_inactive_delivery_rates_can_be_deleted"});
       return res.status(200).json({deleted:true,id:id.data});
     }catch{return res.status(503).json({error:"delivery_rate_delete_failed"});}
+  });
+
+  router.post("/internal/store/delivery-quote", async (req,res) => {
+    res.setHeader("Cache-Control","no-store");
+    const supplied=req.header("x-arftech-store-operations-secret")||"";
+    const a=Buffer.from(secret),b=Buffer.from(supplied);
+    if(a.length<32||a.length!==b.length||!timingSafeEqual(a,b))
+      return res.status(401).json({error:"invalid_store_operations_credentials"});
+    const parsed=InternalDeliveryQuoteInputSchema.safeParse(req.body);
+    if(!parsed.success)return res.status(400).json({error:"invalid_delivery_quote_request"});
+    if(!database)return res.status(503).json({error:"delivery_rate_database_unavailable"});
+    const dispatchState=canonicalDeliveryState(parsed.data.dispatchState);
+    const destinationState=canonicalDeliveryState(parsed.data.destinationState);
+    const destinationLga=parsed.data.destinationLga.trim();
+    try{
+      const override=await database.query(
+        `SELECT amount_kobo,eta_label,eta_evidence,eta_verified,destination_lga
+         FROM public.store_delivery_state_rates
+         WHERE service_level='normal' AND is_active=true
+           AND CASE WHEN lower(trim(dispatch_state)) IN ('fct','federal capital territory','abuja') THEN 'FCT' ELSE upper(trim(dispatch_state)) END=$1
+           AND CASE WHEN lower(trim(destination_state)) IN ('fct','federal capital territory','abuja') THEN 'FCT' ELSE upper(trim(destination_state)) END=$2
+           AND dispatch_lga IS NULL
+           AND (destination_lga IS NULL OR lower(trim(destination_lga))=lower($3))
+         ORDER BY (destination_lga IS NOT NULL) DESC,updated_at DESC LIMIT 1`,
+        [dispatchState,destinationState,destinationLga]
+      );
+      if(override.rows[0]){
+        const row=override.rows[0],amountKobo=Number(row.amount_kobo);
+        if(!Number.isSafeInteger(amountKobo)||amountKobo<1)return res.status(503).json({error:"invalid_configured_delivery_rate"});
+        return res.status(200).json({quote:{
+          available:true,amountKobo,currency:"NGN",category:"lga_or_state_override",
+          rateSource:row.destination_lga?"destination_lga_override":"state_route_override",
+          etaLabel:row.eta_verified===true?row.eta_label:null,
+          etaEvidence:row.eta_verified===true?row.eta_evidence:null,
+          etaVerified:row.eta_verified===true,
+          dispatchState,destinationState,destinationLga:destinationLga||null
+        }});
+      }
+      const result=await database.query(
+        `SELECT p.dispatch_state,p.local_fee_kobo,p.neighbouring_fee_kobo,p.other_fee_kobo,
+           p.far_distance_fee_kobo,p.is_active AS profile_active,c.category,c.is_active AS route_active
+         FROM public.store_delivery_pricing_profiles p
+         JOIN public.store_delivery_state_categories c
+           ON c.dispatch_state=p.dispatch_state
+         WHERE p.dispatch_state=$1 AND c.destination_state=$2 LIMIT 1`,
+        [dispatchState,destinationState]
+      );
+      const row=result.rows[0];
+      if(!row||row.profile_active!==true||row.route_active!==true||row.category==="unconfigured")
+        return res.status(409).json({error:"delivery_route_unconfigured",available:false,
+          dispatchState,destinationState,destinationLga:destinationLga||null,
+          category:row?.category||"unconfigured"});
+      const feeColumn=({
+        local:"local_fee_kobo",
+        neighbouring:"neighbouring_fee_kobo",
+        other:"other_fee_kobo",
+        far_distance:"far_distance_fee_kobo"
+      } as Record<string,string>)[String(row.category)];
+      if(!feeColumn)return res.status(409).json({error:"delivery_route_unconfigured",available:false,category:"unconfigured"});
+      const amountKobo=Number(row[feeColumn]);
+      if(!Number.isSafeInteger(amountKobo)||amountKobo<1)return res.status(503).json({error:"invalid_configured_delivery_rate"});
+      return res.status(200).json({quote:{
+        available:true,amountKobo,currency:"NGN",category:row.category,
+        rateSource:"national_category",etaLabel:null,etaEvidence:null,etaVerified:false,
+        dispatchState,destinationState,destinationLga:destinationLga||null
+      }});
+    }catch{return res.status(503).json({error:"delivery_quote_unavailable"});}
   });
 
   router.get("/internal/store/delivery-rates", async (req, res) => {
