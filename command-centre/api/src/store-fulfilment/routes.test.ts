@@ -598,7 +598,7 @@ test("staff dispatch confirmation validates verified batch and calls protected p
         if (sql.includes("UPDATE public.catalogue_product_inventory_batch_dispatches")) return { rows: [{ id:"77777777-7777-4777-8777-777777777777" }] };
         return { rows: [] };
       } }),
-  };
+  } as unknown as NonNullable<Parameters<typeof createStoreFulfilmentRouter>[0]["database"]>;
   const router = createStoreFulfilmentRouter({
     platformApiBaseUrl:"https://api.arftech.com.ng",operationsSecret:"d".repeat(48),database,
     fetcher:async (input,init) => {
@@ -646,7 +646,7 @@ test("staff dispatch confirmation rejects unverified batches without contacting 
         }] };
         return { rows: [] };
       } }),
-  };
+  } as unknown as NonNullable<Parameters<typeof createStoreFulfilmentRouter>[0]["database"]>;
   const router=createStoreFulfilmentRouter({
     platformApiBaseUrl:"https://api.arftech.com.ng",operationsSecret:"d".repeat(48),database,
     fetcher:async()=>{upstreamCalled=true;return new Response("{}",{status:200});},
