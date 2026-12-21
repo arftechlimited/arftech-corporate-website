@@ -72,12 +72,19 @@ interface ProductRow {
   workflow_status: string; is_published: boolean;
   customer_minimum_order: number; customer_maximum_order: number | null;
   minimum_selling_price: string | null; quantity_pricing_enabled: boolean;
+  pricing_tiers: Array<{minimumQuantity:number;maximumQuantity:number|null;unitPrice:string}> | null;
   created_at: Date | string; updated_at: Date | string;
 }
 const productSelect = `id,category,name,description,specifications,image_urls,video_url,brochure_url,
   price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,
   customer_minimum_order,customer_maximum_order,minimum_selling_price::text AS minimum_selling_price,
-  quantity_pricing_enabled,created_at,updated_at`;
+  quantity_pricing_enabled,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+    'minimumQuantity',t.minimum_quantity,'maximumQuantity',t.maximum_quantity,
+    'unitPrice',t.unit_price::text) ORDER BY t.minimum_quantity)
+    FROM catalogue_product_price_tiers t
+    WHERE t.product_id=catalogue_products.id AND t.is_active=true),'[]'::jsonb) AS pricing_tiers,
+  created_at,updated_at`;
 function present(row: ProductRow) {
   const specifications = row.specifications && typeof row.specifications === "object" ? row.specifications : {};
   return { id: row.id, category: row.category, name: row.name, description: row.description,
@@ -91,6 +98,7 @@ function present(row: ProductRow) {
     customerMaximumOrder: row.customer_maximum_order == null ? null : Number(row.customer_maximum_order),
     minimumSellingPrice: row.minimum_selling_price,
     quantityPricingEnabled: row.quantity_pricing_enabled === true,
+    pricingTiers: Array.isArray(row.pricing_tiers) ? row.pricing_tiers : [],
     verified: row.verified, paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status, isPublished: row.is_published,
     createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
