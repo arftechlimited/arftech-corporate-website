@@ -155,6 +155,26 @@ html,body{width:100%;max-width:100%;min-width:320px;overflow-x:hidden}
 .account-sticky-header>.dash-hero{order:0;margin-bottom:16px}
 .account-sticky-header>.customer-top-actions{order:1;justify-content:flex-start;margin:0 0 18px}
 @media(max-width:520px){.account-sticky-header>.customer-top-actions{justify-content:stretch}}
+
+/* 2026-12 customer identity spacing: keep names and account details inside
+   the dashboard content area on narrow screens and wrap long email addresses. */
+.dash-main{box-sizing:border-box;width:100%;max-width:100%;padding-inline:clamp(18px,3.5vw,36px)}
+.dash-topline{min-width:0;max-width:100%;padding-inline:2px}
+.dash-eyebrow{min-width:0;max-width:100%;overflow-wrap:anywhere;letter-spacing:.1em}
+.dash-user{min-width:0;max-width:100%;flex:0 1 auto;overflow-wrap:anywhere}
+#dash-user-email{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.dash-title{max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:normal}
+#customer-name{display:inline;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.profile-card{min-width:0;max-width:100%;box-sizing:border-box}
+.profile-card>div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#profile-name,#signed-in-message{overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:520px){
+ .dash-main{padding:20px 16px}
+ .dash-topline{align-items:flex-start;gap:10px;padding-inline:2px}
+ .dash-user{font-size:.78rem;max-width:100%}
+ .dash-title{font-size:clamp(1.55rem,7vw,1.85rem);line-height:1.2;margin-top:20px;padding-inline:2px}
+ .profile-card{padding:14px;gap:12px}
+}
 </style>
 <link rel="stylesheet" href="account-dashboard-v3-20261212.css?v=20261212v3">
 <link rel="stylesheet" href="account-dashboard-v4-20261212.css?v=20261212v4">

@@ -221,3 +221,44 @@
   max-width:none;
   min-width:0;
 }
+
+/* 2026-12 compact, consistent Store control sizing.
+   Match the category chips, cart/address actions and Recommended sort control
+   by height and type size while retaining their existing layout and actions. */
+.store-sticky-controls .store-category-list .store-category,
+.store-sticky-controls .store-toolbar .store-cart-launch,
+.store-sticky-controls .store-toolbar .store-address-launch,
+.store-sticky-controls .store-toolbar .store-sort-control select{
+  box-sizing:border-box;
+  min-height:36px;
+  height:36px;
+  padding:7px 12px;
+  border-radius:999px;
+  font-size:11px;
+  line-height:1.2;
+}
+.store-sticky-controls .store-toolbar .store-cart-launch,
+.store-sticky-controls .store-toolbar .store-address-launch{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  white-space:nowrap;
+}
+.store-sticky-controls .store-toolbar .store-sort-control select{
+  padding:7px 32px 7px 12px;
+}
+@media(max-width:420px){
+  .store-sticky-controls .store-toolbar .store-cart-launch,
+  .store-sticky-controls .store-toolbar .store-address-launch{
+    min-height:36px;
+    height:36px;
+    padding:6px 7px;
+    font-size:10px;
+    white-space:normal;
+  }
+  .store-sticky-controls .store-toolbar .store-sort-control select{
+    min-height:36px;
+    height:36px;
+    font-size:10px;
+  }
+}
