@@ -197,14 +197,14 @@ jobs:
           import pg from "pg";
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: true } });
           try {
-            const result = await pool.query(\`
+            const result = await pool.query(`
               SELECT
                 to_regclass('public.catalogue_product_cost_profiles') IS NOT NULL AS profiles_table,
                 to_regclass('public.catalogue_product_cost_audit') IS NOT NULL AS audit_table,
                 EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_product_cost_profiles' AND column_name='total_landed_cost' AND is_generated='ALWAYS') AS generated_total,
                 EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='catalogue_product_cost_profile_validate' AND NOT tgisinternal) AS cost_guard,
                 EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='catalogue_product_price_tier_validate' AND NOT tgisinternal) AS tier_guard
-            \`);
+            `);
             const state = result.rows[0];
             if (!state.profiles_table || !state.audit_table || !state.generated_total || !state.cost_guard || !state.tier_guard) {
               throw new Error("Verified landed-cost schema or database guards are missing.");
