@@ -174,3 +174,50 @@
  .store-details-content{padding:28px 15px 22px}
  .store-product-attribute-row{grid-template-columns:minmax(88px,.8fr) minmax(0,1.2fr);gap:9px;font-size:11px}
 }
+
+
+/* Keep the sticky catalogue toolbar's internal layout consistent with the
+   compact checkout row. The older, more-specific sticky-toolbar rule used
+   flex/no-wrap and overrode the grid areas above, causing controls to overlap
+   and intercept taps on mobile browsers. */
+.store-sticky-controls .store-toolbar{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-areas:
+    "results results"
+    "cart address"
+    "sort sort";
+  align-items:center;
+  gap:8px;
+  flex-flow:initial;
+  flex-wrap:initial;
+  justify-content:initial;
+  min-width:0;
+}
+.store-sticky-controls .store-toolbar .store-results-heading{
+  grid-area:results;
+  min-width:0;
+  width:auto;
+}
+.store-sticky-controls .store-toolbar .store-cart-launch{
+  grid-area:cart;
+  width:100%;
+  min-width:0;
+}
+.store-sticky-controls .store-toolbar .store-address-launch{
+  grid-area:address;
+  width:100%;
+  min-width:0;
+}
+.store-sticky-controls .store-toolbar .store-sort-control{
+  grid-area:sort;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  width:100%;
+  min-width:0;
+}
+.store-sticky-controls .store-toolbar .store-sort-control select{
+  width:100%;
+  max-width:none;
+  min-width:0;
+}
