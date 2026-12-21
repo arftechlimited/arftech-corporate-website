@@ -57,9 +57,7 @@
     }
     const maxOrder=String(form.elements.customerMaximumOrder?.value||"").trim();
     if(maxOrder) result.customerMaximumOrder=Math.max(1,Math.trunc(Number(maxOrder))); else delete result.customerMaximumOrder;
-    const floor=String(form.elements.minimumSellingPrice?.value||"").trim();
-    if(floor) result.minimumSellingPrice=floor; else delete result.minimumSellingPrice;
-    for (const [name] of fields) {
+     for (const [name] of fields) {
       const input = form.elements["rich_" + name];
       if (!input) continue;
       const value = String(input.value || "").trim();
