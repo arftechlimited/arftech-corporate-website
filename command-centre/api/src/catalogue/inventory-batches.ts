@@ -46,11 +46,19 @@ export function createCatalogueInventoryBatchRouter(database?: BatchDatabase) {
                 b.lot_number,b.supplier_name,b.supplier_reference,
                 b.manufactured_on,b.expires_on,b.received_quantity,b.status,b.notes,
                 b.created_by,b.verified_by,b.verified_at,b.created_at,b.updated_at,
+                COALESCE(allocated.allocated_quantity,0)::int AS allocated_quantity,
+                GREATEST(b.received_quantity-COALESCE(allocated.allocated_quantity,0),0)::int AS unallocated_quantity,
                 (b.expires_on IS NOT NULL AND b.expires_on < CURRENT_DATE) AS is_expired
          FROM public.catalogue_product_inventory_batches b
          JOIN public.catalogue_products p ON p.id=b.product_id
          JOIN public.catalogue_product_locations l
            ON l.product_id=b.product_id AND l.id=b.location_id
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(SUM(a.quantity),0)::int AS allocated_quantity
+           FROM public.catalogue_product_inventory_batch_dispatch_allocations a
+           JOIN public.catalogue_product_inventory_batch_dispatches d ON d.id=a.dispatch_id
+           WHERE a.batch_id=b.id AND d.status IN ('pending','committed')
+         ) allocated ON true
          WHERE ($1::uuid IS NULL OR b.product_id=$1)
            AND ($2::uuid IS NULL OR b.location_id=$2)
          ORDER BY b.created_at DESC LIMIT 500`,
