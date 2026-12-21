@@ -491,3 +491,11 @@ html[data-arf-theme="dark"] :is(button,a,[tabindex]):focus-visible{outline:3px s
  .store-dispatch-allocation-row button{grid-column:1/-1;justify-self:start}
  .store-dispatch-item-head{align-items:flex-start;flex-wrap:wrap}
 }
+
+
+.store-location-batch-panel{grid-column:1/-1;width:100%;padding:14px;border-top:1px solid var(--border,#dce4dd);background:var(--panel-muted,#f4f7f4);border-radius:8px}
+.store-batch-register{display:grid;gap:12px}
+.store-batch-register .admin-toolbar{align-items:flex-start}
+.store-batch-register .directory-row{background:var(--panel,#fff)}
+.store-batch-register .admin-form{margin-top:12px}
+@media(max-width:640px){.store-location-batch-panel{padding:10px}.store-batch-register .admin-toolbar{display:grid}}
