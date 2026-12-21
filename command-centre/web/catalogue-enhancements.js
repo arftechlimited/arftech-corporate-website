@@ -31,7 +31,8 @@
         const list = name === "keyFeatures" || name === "keyBenefits";
         return '<label class="wide-field">' + label + '<textarea name="rich_' + name + '" rows="' + (name === "fullDescription" ? 6 : 3) + '" maxlength="' + (limit ? limit * 40 : 12000) + '" placeholder="' + esc(hint) + '"></textarea><small class="catalogue-field-help">' + esc(hint) + '</small>' + makeCounter(name, list ? 15 : limit, list) + '</label>';
       }).join("") +
-      '<div class="catalogue-moq-fields"><label>Supplier minimum order quantity<input type="number" name="supplierMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity ARFTECH must order from the supplier.</small><label>Customer minimum order quantity<input type="number" name="customerMinimumOrder" min="1" max="100" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity a customer must purchase in one order.</small></div>';
+      '<div class="catalogue-moq-fields"><label>Supplier minimum order quantity<input type="number" name="supplierMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity ARFTECH must order from the supplier.</small><label>Customer minimum order quantity<input type="number" name="customerMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity a customer must purchase in one order.</small><label>Customer maximum order quantity<input type="number" name="customerMaximumOrder" min="1" max="100000000" step="1" placeholder="No fixed maximum"></label><small class="catalogue-field-help">Leave blank to limit orders only by available stock.</small></div>' +
+      '<div class="catalogue-pricing-policy"><h4>Automatic bulk pricing</h4><label>Minimum selling price (₦)<input type="number" name="minimumSellingPrice" min="0.01" step="0.01" placeholder="Must not be below verified product cost"></label><small class="catalogue-field-help">The system will never accept a bulk price below this floor. Verify the cost and margin before setting it.</small><label class="catalogue-policy-toggle"><input type="checkbox" name="quantityPricingEnabled"> Enable automatic quantity pricing for all customers</label><label>Bulk price tiers<textarea name="bulkPriceTiers" rows="4" placeholder="10-49:9500&#10;50+:9000"></textarea></label><small class="catalogue-field-help">One tier per line: minimum-maximum:unit price. Use + for an open-ended final tier. Example: 10-49:9500 and 50+:9000.</small></div>';
     form.querySelector(".media-entry")?.before(section);
     form.querySelectorAll("textarea[name^='rich_'], textarea[name='description']").forEach(input => {
       input.addEventListener("input", () => updateCounter(input));
@@ -54,6 +55,10 @@
       const input = form.elements[name];
       result[name] = Math.max(1, Math.trunc(Number(input?.value || 1)));
     }
+    const maxOrder=String(form.elements.customerMaximumOrder?.value||"").trim();
+    if(maxOrder) result.customerMaximumOrder=Math.max(1,Math.trunc(Number(maxOrder))); else delete result.customerMaximumOrder;
+    const floor=String(form.elements.minimumSellingPrice?.value||"").trim();
+    if(floor) result.minimumSellingPrice=floor; else delete result.minimumSellingPrice;
     for (const [name] of fields) {
       const input = form.elements["rich_" + name];
       if (!input) continue;
@@ -69,12 +74,18 @@
     if (countWords(short.value) > SHORT_LIMIT) {
       updateCounter(short); short.setCustomValidity("Short description must not exceed 150 words."); short.reportValidity(); short.setCustomValidity(""); return false;
     }
-    for (const name of ["supplierMinimumOrder", "customerMinimumOrder"]) {
+    for (const name of ["supplierMinimumOrder", "customerMinimumOrder", "customerMaximumOrder"]) {
       const input = form.elements[name], value = Number(input?.value);
-      if (!Number.isInteger(value) || value < 1 || value > (name === "customerMinimumOrder" ? 100 : 100000000)) {
-        input?.setCustomValidity("Enter a whole-number minimum quantity within the allowed range."); input?.reportValidity(); input?.setCustomValidity(""); return false;
+      if (name==="customerMaximumOrder" && !String(input?.value||"").trim()) continue;
+      if (!Number.isInteger(value) || value < 1 || value > 100000000) {
+        input?.setCustomValidity("Enter a whole-number quantity within the allowed range."); input?.reportValidity(); input?.setCustomValidity(""); return false;
       }
     }
+    const minimum=Number(form.elements.customerMinimumOrder?.value||1);
+    const maximum=String(form.elements.customerMaximumOrder?.value||"").trim();
+    if(maximum&&Number(maximum)<minimum){form.elements.customerMaximumOrder.setCustomValidity("Maximum must be at least the minimum.");form.elements.customerMaximumOrder.reportValidity();form.elements.customerMaximumOrder.setCustomValidity("");return false;}
+    const floor=String(form.elements.minimumSellingPrice?.value||"").trim(), retail=String(form.elements.price?.value||"").trim();
+    if(floor&&retail&&Number(floor)>Number(retail)){form.elements.minimumSellingPrice.setCustomValidity("Minimum selling price cannot exceed the standard price.");form.elements.minimumSellingPrice.reportValidity();form.elements.minimumSellingPrice.setCustomValidity("");return false;}
     for (const [name, , , limit] of fields) {
       const input = form.elements["rich_" + name];
       if (!input) continue;
@@ -104,12 +115,14 @@
     if (feedback) feedback.textContent = "Saving product information…";
     if (button) button.disabled = true;
     try {
+      let savedProductId=productId;
       if (productId) {
         await api("/api/catalogue/products/" + encodeURIComponent(productId), { method: "PATCH", body: JSON.stringify(payload) });
         if (feedback) feedback.textContent = "Product draft updated. Submit it for review when ready.";
       } else {
         const created = await api("/api/catalogue/products", { method: "POST", body: JSON.stringify(payload) });
-        const id = created.product?.id;
+        savedProductId = created.product?.id || "";
+        const id = savedProductId;
         if (currentUser?.roles?.includes("super_admin") && id) {
           try {
             await api("/api/catalogue/products/" + encodeURIComponent(id) + "/submit", { method: "POST", body: JSON.stringify({}) });
@@ -118,6 +131,21 @@
             if (feedback) feedback.textContent = "Product published successfully.";
           } catch (error) { if (feedback) feedback.textContent = "Draft saved, but review or publishing remains incomplete: " + error.message; }
         } else if (feedback) feedback.textContent = "Product draft saved. Submit it for review when ready.";
+      }
+      if(savedProductId&&v.price&&currentUser?.roles?.includes("super_admin")){
+        const tiers=String(v.bulkPriceTiers||"").split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+          const match=line.match(/^(\\d+)(?:-(\\d+)|\\+)\\s*:\\s*(\\d+(?:\\.\\d{1,2})?)$/);
+          if(!match) throw new Error("Bulk tiers must use minimum-maximum:price or minimum+:price.");
+          return {minimumQuantity:Number(match[1]),maximumQuantity:match[2]?Number(match[2]):null,unitPrice:Number(match[3])};
+        });
+        const floor=String(v.minimumSellingPrice||v.price).trim();
+        await api("/api/catalogue/products/"+encodeURIComponent(savedProductId)+"/pricing-policy",{
+          method:"PUT",body:JSON.stringify({
+            customerMinimumOrder:Number(v.customerMinimumOrder||1),
+            customerMaximumOrder:String(v.customerMaximumOrder||"").trim()?Number(v.customerMaximumOrder):null,
+            minimumSellingPrice:Number(floor),quantityPricingEnabled:Boolean(v.quantityPricingEnabled),tiers
+          })
+        });
       }
       form.reset(); form.elements.stockQuantity.disabled = false; delete form.dataset.richStockQuantity; form.dataset.richProductId = ""; form._catalogueExistingSpecifications = {};
       form.querySelectorAll("textarea[name^='rich_'], textarea[name='description']").forEach(updateCounter);
@@ -139,8 +167,12 @@
       form.dataset.richStockQuantity = String(product?.stockQuantity ?? 0);
       if (form.elements.stockQuantity) form.elements.stockQuantity.disabled = true;
       for (const name of ["supplierMinimumOrder", "customerMinimumOrder"]) {
-        if (form.elements[name]) form.elements[name].value = String(specs[name] ?? 1);
+        if (form.elements[name]) form.elements[name].value = String(specs[name] ?? product?.customerMinimumOrder ?? 1);
       }
+      if(form.elements.customerMaximumOrder) form.elements.customerMaximumOrder.value=product?.customerMaximumOrder==null?"":String(product.customerMaximumOrder);
+      if(form.elements.minimumSellingPrice) form.elements.minimumSellingPrice.value=product?.minimumSellingPrice||"";
+      if(form.elements.quantityPricingEnabled) form.elements.quantityPricingEnabled.checked=product?.quantityPricingEnabled===true;
+      if(form.elements.bulkPriceTiers) form.elements.bulkPriceTiers.value=(product?.pricingTiers||[]).map(t=>Number(t.minimumQuantity)+(t.maximumQuantity==null?"+":"-"+Number(t.maximumQuantity))+":"+t.unitPrice).join("\\n");
       for (const [name] of fields) {
         const input = form.elements["rich_" + name]; if (!input) continue;
         const value = specs[name]; input.value = Array.isArray(value) ? value.join("\n") : (value || ""); updateCounter(input);
@@ -164,6 +196,6 @@
   }, true);
   new MutationObserver(() => { const form = document.querySelector("#catalogueProductForm"); if (form) enhanceForm(form); }).observe(document.body, { childList: true, subtree: true });
   const style = document.createElement("style");
-  style.textContent = '.catalogue-word-counter{display:block;margin-top:5px;color:#9eaaa1;font-size:11px}.catalogue-word-counter.over-limit{color:#ff9b86}.catalogue-field-help{display:block;margin-top:5px;color:#9eaaa1;font-size:11px}.catalogue-details-section{grid-column:1/-1;border:1px solid #354238;border-radius:9px;padding:13px;margin:4px 0}.catalogue-details-section summary{cursor:pointer;font-weight:700;color:#e9f0ea}.catalogue-details-section textarea{width:100%;min-height:82px;resize:vertical;background:#101612;border:1px solid #3a473e;border-radius:6px;padding:10px;color:#e9f0ea;font:inherit;font-size:11px}.catalogue-details-section label{display:block;margin-top:12px}.catalogue-details-section .catalogue-field-help{font-weight:400}';
+  style.textContent = '.catalogue-word-counter{display:block;margin-top:5px;color:#9eaaa1;font-size:11px}.catalogue-word-counter.over-limit{color:#ff9b86}.catalogue-field-help{display:block;margin-top:5px;color:#9eaaa1;font-size:11px}.catalogue-details-section{grid-column:1/-1;border:1px solid #354238;border-radius:9px;padding:13px;margin:4px 0}.catalogue-details-section summary{cursor:pointer;font-weight:700;color:#e9f0ea}.catalogue-details-section textarea{width:100%;min-height:82px;resize:vertical;background:#101612;border:1px solid #3a473e;border-radius:6px;padding:10px;color:#e9f0ea;font:inherit;font-size:11px}.catalogue-details-section label{display:block;margin-top:12px}.catalogue-pricing-policy{margin-top:16px;padding:12px;border:1px solid #405246;border-radius:8px}.catalogue-pricing-policy h4{margin:0 0 8px;color:#e9f0ea}.catalogue-pricing-policy input[type=number],.catalogue-pricing-policy textarea{width:100%;margin-top:5px}.catalogue-pricing-policy .catalogue-policy-toggle{display:flex;align-items:center;gap:8px}.catalogue-pricing-policy .catalogue-policy-toggle input{width:auto}.catalogue-details-section .catalogue-field-help{font-weight:400}';
   document.head.append(style);
 })();
