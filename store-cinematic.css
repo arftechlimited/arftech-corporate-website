@@ -49,3 +49,14 @@
 @keyframes arfCinematicKenBurns{from{transform:scale(1.01)}to{transform:scale(1.10)}}
 @media(max-width:700px){.store-promo-showcase{height:100svh!important;min-height:540px!important;max-height:none!important}.store-promo-copy{left:20px!important;right:20px!important;bottom:clamp(30px,7vh,64px)!important}.store-promo-copy h1,.store-promo-copy h2{font-size:clamp(29px,8vw,43px)!important;line-height:1.04!important}.store-cinematic-art svg{height:78%;width:100%}.store-vision-copy p{font-size:14px!important;max-width:96%!important}}
 @media(prefers-reduced-motion:reduce){.store-promo-slide,.store-promo-visual img,.store-cinematic-art{animation:none!important}}
+
+
+/* Final layout correction: the showcase is half-screen on every device. */
+.store-promo-showcase{height:50svh!important;min-height:280px!important;max-height:560px!important;margin-bottom:0!important}
+.store-promo-stage{height:100%!important;min-height:0!important}
+.store-promo-visual img,.store-promo-visual video{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center center!important}
+.store-promo-copy{bottom:clamp(18px,3vh,34px)!important}
+.store-promo-copy h1,.store-promo-copy h2{font-size:clamp(24px,3.6vw,44px)!important;max-width:min(900px,90vw)!important;line-height:1.06!important}
+.store-vision-copy p{display:block!important}
+@media(max-width:700px){.store-promo-showcase{height:50svh!important;min-height:240px!important;max-height:380px!important}.store-promo-copy{left:16px!important;right:16px!important;bottom:16px!important}.store-promo-copy h1,.store-promo-copy h2{font-size:clamp(21px,6.2vw,31px)!important;line-height:1.08!important}}
+@media(prefers-reduced-motion:reduce){.store-promo-slide,.store-promo-visual img,.store-promo-visual video{animation:none!important}}
