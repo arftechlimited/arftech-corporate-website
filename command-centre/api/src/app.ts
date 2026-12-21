@@ -137,7 +137,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   // Until a real identity provider verifier is configured, protected routes fail closed.
   app.use("/api", async (req, res, next) => {
     // Narrow read-only exceptions: the public collection-point directory, plus the private delivery-rate feed which still enforces its own timing-safe service secret in the route handler.
-    if (req.method === "GET" && (req.path === "/store/collection-points" || req.path === "/internal/store/delivery-rates")) { next(); return; }
+    if ((req.method === "GET" && (req.path === "/store/collection-points" || req.path === "/internal/store/delivery-rates")) || (req.method === "POST" && req.path === "/internal/store/delivery-quote")) { next(); return; }
     if (req.principal) { next(); return; }
     const header = req.header("authorization");
     if (!tokenVerifier) {
