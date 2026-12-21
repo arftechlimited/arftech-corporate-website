@@ -787,7 +787,7 @@
         : "/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/delivery-quote/automatic";
       await request(path, { method: "POST", body: JSON.stringify({ serviceLevel }) });
       message.textContent = serviceLevel === "normal"
-        ? "Your Normal delivery request has been sent to ARFTECH. The delivery team will confirm the route-specific fee and ETA. No payment is due yet."
+        ? "Your Normal delivery charge has been calculated from the dispatch centre and destination. Review the delivery breakdown and final total before payment."
         : "Delivery quote calculated. Review the amount and accept before payment.";
       buttons.forEach(selector => {
         const button = $(selector);
@@ -795,7 +795,9 @@
       });
       if (checkoutType === "wallet") pollAuthenticatedQuote(); else pollOrderQuote();
     } catch (error) {
-      message.textContent = error.message || "Automatic delivery pricing is unavailable. No payment was taken.";
+      message.textContent = error.message === "delivery_route_unconfigured"
+        ? "Delivery pricing for this destination is not configured yet. No payment was taken. Please contact ARFTECH for assistance."
+        : (error.message || "Automatic delivery pricing is unavailable. No payment was taken.");
       buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
       // Delivery service selection is never a customer fallback. The server
       // must apply verified free shipping or calculate the applicable rate.
@@ -866,7 +868,11 @@
           return;
         }
         const freeShipping = Number(quote.amount_kobo) === 0;
-        $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div><div><span>Delivery</span><strong>" + (freeShipping ? "FREE" : money(quote.amount_kobo)) + "</strong></div><div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
+        const routeBreakdown = Array.isArray(order.delivery_quote_snapshot?.routeBreakdown) ? order.delivery_quote_snapshot.routeBreakdown : [];
+        const deliveryRows = routeBreakdown.length > 1
+          ? routeBreakdown.map(route => "<div><span>Delivery — " + escapeHTML(route.dispatchState || "Dispatch centre") + "</span><strong>" + money(route.amountKobo) + "</strong></div>").join("")
+          : "<div><span>Delivery</span><strong>" + (freeShipping ? "FREE" : money(quote.amount_kobo)) + "</strong></div>";
+        $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div>" + deliveryRows + "<div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
         const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
         if (deliveryOptions) deliveryOptions.hidden = freeShipping;
         $("[data-quote-status]").textContent = freeShipping
