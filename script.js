@@ -137,12 +137,16 @@ if (!document.querySelector('link[data-unique-store-styles]')) {
   style.textContent = `
     .arftech-loading-screen{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:24px;background:#fff;opacity:1;visibility:visible;transition:opacity .42s ease,visibility .42s ease}
     .arftech-loading-screen.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-    .arftech-loading-stack{width:min(100%,500px);display:flex;flex-direction:column;align-items:center;gap:23px;text-align:center}
+    /* Africa border artwork: Maqdisi, Wikimedia Commons, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Africa_detailed_borders_blank.svg */
+    .arftech-loading-screen:before{content:"";position:absolute;inset:50% auto auto 50%;width:min(94vw,760px);height:min(76vh,900px);transform:translate(-50%,-50%);background-image:url("https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Africa_detailed_borders_blank.svg/2151px-Africa_detailed_borders_blank.svg.png");background-repeat:no-repeat;background-position:center;background-size:contain;opacity:.025;pointer-events:none;z-index:0}
+    .arftech-loading-stack{position:relative;z-index:1;width:min(100%,500px);display:flex;flex-direction:column;align-items:center;gap:23px;text-align:center}
     .arftech-loading-logo{width:76px;height:76px;display:grid;place-items:center;position:relative;opacity:0;transform:translateY(8px) scale(.94);animation:arfLogoReveal .9s cubic-bezier(.2,.75,.25,1) forwards}
     .arftech-loading-logo:before{content:"";position:absolute;inset:4px;border-radius:22px;background:radial-gradient(circle,rgba(7,132,71,.2),rgba(7,132,71,0) 72%);filter:blur(9px);animation:arfLogoGlow 2.6s ease-in-out infinite}
     .arftech-loading-logo:after{content:"";position:absolute;inset:-5px;border:1px solid rgba(7,132,71,.14);border-radius:25px;animation:arfRingGlow 2.6s ease-in-out infinite}
     .arftech-loading-logo img{position:relative;z-index:1;width:62px;height:62px;object-fit:contain;filter:drop-shadow(0 0 7px rgba(7,132,71,.28));animation:arfLogoLight 3.2s ease-in-out 1s infinite}
-    .arftech-loading-tagline{margin:0;max-width:460px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:clamp(19px,2.2vw,27px);line-height:1.42;letter-spacing:-.02em;font-weight:550;color:#078447;text-wrap:balance;opacity:0;transform:translateY(8px);animation:arfTextReveal 1.1s cubic-bezier(.2,.75,.25,1) .12s forwards,arfSoftGlow 3.2s ease-in-out 1.2s infinite}
+    .arftech-loading-tagline{display:block;width:100%;margin:0 auto;max-width:460px;text-align:center!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:clamp(19px,2.2vw,27px);line-height:1.42;letter-spacing:-.02em;font-weight:550;color:#078447;text-wrap:balance;opacity:0;transform:translateY(8px);animation:arfTextReveal 1.1s cubic-bezier(.2,.75,.25,1) .12s forwards,arfSoftGlow 3.2s ease-in-out 1.2s infinite}
+    .arftech-loading-pencil{position:absolute;right:clamp(14px,7vw,46px);bottom:clamp(-44px,-5vh,-20px);width:19px;height:19px;color:#34483b;opacity:.38;transform:rotate(-9deg)}
+    .arftech-loading-pencil svg{display:block;width:100%;height:100%}
     .arftech-loading-track{width:108px;height:3px;border-radius:99px;background:#e8eee9;overflow:hidden;position:relative;opacity:0;animation:arfFadeIn .6s ease .65s forwards}
     .arftech-loading-track:after{content:"";position:absolute;inset:0;width:38%;border-radius:99px;background:linear-gradient(90deg,transparent,#078447,transparent);animation:arfProgress 1.5s ease-in-out infinite}
     @keyframes arfLogoReveal{to{opacity:1;transform:translateY(0) scale(1)}}
@@ -166,6 +170,7 @@ if (!document.querySelector('link[data-unique-store-styles]')) {
     <div class="arftech-loading-stack">
       <div class="arftech-loading-logo"><img src="/favicon.svg" alt="ARFTECH logo" width="62" height="62"></div>
       <p class="arftech-loading-tagline">Building Practical Technology<br>For a Connected World</p>
+      <span class="arftech-loading-pencil" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m4 16.8-.8 4 4-.8L20 7.2 16.8 4 4 16.8Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="m14.9 5.9 3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.25"/></svg></span>
       <div class="arftech-loading-track" aria-hidden="true"></div>
     </div>`;
   document.body.prepend(screen);
