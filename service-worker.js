@@ -4,7 +4,7 @@
  * Cache only same-origin static assets and the non-sensitive offline notice.
  */
 const SHELL_CACHE = "arftech-pwa-shell-v2";
-const ASSET_CACHE = "arftech-pwa-assets-v2";
+const ASSET_CACHE = "arftech-pwa-assets-v3";
 const OFFLINE_PAGE = "/offline.html";
 const ASSET_TIMEOUT_MS = 3500;
 const MAX_ASSET_ENTRIES = 80;
