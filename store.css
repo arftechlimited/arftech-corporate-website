@@ -505,3 +505,8 @@
   .store-category-list{gap:7px;margin-bottom:12px!important}
   .store-category{min-height:38px;padding:8px 11px;font-size:12px}
 }
+
+
+/* Compact catalogue start after removing the redundant section heading. */
+.store-catalogue{padding-top:44px;padding-bottom:64px}
+@media(max-width:640px){.store-catalogue{padding-top:28px;padding-bottom:42px}}
