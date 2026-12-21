@@ -69,38 +69,40 @@
   function buildSequence(products) {
     const { images, videos } = productMedia(products);
     if (!images.length && !videos.length) return [];
-    const imagePool = shuffle(images);
-    const videoPool = shuffle(videos);
+    let imagePool = [], videoPool = [], imageIndex = 0, videoIndex = 0;
+    let previousProduct = "";
+    const refill = (pool, source) => shuffle(source);
+    const pick = (source, kind) => {
+      let pool = kind === "image" ? imagePool : videoPool;
+      let index = kind === "image" ? imageIndex : videoIndex;
+      if (index >= pool.length) {
+        pool = refill(pool, source);
+        index = 0;
+      }
+      if (!pool.length) return null;
+      let candidate = pool[index];
+      if (candidate.productId === previousProduct && pool.length > 1) {
+        const alternative = pool.findIndex((item, idx) => idx >= index && item.productId !== previousProduct);
+        if (alternative >= 0) {
+          [pool[index], pool[alternative]] = [pool[alternative], pool[index]];
+          candidate = pool[index];
+        }
+      }
+      if (kind === "image") { imagePool = pool; imageIndex = index + 1; }
+      else { videoPool = pool; videoIndex = index + 1; }
+      previousProduct = candidate.productId;
+      return candidate;
+    };
+    imagePool = refill(imagePool, images);
+    videoPool = refill(videoPool, videos);
     const result = [];
-    let imageIndex = 0, videoIndex = 0, previousProduct = "";
-    const total = images.length + videos.length;
-    for (let guard = 0; result.length < total && guard < total * 4 + 6; guard++) {
-      for (let slot = 0; slot < 2 && imageIndex < imagePool.length; slot++) {
-        let pick = imagePool[imageIndex++];
-        if (pick.productId === previousProduct && imageIndex < imagePool.length) {
-          const alternative = imagePool.findIndex((item, idx) => idx >= imageIndex && item.productId !== previousProduct);
-          if (alternative >= 0) {
-            const [other] = imagePool.splice(alternative, 1);
-            imagePool.splice(imageIndex - 1, 0, pick);
-            pick = other;
-          }
-        }
-        result.push(pick);
-        previousProduct = pick.productId;
+    for (let round = 0; round < 12; round++) {
+      for (let slot = 0; slot < 2; slot++) {
+        const image = pick(images, "image");
+        if (image) result.push(image);
       }
-      if (videoIndex < videoPool.length) {
-        let pick = videoPool[videoIndex++];
-        if (pick.productId === previousProduct && videoIndex < videoPool.length) {
-          const alternative = videoPool.findIndex((item, idx) => idx >= videoIndex && item.productId !== previousProduct);
-          if (alternative >= 0) {
-            const [other] = videoPool.splice(alternative, 1);
-            videoPool.splice(videoIndex - 1, 0, pick);
-            pick = other;
-          }
-        }
-        result.push(pick);
-        previousProduct = pick.productId;
-      }
+      const video = pick(videos, "video");
+      if (video) result.push(video);
     }
     return result;
   }
