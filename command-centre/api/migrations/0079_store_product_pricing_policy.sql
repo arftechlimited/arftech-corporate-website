@@ -11,7 +11,7 @@ ALTER TABLE public.catalogue_products
 UPDATE public.catalogue_products
 SET customer_minimum_order = CASE
       WHEN COALESCE(specifications->>'customerMinimumOrder','') ~ '^[0-9]+$'
-        THEN GREATEST(1, LEAST(100000000, (specifications->>'customerMinimumOrder')::integer))
+        THEN GREATEST(1, LEAST(100000000, (LEAST(100000000::numeric, (specifications->>'customerMinimumOrder')::numeric))::integer))
       ELSE 1
     END,
     -- Existing catalogue price is the conservative initial floor. Admins must
