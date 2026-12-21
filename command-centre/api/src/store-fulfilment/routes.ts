@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
@@ -6,8 +6,30 @@ import { createCatalogueInventoryBatchRouter } from "../catalogue/inventory-batc
 
 const StaffRoles = ["super_admin", "executive", "division_lead", "staff"] as const;
 const RateManagerRoles = ["super_admin", "executive"] as const;
-interface DeliveryRateDatabase { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }
+interface DeliveryRateTransaction { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }
+interface DeliveryRateDatabase {
+  query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
+  transaction?<T>(work: (tx: DeliveryRateTransaction) => Promise<T>): Promise<T>;
+}
 const UuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+const DispatchAllocationInputSchema = z.object({
+  orderItemId: UuidSchema,
+  batchId: UuidSchema,
+  quantity: z.number().int().min(1).max(100000000),
+}).strict();
+const DispatchConfirmationInputSchema = z.object({
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{16,100}$/),
+  reason: z.string().trim().min(8).max(500),
+  allocations: z.array(DispatchAllocationInputSchema).min(1).max(500),
+}).strict().superRefine((value, context) => {
+  const seen = new Set<string>();
+  for (const allocation of value.allocations) {
+    const key = allocation.orderItemId + ":" + allocation.batchId;
+    if (seen.has(key)) context.addIssue({ code: z.ZodIssueCode.custom, message: "Duplicate item and batch allocation" });
+    seen.add(key);
+  }
+});
+
 const QuoteInputSchema = z.object({
   checkoutType: z.enum(["guest", "customer"]),
   amountNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
@@ -131,6 +153,212 @@ export function createStoreFulfilmentRouter(options: {
       });
     } catch {
       return res.status(503).json({ error: "dispatch_queue_unavailable" });
+    }
+  });
+
+  router.post("/store-fulfilment/orders/:orderId/dispatch", requireAnyRole(...StaffRoles), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const orderId = UuidSchema.safeParse(req.params.orderId);
+    const parsed = DispatchConfirmationInputSchema.safeParse(req.body);
+    if (!orderId.success || !parsed.success) return res.status(400).json({ error: "invalid_store_dispatch_confirmation" });
+    if (!baseUrl || secret.length < 32) return res.status(503).json({ error: "dispatch_confirmation_not_configured" });
+    if (!database?.transaction) return res.status(503).json({ error: "dispatch_database_transactions_unavailable" });
+
+    const actor = String(req.principal?.subject || "command-centre").slice(0, 200);
+    const allocations = [...parsed.data.allocations].sort((a,b) =>
+      a.orderItemId.localeCompare(b.orderItemId) || a.batchId.localeCompare(b.batchId));
+    const fingerprint = createHash("sha256").update(JSON.stringify(allocations)).digest("hex");
+    type BatchRow = {
+      id: string; product_id: string; location_id: string; lot_number: string;
+      supplier_name: string | null; supplier_reference: string | null;
+      manufactured_on: string | Date | null; expires_on: string | Date | null;
+      received_quantity: number; status: string; is_expired: boolean;
+      product_name: string; state: string | null; city: string | null;
+      stock_location: string | null; dispatch_point: string | null;
+    };
+    type DispatchRow = { id: string; idempotency_key: string; payload_sha256: string; status: string; platform_dispatch_id: string | null };
+    type StoredAllocation = {
+      order_item_id: string; batch_id: string; product_id: string; location_id: string;
+      lot_number: string; manufactured_on: string | Date | null; expires_on: string | Date | null;
+      quantity: number; batch_snapshot: Record<string, unknown>;
+    };
+    const dateOnly = (value: string | Date | null) => value == null ? null
+      : value instanceof Date ? value.toISOString().slice(0,10) : String(value).slice(0,10);
+    let prepared: { dispatchId: string; idempotencyKey: string; allocations: Array<Record<string, unknown>>; committed: boolean; platformDispatchId: string | null };
+    try {
+      prepared = await database.transaction(async tx => {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", [orderId.data]);
+        const existing = await tx.query<DispatchRow>(
+          `SELECT id,idempotency_key,payload_sha256,status,platform_dispatch_id
+           FROM public.catalogue_product_inventory_batch_dispatches
+           WHERE order_id=$1::uuid FOR UPDATE`, [orderId.data],
+        );
+        if (existing.rows[0]) {
+          const row = existing.rows[0];
+          if (row.idempotency_key !== parsed.data.idempotencyKey || row.payload_sha256.trim() !== fingerprint) {
+            throw Object.assign(new Error("store_order_dispatch_conflict"), { statusCode: 409 });
+          }
+          if (row.status === "failed") throw Object.assign(new Error("store_dispatch_attempt_failed"), { statusCode: 409 });
+          if (row.status === "committed") return {
+            dispatchId: row.id, idempotencyKey: row.idempotency_key, allocations: [],
+            committed: true, platformDispatchId: row.platform_dispatch_id,
+          };
+          const saved = await tx.query<StoredAllocation>(
+            `SELECT a.order_item_id,a.batch_id,a.product_id,a.location_id,a.lot_number,
+                    a.manufactured_on,a.expires_on,a.quantity,a.batch_snapshot
+             FROM public.catalogue_product_inventory_batch_dispatch_allocations a
+             WHERE a.dispatch_id=$1::uuid ORDER BY a.order_item_id,a.batch_id`, [row.id],
+          );
+          if (!saved.rows.length) throw Object.assign(new Error("store_dispatch_pending_allocations_missing"), { statusCode: 409 });
+          return {
+            dispatchId: row.id, idempotencyKey: row.idempotency_key, committed: false,
+            platformDispatchId: row.platform_dispatch_id,
+            allocations: saved.rows.map(a => ({
+              orderItemId:a.order_item_id,productId:a.product_id,locationId:a.location_id,
+              batchId:a.batch_id,lotNumber:a.lot_number,manufacturedOn:dateOnly(a.manufactured_on),
+              expiresOn:dateOnly(a.expires_on),quantity:Number(a.quantity),batchSnapshot:a.batch_snapshot || {},
+            })),
+          };
+        }
+
+        const batchIds = [...new Set(allocations.map(a => a.batchId))].sort();
+        const selected = await tx.query<BatchRow>(
+          `SELECT b.id,b.product_id,b.location_id,b.lot_number,b.supplier_name,b.supplier_reference,
+                  b.manufactured_on,b.expires_on,b.received_quantity,b.status,
+                  (b.expires_on IS NOT NULL AND b.expires_on < CURRENT_DATE) AS is_expired,
+                  p.name AS product_name,l.state,l.city,l.stock_location,l.dispatch_point
+           FROM public.catalogue_product_inventory_batches b
+           JOIN public.catalogue_products p ON p.id=b.product_id
+           JOIN public.catalogue_product_locations l
+             ON l.product_id=b.product_id AND l.id=b.location_id
+           WHERE b.id=ANY($1::uuid[])
+           ORDER BY b.id FOR UPDATE OF b`, [batchIds],
+        );
+        if (selected.rows.length !== batchIds.length) throw Object.assign(new Error("inventory_batch_not_found"), { statusCode: 409 });
+        const batchMap = new Map(selected.rows.map(row => [row.id,row]));
+        const requestedByBatch = new Map<string,number>();
+        for (const allocation of allocations) requestedByBatch.set(allocation.batchId,
+          (requestedByBatch.get(allocation.batchId) || 0) + allocation.quantity);
+        for (const [batchId, requested] of requestedByBatch) {
+          const batch = batchMap.get(batchId)!;
+          if (batch.status !== "verified" || batch.is_expired) {
+            throw Object.assign(new Error("inventory_batch_not_verified_or_expired"), { statusCode: 409 });
+          }
+          const allocated = await tx.query<{ allocated_quantity: number }>(
+            `SELECT COALESCE(SUM(a.quantity),0)::int AS allocated_quantity
+             FROM public.catalogue_product_inventory_batch_dispatch_allocations a
+             JOIN public.catalogue_product_inventory_batch_dispatches d ON d.id=a.dispatch_id
+             WHERE a.batch_id=$1::uuid AND d.status IN ('pending','committed')`, [batchId],
+          );
+          if (Number(allocated.rows[0]?.allocated_quantity || 0) + requested > Number(batch.received_quantity)) {
+            throw Object.assign(new Error("inventory_batch_received_quantity_exceeded"), { statusCode: 409 });
+          }
+        }
+
+        const inserted = await tx.query<{ id: string }>(
+          `INSERT INTO public.catalogue_product_inventory_batch_dispatches
+            (order_id,idempotency_key,payload_sha256,status,dispatched_by,reason)
+           VALUES($1::uuid,$2,$3,'pending',$4,$5) RETURNING id`,
+          [orderId.data,parsed.data.idempotencyKey,fingerprint,actor,parsed.data.reason],
+        );
+        const dispatchId = inserted.rows[0]?.id;
+        if (!dispatchId) throw new Error("store_dispatch_record_create_failed");
+        const platformAllocations: Array<Record<string, unknown>> = [];
+        for (const allocation of allocations) {
+          const batch = batchMap.get(allocation.batchId)!;
+          const manufacturedOn = dateOnly(batch.manufactured_on);
+          const expiresOn = dateOnly(batch.expires_on);
+          const snapshot = {
+            product_name: batch.product_name,
+            supplier_name: batch.supplier_name,
+            supplier_reference: batch.supplier_reference,
+            location: { state: batch.state, city: batch.city, stock_location: batch.stock_location, dispatch_point: batch.dispatch_point },
+          };
+          await tx.query(
+            `INSERT INTO public.catalogue_product_inventory_batch_dispatch_allocations
+              (dispatch_id,batch_id,order_item_id,product_id,location_id,lot_number,
+               manufactured_on,expires_on,quantity,batch_snapshot)
+             VALUES($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6,$7::date,$8::date,$9,$10::jsonb)`,
+            [dispatchId,batch.id,allocation.orderItemId,batch.product_id,batch.location_id,batch.lot_number,
+              manufacturedOn,expiresOn,allocation.quantity,JSON.stringify(snapshot)],
+          );
+          platformAllocations.push({
+            orderItemId:allocation.orderItemId,productId:batch.product_id,locationId:batch.location_id,
+            batchId:batch.id,lotNumber:batch.lot_number,manufacturedOn,expiresOn,
+            quantity:allocation.quantity,batchSnapshot:snapshot,
+          });
+        }
+        return { dispatchId,idempotencyKey:parsed.data.idempotencyKey,allocations:platformAllocations,
+          committed:false,platformDispatchId:null };
+      });
+    } catch (error) {
+      const status = Number((error as {statusCode?:number})?.statusCode || 0);
+      return res.status(status >= 400 && status < 500 ? status : 503)
+        .json({ error: (error as Error)?.message || "store_dispatch_preparation_failed" });
+    }
+    if (prepared.committed) return res.status(200).json({
+      dispatched:true,duplicate:true,dispatchId:prepared.dispatchId,platformDispatchId:prepared.platformDispatchId,
+    });
+
+    try {
+      const response = await fetcher(baseUrl + "/api/internal/store/orders/" + encodeURIComponent(orderId.data) + "/dispatch-confirmation", {
+        method:"POST",
+        headers:{
+          accept:"application/json","content-type":"application/json",
+          "x-arftech-store-operations-secret":secret,
+          "x-arftech-store-operations-actor":actor,
+        },
+        body:JSON.stringify({idempotencyKey:prepared.idempotencyKey,allocations:prepared.allocations}),
+        signal:AbortSignal.timeout(20000),
+      });
+      const data = await response.json().catch(() => ({})) as {
+        dispatch?: { id?: string }; duplicate?: boolean; error?: string;
+      };
+      if (!response.ok || !data.dispatch?.id) {
+        const code = data.error || "platform_dispatch_confirmation_unavailable";
+        if (response.status >= 400 && response.status < 500 && ![401,403,408,429].includes(response.status)) {
+          await database.transaction(async tx => {
+            await tx.query(
+              `UPDATE public.catalogue_product_inventory_batch_dispatches
+               SET status='failed',failure_code=$2,updated_at=now()
+               WHERE id=$1::uuid AND status='pending'`, [prepared.dispatchId,code.slice(0,120)],
+            );
+          });
+        }
+        return res.status(response.status >= 400 && response.status < 500 ? response.status : 502)
+          .json({ error:code, dispatchPending:response.status >= 500 || [401,403,408,429].includes(response.status) });
+      }
+      const platformDispatchId = data.dispatch.id;
+      await database.transaction(async tx => {
+        const saved = await tx.query<{ id: string }>(
+          `UPDATE public.catalogue_product_inventory_batch_dispatches
+           SET status='committed',platform_dispatch_id=$2::uuid,updated_at=now(),committed_at=COALESCE(committed_at,now())
+           WHERE id=$1::uuid AND status='pending' RETURNING id`,
+          [prepared.dispatchId,platformDispatchId],
+        );
+        if (saved.rows.length) {
+          await tx.query(
+            `INSERT INTO public.catalogue_product_inventory_batch_audit
+              (batch_id,action,before_value,after_value,reason,actor)
+             SELECT a.batch_id,'allocated',NULL,
+               jsonb_build_object('dispatch_id',d.id,'order_id',d.order_id,'platform_dispatch_id',$2::uuid,
+                 'order_item_id',a.order_item_id,'quantity',a.quantity),
+               d.reason,d.dispatched_by
+             FROM public.catalogue_product_inventory_batch_dispatch_allocations a
+             JOIN public.catalogue_product_inventory_batch_dispatches d ON d.id=a.dispatch_id
+             WHERE d.id=$1::uuid`,
+            [prepared.dispatchId,platformDispatchId],
+          );
+        }
+      });
+      return res.status(data.duplicate ? 200 : 201).json({
+        dispatched:true,duplicate:Boolean(data.duplicate),dispatchId:prepared.dispatchId,platformDispatchId,
+      });
+    } catch {
+      // Keep pending allocations reserved. A retry with the same idempotency key
+      // safely replays the same Platform request if the first response was lost.
+      return res.status(503).json({ error:"store_dispatch_confirmation_pending",dispatchPending:true,
+        dispatchId:prepared.dispatchId,idempotencyKey:prepared.idempotencyKey });
     }
   });
 

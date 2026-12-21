@@ -12,6 +12,7 @@ on:
       - "command-centre/api/migrations/0079_store_product_pricing_policy.sql"
       - "command-centre/api/migrations/0080_verified_product_landed_cost.sql"
       - "command-centre/api/migrations/0081_catalogue_product_inventory_batches.sql"
+      - "command-centre/api/migrations/0082_catalogue_product_inventory_batch_dispatches.sql"
       - ".github/workflows/command-centre-production-migrations.yml"
   workflow_dispatch:
     inputs:
@@ -54,7 +55,9 @@ jobs:
            (contains(github.event.head_commit.message, '[apply-verified-landed-cost-migration]') &&
             contains(github.event.head_commit.message, 'backup:snap-summer-meadow-bgd7wcgi')) ||
            (contains(github.event.head_commit.message, '[apply-inventory-batch-migration]') &&
-            contains(github.event.head_commit.message, 'backup:snap-lingering-fire-bgabjb5r'))
+            contains(github.event.head_commit.message, 'backup:snap-lingering-fire-bgabjb5r')) ||
+           (contains(github.event.head_commit.message, '[apply-inventory-batch-dispatch-migration]') &&
+            contains(github.event.head_commit.message, 'backup:snap-summer-wind-bgohq5nj'))
          ))
       )
     runs-on: ubuntu-latest
@@ -79,6 +82,8 @@ jobs:
             echo "Approved verified-landed-cost snapshot reference is present."
           elif [[ "$COMMIT_MESSAGE" == *"[apply-inventory-batch-migration]"* && "$COMMIT_MESSAGE" == *"backup:snap-lingering-fire-bgabjb5r"* ]]; then
             echo "Approved inventory-batch snapshot reference is present."
+          elif [[ "$COMMIT_MESSAGE" == *"[apply-inventory-batch-dispatch-migration]"* && "$COMMIT_MESSAGE" == *"backup:snap-summer-wind-bgohq5nj"* ]]; then
+            echo "Approved batch-dispatch snapshot reference is present."
           else
             echo "::error::The production migration commit is missing its approved migration marker or snapshot reference."
             exit 1
@@ -278,7 +283,19 @@ jobs:
             if (!state.batches_table || !state.audit_table || !state.unique_lot_index || !state.informational_quantity) {
               throw new Error("Inventory batch schema verification failed.");
             }
-            console.log("Inventory batch register, audit trail, lot uniqueness and informational quantity verified.");
+            const dispatch = await pool.query(`
+              SELECT
+                to_regclass('public.catalogue_product_inventory_batch_dispatches') IS NOT NULL AS dispatches_table,
+                to_regclass('public.catalogue_product_inventory_batch_dispatch_allocations') IS NOT NULL AS allocations_table,
+                EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.catalogue_product_inventory_batch_audit'::regclass
+                  AND conname='catalogue_product_inventory_batch_audit_action_check'
+                  AND pg_get_constraintdef(oid) LIKE '%allocated%') AS allocation_audit_action
+            `);
+            const dispatchState = dispatch.rows[0];
+            if (!dispatchState.dispatches_table || !dispatchState.allocations_table || !dispatchState.allocation_audit_action) {
+              throw new Error("Inventory batch dispatch schema verification failed.");
+            }
+            console.log("Inventory batch register, dispatch idempotency, allocation records and audit action verified.");
           } finally {
             await pool.end();
           }
