@@ -52,6 +52,7 @@ jobs:
         working-directory: command-centre/api
     steps:
       - name: Verify the explicitly approved production snapshot reference
+        working-directory: .
         if: github.event_name == 'push'
         env:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
