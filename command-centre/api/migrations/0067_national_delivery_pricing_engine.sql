@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS public.store_delivery_state_categories (
 
 CREATE TABLE IF NOT EXISTS public.store_delivery_pricing_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  entity_type text NOT NULL CHECK (entity_type IN ('profile','classification')),
+  entity_type text NOT NULL CHECK (entity_type IN ('profile','classification','lga_override')),
   dispatch_state text NOT NULL,
   destination_state text,
   before_value jsonb NOT NULL DEFAULT 'null'::jsonb,
