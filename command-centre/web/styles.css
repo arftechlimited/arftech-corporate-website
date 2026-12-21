@@ -471,3 +471,23 @@ html[data-arf-theme="dark"] :is(button,a,[tabindex]):focus-visible{outline:3px s
 .national-delivery-audit{margin-top:22px}
 .national-delivery-audit h3{margin-bottom:12px}
 @media(max-width:640px){.national-delivery-centre{padding:10px}.national-delivery-table td:last-child{min-width:180px}}
+
+
+/* Paid Store dispatch and verified inventory batch allocation */
+.store-paid-dispatch-order{display:grid;gap:16px}
+.store-dispatch-items{display:grid;gap:12px}
+.store-dispatch-item{border:1px solid var(--border,#dce4dd);border-radius:10px;padding:14px;display:grid;gap:10px}
+.store-dispatch-item-head{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.store-dispatch-item>small{color:var(--muted,#66736a);overflow-wrap:anywhere}
+.store-dispatch-allocation-list{display:grid;gap:8px}
+.store-dispatch-allocation-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(100px,1fr) auto;gap:10px;align-items:end}
+.store-dispatch-allocation-row label{display:grid;gap:5px;font-size:12px}
+.store-dispatch-allocation-row select,.store-dispatch-allocation-row input{width:100%;min-width:0}
+.store-batch-dispatch-form{border-top:1px solid var(--border,#dce4dd);padding-top:14px}
+.store-batch-dispatch-form .form-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.store-batch-dispatch-form .form-feedback{font-size:13px}
+@media(max-width:640px){
+ .store-dispatch-allocation-row{grid-template-columns:1fr 110px}
+ .store-dispatch-allocation-row button{grid-column:1/-1;justify-self:start}
+ .store-dispatch-item-head{align-items:flex-start;flex-wrap:wrap}
+}
