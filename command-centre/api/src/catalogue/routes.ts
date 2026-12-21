@@ -810,7 +810,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
       c.addIssue({code:z.ZodIssueCode.custom,path:["tiers"],message:"Add a tier before enabling bulk pricing."});
     const sorted=[...v.tiers].sort((a,b)=>a.minimumQuantity-b.minimumQuantity);
     for(let i=0;i<sorted.length;i++){
-      const t=sorted[i];
+      const t=sorted[i]!;
       if(t.maximumQuantity!==null&&t.maximumQuantity<t.minimumQuantity)
         c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Invalid tier quantity range."});
       if(t.minimumQuantity<v.customerMinimumOrder||
