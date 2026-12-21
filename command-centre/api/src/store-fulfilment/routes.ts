@@ -63,6 +63,10 @@ const NationalClassificationInputSchema = z.object({
   }).strict()).min(1).max(37),
   reason: z.string().trim().min(8).max(500),
 }).strict();
+const DeliveryRateStatusInputSchema = z.object({
+  isActive: z.boolean(),
+  reason: z.string().trim().min(8).max(500),
+}).strict();
 const InternalDeliveryQuoteInputSchema = z.object({
   dispatchState: z.string().trim().min(2).max(100),
   destinationState: z.string().trim().min(2).max(100),
@@ -335,12 +339,24 @@ export function createStoreFulfilmentRouter(options: {
   });
   router.patch("/store-fulfilment/delivery-rates/:id/status", requireAnyRole(...RateManagerRoles), async (req,res)=>{
     res.setHeader("Cache-Control","no-store");
-    const id=UuidSchema.safeParse(req.params.id),active=z.boolean().safeParse(req.body?.isActive);
-    if(!id.success||!active.success)return res.status(400).json({error:"invalid_delivery_rate_status"});
+    const id=UuidSchema.safeParse(req.params.id),parsed=DeliveryRateStatusInputSchema.safeParse(req.body);
+    if(!id.success||!parsed.success)return res.status(400).json({error:"invalid_delivery_rate_status"});
     if(!database)return res.status(503).json({error:"delivery_rate_database_unavailable"});
+    const actor=String(req.principal?.subject||"command-centre").slice(0,200);
     try{const result=await database.query(
-      `UPDATE public.store_delivery_state_rates SET is_active=$2,updated_at=now()
-       WHERE id=$1 AND service_level='normal' RETURNING id,is_active,updated_at`,[id.data,active.data]);
+      `WITH old_row AS (
+         SELECT to_jsonb(r) AS before_value FROM public.store_delivery_state_rates r WHERE r.id=$1 FOR UPDATE
+       ), saved AS (
+         UPDATE public.store_delivery_state_rates SET is_active=$2,updated_at=now()
+         WHERE id=$1 AND service_level='normal' RETURNING id,dispatch_state,destination_state,is_active,updated_at
+       ), logged AS (
+         INSERT INTO public.store_delivery_pricing_audit
+           (entity_type,dispatch_state,destination_state,before_value,after_value,reason,actor)
+         SELECT 'lga_override',saved.dispatch_state,saved.destination_state,
+           COALESCE(old_row.before_value,'null'::jsonb),to_jsonb(saved),$3,$4
+         FROM saved LEFT JOIN old_row ON true
+       )
+       SELECT * FROM saved`,[id.data,parsed.data.isActive,parsed.data.reason,actor]);
       if(!result.rows[0])return res.status(404).json({error:"delivery_rate_not_found"});
       return res.status(200).json({rate:result.rows[0]});
     }catch{return res.status(503).json({error:"delivery_rate_status_update_failed"});}
