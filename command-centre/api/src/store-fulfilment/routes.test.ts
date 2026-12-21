@@ -232,7 +232,8 @@ test("private national delivery quote canonicalises FCT aliases and resolves the
     assert.equal(payload.quote.amountKobo,270000);
     assert.equal(payload.quote.category,"local");
   });
-  assert.deepEqual(calls[1]!.values,["FCT","FCT","Abuja Municipal"]);
+  assert.deepEqual(calls[0]!.values,["FCT","FCT","Abuja Municipal"]);
+  assert.deepEqual(calls[1]!.values,["FCT","FCT"]);
 });
 
 test("Normal delivery rate writes reject unverified ETA and non-senior roles", async () => {
