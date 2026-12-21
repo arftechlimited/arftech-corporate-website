@@ -47,6 +47,7 @@ jobs:
       )
     runs-on: ubuntu-latest
     environment: command-centre-production
+    # The first guard runs from the repository root; migration commands use command-centre/api.
     defaults:
       run:
         working-directory: command-centre/api
