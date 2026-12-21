@@ -814,8 +814,11 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
       if(t.minimumQuantity<v.customerMinimumOrder||
         (v.customerMaximumOrder!==null&&(t.maximumQuantity===null||t.maximumQuantity>v.customerMaximumOrder)))
         c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Tier must fit product order limits."});
-      if(i>0&&(sorted[i-1].maximumQuantity===null||sorted[i-1].maximumQuantity>=t.minimumQuantity))
-        c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Quantity tiers must not overlap."});
+      if(i>0){
+        const prior=sorted[i-1]!;
+        if(prior.maximumQuantity===null||prior.maximumQuantity>=t.minimumQuantity)
+          c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Quantity tiers must not overlap."});
+      }
     }
   });
 
