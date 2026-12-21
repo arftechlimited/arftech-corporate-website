@@ -83,6 +83,7 @@ const DeliveryRateInputSchema = z.object({
   amountNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
   etaLabel: z.string().trim().max(120).optional().default(""),
   etaEvidence: z.string().trim().max(300).optional().default(""),
+  reason: z.string().trim().min(8).max(500),
 }).strict().refine(value => Boolean(value.etaLabel) === Boolean(value.etaEvidence) && (!value.etaEvidence || value.etaEvidence.length >= 8), {
   message: "ETA requires supporting evidence",
 });
@@ -267,19 +268,34 @@ export function createStoreFulfilmentRouter(options: {
     const dispatchState = parsed.data.dispatchState.trim().replace(/\s+/g, " ").toUpperCase();
     const destinationState = parsed.data.destinationState.trim().replace(/\s+/g, " ").toUpperCase();
     try {
+      const actor=String(req.principal?.subject||"command-centre").slice(0,200);
       const result = await database.query(
-        `INSERT INTO public.store_delivery_state_rates
-          (dispatch_state, destination_state, dispatch_lga, destination_lga, service_level, amount_kobo,
-           eta_label, eta_evidence, eta_verified, is_active, updated_at)
-         VALUES ($1, $2, NULLIF($3,''), NULLIF($4,''), 'normal', $5, $6, $7, $8, true, now())
-         ON CONFLICT (lower(trim(dispatch_state)), lower(trim(destination_state)), coalesce(lower(trim(dispatch_lga)), ''), coalesce(lower(trim(destination_lga)), ''), service_level)
-         DO UPDATE SET amount_kobo = EXCLUDED.amount_kobo,
-           eta_label = EXCLUDED.eta_label, eta_evidence = EXCLUDED.eta_evidence,
-           eta_verified = EXCLUDED.eta_verified, is_active = true, updated_at = now()
-         RETURNING id, dispatch_state, destination_state, dispatch_lga, destination_lga, amount_kobo,
-                   eta_label, eta_verified, is_active, updated_at`,
-        [dispatchState, destinationState, parsed.data.dispatchLga || "", parsed.data.destinationLga || "", amountKobo, parsed.data.etaLabel || null,
-          parsed.data.etaEvidence || null, Boolean(parsed.data.etaLabel && parsed.data.etaEvidence)],
+        `WITH old_row AS (
+           SELECT to_jsonb(r) AS before_value FROM public.store_delivery_state_rates r
+           WHERE lower(trim(r.dispatch_state))=lower($1) AND lower(trim(r.destination_state))=lower($2)
+             AND lower(coalesce(r.dispatch_lga,''))=lower($3) AND lower(coalesce(r.destination_lga,''))=lower($4)
+             AND r.service_level='normal' FOR UPDATE
+         ), saved AS (
+           INSERT INTO public.store_delivery_state_rates
+             (dispatch_state,destination_state,dispatch_lga,destination_lga,service_level,amount_kobo,
+              eta_label,eta_evidence,eta_verified,is_active,updated_at)
+           VALUES($1,$2,NULLIF($3,''),NULLIF($4,''),'normal',$5,$6,$7,$8,true,now())
+           ON CONFLICT (lower(trim(dispatch_state)), lower(trim(destination_state)), coalesce(lower(trim(dispatch_lga)), ''), coalesce(lower(trim(destination_lga)), ''), service_level)
+           DO UPDATE SET amount_kobo=EXCLUDED.amount_kobo,eta_label=EXCLUDED.eta_label,
+             eta_evidence=EXCLUDED.eta_evidence,eta_verified=EXCLUDED.eta_verified,is_active=true,updated_at=now()
+           RETURNING id,dispatch_state,destination_state,dispatch_lga,destination_lga,amount_kobo,
+             eta_label,eta_verified,is_active,updated_at
+         ), logged AS (
+           INSERT INTO public.store_delivery_pricing_audit
+             (entity_type,dispatch_state,destination_state,before_value,after_value,reason,actor)
+           SELECT 'lga_override',saved.dispatch_state,saved.destination_state,
+             COALESCE(old_row.before_value,'null'::jsonb),to_jsonb(saved),$9,$10
+           FROM saved LEFT JOIN old_row ON true
+         )
+         SELECT * FROM saved`,
+        [dispatchState,destinationState,parsed.data.dispatchLga||"",parsed.data.destinationLga||"",amountKobo,
+          parsed.data.etaLabel||null,parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence),
+          parsed.data.reason,actor],
       );
       return res.status(200).json({ rate: result.rows[0] });
     } catch {
@@ -294,11 +310,25 @@ export function createStoreFulfilmentRouter(options: {
     if(!database)return res.status(503).json({error:"delivery_rate_database_unavailable"});
     let amount:number;try{amount=nairaToKobo(parsed.data.amountNaira);}catch{return res.status(400).json({error:"invalid_delivery_amount"});}
     try{
+      const actor=String(req.principal?.subject||"command-centre").slice(0,200);
       const result=await database.query(
-        `UPDATE public.store_delivery_state_rates SET dispatch_lga=NULLIF($2,''),destination_lga=NULLIF($3,''),amount_kobo=$4,eta_label=$5,eta_evidence=$6,
-          eta_verified=$7,updated_at=now() WHERE id=$1 AND service_level='normal'
-          RETURNING id,dispatch_state,destination_state,dispatch_lga,destination_lga,amount_kobo,eta_label,eta_verified,is_active,updated_at`,
-        [id.data,parsed.data.dispatchLga||"",parsed.data.destinationLga||"",amount,parsed.data.etaLabel||null,parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence)]);
+        `WITH old_row AS (
+           SELECT to_jsonb(r) AS before_value FROM public.store_delivery_state_rates r WHERE r.id=$1 FOR UPDATE
+         ), saved AS (
+           UPDATE public.store_delivery_state_rates SET dispatch_lga=NULLIF($2,''),destination_lga=NULLIF($3,''),
+             amount_kobo=$4,eta_label=$5,eta_evidence=$6,eta_verified=$7,updated_at=now()
+           WHERE id=$1 AND service_level='normal'
+           RETURNING id,dispatch_state,destination_state,dispatch_lga,destination_lga,amount_kobo,eta_label,eta_verified,is_active,updated_at
+         ), logged AS (
+           INSERT INTO public.store_delivery_pricing_audit
+             (entity_type,dispatch_state,destination_state,before_value,after_value,reason,actor)
+           SELECT 'lga_override',saved.dispatch_state,saved.destination_state,
+             COALESCE(old_row.before_value,'null'::jsonb),to_jsonb(saved),$8,$9
+           FROM saved LEFT JOIN old_row ON true
+         )
+         SELECT * FROM saved`,
+        [id.data,parsed.data.dispatchLga||"",parsed.data.destinationLga||"",amount,parsed.data.etaLabel||null,
+          parsed.data.etaEvidence||null,Boolean(parsed.data.etaLabel&&parsed.data.etaEvidence),parsed.data.reason,actor]);
       if(!result.rows[0])return res.status(404).json({error:"delivery_rate_not_found"});
       return res.status(200).json({rate:result.rows[0]});
     }catch{return res.status(503).json({error:"delivery_rate_update_failed"});}
