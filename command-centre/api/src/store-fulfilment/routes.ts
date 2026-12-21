@@ -193,32 +193,52 @@ export function createStoreFulfilmentRouter(options: {
            FROM public.catalogue_product_inventory_batch_dispatches
            WHERE order_id=$1::uuid FOR UPDATE`, [orderId.data],
         );
+        let retryDispatchId: string | null = null;
         if (existing.rows[0]) {
           const row = existing.rows[0];
-          if (row.idempotency_key !== parsed.data.idempotencyKey || row.payload_sha256.trim() !== fingerprint) {
-            throw Object.assign(new Error("store_order_dispatch_conflict"), { statusCode: 409 });
+          if (row.status === "committed") {
+            if (row.idempotency_key !== parsed.data.idempotencyKey || row.payload_sha256.trim() !== fingerprint) {
+              throw Object.assign(new Error("store_order_dispatch_conflict"), { statusCode: 409 });
+            }
+            return {
+              dispatchId: row.id, idempotencyKey: row.idempotency_key, allocations: [],
+              committed: true, platformDispatchId: row.platform_dispatch_id,
+            };
           }
-          if (row.status === "failed") throw Object.assign(new Error("store_dispatch_attempt_failed"), { statusCode: 409 });
-          if (row.status === "committed") return {
-            dispatchId: row.id, idempotencyKey: row.idempotency_key, allocations: [],
-            committed: true, platformDispatchId: row.platform_dispatch_id,
-          };
-          const saved = await tx.query<StoredAllocation>(
-            `SELECT a.order_item_id,a.batch_id,a.product_id,a.location_id,a.lot_number,
-                    a.manufactured_on,a.expires_on,a.quantity,a.batch_snapshot
-             FROM public.catalogue_product_inventory_batch_dispatch_allocations a
-             WHERE a.dispatch_id=$1::uuid ORDER BY a.order_item_id,a.batch_id`, [row.id],
+          if (row.status === "pending") {
+            if (row.idempotency_key !== parsed.data.idempotencyKey || row.payload_sha256.trim() !== fingerprint) {
+              throw Object.assign(new Error("store_order_dispatch_conflict"), { statusCode: 409 });
+            }
+            const saved = await tx.query<StoredAllocation>(
+              `SELECT a.order_item_id,a.batch_id,a.product_id,a.location_id,a.lot_number,
+                      a.manufactured_on,a.expires_on,a.quantity,a.batch_snapshot
+               FROM public.catalogue_product_inventory_batch_dispatch_allocations a
+               WHERE a.dispatch_id=$1::uuid ORDER BY a.order_item_id,a.batch_id`, [row.id],
+            );
+            if (!saved.rows.length) throw Object.assign(new Error("store_dispatch_pending_allocations_missing"), { statusCode: 409 });
+            return {
+              dispatchId: row.id, idempotencyKey: row.idempotency_key, committed: false,
+              platformDispatchId: row.platform_dispatch_id,
+              allocations: saved.rows.map(a => ({
+                orderItemId:a.order_item_id,productId:a.product_id,locationId:a.location_id,
+                batchId:a.batch_id,lotNumber:a.lot_number,manufacturedOn:dateOnly(a.manufactured_on),
+                expiresOn:dateOnly(a.expires_on),quantity:Number(a.quantity),batchSnapshot:a.batch_snapshot || {},
+              })),
+            };
+          }
+          if (row.status !== "failed") throw Object.assign(new Error("store_order_dispatch_conflict"), { statusCode: 409 });
+          await tx.query(
+            `DELETE FROM public.catalogue_product_inventory_batch_dispatch_allocations WHERE dispatch_id=$1::uuid`,
+            [row.id],
           );
-          if (!saved.rows.length) throw Object.assign(new Error("store_dispatch_pending_allocations_missing"), { statusCode: 409 });
-          return {
-            dispatchId: row.id, idempotencyKey: row.idempotency_key, committed: false,
-            platformDispatchId: row.platform_dispatch_id,
-            allocations: saved.rows.map(a => ({
-              orderItemId:a.order_item_id,productId:a.product_id,locationId:a.location_id,
-              batchId:a.batch_id,lotNumber:a.lot_number,manufacturedOn:dateOnly(a.manufactured_on),
-              expiresOn:dateOnly(a.expires_on),quantity:Number(a.quantity),batchSnapshot:a.batch_snapshot || {},
-            })),
-          };
+          await tx.query(
+            `UPDATE public.catalogue_product_inventory_batch_dispatches
+             SET idempotency_key=$2,payload_sha256=$3,status='pending',dispatched_by=$4,reason=$5,
+                 failure_code=NULL,platform_dispatch_id=NULL,updated_at=now()
+             WHERE id=$1::uuid AND status='failed'`,
+            [row.id,parsed.data.idempotencyKey,fingerprint,actor,parsed.data.reason],
+          );
+          retryDispatchId = row.id;
         }
 
         const batchIds = [...new Set(allocations.map(a => a.batchId))].sort();
@@ -255,13 +275,16 @@ export function createStoreFulfilmentRouter(options: {
           }
         }
 
-        const inserted = await tx.query<{ id: string }>(
-          `INSERT INTO public.catalogue_product_inventory_batch_dispatches
-            (order_id,idempotency_key,payload_sha256,status,dispatched_by,reason)
-           VALUES($1::uuid,$2,$3,'pending',$4,$5) RETURNING id`,
-          [orderId.data,parsed.data.idempotencyKey,fingerprint,actor,parsed.data.reason],
-        );
-        const dispatchId = inserted.rows[0]?.id;
+        let dispatchId = retryDispatchId;
+        if (!dispatchId) {
+          const inserted = await tx.query<{ id: string }>(
+            `INSERT INTO public.catalogue_product_inventory_batch_dispatches
+              (order_id,idempotency_key,payload_sha256,status,dispatched_by,reason)
+             VALUES($1::uuid,$2,$3,'pending',$4,$5) RETURNING id`,
+            [orderId.data,parsed.data.idempotencyKey,fingerprint,actor,parsed.data.reason],
+          );
+          dispatchId = inserted.rows[0]?.id || null;
+        }
         if (!dispatchId) throw new Error("store_dispatch_record_create_failed");
         const platformAllocations: Array<Record<string, unknown>> = [];
         for (const allocation of allocations) {
