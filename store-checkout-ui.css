@@ -262,3 +262,85 @@
     font-size:10px;
   }
 }
+
+
+/* 2026-12 Store compact cards: two-line summaries, tighter rhythm and smaller controls. */
+.store-product-grid{gap:10px}
+.store-product-card{min-width:0}
+.store-product-copy{padding:12px;gap:0}
+.store-product-copy h3{margin:0 0 5px;font-size:15px;line-height:1.22}
+.store-product-copy .store-card-origin{margin:2px 0;font-size:10px;line-height:1.35}
+.store-product-copy .store-card-stock{margin:4px 0;font-size:10px;line-height:1.3}
+.store-product-copy .store-card-description{
+ display:-webkit-box!important;
+ -webkit-box-orient:vertical!important;
+ -webkit-line-clamp:2!important;
+ overflow:hidden!important;
+ max-height:calc(1.45em * 2)!important;
+ line-height:1.45!important;
+ margin:5px 0 3px!important;
+ text-overflow:ellipsis!important;
+ overflow-wrap:anywhere;
+}
+.store-product-inline-links{gap:5px;margin:2px 0 4px}
+.store-product-inline-links button,
+.store-product-actions button,
+.store-details-actions button,
+.store-enquire-button,
+.store-details-button,
+.store-share-icon-button{
+ min-height:28px;
+ padding:5px 8px;
+ font-size:10px;
+ line-height:1.2;
+}
+.store-product-bottom{gap:6px;margin-top:4px;padding-top:6px}
+.store-product-price-delivery{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
+.store-product-price{font-size:10px}
+.store-product-actions{gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.store-product-actions .store-pay-button{padding:5px 7px;min-height:28px;white-space:normal}
+.store-product-share-footer{margin-top:2px}
+.store-product-share-footer .store-share-icon-button{min-width:28px;min-height:28px}
+.store-product-copy .store-brochure-link{margin-top:3px;font-size:10px}
+.store-product-image{height:190px}
+.store-product-thumbnails{gap:5px;padding:6px 10px 0}
+.store-product-thumb{width:46px;height:40px;flex-basis:46px}
+.store-toolbar{gap:7px 8px;margin-bottom:10px;padding-bottom:8px}
+.store-toolbar .store-cart-launch,
+.store-toolbar .store-address-launch,
+.store-toolbar .store-sort-control select{min-height:34px;padding:6px 9px;font-size:10px}
+.store-toolbar .store-cart-launch{margin:0}
+.store-enquiry-section{gap:5%;padding-top:65px;padding-bottom:65px}
+.store-form-panel{padding:22px}
+.store-form-panel form{gap:6px}
+.store-form-panel label{margin-top:3px}
+.store-form-panel input,.store-form-panel select,.store-form-panel textarea{padding:9px 10px;font-size:11px}
+.store-form-panel button{min-height:34px;padding:8px 12px;font-size:11px}
+.store-checkout-dialog{padding:18px}
+.store-checkout-choice{padding:10px 12px;margin:6px 0;gap:9px}
+.store-checkout-close,.store-dialog-close{width:30px;height:30px;flex-basis:30px;font-size:20px}
+.store-checkout-form-panel,.store-checkout-quote,.store-checkout-wallet-panel{margin-top:12px;padding-top:10px}
+.store-checkout-form-panel form,.store-checkout-wallet-panel form{gap:7px}
+.store-checkout-form-panel input,.store-checkout-form-panel select,.store-checkout-form-panel textarea,.store-checkout-wallet-panel input,.store-checkout-wallet-panel select,.store-checkout-wallet-panel textarea{padding:8px 10px;font-size:12px}
+.store-checkout-primary{min-height:36px;padding:8px 12px;font-size:11px}
+.store-address-launch,.store-add-saved-address{min-height:34px;padding:6px 10px;font-size:10px}
+.store-cart-launch{min-height:34px;padding:6px 10px;font-size:10px}
+.store-details-footer{gap:8px;flex-wrap:wrap}
+.store-details-actions{display:flex;flex-wrap:wrap;gap:5px}
+.store-details-actions button{min-height:30px}
+@media(max-width:640px){
+ .store-product-grid{gap:8px}
+ .store-product-copy{padding:10px}
+ .store-product-image{height:170px}
+ .store-product-bottom{align-items:flex-start;flex-direction:column}
+ .store-product-actions{width:100%;justify-content:flex-start}
+ .store-product-actions button{flex:1 1 auto}
+ .store-enquiry-section{gap:18px;padding-top:48px;padding-bottom:48px}
+ .store-form-panel{padding:16px 13px}
+ .store-product-inline-links{justify-content:flex-start}
+}
+@media(max-width:360px){
+ .store-product-copy{padding:8px}
+ .store-product-copy h3{font-size:14px}
+ .store-product-actions button{font-size:9px;padding:5px 6px}
+}
