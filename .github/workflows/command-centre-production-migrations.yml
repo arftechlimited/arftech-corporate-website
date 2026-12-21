@@ -1,13 +1,14 @@
 name: ARFTECH Command Centre production migrations
 
 on:
-  # One-time, explicitly marked release path for the approved national delivery migration.
+  # Explicitly marked production migration release paths.
   # The commit must name the already-created, restorable Neon snapshot.
   push:
     branches:
       - main
     paths:
       - "command-centre/api/migrations/0067_national_delivery_pricing_engine.sql"
+      - "command-centre/api/migrations/0079_store_product_pricing_policy.sql"
       - ".github/workflows/command-centre-production-migrations.yml"
   workflow_dispatch:
     inputs:
@@ -42,8 +43,12 @@ jobs:
          inputs.confirm_production_migration == 'yes' &&
          inputs.backup_confirmed == 'yes') ||
         (github.event_name == 'push' &&
-         contains(github.event.head_commit.message, '[apply-national-delivery-migration]') &&
-         contains(github.event.head_commit.message, 'backup:snap-cold-term-bgpyc5hz'))
+         (
+           (contains(github.event.head_commit.message, '[apply-national-delivery-migration]') &&
+            contains(github.event.head_commit.message, 'backup:snap-cold-term-bgpyc5hz')) ||
+           (contains(github.event.head_commit.message, '[apply-store-product-pricing-policy]') &&
+            contains(github.event.head_commit.message, 'backup:snap-calm-mountain-bgmbxqq3'))
+         ))
       )
     runs-on: ubuntu-latest
     environment: command-centre-production
@@ -59,9 +64,14 @@ jobs:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
-          [[ "$COMMIT_MESSAGE" == *"[apply-national-delivery-migration]"* ]]
-          [[ "$COMMIT_MESSAGE" == *"backup:snap-cold-term-bgpyc5hz"* ]]
-          echo "Approved pre-migration Neon snapshot reference is present."
+          if [[ "$COMMIT_MESSAGE" == *"[apply-national-delivery-migration]"* && "$COMMIT_MESSAGE" == *"backup:snap-cold-term-bgpyc5hz"* ]]; then
+            echo "Approved national-delivery snapshot reference is present."
+          elif [[ "$COMMIT_MESSAGE" == *"[apply-store-product-pricing-policy]"* && "$COMMIT_MESSAGE" == *"backup:snap-calm-mountain-bgmbxqq3"* ]]; then
+            echo "Approved product-pricing snapshot reference is present."
+          else
+            echo "::error::The production migration commit is missing its approved migration marker or snapshot reference."
+            exit 1
+          fi
 
       - name: Validate official production database target
         working-directory: .
@@ -138,6 +148,37 @@ jobs:
               throw new Error("National delivery pricing schema or seed verification failed.");
             }
             console.log("National delivery pricing tables and three dispatch-centre profiles verified.");
+          } finally {
+            await pool.end();
+          }
+          NODE
+
+      - name: Verify product order and quantity-pricing policy schema
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({
+            connectionString: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const result = await pool.query(`
+              SELECT
+                to_regclass('public.catalogue_product_price_tiers') IS NOT NULL AS tiers_table,
+                to_regclass('public.catalogue_product_pricing_audit') IS NOT NULL AS audit_table,
+                EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_products' AND column_name='customer_minimum_order') AS minimum_column,
+                EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_products' AND column_name='customer_maximum_order') AS maximum_column,
+                EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='catalogue_products' AND column_name='minimum_selling_price') AS floor_column,
+                EXISTS (SELECT 1 FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='catalogue_product_price_tiers' AND trigger_name='catalogue_product_price_tier_validate') AS tier_guard
+            `);
+            const state = result.rows[0];
+            if (!state.tiers_table || !state.audit_table || !state.minimum_column ||
+                !state.maximum_column || !state.floor_column || !state.tier_guard) {
+              throw new Error("Product pricing policy schema verification failed.");
+            }
+            console.log("Product order limits, tier pricing and audit schema verified.");
           } finally {
             await pool.end();
           }
