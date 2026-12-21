@@ -319,9 +319,9 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
                AND p.verified=true AND p.payment_enabled=true
                AND l.is_active=true
                AND lower(l.state) IN ('fct','federal capital territory')
-               AND (lower(l.city) IN ('zuba','gwagwalada')
-                    OR lower(l.stock_location) LIKE '%zuba%' OR lower(l.stock_location) LIKE '%gwagwalada%'
-                    OR lower(l.dispatch_point) LIKE '%zuba%' OR lower(l.dispatch_point) LIKE '%gwagwalada%')
+               AND (lower(l.city) IN ('zuba','gwagwalada','abuja','apo')
+                    OR lower(l.stock_location) LIKE '%zuba%' OR lower(l.stock_location) LIKE '%gwagwalada%' OR lower(l.stock_location) LIKE '%apo%'
+                    OR lower(l.dispatch_point) LIKE '%zuba%' OR lower(l.dispatch_point) LIKE '%gwagwalada%' OR lower(l.dispatch_point) LIKE '%apo%')
              ORDER BY
                CASE WHEN l.id='0e01296a-404a-4c1b-b27b-4c7e5471be42'::uuid THEN 0 ELSE 1 END,
                CASE WHEN l.free_shipping=true THEN 0 ELSE 1 END,
