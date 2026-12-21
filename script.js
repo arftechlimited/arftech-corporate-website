@@ -128,65 +128,73 @@ if (!document.querySelector('link[data-unique-store-styles]')) {
 }
 
 
-// ARFTECH branded loading experience: shared across public pages using this site script.
+// ARFTECH unified loading and same-site navigation transition.
 (() => {
   if (document.querySelector(".arftech-loading-screen")) return;
-
   const style = document.createElement("style");
   style.id = "arftech-loading-screen-styles";
   style.textContent = `
-    .arftech-loading-screen{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:24px;background:#fff;opacity:1;visibility:visible;transition:opacity .42s ease,visibility .42s ease}
+    .arftech-loading-screen{
+      position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;
+      box-sizing:border-box;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));
+      overflow:hidden;background:#fff;color:#17221b;opacity:1;visibility:visible;
+      transition:opacity .32s ease,visibility .32s ease;
+    }
     .arftech-loading-screen.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-    /* Africa border artwork: Maqdisi, Wikimedia Commons, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Africa_detailed_borders_blank.svg */
-    .arftech-loading-screen:before{content:"";position:absolute;inset:50% auto auto 50%;width:min(94vw,760px);height:min(76vh,900px);transform:translate(-50%,-50%);background-image:url("https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Africa_detailed_borders_blank.svg/2151px-Africa_detailed_borders_blank.svg.png");background-repeat:no-repeat;background-position:center;background-size:contain;opacity:.025;pointer-events:none;z-index:0}
-    .arftech-loading-stack{position:relative;z-index:1;width:min(100%,500px);display:flex;flex-direction:column;align-items:center;gap:23px;text-align:center}
-    .arftech-loading-logo{width:76px;height:76px;display:grid;place-items:center;position:relative;opacity:0;transform:translateY(8px) scale(.94);animation:arfLogoReveal .9s cubic-bezier(.2,.75,.25,1) forwards}
-    .arftech-loading-logo:before{content:"";position:absolute;inset:4px;border-radius:22px;background:radial-gradient(circle,rgba(7,132,71,.2),rgba(7,132,71,0) 72%);filter:blur(9px);animation:arfLogoGlow 2.6s ease-in-out infinite}
-    .arftech-loading-logo:after{content:"";position:absolute;inset:-5px;border:1px solid rgba(7,132,71,.14);border-radius:25px;animation:arfRingGlow 2.6s ease-in-out infinite}
-    .arftech-loading-logo img{position:relative;z-index:1;width:62px;height:62px;object-fit:contain;filter:drop-shadow(0 0 7px rgba(7,132,71,.28));animation:arfLogoLight 3.2s ease-in-out 1s infinite}
-    .arftech-loading-tagline{display:block;width:100%;margin:0 auto;max-width:460px;text-align:center!important;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:clamp(19px,2.2vw,27px);line-height:1.42;letter-spacing:-.02em;font-weight:550;color:#078447;text-wrap:balance;opacity:0;transform:translateY(8px);animation:arfTextReveal 1.1s cubic-bezier(.2,.75,.25,1) .12s forwards,arfSoftGlow 3.2s ease-in-out 1.2s infinite}
-    .arftech-loading-pencil{position:absolute;right:clamp(14px,7vw,46px);bottom:clamp(-44px,-5vh,-20px);width:19px;height:19px;color:#34483b;opacity:.38;transform:rotate(-9deg)}
-    .arftech-loading-pencil svg{display:block;width:100%;height:100%}
-    .arftech-loading-track{width:108px;height:3px;border-radius:99px;background:#e8eee9;overflow:hidden;position:relative;opacity:0;animation:arfFadeIn .6s ease .65s forwards}
-    .arftech-loading-track:after{content:"";position:absolute;inset:0;width:38%;border-radius:99px;background:linear-gradient(90deg,transparent,#078447,transparent);animation:arfProgress 1.5s ease-in-out infinite}
-    @keyframes arfLogoReveal{to{opacity:1;transform:translateY(0) scale(1)}}
-    @keyframes arfLogoGlow{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
-    @keyframes arfRingGlow{0%,100%{opacity:.35;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
-    @keyframes arfLogoLight{0%,100%{filter:drop-shadow(0 0 5px rgba(7,132,71,.22))}50%{filter:drop-shadow(0 0 13px rgba(7,132,71,.58))}}
-    @keyframes arfTextReveal{to{opacity:1;transform:translateY(0)}}
-    @keyframes arfSoftGlow{0%,100%{text-shadow:0 0 0 rgba(7,132,71,0)}50%{text-shadow:0 0 10px rgba(7,132,71,.2),0 0 20px rgba(7,132,71,.1)}}
-    @keyframes arfFadeIn{to{opacity:1}}
-    @keyframes arfProgress{0%{transform:translateX(-115%)}100%{transform:translateX(285%)}}
-    @media(max-width:360px){.arftech-loading-stack{gap:20px}.arftech-loading-tagline{font-size:19px}}
-    @media(prefers-reduced-motion:reduce){.arftech-loading-screen,.arftech-loading-screen *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}.arftech-loading-logo,.arftech-loading-tagline,.arftech-loading-track{opacity:1;transform:none}}
+    .arftech-loading-screen:before{
+      content:"";position:absolute;left:50%;top:50%;width:min(94vw,680px);height:min(72svh,760px);
+      transform:translate(-50%,-50%);
+      background:url("https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Africa_detailed_borders_blank.svg/2151px-Africa_detailed_borders_blank.svg.png") center/contain no-repeat;
+      opacity:.025;pointer-events:none;z-index:0;
+    }
+    .arftech-loading-stack{
+      position:relative;z-index:1;width:min(100%,480px);box-sizing:border-box;margin:0 auto;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:23px;text-align:center;padding:20px 8px;
+    }
+    .arftech-loading-logo{width:clamp(58px,16vw,76px);height:clamp(58px,16vw,76px);display:grid;place-items:center;margin:0 auto}
+    .arftech-loading-logo img{display:block;width:100%;height:100%;object-fit:contain;animation:arfUnifiedGlow 2.2s ease-in-out infinite}
+    .arftech-loading-tagline{
+      display:block;width:100%;max-width:440px;margin:0 auto;text-align:center!important;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+      font-size:clamp(19px,5.1vw,26px);line-height:1.4;letter-spacing:-.025em;
+      font-weight:600;color:#1b2921;text-wrap:balance;
+    }
+    .arftech-loading-track{width:min(150px,48vw);height:3px;margin:2px auto 0;overflow:hidden;border-radius:99px;background:#e8eee9}
+    .arftech-loading-track:after{content:"";display:block;width:42%;height:100%;border-radius:99px;background:#16834d;animation:arfUnifiedProgress 1.25s ease-in-out infinite}
+    @keyframes arfUnifiedGlow{0%,100%{filter:drop-shadow(0 0 5px #18a76530)}50%{filter:drop-shadow(0 0 13px #18a76570)}}
+    @keyframes arfUnifiedProgress{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
+    @media(max-width:360px){.arftech-loading-stack{gap:19px;padding-inline:4px}.arftech-loading-tagline{font-size:19px}}
+    @media(prefers-reduced-motion:reduce){.arftech-loading-screen,.arftech-loading-screen *{animation:none!important;transition:none!important}}
   `;
   document.head.appendChild(style);
-
-  const screen = document.createElement("div");
-  screen.className = "arftech-loading-screen";
-  screen.setAttribute("role", "status");
-  screen.setAttribute("aria-label", "Loading ARFTECH");
-  screen.innerHTML = `
-    <div class="arftech-loading-stack">
-      <div class="arftech-loading-logo"><img src="/favicon.svg" alt="ARFTECH logo" width="62" height="62"></div>
-      <p class="arftech-loading-tagline">Building Practical Technology<br>For a Connected World</p>
-      <span class="arftech-loading-pencil" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m4 16.8-.8 4 4-.8L20 7.2 16.8 4 4 16.8Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="m14.9 5.9 3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.25"/></svg></span>
-      <div class="arftech-loading-track" aria-hidden="true"></div>
-    </div>`;
+  const screen=document.createElement("div");
+  screen.className="arftech-loading-screen";
+  screen.setAttribute("role","status");
+  screen.setAttribute("aria-label","Loading ARFTECH");
+  screen.setAttribute("aria-hidden","false");
+  screen.innerHTML='<div class="arftech-loading-stack"><div class="arftech-loading-logo"><img src="/favicon.svg" alt="ARFTECH logo" width="76" height="76"></div><p class="arftech-loading-tagline">Building practical technology for a connected world</p><div class="arftech-loading-track" aria-hidden="true"></div></div>';
   document.body.prepend(screen);
 
-  const startedAt = Date.now();
-  let finished = false;
-  const dismiss = () => {
-    if (finished) return;
-    finished = true;
-    const delay = Math.max(0, 1050 - (Date.now() - startedAt));
-    window.setTimeout(() => {
-      screen.classList.add("is-hidden");
-      window.setTimeout(() => screen.remove(), 500);
-    }, delay);
-  };
-  if (document.readyState === "complete") dismiss();
-  else window.addEventListener("load", dismiss, { once: true });
-  window.setTimeout(dismiss, 4500);
+  let dismissed=false;
+  const hide=()=>{if(dismissed)return;dismissed=true;screen.classList.add("is-hidden");screen.setAttribute("aria-hidden","true");};
+  const show=()=>{dismissed=false;screen.classList.remove("is-hidden");screen.setAttribute("aria-hidden","false");};
+  if(document.readyState==="complete")window.setTimeout(hide,850);
+  else window.addEventListener("load",()=>window.setTimeout(hide,850),{once:true});
+  window.setTimeout(hide,4500);
+
+  // Reuse the same transition when customers move between Home, Store and Digital Service.
+  document.addEventListener("click",(event)=>{
+    const link=event.target.closest?.("a[href]");
+    if(!link||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    if(link.target&&link.target!=="_self")return;
+    if(link.hasAttribute("download"))return;
+    let target;
+    try{target=new URL(link.href,window.location.href);}catch{return;}
+    if(target.origin!==window.location.origin)return;
+    if(target.pathname===window.location.pathname&&target.search===window.location.search&&target.hash)return;
+    if(target.pathname===window.location.pathname&&target.search===window.location.search)return;
+    show();
+  },true);
+  window.addEventListener("pageshow",hide);
 })();
