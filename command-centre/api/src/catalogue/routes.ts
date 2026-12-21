@@ -69,7 +69,10 @@ interface ProductRow {
   specifications: Record<string, unknown>; image_urls: string[];
   video_url: string | null; brochure_url: string | null; price: string | null;
   currency: string; availability: string; stock_quantity: number; verified: boolean; payment_enabled: boolean;
-  workflow_status: string; is_published: boolean; created_at: Date | string; updated_at: Date | string;
+  workflow_status: string; is_published: boolean;
+  customer_minimum_order: number; customer_maximum_order: number | null;
+  minimum_selling_price: string | null; quantity_pricing_enabled: boolean;
+  created_at: Date | string; updated_at: Date | string;
 }
 const productSelect = `id,category,name,description,specifications,image_urls,video_url,brochure_url,
   price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,
