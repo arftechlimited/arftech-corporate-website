@@ -18,3 +18,17 @@
 @keyframes arfHalfShowcaseDrift{from{transform:scale(1.01)}to{transform:scale(1.075)}}
 @media(max-width:700px){.store-promo-showcase{height:50svh!important;min-height:260px!important;max-height:420px!important}.store-promo-copy{left:18px!important;right:18px!important;bottom:20px!important}.store-promo-copy h1,.store-promo-copy h2{font-size:clamp(23px,7vw,34px)!important;line-height:1.08!important}.store-category-list{gap:7px!important}.store-category{min-height:34px!important;padding:7px 11px!important;font-size:10px!important}}
 @media(prefers-reduced-motion:reduce){.store-promo-slide,.store-promo-copy h1,.store-promo-copy h2,.store-promo-visual img{animation:none!important;transition:none!important}}
+
+/* ARFTECH vision motion fallback: a lightweight, mobile-first connected-world graphic. */
+.store-vision-slide{background:radial-gradient(ellipse at 50% 48%,#153d2a 0%,#0a1c13 54%,#050c08 100%)!important}
+.store-promo-vision-visual{position:absolute!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;background:radial-gradient(circle at 50% 50%,rgba(0,166,81,.16),transparent 58%)!important}
+.store-promo-vision-visual:before,.store-promo-vision-visual:after{content:"";position:absolute;width:min(72vw,520px);aspect-ratio:1;border:1px solid rgba(32,217,120,.24);border-radius:50%;animation:arfVisionPulse 5s ease-in-out infinite}
+.store-promo-vision-visual:after{width:min(92vw,680px);animation-delay:1.3s;opacity:.6}
+.store-promo-vision-visual svg{position:relative;z-index:1;width:min(92%,900px);height:100%;max-height:100%;filter:drop-shadow(0 0 22px rgba(32,217,120,.22));animation:arfVisionFloat 8s ease-in-out infinite}
+.store-vision-copy{bottom:clamp(16px,3vh,30px)!important}
+.store-vision-copy h2{max-width:850px!important;font-size:clamp(22px,3.4vw,42px)!important}
+.store-vision-copy p{display:block!important;max-width:720px!important;margin:10px 0 0!important;color:rgba(255,255,255,.86)!important;font-size:clamp(12px,1.5vw,16px)!important;line-height:1.45!important;text-shadow:0 2px 12px rgba(0,0,0,.55)!important}
+@keyframes arfVisionPulse{0%,100%{transform:scale(.94);opacity:.35}50%{transform:scale(1.06);opacity:.85}}
+@keyframes arfVisionFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.015)}}
+@media(max-width:700px){.store-vision-copy{bottom:18px!important}.store-vision-copy h2{font-size:clamp(20px,6vw,29px)!important;line-height:1.08!important}.store-vision-copy p{font-size:12px!important;max-width:95%!important}.store-promo-vision-visual svg{width:100%;height:88%}}
+@media(prefers-reduced-motion:reduce){.store-promo-vision-visual:before,.store-promo-vision-visual:after,.store-promo-vision-visual svg{animation:none!important}}
