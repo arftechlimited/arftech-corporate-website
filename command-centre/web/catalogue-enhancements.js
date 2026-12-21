@@ -131,8 +131,8 @@
         } else if (feedback) feedback.textContent = "Product draft saved. Submit it for review when ready.";
       }
       if(savedProductId&&v.price&&currentUser?.roles?.includes("super_admin")){
-        const tiers=String(v.bulkPriceTiers||"").split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
-          const match=line.match(/^(\\d+)(?:-(\\d+)|\\+)\\s*:\\s*(\\d+(?:\\.\\d{1,2})?)$/);
+        const tiers=String(v.bulkPriceTiers||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+          const match=line.match(/^(\d+)(?:-(\d+)|\\+)\s*:\s*(\d+(?:\.\d{1,2})?)$/);
           if(!match) throw new Error("Bulk tiers must use minimum-maximum:price or minimum+:price.");
           return {minimumQuantity:Number(match[1]),maximumQuantity:match[2]?Number(match[2]):null,unitPrice:Number(match[3])};
         });
@@ -170,7 +170,7 @@
       if(form.elements.customerMaximumOrder) form.elements.customerMaximumOrder.value=product?.customerMaximumOrder==null?"":String(product.customerMaximumOrder);
       if(form.elements.minimumSellingPrice) form.elements.minimumSellingPrice.value=product?.minimumSellingPrice||"";
       if(form.elements.quantityPricingEnabled) form.elements.quantityPricingEnabled.checked=product?.quantityPricingEnabled===true;
-      if(form.elements.bulkPriceTiers) form.elements.bulkPriceTiers.value=(product?.pricingTiers||[]).map(t=>Number(t.minimumQuantity)+(t.maximumQuantity==null?"+":"-"+Number(t.maximumQuantity))+":"+t.unitPrice).join("\\n");
+      if(form.elements.bulkPriceTiers) form.elements.bulkPriceTiers.value=(product?.pricingTiers||[]).map(t=>Number(t.minimumQuantity)+(t.maximumQuantity==null?"+":"-"+Number(t.maximumQuantity))+":"+t.unitPrice).join("\n");
       for (const [name] of fields) {
         const input = form.elements["rich_" + name]; if (!input) continue;
         const value = specs[name]; input.value = Array.isArray(value) ? value.join("\n") : (value || ""); updateCounter(input);
