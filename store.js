@@ -21,7 +21,12 @@ function formatStoreNaira(value) {
 function dispatchLocationLabel(item) {
   const locations=Array.isArray(item?.dispatchLocations)?item.dispatchLocations.filter(x=>x&&x.state&&x.city):[];
   if(!locations.length)return item?.originState?String(item.originState):"Dispatch location confirmed before checkout";
-  return [...new Set(locations.map(x=>String(x.city)+", "+String(x.state)))].join(" · ");
+  return [...new Set(locations.map(x=>{
+    const state=String(x.state),key=state.toLowerCase();
+    const centre=key==="fct"||key.includes("federal capital territory")||key==="abuja"?"Abuja Dispatch Centre":
+      key==="kano"?"Kano Dispatch Centre":key==="lagos"?"Lagos Dispatch Centre":"Dispatch location";
+    return centre+" — "+[x.stockLocation,x.city,state].filter(Boolean).map(String).join(", ");
+  }))].join(" · ");
 }
 
 function escapeHTML(value) {
