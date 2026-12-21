@@ -187,6 +187,7 @@ export function createStoreFulfilmentRouter(options: {
     let prepared: { dispatchId: string; idempotencyKey: string; allocations: Array<Record<string, unknown>>; committed: boolean; platformDispatchId: string | null };
     try {
       prepared = await database.transaction(async tx => {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", [orderId.data]);
         const existing = await tx.query<DispatchRow>(
           `SELECT id,idempotency_key,payload_sha256,status,platform_dispatch_id
            FROM public.catalogue_product_inventory_batch_dispatches
