@@ -18,6 +18,12 @@ function formatStoreNaira(value) {
   return Number.isFinite(amount) ? "₦" + amount.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "Price on request";
 }
 
+function dispatchLocationLabel(item) {
+  const locations=Array.isArray(item?.dispatchLocations)?item.dispatchLocations.filter(x=>x&&x.state&&x.city):[];
+  if(!locations.length)return item?.originState?String(item.originState):"Dispatch location confirmed before checkout";
+  return [...new Set(locations.map(x=>String(x.city)+", "+String(x.state)))].join(" · ");
+}
+
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 }
@@ -195,6 +201,7 @@ function openProductDetails(item) {
     galleryMarkup +
     '<div class="store-details-heading"><div><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div>' + (availability ? '<div class="store-details-availability">' + escapeHTML(availability) + '</div>' : "") + '</div>' +
     '<div class="store-detail-section"><h3>Order quantity</h3><p>Minimum: ' + customerMinimumOrder + (customerMinimumOrder === 1 ? ' unit' : ' units') + (customerMaximumOrder ? ' · Maximum: ' + customerMaximumOrder + (customerMaximumOrder === 1 ? ' unit' : ' units') : ' · Maximum: available stock') + '</p></div>' +
+    '<div class="store-detail-section"><h3>Dispatch location</h3><p>' + escapeHTML(dispatchLocationLabel(item)) + '</p><small>Final dispatch location is confirmed with the stock reservation at checkout.</small></div>' +
     bulkPricingMarkup +
     section("Full product description", specs.fullDescription) +
     section("Key features", specs.keyFeatures) +
@@ -364,6 +371,7 @@ function renderStore(selectedCategory = "All categories") {
         <div class="store-product-copy">
           <h3>${escapeHTML(item.name)}</h3>
           <div class="store-card-origin">Order quantity: ${customerMinimumOrder} min · ${customerMaximumOrder ? customerMaximumOrder + ' max' : 'up to available stock'}</div>
+          <div class="store-card-origin">Dispatch: ${escapeHTML(dispatchLocationLabel(item))}</div>
           ${hasBulkPricing ? '<div class="store-card-origin">Automatic bulk pricing available</div>' : ''}
           ${stockLabel ? '<div class="store-card-stock" data-stock-status="' + escapeHTML(item.availability || "unknown") + '" data-stock-state="' + (stockQuantity > 0 ? "in-stock" : "out-of-stock") + '" role="status" aria-label="Stock: ' + escapeHTML(stockLabel.quantity + ", " + stockLabel.status) + '"><span class="store-card-stock-quantity">' + escapeHTML(stockLabel.quantity) + '</span><span class="store-card-stock-availability">' + escapeHTML(stockLabel.status) + '</span></div>' : ""}
           <p class="store-card-description">${escapeHTML(item.description || "")}</p>
