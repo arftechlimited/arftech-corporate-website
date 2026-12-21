@@ -75,6 +75,13 @@ SELECT c.dispatch_state,s.destination_state,
 FROM centres c CROSS JOIN states s
 ON CONFLICT (dispatch_state,destination_state) DO NOTHING;
 
+-- Align the six FCT local-area delivery routes with the approved ₦2,700 local fee.
+UPDATE public.store_delivery_state_rates
+SET amount_kobo=270000,updated_at=now()
+WHERE service_level='normal' AND is_active=true
+  AND lower(trim(dispatch_state)) IN ('fct','federal capital territory','abuja')
+  AND lower(trim(destination_state)) IN ('fct','federal capital territory','abuja');
+
 -- Retire two legacy FCT state/LGA prices that conflict with the approved national
 -- category policy. Their records remain available for audit; the new engine uses
 -- the FCT profile and explicit state classifications instead.
