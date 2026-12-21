@@ -1,3 +1,4 @@
+# Production deployment workflow: migration 0079 is now verified on the production database.
 name: Deploy official Command Centre Worker to Cloudflare
 
 on:
