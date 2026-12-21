@@ -70,6 +70,7 @@ interface ProductRow {
   customer_minimum_order: number; customer_maximum_order: number | null;
   minimum_selling_price: string | null; quantity_pricing_enabled: boolean;
   pricing_tiers: Array<{minimumQuantity:number;maximumQuantity:number|null;unitPrice:string}> | null;
+  dispatch_locations: Array<{state:string;city:string;stockLocation:string;dispatchPoint:string;stockQuantity:number}> | null;
   created_at: Date | string; updated_at: Date | string;
 }
 const productSelect = `id,category,name,description,specifications,image_urls,video_url,brochure_url,
@@ -96,6 +97,7 @@ function present(row: ProductRow) {
     minimumSellingPrice: row.minimum_selling_price,
     quantityPricingEnabled: row.quantity_pricing_enabled === true,
     pricingTiers: Array.isArray(row.pricing_tiers) ? row.pricing_tiers : [],
+    dispatchLocations: Array.isArray(row.dispatch_locations) ? row.dispatch_locations : [],
     verified: row.verified, paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status, isPublished: row.is_published,
     createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
@@ -918,6 +920,13 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
                   'unitPrice',t.unit_price::text) ORDER BY t.minimum_quantity)
                   FROM catalogue_product_price_tiers t
                   WHERE t.product_id=p.id AND t.is_active=true),'[]'::jsonb) AS pricing_tiers,
+                COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                  'state',l.state,'city',l.city,'stockLocation',l.stock_location,
+                  'dispatchPoint',l.dispatch_point,'stockQuantity',l.stock_quantity)
+                  ORDER BY l.state,l.city,l.stock_location)
+                  FROM catalogue_product_locations l
+                  WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),
+                  '[]'::jsonb) AS dispatch_locations,
                 p.created_at,p.updated_at
          FROM catalogue_products p
          JOIN organisations o ON o.id=p.organisation_id
