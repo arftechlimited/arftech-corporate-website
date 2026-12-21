@@ -314,6 +314,23 @@ function renderOrders(orders, append = false, serviceOrders = []) {
       for (const item of order.items) {
         const li = document.createElement("li");
         li.textContent = (item.product_name || "Item") + " × " + Number(item.quantity || 0);
+        const allocations = Array.isArray(item.batch_allocations) ? item.batch_allocations : [];
+        if (allocations.length) {
+          const batchList = document.createElement("div");
+          batchList.className = "account-order-batches";
+          const label = document.createElement("strong");
+          label.textContent = "Actual dispatch batch details";
+          batchList.append(label);
+          for (const allocation of allocations) {
+            const detail = document.createElement("small");
+            detail.textContent = "Lot " + String(allocation.lot_number || "Not recorded") +
+              " · " + Number(allocation.quantity || 0) + " unit(s)" +
+              " · MFG " + formatBatchDate(allocation.manufactured_on) +
+              " · EXP " + formatBatchDate(allocation.expires_on);
+            batchList.append(detail);
+          }
+          li.append(batchList);
+        }
         list.append(li);
       }
       card.append(list);
@@ -322,6 +339,11 @@ function renderOrders(orders, append = false, serviceOrders = []) {
   }
 }
 
+function formatBatchDate(value) {
+  if (!value) return "Not recorded";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Not recorded" : date.toLocaleDateString();
+}
 function money(value, currency = "NGN") {
   return new Intl.NumberFormat("en-NG", { style: "currency", currency }).format(Number(value || 0));
 }
