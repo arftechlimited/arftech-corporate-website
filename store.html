@@ -19,7 +19,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="styles.css?v=20261205a">
   <link rel="stylesheet" href="nav-feature-motion.css?v=20261212a">
-  <link rel="stylesheet" href="store.css?v=20261221-clean-catalogue-1">
+  <link rel="stylesheet" href="store.css?v=20261222-command-centre-promos-1">
   <link rel="stylesheet" href="store-search.css">
   <link rel="stylesheet" href="store-marketplace-enhancements.css?v=20261213v1">
   <link rel="stylesheet" href="store-checkout-ui.css?v=20261221-compact-store-copy-1">
@@ -44,13 +44,15 @@
     </nav>
   </header>
   <main id="main-content" class="store-page">
-    <section class="store-hero">
-      <div class="store-hero-copy">
-        <p class="store-overline">PRODUCTS • EQUIPMENT • SOLUTIONS</p>
-        <h1>Discover the <em>right solution.</em></h1>
-        <a class="store-scroll-link" href="#catalogue">Browse the collection <span>↓</span></a>
+    <section class="store-promo-showcase" id="store-promotions" aria-label="Featured products, equipment and solutions">
+      <div class="store-promo-heading"><p class="store-overline">PRODUCTS • EQUIPMENT • SOLUTIONS</p><span class="store-promo-live"><i></i> FEATURED PROMOTIONS</span></div>
+      <div class="store-promo-stage" data-store-promo-stage aria-live="polite">
+        <article class="store-promo-slide is-active" data-store-promo-slide>
+          <div class="store-promo-copy"><span class="store-promo-eyebrow">ARFTECH • FEATURED</span><h1>Discover products and <em>practical solutions.</em></h1><p>Explore featured products, equipment and solutions selected by our team.</p><a class="store-promo-cta" href="#catalogue">Explore the collection <span>↗</span></a></div>
+          <div class="store-promo-visual store-promo-placeholder" aria-hidden="true"><span>ARFTECH</span><b>PRODUCTS<br>THAT MOVE<br>YOU FORWARD.</b><i></i></div>
+        </article>
       </div>
-      <div class="store-hero-art" aria-hidden="true"><div class="store-art-ring"></div><div class="store-art-core">U<span>.</span></div><span class="store-art-caption">EXPLORE. FIND. CONNECT.</span></div>
+      <div class="store-promo-controls"><div class="store-promo-dots" data-store-promo-dots aria-label="Choose a promotion"></div><div class="store-promo-arrows"><button type="button" data-store-promo-prev aria-label="Previous promotion">←</button><span data-store-promo-count>01 / 01</span><button type="button" data-store-promo-next aria-label="Next promotion">→</button></div></div>
     </section>
     <section class="store-catalogue" id="catalogue">
       
@@ -86,6 +88,7 @@
   <script src="script.js?v=20261221-unified-loading"></script>
   <script src="store.js?v=20261212g"></script>
   <script src="store-search.js"></script>
+  <script defer src="store-promotions.js?v=20261222a"></script>
   <script src="store-checkout-ui.js?v=20261221-store-batches-1"></script>
   <script src="store-wallet.js?v=20261219c"></script>
   <script defer src="/arftech-pwa-install.js?v=20261220c"></script>
