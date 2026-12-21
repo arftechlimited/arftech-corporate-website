@@ -582,7 +582,6 @@ test('browser E2E: product minimum order above 100 is accepted by checkout prepa
     button.dataset.checkoutMinimum = '101'
     button.dataset.checkoutMaximum = '150'
   })
-  let submittedItems = null
   await page.route('https://api.arftech.com.ng/**', async route => {
     const req = route.request()
     const path = new URL(req.url()).pathname
@@ -594,7 +593,6 @@ test('browser E2E: product minimum order above 100 is accepted by checkout prepa
       return
     }
     if (path === '/api/store/guest-checkout' && req.method() === 'POST') {
-      submittedItems = req.postDataJSON().items
       await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({
         order:{id:'99999999-9999-4999-8999-999999999999',order_number:'ARF-E2E-LARGE-MIN',subtotal_kobo:1010000}
       })})
@@ -606,9 +604,11 @@ test('browser E2E: product minimum order above 100 is accepted by checkout prepa
     }
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
+  const checkoutRequest = page.waitForRequest(request =>
+    new URL(request.url()).pathname === '/api/store/guest-checkout' && request.method() === 'POST',
+    {timeout:5000})
   await direct.click()
-  await page.waitForFunction(() => document.querySelector('.store-checkout-status')?.textContent.includes('ARF-E2E-LARGE-MIN') ||
-    document.querySelector('[data-quote-status]')?.textContent.includes('delivery'))
-  assert.deepEqual(submittedItems,[{productId:'22222222-2222-4222-8222-222222222222',quantity:101}])
+  const submitted = await checkoutRequest
+  assert.deepEqual(submitted.postDataJSON().items,[{productId:'22222222-2222-4222-8222-222222222222',quantity:101}])
   await page.close()
 })
