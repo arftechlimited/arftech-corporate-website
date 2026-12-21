@@ -364,6 +364,47 @@ async function loadCatalogueInventoryBatches(productId,locationId){
  }catch(error){panel.innerHTML='<div class="empty-state">Inventory batch register unavailable: '+esc(error.message)+'</div>';}
 }
 
+document.addEventListener("submit",async event=>{
+ const form=event.target.closest("[data-inventory-batch-register]");if(!form)return;
+ event.preventDefault();
+ const feedback=form.querySelector(".form-feedback"),button=form.querySelector('button[type="submit"]');
+ const values=Object.fromEntries(new FormData(form));
+ const manufacturedOn=String(values.manufacturedOn||"").trim()||null;
+ const expiresOn=String(values.expiresOn||"").trim()||null;
+ if(manufacturedOn&&expiresOn&&expiresOn<manufacturedOn){feedback.textContent="Expiry date must not precede manufacturing date.";return;}
+ const payload={
+  productId:form.dataset.productId,locationId:form.dataset.locationId,
+  lotNumber:String(values.lotNumber||"").trim(),supplierName:String(values.supplierName||"").trim(),
+  supplierReference:String(values.supplierReference||"").trim(),manufacturedOn,expiresOn,
+  receivedQuantity:Number(values.receivedQuantity),notes:String(values.notes||"").trim(),
+  reason:String(values.reason||"").trim(),
+ };
+ button.disabled=true;feedback.textContent="Registering batch for verification…";
+ try{
+  await api("/api/store-fulfilment/inventory-batches",{method:"POST",body:JSON.stringify(payload)});
+  await loadCatalogueInventoryBatches(form.dataset.productId,form.dataset.locationId);
+ }catch(error){feedback.textContent=error.message||"Batch registration failed.";button.disabled=false;}
+});
+document.addEventListener("click",async event=>{
+ const refresh=event.target.closest("[data-location-batches-refresh]");
+ if(refresh){await loadCatalogueInventoryBatches(refresh.dataset.productId,refresh.dataset.locationBatchesRefresh);return;}
+ const open=event.target.closest("[data-location-batches]");
+ if(open){await loadCatalogueInventoryBatches(open.dataset.productId,open.dataset.locationBatches);return;}
+ const decision=event.target.closest("[data-batch-decision]");
+ if(!decision)return;
+ const status=decision.dataset.batchDecision,batchId=decision.dataset.batchId;
+ const reason=prompt("Enter the reason for this "+status+" decision (at least 8 characters).");
+ if(reason===null)return;
+ if(reason.trim().length<8){alert("The decision reason must contain at least 8 characters.");return;}
+ if(!confirm("Confirm "+status+" for this inventory batch?"))return;
+ decision.disabled=true;
+ try{
+  await api("/api/store-fulfilment/inventory-batches/"+encodeURIComponent(batchId)+"/decision",{
+   method:"PATCH",body:JSON.stringify({status,reason:reason.trim()}),
+  });
+  await loadCatalogueInventoryBatches(decision.dataset.productId,decision.dataset.locationId);
+ }catch(error){alert("Batch decision failed: "+error.message);decision.disabled=false;}
+});
 async function loadCatalogueLocations(productId){
  const panel=document.querySelector('[data-product-locations="'+CSS.escape(productId)+'"]');if(!panel)return;
  panel.hidden=false;panel.innerHTML='<div class="empty-state">Loading dispatch locations…</div>';
