@@ -918,6 +918,91 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     }
   });
 
+
+  // Internal financial data: super-admin only. Never included in public catalogue responses.
+  const ProductCostProfileSchema = z.object({
+    supplierUnitCost: z.number().finite().min(0).max(999999999999.99),
+    inboundFreightPerUnit: z.number().finite().min(0).max(999999999999.99).default(0),
+    importChargesPerUnit: z.number().finite().min(0).max(999999999999.99).default(0),
+    otherLandedCostPerUnit: z.number().finite().min(0).max(999999999999.99).default(0),
+    referenceNote: z.string().trim().min(3).max(500),
+    reason: z.string().trim().min(3).max(500),
+  });
+
+  router.get("/catalogue/products/:productId/cost-profile", requireAnyRole("super_admin"), async (req, res) => {
+    const principal=req.principal!, productId=String(req.params.productId||"");
+    if(!productIdPattern.test(productId)){res.status(400).json({error:"invalid_product_id"});return;}
+    if(!db||!principal.organisationId){res.status(503).json({error:"catalogue_not_configured"});return;}
+    try{
+      const row=await db.query<{supplier_unit_cost:string;inbound_freight_per_unit:string;import_charges_per_unit:string;other_landed_cost_per_unit:string;total_landed_cost:string;reference_note:string;verified_at:Date|string;updated_at:Date|string}>(
+        `SELECT c.supplier_unit_cost::text,c.inbound_freight_per_unit::text,c.import_charges_per_unit::text,
+                c.other_landed_cost_per_unit::text,c.total_landed_cost::text,c.reference_note,c.verified_at,c.updated_at
+         FROM catalogue_product_cost_profiles c JOIN catalogue_products p ON p.id=c.product_id
+         WHERE c.product_id=$1::uuid AND p.organisation_id=$2::uuid`,[productId,principal.organisationId]);
+      const v=row.rows[0];
+      res.setHeader("Cache-Control","no-store");
+      res.status(200).json({costProfile:v?{supplierUnitCost:v.supplier_unit_cost,inboundFreightPerUnit:v.inbound_freight_per_unit,
+        importChargesPerUnit:v.import_charges_per_unit,otherLandedCostPerUnit:v.other_landed_cost_per_unit,
+        totalLandedCost:v.total_landed_cost,referenceNote:v.reference_note,verifiedAt:new Date(String(v.verified_at)).toISOString(),
+        updatedAt:new Date(String(v.updated_at)).toISOString()}:null});
+    }catch{res.status(503).json({error:"product_cost_profile_unavailable"});}
+  });
+
+  router.put("/catalogue/products/:productId/cost-profile", requireAnyRole("super_admin"), async (req,res)=>{
+    const principal=req.principal!,productId=String(req.params.productId||"");
+    if(!productIdPattern.test(productId)){res.status(400).json({error:"invalid_product_id"});return;}
+    if(!db||!principal.organisationId){res.status(503).json({error:"catalogue_not_configured"});return;}
+    const parsed=ProductCostProfileSchema.safeParse(req.body);
+    if(!parsed.success){res.status(400).json({error:"invalid_product_cost_profile",details:parsed.error.flatten()});return;}
+    try{
+      const saved=await db.transaction(async tx=>{
+        const actor=await tx.query<{id:string}>(
+          `SELECT u.id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+           JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+           WHERE u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active'
+           LIMIT 1 FOR SHARE OF u,m`,[principal.organisationId,principal.subject]);
+        const actorId=actor.rows[0]?.id;if(!actorId)throw new Error("active_super_admin_membership_required");
+        const product=await tx.query<{id:string}>(
+          `SELECT id FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid FOR UPDATE`,
+          [productId,principal.organisationId]);
+        if(!product.rows[0])throw new Error("catalogue_product_not_found");
+        const prior=await tx.query<Record<string,unknown>>(
+          `SELECT supplier_unit_cost::text AS "supplierUnitCost",inbound_freight_per_unit::text AS "inboundFreightPerUnit",
+                  import_charges_per_unit::text AS "importChargesPerUnit",other_landed_cost_per_unit::text AS "otherLandedCostPerUnit",
+                  total_landed_cost::text AS "totalLandedCost",reference_note AS "referenceNote"
+           FROM catalogue_product_cost_profiles WHERE product_id=$1::uuid FOR UPDATE`,[productId]);
+        const v=parsed.data;
+        const total=v.supplierUnitCost+v.inboundFreightPerUnit+v.importChargesPerUnit+v.otherLandedCostPerUnit;
+        const active=await tx.query<{unit_price:string}>(
+          `SELECT unit_price::text FROM catalogue_product_price_tiers WHERE product_id=$1::uuid AND is_active=true`,[productId]);
+        if(active.rows.some(t=>Number(t.unit_price)<total))throw new Error("landed_cost_exceeds_active_bulk_price");
+        await tx.query(
+          `INSERT INTO catalogue_product_cost_profiles
+           (product_id,supplier_unit_cost,inbound_freight_per_unit,import_charges_per_unit,other_landed_cost_per_unit,
+            reference_note,verified_by_user_id,verified_at,updated_at)
+           VALUES($1::uuid,$2::numeric,$3::numeric,$4::numeric,$5::numeric,$6,$7::uuid,now(),now())
+           ON CONFLICT(product_id) DO UPDATE SET supplier_unit_cost=EXCLUDED.supplier_unit_cost,
+            inbound_freight_per_unit=EXCLUDED.inbound_freight_per_unit,import_charges_per_unit=EXCLUDED.import_charges_per_unit,
+            other_landed_cost_per_unit=EXCLUDED.other_landed_cost_per_unit,reference_note=EXCLUDED.reference_note,
+            verified_by_user_id=EXCLUDED.verified_by_user_id,verified_at=now(),updated_at=now()`,
+          [productId,v.supplierUnitCost,v.inboundFreightPerUnit,v.importChargesPerUnit,v.otherLandedCostPerUnit,v.referenceNote,actorId]);
+        await tx.query(
+          `INSERT INTO catalogue_product_cost_audit(product_id,actor_user_id,before_value,after_value,reason)
+           VALUES($1::uuid,$2::uuid,$3::jsonb,$4::jsonb,$5)`,
+          [productId,actorId,JSON.stringify(prior.rows[0]||{}),JSON.stringify({...v,totalLandedCost:total}),v.reason]);
+        return {totalLandedCost:total};
+      });
+      res.setHeader("Cache-Control","no-store");res.status(200).json({updated:true,productId,costProfile:saved});
+    }catch(error){
+      const message=error instanceof Error?error.message:"product_cost_profile_update_failed";
+      if(message==="active_super_admin_membership_required"){res.status(403).json({error:message});return;}
+      if(message==="catalogue_product_not_found"){res.status(404).json({error:message});return;}
+      if(message==="landed_cost_exceeds_active_bulk_price"){res.status(409).json({error:message});return;}
+      res.status(503).json({error:"product_cost_profile_update_failed"});
+    }
+  });
+
   return router;
 }
 
