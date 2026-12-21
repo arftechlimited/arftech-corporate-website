@@ -12,7 +12,7 @@ const customerId = "customer-user-123";
 const locationId = "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554";
 const idempotencyKey = "a".repeat(64);
 
-function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true, dispatchState = "FCT", dispatchCity = "Zuba", dispatchPoint = "Zuba depot", dispatchFreeShipping = true, customerMinimumOrder = 1, customerMaximumOrder = null as number | null, minimumSellingPrice = productPrice, quantityPricingEnabled = false, priceTiers = [] as Array<{minimum_quantity:number;maximum_quantity:number|null;unit_price:string}> } = {}) {
+function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true, dispatchState = "FCT", dispatchCity = "Zuba", dispatchPoint = "Zuba depot", dispatchFreeShipping = true, customerMinimumOrder = 1, customerMaximumOrder = null as number | null, minimumSellingPrice = "1250.00", quantityPricingEnabled = false, priceTiers = [] as Array<{minimum_quantity:number;maximum_quantity:number|null;unit_price:string}> } = {}) {
   let stock = 8;
   let locationStock = locationStockInitial;
   const reservations = new Map<string, Record<string, unknown>>();
