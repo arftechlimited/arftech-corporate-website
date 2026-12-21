@@ -53,6 +53,32 @@ test("staff delivery queue proxy authenticates and returns pending orders", asyn
 });
 
 
+test("staff dispatch queue reads only the protected paid-order dispatch endpoint", async () => {
+  let calledUrl = "";
+  let sentHeaders: Headers | undefined;
+  const router = createStoreFulfilmentRouter({
+    platformApiBaseUrl: "https://api.arftech.com.ng",
+    operationsSecret: "d".repeat(48),
+    fetcher: async (input, init) => {
+      calledUrl = String(input);
+      sentHeaders = new Headers(init?.headers);
+      return new Response(JSON.stringify({
+        orders: [{ id: orderId, order_number: "ARF-STORE-PAID-0001", items: [] }],
+        readOnly: true,
+      }), { status: 200 });
+    },
+  });
+  await withServer(router, async base => {
+    const response = await fetch(base + "/api/store-fulfilment/dispatch-queue");
+    assert.equal(response.status, 200);
+    const data = await response.json() as { orders: Array<{ order_number: string }>; readOnly: boolean };
+    assert.equal(data.orders[0]?.order_number, "ARF-STORE-PAID-0001");
+    assert.equal(data.readOnly, true);
+  }, ["staff"]);
+  assert.equal(calledUrl, "https://api.arftech.com.ng/api/internal/store/dispatch-queue");
+  assert.equal(sentHeaders?.get("x-arftech-store-operations-secret"), "d".repeat(48));
+});
+
 test("staff receipt status reads the current customer-platform outbox", async () => {
   let calledUrl = "";
   let sentHeaders: Headers | undefined;

@@ -105,6 +105,35 @@ export function createStoreFulfilmentRouter(options: {
   const fetcher = options.fetcher || fetch;
   const database = options.database;
 
+  router.get("/store-fulfilment/dispatch-queue", requireAnyRole(...StaffRoles), async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!baseUrl || secret.length < 32) return res.status(503).json({ error: "dispatch_queue_not_configured" });
+    try {
+      const response = await fetcher(baseUrl + "/api/internal/store/dispatch-queue", {
+        method: "GET",
+        headers: { accept: "application/json", "x-arftech-store-operations-secret": secret },
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json().catch(() => ({})) as {
+        orders?: Array<Record<string, unknown>>;
+        checkedAt?: string;
+        readOnly?: boolean;
+        error?: string;
+      };
+      if (!response.ok || !Array.isArray(data.orders)) {
+        return res.status(response.status >= 400 && response.status < 500 ? response.status : 502)
+          .json({ error: data.error || "dispatch_queue_unavailable" });
+      }
+      return res.status(200).json({
+        orders: data.orders.slice(0, 100),
+        checkedAt: data.checkedAt || new Date().toISOString(),
+        readOnly: true,
+      });
+    } catch {
+      return res.status(503).json({ error: "dispatch_queue_unavailable" });
+    }
+  });
+
   router.get("/store-fulfilment/receipt-status", requireAnyRole(...StaffRoles), async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!baseUrl || secret.length < 32) return res.status(503).json({ error: "receipt_status_not_configured" });
