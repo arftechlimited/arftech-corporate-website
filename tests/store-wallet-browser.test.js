@@ -54,7 +54,7 @@ test('Authenticated customer name and wallet balance share the existing compact 
   await wallet.waitFor({state:'visible'})
   await page.waitForFunction(() => document.querySelector('[data-store-wallet-balance]')?.textContent.includes('12,500'))
   assert.equal(await wallet.locator('[data-store-wallet-customer]').innerText(),'Ada Customer')
-  assert.equal(await wallet.evaluate(el => el.previousElementSibling?.classList.contains('store-toolbar')), true)
+  assert.equal(await wallet.evaluate(el => { const controls = el.closest('.store-sticky-controls'); const toolbar = controls?.querySelector('.store-toolbar'); return Boolean(toolbar && (toolbar.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)); }), true)
   assert.equal(await page.locator('#store-result-count').evaluate(el => el.parentElement.classList.contains('store-section-heading')), true)
   assert.match(await wallet.locator('[data-store-wallet-balance]').innerText(),/₦12,500\.00/)
   const layout=await wallet.evaluate(el=>({height:el.getBoundingClientRect().height,display:getComputedStyle(el).display,justify:getComputedStyle(el).justifyContent}))
