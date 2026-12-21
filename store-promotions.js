@@ -4,7 +4,7 @@
   const stage = root?.querySelector("[data-store-promo-stage]");
   if (!root || !stage) return;
 
-  const catalogueBase = (document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content || "https://catalogue-api.arftech.com.ng").trim().replace(/\\/+$/, "");
+  const catalogueBase = (document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content || "https://catalogue-api.arftech.com.ng").trim().replace(/\/+$/, "");
   const safeHttps = value => {
     try { const url = new URL(String(value || ""), location.href); return url.protocol === "https:" ? url.href : ""; }
     catch { return ""; }
@@ -12,8 +12,8 @@
   const driveId = value => {
     try {
       const url = new URL(String(value || ""));
-      if (!/(^|\\.)drive\\.google\\.com$/i.test(url.hostname)) return "";
-      return url.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1] || url.searchParams.get("id") || "";
+      if (!/(^|\.)drive\.google\.com$/i.test(url.hostname)) return "";
+      return url.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || url.searchParams.get("id") || "";
     } catch { return ""; }
   };
   const imageSource = value => {
@@ -27,7 +27,7 @@
     if (!url) return null;
     const id = driveId(url);
     if (id) return { type: "drive-video", source: "https://drive.google.com/file/d/" + encodeURIComponent(id) + "/preview?autoplay=1&mute=1" };
-    if (/\\.(mp4|webm|ogg)(?:[?#]|$)/i.test(url)) return { type: "video", source: url };
+    if (/\.(mp4|webm|ogg)(?:[?#]|$)/i.test(url)) return { type: "video", source: url };
     return null;
   };
   const make = (tag, className) => {
@@ -117,6 +117,7 @@
       img.loading = "eager";
       img.decoding = "async";
       img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", advance, { once: true });
       visual.append(img);
     } else if (item.type === "video") {
       const player = make("video");
@@ -130,6 +131,7 @@
       player.preload = "auto";
       player.setAttribute("aria-label", item.name);
       player.addEventListener("ended", advance, { once: true });
+      player.addEventListener("error", advance, { once: true });
       visual.append(player);
     } else {
       const frame = make("iframe");
@@ -166,6 +168,22 @@
     if (timer) clearTimeout(timer);
     if (!reducedMotion) timer = setTimeout(advance, item.type === "image" ? 5600 : 12000);
   }
+  function renderVisionFallback() {
+    if (timer) clearTimeout(timer);
+    const slide = make("article", "store-promo-slide is-active store-vision-slide");
+    const visual = make("div", "store-promo-vision-visual");
+    visual.innerHTML = '<svg viewBox="0 0 900 500" role="img" aria-label="Connected technology network linking Nigeria, Africa and the world"><defs><radialGradient id="arfGlow"><stop offset="0" stop-color="#20d978" stop-opacity=".8"/><stop offset="1" stop-color="#20d978" stop-opacity="0"/></radialGradient></defs><circle cx="450" cy="250" r="205" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/><circle cx="450" cy="250" r="150" fill="none" stroke="rgba(32,217,120,.22)" stroke-width="1"/><path d="M450 42V458M242 250H658M303 103 597 397M597 103 303 397" stroke="rgba(255,255,255,.12)" stroke-width="1"/><path d="M423 128 470 143 493 179 482 214 504 247 485 278 470 325 444 368 419 347 405 305 379 270 390 228 369 191 389 158Z" fill="rgba(32,217,120,.12)" stroke="#20d978" stroke-width="2.5"/><path d="M450 250 450 42M450 250 658 250M450 250 303 397M450 250 597 103" stroke="#20d978" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="5 9"/><circle cx="450" cy="250" r="9" fill="#20d978"/><circle cx="450" cy="250" r="34" fill="url(#arfGlow)"/><circle cx="423" cy="128" r="5" fill="#fff"/><circle cx="485" cy="278" r="6" fill="#20d978"/><circle cx="658" cy="250" r="5" fill="#fff"/><circle cx="303" cy="397" r="5" fill="#20d978"/><circle cx="597" cy="103" r="5" fill="#fff"/></svg>';
+    const copy = make("div", "store-promo-copy store-vision-copy");
+    const heading = make("h2");
+    heading.textContent = "From Nigeria. Across Africa. Connected to the world.";
+    const message = make("p");
+    message.textContent = "Building practical technology, digital services and infrastructure for what comes next.";
+    copy.append(heading, message);
+    slide.append(visual, copy);
+    stage.replaceChildren(slide);
+    sequence = [];
+    if (!reducedMotion) timer = setTimeout(() => { loadCatalogue(); }, 12000);
+  }
   function render(products) {
     const next = buildSequence(products);
     if (!next.length) return false;
@@ -195,10 +213,11 @@
       console.warn("Store showcase is waiting for the live catalogue.", error);
     }
     if (render(productsFromStoreCards())) return;
+    renderVisionFallback();
     const productRoot = document.querySelector("#store-products");
     if (productRoot && "MutationObserver" in window) {
       observer = new MutationObserver(() => {
-        if (render(productsFromStoreCards())) observer.disconnect();
+        if (render(productsFromStoreCards())) { if (timer) clearTimeout(timer); observer.disconnect(); }
       });
       observer.observe(productRoot, { childList: true, subtree: true });
     }
