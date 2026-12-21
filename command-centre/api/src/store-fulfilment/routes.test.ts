@@ -164,7 +164,7 @@ test("senior staff can manage Normal state-pair rates in integer kobo", async ()
     assert.equal(denied.status,200);
     const saved = await fetch(base + "/api/store-fulfilment/delivery-rates", {
       method:"POST",headers:{"content-type":"application/json"},
-      body:JSON.stringify({dispatchState:"Katsina",destinationState:"Kano",amountNaira:"3250",etaLabel:"2-3 business days",etaEvidence:"verified carrier route ref"}),
+      body:JSON.stringify({dispatchState:"Katsina",destinationState:"Kano",amountNaira:"3250",etaLabel:"2-3 business days",etaEvidence:"verified carrier route ref",reason:"Approved delivery price adjustment"}),
     });
     assert.equal(saved.status,200);
     const payload = await saved.json() as {rate:{amount_kobo:number}};
@@ -177,6 +177,62 @@ test("senior staff can manage Normal state-pair rates in integer kobo", async ()
   assert.equal(calls[1]!.values[2],"");
   assert.equal(calls[1]!.values[3],"");
   assert.equal(calls[1]!.values[4],325000);
+});
+
+test("national delivery profiles and classifications are visible only to rate managers and save with audit reasons", async () => {
+  const calls: Array<{sql:string;values:unknown[]}> = [];
+  const database = { query: async <Row = Record<string, unknown>>(sql:string,values:unknown[]=[]): Promise<{rows:Row[]}> => {
+    calls.push({sql,values});
+    return {rows:[{dispatch_state:"FCT",local_fee_kobo:270000,neighbouring_fee_kobo:600000,other_fee_kobo:700000,far_distance_fee_kobo:800000,category:"local"}] as Row[]};
+  }};
+  const router=createStoreFulfilmentRouter({database});
+  await withServer(router,async base=>{
+    const denied=await fetch(base+"/api/store-fulfilment/national-pricing");
+    assert.equal(denied.status,403);
+  },["staff"]);
+  await withServer(router,async base=>{
+    const loaded=await fetch(base+"/api/store-fulfilment/national-pricing");
+    assert.equal(loaded.status,200);
+    const profile=await fetch(base+"/api/store-fulfilment/national-pricing/profiles/FCT",{
+      method:"PATCH",headers:{"content-type":"application/json"},
+      body:JSON.stringify({localFeeNaira:"2700",neighbouringFeeNaira:"6000",otherFeeNaira:"7000",farDistanceFeeNaira:"8000",reason:"Approved national delivery fee review"}),
+    });
+    assert.equal(profile.status,200);
+    const categories=await fetch(base+"/api/store-fulfilment/national-pricing/classifications/FCT",{
+      method:"PUT",headers:{"content-type":"application/json"},
+      body:JSON.stringify({assignments:[{destinationState:"FCT",category:"local"},{destinationState:"KADUNA",category:"neighbouring"}],reason:"Verified neighbouring state classification"}),
+    });
+    assert.equal(categories.status,200);
+  },["super_admin"]);
+  assert.equal(calls.length,5);
+  assert.match(calls[3]!.sql,/store_delivery_pricing_audit/);
+  assert.equal(calls[3]!.values[1],270000);
+  assert.equal(calls[3]!.values[5],"Approved national delivery fee review");
+  assert.match(calls[4]!.sql,/store_delivery_state_categories/);
+  assert.match(calls[4]!.sql,/store_delivery_pricing_audit/);
+});
+
+test("private national delivery quote canonicalises FCT aliases and resolves the active profile", async () => {
+  const calls:Array<{sql:string;values:unknown[]}>=[];
+  const database={query:async <Row=Record<string,unknown>>(sql:string,values:unknown[]=[]):Promise<{rows:Row[]}>=>{
+    calls.push({sql,values});
+    if(sql.includes("store_delivery_state_rates"))return {rows:[]};
+    return {rows:[{dispatch_state:"FCT",category:"local",profile_active:true,route_active:true,local_fee_kobo:270000}] as Row[]};
+  }};
+  const secret="s".repeat(48),router=createStoreFulfilmentRouter({database,operationsSecret:secret});
+  await withServer(router,async base=>{
+    const denied=await fetch(base+"/api/internal/store/delivery-quote",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({dispatchState:"FCT",destinationState:"FCT"})});
+    assert.equal(denied.status,401);
+    const response=await fetch(base+"/api/internal/store/delivery-quote",{
+      method:"POST",headers:{"content-type":"application/json","x-arftech-store-operations-secret":secret},
+      body:JSON.stringify({dispatchState:"Federal Capital Territory",destinationState:"FCT",destinationLga:"Abuja Municipal"}),
+    });
+    assert.equal(response.status,200);
+    const payload=await response.json() as {quote:{amountKobo:number;category:string}};
+    assert.equal(payload.quote.amountKobo,270000);
+    assert.equal(payload.quote.category,"local");
+  });
+  assert.deepEqual(calls[1]!.values,["FCT","FCT","Abuja Municipal"]);
 });
 
 test("Normal delivery rate writes reject unverified ETA and non-senior roles", async () => {
