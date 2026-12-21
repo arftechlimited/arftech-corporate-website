@@ -32,10 +32,12 @@
         return '<label class="wide-field">' + label + '<textarea name="rich_' + name + '" rows="' + (name === "fullDescription" ? 6 : 3) + '" maxlength="' + (limit ? limit * 40 : 12000) + '" placeholder="' + esc(hint) + '"></textarea><small class="catalogue-field-help">' + esc(hint) + '</small>' + makeCounter(name, list ? 15 : limit, list) + '</label>';
       }).join("") +
       '<div class="catalogue-moq-fields"><label>Supplier minimum order quantity<input type="number" name="supplierMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity ARFTECH must order from the supplier.</small><label>Customer minimum order quantity<input type="number" name="customerMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity a customer must purchase in one order.</small><label>Customer maximum order quantity<input type="number" name="customerMaximumOrder" min="1" max="100000000" step="1" placeholder="No fixed maximum"></label><small class="catalogue-field-help">Leave blank to limit orders only by available stock.</small></div>' +
-      '<div class="catalogue-pricing-policy"><h4>Automatic bulk pricing</h4><label>Minimum selling price (₦)<input type="number" name="minimumSellingPrice" min="0.01" step="0.01" placeholder="Must not be below verified product cost"></label><small class="catalogue-field-help">The system will never accept a bulk price below this floor. Verify the cost and margin before setting it.</small><label class="catalogue-policy-toggle"><input type="checkbox" name="quantityPricingEnabled"> Enable automatic quantity pricing for all customers</label><label>Bulk price tiers<textarea name="bulkPriceTiers" rows="4" placeholder="10-49:9500&#10;50+:9000"></textarea></label><small class="catalogue-field-help">One tier per line: minimum-maximum:unit price. Use + for an open-ended final tier. Example: 10-49:9500 and 50+:9000.</small><label>Reason for pricing policy change<textarea name="pricingPolicyReason" rows="2" maxlength="500" required placeholder="Explain the business reason for this change."></textarea></label><button type="button" class="catalogue-policy-save" data-save-product-pricing>Save pricing policy</button></div>';
+      '<div class="catalogue-pricing-policy"><h4>Automatic bulk pricing</h4><label>Minimum selling price (₦)<input type="number" name="minimumSellingPrice" min="0.01" step="0.01" placeholder="Must not be below verified product cost"></label><small class="catalogue-field-help">The system will never accept a bulk price below this floor. Verify the cost and margin before setting it.</small><label class="catalogue-policy-toggle"><input type="checkbox" name="quantityPricingEnabled"> Enable automatic quantity pricing for all customers</label><label>Bulk price tiers<textarea name="bulkPriceTiers" rows="4" placeholder="10-49:9500&#10;50+:9000"></textarea></label><small class="catalogue-field-help">One tier per line: minimum-maximum:unit price. Use + for an open-ended final tier. Example: 10-49:9500 and 50+:9000.</small><label>Reason for pricing policy change<textarea name="pricingPolicyReason" rows="2" maxlength="500" required placeholder="Explain the business reason for this change."></textarea></label><button type="button" class="catalogue-policy-save" data-save-product-pricing>Save pricing policy</button></div>' +
+      '<div class="catalogue-cost-profile"><h4>Private verified landed cost — Super Admin only</h4><p class="catalogue-field-help">Internal financial data. Never shown to customers or sent through the public catalogue.</p><label>Supplier unit cost (₦)<input type="number" name="supplierUnitCost" min="0" step="0.01"></label><label>Inbound freight per unit (₦)<input type="number" name="inboundFreightPerUnit" min="0" step="0.01" value="0"></label><label>Import charges per unit (₦)<input type="number" name="importChargesPerUnit" min="0" step="0.01" value="0"></label><label>Other landed cost per unit (₦)<input type="number" name="otherLandedCostPerUnit" min="0" step="0.01" value="0"></label><label>Cost evidence / reference<textarea name="costReferenceNote" rows="2" maxlength="500" placeholder="Supplier invoice, quote or verified cost reference"></textarea></label><label>Reason for cost verification<textarea name="costProfileReason" rows="2" maxlength="500" placeholder="Explain the verification or update"></textarea></label><p class="catalogue-field-help" data-landed-cost-total>Total landed cost: not yet recorded</p><button type="button" class="catalogue-policy-save" data-save-product-cost>Save verified landed cost</button></div>';
     form.querySelector(".media-entry")?.before(section);
     if(!currentUser?.roles?.includes("super_admin")){
       section.querySelector(".catalogue-pricing-policy")?.remove();
+      section.querySelector(".catalogue-cost-profile")?.remove();
       if(form.elements.customerMinimumOrder)form.elements.customerMinimumOrder.disabled=true;
       if(form.elements.customerMaximumOrder)form.elements.customerMaximumOrder.disabled=true;
     }
@@ -139,6 +141,26 @@
     }catch(error){if(feedback)feedback.textContent=error.message||"Could not save product pricing policy.";}
     finally{if(button)button.disabled=false;}
   }
+  async function saveProductCostProfile(form) {
+    const feedback=document.querySelector("#catalogueFeedback"),button=form.querySelector("[data-save-product-cost]");
+    const productId=form.dataset.richProductId;
+    if(!productId){if(feedback)feedback.textContent="Save the product first, then record its verified landed cost.";return;}
+    const names=["supplierUnitCost","inboundFreightPerUnit","importChargesPerUnit","otherLandedCostPerUnit"];
+    const values={};
+    for(const name of names){const raw=String(form.elements[name]?.value??"").trim();const n=raw===""?0:Number(raw);if(!Number.isFinite(n)||n<0){if(feedback)feedback.textContent="Enter valid non-negative cost amounts.";return;}values[name]=n;}
+    if(!String(form.elements.supplierUnitCost?.value||"").trim()){if(feedback)feedback.textContent="Enter the supplier unit cost.";return;}
+    const referenceNote=String(form.elements.costReferenceNote?.value||"").trim(),reason=String(form.elements.costProfileReason?.value||"").trim();
+    if(referenceNote.length<3||reason.length<3){if(feedback)feedback.textContent="Add a cost evidence reference and a reason for verification.";return;}
+    if(button)button.disabled=true;
+    try{
+      const result=await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/cost-profile",{method:"PUT",body:JSON.stringify({...values,referenceNote,reason})});
+      const total=Number(result.costProfile?.totalLandedCost);
+      const label=form.querySelector("[data-landed-cost-total]");
+      if(label)label.textContent="Verified total landed cost: ₦"+total.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+      if(feedback)feedback.textContent="Verified landed cost saved privately. Bulk tiers below this cost are blocked.";
+    }catch(error){if(feedback)feedback.textContent=error.message||"Could not save verified landed cost.";}
+    finally{if(button)button.disabled=false;}
+  }
   async function saveForm(form) {
     const feedback = document.querySelector("#catalogueFeedback"), button = document.querySelector("#catalogueSaveButton");
     if (!validate(form)) return;
@@ -215,6 +237,18 @@
       if(form.elements.minimumSellingPrice) form.elements.minimumSellingPrice.value=product?.minimumSellingPrice||"";
       if(form.elements.quantityPricingEnabled) form.elements.quantityPricingEnabled.checked=product?.quantityPricingEnabled===true;
       if(form.elements.bulkPriceTiers) form.elements.bulkPriceTiers.value=(product?.pricingTiers||[]).map(t=>Number(t.minimumQuantity)+(t.maximumQuantity==null?"+":"-"+Number(t.maximumQuantity))+":"+t.unitPrice).join("\n");
+      if(currentUser?.roles?.includes("super_admin")){
+        try{
+          const cost=await api("/api/catalogue/products/"+encodeURIComponent(id)+"/cost-profile");
+          const profile=cost.costProfile;
+          for(const name of ["supplierUnitCost","inboundFreightPerUnit","importChargesPerUnit"])
+            if(form.elements[name])form.elements[name].value=profile?.[name]??"";
+          if(form.elements.otherLandedCostPerUnit)form.elements.otherLandedCostPerUnit.value=profile?.otherLandedCostPerUnit??"";
+          if(form.elements.costReferenceNote)form.elements.costReferenceNote.value=profile?.referenceNote??"";
+          const total=form.querySelector("[data-landed-cost-total]");
+          if(total)total.textContent=profile?"Verified total landed cost: ₦"+Number(profile.totalLandedCost).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}):"Total landed cost: not yet recorded";
+        }catch(error){const feedback=document.querySelector("#catalogueFeedback");if(feedback)feedback.textContent="Could not load private landed-cost details: "+error.message;}
+      }
       for (const [name] of fields) {
         const input = form.elements["rich_" + name]; if (!input) continue;
         const value = specs[name]; input.value = Array.isArray(value) ? value.join("\n") : (value || ""); updateCounter(input);
@@ -235,6 +269,10 @@
     const button=event.target.closest("[data-save-product-pricing]");
     if(button){event.preventDefault();event.stopPropagation();const form=button.closest("form");if(form)void savePricingPolicy(form);}
   },true);
+  document.addEventListener("click",event=>{
+    const button=event.target.closest("[data-save-product-cost]");
+    if(button){event.preventDefault();event.stopPropagation();const form=button.closest("form");if(form)void saveProductCostProfile(form);}
+  },true);
   document.addEventListener("submit", event => {
     const form = event.target;
     if (form?.id !== "catalogueProductForm") return;
@@ -242,6 +280,6 @@
   }, true);
   new MutationObserver(() => { const form = document.querySelector("#catalogueProductForm"); if (form) enhanceForm(form); }).observe(document.body, { childList: true, subtree: true });
   const style = document.createElement("style");
-  style.textContent = '.catalogue-word-counter{display:block;margin-top:5px;color:#9eaaa1;font-size:11px}.catalogue-word-counter.over-limit{color:#ff9b86}.catalogue-field-help{display:block;margin-top:5px;color:#9eaaa1;font-size:11px}.catalogue-details-section{grid-column:1/-1;border:1px solid #354238;border-radius:9px;padding:13px;margin:4px 0}.catalogue-details-section summary{cursor:pointer;font-weight:700;color:#e9f0ea}.catalogue-details-section textarea{width:100%;min-height:82px;resize:vertical;background:#101612;border:1px solid #3a473e;border-radius:6px;padding:10px;color:#e9f0ea;font:inherit;font-size:11px}.catalogue-details-section label{display:block;margin-top:12px}.catalogue-pricing-policy{margin-top:16px;padding:12px;border:1px solid #405246;border-radius:8px}.catalogue-pricing-policy h4{margin:0 0 8px;color:#e9f0ea}.catalogue-pricing-policy input[type=number],.catalogue-pricing-policy textarea{width:100%;margin-top:5px}.catalogue-pricing-policy .catalogue-policy-toggle{display:flex;align-items:center;gap:8px}.catalogue-pricing-policy .catalogue-policy-toggle input{width:auto}.catalogue-details-section .catalogue-field-help{font-weight:400}';
+  style.textContent = '.catalogue-word-counter{display:block;margin-top:5px;color:#9eaaa1;font-size:11px}.catalogue-word-counter.over-limit{color:#ff9b86}.catalogue-field-help{display:block;margin-top:5px;color:#9eaaa1;font-size:11px}.catalogue-details-section{grid-column:1/-1;border:1px solid #354238;border-radius:9px;padding:13px;margin:4px 0}.catalogue-details-section summary{cursor:pointer;font-weight:700;color:#e9f0ea}.catalogue-details-section textarea{width:100%;min-height:82px;resize:vertical;background:#101612;border:1px solid #3a473e;border-radius:6px;padding:10px;color:#e9f0ea;font:inherit;font-size:11px}.catalogue-details-section label{display:block;margin-top:12px}.catalogue-pricing-policy{margin-top:16px;padding:12px;border:1px solid #405246;border-radius:8px}.catalogue-pricing-policy h4{margin:0 0 8px;color:#e9f0ea}.catalogue-pricing-policy input[type=number],.catalogue-pricing-policy textarea{width:100%;margin-top:5px}.catalogue-pricing-policy .catalogue-policy-toggle{display:flex;align-items:center;gap:8px}.catalogue-pricing-policy .catalogue-policy-toggle input{width:auto}.catalogue-details-section .catalogue-field-help{font-weight:400}.catalogue-cost-profile{margin-top:14px;padding:12px;border:1px solid #66553a;border-radius:8px}.catalogue-cost-profile h4{margin:0 0 8px;color:#e9f0ea}.catalogue-cost-profile label{display:block;margin-top:10px}.catalogue-cost-profile input,.catalogue-cost-profile textarea{width:100%;margin-top:5px}';
   document.head.append(style);
 })();
