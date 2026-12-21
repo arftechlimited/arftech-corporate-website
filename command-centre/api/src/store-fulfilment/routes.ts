@@ -50,10 +50,10 @@ function platformBaseUrl(value: string | undefined): string | null {
 }
 
 const NationalProfileInputSchema = z.object({
-  localFeeNaira: z.string().regex(/^\\d{1,8}(?:\\.\\d{1,2})?$/),
-  neighbouringFeeNaira: z.string().regex(/^\\d{1,8}(?:\\.\\d{1,2})?$/),
-  otherFeeNaira: z.string().regex(/^\\d{1,8}(?:\\.\\d{1,2})?$/),
-  farDistanceFeeNaira: z.string().regex(/^\\d{1,8}(?:\\.\\d{1,2})?$/),
+  localFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+  neighbouringFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+  otherFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
+  farDistanceFeeNaira: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/),
   reason: z.string().trim().min(8).max(500),
 }).strict();
 const NationalClassificationInputSchema = z.object({
@@ -74,7 +74,7 @@ const InternalDeliveryQuoteInputSchema = z.object({
 }).strict();
 
 function canonicalDeliveryState(value: string): string {
-  const state=value.trim().replace(/\\s+/g," ").toUpperCase();
+  const state=value.trim().replace(/\s+/g," ").toUpperCase();
   if(["FCT","FEDERAL CAPITAL TERRITORY","ABUJA"].includes(state)) return "FCT";
   return state;
 }
