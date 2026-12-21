@@ -127,6 +127,18 @@ test("stock reservation rejects a tier price below the configured minimum sellin
   }finally{server.close();await once(server,"close");}
 });
 
+test("stock reservation accepts the shared upper request bound and then enforces actual stock", async () => {
+  const state=fakeDatabase();
+  const {server,url}=await start(state.db);
+  try{
+    const response=await fetch(url+"/api/internal/stock/reservations",{method:"POST",
+      headers:{"content-type":"application/json","x-arftech-stock-service-secret":secret},
+      body:JSON.stringify({action:"reserve",productId,locationId,orderReference:orderId,idempotencyKey:"f".repeat(64),customerId,quantity:100001})});
+    assert.equal(response.status,409);
+    assert.equal((await response.json() as any).error,"insufficient_stock");
+  }finally{server.close();await once(server,"close");}
+});
+
 test("stock reservation endpoint rejects missing internal credentials", async () => {
   const { server, url } = await start(fakeDatabase().db);
   try {
