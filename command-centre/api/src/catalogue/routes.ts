@@ -40,11 +40,8 @@ const SpecificationsSchema = z.object({
   supplierMinimumOrder: z.number().int().min(1).max(100000000).default(1),
   customerMinimumOrder: z.number().int().min(1).max(100000000).default(1),
   customerMaximumOrder: z.number().int().min(1).max(100000000).optional().nullable(),
-  minimumSellingPrice: z.union([z.number().positive().finite(), z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/)]).optional().nullable(),
 }).passthrough().refine(value => value.customerMaximumOrder == null || value.customerMaximumOrder >= value.customerMinimumOrder, {
   message: "Maximum order must be at least the minimum order.", path: ["customerMaximumOrder"],
-}).refine(value => value.minimumSellingPrice == null || value.price == null || Number(value.minimumSellingPrice) <= Number(value.price), {
-  message: "Minimum selling price cannot exceed the standard selling price.", path: ["minimumSellingPrice"],
 });
 export const ProductInputSchema = z.object({
   category: z.enum(categories),
@@ -304,9 +301,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
               input.brochureUrl || null, input.price === undefined ? null : String(input.price),
               input.stockQuantity, actorId,input.specifications.customerMinimumOrder,
               input.specifications.customerMaximumOrder ?? null,
-              input.specifications.minimumSellingPrice == null
-                ? (input.price === undefined ? null : String(input.price))
-                : String(input.specifications.minimumSellingPrice)]);
+              input.price === undefined ? null : String(input.price)]);
           const row = saved.rows[0];
           if (!row) throw new Error("catalogue_insert_failed");
           await tx.query(
@@ -344,12 +339,10 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         const input = parsed.data;
         const saved = await tx.query<ProductRow>(
           `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,customer_minimum_order=$12::integer,customer_maximum_order=$13::integer,
-           minimum_selling_price=$14::numeric,availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
+           minimum_selling_price=CASE WHEN price IS DISTINCT FROM $10::numeric THEN $10::numeric ELSE minimum_selling_price END,availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
           [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),actorId,input.specifications.customerMinimumOrder,
             input.specifications.customerMaximumOrder ?? null,
-            input.specifications.minimumSellingPrice == null
-              ? (input.price === undefined ? null : String(input.price))
-              : String(input.specifications.minimumSellingPrice)]);
+            ]);
         const row = saved.rows[0];
         if (!row) throw new Error("catalogue_edit_not_allowed");
         await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.product_updated','catalogue_product',$4,'success',$5,$6::jsonb)`,
