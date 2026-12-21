@@ -38,8 +38,14 @@ const SpecificationsSchema = z.object({
   safetyInformation: maxWords(500, "Safety information").optional(),
   technicalSpecifications: z.string().trim().max(12000).optional(),
   supplierMinimumOrder: z.number().int().min(1).max(100000000).default(1),
-  customerMinimumOrder: z.number().int().min(1).max(100).default(1),
-}).passthrough();
+  customerMinimumOrder: z.number().int().min(1).max(100000000).default(1),
+  customerMaximumOrder: z.number().int().min(1).max(100000000).optional().nullable(),
+  minimumSellingPrice: z.union([z.number().positive().finite(), z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/)]).optional().nullable(),
+}).passthrough().refine(value => value.customerMaximumOrder == null || value.customerMaximumOrder >= value.customerMinimumOrder, {
+  message: "Maximum order must be at least the minimum order.", path: ["customerMaximumOrder"],
+}).refine(value => value.minimumSellingPrice == null || value.price == null || Number(value.minimumSellingPrice) <= Number(value.price), {
+  message: "Minimum selling price cannot exceed the standard selling price.", path: ["minimumSellingPrice"],
+});
 export const ProductInputSchema = z.object({
   category: z.enum(categories),
   name: z.string().trim().min(2).max(180),
@@ -66,7 +72,9 @@ interface ProductRow {
   workflow_status: string; is_published: boolean; created_at: Date | string; updated_at: Date | string;
 }
 const productSelect = `id,category,name,description,specifications,image_urls,video_url,brochure_url,
-  price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,created_at,updated_at`;
+  price::text AS price,currency,availability,stock_quantity,verified,payment_enabled,workflow_status,is_published,
+  customer_minimum_order,customer_maximum_order,minimum_selling_price::text AS minimum_selling_price,
+  quantity_pricing_enabled,created_at,updated_at`;
 function present(row: ProductRow) {
   const specifications = row.specifications && typeof row.specifications === "object" ? row.specifications : {};
   return { id: row.id, category: row.category, name: row.name, description: row.description,
@@ -75,7 +83,12 @@ function present(row: ProductRow) {
     supplierBusinessName: typeof specifications.supplierBusinessName === "string" ? specifications.supplierBusinessName : null,
     imageUrls: row.image_urls, videoUrl: row.video_url,
     brochureUrl: row.brochure_url, price: row.price, currency: row.currency,
-    stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock", verified: row.verified, paymentEnabled: row.payment_enabled,
+    stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock",
+    customerMinimumOrder: Number(row.customer_minimum_order || 1),
+    customerMaximumOrder: row.customer_maximum_order == null ? null : Number(row.customer_maximum_order),
+    minimumSellingPrice: row.minimum_selling_price,
+    quantityPricingEnabled: row.quantity_pricing_enabled === true,
+    verified: row.verified, paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status, isPublished: row.is_published,
     createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString() };
 }
@@ -269,13 +282,20 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           const saved = await tx.query<ProductRow>(
             `INSERT INTO catalogue_products
              (id,organisation_id,category,name,description,specifications,image_urls,video_url,brochure_url,
-              price,availability,stock_quantity,created_by_user_id,updated_by_user_id)
-             VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb,$7::text[],$8,$9,$10::numeric,CASE WHEN $11::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,$11::integer,$12::uuid,$12::uuid)
+              price,availability,stock_quantity,customer_minimum_order,customer_maximum_order,minimum_selling_price,
+              created_by_user_id,updated_by_user_id)
+             VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6::jsonb,$7::text[],$8,$9,$10::numeric,
+                     CASE WHEN $11::integer > 0 THEN 'in_stock' ELSE 'out_of_stock' END,$11::integer,
+                     $13::integer,$14::integer,$15::numeric,$12::uuid,$12::uuid)
              RETURNING ${productSelect}`,
             [randomUUID(), principal.organisationId, input.category, input.name, input.description,
               JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }), input.imageUrls, input.videoUrl || null,
               input.brochureUrl || null, input.price === undefined ? null : String(input.price),
-              input.stockQuantity, actorId]);
+              input.stockQuantity, actorId,input.specifications.customerMinimumOrder,
+              input.specifications.customerMaximumOrder ?? null,
+              input.specifications.minimumSellingPrice == null
+                ? (input.price === undefined ? null : String(input.price))
+                : String(input.specifications.minimumSellingPrice)]);
           const row = saved.rows[0];
           if (!row) throw new Error("catalogue_insert_failed");
           await tx.query(
@@ -312,8 +332,13 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         if (!actorId) throw new Error("active_organisation_membership_required");
         const input = parsed.data;
         const saved = await tx.query<ProductRow>(
-          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
-          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),actorId]);
+          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,customer_minimum_order=$12::integer,customer_maximum_order=$13::integer,
+           minimum_selling_price=$14::numeric,availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
+          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),actorId,input.specifications.customerMinimumOrder,
+            input.specifications.customerMaximumOrder ?? null,
+            input.specifications.minimumSellingPrice == null
+              ? (input.price === undefined ? null : String(input.price))
+              : String(input.specifications.minimumSellingPrice)]);
         const row = saved.rows[0];
         if (!row) throw new Error("catalogue_edit_not_allowed");
         await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.product_updated','catalogue_product',$4,'success',$5,$6::jsonb)`,
