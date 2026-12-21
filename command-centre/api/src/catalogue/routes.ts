@@ -789,6 +789,115 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     }
   });
 
+
+  const ProductPricingPolicySchema = z.object({
+    customerMinimumOrder:z.number().int().min(1).max(100000000),
+    customerMaximumOrder:z.number().int().min(1).max(100000000).nullable(),
+    minimumSellingPrice:z.number().positive().finite(),
+    quantityPricingEnabled:z.boolean(),
+    tiers:z.array(z.object({
+      minimumQuantity:z.number().int().min(1).max(100000000),
+      maximumQuantity:z.number().int().min(1).max(100000000).nullable(),
+      unitPrice:z.number().positive().finite(),
+    }).strict()).max(50),
+  }).strict().superRefine((v,c)=>{
+    if(v.customerMaximumOrder!==null&&v.customerMaximumOrder<v.customerMinimumOrder)
+      c.addIssue({code:z.ZodIssueCode.custom,path:["customerMaximumOrder"],message:"Maximum must be at least minimum."});
+    if(v.quantityPricingEnabled&&v.tiers.length===0)
+      c.addIssue({code:z.ZodIssueCode.custom,path:["tiers"],message:"Add a tier before enabling bulk pricing."});
+    const sorted=[...v.tiers].sort((a,b)=>a.minimumQuantity-b.minimumQuantity);
+    for(let i=0;i<sorted.length;i++){
+      const t=sorted[i];
+      if(t.maximumQuantity!==null&&t.maximumQuantity<t.minimumQuantity)
+        c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Invalid tier quantity range."});
+      if(t.minimumQuantity<v.customerMinimumOrder||
+        (v.customerMaximumOrder!==null&&(t.maximumQuantity===null||t.maximumQuantity>v.customerMaximumOrder)))
+        c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Tier must fit product order limits."});
+      if(i>0&&(sorted[i-1].maximumQuantity===null||sorted[i-1].maximumQuantity>=t.minimumQuantity))
+        c.addIssue({code:z.ZodIssueCode.custom,path:["tiers",i],message:"Quantity tiers must not overlap."});
+    }
+  });
+
+  router.get("/catalogue/products/:productId/pricing-policy",requireAnyRole("super_admin"),async(req,res)=>{
+    const principal=req.principal!,productId=String(req.params.productId||"");
+    if(!productIdPattern.test(productId)){res.status(400).json({error:"invalid_product_id"});return;}
+    if(!db||!principal.organisationId){res.status(503).json({error:"catalogue_not_configured"});return;}
+    try{
+      const p=await db.query<{price:string|null;customer_minimum_order:number;customer_maximum_order:number|null;minimum_selling_price:string|null;quantity_pricing_enabled:boolean}>(
+        `SELECT price::text AS price,customer_minimum_order,customer_maximum_order,
+                minimum_selling_price::text AS minimum_selling_price,quantity_pricing_enabled
+         FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid`,[productId,principal.organisationId]);
+      if(!p.rows[0]){res.status(404).json({error:"catalogue_product_not_found"});return;}
+      const tiers=await db.query<{id:string;minimum_quantity:number;maximum_quantity:number|null;unit_price:string;is_active:boolean}>(
+        `SELECT id,minimum_quantity,maximum_quantity,unit_price::text AS unit_price,is_active
+         FROM catalogue_product_price_tiers WHERE product_id=$1::uuid ORDER BY minimum_quantity`,[productId]);
+      res.setHeader("Cache-Control","no-store");
+      res.status(200).json({policy:{standardUnitPrice:p.rows[0].price,
+        customerMinimumOrder:Number(p.rows[0].customer_minimum_order),
+        customerMaximumOrder:p.rows[0].customer_maximum_order==null?null:Number(p.rows[0].customer_maximum_order),
+        minimumSellingPrice:p.rows[0].minimum_selling_price,quantityPricingEnabled:p.rows[0].quantity_pricing_enabled,
+        tiers:tiers.rows.map(t=>({id:t.id,minimumQuantity:Number(t.minimum_quantity),
+          maximumQuantity:t.maximum_quantity==null?null:Number(t.maximum_quantity),unitPrice:t.unit_price,isActive:t.is_active}))}});
+    }catch{res.status(503).json({error:"product_pricing_policy_unavailable"});}
+  });
+
+  router.put("/catalogue/products/:productId/pricing-policy",requireAnyRole("super_admin"),async(req,res)=>{
+    const principal=req.principal!,productId=String(req.params.productId||"");
+    if(!productIdPattern.test(productId)){res.status(400).json({error:"invalid_product_id"});return;}
+    if(!db||!principal.organisationId){res.status(503).json({error:"catalogue_not_configured"});return;}
+    const parsed=ProductPricingPolicySchema.safeParse(req.body);
+    if(!parsed.success){res.status(400).json({error:"invalid_product_pricing_policy",details:parsed.error.flatten()});return;}
+    try{
+      await db.transaction(async tx=>{
+        const actor=await tx.query<{id:string}>(
+          `SELECT u.id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
+           JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+           WHERE u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active'
+           LIMIT 1 FOR SHARE OF u,m`,[principal.organisationId,principal.subject]);
+        const actorId=actor.rows[0]?.id;
+        if(!actorId)throw new Error("active_super_admin_membership_required");
+        const found=await tx.query<{price:string|null;customer_minimum_order:number;customer_maximum_order:number|null;minimum_selling_price:string|null;quantity_pricing_enabled:boolean}>(
+          `SELECT price::text AS price,customer_minimum_order,customer_maximum_order,
+                  minimum_selling_price::text AS minimum_selling_price,quantity_pricing_enabled
+           FROM catalogue_products WHERE id=$1::uuid AND organisation_id=$2::uuid FOR UPDATE`,[productId,principal.organisationId]);
+        const old=found.rows[0];if(!old)throw new Error("catalogue_product_not_found");
+        if(old.price==null||!Number.isFinite(Number(old.price))||Number(old.price)<=0)throw new Error("product_standard_price_required");
+        const v=parsed.data;
+        if(v.minimumSellingPrice>Number(old.price)||v.tiers.some(t=>t.unitPrice<v.minimumSellingPrice||t.unitPrice>Number(old.price)))
+          throw new Error("tier_price_outside_selling_price_floor");
+        const prior=await tx.query<{minimum_quantity:number;maximum_quantity:number|null;unit_price:string;is_active:boolean}>(
+          `SELECT minimum_quantity,maximum_quantity,unit_price::text AS unit_price,is_active
+           FROM catalogue_product_price_tiers WHERE product_id=$1::uuid ORDER BY minimum_quantity`,[productId]);
+        await tx.query(`DELETE FROM catalogue_product_price_tiers WHERE product_id=$1::uuid`,[productId]);
+        await tx.query(
+          `UPDATE catalogue_products SET customer_minimum_order=$2,customer_maximum_order=$3,
+             minimum_selling_price=$4::numeric,quantity_pricing_enabled=$5,
+             updated_by_user_id=$6::uuid,updated_at=now()
+           WHERE id=$1::uuid AND organisation_id=$7::uuid`,
+          [productId,v.customerMinimumOrder,v.customerMaximumOrder,v.minimumSellingPrice,v.quantityPricingEnabled,actorId,principal.organisationId]);
+        for(const t of v.tiers)await tx.query(
+          `INSERT INTO catalogue_product_price_tiers(product_id,minimum_quantity,maximum_quantity,unit_price,is_active)
+           VALUES($1::uuid,$2,$3,$4::numeric,true)`,[productId,t.minimumQuantity,t.maximumQuantity,t.unitPrice]);
+        await tx.query(
+          `INSERT INTO catalogue_product_pricing_audit(product_id,actor_user_id,action,before_value,after_value,reason)
+           VALUES($1::uuid,$2::uuid,'policy_updated',$3::jsonb,$4::jsonb,$5)`,
+          [productId,actorId,JSON.stringify({minimum:old.customer_minimum_order,maximum:old.customer_maximum_order,
+            floor:old.minimum_selling_price,enabled:old.quantity_pricing_enabled,tiers:prior.rows}),
+            JSON.stringify(v),"Updated by authorised administrator"]);
+      });
+      res.setHeader("Cache-Control","no-store");res.status(200).json({updated:true,productId});
+    }catch(error){
+      const message=error instanceof Error?error.message:"product_pricing_policy_update_failed";
+      if(message==="active_super_admin_membership_required"){res.status(403).json({error:message});return;}
+      if(message==="catalogue_product_not_found"){res.status(404).json({error:message});return;}
+      if(message==="product_standard_price_required"||message==="tier_price_outside_selling_price_floor"){
+        res.status(409).json({error:message});return;
+      }
+      res.status(503).json({error:"product_pricing_policy_update_failed"});
+    }
+  });
+
   return router;
 }
 
