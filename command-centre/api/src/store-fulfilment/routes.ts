@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import express from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
+import { createCatalogueInventoryBatchRouter } from "../catalogue/inventory-batches.js";
 
 const StaffRoles = ["super_admin", "executive", "division_lead", "staff"] as const;
 const RateManagerRoles = ["super_admin", "executive"] as const;
@@ -1025,6 +1026,8 @@ export function createStoreFulfilmentRouter(options: {
       return res.status(200).json({ logisticsPartners: result.rows, checkedAt: new Date().toISOString() });
     } catch { return res.status(503).json({ error: "logistics_partners_unavailable" }); }
   });
+
+  router.use(createCatalogueInventoryBatchRouter(database));
 
   return router;
 }
