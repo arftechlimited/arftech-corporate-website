@@ -132,7 +132,7 @@
       }
       if(savedProductId&&v.price&&currentUser?.roles?.includes("super_admin")){
         const tiers=String(v.bulkPriceTiers||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
-          const match=line.match(/^(\d+)(?:-(\d+)|\\+)\s*:\s*(\d+(?:\.\d{1,2})?)$/);
+          const match=line.match(/^(\d+)(?:-(\d+)|\+)\s*:\s*(\d+(?:\.\d{1,2})?)$/);
           if(!match) throw new Error("Bulk tiers must use minimum-maximum:price or minimum+:price.");
           return {minimumQuantity:Number(match[1]),maximumQuantity:match[2]?Number(match[2]):null,unitPrice:Number(match[3])};
         });
