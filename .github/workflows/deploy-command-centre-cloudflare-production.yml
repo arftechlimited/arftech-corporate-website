@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   verify-and-deploy:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[apply-store-product-pricing-policy]')
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
