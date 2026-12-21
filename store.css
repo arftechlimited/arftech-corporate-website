@@ -469,3 +469,39 @@
 .store-media-stage.is-video{width:100%;height:min(48dvh,420px);min-height:190px;display:grid;place-items:center;background:#000}
 .store-media-stage.is-video iframe,.store-media-stage.is-video video{display:block;width:100%;height:100%;max-width:100%;max-height:100%;border:0;object-fit:contain;background:#000}
 @media(max-width:640px){.store-media-dialog{width:calc(100vw - 24px);max-width:calc(100vw - 24px);max-height:76dvh;padding:40px 8px 8px}.store-media-stage.is-video{height:46dvh;min-height:170px}}
+
+/* Store category navigation: one horizontal swipeable row on every screen size. */
+.store-category-list{
+  display:flex!important;
+  flex-flow:row nowrap!important;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-width:0;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  margin:0 0 16px!important;
+  padding:2px 2px 8px!important;
+}
+.store-category-list::-webkit-scrollbar{height:3px}
+.store-category{
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  align-items:center;
+  justify-content:center;
+  width:auto!important;
+  min-width:max-content;
+  min-height:40px;
+  padding:9px 13px;
+  white-space:nowrap!important;
+  overflow-wrap:normal!important;
+  text-align:center;
+}
+.store-category-count{flex:0 0 auto}
+@media(max-width:640px){
+  .store-category-list{gap:7px;margin-bottom:12px!important}
+  .store-category{min-height:38px;padding:8px 11px;font-size:12px}
+}
