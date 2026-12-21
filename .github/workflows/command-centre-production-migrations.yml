@@ -84,6 +84,36 @@ jobs:
           NODE_ENV: production
         run: npm run db:migrate
 
+      - name: Verify national delivery pricing schema and seed profiles
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({
+            connectionString: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const result = await pool.query(`
+              SELECT
+                to_regclass('public.store_delivery_pricing_profiles') IS NOT NULL AS profiles_table,
+                to_regclass('public.store_delivery_state_categories') IS NOT NULL AS categories_table,
+                to_regclass('public.store_delivery_pricing_audit') IS NOT NULL AS audit_table,
+                (SELECT count(*)::int FROM public.store_delivery_pricing_profiles) AS profile_count,
+                (SELECT count(*)::int FROM public.store_delivery_state_categories) AS classification_count
+            `);
+            const state = result.rows[0];
+            if (!state.profiles_table || !state.categories_table || !state.audit_table ||
+                state.profile_count !== 3 || state.classification_count !== 111) {
+              throw new Error("National delivery pricing schema or seed verification failed.");
+            }
+            console.log("National delivery pricing tables and three dispatch-centre profiles verified.");
+          } finally {
+            await pool.end();
+          }
+          NODE
+
       - name: Verify digital services schema
         env:
           DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
