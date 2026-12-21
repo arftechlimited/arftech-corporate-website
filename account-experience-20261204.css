@@ -702,3 +702,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  #signed-in-view .customer-service-launch{padding:9px!important}
  #signed-in-view .customer-service-launch small{font-size:.68rem!important}
 }
+
+.account-order-batches{display:grid;gap:4px;margin-top:7px;padding:8px 10px;border-left:2px solid var(--arf-border);background:var(--arf-panel-muted);border-radius:6px}
+.account-order-batches strong{font-size:11px}
+.account-order-batches small{display:block;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
