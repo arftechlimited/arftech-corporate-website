@@ -796,6 +796,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     customerMaximumOrder:z.number().int().min(1).max(100000000).nullable(),
     minimumSellingPrice:z.number().positive().finite(),
     quantityPricingEnabled:z.boolean(),
+    reason:z.string().trim().min(3).max(500),
     tiers:z.array(z.object({
       minimumQuantity:z.number().int().min(1).max(100000000),
       maximumQuantity:z.number().int().min(1).max(100000000).nullable(),
@@ -888,7 +889,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
            VALUES($1::uuid,$2::uuid,'policy_updated',$3::jsonb,$4::jsonb,$5)`,
           [productId,actorId,JSON.stringify({minimum:old.customer_minimum_order,maximum:old.customer_maximum_order,
             floor:old.minimum_selling_price,enabled:old.quantity_pricing_enabled,tiers:prior.rows}),
-            JSON.stringify(v),"Updated by authorised administrator"]);
+            JSON.stringify(v),v.reason]);
       });
       res.setHeader("Cache-Control","no-store");res.status(200).json({updated:true,productId});
     }catch(error){
