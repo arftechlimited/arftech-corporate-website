@@ -838,7 +838,7 @@
     }
     sessionStorage.removeItem("arftech-last-store-receipt-order");
     const items=activeCheckoutItems();
-    if (!items.length || items.some(item=>!/^[0-9a-f-]{36}$/i.test(item.id)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>100)) {
+    if (!items.length || items.some(item=>!/^[0-9a-f-]{36}$/i.test(item.id)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>100000000)) {
       status("Your cart is empty or contains an invalid product or quantity."); return;
     }
     const a=state.savedShippingAddress;

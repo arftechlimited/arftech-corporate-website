@@ -572,3 +572,43 @@ test('browser E2E: customer Store stays in a phone-width layout from compact pho
   }
   await page.close()
 })
+
+
+test('browser E2E: product minimum order above 100 is accepted by checkout preparation', async () => {
+  const page = await openStore({openCart:false})
+  const direct = page.locator('[data-checkout-direct-id="22222222-2222-4222-8222-222222222222"]')
+  await direct.evaluate(button => {
+    button.dataset.checkoutStock = '200'
+    button.dataset.checkoutMinimum = '101'
+    button.dataset.checkoutMaximum = '150'
+  })
+  await page.route('https://api.arftech.com.ng/**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/api/store/guest-address' && req.method() === 'GET') {
+      await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({address:{
+        recipient:'E2E Saved Address',email:'saved.e2e@example.invalid',phone:'08012345678',
+        line1:'3 Test Road',city:'Abuja',state:'FCT',lga:'Abuja Municipal'
+      }})})
+      return
+    }
+    if (path === '/api/store/guest-checkout' && req.method() === 'POST') {
+      await route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({
+        order:{id:'99999999-9999-4999-8999-999999999999',order_number:'ARF-E2E-LARGE-MIN',subtotal_kobo:1010000}
+      })})
+      return
+    }
+    if (path.endsWith('/delivery-quote/automatic')) {
+      await route.fulfill({status:200,contentType:'application/json',body:'{}'})
+      return
+    }
+    await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
+  })
+  const checkoutRequest = page.waitForRequest(request =>
+    new URL(request.url()).pathname === '/api/store/guest-checkout' && request.method() === 'POST',
+    {timeout:5000})
+  await direct.click()
+  const submitted = await checkoutRequest
+  assert.deepEqual(submitted.postDataJSON().items,[{productId:'22222222-2222-4222-8222-222222222222',quantity:101}])
+  await page.close()
+})
