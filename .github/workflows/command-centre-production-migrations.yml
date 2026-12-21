@@ -11,6 +11,7 @@ on:
       - "command-centre/api/migrations/0067_national_delivery_pricing_engine.sql"
       - "command-centre/api/migrations/0079_store_product_pricing_policy.sql"
       - "command-centre/api/migrations/0080_verified_product_landed_cost.sql"
+      - "command-centre/api/migrations/0081_catalogue_product_inventory_batches.sql"
       - ".github/workflows/command-centre-production-migrations.yml"
   workflow_dispatch:
     inputs:
@@ -51,7 +52,9 @@ jobs:
            (contains(github.event.head_commit.message, '[apply-store-product-pricing-policy]') &&
             contains(github.event.head_commit.message, 'backup:snap-calm-mountain-bgmbxqq3')) ||
            (contains(github.event.head_commit.message, '[apply-verified-landed-cost-migration]') &&
-            contains(github.event.head_commit.message, 'backup:snap-summer-meadow-bgd7wcgi'))
+            contains(github.event.head_commit.message, 'backup:snap-summer-meadow-bgd7wcgi')) ||
+           (contains(github.event.head_commit.message, '[apply-inventory-batch-migration]') &&
+            contains(github.event.head_commit.message, 'backup:snap-lingering-fire-bgabjb5r'))
          ))
       )
     runs-on: ubuntu-latest
@@ -74,6 +77,8 @@ jobs:
             echo "Approved product-pricing snapshot reference is present."
           elif [[ "$COMMIT_MESSAGE" == *"[apply-verified-landed-cost-migration]"* && "$COMMIT_MESSAGE" == *"backup:snap-summer-meadow-bgd7wcgi"* ]]; then
             echo "Approved verified-landed-cost snapshot reference is present."
+          elif [[ "$COMMIT_MESSAGE" == *"[apply-inventory-batch-migration]"* && "$COMMIT_MESSAGE" == *"backup:snap-lingering-fire-bgabjb5r"* ]]; then
+            echo "Approved inventory-batch snapshot reference is present."
           else
             echo "::error::The production migration commit is missing its approved migration marker or snapshot reference."
             exit 1
@@ -236,6 +241,44 @@ jobs:
               throw new Error("Digital services schema verification failed; one or more required tables are absent.");
             }
             console.log("Digital services schema tables verified.");
+          } finally {
+            await pool.end();
+          }
+          NODE
+
+      - name: Verify inventory batch traceability schema
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({
+            connectionString: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const result = await pool.query(`
+              SELECT
+                to_regclass('public.catalogue_product_inventory_batches') IS NOT NULL AS batches_table,
+                to_regclass('public.catalogue_product_inventory_batch_audit') IS NOT NULL AS audit_table,
+                EXISTS (
+                  SELECT 1 FROM pg_indexes
+                  WHERE schemaname='public'
+                    AND indexname='catalogue_product_inventory_batches_lot_unique'
+                ) AS unique_lot_index,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public'
+                    AND table_name='catalogue_product_inventory_batches'
+                    AND column_name='received_quantity'
+                    AND data_type='integer'
+                ) AS informational_quantity
+            `);
+            const state = result.rows[0];
+            if (!state.batches_table || !state.audit_table || !state.unique_lot_index || !state.informational_quantity) {
+              throw new Error("Inventory batch schema verification failed.");
+            }
+            console.log("Inventory batch register, audit trail, lot uniqueness and informational quantity verified.");
           } finally {
             await pool.end();
           }
