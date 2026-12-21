@@ -200,6 +200,28 @@ function openProductDetails(item) {
       activeProductMedia.map((media, index) => '<button class="store-detail-gallery-thumb' + (index === 0 ? ' active' : '') + '" type="button" data-product-media-index="' + index + '" aria-label="' + (media.type === "video" ? "Play product video" : "View product image " + (index + 1)) + '" aria-pressed="' + (index === 0) + '">' + (media.type === "video" ? (googleDriveFileId(media.source) ? '<img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(googleDriveFileId(media.source)) + '&sz=w400" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="store-detail-video-thumb">▶</span>' : '<span class="store-detail-video-thumb">▶ VIDEO</span>') : '<img src="' + escapeHTML(media.source) + '" alt="" loading="lazy">') + '</button>').join("") +
       '</div></section>'
   ) : "";
+  const attributeLabels = [
+    ["brand","Brand"],["productType","Product type"],["variant","Variant / model"],
+    ["material","Material / composition"],["colour","Colour"],["manufacturer","Manufacturer"],
+    ["countryOfOrigin","Country of origin"],["capacityOrDimensions","Capacity / dimensions"],["gtin","Barcode / GTIN"]
+  ];
+  const attributeRows = attributeLabels
+    .filter(([key]) => specs[key] != null && String(specs[key]).trim() !== "")
+    .map(([key,label]) => [label, String(specs[key])]);
+  if (Number.isFinite(Number(specs.netWeightValue)) && Number(specs.netWeightValue) > 0 && specs.netWeightUnit) {
+    attributeRows.push(["Net weight", Number(specs.netWeightValue).toLocaleString("en-NG") + " " + String(specs.netWeightUnit)]);
+  }
+  if (Number.isFinite(Number(specs.netVolumeValue)) && Number(specs.netVolumeValue) > 0 && specs.netVolumeUnit) {
+    attributeRows.push(["Net volume", Number(specs.netVolumeValue).toLocaleString("en-NG") + " " + String(specs.netVolumeUnit)]);
+  }
+  if (Number.isInteger(Number(specs.packQuantity)) && Number(specs.packQuantity) > 0 && specs.packUnit) {
+    attributeRows.push(["Pack contents", Number(specs.packQuantity).toLocaleString("en-NG") + " " + String(specs.packUnit)]);
+  }
+  const productAttributesMarkup = attributeRows.length
+    ? '<section class="store-detail-section store-product-attributes"><h3>Product size and specifications</h3><dl>' +
+      attributeRows.map(([label,value]) => '<div class="store-product-attribute-row"><dt>' + escapeHTML(label) + '</dt><dd>' + escapeHTML(value) + '</dd></div>').join("") +
+      '</dl></section>'
+    : "";
   const content = detailsDialog.querySelector(".store-details-content");
   content.innerHTML =
     '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
@@ -212,11 +234,18 @@ function openProductDetails(item) {
     section("Key features", specs.keyFeatures) +
     section("Key benefits", specs.keyBenefits) +
     section("Technical specifications", specs.technicalSpecifications) +
+    productAttributesMarkup +
     section("Application instructions", specs.applicationInstructions) +
     section("Safety information", specs.safetyInformation) +
     '<div class="store-details-footer"><span>' + (item.price && Number(item.price) > 0 ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</span><div class="store-details-actions"><button class="store-pay-button" type="button" data-detail-order="' + escapeHTML(item.id) + '">Order now</button><button class="store-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire about this product <b>↗</b></button><button class="store-share-icon-button store-details-share-icon" type="button" data-detail-share="' + escapeHTML(item.id) + '" aria-label="Share ' + escapeHTML(item.name) + '" title="Share product"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button></div></div>' +
     (item.brochureUrl ? '<a class="store-details-brochure" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View product brochure ↗</a>' : "");
   renderProductGallery();
+  if (!document.querySelector("#store-product-attribute-style")) {
+    const style = document.createElement("style");
+    style.id = "store-product-attribute-style";
+    style.textContent = ".store-product-attributes dl{margin:0;display:grid;gap:0}.store-product-attribute-row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid rgba(128,145,132,.2)}.store-product-attribute-row dt{color:var(--muted,#89958c);font-size:.88em}.store-product-attribute-row dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}";
+    document.head.append(style);
+  }
   detailsDialog.showModal();
 }
 
