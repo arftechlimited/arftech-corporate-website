@@ -339,10 +339,24 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         const actorId = actor.rows[0]?.id;
         if (!actorId) throw new Error("active_organisation_membership_required");
         const input = parsed.data;
+        const requestedPrice = input.price === undefined ? null : String(input.price);
+        if (requestedPrice !== null) {
+          const incompatibleTier = await tx.query<{ exists: boolean }>(
+            `SELECT EXISTS (
+               SELECT 1 FROM catalogue_product_price_tiers
+               WHERE product_id=$1::uuid AND is_active=true AND unit_price > $2::numeric
+             ) AS exists`,
+            [productId, requestedPrice]);
+          if (incompatibleTier.rows[0]?.exists) throw new Error("product_price_below_active_bulk_tier");
+        }
         const saved = await tx.query<ProductRow>(
-          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,price=$10::numeric,
-           minimum_selling_price=CASE WHEN price IS DISTINCT FROM $10::numeric THEN $10::numeric ELSE minimum_selling_price END,availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
-          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,input.price===undefined?null:String(input.price),actorId]);
+          `UPDATE catalogue_products SET category=$3,name=$4,description=$5,specifications=$6::jsonb,image_urls=$7::text[],video_url=$8,brochure_url=$9,
+           price=CASE WHEN $10::numeric IS NULL THEN price ELSE $10::numeric END,
+           minimum_selling_price=CASE WHEN $10::numeric IS NOT NULL AND price IS DISTINCT FROM $10::numeric
+             THEN LEAST(COALESCE(minimum_selling_price,$10::numeric),$10::numeric) ELSE minimum_selling_price END,
+           customer_minimum_order=$12,customer_maximum_order=$13,
+           availability=CASE WHEN stock_quantity > 0 THEN 'in_stock' ELSE 'out_of_stock' END,workflow_status='draft',rejection_note=NULL,verified=false,payment_enabled=false,is_published=false,published_at=NULL,approved_by_user_id=NULL,approved_at=NULL,updated_by_user_id=$11::uuid,updated_at=now() WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived' RETURNING ${productSelect}`,
+          [productId,principal.organisationId,input.category,input.name,input.description,JSON.stringify({ ...input.specifications, originState: input.originState || null, sellerType: input.sellerType, supplierBusinessName: input.supplierBusinessName || null }),input.imageUrls,input.videoUrl||null,input.brochureUrl||null,requestedPrice,actorId,input.specifications.customerMinimumOrder,input.specifications.customerMaximumOrder??null]);
         const row = saved.rows[0];
         if (!row) throw new Error("catalogue_edit_not_allowed");
         await tx.query(`INSERT INTO audit_events (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata) VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.product_updated','catalogue_product',$4,'success',$5,$6::jsonb)`,
@@ -353,6 +367,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     } catch (error) {
       if (error instanceof Error && error.message === "active_organisation_membership_required") { res.status(403).json({ error: "active_organisation_membership_required" }); return; }
       if (error instanceof Error && error.message === "catalogue_edit_not_allowed") { res.status(409).json({ error: "catalogue_edit_not_allowed" }); return; }
+      if (error instanceof Error && error.message === "product_price_below_active_bulk_tier") { res.status(409).json({ error: "product_price_below_active_bulk_tier", message: "Update or deactivate bulk tiers before lowering the catalogue price below an active tier." }); return; }
       res.status(503).json({ error: "product_update_temporarily_unavailable" });
     }
   });
