@@ -20,6 +20,14 @@
       <div id="nationalDeliveryProfiles"><p>Loading national pricing profiles…</p></div>
       <div class="national-delivery-audit"><h3>Pricing change audit</h3><div id="nationalDeliveryAudit"><p>Loading audit history…</p></div></div>
     </section>`;
+  function auditSummary(value) {
+    if (!value || value === 'null') return '—';
+    if (typeof value === 'string') { try { value = JSON.parse(value); } catch { return value.slice(0,120); } }
+    if (value.local_fee_kobo != null) return 'Local ₦' + naira(value.local_fee_kobo) + ' · Neighbour ₦' + naira(value.neighbouring_fee_kobo) + ' · Other ₦' + naira(value.other_fee_kobo) + ' · Far ₦' + naira(value.far_distance_fee_kobo);
+    if (value.category) return String(value.category);
+    if (value.amount_kobo != null) return '₦' + naira(value.amount_kobo) + (value.is_active === false ? ' · inactive' : '');
+    return JSON.stringify(value).slice(0,160);
+  }
   function render(data) {
     const host = document.getElementById('nationalDeliveryProfiles');
     const auditHost = document.getElementById('nationalDeliveryAudit');
@@ -63,12 +71,14 @@
     const audit = Array.isArray(data.audit) ? data.audit : [];
     auditHost.innerHTML = audit.length ? `
       <div class="national-delivery-table-wrap"><table class="national-delivery-table">
-        <thead><tr><th>Date</th><th>Change</th><th>Dispatch</th><th>Destination</th><th>Reason</th><th>Administrator</th></tr></thead>
+        <thead><tr><th>Date</th><th>Change</th><th>Dispatch</th><th>Destination</th><th>Before</th><th>After</th><th>Reason</th><th>Administrator</th></tr></thead>
         <tbody>${audit.map(item => `<tr>
           <td>${escapeHtml(item.created_at ? new Date(item.created_at).toLocaleString('en-NG') : '')}</td>
           <td>${escapeHtml(item.entity_type)}</td>
           <td>${escapeHtml(item.dispatch_state)}</td>
           <td>${escapeHtml(item.destination_state || 'All destinations')}</td>
+          <td>${escapeHtml(auditSummary(item.before_value))}</td>
+          <td>${escapeHtml(auditSummary(item.after_value))}</td>
           <td>${escapeHtml(item.reason)}</td>
           <td>${escapeHtml(item.actor)}</td>
         </tr>`).join('')}</tbody>
