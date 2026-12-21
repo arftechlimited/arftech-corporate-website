@@ -32,7 +32,7 @@
         return '<label class="wide-field">' + label + '<textarea name="rich_' + name + '" rows="' + (name === "fullDescription" ? 6 : 3) + '" maxlength="' + (limit ? limit * 40 : 12000) + '" placeholder="' + esc(hint) + '"></textarea><small class="catalogue-field-help">' + esc(hint) + '</small>' + makeCounter(name, list ? 15 : limit, list) + '</label>';
       }).join("") +
       '<div class="catalogue-moq-fields"><label>Supplier minimum order quantity<input type="number" name="supplierMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity ARFTECH must order from the supplier.</small><label>Customer minimum order quantity<input type="number" name="customerMinimumOrder" min="1" max="100000000" step="1" value="1" required></label><small class="catalogue-field-help">Minimum quantity a customer must purchase in one order.</small><label>Customer maximum order quantity<input type="number" name="customerMaximumOrder" min="1" max="100000000" step="1" placeholder="No fixed maximum"></label><small class="catalogue-field-help">Leave blank to limit orders only by available stock.</small></div>' +
-      '<div class="catalogue-pricing-policy"><h4>Automatic bulk pricing</h4><label>Minimum selling price (₦)<input type="number" name="minimumSellingPrice" min="0.01" step="0.01" placeholder="Must not be below verified product cost"></label><small class="catalogue-field-help">The system will never accept a bulk price below this floor. Verify the cost and margin before setting it.</small><label class="catalogue-policy-toggle"><input type="checkbox" name="quantityPricingEnabled"> Enable automatic quantity pricing for all customers</label><label>Bulk price tiers<textarea name="bulkPriceTiers" rows="4" placeholder="10-49:9500&#10;50+:9000"></textarea></label><small class="catalogue-field-help">One tier per line: minimum-maximum:unit price. Use + for an open-ended final tier. Example: 10-49:9500 and 50+:9000.</small><label>Reason for pricing policy change<textarea name="pricingPolicyReason" rows="2" maxlength="500" required placeholder="Explain the business reason for this change."></textarea></label></div>';
+      '<div class="catalogue-pricing-policy"><h4>Automatic bulk pricing</h4><label>Minimum selling price (₦)<input type="number" name="minimumSellingPrice" min="0.01" step="0.01" placeholder="Must not be below verified product cost"></label><small class="catalogue-field-help">The system will never accept a bulk price below this floor. Verify the cost and margin before setting it.</small><label class="catalogue-policy-toggle"><input type="checkbox" name="quantityPricingEnabled"> Enable automatic quantity pricing for all customers</label><label>Bulk price tiers<textarea name="bulkPriceTiers" rows="4" placeholder="10-49:9500&#10;50+:9000"></textarea></label><small class="catalogue-field-help">One tier per line: minimum-maximum:unit price. Use + for an open-ended final tier. Example: 10-49:9500 and 50+:9000.</small><label>Reason for pricing policy change<textarea name="pricingPolicyReason" rows="2" maxlength="500" required placeholder="Explain the business reason for this change."></textarea></label><button type="button" class="catalogue-policy-save" data-save-product-pricing>Save pricing policy</button></div>';
     form.querySelector(".media-entry")?.before(section);
     form.querySelectorAll("textarea[name^='rich_'], textarea[name='description']").forEach(input => {
       input.addEventListener("input", () => updateCounter(input));
@@ -98,6 +98,41 @@
       }
     }
     return true;
+  }
+  async function savePricingPolicy(form) {
+    const feedback=document.querySelector("#catalogueFeedback"),button=form.querySelector("[data-save-product-pricing]");
+    const productId=form.dataset.richProductId;
+    if(!productId){if(feedback)feedback.textContent="Save the product first, then edit its pricing policy.";return;}
+    const reason=String(form.elements.pricingPolicyReason?.value||"").trim();
+    if(reason.length<3){form.elements.pricingPolicyReason.setCustomValidity("Enter the reason for this pricing policy change.");form.elements.pricingPolicyReason.reportValidity();form.elements.pricingPolicyReason.setCustomValidity("");return;}
+    const existing=await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/pricing-policy");
+    const standardPrice=Number(String(form.elements.price?.value||existing.policy?.standardUnitPrice||"").trim());
+    if(!Number.isFinite(standardPrice)||standardPrice<=0){if(feedback)feedback.textContent="Set a valid standard product price before configuring bulk pricing.";return;}
+    const minimum=Number(form.elements.customerMinimumOrder?.value||1);
+    const maximumText=String(form.elements.customerMaximumOrder?.value||"").trim();
+    const maximum=maximumText?Number(maximumText):null;
+    const floorText=String(form.elements.minimumSellingPrice?.value||"").trim();
+    const floor=floorText?Number(floorText):standardPrice;
+    if(!Number.isInteger(minimum)||minimum<1||(maximum!==null&&(!Number.isInteger(maximum)||maximum<minimum))||!Number.isFinite(floor)||floor<=0||floor>standardPrice){
+      if(feedback)feedback.textContent="Check the product minimum, maximum and minimum selling price.";return;
+    }
+    const tiers=String(form.elements.bulkPriceTiers?.value||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+      const match=line.match(/^(\d+)(?:-(\d+)|\+)\s*:\s*(\d+(?:\.\d{1,2})?)$/);
+      if(!match)throw new Error("Use minimum-maximum:price or minimum+:price for each bulk tier.");
+      return {minimumQuantity:Number(match[1]),maximumQuantity:match[2]?Number(match[2]):null,unitPrice:Number(match[3])};
+    });
+    if(form.elements.quantityPricingEnabled?.checked&&!tiers.length){if(feedback)feedback.textContent="Add at least one bulk tier before enabling automatic pricing.";return;}
+    if(button)button.disabled=true;
+    try{
+      await api("/api/catalogue/products/"+encodeURIComponent(productId)+"/pricing-policy",{
+        method:"PUT",body:JSON.stringify({customerMinimumOrder:minimum,customerMaximumOrder:maximum,
+          minimumSellingPrice:floor,quantityPricingEnabled:form.elements.quantityPricingEnabled?.checked===true,
+          reason,tiers})
+      });
+      if(feedback)feedback.textContent="Product pricing policy saved. Existing orders remain unchanged.";
+      await loadCatalogue();
+    }catch(error){if(feedback)feedback.textContent=error.message||"Could not save product pricing policy.";}
+    finally{if(button)button.disabled=false;}
   }
   async function saveForm(form) {
     const feedback = document.querySelector("#catalogueFeedback"), button = document.querySelector("#catalogueSaveButton");
@@ -191,6 +226,10 @@
       if (form) { form.dataset.richProductId = ""; delete form.dataset.richStockQuantity; form.elements.stockQuantity.disabled = false; form._catalogueExistingSpecifications = {}; form.querySelectorAll("textarea[name^='rich_']").forEach(input => { input.value = ""; updateCounter(input); }); }
     }
   }, true);
+  document.addEventListener("click",event=>{
+    const button=event.target.closest("[data-save-product-pricing]");
+    if(button){event.preventDefault();event.stopPropagation();const form=button.closest("form");if(form)void savePricingPolicy(form);}
+  },true);
   document.addEventListener("submit", event => {
     const form = event.target;
     if (form?.id !== "catalogueProductForm") return;
