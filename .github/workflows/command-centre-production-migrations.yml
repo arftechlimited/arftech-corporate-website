@@ -1,4 +1,5 @@
 name: ARFTECH Command Centre production migrations
+# Verification script quoting corrected after successful migration 0080 application.
 
 on:
   # Explicitly marked production migration release paths.
