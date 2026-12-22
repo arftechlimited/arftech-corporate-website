@@ -522,3 +522,6 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
   .promo-slide{padding-top:48px}
   .promo-slide-brand .hero-footnote{margin-top:38px}
 }
+
+/* Homepage promotional slides must not render legacy CTA buttons. */
+.promo-showcase .hero-actions,.promo-showcase .promo-managed-cta{display:none!important}
