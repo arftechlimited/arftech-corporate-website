@@ -86,6 +86,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PLATFORM_API!.fetch(new Request(input, init))
         : undefined;
       setCustomerAddressPlatformFetch(platformServiceFetch);
+      // Partner Network staff actions must never fall back to the general customer Platform API binding.
       const partnerStaffServiceFetch = env.PARTNER_NETWORK_STAFF_API
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PARTNER_NETWORK_STAFF_API!.fetch(new Request(input, init))
         : undefined;
