@@ -383,7 +383,7 @@
 .promo-admin-preview-wrap{display:grid;gap:8px}
 .promo-admin-preview{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(180px,.8fr);align-items:center;gap:18px;min-height:190px;padding:16px;border:1px solid var(--border);border-radius:16px;background:var(--surface-soft);overflow:hidden}
 .promo-admin-preview-media{display:flex;align-items:center;justify-content:center;min-width:0;min-height:150px;max-height:280px;overflow:hidden;border-radius:10px;background:var(--surface)}
-.promo-admin-preview-media img,.promo-admin-preview-media video{display:block;width:100%;height:100%;max-height:280px;object-fit:contain}
+.promo-admin-preview-media img,.promo-admin-preview-media video,.promo-admin-preview-media iframe{display:block;width:100%;height:100%;min-height:180px;max-height:280px;object-fit:contain;border:0}
 .promo-admin-preview-media.text-only{padding:20px;text-align:center;color:var(--muted)}
 .promo-admin-preview-copy{min-width:0;overflow-wrap:anywhere}
 .promo-admin-preview-copy h4{margin:0 0 8px;font-size:clamp(18px,2vw,28px);line-height:1.15}
