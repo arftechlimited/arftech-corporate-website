@@ -18,7 +18,7 @@ const principal: AuthenticatedPrincipal = {
 };
 
 test("Partner Network staff assertion is signed, audience-bound and short-lived", async () => {
-  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
   const privateKeyPem = await exportPKCS8(privateKey);
   const publicKeyPem = await exportSPKI(publicKey);
   const token = await createPartnerStaffAssertion(principal, privateKeyPem);
@@ -38,7 +38,7 @@ test("Partner Network staff assertion is signed, audience-bound and short-lived"
 });
 
 test("Partner Network staff assertion refuses non-Super Admin and incomplete principals", async () => {
-  const { privateKey } = await generateKeyPair("RS256");
+  const { privateKey } = await generateKeyPair("RS256", { extractable: true });
   const privateKeyPem = await exportPKCS8(privateKey);
   assert.equal(await createPartnerStaffAssertion({ ...principal, roles: ["finance"] }, privateKeyPem), null);
   assert.equal(await createPartnerStaffAssertion({ ...principal, organisationId: undefined }, privateKeyPem), null);
