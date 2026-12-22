@@ -35,9 +35,11 @@ export function parsePartnerStaffActionBody(value: unknown): PartnerStaffActionB
 }
 
 /**
- * Server-only proxy factory. Keep this router unmounted until the Platform
- * endpoint contract, feature-gate policy and service-binding path are approved.
- * Browser input supplies an action only; identity is taken from req.principal.
+ * Server-only proxy factory. Private Super Admin review is permitted while the
+ * public Partner Network portal is disabled; partner-facing actions stay gated.
+ * Keep this router unmounted until the Platform endpoint contract and private
+ * service-binding path are approved. Browser input supplies an action only;
+ * identity is taken from req.principal.
  */
 export function createPartnerStaffActionsProxyRouter(options: {
   platformFetch?: typeof fetch;
