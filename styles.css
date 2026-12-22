@@ -704,3 +704,35 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
     bottom: 14px !important;
   }
 }
+
+/* Mobile header polish: prevent the fixed shortcut pair from covering the open menu. */
+@media(max-width:640px){
+  .site-header:has(> .nav.open) .header-shortcuts{
+    opacity:0!important;
+    visibility:hidden!important;
+    pointer-events:none!important;
+    transform:translate(-50%,-8px)!important;
+  }
+  .site-header .nav{
+    padding:8px 6% max(16px,env(safe-area-inset-bottom));
+    gap:0;
+  }
+  .site-header .nav>a:not(.nav-feature):not(.nav-cta){
+    min-height:46px;
+    padding:10px 0;
+    display:flex;
+    align-items:center;
+  }
+  .site-header .nav .nav-feature.nav-store,
+  .site-header .nav .nav-feature.nav-digital{
+    min-height:46px;
+    margin-top:7px;
+    padding:0 15px;
+    border-radius:8px;
+  }
+  .site-header .nav .nav-cta{
+    min-height:44px;
+    margin-top:8px;
+    padding:10px 14px;
+  }
+}
