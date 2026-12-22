@@ -8,7 +8,7 @@
   const safeHttps=value=>{try{const u=new URL(String(value||""),location.href);return u.protocol==="https:"?u.href:""}catch{return ""}};
   const driveId=value=>{try{const u=new URL(String(value||""));return /(^|\.)drive\.google\.com$/i.test(u.hostname)?(u.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||u.searchParams.get("id")||""):""}catch{return ""}};
   const mediaUrl=value=>{const u=safeHttps(value);if(!u)return "";const id=driveId(u);return id?"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w2000":u};
-  const videoUrl=value=>{const u=safeHttps(value);if(!u)return "";const id=driveId(u);if(id)return "https://drive.google.com/file/d/"+encodeURIComponent(id)+"/preview?autoplay=1&mute=1";return /\.(mp4|webm|ogg|mov)(?:[?#]|$)/i.test(u)?u:""};
+  const videoUrl=value=>{const u=safeHttps(value);if(!u)return "";const id=driveId(u);if(id)return "https://drive.google.com/file/d/"+encodeURIComponent(id)+"/preview?mute=1";return /\.(mp4|webm|ogg|mov)(?:[?#]|$)/i.test(u)?u:""};
   const make=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n};
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   let sequence=[],active=0,timer=0,observer=null,hidden=false;
