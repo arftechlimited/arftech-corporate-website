@@ -240,6 +240,7 @@
     if (document.querySelector("#arf-global-notification-launcher")) return;
     const button = document.createElement("button");
     button.id = "arf-global-notification-launcher";
+    button.dataset.arfNotificationLauncher = "true";
     button.type = "button"; button.className = "customer-notification-bell arf-global-notification-launcher";
     button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-controls", "arf-global-notifications-dialog"); button.setAttribute("aria-label", "Open notifications");
     button.innerHTML = '<span aria-hidden="true">🔔</span><span>Notification</span><span class="customer-notification-count" hidden>0</span>';
