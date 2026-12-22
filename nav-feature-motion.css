@@ -417,3 +417,35 @@ main > .header-shortcuts .header-shortcut svg{
     height:17px;
   }
 }
+
+/* Compact mobile homepage shortcuts: keep the brand header and promo copy unobstructed. */
+@media(max-width:640px){
+  main > .header-shortcuts{
+    position:sticky;top:4px;z-index:20;
+    width:min(390px,calc(100% - 28px));
+    margin:5px auto 8px;padding:0;gap:7px;
+  }
+  main > .header-shortcuts .header-shortcut,
+  main > .header-shortcuts .header-shortcut-digital{
+    min-height:40px;height:40px;padding:6px 25px;
+    border-radius:9px;font-size:11px;line-height:1.1;
+    box-shadow:0 3px 9px rgba(0,0,0,.14);
+    animation:none;
+  }
+  main > .header-shortcuts .header-shortcut svg{
+    left:8px;width:15px;height:15px;
+  }
+  main > .header-shortcuts .header-shortcut:before,
+  main > .header-shortcuts .header-shortcut-digital:before{animation:none}
+  main#main-content > .hero{padding-top:18px}
+  main#main-content > .hero .promo-slide{padding-top:0}
+  main#main-content > .hero .promo-copy .eyebrow{margin-bottom:12px}
+  main#main-content > .hero .promo-overline{margin:8px 0 14px}
+  main#main-content > .hero .hero-lead{margin:16px 0 18px}
+}
+@media(max-width:360px){
+  main > .header-shortcuts{width:calc(100% - 22px);gap:5px}
+  main > .header-shortcuts .header-shortcut,
+  main > .header-shortcuts .header-shortcut-digital{min-height:37px;height:37px;padding-inline:21px;font-size:10px}
+  main > .header-shortcuts .header-shortcut svg{left:7px;width:14px;height:14px}
+}
