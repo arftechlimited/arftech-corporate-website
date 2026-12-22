@@ -121,8 +121,7 @@ async function loadCustomerNotifications() {
     const enabled = document.querySelector("#customer-notifications-enabled");
     if (enabled && !customerNotificationPreferenceSaving) {
       enabled.checked = preferences.preferences?.marketing_email_opt_in === true &&
-        preferences.preferences?.marketing_in_app_opt_in === true &&
-        preferences.preferences?.marketing_push_opt_in === true;
+        preferences.preferences?.marketing_in_app_opt_in === true;
     }
   } catch {
     if (list && !list.children.length) {
@@ -167,6 +166,54 @@ if (location.hash === "#customer-notifications") {
   window.setTimeout(openWhenSignedIn, 0);
 }
 
+function customerPushApplicationKey(value) {
+  const base64 = String(value).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(value).length + 3) % 4);
+  return Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+}
+async function enableCustomerPushNotifications() {
+  if (!window.isSecureContext || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    throw new Error("This browser cannot receive device notifications. Your account inbox can still be used.");
+  }
+  let permission = Notification.permission;
+  if (permission === "default") permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Allow notifications in your browser settings to receive device alerts. Your account inbox remains available.");
+  const keyResponse = await fetch(PLATFORM_API_URL + "/api/customer/notifications/push-public-key", { cache: "no-store" });
+  if (!keyResponse.ok) throw new Error("Device notifications are temporarily unavailable. Your account inbox remains enabled.");
+  const keyData = await keyResponse.json();
+  if (!keyData.public_key) throw new Error("Device notifications are not configured yet. Your account inbox remains enabled.");
+  const registration = await navigator.serviceWorker.ready;
+  if (!registration.pushManager) throw new Error("This device does not support push notifications. Your account inbox remains available.");
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) subscription = await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: customerPushApplicationKey(keyData.public_key),
+  });
+  await customerRequest("/api/customer/notifications/preferences", {
+    method: "PUT", body: { marketing_push_opt_in: true },
+  });
+  try {
+    await customerRequest("/api/customer/notifications/push-subscription", {
+      method: "POST", body: subscription.toJSON(),
+    });
+  } catch (error) {
+    await customerRequest("/api/customer/notifications/preferences", {
+      method: "PUT", body: { marketing_push_opt_in: false },
+    }).catch(() => {});
+    throw error;
+  }
+  return true;
+}
+async function disableCustomerPushNotifications() {
+  if (!("serviceWorker" in navigator)) return;
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager?.getSubscription();
+  if (!subscription) return;
+  await customerRequest("/api/customer/notifications/push-subscription", {
+    method: "DELETE", body: subscription.toJSON(),
+  }).catch(() => {});
+  await subscription.unsubscribe().catch(() => {});
+}
+
 document.querySelector("#customer-notifications-enabled")?.addEventListener("change", async (event) => {
   const input = event.currentTarget;
   const enabled = input.checked;
@@ -179,23 +226,21 @@ document.querySelector("#customer-notifications-enabled")?.addEventListener("cha
       await customerRequest("/api/customer/notifications/preferences", {
         method: "PUT", body: { marketing_email_opt_in: true, marketing_in_app_opt_in: true },
       });
+      let pushWarning = "";
       try {
         await enableCustomerPushNotifications();
       } catch (error) {
-        await customerRequest("/api/customer/notifications/preferences", {
-          method: "PUT", body: { marketing_email_opt_in: false, marketing_in_app_opt_in: false },
-        }).catch(() => {});
-        throw error;
+        pushWarning = error?.message || "Account notifications are enabled; device alerts need browser permission.";
       }
+      showSectionNote("#customer-notification-preference-note", pushWarning || "Notifications are enabled.", pushWarning ? "warning" : "success");
     } else {
       await disableCustomerPushNotifications();
       await customerRequest("/api/customer/notifications/preferences", {
-        method: "PUT", body: { marketing_email_opt_in: false, marketing_in_app_opt_in: false },
+        method: "PUT", body: { marketing_email_opt_in: false, marketing_in_app_opt_in: false, marketing_push_opt_in: false },
       });
     }
-    showSectionNote("#customer-notification-preference-note", enabled
-      ? "Notifications are enabled."
-      : "Promotional notifications are turned off. Important account notices remain available.");
+    if (!enabled) showSectionNote("#customer-notification-preference-note",
+      "Promotional notifications are turned off. Important account notices remain available.");
   } catch (error) {
     input.checked = !enabled;
     showSectionNote("#customer-notification-preference-note",
