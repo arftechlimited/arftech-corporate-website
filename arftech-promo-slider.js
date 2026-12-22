@@ -51,12 +51,6 @@
     body.textContent = String(post.body || '');
     copy.append(eyebrow, heading);
     if (post.body) copy.append(body);
-    if (post.buttonLabel && safeLink(post.destinationUrl)) {
-      const cta = document.createElement('span');
-      cta.className = 'button button-primary promo-managed-cta';
-      cta.textContent = String(post.buttonLabel);
-      copy.append(cta);
-    }
     panel.append(media, copy);
     const destination = safeLink(post.destinationUrl);
     if (destination) {
