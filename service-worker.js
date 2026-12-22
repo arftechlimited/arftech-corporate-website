@@ -3,8 +3,8 @@
  * Never cache HTML, authentication, Wallet, checkout, orders, APIs or transaction data.
  * Cache only same-origin static assets and the non-sensitive offline notice.
  */
-const SHELL_CACHE = "arftech-pwa-shell-v4";
-const ASSET_CACHE = "arftech-pwa-assets-v5";
+const SHELL_CACHE = "arftech-pwa-shell-v5";
+const ASSET_CACHE = "arftech-pwa-assets-v6";
 const OFFLINE_PAGE = "/offline.html";
 const ASSET_TIMEOUT_MS = 3500;
 const MAX_ASSET_ENTRIES = 80;
@@ -27,6 +27,21 @@ self.addEventListener("activate", (event) => {
         (key.startsWith("arftech-pwa-assets-") && key !== ASSET_CACHE))
       .map((key) => caches.delete(key)));
     await self.clients.claim();
+
+    // Replace an already-open homepage after a new deployment activates.
+    // Do not reload customer account, checkout, wallet or order pages.
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    await Promise.all(windows.map(async (client) => {
+      try {
+        const page = new URL(client.url);
+        if (page.origin === self.location.origin &&
+            (page.pathname === "/" || page.pathname === "/index.html")) {
+          await client.navigate(client.url);
+        }
+      } catch {
+        // A closed or navigating tab should not block service-worker activation.
+      }
+    }));
   })());
 });
 
