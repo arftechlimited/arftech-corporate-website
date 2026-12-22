@@ -1,0 +1,28 @@
+name: Store promotional video audio safety
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "store-promotions.js"
+      - "tests/store-promotional-video-audio.test.js"
+      - ".github/workflows/store-promotional-video-audio.yml"
+  push:
+    branches: [main]
+    paths:
+      - "store-promotions.js"
+      - "tests/store-promotional-video-audio.test.js"
+      - ".github/workflows/store-promotional-video-audio.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  promotional-video-audio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check promotional video audio safeguards
+        run: node --test tests/store-promotional-video-audio.test.js
