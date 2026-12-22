@@ -38,7 +38,9 @@ export async function createPartnerStaffAssertion(
     return await new SignJWT({
       purpose: PARTNER_STAFF_ASSERTION_PURPOSE,
       organisation_id: principal.organisationId,
-      roles: principal.roles,
+      // The Platform API only needs proof of the approved first-release role.
+      // Do not propagate unrelated Command Centre roles into this assertion.
+      roles: ["super_admin"],
     })
       .setProtectedHeader({ alg: "RS256", typ: "JWT" })
       .setIssuer(PARTNER_STAFF_ASSERTION_ISSUER)
