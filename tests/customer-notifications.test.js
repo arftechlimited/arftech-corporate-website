@@ -13,8 +13,8 @@ test("signed-in customer dashboard provides a notification bell, inbox and email
   for (const marker of ['id="customer-notification-bell"', 'id="customer-notifications"', 'id="customer-notification-list"', 'id="customer-notifications-enabled"', 'id="customer-notification-read-all"']) {
     assert.ok(account.includes(marker), "missing " + marker);
   }
-  assert.match(account, /customer-notifications\.css\\?v=20261222d/);
-  assert.match(account, /account-live-20261203a\.js\\?v=20261222h/);
+  assert.match(account, /customer-notifications\.css\?v=20261222d/);
+  assert.match(account, /account-live-20261203a\.js\?v=20261222h/);
 });
 
 test("notification inbox uses authenticated customer endpoints and customer-owned read actions", () => {
@@ -35,7 +35,7 @@ test("one notification preference is explicit and persisted through the API", ()
 
 test("notification content is rendered as text and action links are restricted to same-origin paths", () => {
   assert.match(script, /title\.textContent = String\(item\.title/);
-  assert.match(script, /body\.textContent = String\(item\.body/);
+  assert.match(script, /body\.textContent = bodyText\.replace/);
   assert.match(script, /item\.action_url\.startsWith\("\/"\) && !item\.action_url\.startsWith\("\/\/"\)/);
   assert.doesNotMatch(script, /innerHTML\s*=.*item\.(title|body|action_url)/);
 });
