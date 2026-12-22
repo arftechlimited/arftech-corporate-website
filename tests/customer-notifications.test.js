@@ -28,9 +28,9 @@ test("notification inbox uses authenticated customer endpoints and customer-owne
 
 test("one notification preference is explicit and persisted through the API", () => {
   assert.match(script, /body: \{ marketing_email_opt_in: true, marketing_in_app_opt_in: true \}/);
-  assert.match(script, /input\.checked = previous/);
+  assert.match(script, /input\.checked = !enabled/);
   assert.match(account, /Enable notifications/);
-  assert.match(account, /Account and essential service notifications remain available/);
+  assert.match(account, /Important account and transaction notices remain available/);
 });
 
 test("notification content is rendered as text and action links are restricted to same-origin paths", () => {
@@ -43,7 +43,8 @@ test("notification content is rendered as text and action links are restricted t
 test("notification inbox has compact mobile and dark-theme styling", () => {
   assert.match(css, /@media\(max-width:520px\)/);
   assert.match(css, /html\[data-arf-theme="dark"\]/);
-  assert.match(css, /\.customer-notification-card\.is-unread/);\n  assert.match(css, /\.customer-notifications-section::backdrop/);
+  assert.match(css, /\.customer-notification-card\.is-unread/);
+  assert.match(css, /\.customer-notifications-section::backdrop/);
 });
 
 test("notification modal and unified opt-out preserve essential account notices", () => {
