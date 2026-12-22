@@ -513,3 +513,12 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
  .promo-slide-managed{padding-left:5%;padding-right:5%}
  .promo-managed-copy h2{font-size:30px}
 }
+
+
+/* Clean homepage promotional layout: remove legacy CTA spacing and lift content. */
+.promo-slide{padding-top:72px}
+.promo-slide-brand .hero-footnote{margin-top:52px}
+@media(max-width:640px){
+  .promo-slide{padding-top:48px}
+  .promo-slide-brand .hero-footnote{margin-top:38px}
+}
