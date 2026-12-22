@@ -33,6 +33,6 @@ test("every published Store product card gets a product-specific WhatsApp suppor
   assert.match(storeStyles, /\.store-product-whatsapp/);
   assert.match(store, /class=\"store-product-whatsapp\"[^>]*><svg/);
   assert.doesNotMatch(store, /class=\"store-product-whatsapp\"[^>]*>[\\s\\S]*?<span>WhatsApp<\\/span>/);
-  assert.match(storePage, /store\.js\?v=20261222-whatsapp-support/);
+  assert.match(storePage, /store\.js\?v=20261222-whatsapp-icon-only/);
   assert.match(storePage, /customer-notifications-global\.js/);
 });
