@@ -251,5 +251,19 @@
       header.insertBefore(button, anchor || null);
     }
   }
-  if (document.querySelector(".site-header")) addLauncher();
+  if (document.querySelector(".site-header")) {
+    addLauncher();
+    // Seed and load account inbox notices automatically for signed-in customers.
+    // Guests are left alone; no push permission is requested.
+    void (async () => {
+      try {
+        await initAuth();
+        const token = await auth.getJWTToken();
+        if (typeof token === "string" && token) {
+          if (!dialog) buildDialog();
+          await load();
+        }
+      } catch { /* Sign-in is optional on public pages. */ }
+    })();
+  }
 })();
