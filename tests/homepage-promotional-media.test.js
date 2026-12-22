@@ -2,11 +2,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
 
-const homepageSlider = fs.readFileSync("arftech-promo-slider.js", "utf8");
-const homepageStyles = fs.readFileSync("styles.css", "utf8");
-const commandCentreApp = fs.readFileSync("command-centre/web/app.js", "utf8");
-const commandCentreStyles = fs.readFileSync("command-centre/web/styles.css", "utf8");
+const homepageSlider = fs.readFileSync(path.join(root, "arftech-promo-slider.js"), "utf8");
+const homepageStyles = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+const commandCentreApp = fs.readFileSync(path.join(root, "command-centre/web/app.js"), "utf8");
+const commandCentreStyles = fs.readFileSync(path.join(root, "command-centre/web/styles.css"), "utf8");
 
 test("homepage promotional media resolves Google Drive share links to playable media URLs", () => {
   assert.ok(homepageSlider.includes("drive.google.com/uc?export=download&id="));
