@@ -240,8 +240,6 @@ test("customer account and Unique Services page copy is translated in every supp
     "Loading verified balance…",
     "Posted transactions",
     "Figures update from your authenticated ARFTECH account. Money in/out reflects the transaction records loaded for this view, not an all-time accounting statement.",
-    "Purchase MTN, Airtel, Glo or 9mobile airtime using your available ARFTECH Wallet balance. Check the phone number before confirming.",
-    "View current MTN, Airtel, Glo and 9mobile data bundles and their live prices. Catalogue retrieval does not use wallet funds.",
     "Find the service you need. You will review details before any purchase.",
     "More ways to move.",
     "Travel, dining, learning and local services — thoughtfully connected in one place.",
@@ -284,4 +282,19 @@ test("customer pages load refreshed shared language and theme assets", async () 
     assert.match(html, /arftech-preferences\.css\?v=20261220c/, path + " loads refreshed preference styles");
     assert.ok(html.includes("arftech-preferences.js?v=20261220e"), path + " loads refreshed preference translations");
   }
+});
+
+
+test("airtime and data sections omit explanatory copy without removing purchase controls", () => {
+  assert.doesNotMatch(account, /Buy mobile airtime/);
+  assert.doesNotMatch(account, /Purchase MTN, Airtel, Glo or 9mobile airtime using your available ARFTECH Wallet balance/);
+  assert.doesNotMatch(account, /View current MTN, Airtel, Glo and 9mobile data bundles and their live prices/);
+  assert.doesNotMatch(account, /Choose a network to browse its current plans/);
+  assert.match(account, /id="airtime-purchase-form"/);
+  assert.match(account, /id="data-catalogue-panel"/);
+  assert.match(account, /id="data-purchase"/);
+  assert.match(account, /id="airtime-purchase"/);
+  assert.doesNotMatch(serviceCentre, /Choose MTN, Airtel, Glo or 9mobile to browse approved Regular data plans/);
+  assert.match(serviceCentre, /if\(key==="airtime"\)/);
+  assert.match(serviceCentre, /else if\(key==="data"\)/);
 });
