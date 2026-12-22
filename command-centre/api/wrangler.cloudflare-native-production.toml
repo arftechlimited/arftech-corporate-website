@@ -34,5 +34,3 @@ not_found_handling = "single-page-application"
 EMAIL_FROM = "notifications@mail.arftech.com.ng"
 PROMOTIONAL_MEDIA_PUBLIC_BASE_URL = "https://media.arftech.com.ng"
 
-[triggers]
-crons = ["*/5 * * * *"]
