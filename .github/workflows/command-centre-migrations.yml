@@ -90,7 +90,8 @@ jobs:
             if (history.rows[0].count !== 90) throw new Error(`Expected 90 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
-                to_regclass('public.organisations') IS NOT NULL
+                to_regclass('public.promotional_campaign_outbox') IS NOT NULL
+                AND to_regclass('public.organisations') IS NOT NULL
                 AND to_regclass('public.projects') IS NOT NULL
                 AND to_regclass('public.finance_budgets') IS NOT NULL
                 AND to_regclass('public.staff_profiles') IS NOT NULL
