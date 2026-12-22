@@ -69,7 +69,7 @@
       const img=make("img");img.src=item.source;img.alt=item.product?item.name:item.alt||item.title;img.loading="eager";img.decoding="async";img.fetchPriority="high";img.referrerPolicy="no-referrer";img.style.objectFit=item.product?"contain":(item.fit||"cover");img.addEventListener("error",advance,{once:true});visual.append(img);
     }else if(item.type==="video"){
       if(/drive\.google\.com\/file\/d\/[^/]+\/preview/i.test(item.source)){
-        const frame=make("iframe");frame.src=item.source;frame.title=(item.name||item.title||"ARFTECH showcase video")+" — Google Drive";frame.allow="autoplay; fullscreen";frame.allowFullscreen=true;frame.loading="eager";visual.append(frame);
+        const frame=make("iframe");frame.src=item.source;frame.title=(item.name||item.title||"ARFTECH showcase video")+" — Google Drive";frame.allow="fullscreen";frame.allowFullscreen=true;frame.loading="eager";visual.append(frame);
       }else{
         const v=make("video");v.src=item.source;v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;v.loop=true;v.controls=false;v.preload="auto";v.setAttribute("aria-label",item.name||item.title||"ARFTECH showcase video");v.addEventListener("error",advance,{once:true});visual.append(v);
       }
@@ -88,7 +88,7 @@
       const openDestination=()=>{window.location.href=destination;};
       slide.addEventListener("click",event=>{if(event.target.closest("a,button"))return;openDestination();});
       slide.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openDestination();}});
-      if(item.type==="video"){
+      if(item.type==="video"&&!/drive\\.google\\.com\\/file\\/d\\/[^/]+\\/preview/i.test(item.source)){
         const tap=make("button","store-promo-tap-target");
         tap.type="button";tap.setAttribute("aria-label",item.product?"View "+item.name+" product details":"Open featured promotion");
         tap.addEventListener("click",openDestination);
