@@ -109,7 +109,7 @@
         const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
         const copy=make("span");copy.append(make("strong",{},label));if(detail)copy.append(make("small",{},detail));button.append(copy);
-        const d=dialog(key+"-service-dialog",key==="airtime"?"Airtime":key==="data"?"Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?""::key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
+        const d=dialog(key+"-service-dialog",key==="airtime"?"Airtime":key==="data"?"Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
         if(key==="airtime"){
           const section=$("#airtime-purchase");
           if(section)d.append(section);
