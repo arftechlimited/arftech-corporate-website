@@ -583,3 +583,81 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
     gap:8px!important;
   }
 }
+
+
+/* Homepage quick-access pair: match the supplied charcoal capsule reference. */
+.site-header .header-shortcuts{
+  display:flex!important;
+  position:fixed!important;
+  top:calc(76px + env(safe-area-inset-top))!important;
+  left:50%!important;
+  right:auto!important;
+  bottom:auto!important;
+  z-index:1100!important;
+  width:min(92vw,570px)!important;
+  margin:0!important;
+  padding:7px!important;
+  gap:8px!important;
+  align-items:stretch!important;
+  justify-content:stretch!important;
+  transform:translateX(-50%)!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+  border-radius:999px!important;
+  background:#343b36!important;
+  box-shadow:0 14px 32px rgba(0,0,0,.24)!important;
+}
+.site-header .header-shortcuts .header-shortcut{
+  display:flex!important;
+  flex:1 1 0!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:12px!important;
+  width:auto!important;
+  min-width:0!important;
+  min-height:54px!important;
+  padding:0 14px!important;
+  border:1px solid rgba(255,255,255,.22)!important;
+  border-radius:999px!important;
+  text-decoration:none!important;
+  font:700 17px/1.1 var(--sans)!important;
+  letter-spacing:.01em!important;
+  white-space:nowrap!important;
+  box-shadow:none!important;
+}
+.site-header .header-shortcuts .header-shortcut-store{
+  color:#06140c!important;
+  background:#00a651!important;
+  border-color:#00a651!important;
+}
+.site-header .header-shortcuts .header-shortcut-digital{
+  color:#fff!important;
+  background:#07110b!important;
+  border-color:rgba(255,255,255,.22)!important;
+}
+.site-header .header-shortcuts .header-shortcut span{
+  color:#06140c!important;
+  font-size:22px!important;
+  line-height:1!important;
+}
+.site-header .header-shortcuts .header-shortcut-digital span{color:#00c878!important}
+.site-header .header-shortcuts .header-shortcut:active{transform:translateY(1px)}
+@media(max-width:640px){
+  .site-header .header-shortcuts{
+    top:calc(76px + env(safe-area-inset-top))!important;
+    width:calc(100vw - 24px)!important;
+    max-width:570px!important;
+    gap:7px!important;
+    padding:6px!important;
+  }
+  .site-header .header-shortcuts .header-shortcut{
+    min-height:52px!important;
+    padding:0 9px!important;
+    gap:8px!important;
+    font-size:clamp(14px,4.2vw,17px)!important;
+  }
+  .site-header .header-shortcuts .header-shortcut span{font-size:20px!important}
+}
+@media(max-width:360px){
+  .site-header .header-shortcuts .header-shortcut{font-size:13px!important;gap:5px!important}
+}
