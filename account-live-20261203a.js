@@ -38,7 +38,6 @@ function showView(name) {
   document.querySelector("#signin-view").hidden = name !== "signin";
   document.querySelector("#session-restore-view").hidden = name !== "restoring";
   showNote("");
-}
   if (name === "signed-in") void loadCustomerNotifications();
 }
 function reportError(error) {
