@@ -49,6 +49,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "OIDC_REDIRECT_URI",
         "OIDC_POST_LOGIN_REDIRECT_URL",
         "OIDC_TRANSACTION_ENCRYPTION_KEY",
+        "PARTNER_STAFF_ASSERTION_PRIVATE_KEY",
         "RUNTIME_DIAGNOSTICS",
         "EMAIL_FROM",
         "RESEND_API_KEY",
