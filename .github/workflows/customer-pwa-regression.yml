@@ -10,6 +10,9 @@ on:
       - "service-worker.js"
       - "manifest.webmanifest"
       - "tests/standard-theme-android-pwa.test.js"
+      - "account-live-20261203a.js"
+      - "customer-notifications.css"
+      - "tests/customer-notifications.test.js"
       - ".github/workflows/customer-pwa-regression.yml"
   push:
     branches: ["main"]
@@ -37,4 +40,4 @@ jobs:
         with:
           node-version: "22"
       - name: Run PWA regression tests
-        run: node --test tests/standard-theme-android-pwa.test.js
+        run: node --test tests/standard-theme-android-pwa.test.js tests/customer-notifications.test.js
