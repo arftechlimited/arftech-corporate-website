@@ -58,8 +58,9 @@ test("Partner Network staff proxy signs authenticated identity and forwards only
   let calls = 0;
   const router = createPartnerStaffActionsProxyRouter({
     privateKeyPem,
-    platformFetch: async (request) => {
+    platformFetch: async (input) => {
       calls += 1;
+      const request = new Request(input);
       assert.equal(request.method, "POST");
       assert.equal(new URL(request.url).pathname, "/api/internal/partner-network/staff-actions");
       const token = request.headers.get("x-arftech-partner-staff-assertion");
