@@ -30,3 +30,5 @@ html[data-arf-theme="dark"] .customer-notifications-section,html[data-arf-theme=
 html[data-arf-theme="dark"] .customer-notification-card h3,html[data-arf-theme="dark"] .customer-notification-preferences label{color:#e5f0e8}
 html[data-arf-theme="dark"] .customer-notification-card p,html[data-arf-theme="dark"] .customer-notifications-heading p,html[data-arf-theme="dark"] .customer-notification-preferences p{color:#b1c0b5}
 html[data-arf-theme="dark"] .customer-notification-empty{border-color:#34463a;color:#b1c0b5}
+
+.customer-notification-preferences label+label{margin-top:9px}

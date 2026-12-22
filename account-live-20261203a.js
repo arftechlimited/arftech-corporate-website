@@ -119,6 +119,8 @@ async function loadCustomerNotifications() {
     if (email && !customerNotificationPreferenceSaving) email.checked = preferences.preferences?.marketing_email_opt_in === true;
     const inApp = document.querySelector("#customer-marketing-in-app");
     if (inApp && !customerNotificationPreferenceSaving) inApp.checked = preferences.preferences?.marketing_in_app_opt_in === true;
+    const push = document.querySelector("#customer-marketing-push");
+    if (push && !customerNotificationPreferenceSaving) push.checked = preferences.preferences?.marketing_push_opt_in === true;
   } catch {
     if (list && !list.children.length) {
       const message = document.createElement("p");
@@ -174,6 +176,95 @@ document.querySelector("#customer-marketing-in-app")?.addEventListener("change",
     showSectionNote("#customer-notification-preference-note", error.message || "Your in-app preference could not be saved.", "error");
   } finally {
     input.disabled = false; customerNotificationPreferenceSaving = false;
+  }
+});
+
+
+function decodeVapidPublicKey(value) {
+  const normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+  const raw = atob(padded);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+async function enableCustomerPushNotifications() {
+  if (!window.isSecureContext || !('serviceWorker' in navigator) ||
+      !('PushManager' in window) || !('Notification' in window)) {
+    throw new Error('Push notifications are not supported by this browser or connection.');
+  }
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    throw new Error(permission === 'denied'
+      ? 'Notifications are blocked in your browser settings. Allow them there before enabling promotional push.'
+      : 'Notification permission was not granted.');
+  }
+  const config = await customerRequest('/api/customer/notifications/push-public-key');
+  if (typeof config.public_key !== 'string' || !config.public_key) {
+    throw new Error('Push notifications are not configured yet. Please try again later.');
+  }
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: decodeVapidPublicKey(config.public_key),
+    });
+  }
+  await customerRequest('/api/customer/notifications/preferences', {
+    method: 'PUT', body: { marketing_push_opt_in: true },
+  });
+  try {
+    await customerRequest('/api/customer/notifications/push-subscription', {
+      method: 'POST', body: subscription.toJSON(),
+    });
+  } catch (error) {
+    await customerRequest('/api/customer/notifications/preferences', {
+      method: 'PUT', body: { marketing_push_opt_in: false },
+    }).catch(() => {});
+    await subscription.unsubscribe().catch(() => {});
+    throw error;
+  }
+}
+
+async function disableCustomerPushNotifications() {
+  if ('serviceWorker' in navigator) {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (subscription) {
+      const payload = subscription.toJSON();
+      await customerRequest('/api/customer/notifications/push-subscription', {
+        method: 'DELETE', body: payload,
+      });
+      await subscription.unsubscribe().catch(() => {});
+    }
+  }
+  await customerRequest('/api/customer/notifications/preferences', {
+    method: 'PUT', body: { marketing_push_opt_in: false },
+  });
+}
+
+document.querySelector('#customer-marketing-push')?.addEventListener('change', async (event) => {
+  const input = event.currentTarget;
+  const enabled = input.checked;
+  input.disabled = true;
+  customerNotificationPreferenceSaving = true;
+  showSectionNote('#customer-notification-preference-note',
+    enabled ? 'Requesting permission and setting up this device…' : 'Turning off promotional push notifications…');
+  try {
+    if (enabled) await enableCustomerPushNotifications();
+    else await disableCustomerPushNotifications();
+    showSectionNote('#customer-notification-preference-note', enabled
+      ? 'Promotional push notifications are enabled on this device.'
+      : 'Promotional push notifications are turned off.');
+  } catch (error) {
+    input.checked = !enabled;
+    showSectionNote('#customer-notification-preference-note',
+      error?.message || 'Your push notification preference could not be saved.', 'error');
+  } finally {
+    input.disabled = false;
+    customerNotificationPreferenceSaving = false;
   }
 });
 
