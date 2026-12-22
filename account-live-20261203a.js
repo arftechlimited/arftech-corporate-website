@@ -80,8 +80,14 @@ function renderCustomerNotifications(items) {
     date.textContent = created && !Number.isNaN(created.getTime()) ? created.toLocaleString() : "";
     top.append(category, date);
     const title = document.createElement("h3"); title.textContent = String(item.title || "ARFTECH update");
-    const body = document.createElement("p"); body.textContent = String(item.body || "");
+    const bodyText = String(item.body || "");
+    const body = document.createElement("p"); body.textContent = bodyText.replace("https://wa.me/message/EKTTW3QR2TYYC1", "").trim();
     card.append(top, title, body);
+    if (bodyText.includes("https://wa.me/message/EKTTW3QR2TYYC1")) {
+      const support = document.createElement("a"); support.className = "customer-notification-support-link";
+      support.href = "https://wa.me/message/EKTTW3QR2TYYC1"; support.target = "_blank"; support.rel = "noopener noreferrer";
+      support.textContent = "Contact Customer Support on WhatsApp"; card.append(support);
+    }
     const actions = document.createElement("div"); actions.className = "customer-notification-actions";
     if (typeof item.action_url === "string" && item.action_url.startsWith("/") && !item.action_url.startsWith("//")) {
       const open = document.createElement("a"); open.href = item.action_url; open.textContent = "View details"; actions.append(open);
