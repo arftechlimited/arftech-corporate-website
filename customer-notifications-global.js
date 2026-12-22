@@ -217,8 +217,8 @@
     button.addEventListener("click", open);
     const header = document.querySelector(".site-header");
     if (header) {
-      const menu = header.querySelector(".menu-toggle");
-      header.insertBefore(button, menu || null);
+      const anchor = header.querySelector(".header-shortcuts") || header.querySelector(".menu-toggle");
+      header.insertBefore(button, anchor || null);
     }
   }
   if (document.querySelector(".site-header")) addLauncher();
