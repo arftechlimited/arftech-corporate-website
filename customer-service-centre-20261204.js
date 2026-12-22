@@ -7,7 +7,8 @@
     d=make("dialog",{id,class:"customer-service-dialog","aria-labelledby":id+"-title"});
     const head=make("div",{class:"customer-dialog-head"});
     const copy=make("div");
-    copy.append(make("span",{class:"dash-eyebrow"},"ARFTECH CUSTOMER SERVICES"),make("h2",{id:id+"-title"},title),make("p",{},subtitle));
+    copy.append(make("span",{class:"dash-eyebrow"},"ARFTECH CUSTOMER SERVICES"),make("h2",{id:id+"-title"},title));
+    if(subtitle)copy.append(make("p",{},subtitle));
     const close=make("button",{type:"button",class:"customer-dialog-close","aria-label":"Close dialog"},"×");
     close.addEventListener("click",()=>d.close());
     head.append(copy,close);d.append(head);
@@ -108,7 +109,7 @@
         const button=make("button",{type:"button",class:"customer-service-launch","aria-haspopup":"dialog","aria-controls":key+"-service-dialog"});
         button.append(make("span",{class:"launch-icon","aria-hidden":"true"},icon));
         const copy=make("span");copy.append(make("strong",{},label));if(detail)copy.append(make("small",{},detail));button.append(copy);
-        const d=dialog(key+"-service-dialog",key==="airtime"?"Buy mobile airtime":key==="data"?"Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"Choose MTN, Airtel, Glo or 9mobile to browse approved Regular data plans and review your purchase.":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
+        const d=dialog(key+"-service-dialog",key==="airtime"?"Airtime":key==="data"?"Cheaper Data":key==="utility"?"Utility services":key==="education"?"Education services":key+" services",key==="airtime"?"Select a network and enter the recipient and amount.":key==="data"?"":key==="utility"?"Electricity and cable TV self-service options.":key==="education"?"Education PINs and other supported education products.":"Choose a self-service option or submit a request for an assisted identity service.");
         if(key==="airtime"){
           const section=$("#airtime-purchase");
           if(section)d.append(section);

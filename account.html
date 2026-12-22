@@ -310,8 +310,6 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 <div class="dash-stat"><span>Wallet activity</span><strong id="wallet-transaction-count">—</strong><small>Posted transactions</small><p id="wallet-note" class="account-note" role="status" aria-live="polite"></p></div>
 </div>
 <section class="dash-section" id="airtime-purchase">
-<div class="dash-section-head"><h3 style="font-size:1rem;margin:8px 0">Buy mobile airtime</h3></div>
-<p class="account-legal" style="margin:0 0 14px">Purchase MTN, Airtel, Glo or 9mobile airtime using your available ARFTECH Wallet balance. Check the phone number before confirming.</p>
 <form id="airtime-purchase-form" class="account-form airtime-quickbuy-form" style="border:1px solid var(--dash-line);border-radius:14px;padding:18px">
   <span class="field-label" id="airtime-network-label">1. Choose your network</span>
   <div class="airtime-network-picker" role="radiogroup" aria-labelledby="airtime-network-label">
@@ -362,7 +360,6 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 </section>
 <section class="dash-section" id="data-purchase">
 <div class="dash-section-head"><h3 style="font-size:1rem;margin:8px 0">Buy mobile data</h3></div>
-<p class="account-legal" style="margin:0 0 14px">View current MTN, Airtel, Glo and 9mobile data bundles and their live prices. Catalogue retrieval does not use wallet funds.</p>
 <div id="data-catalogue-panel" style="border:1px solid var(--dash-line);border-radius:14px;padding:18px">
 <label for="data-mobile" style="display:block;font-size:.86rem;font-weight:700;color:#445249;margin-bottom:10px">Recipient phone number</label>
 <input id="data-mobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" pattern="0[789][0-9]{9}" placeholder="08012345678" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--dash-line);border-radius:9px;font:inherit">
@@ -372,7 +369,6 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 <button id="data-plans-refresh" class="signout" type="button" style="margin-top:16px">Refresh all networks</button>
 <p id="data-catalogue-note" class="account-note" role="status" aria-live="polite">Data catalogues load when you open this section.</p>
 </div>
-<p class="account-legal">Choose a network to browse its current plans. Select a plan to purchase securely with your ARFTECH Wallet. The provider price is checked again before checkout.</p>
 </section>
 
 
@@ -412,7 +408,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 </main>
 <footer class="footer"><p>Technology for what comes next.</p><div class="footer-bottom"><span>© <span id="year"></span> ARFTECH. All rights reserved.</span></div></footer>
 <script>document.getElementById('year').textContent=new Date().getFullYear();</script>
-<script type="module" src="account-live-20261203a.js?v=20261222a"></script><script type="module" src="account-experience-20261204.js?v=20261213e"></script><script type="module" src="customer-service-centre-20261204.js?v=20261220b"></script><script defer src="customer-my-activity-20261204.js?v=20261222a"></script><script defer src="account-dashboard-v6-20261212.js?v=20261212v6"></script><script type="module" src="account-data-experience.js?v=20261218b"></script><script type="module" src="account-airtime-quickbuy.js?v=20261218b"></script>
+<script type="module" src="account-live-20261203a.js?v=20261222a"></script><script type="module" src="account-experience-20261204.js?v=20261213e"></script><script type="module" src="customer-service-centre-20261204.js?v=20261222b"></script><script defer src="customer-my-activity-20261204.js?v=20261222a"></script><script defer src="account-dashboard-v6-20261212.js?v=20261212v6"></script><script type="module" src="account-data-experience.js?v=20261218b"></script><script type="module" src="account-airtime-quickbuy.js?v=20261218b"></script>
 <script defer src="arftech-account-loading.js?v=20261221c"></script>
   <script defer src="/arftech-pwa-install.js?v=20261220c"></script>
   <script defer src="/arftech-preferences.js?v=20261220e"></script>
