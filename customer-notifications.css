@@ -44,3 +44,6 @@ html[data-arf-theme="dark"] .customer-notification-close{background:#26392d;colo
 .arf-global-notifications .customer-notification-preference-note[data-state="error"]{color:#a32828}
 .arf-global-notifications .customer-notification-read-all[hidden]{display:none}
 @media(max-width:520px){.arf-global-notifications .customer-notifications-heading h2{font-size:1.08rem}}
+
+
+.customer-notification-support-link{display:inline-flex;align-items:center;gap:6px;margin:6px 0 10px;color:#008f46;font-size:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}.customer-notification-support-link:focus-visible{outline:2px solid #00a651;outline-offset:3px}
