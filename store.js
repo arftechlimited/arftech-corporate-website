@@ -53,6 +53,16 @@ function displayVideoUrl(value) {
   if (id) return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
   return /\.(mp4|webm|ogg)(?:[?#]|$)/i.test(String(value)) ? value : "";
 }
+function productWhatsAppSupportUrl(item) {
+  const name = String(item?.name || "a Store product").trim();
+  const id = String(item?.id || "").trim();
+  const productUrl = item?.id ? productShareUrl(item) : "https://arftech.com.ng/store.html";
+  const message = "Hello ARFTECH Customer Support, I would like to ask about " + name +
+    (id ? " (Product reference: " + id + ")" : "") +
+    ". Please assist me. Product link: " + productUrl;
+  return "https://wa.me/message/EKTTW3QR2TYYC1?text=" + encodeURIComponent(message);
+}
+
 function productShareUrl(item) {
   const url = new URL("/store/share/" + encodeURIComponent(String(item.id)), window.location.origin);
   url.searchParams.set("v", "2");
@@ -415,6 +425,7 @@ function renderStore(selectedCategory = "All categories") {
           <div class="store-product-inline-links">
             <button class="store-details-button" type="button" data-details-id="${escapeHTML(item.id)}" aria-label="View full product details for ${escapeHTML(item.name)}">Read more <span>↗</span></button>
             <button class="store-enquire-button" type="button" data-item-id="${escapeHTML(item.id)}">Make an enquiry <span>↗</span></button>
+            <a class="store-product-whatsapp" href="${escapeHTML(productWhatsAppSupportUrl(item))}" target="_blank" rel="noopener noreferrer" aria-label="Ask ARFTECH about ${escapeHTML(item.name)} on WhatsApp" title="Ask ARFTECH about this product on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 11.8a8.2 8.2 0 0 1-12.1 7.1L4 20l1.1-4A8.2 8.2 0 1 1 20.2 11.8Z"/><path d="M9 8.3c.2-.4.4-.4.7-.4h.5c.2 0 .4.1.5.4l.7 1.7c.1.2 0 .4-.1.6l-.5.6c-.2.2-.2.4 0 .7.5.9 1.2 1.5 2.1 1.9.2.1.4.1.6-.1l.7-.8c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5 0 .4-.2 1-.6 1.3-.4.4-1 .6-1.6.5-1-.1-2.2-.6-3.5-1.7-1.4-1.2-2.3-2.7-2.5-3.7-.2-.9.1-1.7.5-2.2Z"/></svg><span>WhatsApp</span></a>
           </div>
           <div class="store-product-bottom">
             <div class="store-product-price-delivery"><span class="store-product-price">${hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request"}</span>${freeDelivery ? '<span class="store-free-delivery" aria-label="Free delivery">FREE DELIVERY</span>' : ""}</div>

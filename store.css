@@ -618,3 +618,10 @@
 @media(prefers-reduced-motion:reduce){
  .store-promo-copy h1,.store-promo-copy h2{animation:none!important}
 }
+
+
+/* Direct product-to-support WhatsApp contact. */
+.store-product-whatsapp{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:5px 9px;border:1px solid rgba(0,166,81,.28);border-radius:5px;color:#087b42;background:#f1faf4;text-decoration:none;font:700 10px var(--sans);white-space:nowrap;touch-action:manipulation}
+.store-product-whatsapp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.store-product-whatsapp:hover{background:#e3f6e9;border-color:#00a651}
+.store-product-whatsapp:focus-visible{outline:3px solid rgba(0,166,81,.45);outline-offset:2px}
