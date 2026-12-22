@@ -1,11 +1,11 @@
-import { Router, type Request, type Response } from "express";
+import { Router, type Request, type Response as ExpressResponse } from "express";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import { createPartnerStaffAssertion } from "../security/partner-network-staff-assertion.js";
 
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const MAX_UPSTREAM_RESPONSE_BYTES = 1_048_576;
 
-async function readBoundedResponseText(response: Response): Promise<string | null> {
+async function readBoundedResponseText(response: globalThis.Response): Promise<string | null> {
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > MAX_UPSTREAM_RESPONSE_BYTES) return null;
   if (!response.body) return "";
@@ -80,7 +80,8 @@ export function createPartnerStaffActionsProxyRouter(options: {
     "/",
     requireAuthenticated,
     requireAnyRole("super_admin"),
-    async (req: Request, res: Response) => {
+    async (req: Request, res: ExpressResponse) => {
+      res.setHeader("Cache-Control", "no-store");
       res.setHeader("Cache-Control", "no-store");
       const body = parsePartnerStaffActionBody(req.body);
       if (!body) {
@@ -108,17 +109,20 @@ export function createPartnerStaffActionsProxyRouter(options: {
               "x-arftech-partner-staff-assertion": assertion,
             },
             body: JSON.stringify(body),
+            signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
           },
         ));
-        const payload = await upstream.text();
-        res.setHeader("Cache-Control", "no-store");
-        res.status(upstream.status);
-        const contentType = upstream.headers.get("content-type");
-        if (contentType?.toLowerCase().startsWith("application/json")) {
-          res.type("application/json").send(payload);
-        } else {
+        const contentType = upstream.headers.get("content-type")?.toLowerCase() ?? "";
+        if (!/^application\\/(?:json|[a-z0-9.+-]+\\+json)(?:\\s*;|$)/i.test(contentType)) {
           res.status(502).json({ error: "partner_staff_upstream_invalid_response" });
+          return;
         }
+        const payload = await readBoundedResponseText(upstream);
+        if (payload === null) {
+          res.status(502).json({ error: "partner_staff_upstream_response_too_large" });
+          return;
+        }
+        res.status(upstream.status).type("application/json").send(payload);
       } catch {
         res.setHeader("Cache-Control", "no-store");
         res.status(503).json({ error: "partner_staff_proxy_unavailable" });
