@@ -2567,7 +2567,8 @@ function promotionalPostsView(){
  '<label>End date (optional)<input name="endsAt" type="datetime-local"></label></div>'+
  '<div class="promo-admin-preview-wrap"><b>Poster preview</b><div id="promotionalPostPreview" class="promo-admin-preview"><span>Preview your poster here</span></div><small>Preview adapts to a wide desktop poster and a narrow mobile screen.</small></div>'+
  '<div class="promo-admin-actions"><button class="primary-button" type="submit" id="savePromotionalPost">Save poster</button><button class="secondary-button" type="button" id="cancelPromotionalEdit" hidden>Cancel edit</button><span id="promotionalPostFeedback" role="status"></span></div></form></section>'+
- '<section class="panel"><div class="directory-heading"><div><h3>Saved posters</h3><p class="panel-sub">Only published, in-date posters appear on the public homepage.</p></div><span id="promotionalPostCount">0 posts</span></div><div id="promotionalPostList" class="promo-admin-list"><div class="empty-state">Loading posters…</div></div></section>';
+ '<section class="panel"><div class="directory-heading"><div><h3>Saved posters</h3><p class="panel-sub">Only published, in-date posters appear on the public homepage.</p></div><span id="promotionalPostCount">0 posts</span></div><div id="promotionalPostList" class="promo-admin-list"><div class="empty-state">Loading posters…</div></div></section>'+
+ '<section class="panel"><div class="directory-heading"><div><h3>Customer campaign history</h3><p class="panel-sub">Queue processing and in-app notification-service acceptance for published posters.</p></div><button class="secondary-button" id="refreshPromotionCampaigns" type="button">Refresh history</button></div><div id="promotionCampaignHistory"><div class="empty-state">Loading campaign history…</div></div><p class="note">“Sent” means the notification service accepted the in-app campaign for opted-in accounts. Device delivery, push delivery and customer reads are not confirmed here.</p></section>';
 }
 function promoFormData(form){
  const d=new FormData(form),v=Object.fromEntries(d.entries());
@@ -2588,11 +2589,28 @@ function renderPromotionalPreview(){
  host.append(media,copy);
 }
 async function loadPromotionalPosts(){
+ void loadPromotionCampaignHistory();
  const host=$("#promotionalPostList");if(!host)return;host.innerHTML='<div class="empty-state">Loading posters…</div>';
  try{const data=await api("/api/admin/promotional-posts");promotionalPostCache=Array.isArray(data.posts)?data.posts:[];$("#promotionalPostCount").textContent=promotionalPostCache.length+" posts";
  host.innerHTML=promotionalPostCache.length?promotionalPostCache.map(p=>'<article class="promo-admin-row"><div><b>'+esc(p.title)+'</b><small>'+esc(p.mediaType)+' · '+esc(p.status)+' · order '+Number(p.displayOrder)+'</small><small>'+(p.destinationUrl?'Link attached':'No destination link')+'</small></div><div class="promo-admin-row-actions"><button type="button" class="small-button" data-promo-edit="'+esc(p.id)+'">Edit</button><button type="button" class="small-button" data-promo-status="'+esc(p.id)+'" data-next-status="'+(p.status==="published"?"paused":"published")+'">'+(p.status==="published"?"Pause":"Publish")+'</button><button type="button" class="small-button" data-promo-delete="'+esc(p.id)+'">Delete</button></div></article>').join(""):'<div class="empty-state">No posters yet. Create the first homepage announcement above.</div>';
  }catch(error){host.innerHTML='<div class="empty-state">Could not load posters: '+esc(error.message)+'</div>';}
 }
+async function loadPromotionCampaignHistory(){
+ const host=$("#promotionCampaignHistory");if(!host)return;
+ host.innerHTML='<div class="empty-state">Loading campaign history…</div>';
+ try{
+  const data=await api("/api/admin/promotional-posts/campaigns");
+  const campaigns=Array.isArray(data.campaigns)?data.campaigns:[];
+  if(!campaigns.length){host.innerHTML='<div class="empty-state">No customer campaigns have been queued yet. Publishing an active poster will create a campaign automatically.</div>';return;}
+  const date=value=>value?new Date(value).toLocaleString():"—";
+  const status=value=>value==="sent"?"Accepted by notification inbox":value==="processing"?"Processing":"Queued / retry scheduled";
+  host.innerHTML='<div class="promo-campaign-list">'+campaigns.map(c=>{
+   const count=Number.isSafeInteger(c.recipientCount)?c.recipientCount:null;
+   return '<article class="promo-admin-row"><div><b>'+esc(c.title||"Promotional post")+'</b><small>'+esc(status(c.status))+' · '+(count===null?"Recipient count pending":count+" opted-in account"+(count===1?"":"s"))+'</small><small>Attempts: '+Number(c.attempts||0)+' · Created: '+esc(date(c.createdAt))+(c.sentAt?' · Accepted: '+esc(date(c.sentAt)):'')+'</small>'+(c.lastError?'<small>Latest retry reason: '+esc(c.lastError)+'</small>':'')+(c.status!=="sent"&&c.nextAttemptAt?'<small>Next attempt: '+esc(date(c.nextAttemptAt))+'</small>':'')+'</div><span class="status-tag">'+esc(String(c.status||"pending").toUpperCase())+'</span></article>';
+  }).join("")+'</div>';
+ }catch(error){host.innerHTML='<div class="empty-state">Could not load campaign history: '+esc(error.message)+'</div>';}
+}
+document.addEventListener("click",event=>{if(event.target.closest("#refreshPromotionCampaigns"))void loadPromotionCampaignHistory();});
 function resetPromotionalForm(){
  const form=$("#promotionalPostForm");if(!form)return;form.reset();form.elements.mediaUrl.value="";form.elements.displayOrder.value="0";editingPromotionalPostId=null;$("#promoFormTitle").textContent="Create a poster";$("#savePromotionalPost").textContent="Save poster";$("#cancelPromotionalEdit").hidden=true;$("#promotionalPostFeedback").textContent="";renderPromotionalPreview();
 }

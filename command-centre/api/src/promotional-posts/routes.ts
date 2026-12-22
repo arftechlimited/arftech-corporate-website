@@ -73,6 +73,16 @@ function validMediaSignature(bytes: Buffer, mime: string): boolean {
 export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBucket?: PromotionalMediaBucket, publicMediaBaseUrl = "https://media.arftech.com.ng"): RequestHandler {
   const router = Router();
   router.use(requireAnyRole("super_admin"));
+  router.get("/promotional-posts/campaigns", async (req, res) => {
+    const org = req.principal?.organisationId;
+    if (!db || !org) { res.status(503).json({ error: "promotional_campaign_history_unavailable" }); return; }
+    try {
+      const result = await db.query(`SELECT o.post_id, o.campaign_id, p.title, o.status, o.attempts, o.recipient_count, o.next_attempt_at, o.last_error, o.created_at, o.sent_at FROM promotional_campaign_outbox o JOIN promotional_posts p ON p.id=o.post_id WHERE p.organisation_id=$1::uuid ORDER BY o.created_at DESC LIMIT 50`, [org]);
+      const iso = (value: unknown) => value instanceof Date ? value.toISOString() : value ?? null;
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ campaigns: result.rows.map((row: Record<string, unknown>) => ({ postId: row.post_id, campaignId: row.campaign_id, title: row.title, status: row.status, attempts: Number(row.attempts ?? 0), recipientCount: row.recipient_count == null ? null : Number(row.recipient_count), nextAttemptAt: iso(row.next_attempt_at), lastError: row.last_error ?? null, createdAt: iso(row.created_at), sentAt: iso(row.sent_at) })) });
+    } catch { res.status(503).json({ error: "promotional_campaign_history_unavailable" }); }
+  });
   router.post("/promotional-posts/media", raw({ type: "application/octet-stream", limit: "50mb" }), async (req,res) => {
     const org=req.principal?.organisationId, subject=req.principal?.subject;
     if (!mediaBucket || !db || !org || !subject) { res.status(503).json({error:"promotional_media_upload_unavailable"}); return; }
