@@ -94,7 +94,7 @@
     return slide;
   }
   function preloadNext(){if(sequence.length<2)return;const next=sequence[(active+1)%sequence.length];if(next.type==="image"){const img=new Image();img.decoding="async";img.src=next.source}else if(next.type==="video"){const video=make("video");video.muted=true;video.preload="auto";video.src=next.source}}
-  function show(){if(!sequence.length||hidden)return;stage.replaceChildren(renderItem(sequence[active]));const v=stage.querySelector("video");if(v){const p=v.play();if(p?.catch)p.catch(()=>{})}preloadNext();if(timer)clearTimeout(timer);if(!reduced)timer=setTimeout(advance,sequence[active].type==="video"?18000:12000)}
+  function show(){if(!sequence.length||hidden)return;stage.replaceChildren(renderItem(sequence[active]));const v=stage.querySelector("video");if(v){const p=v.play();if(p?.catch)p.catch(()=>{})}preloadNext();if(timer)clearTimeout(timer);if(!reduced)timer=setTimeout(advance,sequence[active].type==="video"?16000:12000)}
   function advance(){if(!sequence.length)return;if(timer)clearTimeout(timer);active=(active+1)%sequence.length;show()}
   function render(products,posts){const next=compose(products,promoItems(posts));if(!next.length)return false;if(observer)observer.disconnect();sequence=next;active=0;show();return true}
   async function load(){
