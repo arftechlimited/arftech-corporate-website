@@ -423,8 +423,16 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
 }
 
 
+/* Floating homepage shortcuts sit above the promotional showcase. */
+.home-promo-shortcuts{position:absolute;z-index:8;top:22px;right:7.2%;display:flex;align-items:center;gap:10px}
+.home-promo-shortcut{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:0 20px;border:1px solid rgba(255,255,255,.34);border-radius:999px;background:rgba(8,17,11,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;text-decoration:none;font:700 12px var(--sans);letter-spacing:.01em;box-shadow:0 8px 26px rgba(0,0,0,.22);transition:transform .2s ease,border-color .2s ease,background .2s ease}
+.home-promo-shortcut span{color:var(--green2);font-size:15px}
+.home-promo-shortcut-store{background:var(--green);border-color:var(--green);color:#07130b}
+.home-promo-shortcut-store span{color:#07130b}
+.home-promo-shortcut:hover{transform:translateY(-2px);border-color:var(--green2);background:#14251a}
+.home-promo-shortcut-store:hover{background:var(--green2);color:#07130b}
 /* ARFTECH homepage promotional slider */
-.promo-showcase{display:block;min-height:690px;padding:0;isolation:isolate}
+.promo-showcase{position:relative;display:block;min-height:690px;padding:0;isolation:isolate}
 .promo-track{position:relative;min-height:690px}
 .promo-slide{position:absolute;inset:0;min-height:690px;display:flex;align-items:center;padding:100px 7.2% 92px;overflow:hidden;opacity:0;visibility:hidden;transform:translateX(2.2%);transition:opacity .65s ease,transform .65s ease,visibility .65s}
 .promo-slide.is-active{position:relative;opacity:1;visibility:visible;transform:translateX(0);z-index:1}
@@ -457,6 +465,8 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
 .promo-showcase .hero-scroll{z-index:3;pointer-events:none}
 .promo-showcase button:focus-visible,.promo-showcase a:focus-visible{outline:3px solid var(--green2);outline-offset:4px}
 @media(max-width:640px){
+ .home-promo-shortcuts{top:14px;left:6%;right:6%;justify-content:center;gap:8px}
+ .home-promo-shortcut{flex:1;min-width:0;min-height:42px;padding:0 12px;font-size:11px;gap:7px}
  .promo-showcase,.promo-track{min-height:610px}
  .promo-slide{min-height:610px;padding:64px 6% 104px;align-items:center}
  .promo-slide .hero-content{max-width:100%}
