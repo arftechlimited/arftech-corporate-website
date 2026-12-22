@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { raw, Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
-import { dispatchPendingPromotionalCampaigns, type CampaignFetcher } from "./campaign-outbox.js";
 import type { PromotionalDatabase } from "./contracts.js";
 
 interface PromotionalMediaBucket { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown>; }
@@ -71,17 +70,8 @@ function validMediaSignature(bytes: Buffer, mime: string): boolean {
   if (mime === "video/webm") return bytes.subarray(0,4).equals(Buffer.from([26,69,223,163]));
   return false;
 }
-export function createPromotionalAdminRouter(
-  db?: PromotionalDatabase,
-  mediaBucket?: PromotionalMediaBucket,
-  publicMediaBaseUrl = "https://media.arftech.com.ng",
-  campaignDelivery?: { fetcher?: CampaignFetcher; secret?: string; apiBaseUrl?: string },
-): RequestHandler {
+export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBucket?: PromotionalMediaBucket, publicMediaBaseUrl = "https://media.arftech.com.ng"): RequestHandler {
   const router = Router();
-  const dispatchCampaigns = () => {
-    if (!db) return;
-    void dispatchPendingPromotionalCampaigns(db, campaignDelivery?.fetcher, campaignDelivery?.secret, campaignDelivery?.apiBaseUrl).catch(() => {});
-  };
   router.use(requireAnyRole("super_admin"));
   router.post("/promotional-posts/media", raw({ type: "application/octet-stream", limit: "50mb" }), async (req,res) => {
     const org=req.principal?.organisationId, subject=req.principal?.subject;
@@ -129,7 +119,6 @@ export function createPromotionalAdminRouter(
         (id,organisation_id,title,body,media_type,media_url,destination_url,button_label,image_alt,media_fit,status,display_order,starts_at,ends_at,created_by,updated_by)
         VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15)
         RETURNING ${selectFields}`,[randomUUID(),org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
-      dispatchCampaigns();
       res.status(201).json({post:present(result.rows[0]!)});
     } catch {res.status(503).json({error:"promotional_post_create_failed"});}
   });
@@ -148,7 +137,6 @@ export function createPromotionalAdminRouter(
       const v=merged.data;
       const result=await db.query(`UPDATE promotional_posts SET title=$3,body=$4,media_type=$5,media_url=$6,destination_url=$7,button_label=$8,image_alt=$9,media_fit=$10,status=$11,display_order=$12,starts_at=$13,ends_at=$14,updated_by=$15,updated_at=now()
         WHERE id=$1::uuid AND organisation_id=$2::uuid RETURNING ${selectFields}`,[id,org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
-      if (v.status === "published") dispatchCampaigns();
       res.json({post:present(result.rows[0]!)});
     } catch {res.status(503).json({error:"promotional_post_update_failed"});}
   });
