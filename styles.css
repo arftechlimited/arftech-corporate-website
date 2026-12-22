@@ -782,7 +782,7 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
 /* Compact WhatsApp text shortcuts: keep the PWA install control unobstructed. */
 .arftech-whatsapp-dock{position:fixed;left:max(14px,env(safe-area-inset-left));right:auto;bottom:calc(18px + env(safe-area-inset-bottom));z-index:700;display:flex;flex-direction:column;align-items:flex-start;gap:7px;max-width:calc(100vw - 150px);padding:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .arftech-whatsapp-link{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 4px;border:0;border-radius:0;background:transparent;color:#e8f4eb;text-decoration:none;font:600 11px/1.2 var(--sans);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;transition:color .16s ease}
-.arftech-whatsapp-link .whatsapp-link-icon{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid #32d477;border-radius:50%;color:#32d477;font-size:10px;line-height:1;flex:0 0 15px}
+.arftech-whatsapp-link svg{display:block;width:15px;height:15px;fill:none;stroke:#32d477;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 15px}
 .arftech-whatsapp-link:hover,.arftech-whatsapp-link:focus-visible{transform:none;background:transparent;color:#32d477}
 .arftech-whatsapp-link:focus-visible{outline:2px solid #32d477;outline-offset:3px;border-radius:4px}
 .home-notification-link{display:inline-flex;align-items:center;gap:5px;margin-left:auto;margin-right:clamp(10px,2vw,24px);color:inherit;text-decoration:none;font:600 12px/1.2 var(--sans);white-space:nowrap}
