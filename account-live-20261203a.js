@@ -121,8 +121,7 @@ async function loadCustomerNotifications() {
     const enabled = document.querySelector("#customer-notifications-enabled");
     if (enabled && !customerNotificationPreferenceSaving) {
       enabled.checked = preferences.preferences?.marketing_email_opt_in === true &&
-        preferences.preferences?.marketing_in_app_opt_in === true &&
-        preferences.preferences?.marketing_push_opt_in === true;
+        preferences.preferences?.marketing_in_app_opt_in === true;
     }
   } catch {
     if (list && !list.children.length) {
