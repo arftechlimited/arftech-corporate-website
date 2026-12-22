@@ -66,6 +66,7 @@ test("homepage and Store open the same notification modal without navigating awa
   assert.match(store, /customer-notifications-global\.js/);
   assert.match(widget, /dialog\.showModal\(\)/);
   assert.match(widget, /createInternalNeonAuth/);
+  assert.match(widget, /data-arf-notification-launcher/);
   assert.match(widget, /\/api\/customer\/notifications\?limit=30/);
   assert.match(widget, /\/api\/customer\/notifications\/preferences/);
   assert.doesNotMatch(home, /account\.html#customer-notifications/);
