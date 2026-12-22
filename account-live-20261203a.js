@@ -247,12 +247,10 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     empty.className = "dash-empty";
     const heading = document.createElement("strong");
     heading.textContent = "No orders yet";
-    const copy = document.createElement("p");
-    copy.textContent = "When you make a confirmed purchase or service booking, it will appear here.";
     const link = document.createElement("a");
     link.href = "store.html";
     link.textContent = "Explore Unique Store";
-    empty.append(heading, copy, link);
+    empty.append(heading, link);
     container.append(empty);
     return;
   }
