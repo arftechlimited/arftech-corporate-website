@@ -736,3 +736,31 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
     padding:10px 14px;
   }
 }
+
+/* Compact mobile header: clear the brand and keep the drawer control easy to tap. */
+@media(max-width:640px){
+  .site-header .header-shortcuts{
+    top:calc(108px + env(safe-area-inset-top))!important;
+    width:calc(100vw - 36px)!important;
+    max-width:500px!important;
+    gap:6px!important;
+    padding:0!important;
+  }
+  .site-header .header-shortcuts .header-shortcut{
+    min-height:44px!important;
+    padding:0 10px!important;
+    gap:7px!important;
+    font-size:clamp(13px,3.8vw,15px)!important;
+    letter-spacing:0!important;
+  }
+  .site-header .header-shortcuts .header-shortcut span{font-size:17px!important}
+  .site-header .menu-toggle{
+    flex:0 0 44px!important;width:44px!important;min-width:44px!important;
+    min-height:44px!important;padding:9px!important;gap:5px!important;
+    justify-content:center!important;align-items:center!important;border-radius:4px!important;
+  }
+  .site-header .menu-toggle span{width:21px!important}
+}
+@media(max-width:380px){
+  .site-header .header-shortcuts .header-shortcut{padding:0 7px!important;font-size:13px!important;gap:5px!important}
+}
