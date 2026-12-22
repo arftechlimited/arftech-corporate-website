@@ -18,10 +18,10 @@
     const words=(String(post.title||"")+" "+String(post.body||"")).toLowerCase();
     return /future|next generation|innovation|innovate|digital|technology|infrastructure|artificial intelligence|\bai\b|africa|nigeria|connected|tomorrow|global|world/.test(words)?"future":"motivation";
   }
-  function productsFromCards(){return [...document.querySelectorAll("#store-products .store-product-card")].map((card,i)=>{const name=card.querySelector(".store-product-copy h3")?.textContent?.trim()||"";const image=card.querySelector(".store-product-main-image")?.currentSrc||card.querySelector(".store-product-main-image")?.src||"";return name&&image?[{type:"image",source:image,name,key:"card-"+i,product:true}]:[]}).flat()}
+  function productsFromCards(){return [...document.querySelectorAll("#store-products .store-product-card")].map((card,i)=>{const name=card.querySelector(".store-product-copy h3")?.textContent?.trim()||"";const image=card.querySelector(".store-product-main-image")?.currentSrc||card.querySelector(".store-product-main-image")?.src||"";const productId=card.querySelector("[data-open-product-id]")?.dataset.openProductId||"";return name&&image?[{type:"image",source:image,name,productId,key:"card-"+i,product:true}]:[]}).flat()}
   function productItems(data){
-    const out=[];(Array.isArray(data)?data:[]).forEach((p,i)=>{const name=String(p?.name||"").trim();if(!name)return;const id=String(p.id||p._id||name+i);(Array.isArray(p.imageUrls)?p.imageUrls:[]).forEach((u,j)=>{const src=mediaUrl(u);if(src)out.push({type:"image",source:src,name,key:id+"-i"+j,product:true})});const v=videoUrl(p.videoUrl);if(v)out.push({type:"video",source:v,name,key:id+"-v",product:true})});return out}
-  function promoItems(posts){return (Array.isArray(posts)?posts:[]).filter(p=>p&&["image","video","animation","text"].includes(p.mediaType)).map((p,i)=>{const type=p.mediaType==="text"?"graphic":p.mediaType==="video"?"video":"image";const src=type==="video"?videoUrl(p.mediaUrl):mediaUrl(p.mediaUrl);if(type!=="graphic"&&!src)return null;return {type,source:src,title:String(p.title||"ARFTECH"),body:String(p.body||""),alt:String(p.imageAlt||p.title||"ARFTECH visual"),fit:p.mediaFit==="cover"?"cover":"contain",kind:classify(p),key:"post-"+(p.id||i),destination:safeHttps(p.destinationUrl)}}).filter(Boolean)}
+    const out=[];(Array.isArray(data)?data:[]).forEach((p,i)=>{const name=String(p?.name||"").trim();if(!name)return;const id=String(p.id||p._id||name+i);(Array.isArray(p.imageUrls)?p.imageUrls:[]).forEach((u,j)=>{const src=mediaUrl(u);if(src)out.push({type:"image",source:src,name,productId:id,key:id+"-i"+j,product:true})});const v=videoUrl(p.videoUrl);if(v)out.push({type:"video",source:v,name,productId:id,key:id+"-v",product:true})});return out}
+  function promoItems(posts){return (Array.isArray(posts)?posts:[]).filter(p=>p&&["image","video","animation","text"].includes(p.mediaType)).map((p,i)=>{const type=p.mediaType==="text"?"graphic":p.mediaType==="video"?"video":"image";const src=type==="video"?videoUrl(p.mediaUrl):mediaUrl(p.mediaUrl);if(type!=="graphic"&&!src)return null;return {type,source:src,title:String(p.title||"ARFTECH"),body:String(p.body||""),alt:String(p.imageAlt||p.title||"ARFTECH visual"),fit:p.mediaFit==="cover"?"cover":"contain",kind:classify(p),key:"post-"+(p.id||i),destination:safeHttps(p.destinationUrl),destinationSection:String(p.destinationSection||p.destinationType||"")}}).filter(Boolean)}
   function compose(products,posts){
     const byProduct=new Map();
     products.filter(x=>x.product&&x.type==="image").forEach(item=>{
@@ -78,6 +78,23 @@
     }
     if(item.product){const copy=make("div","store-promo-copy");const h=make("h2");h.textContent=item.name;copy.append(h);slide.append(visual,copy)}
     else {const copy=make("div","store-promo-copy store-vision-copy");const h=make("h2");h.textContent=item.title||"ARFTECH";copy.append(h);if(item.body){const p=make("p");p.textContent=item.body;copy.append(p)}slide.append(visual,copy)}
+    const productId=item.productId||"";
+    const destination=item.product&&productId?"/store.html?product="+encodeURIComponent(productId):item.destination||"";
+    if(destination){
+      slide.classList.add("store-promo-slide-clickable");
+      slide.tabIndex=0;
+      slide.setAttribute("role","link");
+      slide.setAttribute("aria-label",item.product?"View "+item.name+" product details":"Open "+(item.title||"featured promotion"));
+      const openDestination=()=>{window.location.href=destination;};
+      slide.addEventListener("click",event=>{if(event.target.closest("a,button"))return;openDestination();});
+      slide.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openDestination();}});
+      if(item.type==="video"){
+        const tap=make("button","store-promo-tap-target");
+        tap.type="button";tap.setAttribute("aria-label",item.product?"View "+item.name+" product details":"Open featured promotion");
+        tap.addEventListener("click",openDestination);
+        visual.append(tap);
+      }
+    }
     return slide;
   }
   function preloadNext(){if(sequence.length<2)return;const next=sequence[(active+1)%sequence.length];if(next.type==="image"){const img=new Image();img.decoding="async";img.src=next.source}}
