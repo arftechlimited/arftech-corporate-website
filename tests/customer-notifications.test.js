@@ -78,3 +78,14 @@ test("global notification widget preserves a single customer-facing enable switc
   assert.match(widget, /enablePush\(\)/);
   assert.match(widget, /disablePush\(\)/);
 });
+
+test("notification board removes the introductory sentence and hides the enable prompt after permission is granted", async () => {
+  const [homeWidget, accountScript] = await Promise.all([
+    readFile(new URL("../customer-notifications-global.js", root), "utf8"),
+    readFile(new URL("../account-live-20261203a.js", root), "utf8"),
+  ]);
+  assert.doesNotMatch(homeWidget, /Important account updates, new products and offers from ARFTECH/);
+  assert.doesNotMatch(account, /Important account updates, new products and offers from ARFTECH/);
+  assert.match(homeWidget, /preferencesPanel\\.hidden = toggle\\.checked && "Notification" in window && Notification\\.permission === "granted"/);
+  assert.match(accountScript, /preferencePanel\\.hidden = enabled\\.checked && "Notification" in window && Notification\\.permission === "granted"/);
+});
