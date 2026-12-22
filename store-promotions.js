@@ -32,7 +32,7 @@
     const videoPool=shuffle(products.filter(x=>x.product&&x.type==="video"));
     const motivationPool=shuffle(posts.filter(x=>x.kind==="motivation"));
     if(!motivationPool.length)motivationPool.push(svgCard("Progress begins with practical ideas.","Build skills. Solve real problems. Create opportunities that move communities forward.","motivation"));
-    if(!imagePool.length||!videoPool.length)return [];
+    if(!imagePool.length)return [];
     const rounds=Math.max(1,Math.ceil(imagePool.length/2),motivationPool.length,videoPool.length);
     const result=[];
     for(let round=0;round<rounds;round++){
@@ -42,7 +42,12 @@
       if(first)result.push(first);
       if(second)result.push(second);
       result.push(motivationPool[round%motivationPool.length]);
-      result.push(videoPool[round%videoPool.length]);
+      const video=videoPool[round%Math.max(1,videoPool.length)];
+      if(video)result.push(video);
+      else {
+        const extra=imagePool[(round*2+2)%imagePool.length];
+        if(extra)result.push(extra);
+      }
     }
     return result;
   }
@@ -63,7 +68,7 @@
     if(item.type==="image"){
       const img=make("img");img.src=item.source;img.alt=item.product?item.name:item.alt||item.title;img.loading="eager";img.decoding="async";img.fetchPriority="high";img.referrerPolicy="no-referrer";img.style.objectFit=item.product?"contain":(item.fit||"cover");img.addEventListener("error",advance,{once:true});visual.append(img);
     }else if(item.type==="video"){
-      const v=make("video");v.src=item.source;v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;v.loop=true;v.controls=false;v.preload="metadata";v.setAttribute("aria-label",item.name||item.title||"ARFTECH showcase video");v.addEventListener("error",advance,{once:true});visual.append(v);
+      const v=make("video");v.src=item.source;v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;v.loop=true;v.controls=false;v.preload="auto";v.setAttribute("aria-label",item.name||item.title||"ARFTECH showcase video");v.addEventListener("error",advance,{once:true});visual.append(v);
     }else if(item.type==="graphic"){
       const copy=renderGraphic(item,visual);slide.append(visual,copy);return slide;
     }
@@ -76,7 +81,7 @@
   function advance(){if(!sequence.length)return;if(timer)clearTimeout(timer);active=(active+1)%sequence.length;show()}
   function render(products,posts){const next=compose(products,promoItems(posts));if(!next.length)return false;if(observer)observer.disconnect();sequence=next;active=0;show();return true}
   async function load(){
-    const productPromise=fetch(catalogueBase+"/public/catalogue/products",{headers:{Accept:"application/json"},mode:"cors",credentials:"omit",cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>({products:[]}));
+    const productPromise=fetch(catalogueBase+"/public/catalogue/products",{headers:{Accept:"application/json"},mode:"cors",credentials:"omit",cache:"default"}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>({products:[]}));
     const postPromise=fetch(promoEndpoint,{headers:{Accept:"application/json"},mode:"cors",credentials:"omit",cache:"no-cache"}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>({posts:[]}));
     const [catalogue,promos]=await Promise.all([productPromise,postPromise]);
     const products=productItems(catalogue.products);if(!products.length)products.push(...productsFromCards());
