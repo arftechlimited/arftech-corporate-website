@@ -449,3 +449,50 @@ main > .header-shortcuts .header-shortcut svg{
   main > .header-shortcuts .header-shortcut-digital{min-height:37px;height:37px;padding-inline:21px;font-size:10px}
   main > .header-shortcuts .header-shortcut svg{left:7px;width:14px;height:14px}
 }
+
+
+/* Canonical mobile homepage layout: shortcuts follow the brand header, then stick while scrolling. */
+@media(max-width:640px){
+  main > .header-shortcuts{
+    position:sticky;top:0;z-index:30;
+    display:flex;width:calc(100% - 28px);max-width:420px;
+    margin:0 auto;padding:5px;gap:7px;
+    border:1px solid rgba(255,255,255,.12);border-radius:999px;
+    background:#343b36;box-shadow:0 8px 20px rgba(0,0,0,.18);
+    transform:none;
+  }
+  main > .header-shortcuts .header-shortcut,
+  main > .header-shortcuts .header-shortcut-digital{
+    min-height:44px;height:44px;padding:0 10px;
+    border-radius:999px;font-size:clamp(12px,3.7vw,15px);
+    line-height:1.1;white-space:nowrap;
+  }
+  main > .header-shortcuts .header-shortcut span{font-size:16px}
+  main > .header-shortcuts .header-shortcut svg{display:none}
+  main#main-content > .hero{padding-top:0}
+  main#main-content > .hero.promo-showcase,
+  main#main-content > .hero .promo-track{
+    height:56svh;min-height:430px;max-height:560px;
+  }
+  main#main-content > .hero .promo-slide{
+    height:56svh;min-height:430px;max-height:560px;
+    padding:38px 6% 76px;align-items:center;
+  }
+  main#main-content > .hero .promo-copy,
+  main#main-content > .hero .promo-message-inner{padding-top:0}
+  main#main-content > .hero .promo-copy .eyebrow{margin-bottom:10px}
+  main#main-content > .hero .promo-overline{margin:6px 0 10px;font-size:8px}
+  main#main-content > .hero .promo-copy h2,
+  main#main-content > .hero .promo-message-inner h2{font-size:clamp(34px,8.5vw,44px);margin-top:8px}
+  main#main-content > .hero .promo-copy .hero-lead,
+  main#main-content > .hero .promo-message-inner .hero-lead{font-size:13px;line-height:1.5;margin:14px 0 0}
+  main#main-content > .hero .promo-visual{width:48vw;right:-12%;top:25%;opacity:.2}
+  main#main-content > .hero .promo-controls{bottom:12px;left:6%;gap:9px}
+  main#main-content > .hero .promo-arrow,
+  main#main-content > .hero .promo-pause{width:34px;height:34px}
+}
+@media(max-width:380px){
+  main > .header-shortcuts{width:calc(100% - 20px);gap:5px}
+  main > .header-shortcuts .header-shortcut,
+  main > .header-shortcuts .header-shortcut-digital{font-size:11px;padding-inline:7px}
+}
