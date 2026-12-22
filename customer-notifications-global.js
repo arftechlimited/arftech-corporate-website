@@ -142,6 +142,9 @@
       count.hidden = unread === 0;
       toggle.checked = preferences.preferences?.marketing_email_opt_in === true &&
         preferences.preferences?.marketing_in_app_opt_in === true;
+      if (preferencesPanel) {
+        preferencesPanel.hidden = toggle.checked && "Notification" in window && Notification.permission === "granted";
+      }
       setStatus("");
     } catch (error) {
       list.replaceChildren(el("p", "customer-notification-empty", error.message || "Notifications are temporarily unavailable."));
@@ -158,7 +161,6 @@
     const intro = el("div");
     intro.append(el("span", "dash-eyebrow", "DIRECT COMPANY UPDATES"), el("h2", "", "Your notifications"));
     intro.lastChild.id = "arf-global-notifications-title";
-    intro.append(el("p", "", "Important account updates, new products and offers from ARFTECH."));
     const readAll = el("button", "customer-notification-read-all", "Mark all as read");
     readAll.type = "button";
     readAll.addEventListener("click", async () => {
@@ -170,7 +172,7 @@
     heading.append(intro, readAll);
     list = el("div", "customer-notification-list");
     list.setAttribute("aria-live", "polite");
-    const prefs = el("div", "customer-notification-preferences");
+    const prefs = preferencesPanel = el("div", "customer-notification-preferences");
     const label = el("label", "customer-notification-master");
     toggle = document.createElement("input"); toggle.type = "checkbox";
     const copy = el("span");
@@ -191,8 +193,10 @@
         if (enabled) {
           let pushWarning = "";
           const pushed = await enablePush().catch(error => { pushWarning = error.message || "Device alerts could not be enabled. Your account inbox remains active."; return false; });
-          if (pushed) setStatus("Notifications are enabled.");
-          else setStatus(pushWarning || "Account notifications are enabled. Allow browser notifications to receive alerts on this device.", Boolean(pushWarning));
+          if (pushed) {
+            prefs.hidden = "Notification" in window && Notification.permission === "granted";
+            setStatus("Notifications are enabled.");
+          } else setStatus(pushWarning || "Account notifications are enabled. Allow browser notifications to receive alerts on this device.", Boolean(pushWarning));
         } else {
           await disablePush();
           await request("/api/customer/notifications/preferences", { method: "PUT", body: { marketing_push_opt_in: false } });
