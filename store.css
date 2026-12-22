@@ -625,3 +625,10 @@
 .store-product-whatsapp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .store-product-whatsapp:hover{background:#e3f6e9;border-color:#00a651}
 .store-product-whatsapp:focus-visible{outline:3px solid rgba(0,166,81,.45);outline-offset:2px}
+
+
+/* Product WhatsApp contact is icon-only to keep product cards compact. */
+.store-product-whatsapp{display:inline-grid!important;place-items:center!important;width:34px!important;height:34px!important;min-height:34px!important;flex:0 0 34px!important;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:#00a651!important;text-decoration:none!important;box-shadow:none!important}
+.store-product-whatsapp svg{display:block!important;width:23px!important;height:23px!important;stroke:#00a651!important;stroke-width:1.8!important}
+.store-product-whatsapp:hover{background:rgba(0,166,81,.09)!important}
+.store-product-whatsapp:focus-visible{outline:2px solid #00a651!important;outline-offset:3px!important}
