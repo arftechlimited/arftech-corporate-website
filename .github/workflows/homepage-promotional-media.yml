@@ -1,0 +1,38 @@
+name: Homepage Promotional Media
+
+on:
+  pull_request:
+    paths:
+      - "arftech-promo-slider.js"
+      - "styles.css"
+      - "index.html"
+      - "command-centre/web/app.js"
+      - "command-centre/web/styles.css"
+      - "command-centre/web/index.html"
+      - "tests/homepage-promotional-media.test.js"
+      - ".github/workflows/homepage-promotional-media.yml"
+  push:
+    branches: [main]
+    paths:
+      - "arftech-promo-slider.js"
+      - "styles.css"
+      - "index.html"
+      - "command-centre/web/app.js"
+      - "command-centre/web/styles.css"
+      - "command-centre/web/index.html"
+      - "tests/homepage-promotional-media.test.js"
+      - ".github/workflows/homepage-promotional-media.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  promotional-media-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check homepage and Command Centre promotional media
+        run: node --test tests/homepage-promotional-media.test.js
