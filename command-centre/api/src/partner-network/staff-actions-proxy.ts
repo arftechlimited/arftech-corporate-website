@@ -82,7 +82,6 @@ export function createPartnerStaffActionsProxyRouter(options: {
     requireAnyRole("super_admin"),
     async (req: Request, res: ExpressResponse) => {
       res.setHeader("Cache-Control", "no-store");
-      res.setHeader("Cache-Control", "no-store");
       const body = parsePartnerStaffActionBody(req.body);
       if (!body) {
         res.status(400).json({ error: "invalid_partner_staff_action" });
