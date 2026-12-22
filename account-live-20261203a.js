@@ -38,7 +38,10 @@ function showView(name) {
   document.querySelector("#signin-view").hidden = name !== "signin";
   document.querySelector("#session-restore-view").hidden = name !== "restoring";
   showNote("");
-  if (name === "signed-in") void loadCustomerNotifications();
+  if (name === "signed-in") {
+    void loadCustomerNotifications();
+    if (location.hash === "#customer-notifications") openCustomerNotificationDialog();
+  }
 }
 function reportError(error) {
   showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
