@@ -10,6 +10,7 @@
   let count;
   let toggle;
   let status;
+  let preferencesPanel;
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -105,7 +106,15 @@
       const parsed = item.created_at ? new Date(item.created_at) : null;
       if (parsed && !Number.isNaN(parsed.getTime())) { date.dateTime = parsed.toISOString(); date.textContent = parsed.toLocaleString(); }
       top.append(date);
-      card.append(top, el("h3", "", item.title || "ARFTECH update"), el("p", "", item.body || ""));
+      const bodyText = String(item.body || "");
+      const bodyNode = el("p", "", bodyText.replace("https://wa.me/message/EKTTW3QR2TYYC1", "").trim());
+      card.append(top, el("h3", "", item.title || "ARFTECH update"), bodyNode);
+      if (bodyText.includes("https://wa.me/message/EKTTW3QR2TYYC1")) {
+        const support = el("a", "customer-notification-support-link", "Contact Customer Support on WhatsApp");
+        support.href = "https://wa.me/message/EKTTW3QR2TYYC1";
+        support.target = "_blank"; support.rel = "noopener noreferrer";
+        card.append(support);
+      }
       const actions = el("div", "customer-notification-actions");
       if (typeof item.action_url === "string" && item.action_url.startsWith("/") && !item.action_url.startsWith("//")) {
         const link = el("a", "", "View details"); link.href = item.action_url; actions.append(link);
