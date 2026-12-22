@@ -764,3 +764,16 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
 @media(max-width:380px){
   .site-header .header-shortcuts .header-shortcut{padding:0 7px!important;font-size:13px!important;gap:5px!important}
 }
+
+
+/* Persistent WhatsApp contact shortcuts for homepage visitors. */
+.arftech-whatsapp-dock{position:fixed;right:clamp(12px,3vw,30px);bottom:calc(18px + env(safe-area-inset-bottom));z-index:1200;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 24px)}
+.arftech-whatsapp-link{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 15px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:#102017;color:#fff;text-decoration:none;font:700 11px/1 var(--sans);box-shadow:0 7px 24px rgba(0,0,0,.2);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .18s ease,background .18s ease}
+.arftech-whatsapp-link svg{width:19px;height:19px;fill:none;stroke:#39d77c;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.arftech-whatsapp-channel{background:#00a651;border-color:#00a651;color:#07130b}
+.arftech-whatsapp-channel svg{stroke:#07130b}
+.arftech-whatsapp-link:hover{transform:translateY(-2px);background:#183523}
+.arftech-whatsapp-channel:hover{background:#31c878}
+.arftech-whatsapp-link:focus-visible{outline:3px solid #31c878;outline-offset:3px}
+@media(max-width:640px){.arftech-whatsapp-dock{right:10px;bottom:calc(12px + env(safe-area-inset-bottom));gap:7px}.arftech-whatsapp-link{min-height:42px;padding:0 12px;font-size:10px}.arftech-whatsapp-link svg{width:18px;height:18px}}
+@media(prefers-reduced-motion:reduce){.arftech-whatsapp-link{transition:none}}
