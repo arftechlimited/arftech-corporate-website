@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { exportPKCS8, exportSPKI, generateKeyPair, jwtVerify } from "jose";
+import type { AuthenticatedPrincipal } from "./principal.js";
 import {
   createPartnerStaffAssertion,
   PARTNER_STAFF_ASSERTION_AUDIENCE,
