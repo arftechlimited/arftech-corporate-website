@@ -157,7 +157,7 @@ export default {
       // isolated diagnostic or preview environments.
       return createCommandCentreUnavailableResponse();
     }
-  },,
+  },
   async scheduled(_controller: { cron?: string }, env: Env): Promise<void> {
     try {
       await getApiHandler(env);
