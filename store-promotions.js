@@ -88,7 +88,7 @@
       const openDestination=()=>{window.location.href=destination;};
       slide.addEventListener("click",event=>{if(event.target.closest("a,button"))return;openDestination();});
       slide.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openDestination();}});
-      if(item.type==="video"&&!/drive\\.google\\.com\\/file\\/d\\/[^/]+\\/preview/i.test(item.source)){
+      if(item.type==="video"&&!/drive\.google\.com\/file\/d\/[^/]+\/preview/i.test(item.source)){
         const tap=make("button","store-promo-tap-target");
         tap.type="button";tap.setAttribute("aria-label",item.product?"View "+item.name+" product details":"Open featured promotion");
         tap.addEventListener("click",openDestination);
