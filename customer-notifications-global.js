@@ -165,7 +165,7 @@
     dialog.setAttribute("aria-labelledby", "arf-global-notifications-title");
     const close = el("button", "customer-notification-close", "×");
     close.type = "button"; close.setAttribute("aria-label", "Close notifications");
-    close.addEventListener("click", () => dialog.close());
+    close.addEventListener("click", () => closeDialog());
     const heading = el("div", "customer-notifications-heading");
     const intro = el("div");
     intro.append(el("span", "dash-eyebrow", "DIRECT COMPANY UPDATES"), el("h2", "", "Your notifications"));
@@ -192,7 +192,7 @@
     status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
     prefs.append(status);
     dialog.append(close, heading, list, prefs);
-    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener("click", event => { if (event.target === dialog) closeDialog(); });
     toggle.addEventListener("change", async () => {
       const enabled = toggle.checked; toggle.disabled = true;
       try {
@@ -217,18 +217,34 @@
     });
     document.body.append(dialog);
   }
+  function closeDialog() {
+    if (!dialog) return;
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    else dialog.removeAttribute("open");
+  }
   function open() {
     if (!dialog) buildDialog();
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      try {
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else { dialog.setAttribute("open", ""); dialog.setAttribute("aria-modal", "true"); }
+      } catch {
+        dialog.setAttribute("open", "");
+        dialog.setAttribute("aria-modal", "true");
+      }
+    }
     void load();
   }
   function addLauncher() {
+    if (document.querySelector("#arf-global-notification-launcher")) return;
     const button = document.createElement("button");
+    button.id = "arf-global-notification-launcher";
     button.type = "button"; button.className = "customer-notification-bell arf-global-notification-launcher";
     button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-label", "Open notifications");
     button.innerHTML = '<span aria-hidden="true">🔔</span><span>Notification</span><span class="customer-notification-count" hidden>0</span>';
     count = button.querySelector(".customer-notification-count");
     button.addEventListener("click", open);
+    window.arftechOpenCustomerNotifications = open;
     const header = document.querySelector(".site-header");
     if (header) {
       const anchor = header.querySelector(".header-shortcuts") || header.querySelector(".menu-toggle");
