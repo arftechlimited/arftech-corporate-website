@@ -49,8 +49,9 @@ test("notification inbox has compact mobile and dark-theme styling", () => {
 
 test("notification modal and unified opt-out preserve essential account notices", () => {
   assert.match(account, /id="customer-notifications"[^>]*aria-labelledby/);
-  assert.match(script, /body: \{ marketing_email_opt_in: false, marketing_in_app_opt_in: false \}/);
-  assert.match(script, /async function enableCustomerPushNotifications/);\n  assert.match(script, /pushManager\.subscribe/);
+  assert.match(script, /body: \{ marketing_email_opt_in: false, marketing_in_app_opt_in: false, marketing_push_opt_in: false \}/);
+  assert.match(script, /async function enableCustomerPushNotifications/);
+  assert.match(script, /pushManager\.subscribe/);
   assert.match(script, /Promotional notifications are turned off/);
 });
 
