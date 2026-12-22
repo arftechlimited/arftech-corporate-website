@@ -1,7 +1,7 @@
 name: Store promotional video audio safety
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "fix/store-video-muted-playback"]
     paths:
       - "store-promotions.js"
       - "tests/store-promotional-video-audio.test.js"
