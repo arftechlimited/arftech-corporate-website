@@ -154,7 +154,7 @@ const authenticationRouter = loginConfiguredCount === loginEnvironment.length &&
       firstAdminBootstrap: new FirstAdminBootstrap(database),
       // Use the Worker-native fetch captured before the Node HTTP adapter starts.
       // The Node-compatible global fetch can throw TypeError during external OIDC discovery.
-      fetcher: getPublicEnquiryFetch() ?? fetch,
+      fetcher: getCustomerAddressPlatformFetch() ?? getPublicEnquiryFetch() ?? fetch,
     })
   : undefined;
 
@@ -242,5 +242,5 @@ if (process.env.CLOUDFLARE_WORKER !== "true") {
 
 export async function dispatchPromotionalCampaignOutbox(): Promise<{ enqueued: number; sent: number; deferred: number }> {
   if (!database) return { enqueued: 0, sent: 0, deferred: 0 };
-  return dispatchPendingPromotionalCampaigns(database, getPublicEnquiryFetch() ?? fetch, process.env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET, process.env.ARFTECH_PLATFORM_API_BASE_URL || "https://api.arftech.com.ng", 25);
+  return dispatchPendingPromotionalCampaigns(database, getCustomerAddressPlatformFetch() ?? getPublicEnquiryFetch() ?? fetch, process.env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET, process.env.ARFTECH_PLATFORM_API_BASE_URL || "https://api.arftech.com.ng", 25);
 }
