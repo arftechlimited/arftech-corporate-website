@@ -177,11 +177,7 @@ const customerShippingAddressesRouter = createCustomerShippingAddressesRouter({
   fetcher: getCustomerAddressPlatformFetch(),
 });
 
-const promotionalAdminRouter = createPromotionalAdminRouter(database, getPromotionalMediaBucket(), process.env.PROMOTIONAL_MEDIA_PUBLIC_BASE_URL || "https://media.arftech.com.ng", {
-  fetcher: getCustomerAddressPlatformFetch() ?? getPublicEnquiryFetch() ?? fetch,
-  secret: process.env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET,
-  apiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL || "https://api.arftech.com.ng",
-});
+const promotionalAdminRouter = createPromotionalAdminRouter(database, getPromotionalMediaBucket(), process.env.PROMOTIONAL_MEDIA_PUBLIC_BASE_URL || "https://media.arftech.com.ng");
 const publicPromotionalRouter = createPublicPromotionalPostsRouter(database);
 
 const arewaReadinessRouter = createArewaReadinessRouter({
