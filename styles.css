@@ -525,3 +525,33 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
 
 /* Homepage promotional slides must not render legacy CTA buttons. */
 .promo-showcase .hero-actions,.promo-showcase .promo-managed-cta{display:none!important}
+
+
+/* Keep the two primary homepage shortcuts visible while customers scroll. */
+.home-promo-shortcuts{
+  position:fixed;
+  top:88px;
+  right:clamp(18px,7.2%,110px);
+  z-index:1000;
+  padding:7px;
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:999px;
+  background:rgba(8,17,11,.76);
+  box-shadow:0 10px 32px rgba(0,0,0,.2);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+.home-promo-shortcut{min-height:46px;padding:0 22px;white-space:nowrap}
+@media(max-width:640px){
+  .home-promo-shortcuts{
+    top:calc(76px + env(safe-area-inset-top));
+    left:50%;
+    right:auto;
+    width:min(92vw,420px);
+    transform:translateX(-50%);
+    gap:7px;
+    padding:6px;
+  }
+  .home-promo-shortcut{min-height:44px;padding:0 10px;font-size:11px;gap:6px}
+}
+@media(prefers-reduced-motion:reduce){.home-promo-shortcut{transition:none}}
