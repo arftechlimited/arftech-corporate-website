@@ -63,6 +63,9 @@ test("Partner Network staff proxy signs authenticated identity and forwards only
       const request = new Request(input);
       assert.equal(request.method, "POST");
       assert.equal(new URL(request.url).pathname, "/api/internal/partner-network/staff-actions");
+      assert.equal(request.headers.has("cookie"), false);
+      assert.equal(request.headers.has("authorization"), false);
+      assert.deepEqual([...request.headers.keys()].sort(), ["content-type", "x-arftech-partner-staff-assertion"]);
       const token = request.headers.get("x-arftech-partner-staff-assertion");
       assert.ok(token);
       const { payload } = await jwtVerify(token, await importSPKI(publicKeyPem, "RS256"), { issuer: PARTNER_STAFF_ASSERTION_ISSUER, audience: PARTNER_STAFF_ASSERTION_AUDIENCE, algorithms: ["RS256"] });
@@ -128,5 +131,25 @@ test("Partner Network staff proxy rejects oversized upstream JSON responses", as
     });
     assert.equal(response.status, 502);
     assert.deepEqual(await response.json(), { error: "partner_staff_upstream_response_too_large" });
+  });
+});
+
+test("Partner Network staff proxy rejects malformed JSON even with a JSON content type", async () => {
+  const { privateKey } = await generateKeyPair("RS256", { extractable: true });
+  const privateKeyPem = await exportPKCS8(privateKey);
+  const router = createPartnerStaffActionsProxyRouter({
+    privateKeyPem,
+    platformFetch: async () => new Response("{broken", {
+      headers: { "content-type": "application/json; charset=utf-8" },
+    }),
+  });
+  await withServer(router, superAdmin, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/staff-actions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "application.read", targetTerritoryId: territoryId }),
+    });
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "partner_staff_upstream_invalid_response" });
   });
 });
