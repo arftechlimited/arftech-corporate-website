@@ -3,8 +3,8 @@
  * Never cache HTML, authentication, Wallet, checkout, orders, APIs or transaction data.
  * Cache only same-origin static assets and the non-sensitive offline notice.
  */
-const SHELL_CACHE = "arftech-pwa-shell-v3";
-const ASSET_CACHE = "arftech-pwa-assets-v4";
+const SHELL_CACHE = "arftech-pwa-shell-v4";
+const ASSET_CACHE = "arftech-pwa-assets-v5";
 const OFFLINE_PAGE = "/offline.html";
 const ASSET_TIMEOUT_MS = 3500;
 const MAX_ASSET_ENTRIES = 80;
