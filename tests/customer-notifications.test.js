@@ -86,6 +86,6 @@ test("notification board removes the introductory sentence and hides the enable 
   ]);
   assert.doesNotMatch(homeWidget, /Important account updates, new products and offers from ARFTECH/);
   assert.doesNotMatch(account, /Important account updates, new products and offers from ARFTECH/);
-  assert.match(homeWidget, /preferencesPanel\\.hidden = toggle\\.checked && "Notification" in window && Notification\\.permission === "granted"/);
-  assert.match(accountScript, /preferencePanel\\.hidden = enabled\\.checked && "Notification" in window && Notification\\.permission === "granted"/);
+  assert.match(homeWidget, /preferencesPanel\.hidden = toggle\\.checked && "Notification" in window && Notification\.permission === "granted"/);
+  assert.match(accountScript, /preferencePanel\.hidden = enabled\\.checked && "Notification" in window && Notification\.permission === "granted"/);
 });
