@@ -153,3 +153,46 @@ test("Partner Network staff proxy rejects malformed JSON even with a JSON conten
     assert.deepEqual(await response.json(), { error: "partner_staff_upstream_invalid_response" });
   });
 });
+
+test("Partner Network staff proxy fails closed when the private Platform binding is absent", async () => {
+  const { privateKey } = await generateKeyPair("RS256", { extractable: true });
+  const privateKeyPem = await exportPKCS8(privateKey);
+  let calls = 0;
+  const router = createPartnerStaffActionsProxyRouter({
+    privateKeyPem,
+    platformFetch: undefined,
+  });
+  await withServer(router, superAdmin, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/staff-actions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "application.read", targetTerritoryId: territoryId }),
+    });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { error: "partner_staff_proxy_unavailable" });
+    assert.equal(calls, 0);
+  });
+});
+
+test("Partner Network staff proxy fails closed when its signing key is absent", async () => {
+  let calls = 0;
+  const router = createPartnerStaffActionsProxyRouter({
+    platformFetch: async () => {
+      calls += 1;
+      throw new Error("must not call upstream without a signing key");
+    },
+    privateKeyPem: undefined,
+  });
+  await withServer(router, superAdmin, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/staff-actions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "application.read", targetTerritoryId: territoryId }),
+    });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { error: "partner_staff_proxy_unavailable" });
+    assert.equal(calls, 0);
+  });
+});
