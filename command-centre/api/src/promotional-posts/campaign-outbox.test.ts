@@ -33,10 +33,11 @@ function database(inserted = true): { db: PromotionalDatabase; statements: strin
 test("outbox discovers only active published promotions and inserts idempotently", async () => {
   const { db, statements } = database(false);
   assert.equal(await enqueueActivePromotionalCampaigns(db), 0);
-  assert.match(statements[0], /status='published'/);
-  assert.match(statements[0], /starts_at<=now\(\)/);
-  assert.match(statements[0], /ends_at>now\(\)/);
-  assert.match(statements[0], /ON CONFLICT \(post_id\) DO NOTHING/);
+  const sql = statements[0] ?? "";
+  assert.match(sql, /status='published'/);
+  assert.match(sql, /starts_at<=now\(\)/);
+  assert.match(sql, /ends_at>now\(\)/);
+  assert.match(sql, /ON CONFLICT \(post_id\) DO NOTHING/);
 });
 
 test("missing campaign secret leaves the outbox queued without contacting the API", async () => {
@@ -75,5 +76,5 @@ test("temporary API failures are returned to pending state for retry", async () 
   }), "b".repeat(48));
   assert.deepEqual(result, { enqueued: 1, sent: 0, deferred: 1 });
   assert.equal(updates.length, 1);
-  assert.equal(updates[0][2], "platform_api_http_503");
+  assert.equal(updates[0]?.[2], "platform_api_http_503");
 });
