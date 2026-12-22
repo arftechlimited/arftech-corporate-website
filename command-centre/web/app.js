@@ -2575,7 +2575,7 @@ function promoFormData(form){
  return {title:v.title,body:v.body,mediaType:v.mediaType,mediaUrl:v.mediaType==="text"?null:(v.mediaUrl||null),destinationUrl:v.destinationUrl||null,buttonLabel:v.buttonLabel||null,imageAlt:v.imageAlt||"",mediaFit:v.mediaFit,status:v.status,displayOrder:Number(v.displayOrder||0),startsAt:v.startsAt?new Date(v.startsAt).toISOString():null,endsAt:v.endsAt?new Date(v.endsAt).toISOString():null};
 }
 function promotionalDriveFileId(value){
- try{const url=new URL(String(value||""));if(!/(^|\\.)drive\\.google\\.com$/i.test(url.hostname))return "";return url.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1]||url.searchParams.get("id")||"";}catch{return "";}
+ try{const url=new URL(String(value||""));if(!/(^|\.)drive\.google\.com$/i.test(url.hostname))return "";return url.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||url.searchParams.get("id")||"";}catch{return "";}
 }
 function promotionalMediaSource(value,mediaType){
  try{const url=new URL(String(value||""));if(url.protocol!=="https:")return "";const id=promotionalDriveFileId(url.href);if(!id)return url.href;return mediaType==="video"?"https://drive.google.com/uc?export=download&id="+encodeURIComponent(id):"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w2000";}catch{return "";}
