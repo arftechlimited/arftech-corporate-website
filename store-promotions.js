@@ -44,6 +44,7 @@
   function renderGraphic(item,visual){
     visual.classList.add("store-promo-vision-visual");
     const art=make("div","store-cinematic-art");
+    art.setAttribute("aria-hidden","true");
     art.innerHTML='<svg viewBox="0 0 1200 700" role="img" aria-label="Animated connected technology network"><defs><radialGradient id="cinGlow"><stop stop-color="#20d978" stop-opacity=".8"/><stop offset="1" stop-color="#20d978" stop-opacity="0"/></radialGradient></defs><g fill="none" stroke="#20d978" stroke-opacity=".35"><circle cx="600" cy="330" r="170"/><circle cx="600" cy="330" r="260"/><circle cx="600" cy="330" r="350"/></g><path d="M600 40V620M250 330H950M350 80 850 580M850 80 350 580" stroke="#fff" stroke-opacity=".16"/><path d="M570 170 630 190 670 250 650 300 690 350 650 410 620 490 585 470 550 410 520 350 535 290 500 235 530 190Z" fill="#20d978" fill-opacity=".18" stroke="#20d978" stroke-width="4"/><g fill="#20d978"><circle cx="600" cy="330" r="12"/><circle cx="350" cy="80" r="7"/><circle cx="850" cy="580" r="7"/><circle cx="950" cy="330" r="7"/><circle cx="250" cy="330" r="7"/></g><circle cx="600" cy="330" r="90" fill="url(#cinGlow)"/></svg>';
     visual.append(art);
     const copy=make("div","store-promo-copy store-vision-copy");
@@ -57,7 +58,7 @@
     if(item.type==="image"){
       const img=make("img");img.src=item.source;img.alt=item.product?item.name:item.alt||item.title;img.loading="eager";img.decoding="async";img.fetchPriority="high";img.referrerPolicy="no-referrer";img.style.objectFit=item.product?"contain":(item.fit||"cover");img.addEventListener("error",advance,{once:true});visual.append(img);
     }else if(item.type==="video"){
-      const v=make("video");v.src=item.source;v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;v.loop=true;v.controls=false;v.preload="auto";v.setAttribute("aria-label",item.name||item.title||"ARFTECH showcase video");v.addEventListener("error",advance,{once:true});visual.append(v);
+      const v=make("video");v.src=item.source;v.muted=true;v.defaultMuted=true;v.playsInline=true;v.autoplay=true;v.loop=true;v.controls=false;v.preload="metadata";v.setAttribute("aria-label",item.name||item.title||"ARFTECH showcase video");v.addEventListener("error",advance,{once:true});visual.append(v);
     }else if(item.type==="graphic"){
       const copy=renderGraphic(item,visual);slide.append(visual,copy);return slide;
     }
