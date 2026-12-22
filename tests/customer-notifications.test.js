@@ -50,6 +50,30 @@ test("notification inbox has compact mobile and dark-theme styling", () => {
 test("notification modal and unified opt-out preserve essential account notices", () => {
   assert.match(account, /id="customer-notifications"[^>]*aria-labelledby/);
   assert.match(script, /body: \{ marketing_email_opt_in: false, marketing_in_app_opt_in: false \}/);
-  assert.match(script, /preferences\.preferences\?\.marketing_push_opt_in === true/);
+  assert.match(script, /async function enableCustomerPushNotifications/);\n  assert.match(script, /pushManager\.subscribe/);
   assert.match(script, /Promotional notifications are turned off/);
+});
+
+
+test("homepage and Store open the same notification modal without navigating away", async () => {
+  const [home, store, widget] = await Promise.all([
+    readFile(new URL("index.html", root), "utf8"),
+    readFile(new URL("store.html", root), "utf8"),
+    readFile(new URL("customer-notifications-global.js", root), "utf8"),
+  ]);
+  assert.match(home, /customer-notifications-global\.js/);
+  assert.match(store, /customer-notifications-global\.js/);
+  assert.match(widget, /dialog\.showModal\(\)/);
+  assert.match(widget, /createInternalNeonAuth/);
+  assert.match(widget, /\/api\/customer\/notifications\?limit=30/);
+  assert.match(widget, /\/api\/customer\/notifications\/preferences/);
+  assert.doesNotMatch(home, /account\.html#customer-notifications/);
+});
+
+test("global notification widget preserves a single customer-facing enable switch", async () => {
+  const widget = await readFile(new URL("customer-notifications-global.js", root), "utf8");
+  assert.match(widget, /Enable notifications/);
+  assert.match(widget, /marketing_email_opt_in: enabled, marketing_in_app_opt_in: enabled/);
+  assert.match(widget, /enablePush\(\)/);
+  assert.match(widget, /disablePush\(\)/);
 });
