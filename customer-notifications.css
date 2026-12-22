@@ -1,0 +1,32 @@
+.customer-notification-bell{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:7px 12px;border:1px solid #d9e7dd;border-radius:999px;background:#fff;color:#145b38;text-decoration:none;font-size:.82rem;font-weight:750;white-space:nowrap}
+.customer-notification-bell>span:first-child{font-size:1.05rem}
+.customer-notification-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#176b43;color:#fff;font-size:.7rem;font-weight:800}
+.customer-notification-count[hidden]{display:none}
+.customer-notifications-section{margin:24px 0 30px;padding:clamp(16px,2.4vw,24px);border:1px solid var(--dash-line);border-radius:16px;background:#fbfdfb;scroll-margin-top:18px}
+.customer-notifications-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:15px}
+.customer-notifications-heading h2{margin:5px 0;font-size:1.15rem}
+.customer-notifications-heading p{margin:0;color:var(--dash-muted);font-size:.83rem;line-height:1.5}
+.customer-notification-read-all{flex:0 0 auto;border:1px solid #cbded0;border-radius:9px;background:#fff;color:#145b38;padding:9px 11px;font:inherit;font-size:.77rem;font-weight:750;cursor:pointer}
+.customer-notification-list{display:grid;gap:9px}
+.customer-notification-empty{margin:0;padding:18px;border:1px dashed #d8e2da;border-radius:12px;color:var(--dash-muted);font-size:.85rem;text-align:center}
+.customer-notification-card{padding:14px;border:1px solid #e3ebe5;border-radius:12px;background:#fff}
+.customer-notification-card.is-unread{border-left:3px solid #176b43;background:#f7fbf8}
+.customer-notification-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.customer-notification-category{color:#176b43;font-size:.69rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.customer-notification-date{color:#839087;font-size:.7rem}
+.customer-notification-card h3{margin:8px 0 5px;color:#1c2c22;font-size:.93rem}
+.customer-notification-card p{margin:0;color:#5e6c62;font-size:.84rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.customer-notification-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:11px}
+.customer-notification-actions a,.customer-notification-actions button{border:0;background:transparent;color:#176b43;padding:0;font:inherit;font-size:.78rem;font-weight:750;text-decoration:none;cursor:pointer}
+.customer-notification-actions button:disabled{opacity:.55;cursor:wait}
+.customer-notification-preferences{margin-top:14px;padding:13px 14px;border:1px solid #e2eae4;border-radius:12px;background:#fff}
+.customer-notification-preferences label{display:flex;align-items:flex-start;gap:9px;color:#34483a;font-size:.82rem;font-weight:700;line-height:1.45}
+.customer-notification-preferences input{width:17px;height:17px;flex:0 0 17px;margin:1px 0 0;accent-color:#176b43}
+.customer-notification-preferences p{margin:7px 0 0 26px;color:#78857c;font-size:.74rem;line-height:1.45}
+.customer-notification-preferences span{display:block;margin:7px 0 0 26px;color:#176b43;font-size:.75rem}
+.customer-notification-preferences span[data-state=error]{color:#a32828}
+@media(max-width:520px){.customer-notifications-section{padding:14px;margin:20px 0}.customer-notifications-heading{gap:8px}.customer-notification-read-all{padding:8px;font-size:.72rem}.customer-notification-bell{padding:7px 9px;font-size:.75rem}.customer-notification-card{padding:12px}.customer-notification-date{font-size:.64rem}}
+html[data-arf-theme="dark"] .customer-notifications-section,html[data-arf-theme="dark"] .customer-notification-card,html[data-arf-theme="dark"] .customer-notification-preferences,html[data-arf-theme="dark"] .customer-notification-bell{background:#17231b;border-color:#34463a;color:#e5f0e8}
+html[data-arf-theme="dark"] .customer-notification-card h3,html[data-arf-theme="dark"] .customer-notification-preferences label{color:#e5f0e8}
+html[data-arf-theme="dark"] .customer-notification-card p,html[data-arf-theme="dark"] .customer-notifications-heading p,html[data-arf-theme="dark"] .customer-notification-preferences p{color:#b1c0b5}
+html[data-arf-theme="dark"] .customer-notification-empty{border-color:#34463a;color:#b1c0b5}
