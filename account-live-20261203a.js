@@ -38,10 +38,124 @@ function showView(name) {
   document.querySelector("#signin-view").hidden = name !== "signin";
   document.querySelector("#session-restore-view").hidden = name !== "restoring";
   showNote("");
+  if (name === "signed-in") void loadCustomerNotifications();
 }
 function reportError(error) {
   showNote(error?.message || error?.error?.message || "Something went wrong. Please try again.", "error");
 }
+
+let customerNotificationLoadInFlight = false;
+let customerNotificationPreferenceSaving = false;
+
+function updateCustomerNotificationCount(count) {
+  const badge = document.querySelector("#customer-notification-count");
+  const bell = document.querySelector("#customer-notification-bell");
+  const value = Math.max(0, Number(count) || 0);
+  if (badge) { badge.textContent = value > 99 ? "99+" : String(value); badge.hidden = value === 0; }
+  if (bell) bell.setAttribute("aria-label", "Notifications, unread count " + value);
+}
+
+function renderCustomerNotifications(items) {
+  const list = document.querySelector("#customer-notification-list");
+  if (!list) return;
+  list.replaceChildren();
+  if (!Array.isArray(items) || !items.length) {
+    const empty = document.createElement("p");
+    empty.className = "customer-notification-empty";
+    empty.textContent = "You're all caught up. New company updates will appear here.";
+    list.append(empty); return;
+  }
+  for (const item of items) {
+    const card = document.createElement("article");
+    card.className = "customer-notification-card" + (item.read_at ? "" : " is-unread");
+    const top = document.createElement("div"); top.className = "customer-notification-card-top";
+    const category = document.createElement("span"); category.className = "customer-notification-category";
+    category.textContent = String(item.category || "update").replaceAll("_", " ");
+    const date = document.createElement("time"); date.className = "customer-notification-date";
+    const created = item.created_at ? new Date(item.created_at) : null;
+    date.dateTime = created && !Number.isNaN(created.getTime()) ? created.toISOString() : "";
+    date.textContent = created && !Number.isNaN(created.getTime()) ? created.toLocaleString() : "";
+    top.append(category, date);
+    const title = document.createElement("h3"); title.textContent = String(item.title || "ARFTECH update");
+    const body = document.createElement("p"); body.textContent = String(item.body || "");
+    card.append(top, title, body);
+    const actions = document.createElement("div"); actions.className = "customer-notification-actions";
+    if (typeof item.action_url === "string" && item.action_url.startsWith("/") && !item.action_url.startsWith("//")) {
+      const open = document.createElement("a"); open.href = item.action_url; open.textContent = "View details"; actions.append(open);
+    }
+    if (!item.read_at && item.id) {
+      const read = document.createElement("button"); read.type = "button"; read.textContent = "Mark as read";
+      read.addEventListener("click", async () => {
+        read.disabled = true;
+        try {
+          await customerRequest("/api/customer/notifications/" + encodeURIComponent(item.id) + "/read", { method: "POST" });
+          await loadCustomerNotifications();
+        } catch (error) {
+          read.disabled = false;
+          showSectionNote("#customer-notification-preference-note", error.message || "Could not update this notification.", "error");
+        }
+      });
+      actions.append(read);
+    }
+    if (actions.childElementCount) card.append(actions);
+    list.append(card);
+  }
+}
+
+async function loadCustomerNotifications() {
+  if (!activeCustomerUser || customerNotificationLoadInFlight) return;
+  customerNotificationLoadInFlight = true;
+  const list = document.querySelector("#customer-notification-list");
+  try {
+    const [inbox, preferences] = await Promise.all([
+      customerRequest("/api/customer/notifications?limit=30"),
+      customerRequest("/api/customer/notifications/preferences"),
+    ]);
+    renderCustomerNotifications(inbox.notifications || []);
+    updateCustomerNotificationCount(inbox.unread_count);
+    const readAll = document.querySelector("#customer-notification-read-all");
+    if (readAll) readAll.hidden = !(Number(inbox.unread_count) > 0);
+    const email = document.querySelector("#customer-marketing-email");
+    if (email && !customerNotificationPreferenceSaving) email.checked = preferences.preferences?.marketing_email_opt_in === true;
+  } catch {
+    if (list && !list.children.length) {
+      const message = document.createElement("p");
+      message.className = "customer-notification-empty";
+      message.textContent = "Notifications are temporarily unavailable. Please try again shortly.";
+      list.replaceChildren(message);
+    }
+    updateCustomerNotificationCount(0);
+    showSectionNote("#customer-notification-preference-note", "Notification settings could not be loaded just now.", "error");
+  } finally { customerNotificationLoadInFlight = false; }
+}
+
+document.querySelector("#customer-notification-read-all")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget; button.disabled = true;
+  try {
+    await customerRequest("/api/customer/notifications/read-all", { method: "POST" });
+    await loadCustomerNotifications();
+  } catch (error) {
+    showSectionNote("#customer-notification-preference-note", error.message || "Could not update your notifications.", "error");
+  } finally { button.disabled = false; }
+});
+
+document.querySelector("#customer-marketing-email")?.addEventListener("change", async (event) => {
+  const input = event.currentTarget; const previous = !input.checked;
+  input.disabled = true; customerNotificationPreferenceSaving = true;
+  showSectionNote("#customer-notification-preference-note", "Saving your email preference…");
+  try {
+    const result = await customerRequest("/api/customer/notifications/preferences", {
+      method: "PUT", body: { marketing_email_opt_in: input.checked },
+    });
+    input.checked = result.preferences?.marketing_email_opt_in === true;
+    showSectionNote("#customer-notification-preference-note", input.checked
+      ? "Promotional email updates are enabled." : "Promotional email updates are turned off.");
+  } catch (error) {
+    input.checked = previous;
+    showSectionNote("#customer-notification-preference-note", error.message || "Your preference could not be saved. Please try again.", "error");
+  } finally { input.disabled = false; customerNotificationPreferenceSaving = false; }
+});
+
 async function withCustomerTimeout(promise, milliseconds, message) {
   let timer;
   try {
@@ -1627,7 +1741,7 @@ async function refreshDashboardAfterResume() {
   lastDashboardResumeSync = now;
   dashboardResumeSyncInFlight = true;
   try {
-    await Promise.allSettled([loadCustomerWallet(), loadCustomerOrders()]);
+    await Promise.allSettled([loadCustomerWallet(), loadCustomerOrders(), loadCustomerNotifications()]);
   } finally {
     dashboardResumeSyncInFlight = false;
   }
