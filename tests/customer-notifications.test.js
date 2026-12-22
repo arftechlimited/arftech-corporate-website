@@ -10,7 +10,7 @@ const [account, script, css] = await Promise.all([
 ]);
 
 test("signed-in customer dashboard provides a notification bell, inbox and email preference", () => {
-  for (const marker of ['id="customer-notification-bell"', 'id="customer-notifications"', 'id="customer-notification-list"', 'id="customer-marketing-email"', 'id="customer-marketing-in-app"', 'id="customer-notification-read-all"']) {
+  for (const marker of ['id="customer-notification-bell"', 'id="customer-notifications"', 'id="customer-notification-list"', 'id="customer-notifications-enabled"', 'id="customer-notifications-enabled"', 'id="customer-notification-read-all"']) {
     assert.ok(account.includes(marker), "missing " + marker);
   }
   assert.match(account, /customer-notifications\.css\?v=20261222a/);
@@ -27,9 +27,9 @@ test("notification inbox uses authenticated customer endpoints and customer-owne
 });
 
 test("marketing email preference is explicit, persisted through the API, and can be switched off", () => {
-  assert.match(script, /body: \{ marketing_email_opt_in: input\.checked \}/);
+  assert.match(script, /body: \{ marketing_email_opt_in: true, marketing_in_app_opt_in: true \}/);
   assert.match(script, /input\.checked = previous/);
-  assert.match(account, /Email me about new products, promotions and discounts/);
+  assert.match(account, /Enable notifications/);
   assert.match(account, /Account and essential service notifications remain available/);
 });
 
@@ -43,12 +43,12 @@ test("notification content is rendered as text and action links are restricted t
 test("notification inbox has compact mobile and dark-theme styling", () => {
   assert.match(css, /@media\(max-width:520px\)/);
   assert.match(css, /html\[data-arf-theme="dark"\]/);
-  assert.match(css, /\.customer-notification-card\.is-unread/);
+  assert.match(css, /\.customer-notification-card\.is-unread/);\n  assert.match(css, /\.customer-notifications-section::backdrop/);
 });
 
 test("in-app marketing preference is explicit, persisted separately, and can be switched off", () => {
-  assert.match(account, /Show me promotional updates in my account inbox/);
-  assert.match(script, /body: \{ marketing_in_app_opt_in: input\.checked \}/);
-  assert.match(script, /preferences\.preferences\?\.marketing_in_app_opt_in === true/);
-  assert.match(script, /Promotional updates in your account inbox are turned off/);
+  assert.match(account, /id="customer-notifications"[^>]*aria-labelledby/);
+  assert.match(script, /body: \{ marketing_email_opt_in: false, marketing_in_app_opt_in: false \}/);
+  assert.match(script, /preferences\.preferences\?\.marketing_push_opt_in === true/);
+  assert.match(script, /Promotional notifications are turned off/);
 });
