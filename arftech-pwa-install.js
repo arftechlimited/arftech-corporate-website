@@ -5,6 +5,7 @@
   window.__arftechPwaInstallInitialized = true;
 
   const appRoute = /^\/(account|store|customer-dashboard-live)\.html$/.test(window.location.pathname);
+  const isPublicHomepage = window.location.pathname === "/" || window.location.pathname === "/index.html";
   const isStandalone = () =>
     window.matchMedia("(display-mode: standalone)").matches ||
     window.navigator.standalone === true;
@@ -62,7 +63,7 @@
     // Customer account and transaction pages are deliberately not auto-reloaded.
     let refreshingForUpdate = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (appRoute || refreshingForUpdate) return;
+      if (!isPublicHomepage || refreshingForUpdate) return;
       refreshingForUpdate = true;
       window.location.reload();
     });
