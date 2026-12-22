@@ -555,3 +555,31 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
   .home-promo-shortcut{min-height:44px;padding:0 10px;font-size:11px;gap:6px}
 }
 @media(prefers-reduced-motion:reduce){.home-promo-shortcut{transition:none}}
+
+
+/* Final homepage shortcut cleanup: keep one fixed icon-button pair only. */
+.home-promo-shortcuts{display:none!important}
+.site-header .header-shortcuts,
+.hero-content .header-shortcuts{
+  position:fixed!important;
+  top:calc(76px + env(safe-area-inset-top))!important;
+  bottom:auto!important;
+  left:50%!important;
+  right:auto!important;
+  z-index:1100!important;
+  width:min(92vw,570px)!important;
+  margin:0!important;
+  transform:translateX(-50%)!important;
+}
+.site-header .header-shortcuts .header-shortcut,
+.hero-content .header-shortcuts .header-shortcut{
+  pointer-events:auto;
+}
+@media(max-width:640px){
+  .site-header .header-shortcuts,
+  .hero-content .header-shortcuts{
+    top:calc(76px + env(safe-area-inset-top))!important;
+    width:calc(100vw - 24px)!important;
+    gap:8px!important;
+  }
+}
