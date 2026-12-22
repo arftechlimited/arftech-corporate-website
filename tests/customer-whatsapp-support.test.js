@@ -18,8 +18,9 @@ test("homepage exposes the official WhatsApp channel and customer support links"
   assert.match(home, /Customer Support/);
   assert.match(homeStyles, /\.arftech-whatsapp-dock/);
   assert.match(homeStyles, /bottom:calc\(78px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(homeStyles, /font:800 12px/);
-  assert.match(homeStyles, /arf-whatsapp-live-pulse/);
+  assert.match(homeStyles, /font:750 13px/);
+  assert.match(homeStyles, /text-decoration:underline/);
+  assert.match(homeStyles, /animation:none/);
   assert.match(home, /customer-notifications-global\.js/);
 });
 
