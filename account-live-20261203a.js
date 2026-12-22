@@ -226,21 +226,21 @@ document.querySelector("#customer-notifications-enabled")?.addEventListener("cha
       await customerRequest("/api/customer/notifications/preferences", {
         method: "PUT", body: { marketing_email_opt_in: true, marketing_in_app_opt_in: true },
       });
+      let pushWarning = "";
       try {
         await enableCustomerPushNotifications();
       } catch (error) {
-        showSectionNote("#customer-notification-preference-note",
-          error?.message || "Account notifications are enabled; device alerts need browser permission.", "error");
+        pushWarning = error?.message || "Account notifications are enabled; device alerts need browser permission.";
       }
+      showSectionNote("#customer-notification-preference-note", pushWarning || "Notifications are enabled.", pushWarning ? "warning" : "success");
     } else {
       await disableCustomerPushNotifications();
       await customerRequest("/api/customer/notifications/preferences", {
         method: "PUT", body: { marketing_email_opt_in: false, marketing_in_app_opt_in: false, marketing_push_opt_in: false },
       });
     }
-    showSectionNote("#customer-notification-preference-note", enabled
-      ? "Notifications are enabled."
-      : "Promotional notifications are turned off. Important account notices remain available.");
+    if (!enabled) showSectionNote("#customer-notification-preference-note",
+      "Promotional notifications are turned off. Important account notices remain available.");
   } catch (error) {
     input.checked = !enabled;
     showSectionNote("#customer-notification-preference-note",
