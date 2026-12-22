@@ -46,7 +46,7 @@
       panel=make("section",{id:"wallet-recent-panel",class:"wallet-recent-panel","aria-label":"Recent wallet transactions"});
       const head=make("div",{class:"wallet-recent-head"});
       const title=make("div");
-      title.append(make("h3",{},"Recent transactions"),make("p",{},"Your two latest wallet activities."));
+      title.append(make("h3",{},"Recent transactions"));
       const view=make("button",{type:"button",class:"wallet-recent-view","aria-haspopup":"dialog"},"View all transactions");
       head.append(title,view);
       const preview=make("div",{id:"wallet-recent-list",class:"wallet-recent-list","aria-live":"polite"});
