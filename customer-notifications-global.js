@@ -162,6 +162,7 @@
   }
   function buildDialog() {
     dialog = el("dialog", "customer-notifications-section arf-global-notifications");
+    dialog.id = "arf-global-notifications-dialog";
     dialog.setAttribute("aria-labelledby", "arf-global-notifications-title");
     const close = el("button", "customer-notification-close", "×");
     close.type = "button"; close.setAttribute("aria-label", "Close notifications");
@@ -240,7 +241,7 @@
     const button = document.createElement("button");
     button.id = "arf-global-notification-launcher";
     button.type = "button"; button.className = "customer-notification-bell arf-global-notification-launcher";
-    button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-label", "Open notifications");
+    button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-controls", "arf-global-notifications-dialog"); button.setAttribute("aria-label", "Open notifications");
     button.innerHTML = '<span aria-hidden="true">🔔</span><span>Notification</span><span class="customer-notification-count" hidden>0</span>';
     count = button.querySelector(".customer-notification-count");
     button.addEventListener("click", open);
