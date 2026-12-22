@@ -18,3 +18,11 @@ test("support contact warns customers not to email credentials or identity numbe
   assert.match(html, /Never email your password, one-time code, BVN or NIN/);
   assert.match(html, /Email info@arftech\.com\.ng/);
 });
+
+
+test("customer dashboard omits the requested explanatory copy while preserving support access", () => {
+  assert.doesNotMatch(account, /When you make a confirmed purchase or service booking/);
+  assert.doesNotMatch(html, /Contact ARFTECH Support and include the order or service reference/);
+  assert.doesNotMatch(account, /Your two latest wallet activities/);
+  assert.match(html, /Email info@arftech\.com\.ng/);
+});
