@@ -8,7 +8,7 @@ import {
   PARTNER_STAFF_ASSERTION_PURPOSE,
 } from "./partner-network-staff-assertion.js";
 
-const principal = {
+const principal: AuthenticatedPrincipal = {
   subject: "staff-subject-1",
   organisationId: "arftech-org-1",
   roles: ["super_admin"],
