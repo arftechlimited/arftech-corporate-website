@@ -17,6 +17,7 @@ test("homepage exposes the official WhatsApp channel and customer support links"
   assert.match(home, /WhatsApp Channel/);
   assert.match(home, /Customer Support/);
   assert.match(homeStyles, /\.arftech-whatsapp-dock/);
+  assert.match(homeStyles, /\.home-notification-link/);\n  assert.match(home, /account\.html#customer-notifications/);\n  assert.match(homeStyles, /max-width:calc\(100vw - 150px\)/);
 });
 
 test("every published Store product card gets a product-specific WhatsApp support link", () => {
