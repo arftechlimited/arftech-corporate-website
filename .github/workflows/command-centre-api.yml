@@ -5,6 +5,10 @@ on:
     paths:
       - "command-centre/api/**"
       - "command-centre/web/**"
+      - "arftech-promo-slider.js"
+      - "styles.css"
+      - "index.html"
+      - "tests/homepage-promotional-media.test.js"
       - ".github/workflows/command-centre-api.yml"
   pull_request:
     paths:
@@ -32,6 +36,8 @@ jobs:
         run: npm install
       - name: Check Command Centre browser JavaScript syntax
         run: node --check ../web/app.js
+      - name: Run homepage promotional media regression tests
+        run: node --test ../../tests/homepage-promotional-media.test.js
       - name: Type-check
         run: npm run typecheck
       - name: Run tests
