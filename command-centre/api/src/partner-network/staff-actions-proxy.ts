@@ -112,7 +112,7 @@ export function createPartnerStaffActionsProxyRouter(options: {
           },
         ));
         const contentType = upstream.headers.get("content-type")?.toLowerCase() ?? "";
-        if (!/^application\\/(?:json|[a-z0-9.+-]+\\+json)(?:\\s*;|$)/i.test(contentType)) {
+        if (!/^application\/(?:json|[a-z0-9.+-]+\+json)(?:\s*;|$)/i.test(contentType)) {
           res.status(502).json({ error: "partner_staff_upstream_invalid_response" });
           return;
         }
