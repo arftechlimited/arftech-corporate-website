@@ -798,3 +798,12 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
 .arf-global-notification-launcher:focus-visible{outline:2px solid #00a651;outline-offset:3px;border-radius:4px}
 .arf-global-notifications{z-index:1500}
 @media(max-width:640px){.arf-global-notification-launcher{font-size:11px;margin:0 6px;gap:3px}.arf-global-notification-launcher>span:first-child{font-size:15px}}
+
+
+/* WhatsApp shortcuts: compact, clearly readable text links with their icons. */
+.arftech-whatsapp-dock{right:16px;bottom:calc(78px + env(safe-area-inset-bottom));align-items:flex-end;gap:5px;padding:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.arftech-whatsapp-link{min-height:28px;padding:3px 0;border:0;border-radius:0;background:transparent;color:#fff;font:750 13px/1.25 var(--sans);letter-spacing:.01em;text-decoration:underline;text-decoration-color:rgba(66,237,145,.75);text-underline-offset:3px;box-shadow:none;animation:none}
+.arftech-whatsapp-link svg{width:16px;height:16px;stroke:#42ed91;flex-basis:16px}
+.arftech-whatsapp-channel,.arftech-whatsapp-channel:hover,.arftech-whatsapp-link:hover{background:transparent;color:#fff;box-shadow:none}
+.arftech-whatsapp-channel svg{stroke:#42ed91}
+@media(max-width:640px){.arftech-whatsapp-dock{right:12px;bottom:calc(72px + env(safe-area-inset-bottom));gap:4px}.arftech-whatsapp-link{min-height:27px;padding:3px 0;font-size:12px}.arftech-whatsapp-link svg{width:15px;height:15px;flex-basis:15px}}
