@@ -7,7 +7,8 @@ interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   PROMOTIONAL_MEDIA?: { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown> };
   PROMOTIONAL_MEDIA_PUBLIC_BASE_URL?: string;
-  PLATFORM_API?: { fetch(request: Request): Promise<Response> };\n  PARTNER_NETWORK_STAFF_API?: { fetch(request: Request): Promise<Response> };
+  PLATFORM_API?: { fetch(request: Request): Promise<Response> };
+  PARTNER_NETWORK_STAFF_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
 }
