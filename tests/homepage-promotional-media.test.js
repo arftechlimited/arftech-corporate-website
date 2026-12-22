@@ -1,0 +1,36 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const homepageSlider = fs.readFileSync("arftech-promo-slider.js", "utf8");
+const homepageStyles = fs.readFileSync("styles.css", "utf8");
+const commandCentreApp = fs.readFileSync("command-centre/web/app.js", "utf8");
+const commandCentreStyles = fs.readFileSync("command-centre/web/styles.css", "utf8");
+
+test("homepage promotional media resolves Google Drive share links to playable media URLs", () => {
+  assert.ok(homepageSlider.includes("drive.google.com/uc?export=download&id="));
+  assert.ok(homepageSlider.includes("drive.google.com/thumbnail?id="));
+});
+
+test("homepage promotional videos are muted by default, inline and user controlled", () => {
+  assert.ok(homepageSlider.includes("video.controls = true"));
+  assert.ok(homepageSlider.includes("video.playsInline = true"));
+  assert.ok(homepageSlider.includes("video.muted = true"));
+  assert.ok(homepageSlider.includes("video.defaultMuted = true"));
+  assert.ok(!homepageSlider.includes("video.autoplay = true"));
+  assert.ok(homepageSlider.includes("querySelector('video')?.pause()"));
+});
+
+test("homepage promotional media uses a high-definition 16:9 frame", () => {
+  assert.ok(homepageStyles.includes("aspect-ratio:16/9;min-height:300px;max-height:560px"));
+});
+
+test("Command Centre Drive video previews use native muted video rather than an embedded iframe", () => {
+  assert.ok(commandCentreApp.includes("drive.google.com/uc?export=download&id="));
+  assert.ok(commandCentreApp.includes('document.createElement("video")'));
+  assert.ok(commandCentreApp.includes("video.defaultMuted=true"));
+  assert.ok(commandCentreApp.includes('video.setAttribute("muted","")'));
+  assert.ok(!commandCentreApp.includes('drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview'));
+  assert.ok(commandCentreStyles.includes("aspect-ratio:16/9;min-height:0;max-height:360px"));
+});
