@@ -10,6 +10,22 @@
     try { const url = new URL(value, location.href); return url.protocol === 'https:' ? url.href : ''; }
     catch { return ''; }
   };
+  const driveFileId = value => {
+    try {
+      const url = new URL(value);
+      if (!/(^|\.)drive\.google\.com$/i.test(url.hostname)) return '';
+      return url.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || url.searchParams.get('id') || '';
+    } catch { return ''; }
+  };
+  const mediaSource = (value, mediaType) => {
+    const url = safeLink(value);
+    if (!url) return '';
+    const id = driveFileId(url);
+    if (!id) return url;
+    return mediaType === 'video'
+      ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id)
+      : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w2000';
+  };
   const makeManagedSlide = post => {
     const article = document.createElement('article');
     article.className = 'promo-slide promo-slide-managed';
@@ -20,7 +36,7 @@
     media.className = 'promo-managed-media';
     if (post.mediaType === 'image' || post.mediaType === 'animation') {
       const image = document.createElement('img');
-      image.src = safeLink(post.mediaUrl);
+      image.src = mediaSource(post.mediaUrl, post.mediaType);
       image.alt = String(post.imageAlt || post.title || 'ARFTECH promotional poster');
       image.loading = 'lazy';
       image.decoding = 'async';
@@ -28,10 +44,13 @@
       media.append(image);
     } else if (post.mediaType === 'video') {
       const video = document.createElement('video');
-      video.src = safeLink(post.mediaUrl);
+      video.src = mediaSource(post.mediaUrl, 'video');
       video.controls = true;
       video.preload = 'metadata';
       video.playsInline = true;
+      video.muted = true;
+      video.defaultMuted = true;
+      video.setAttribute('muted', '');
       video.setAttribute('aria-label', String(post.imageAlt || post.title || 'ARFTECH promotional video'));
       media.append(video);
     } else {
@@ -101,6 +120,7 @@
         slide.classList.toggle('is-active', selected);
         slide.setAttribute('aria-hidden', String(!selected));
         slide.inert = !selected;
+        if (!selected) slide.querySelector('video')?.pause();
       });
       dots.forEach((dot, i) => {
         const selected = i === active;
