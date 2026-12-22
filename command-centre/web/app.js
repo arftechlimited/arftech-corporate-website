@@ -2556,7 +2556,7 @@ function promotionalPostsView(){
  '<label>Poster headline<input name="title" maxlength="160" required placeholder="Your announcement headline"></label>'+
  '<label>Supporting text<textarea name="body" maxlength="1600" rows="3" placeholder="Short details about this promotion or announcement"></textarea></label>'+
  '<div class="promo-admin-fields"><label>Content type<select name="mediaType"><option value="image">Image</option><option value="video">Video</option><option value="animation">Animation / GIF</option><option value="text">Text only</option></select></label>'+
- '<label>Media link (Google Drive share link or direct media URL)<input name="mediaUrl" type="url" maxlength="2048" placeholder="https://drive.google.com/file/d/.../view?usp=sharing"></label><label>Or upload image, video or animation<input name="mediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime"></label><small class="promo-upload-help">For Drive videos, set General access to Anyone with the link — Viewer. Drive playback uses the embedded preview; direct MP4/WebM links use native playback. Uploaded videos remain subject to the existing 50 MB limit.</small>'+
+ '<label>Media link (Google Drive share link or direct media URL)<input name="mediaUrl" type="url" maxlength="2048" placeholder="https://drive.google.com/file/d/.../view?usp=sharing"></label><label>Or upload image, video or animation<input name="mediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime"></label><small class="promo-upload-help">For Drive videos, set General access to Anyone with the link — Viewer. Drive share links are converted to native video playback. Preview starts muted; customers can choose to unmute. Set Drive access to Anyone with the link — Viewer. Uploaded videos remain subject to the existing 50 MB limit.</small>'+
  '<label>Poster destination link<input name="destinationUrl" type="url" maxlength="2048" placeholder="https://arftech.com.ng/..."></label>'+
  '<label>Button label<input name="buttonLabel" maxlength="48" placeholder="Learn more"></label>'+
  '<label>Image description<input name="imageAlt" maxlength="240" placeholder="Describe the poster image"></label>'+
@@ -2574,14 +2574,20 @@ function promoFormData(form){
  const d=new FormData(form),v=Object.fromEntries(d.entries());
  return {title:v.title,body:v.body,mediaType:v.mediaType,mediaUrl:v.mediaType==="text"?null:(v.mediaUrl||null),destinationUrl:v.destinationUrl||null,buttonLabel:v.buttonLabel||null,imageAlt:v.imageAlt||"",mediaFit:v.mediaFit,status:v.status,displayOrder:Number(v.displayOrder||0),startsAt:v.startsAt?new Date(v.startsAt).toISOString():null,endsAt:v.endsAt?new Date(v.endsAt).toISOString():null};
 }
+function promotionalDriveFileId(value){
+ try{const url=new URL(String(value||""));if(!/(^|\\.)drive\\.google\\.com$/i.test(url.hostname))return "";return url.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1]||url.searchParams.get("id")||"";}catch{return "";}
+}
+function promotionalMediaSource(value,mediaType){
+ try{const url=new URL(String(value||""));if(url.protocol!=="https:")return "";const id=promotionalDriveFileId(url.href);if(!id)return url.href;return mediaType==="video"?"https://drive.google.com/uc?export=download&id="+encodeURIComponent(id):"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w2000";}catch{return "";}
+}
 function renderPromotionalPreview(){
  const form=$("#promotionalPostForm"),host=$("#promotionalPostPreview");if(!form||!host)return;
- const v=promoFormData(form);host.innerHTML="";
+ const v=promoFormData(form),source=promotionalMediaSource(v.mediaUrl,v.mediaType);host.innerHTML="";
  const media=document.createElement("div");media.className="promo-admin-preview-media";
- if(v.mediaType==="image"&&v.mediaUrl){const img=document.createElement("img");img.src=v.mediaUrl;img.alt=v.imageAlt;img.loading="lazy";img.style.objectFit=v.mediaFit;media.append(img);}
- else if(v.mediaType==="video"&&v.mediaUrl){const driveId=(value=>{try{const u=new URL(value);return /(^|\.)drive\.google\.com$/i.test(u.hostname)?(u.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||u.searchParams.get("id")||""):"";}catch{return "";}})(v.mediaUrl);if(driveId){const frame=document.createElement("iframe");frame.src="https://drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview";frame.title="Google Drive video preview";frame.allow="autoplay; fullscreen";frame.allowFullscreen=true;media.append(frame);}else{const video=document.createElement("video");video.src=v.mediaUrl;video.controls=true;video.preload="metadata";video.playsInline=true;media.append(video);}}
- else if(v.mediaType==="animation"&&v.mediaUrl){const img=document.createElement("img");img.src=v.mediaUrl;img.alt=v.imageAlt;img.loading="lazy";img.style.objectFit=v.mediaFit;media.append(img);}
- else {media.classList.add("text-only");media.textContent=v.mediaType==="text"?"Text-only poster": "Add a media URL to preview this poster";}
+ if(v.mediaType==="image"&&source){const img=document.createElement("img");img.src=source;img.alt=v.imageAlt;img.loading="lazy";img.decoding="async";img.style.objectFit=v.mediaFit;media.append(img);}
+ else if(v.mediaType==="video"&&source){const video=document.createElement("video");video.src=source;video.controls=true;video.preload="metadata";video.playsInline=true;video.muted=true;video.defaultMuted=true;video.setAttribute("muted","");video.setAttribute("aria-label",v.imageAlt||v.title||"ARFTECH promotional video preview");media.append(video);}
+ else if(v.mediaType==="animation"&&source){const img=document.createElement("img");img.src=source;img.alt=v.imageAlt;img.loading="lazy";img.decoding="async";img.style.objectFit=v.mediaFit;media.append(img);}
+ else {media.classList.add("text-only");media.textContent=v.mediaType==="text"?"Text-only poster":"Add a media URL to preview this poster";}
  const copy=document.createElement("div");copy.className="promo-admin-preview-copy";
  const title=document.createElement("h4");title.textContent=v.title||"Poster headline";copy.append(title);
  const body=document.createElement("p");body.textContent=v.body||"Supporting text will appear here.";copy.append(body);
