@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -8,6 +8,7 @@ interface Env {
   PROMOTIONAL_MEDIA?: { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown> };
   PROMOTIONAL_MEDIA_PUBLIC_BASE_URL?: string;
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
+  PARTNER_NETWORK_STAFF_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
 }
@@ -49,6 +50,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "OIDC_REDIRECT_URI",
         "OIDC_POST_LOGIN_REDIRECT_URL",
         "OIDC_TRANSACTION_ENCRYPTION_KEY",
+        "PARTNER_STAFF_ASSERTION_PRIVATE_KEY",
         "RUNTIME_DIAGNOSTICS",
         "EMAIL_FROM",
         "RESEND_API_KEY",
@@ -80,9 +82,15 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       const runtimeBindings = await import("./runtime-bindings.js");
       runtimeBindings.setPromotionalMediaBucket(env.PROMOTIONAL_MEDIA);
 
-      setCustomerAddressPlatformFetch(env.PLATFORM_API
-        ? (input, init) => env.PLATFORM_API!.fetch(new Request(input, init))
-        : undefined);
+      const platformServiceFetch = env.PLATFORM_API
+        ? (input: RequestInfo | URL, init?: RequestInit) => env.PLATFORM_API!.fetch(new Request(input, init))
+        : undefined;
+      setCustomerAddressPlatformFetch(platformServiceFetch);
+      // Partner Network staff actions must never fall back to the general customer Platform API binding.
+      const partnerStaffServiceFetch = env.PARTNER_NETWORK_STAFF_API
+        ? (input: RequestInfo | URL, init?: RequestInit) => env.PARTNER_NETWORK_STAFF_API!.fetch(new Request(input, init))
+        : undefined;
+      setPartnerNetworkPlatformFetch(partnerStaffServiceFetch);
 
       // Capture the Worker's native fetch before importing Node-side services.
       // Resend enquiry delivery must not depend on fetch resolution inside the
