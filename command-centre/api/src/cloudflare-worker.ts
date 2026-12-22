@@ -163,6 +163,19 @@ export default {
       await getApiHandler(env);
       const serverModule = await import("./server.js");
       await serverModule.dispatchPromotionalCampaignOutbox();
+      const campaignSecret = env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET;
+      if (env.PLATFORM_API && typeof campaignSecret === "string" && campaignSecret.length >= 32) {
+        const pushResponse = await env.PLATFORM_API.fetch(new Request(
+          "https://api.arftech.com.ng/api/internal/admin/customer-push-dispatch",
+          {
+            method: "POST",
+            headers: { "x-arftech-promotion-campaign-secret": campaignSecret },
+          },
+        ));
+        if (!pushResponse.ok) {
+          console.error("customer_push_scheduled_dispatch_http_error", { status: pushResponse.status });
+        }
+      }
     } catch (error) {
       const details = safeErrorDetails(error);
       console.error("promotional_campaign_outbox_scheduled_dispatch_failed", { errorName: details.name, errorMessage: details.message });
