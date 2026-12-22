@@ -57,6 +57,16 @@
   if (standalone) document.documentElement.dataset.arftechAppMode = "mobile";
 
   if ("serviceWorker" in navigator) {
+    // If a new worker takes control while the public homepage is open,
+    // reload it once so customers immediately see the deployed version.
+    // Customer account and transaction pages are deliberately not auto-reloaded.
+    let refreshingForUpdate = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (appRoute || refreshingForUpdate) return;
+      refreshingForUpdate = true;
+      window.location.reload();
+    });
+
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("/service-worker.js", { scope: "/", updateViaCache: "none" })
         .then((registration) => registration.update().catch(() => {}))
