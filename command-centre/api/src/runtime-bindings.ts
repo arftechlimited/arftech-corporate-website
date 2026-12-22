@@ -1,4 +1,5 @@
 let customerAddressPlatformFetch: typeof fetch | undefined;
+let partnerNetworkPlatformFetch: typeof fetch | undefined;
 let publicEnquiryFetch: typeof fetch | undefined;
 
 export function setCustomerAddressPlatformFetch(fetcher: typeof fetch | undefined): void {
@@ -7,6 +8,16 @@ export function setCustomerAddressPlatformFetch(fetcher: typeof fetch | undefine
 
 export function getCustomerAddressPlatformFetch(): typeof fetch | undefined {
   return customerAddressPlatformFetch;
+}
+
+/** Dedicated alias for the Partner Network staff proxy; uses the same
+ * Cloudflare service binding but keeps this trust boundary explicit. */
+export function setPartnerNetworkPlatformFetch(fetcher: typeof fetch | undefined): void {
+  partnerNetworkPlatformFetch = fetcher;
+}
+
+export function getPartnerNetworkPlatformFetch(): typeof fetch | undefined {
+  return partnerNetworkPlatformFetch;
 }
 
 /**
