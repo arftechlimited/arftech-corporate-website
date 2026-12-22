@@ -2,6 +2,36 @@ import { Router, type Request, type Response } from "express";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import { createPartnerStaffAssertion } from "../security/partner-network-staff-assertion.js";
 
+const UPSTREAM_TIMEOUT_MS = 10_000;
+const MAX_UPSTREAM_RESPONSE_BYTES = 1_048_576;
+
+async function readBoundedResponseText(response: Response): Promise<string | null> {
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_UPSTREAM_RESPONSE_BYTES) return null;
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_UPSTREAM_RESPONSE_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type PartnerStaffActionBody =
@@ -51,6 +81,7 @@ export function createPartnerStaffActionsProxyRouter(options: {
     requireAuthenticated,
     requireAnyRole("super_admin"),
     async (req: Request, res: Response) => {
+      res.setHeader("Cache-Control", "no-store");
       const body = parsePartnerStaffActionBody(req.body);
       if (!body) {
         res.status(400).json({ error: "invalid_partner_staff_action" });
