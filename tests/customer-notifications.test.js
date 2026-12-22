@@ -13,8 +13,8 @@ test("signed-in customer dashboard provides a notification bell, inbox and email
   for (const marker of ['id="customer-notification-bell"', 'id="customer-notifications"', 'id="customer-notification-list"', 'id="customer-notifications-enabled"', 'id="customer-notification-read-all"']) {
     assert.ok(account.includes(marker), "missing " + marker);
   }
-  assert.match(account, /customer-notifications\.css\?v=20261222b/);
-  assert.match(account, /account-live-20261203a\.js\?v=20261222f/);
+  assert.match(account, /customer-notifications\\.css\\?v=20261222d/);
+  assert.match(account, /account-live-20261203a\\.js\\?v=20261222h/);
 });
 
 test("notification inbox uses authenticated customer endpoints and customer-owned read actions", () => {
@@ -81,8 +81,8 @@ test("global notification widget preserves a single customer-facing enable switc
 
 test("notification board removes the introductory sentence and hides the enable prompt after permission is granted", async () => {
   const [homeWidget, accountScript] = await Promise.all([
-    readFile(new URL("../customer-notifications-global.js", root), "utf8"),
-    readFile(new URL("../account-live-20261203a.js", root), "utf8"),
+    readFile(new URL("customer-notifications-global.js", root), "utf8"),
+    readFile(new URL("account-live-20261203a.js", root), "utf8"),
   ]);
   assert.doesNotMatch(homeWidget, /Important account updates, new products and offers from ARFTECH/);
   assert.doesNotMatch(account, /Important account updates, new products and offers from ARFTECH/);
