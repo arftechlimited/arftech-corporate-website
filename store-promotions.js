@@ -23,24 +23,29 @@
     const out=[];(Array.isArray(data)?data:[]).forEach((p,i)=>{const name=String(p?.name||"").trim();if(!name)return;const id=String(p.id||p._id||name+i);(Array.isArray(p.imageUrls)?p.imageUrls:[]).forEach((u,j)=>{const src=mediaUrl(u);if(src)out.push({type:"image",source:src,name,key:id+"-i"+j,product:true})});const v=videoUrl(p.videoUrl);if(v)out.push({type:"video",source:v,name,key:id+"-v",product:true})});return out}
   function promoItems(posts){return (Array.isArray(posts)?posts:[]).filter(p=>p&&["image","video","animation","text"].includes(p.mediaType)).map((p,i)=>{const type=p.mediaType==="text"?"graphic":p.mediaType==="video"?"video":"image";const src=type==="video"?videoUrl(p.mediaUrl):mediaUrl(p.mediaUrl);if(type!=="graphic"&&!src)return null;return {type,source:src,title:String(p.title||"ARFTECH"),body:String(p.body||""),alt:String(p.imageAlt||p.title||"ARFTECH visual"),fit:p.mediaFit==="cover"?"cover":"contain",kind:classify(p),key:"post-"+(p.id||i),destination:safeHttps(p.destinationUrl)}}).filter(Boolean)}
   function compose(products,posts){
-    const p=shuffle(products),m=shuffle(posts.filter(x=>x.kind==="motivation")),f=shuffle(posts.filter(x=>x.kind==="future"));
-    if(!m.length)m.push(svgCard("Progress begins with practical ideas.","Build skills. Solve real problems. Create opportunities that move communities forward.","motivation"));
-    if(!f.length)f.push(svgCard("From Nigeria. Across Africa. Connected to the world.","Building practical technology, digital services and infrastructure for what comes next.","future"));
-    const result=[];let pi=0,mi=0,fi=0,guard=0;
-    while((pi<p.length||mi<m.length||fi<f.length)&&guard++<Math.max(12,p.length*2+8)){
-      const count=Math.min(pi<p.length?(1+Math.floor(Math.random()*2)):0,p.length-pi);
-      const block=[];
-      for(let n=0;n<count;n++)block.push(p[pi++]);
-      if(mi<m.length)block.push(m[mi++]);else if(p.length===0&&fi<f.length)block.push(f[fi++]);
-      if(fi<f.length)block.push(f[fi++]);
-      result.push(...shuffle(block));
-      if(mi>=m.length&&fi>=f.length&&pi>=p.length)break;
-      if(mi>=m.length&&pi<p.length)m.push(svgCard("Small steps. Meaningful impact.","Ideas become progress when people turn them into useful solutions.","motivation"));
-      if(fi>=f.length&&pi<p.length)f.push(svgCard("The future is built together.","Connecting people, systems and opportunities across Africa and the world.","future"));
+    const byProduct=new Map();
+    products.filter(x=>x.product&&x.type==="image").forEach(item=>{
+      if(!byProduct.has(item.name))byProduct.set(item.name,[]);
+      byProduct.get(item.name).push(item);
+    });
+    const imagePool=shuffle([...byProduct.values()].map(images=>shuffle(images)[0]));
+    const videoPool=shuffle(products.filter(x=>x.product&&x.type==="video"));
+    const motivationPool=shuffle(posts.filter(x=>x.kind==="motivation"));
+    if(!motivationPool.length)motivationPool.push(svgCard("Progress begins with practical ideas.","Build skills. Solve real problems. Create opportunities that move communities forward.","motivation"));
+    if(!imagePool.length||!videoPool.length)return [];
+    const rounds=Math.max(1,Math.ceil(imagePool.length/2),motivationPool.length,videoPool.length);
+    const result=[];
+    for(let round=0;round<rounds;round++){
+      const first=imagePool[(round*2)%imagePool.length];
+      let second=imagePool[(round*2+1)%imagePool.length];
+      if(second?.name===first?.name&&imagePool.length>1)second=imagePool[(round*2+2)%imagePool.length];
+      if(first)result.push(first);
+      if(second)result.push(second);
+      result.push(motivationPool[round%motivationPool.length]);
+      result.push(videoPool[round%videoPool.length]);
     }
-    return shuffleCycle(result);
+    return result;
   }
-  function shuffleCycle(items){return items.length?items:[]}
   function renderGraphic(item,visual){
     visual.classList.add("store-promo-vision-visual");
     const art=make("div","store-cinematic-art");
@@ -67,7 +72,7 @@
     return slide;
   }
   function preloadNext(){if(sequence.length<2)return;const next=sequence[(active+1)%sequence.length];if(next.type==="image"){const img=new Image();img.decoding="async";img.src=next.source}}
-  function show(){if(!sequence.length||hidden)return;stage.replaceChildren(renderItem(sequence[active]));const v=stage.querySelector("video");if(v){const p=v.play();if(p?.catch)p.catch(()=>{})}preloadNext();if(timer)clearTimeout(timer);if(!reduced)timer=setTimeout(advance,sequence[active].type==="video"?16000:6500)}
+  function show(){if(!sequence.length||hidden)return;stage.replaceChildren(renderItem(sequence[active]));const v=stage.querySelector("video");if(v){const p=v.play();if(p?.catch)p.catch(()=>{})}preloadNext();if(timer)clearTimeout(timer);if(!reduced)timer=setTimeout(advance,sequence[active].type==="video"?18000:12000)}
   function advance(){if(!sequence.length)return;if(timer)clearTimeout(timer);active=(active+1)%sequence.length;show()}
   function render(products,posts){const next=compose(products,promoItems(posts));if(!next.length)return false;if(observer)observer.disconnect();sequence=next;active=0;show();return true}
   async function load(){
