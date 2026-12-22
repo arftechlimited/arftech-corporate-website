@@ -64,6 +64,8 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "SERVICE_PRICING_SYNC_SECRET",
         "AREWA_READINESS_ADMIN_SECRET",
         "PROMOTIONAL_MEDIA_PUBLIC_BASE_URL",
+        "PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET",
+        "ARFTECH_PLATFORM_API_BASE_URL",
       ] as const;
       for (const name of runtimeEnvironmentKeys) {
         const value = env[name];
@@ -155,5 +157,15 @@ export default {
       // isolated diagnostic or preview environments.
       return createCommandCentreUnavailableResponse();
     }
-  },
+  },,
+  async scheduled(_controller: { cron?: string }, env: Env): Promise<void> {
+    try {
+      await getApiHandler(env);
+      const serverModule = await import("./server.js");
+      await serverModule.dispatchPromotionalCampaignOutbox();
+    } catch (error) {
+      const details = safeErrorDetails(error);
+      console.error("promotional_campaign_outbox_scheduled_dispatch_failed", { errorName: details.name, errorMessage: details.message });
+    }
+  }
 };
