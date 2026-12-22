@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -81,9 +81,11 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       const runtimeBindings = await import("./runtime-bindings.js");
       runtimeBindings.setPromotionalMediaBucket(env.PROMOTIONAL_MEDIA);
 
-      setCustomerAddressPlatformFetch(env.PLATFORM_API
-        ? (input, init) => env.PLATFORM_API!.fetch(new Request(input, init))
-        : undefined);
+      const platformServiceFetch = env.PLATFORM_API
+        ? (input: RequestInfo | URL, init?: RequestInit) => env.PLATFORM_API!.fetch(new Request(input, init))
+        : undefined;
+      setCustomerAddressPlatformFetch(platformServiceFetch);
+      setPartnerNetworkPlatformFetch(platformServiceFetch);
 
       // Capture the Worker's native fetch before importing Node-side services.
       // Resend enquiry delivery must not depend on fetch resolution inside the
