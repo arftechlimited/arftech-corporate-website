@@ -30,3 +30,6 @@ not_found_handling = "single-page-application"
 
 [vars]
 PROMOTIONAL_MEDIA_PUBLIC_BASE_URL = "https://media.arftech.com.ng"
+
+[triggers]
+crons = ["*/5 * * * *"]
