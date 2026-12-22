@@ -85,7 +85,10 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PLATFORM_API!.fetch(new Request(input, init))
         : undefined;
       setCustomerAddressPlatformFetch(platformServiceFetch);
-      setPartnerNetworkPlatformFetch(platformServiceFetch);
+      const partnerStaffServiceFetch = env.PARTNER_NETWORK_STAFF_API
+        ? (input: RequestInfo | URL, init?: RequestInit) => env.PARTNER_NETWORK_STAFF_API!.fetch(new Request(input, init))
+        : undefined;
+      setPartnerNetworkPlatformFetch(partnerStaffServiceFetch);
 
       // Capture the Worker's native fetch before importing Node-side services.
       // Resend enquiry delivery must not depend on fetch resolution inside the
