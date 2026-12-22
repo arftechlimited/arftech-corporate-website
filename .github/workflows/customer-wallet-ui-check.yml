@@ -10,6 +10,8 @@ on:
       - "tests/data-network-prefix-warning.test.js"
       - "package.json"
       - "account.html"
+      - "customer-notifications.css"
+      - "tests/customer-notifications.test.js"
       - "customer-dashboard-live.html"
       - ".github/workflows/customer-wallet-ui-check.yml"
 
@@ -29,6 +31,8 @@ jobs:
           node --check data-network-prefix-warning.js
       - name: Test cautious network prefix advisories
         run: npm run test:customer-data
+      - name: Test customer notification inbox and preferences
+        run: node --test tests/customer-notifications.test.js
       - name: Confirm both customer entry points load the updated script
         run: |
           grep -q 'account-live-20261203a.js' account.html
