@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 
 const script = await readFile(new URL("../arftech-preferences.js", import.meta.url), "utf8");
 const css = await readFile(new URL("../arftech-preferences.css", import.meta.url), "utf8");
+const account = await readFile(new URL("../account.html", import.meta.url), "utf8");
+const serviceCentre = await readFile(new URL("../customer-service-centre-20261204.js", import.meta.url), "utf8");
 const pages = ["404.html","about.html","approach.html","contact.html","account.html","customer-dashboard-live.html","index.html","privacy.html","services.html","store.html","unique-services.html"];
 
 test("theme and language are independent persisted preferences", () => {
