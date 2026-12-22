@@ -13,7 +13,7 @@ if (nav && !nav.querySelector('a.nav-home')) {
 
 // Keep compact customer destinations in the main page flow and sticky while scrolling.
 const hero = document.querySelector("main .hero");
-if (hero && !document.querySelector("main > .header-shortcuts")) {
+if (hero && !document.querySelector(".site-header .header-shortcuts, main > .header-shortcuts")) {
   const shortcuts = document.createElement("div");
   shortcuts.className = "header-shortcuts";
   shortcuts.setAttribute("aria-label", "Customer destinations");

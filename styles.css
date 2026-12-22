@@ -661,3 +661,44 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
 @media(max-width:360px){
   .site-header .header-shortcuts .header-shortcut{font-size:13px!important;gap:5px!important}
 }
+
+
+/* Homepage cleanup: one shortcut pair only, with a compact poster-height promotion. */
+@media (max-width: 640px) {
+  .promo-showcase,
+  .promo-track {
+    height: 56svh !important;
+    min-height: 430px !important;
+    max-height: 620px !important;
+  }
+  .promo-slide {
+    height: 56svh !important;
+    min-height: 430px !important;
+    max-height: 620px !important;
+    padding: 126px 6% 82px !important;
+    align-items: center !important;
+  }
+  .promo-slide-brand .hero-content,
+  .promo-copy,
+  .promo-message-inner {
+    max-width: 100% !important;
+  }
+  .promo-copy h2,
+  .promo-message-inner h2 {
+    font-size: clamp(34px, 8.8vw, 46px) !important;
+  }
+  .promo-copy .hero-lead,
+  .promo-message-inner .hero-lead {
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+  }
+  .promo-visual {
+    width: 54vw !important;
+    right: -10% !important;
+    top: 28% !important;
+    opacity: .22 !important;
+  }
+  .promo-controls {
+    bottom: 14px !important;
+  }
+}
