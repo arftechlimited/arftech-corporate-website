@@ -117,6 +117,8 @@ async function loadCustomerNotifications() {
     if (readAll) readAll.hidden = !(Number(inbox.unread_count) > 0);
     const email = document.querySelector("#customer-marketing-email");
     if (email && !customerNotificationPreferenceSaving) email.checked = preferences.preferences?.marketing_email_opt_in === true;
+    const inApp = document.querySelector("#customer-marketing-in-app");
+    if (inApp && !customerNotificationPreferenceSaving) inApp.checked = preferences.preferences?.marketing_in_app_opt_in === true;
   } catch {
     if (list && !list.children.length) {
       const message = document.createElement("p");
@@ -154,6 +156,25 @@ document.querySelector("#customer-marketing-email")?.addEventListener("change", 
     input.checked = previous;
     showSectionNote("#customer-notification-preference-note", error.message || "Your preference could not be saved. Please try again.", "error");
   } finally { input.disabled = false; customerNotificationPreferenceSaving = false; }
+});
+
+document.querySelector("#customer-marketing-in-app")?.addEventListener("change", async (event) => {
+  const input = event.currentTarget; const previous = !input.checked;
+  input.disabled = true; customerNotificationPreferenceSaving = true;
+  showSectionNote("#customer-notification-preference-note", "Saving your in-app preference…");
+  try {
+    const result = await customerRequest("/api/customer/notifications/preferences", {
+      method: "PUT", body: { marketing_in_app_opt_in: input.checked },
+    });
+    input.checked = result.preferences?.marketing_in_app_opt_in === true;
+    showSectionNote("#customer-notification-preference-note", input.checked
+      ? "Promotional updates in your account inbox are enabled." : "Promotional updates in your account inbox are turned off.");
+  } catch (error) {
+    input.checked = previous;
+    showSectionNote("#customer-notification-preference-note", error.message || "Your in-app preference could not be saved.", "error");
+  } finally {
+    input.disabled = false; customerNotificationPreferenceSaving = false;
+  }
 });
 
 async function withCustomerTimeout(promise, milliseconds, message) {
