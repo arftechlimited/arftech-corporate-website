@@ -121,6 +121,12 @@ export function createPartnerStaffActionsProxyRouter(options: {
           res.status(502).json({ error: "partner_staff_upstream_response_too_large" });
           return;
         }
+        try {
+          JSON.parse(payload);
+        } catch {
+          res.status(502).json({ error: "partner_staff_upstream_invalid_response" });
+          return;
+        }
         res.status(upstream.status).type("application/json").send(payload);
       } catch {
         res.setHeader("Cache-Control", "no-store");
