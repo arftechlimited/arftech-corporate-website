@@ -189,9 +189,10 @@
           method: "PUT", body: { marketing_email_opt_in: enabled, marketing_in_app_opt_in: enabled },
         });
         if (enabled) {
-          const pushed = await enablePush().catch(error => { setStatus(error.message || "Device alerts could not be enabled. Your account inbox remains active.", true); return false; });
-          if (!pushed) setStatus("Account notifications are enabled. Allow browser notifications to receive alerts on this device.");
-          else setStatus("Notifications are enabled.");
+          let pushWarning = "";
+          const pushed = await enablePush().catch(error => { pushWarning = error.message || "Device alerts could not be enabled. Your account inbox remains active."; return false; });
+          if (pushed) setStatus("Notifications are enabled.");
+          else setStatus(pushWarning || "Account notifications are enabled. Allow browser notifications to receive alerts on this device.", Boolean(pushWarning));
         } else {
           await disablePush();
           await request("/api/customer/notifications/preferences", { method: "PUT", body: { marketing_push_opt_in: false } });
