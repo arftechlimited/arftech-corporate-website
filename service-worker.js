@@ -107,3 +107,70 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetchStaticAsset(request));
   }
 });
+
+
+// Push notifications are display-only here. Subscription registration,
+// consent enforcement and delivery authorization remain server-side.
+function safeNotificationPath(value) {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/account.html";
+  try {
+    const target = new URL(value, self.location.origin);
+    if (target.origin !== self.location.origin || target.username || target.password) return "/account.html";
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return "/account.html";
+  }
+}
+
+self.addEventListener("push", (event) => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try {
+      payload = event.data ? event.data.json() : {};
+    } catch {
+      // Invalid or absent payloads produce a safe generic notification.
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) payload = {};
+
+    const title = typeof payload.title === "string" && payload.title.trim()
+      ? payload.title.trim().slice(0, 100)
+      : "ARFTECH";
+    const body = typeof payload.body === "string"
+      ? payload.body.trim().slice(0, 240)
+      : "";
+    const actionUrl = safeNotificationPath(payload.action_url);
+    const tag = typeof payload.tag === "string" && /^[a-zA-Z0-9._:-]{1,100}$/.test(payload.tag)
+      ? payload.tag
+      : "arftech-update";
+
+    await self.registration.showNotification(title, {
+      body,
+      tag,
+      renotify: false,
+      data: { action_url: actionUrl },
+      icon: "/assets/arftech-pwa-icon.svg",
+      badge: "/assets/arftech-pwa-icon.svg"
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const actionUrl = safeNotificationPath(event.notification?.data?.action_url);
+  const targetUrl = new URL(actionUrl, self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      try {
+        const current = new URL(client.url);
+        if (current.origin === self.location.origin) {
+          await client.navigate(targetUrl);
+          return client.focus();
+        }
+      } catch {
+        // Continue to open a fresh same-origin window if an existing one cannot navigate.
+      }
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+  })());
+});
