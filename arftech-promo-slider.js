@@ -13,8 +13,8 @@
   const driveFileId = value => {
     try {
       const url = new URL(value);
-      if (!/(^|\\.)drive\\.google\\.com$/i.test(url.hostname)) return '';
-      return url.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1] || url.searchParams.get('id') || '';
+      if (!/(^|\.)drive\.google\.com$/i.test(url.hostname)) return '';
+      return url.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || url.searchParams.get('id') || '';
     } catch { return ''; }
   };
   const mediaSource = (value, mediaType) => {
