@@ -83,3 +83,9 @@
 @keyframes arfVisionSweep{from{transform:translate3d(-4%,0,0)}to{transform:translate3d(4%,0,0)}}
 @media(max-width:700px){.store-promo-showcase{height:50svh!important;min-height:260px!important;max-height:420px!important}.store-cinematic-art{inset:-2%!important;width:104%!important;height:104%!important}.store-vision-copy{left:18px!important;right:18px!important;bottom:18px!important}.store-vision-copy h2{font-size:clamp(21px,6.2vw,31px)!important}.store-vision-copy p{font-size:clamp(12px,3.4vw,15px)!important;line-height:1.4!important}}
 @media(prefers-reduced-motion:reduce){.store-promo-visual img,.store-cinematic-art,.store-promo-vision-visual:before{animation:none!important}}
+
+/* Make product and configured promotion slides discoverably tappable without covering captions. */
+.store-promo-slide-clickable{cursor:pointer!important;touch-action:manipulation!important}
+.store-promo-slide-clickable:focus-visible{outline:3px solid #20d978!important;outline-offset:-5px!important}
+.store-promo-tap-target{position:absolute!important;z-index:4!important;inset:0!important;width:100%!important;height:100%!important;border:0!important;border-radius:0!important;background:transparent!important;cursor:pointer!important;padding:0!important}
+.store-promo-slide-clickable .store-promo-copy{pointer-events:none!important}
