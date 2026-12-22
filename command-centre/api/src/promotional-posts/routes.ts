@@ -2,11 +2,10 @@ import { randomUUID } from "node:crypto";
 import { raw, Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
+import type { PromotionalDatabase } from "./contracts.js";
 
 interface PromotionalMediaBucket { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown>; }
-interface PromotionalDatabase {
-  query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
-}
+
 const mediaTypes = ["image", "video", "animation", "text"] as const;
 const statuses = ["draft", "published", "paused"] as const;
 const urlSchema = z.string().trim().url().max(2048).refine(value => {
