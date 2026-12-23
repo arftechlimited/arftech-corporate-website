@@ -1,5 +1,5 @@
 # Production deployment workflow: deploy verified Command Centre API and web changes after CI validation.
-name: Deploy official Command Centre Worker to Cloudflare
+name: Deploy public Command Centre Worker to Cloudflare
 
 on:
   workflow_dispatch:
@@ -55,30 +55,52 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: c1ac7e92e61272099c055e30b3372d54
         run: npx --yes wrangler@4 deploy --config wrangler.cloudflare-production.toml --dry-run
-      - name: Deploy verified adapter to official Worker
+      - name: Deploy verified adapter to public Worker
         working-directory: command-centre/api
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: c1ac7e92e61272099c055e30b3372d54
         run: npx --yes wrangler@4 deploy --config wrangler.cloudflare-production.toml --keep-vars
-      - name: Verify official dashboard and API health
+      - name: Verify deployed version and admin access gate
         shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
+
+          # Confirm Cloudflare reports an active 100%-traffic deployment for
+          # the exact Worker that owns command-centre.arftech.com.ng.
           for attempt in {1..12}; do
-            code=$(curl -sS -o /tmp/arftech-health.json -w "%{http_code}" https://command-centre.arftech.com.ng/healthz || true)
-            if [ "$code" = "200" ] && grep -q '"status":"ok"' /tmp/arftech-health.json; then
-              echo "Command Centre health check passed: HTTP $code"
-              break
+            if curl --fail --silent --show-error \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/c1ac7e92e61272099c055e30b3372d54/workers/scripts/arftech-command-centre-candidate/deployments?per_page=1" \
+              -o /tmp/arftech-deployment.json; then
+              if jq -e '.success == true and (.result.deployments[0].versions | length > 0) and .result.deployments[0].versions[0].percentage == 100' /tmp/arftech-deployment.json >/dev/null; then
+                echo "Cloudflare confirms the public Command Centre Worker has an active 100% deployment."
+                break
+              fi
             fi
             if [ "$attempt" -eq 12 ]; then
-              echo "::error::Command Centre /healthz did not return the expected HTTP 200 response."
-              cat /tmp/arftech-health.json || true
+              echo "::error::Could not verify an active 100% deployment for the public Command Centre Worker."
+              cat /tmp/arftech-deployment.json || true
               exit 1
             fi
             sleep 5
           done
-          dashboard_code=$(curl -sS -o /tmp/arftech-dashboard.html -w "%{http_code}" https://command-centre.arftech.com.ng/)
-          test "$dashboard_code" = "200"
-          grep -Eiq '<!doctype html|<html' /tmp/arftech-dashboard.html
-          echo "Official dashboard check passed: HTTP $dashboard_code with HTML response."
+
+          # The production hostname is intentionally protected by Cloudflare
+          # Access. A login redirect is expected for unauthenticated probes;
+          # do not weaken the admin-only policy to force an HTTP 200 here.
+          for path in /healthz /; do
+            headers="/tmp/arftech-headers-$(echo "$path" | tr -d '/')"
+            body="/tmp/arftech-body-$(echo "$path" | tr -d '/')"
+            code=$(curl --silent --show-error --max-redirs 0 -D "$headers" -o "$body" -w "%{http_code}" "https://command-centre.arftech.com.ng$path" || true)
+            location=$(awk 'BEGIN{IGNORECASE=1} /^location:/ {sub(/^[^:]*:[[:space:]]*/, ""); gsub("\\r", ""); print}' "$headers" | tail -n 1)
+            if [ "$code" != "302" ] || ! printf '%s' "$location" | grep -Eiq 'cloudflareaccess\.com|/cdn-cgi/access/login'; then
+              echo "::error::Expected the protected Command Centre $path route to redirect to Cloudflare Access; received HTTP $code."
+              cat "$headers" || true
+              cat "$body" || true
+              exit 1
+            fi
+            echo "Command Centre $path remains protected by the Cloudflare Access login gate."
+          done
