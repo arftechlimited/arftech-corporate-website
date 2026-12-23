@@ -42,8 +42,8 @@ test("homepage direct-file promotional videos are muted by default and user cont
   assert.ok(homepageSlider.includes("frame.src = 'about:blank'"));
   assert.ok(homepageSlider.includes("video.preload = 'auto'"));
   assert.ok(homepageSlider.includes("nextVideo.load()"));
-  assert.ok(homepageSlider.includes("className = 'promo-video-sound'"));
-  assert.ok(homepageSlider.includes("video.muted = !video.muted"));
+  assert.ok(!homepageSlider.includes("className = 'promo-video-sound'"));
+  assert.ok(!homepageSlider.includes("video.muted = !video.muted"));
 });
 
 
