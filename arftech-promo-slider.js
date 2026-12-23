@@ -26,9 +26,7 @@
     if (!url) return '';
     const id = driveFileId(url);
     if (!id) return url;
-    return mediaType === 'video'
-      ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id)
-      : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w2000';
+    return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w2000';
   };
   const makeManagedSlide = post => {
     const article = document.createElement('article');
