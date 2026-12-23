@@ -90,7 +90,8 @@ test("promotional posts support optional click-through destinations and clean he
   assert.ok(homepageSlider.includes('const destination = safeLink(post.destinationUrl)'));
   assert.ok(homepageSlider.includes('link.append(panel)'));
   assert.ok(!homepageSlider.includes("className = 'promo-video-sound'"));
-  assert.ok(showcaseStyles.includes("height: clamp(300px, 46svh, 560px)"));
+  assert.ok(showcaseStyles.includes("height: clamp(360px, 62svh, 720px)"));
   assert.ok(showcaseStyles.includes("font-weight: 800"));
+  assert.ok(showcaseStyles.includes("height: clamp(320px, 54svh, 560px)"));
   assert.ok(showcaseStyles.includes(".promo-counter"));
 });
