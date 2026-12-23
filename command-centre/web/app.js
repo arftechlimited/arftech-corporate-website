@@ -2567,7 +2567,7 @@ function promoFormData(form){
  return {title:message.slice(0,160)||"ARFTECH Promotion",body:message,mediaType:v.mediaType,mediaUrl:String(v.mediaUrl||"").trim(),destinationScope:v.destinationScope,destinationUrl:null,buttonLabel:null,imageAlt:message.slice(0,240),mediaFit:"contain",status:"published",displayOrder:0,startsAt:null,endsAt:null};
 }
 function promotionalDriveFileId(value){
- try{const url=new URL(String(value||""));if(!/(^|\\.)drive\\.google\\.com$/i.test(url.hostname))return "";return url.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1]||url.searchParams.get("id")||"";}catch{return "";}
+ try{const url=new URL(String(value||""));if(!/(^|\.)drive\.google\.com$/i.test(url.hostname))return "";return url.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||url.searchParams.get("id")||"";}catch{return "";}
 }
 function promotionalMediaSource(value,mediaType){
  try{const url=new URL(String(value||""));if(url.protocol!=="https:")return "";const id=promotionalDriveFileId(url.href);if(!id)return url.href;return mediaType==="video"?"https://drive.google.com/uc?export=download&id="+encodeURIComponent(id):"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w2000";}catch{return "";}
