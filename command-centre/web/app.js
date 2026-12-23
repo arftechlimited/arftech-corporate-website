@@ -2554,7 +2554,9 @@ function promotionalPostsView(){
  '<section class="panel promo-admin-panel"><form id="promotionalPostForm" class="promo-admin-form">'+
  '<div class="promo-admin-form-heading"><h3 id="promoFormTitle">Create a promotion</h3><span class="status-tag">ADMIN ONLY</span></div>'+
  '<label>Media type<select name="mediaType"><option value="image">Image</option><option value="video">Video</option><option value="animation">Animation / GIF</option></select></label>'+
- '<label>Google Drive media link<input name="mediaUrl" type="url" maxlength="2048" required placeholder="https://drive.google.com/file/d/.../view"></label>'+
+ '<label>Upload image or video<input name="mediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime"></label>'+
+ '<small class="promo-upload-help">Uploaded media is securely stored in ARFTECH media storage for faster native playback. Videos: up to 50 MB; images: up to 15 MB.</small>'+
+ '<details class="promo-legacy-link"><summary>Or use an existing Google Drive link</summary><label>Google Drive media link<input name="mediaUrl" type="url" maxlength="2048" placeholder="https://drive.google.com/file/d/.../view"></label><small>Drive videos may still load more slowly than uploaded videos.</small></details>'+
  '<small class="promo-upload-help">Set Google Drive access to Anyone with the link — Viewer. Videos start muted; customers can choose to unmute.</small>'+
  '<label>Motivational comment / promotional message<textarea name="body" maxlength="500" rows="3" required placeholder="Write a short motivational or promotional message…"></textarea></label>'+
  '<label>Post to<select name="destinationScope"><option value="homepage">Homepage promotion</option><option value="store">Store promotion</option></select></label>'+
@@ -2574,14 +2576,30 @@ function promotionalMediaSource(value,mediaType){
 }
 function renderPromotionalPreview(){
  const form=$("#promotionalPostForm"),host=$("#promotionalPostPreview");if(!form||!host)return;
- const v=promoFormData(form),source=promotionalMediaSource(v.mediaUrl,v.mediaType);host.innerHTML="";
+ const v=promoFormData(form),file=form.elements.mediaFile?.files?.[0]||null;
+ let source=promotionalMediaSource(v.mediaUrl,v.mediaType);
+ if(host.dataset.previewObjectUrl){URL.revokeObjectURL(host.dataset.previewObjectUrl);delete host.dataset.previewObjectUrl;}
+ if(file){source=URL.createObjectURL(file);host.dataset.previewObjectUrl=source;}
+ host.innerHTML="";
  const media=document.createElement("div");media.className="promo-admin-preview-media";
  if((v.mediaType==="image"||v.mediaType==="animation")&&source){const img=document.createElement("img");img.src=source;img.alt=v.imageAlt;img.loading="lazy";img.decoding="async";img.style.objectFit="contain";media.append(img);}
- else if(v.mediaType==="video"&&source){const driveId=promotionalDriveFileId(v.mediaUrl);if(driveId){const frame=document.createElement("iframe");frame.src="https://drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview";frame.title=v.title||"ARFTECH promotional video preview";frame.allow="fullscreen; picture-in-picture";frame.allowFullscreen=true;frame.loading="lazy";media.append(frame);}else{const video=document.createElement("video");video.src=source;video.controls=true;video.preload="metadata";video.playsInline=true;video.muted=true;video.defaultMuted=true;video.setAttribute("muted","");video.setAttribute("aria-label",v.title||"ARFTECH promotional video preview");media.append(video);}}
+ else if(v.mediaType==="video"&&source){const driveId=file?"":promotionalDriveFileId(v.mediaUrl);if(driveId){const frame=document.createElement("iframe");frame.src="https://drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview";frame.title=v.title||"ARFTECH promotional video preview";frame.allow="fullscreen; picture-in-picture";frame.allowFullscreen=true;frame.loading="lazy";media.append(frame);}else{const video=document.createElement("video");video.src=source;video.controls=true;video.preload="metadata";video.playsInline=true;video.muted=true;video.defaultMuted=true;video.setAttribute("muted","");video.setAttribute("aria-label",v.title||"ARFTECH promotional video preview");media.append(video);}}
  else{media.classList.add("text-only");media.textContent="Paste a Google Drive media link to preview.";}
  const copy=document.createElement("div");copy.className="promo-admin-preview-copy";
  const body=document.createElement("p");body.textContent=v.body||"Your short message will appear here.";copy.append(body);
  host.append(media,copy);
+}
+async function uploadPromotionalMedia(file){
+ const mime=String(file?.type||"").toLowerCase();
+ const isVideo=mime.startsWith("video/");
+ const maxBytes=isVideo?50*1024*1024:15*1024*1024;
+ if(!file||!mime)throw new Error("Choose a supported media file first.");
+ if(file.size<=0||file.size>maxBytes)throw new Error(isVideo?"Video must be no larger than 50 MB.":"Image must be no larger than 15 MB.");
+ const token=csrfToken();if(!token)throw new Error("Secure session token missing. Sign in again.");
+ const response=await fetch("/api/admin/promotional-posts/media",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json","Content-Type":"application/octet-stream","X-Media-Content-Type":mime,"X-CSRF-Token":token},body:file});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||typeof data.mediaUrl!=="string")throw new Error(data.message||data.error||"Media upload failed. Please try again.");
+ return data;
 }
 async function loadPromotionalPosts(){
  const host=$("#promotionalPostList");if(!host)return;host.innerHTML='<div class="empty-state">Loading post history…</div>';
@@ -2601,6 +2619,15 @@ document.addEventListener("submit",async event=>{
  const feedback=$("#promotionalPostFeedback"),button=$("#savePromotionalPost");button.disabled=true;feedback.textContent="Posting…";
  try{
   const payload=promoFormData(form);
+  const mediaFile=form.elements.mediaFile?.files?.[0]||null;
+  if(mediaFile){
+   feedback.textContent="Uploading media securely…";
+   const uploaded=await uploadPromotionalMedia(mediaFile);
+   payload.mediaUrl=uploaded.mediaUrl;
+   payload.mediaType=uploaded.mediaType.startsWith("video/")?"video":(uploaded.mediaType==="image/gif"?"animation":"image");
+  }else if(!payload.mediaUrl){
+   throw new Error("Upload a media file or provide an existing Google Drive link.");
+  }
   const data=await api(editingPromotionalPostId?"/api/admin/promotional-posts/"+encodeURIComponent(editingPromotionalPostId):"/api/admin/promotional-posts",{method:editingPromotionalPostId?"PATCH":"POST",body:JSON.stringify(payload)});
   if(!data?.post?.id)throw new Error("The post was not confirmed as saved. Refresh Post History before trying again.");
   feedback.textContent="Posted successfully.";

@@ -30,16 +30,29 @@ test("homepage promotional media uses the Google Drive preview player for shared
 });
 
 test("homepage direct-file promotional videos are muted by default and user controlled", () => {
-  assert.ok(homepageSlider.includes("video.controls = true"));
+  assert.ok(homepageSlider.includes("video.controls = false"));
   assert.ok(homepageSlider.includes("video.playsInline = true"));
   assert.ok(homepageSlider.includes("video.muted = true"));
   assert.ok(homepageSlider.includes("video.defaultMuted = true"));
   assert.ok(homepageSlider.includes("video.autoplay = true"));
   assert.ok(homepageSlider.includes("video.loop = true"));
   assert.ok(homepageSlider.includes("const video = slide.querySelector('video')"));
-  assert.ok(homepageSlider.includes("if (!selected) video?.pause()"));
+  assert.ok(homepageSlider.includes("if (!selected) {"))
   assert.ok(homepageSlider.includes("frame.dataset.src"));
   assert.ok(homepageSlider.includes("frame.src = 'about:blank'"));
+  assert.ok(homepageSlider.includes("video.preload = 'auto'"));
+  assert.ok(homepageSlider.includes("nextVideo.load()"));
+  assert.ok(homepageSlider.includes("className = 'promo-video-sound'"));
+  assert.ok(homepageSlider.includes("video.muted = !video.muted"));
+});
+
+
+test("Command Centre promotional posts upload media to R2 before publishing", () => {
+  assert.ok(commandCentreApp.includes('name="mediaFile" type="file"'));
+  assert.ok(commandCentreApp.includes('"/api/admin/promotional-posts/media"'));
+  assert.ok(commandCentreApp.includes('"X-Media-Content-Type":mime'));
+  assert.ok(commandCentreApp.includes('payload.mediaUrl=uploaded.mediaUrl'));
+  assert.ok(commandCentreApp.includes('Upload an image or video') || commandCentreApp.includes('Upload image or video'));
 });
 
 test("homepage promotional media uses a high-definition 16:9 frame", () => {

@@ -64,8 +64,8 @@
       } else {
         const video = document.createElement('video');
         video.src = sourceUrl;
-        video.controls = true;
-        video.preload = 'metadata';
+        video.controls = false;
+        video.preload = 'auto';
         video.playsInline = true;
         video.autoplay = true;
         video.loop = true;
@@ -80,7 +80,17 @@
           notice.textContent = 'This video could not be loaded. Please try again later.';
           media.replaceChildren(notice);
         }, { once: true });
-        media.append(video);
+        const sound = document.createElement('button');
+        sound.type = 'button';
+        sound.className = 'promo-video-sound';
+        sound.textContent = 'Unmute';
+        sound.setAttribute('aria-label', 'Unmute promotional video');
+        sound.addEventListener('click', () => {
+          video.muted = !video.muted;
+          sound.textContent = video.muted ? 'Unmute' : 'Mute';
+          sound.setAttribute('aria-label', video.muted ? 'Unmute promotional video' : 'Mute promotional video');
+        });
+        media.append(video, sound);
       }
     } else {
       media.classList.add('promo-managed-text-media');
@@ -150,9 +160,19 @@
           if (!selected && frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank') frame.src = 'about:blank';
         }
         const video = slide.querySelector('video');
-        if (!selected) video?.pause();
-        else if (video?.autoplay) video.play().catch(() => {});
+        if (!selected) {
+          if (video) { video.pause(); video.muted = true; }
+          const sound = slide.querySelector('.promo-video-sound');
+          if (sound) { sound.textContent = 'Unmute'; sound.setAttribute('aria-label', 'Unmute promotional video'); }
+        } else if (video) {
+          video.muted = true;
+          const sound = slide.querySelector('.promo-video-sound');
+          if (sound) { sound.textContent = 'Unmute'; sound.setAttribute('aria-label', 'Unmute promotional video'); }
+          video.play().catch(() => {});
+        }
       });
+      const nextVideo = slides[(active + 1) % slides.length]?.querySelector('video');
+      if (nextVideo && nextVideo.preload !== 'auto') { nextVideo.preload = 'auto'; nextVideo.load(); }
       dots.forEach((dot, i) => {
         const selected = i === active;
         dot.classList.toggle('is-active', selected);
