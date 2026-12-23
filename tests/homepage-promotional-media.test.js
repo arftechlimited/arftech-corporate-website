@@ -10,6 +10,7 @@ const homepageStyles = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const showcaseStyles = fs.readFileSync(path.join(root, "homepage-promo-showcase.css"), "utf8");
 const commandCentreApp = fs.readFileSync(path.join(root, "command-centre/web/app.js"), "utf8");
 const commandCentreStyles = fs.readFileSync(path.join(root, "command-centre/web/styles.css"), "utf8");
+const promotionalRoutes = fs.readFileSync(path.join(root, "command-centre/api/src/promotional-posts/routes.ts"), "utf8");
 
 test("homepage and Store fetch promotional posts from the public Command Centre feed", () => {
   assert.ok(homepageSlider.includes("https://command-centre.arftech.com.ng/public/promotional-posts?destination=homepage"));
@@ -53,6 +54,10 @@ test("Command Centre promotional posts upload media to R2 before publishing", ()
   assert.ok(commandCentreApp.includes('"X-Media-Content-Type":mime'));
   assert.ok(commandCentreApp.includes('payload.mediaUrl=uploaded.mediaUrl'));
   assert.ok(commandCentreApp.includes('Upload an image or video') || commandCentreApp.includes('Upload image or video'));
+  assert.ok(commandCentreApp.includes("200*1024*1024"));
+  assert.ok(commandCentreApp.includes("Videos: up to 200 MB"));
+  assert.ok(promotionalRoutes.includes('limit: "200mb"'));
+  assert.ok(promotionalRoutes.includes("200*1024*1024"));
 });
 
 test("homepage promotional media uses a high-definition 16:9 frame", () => {
