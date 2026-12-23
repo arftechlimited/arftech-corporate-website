@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, "..");
 
 const homepageSlider = fs.readFileSync(path.join(root, "arftech-promo-slider.js"), "utf8");
 const homepageStyles = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+const showcaseStyles = fs.readFileSync(path.join(root, "homepage-promo-showcase.css"), "utf8");
 const commandCentreApp = fs.readFileSync(path.join(root, "command-centre/web/app.js"), "utf8");
 const commandCentreStyles = fs.readFileSync(path.join(root, "command-centre/web/styles.css"), "utf8");
 
@@ -43,4 +44,15 @@ test("Command Centre Drive video previews use native muted video rather than an 
   assert.ok(commandCentreApp.includes('video.setAttribute("muted","")'));
   assert.ok(!commandCentreApp.includes('drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview'));
   assert.ok(commandCentreStyles.includes("aspect-ratio:16/9;min-height:0;max-height:360px"));
+});
+
+
+test("homepage promotional posts use a full-width half-screen media showcase", () => {
+  assert.ok(homepageSlider.includes("/homepage-promo-showcase.css"));
+  assert.ok(homepageSlider.includes("root.classList.add('has-managed-promotions')"));
+  assert.ok(showcaseStyles.includes("height: clamp(360px, 54svh, 640px)"));
+  assert.ok(showcaseStyles.includes("height: clamp(340px, 50svh, 520px)"));
+  assert.ok(showcaseStyles.includes("object-fit: cover !important"));
+  assert.ok(showcaseStyles.includes("object-position: center center"));
+  assert.ok(showcaseStyles.includes("position: absolute"));
 });
