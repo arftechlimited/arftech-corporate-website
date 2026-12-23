@@ -4,7 +4,7 @@
   const stage=root?.querySelector("[data-store-promo-stage]");
   if(!root||!stage)return;
   const catalogueBase=(document.querySelector('meta[name="arftech-catalogue-api-base"]')?.content||"https://catalogue-api.arftech.com.ng").trim().replace(/\/+$/,"");
-  const promoEndpoint="https://api.arftech.com.ng/public/promotional-posts";
+  const promoEndpoint="https://api.arftech.com.ng/public/promotional-posts?destination=store";
   const safeHttps=value=>{try{const u=new URL(String(value||""),location.href);return u.protocol==="https:"?u.href:""}catch{return ""}};
   const driveId=value=>{try{const u=new URL(String(value||""));return /(^|\.)drive\.google\.com$/i.test(u.hostname)?(u.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||u.searchParams.get("id")||""):""}catch{return ""}};
   const mediaUrl=value=>{const u=safeHttps(value);if(!u)return "";const id=driveId(u);return id?"https://drive.google.com/thumbnail?id="+encodeURIComponent(id)+"&sz=w2000":u};
