@@ -154,7 +154,7 @@ const authenticationRouter = loginConfiguredCount === loginEnvironment.length &&
       firstAdminBootstrap: new FirstAdminBootstrap(database),
       // Use the Worker-native fetch captured before the Node HTTP adapter starts.
       // The Node-compatible global fetch can throw TypeError during external OIDC discovery.
-      fetcher: getCustomerAddressPlatformFetch() ?? getPublicEnquiryFetch() ?? fetch,
+      fetcher: getPublicEnquiryFetch() ?? fetch,
     })
   : undefined;
 
