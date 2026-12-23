@@ -2559,6 +2559,7 @@ function promotionalPostsView(){
  '<details class="promo-legacy-link"><summary>Or use an existing Google Drive link</summary><label>Google Drive media link<input name="mediaUrl" type="url" maxlength="2048" placeholder="https://drive.google.com/file/d/.../view"></label><small>Drive videos may still load more slowly than uploaded videos.</small></details>'+
  '<small class="promo-upload-help">Set Google Drive access to Anyone with the link — Viewer. Videos start muted; customers can choose to unmute.</small>'+
  '<label>Motivational comment / promotional message<textarea name="body" maxlength="500" rows="3" required placeholder="Write a short motivational or promotional message…"></textarea></label>'+
+ '<label>Destination link (optional)<input name="destinationUrl" type="url" maxlength="2048" placeholder="https://arftech.com.ng/store/product"></label><small class="promo-upload-help">When customers tap the promotional image or video, this link opens. Leave blank if the post should not link anywhere.</small>'+
  '<label>Post to<select name="destinationScope"><option value="homepage">Homepage promotion</option><option value="store">Store promotion</option></select></label>'+
  '<div class="promo-admin-preview-wrap"><b>Preview</b><div id="promotionalPostPreview" class="promo-admin-preview"><span>Paste a media link and write your message to preview.</span></div></div>'+
  '<div class="promo-admin-actions"><button class="primary-button" type="submit" id="savePromotionalPost">Post</button><button class="secondary-button" type="button" id="cancelPromotionalEdit" hidden>Cancel edit</button><span id="promotionalPostFeedback" role="status"></span></div></form></section>'+
@@ -2566,7 +2567,7 @@ function promotionalPostsView(){
 }
 function promoFormData(form){
  const v=Object.fromEntries(new FormData(form).entries()),message=String(v.body||"").trim();
- return {title:message.slice(0,160)||"ARFTECH Promotion",body:message,mediaType:v.mediaType,mediaUrl:String(v.mediaUrl||"").trim(),destinationScope:v.destinationScope,destinationUrl:null,buttonLabel:null,imageAlt:message.slice(0,240),mediaFit:"cover",status:"published",displayOrder:0,startsAt:null,endsAt:null};
+ return {title:message.slice(0,160)||"ARFTECH Promotion",body:message,mediaType:v.mediaType,mediaUrl:String(v.mediaUrl||"").trim(),destinationScope:v.destinationScope,destinationUrl:String(v.destinationUrl||"").trim()||null,buttonLabel:null,imageAlt:message.slice(0,240),mediaFit:"cover",status:"published",displayOrder:0,startsAt:null,endsAt:null};
 }
 function promotionalDriveFileId(value){
  try{const url=new URL(String(value||""));if(!/(^|\.)drive\.google\.com$/i.test(url.hostname))return "";return url.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||url.searchParams.get("id")||"";}catch{return "";}
@@ -2639,7 +2640,7 @@ document.addEventListener("click",async event=>{
  if(event.target.closest("#refreshPromotionalPosts")){void loadPromotionalPosts();return;}
  if(event.target.closest("#cancelPromotionalEdit")){resetPromotionalForm();return;}
  const edit=event.target.closest("[data-promo-edit]");
- if(edit){const p=promotionalPostCache.find(x=>x.id===edit.dataset.promoEdit);if(!p)return;const f=$("#promotionalPostForm");editingPromotionalPostId=p.id;f.elements.body.value=p.body||"";f.elements.mediaType.value=p.mediaType||"image";f.elements.mediaUrl.value=p.mediaUrl||"";f.elements.destinationScope.value=p.destinationScope||"homepage";$("#promoFormTitle").textContent="Edit promotion";$("#savePromotionalPost").textContent="Save changes";$("#cancelPromotionalEdit").hidden=false;renderPromotionalPreview();f.scrollIntoView({behavior:"smooth",block:"start"});return;}
+ if(edit){const p=promotionalPostCache.find(x=>x.id===edit.dataset.promoEdit);if(!p)return;const f=$("#promotionalPostForm");editingPromotionalPostId=p.id;f.elements.body.value=p.body||"";f.elements.mediaType.value=p.mediaType||"image";f.elements.mediaUrl.value=p.mediaUrl||"";f.elements.destinationUrl.value=p.destinationUrl||"";f.elements.destinationScope.value=p.destinationScope||"homepage";$("#promoFormTitle").textContent="Edit promotion";$("#savePromotionalPost").textContent="Save changes";$("#cancelPromotionalEdit").hidden=false;renderPromotionalPreview();f.scrollIntoView({behavior:"smooth",block:"start"});return;}
  const status=event.target.closest("[data-promo-status]");
  if(status){status.disabled=true;try{const p=promotionalPostCache.find(x=>x.id===status.dataset.promoStatus);if(p){await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"PATCH",body:JSON.stringify({...p,status:status.dataset.nextStatus})});await loadPromotionalPosts();}}catch(error){alert(error.message);}finally{status.disabled=false;}return;}
  const del=event.target.closest("[data-promo-delete]");

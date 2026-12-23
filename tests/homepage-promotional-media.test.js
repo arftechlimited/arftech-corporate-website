@@ -42,8 +42,8 @@ test("homepage direct-file promotional videos are muted by default and user cont
   assert.ok(homepageSlider.includes("frame.src = 'about:blank'"));
   assert.ok(homepageSlider.includes("video.preload = 'auto'"));
   assert.ok(homepageSlider.includes("nextVideo.load()"));
-  assert.ok(homepageSlider.includes("className = 'promo-video-sound'"));
-  assert.ok(homepageSlider.includes("video.muted = !video.muted"));
+  assert.ok(!homepageSlider.includes("className = 'promo-video-sound'"));
+  assert.ok(!homepageSlider.includes("video.muted = !video.muted"));
 });
 
 
@@ -80,4 +80,17 @@ test("homepage promotional posts use a full-width half-screen media showcase", (
   assert.ok(showcaseStyles.includes("object-fit: cover !important"));
   assert.ok(showcaseStyles.includes("object-position: center center"));
   assert.ok(showcaseStyles.includes("position: absolute"));
+});
+
+
+test("promotional posts support optional click-through destinations and clean hero presentation", () => {
+  assert.ok(commandCentreApp.includes('name="destinationUrl"'));
+  assert.ok(commandCentreApp.includes('destinationUrl:String(v.destinationUrl||"").trim()||null'));
+  assert.ok(commandCentreApp.includes('f.elements.destinationUrl.value=p.destinationUrl||""'));
+  assert.ok(homepageSlider.includes('const destination = safeLink(post.destinationUrl)'));
+  assert.ok(homepageSlider.includes('link.append(panel)'));
+  assert.ok(!homepageSlider.includes("className = 'promo-video-sound'"));
+  assert.ok(showcaseStyles.includes("height: clamp(300px, 46svh, 560px)"));
+  assert.ok(showcaseStyles.includes("font-weight: 800"));
+  assert.ok(showcaseStyles.includes(".promo-counter"));
 });

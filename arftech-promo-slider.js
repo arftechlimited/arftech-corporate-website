@@ -80,17 +80,7 @@
           notice.textContent = 'This video could not be loaded. Please try again later.';
           media.replaceChildren(notice);
         }, { once: true });
-        const sound = document.createElement('button');
-        sound.type = 'button';
-        sound.className = 'promo-video-sound';
-        sound.textContent = 'Unmute';
-        sound.setAttribute('aria-label', 'Unmute promotional video');
-        sound.addEventListener('click', () => {
-          video.muted = !video.muted;
-          sound.textContent = video.muted ? 'Unmute' : 'Mute';
-          sound.setAttribute('aria-label', video.muted ? 'Unmute promotional video' : 'Mute promotional video');
-        });
-        media.append(video, sound);
+        media.append(video);
       }
     } else {
       media.classList.add('promo-managed-text-media');
@@ -105,11 +95,11 @@
     copy.append(body);
     panel.append(media, copy);
     const destination = safeLink(post.destinationUrl);
-    if (destination && post.mediaType !== 'video') {
+    if (destination) {
       const link = document.createElement('a');
       link.className = 'promo-managed-link';
       link.href = destination;
-      link.setAttribute('aria-label', String(post.title || 'Open ARFTECH announcement'));
+      link.setAttribute('aria-label', String(post.title || 'Open promotional destination'));
       link.append(panel);
       article.append(link);
     } else article.append(panel);
@@ -162,12 +152,8 @@
         const video = slide.querySelector('video');
         if (!selected) {
           if (video) { video.pause(); video.muted = true; }
-          const sound = slide.querySelector('.promo-video-sound');
-          if (sound) { sound.textContent = 'Unmute'; sound.setAttribute('aria-label', 'Unmute promotional video'); }
         } else if (video) {
           video.muted = true;
-          const sound = slide.querySelector('.promo-video-sound');
-          if (sound) { sound.textContent = 'Unmute'; sound.setAttribute('aria-label', 'Unmute promotional video'); }
           video.play().catch(() => {});
         }
       });
