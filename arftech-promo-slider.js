@@ -53,7 +53,7 @@
         // Google Drive's download URL often returns a confirmation/HTML page instead of
         // a playable MP4. Use Drive's supported preview player so the video renders.
         const player = document.createElement('iframe');
-        player.src = 'https://drive.google.com/file/d/' + encodeURIComponent(driveId) + '/preview?autoplay=1&mute=1';
+        player.dataset.src = 'https://drive.google.com/file/d/' + encodeURIComponent(driveId) + '/preview?autoplay=1&mute=1&loop=1';
         player.title = String(post.imageAlt || post.title || 'ARFTECH promotional video');
         player.loading = 'eager';
         player.allow = 'autoplay; fullscreen; picture-in-picture';
@@ -67,6 +67,8 @@
         video.controls = true;
         video.preload = 'metadata';
         video.playsInline = true;
+        video.autoplay = true;
+        video.loop = true;
         video.muted = true;
         video.defaultMuted = true;
         video.setAttribute('muted', '');
@@ -142,7 +144,14 @@
         slide.classList.toggle('is-active', selected);
         slide.setAttribute('aria-hidden', String(!selected));
         slide.inert = !selected;
-        if (!selected) slide.querySelector('video')?.pause();
+        const frame = slide.querySelector('iframe');
+        if (frame) {
+          if (selected && frame.dataset.src && frame.getAttribute('src') !== frame.dataset.src) frame.src = frame.dataset.src;
+          if (!selected && frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank') frame.src = 'about:blank';
+        }
+        const video = slide.querySelector('video');
+        if (!selected) video?.pause();
+        else if (video?.autoplay) video.play().catch(() => {});
       });
       dots.forEach((dot, i) => {
         const selected = i === active;
