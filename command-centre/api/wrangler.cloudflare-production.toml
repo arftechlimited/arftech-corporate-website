@@ -22,10 +22,8 @@ bucket_name = "arftech-promotional-media"
 binding = "PLATFORM_API"
 service = "arftech-platform-api"
 
-# Separate private-only Partner Network staff-action Worker.
-[[services]]
-binding = "PARTNER_NETWORK_STAFF_API"
-service = "arftech-partner-network-staff"
+# Partner Network staff binding is intentionally deferred until its private Worker
+# and signing-key provisioning are completed and independently verified.
 
 [assets]
 directory = "../web"
