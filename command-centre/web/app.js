@@ -2555,7 +2555,7 @@ function promotionalPostsView(){
  '<div class="promo-admin-form-heading"><h3 id="promoFormTitle">Create a promotion</h3><span class="status-tag">ADMIN ONLY</span></div>'+
  '<label>Media type<select name="mediaType"><option value="image">Image</option><option value="video">Video</option><option value="animation">Animation / GIF</option></select></label>'+
  '<label>Upload image or video<input name="mediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime"></label>'+
- '<small class="promo-upload-help">Uploaded media is securely stored in ARFTECH media storage for faster native playback. Videos: up to 50 MB; images: up to 15 MB.</small>'+
+ '<small class="promo-upload-help">Uploaded media is securely stored in ARFTECH media storage for faster native playback. Videos: up to 200 MB; images: up to 15 MB.</small>'+
  '<details class="promo-legacy-link"><summary>Or use an existing Google Drive link</summary><label>Google Drive media link<input name="mediaUrl" type="url" maxlength="2048" placeholder="https://drive.google.com/file/d/.../view"></label><small>Drive videos may still load more slowly than uploaded videos.</small></details>'+
  '<small class="promo-upload-help">Set Google Drive access to Anyone with the link — Viewer. Videos start muted; customers can choose to unmute.</small>'+
  '<label>Motivational comment / promotional message<textarea name="body" maxlength="500" rows="3" required placeholder="Write a short motivational or promotional message…"></textarea></label>'+
@@ -2593,9 +2593,9 @@ function renderPromotionalPreview(){
 async function uploadPromotionalMedia(file){
  const mime=String(file?.type||"").toLowerCase();
  const isVideo=mime.startsWith("video/");
- const maxBytes=isVideo?50*1024*1024:15*1024*1024;
+ const maxBytes=isVideo?200*1024*1024:15*1024*1024;
  if(!file||!mime)throw new Error("Choose a supported media file first.");
- if(file.size<=0||file.size>maxBytes)throw new Error(isVideo?"Video must be no larger than 50 MB.":"Image must be no larger than 15 MB.");
+ if(file.size<=0||file.size>maxBytes)throw new Error(isVideo?"Video must be no larger than 200 MB.":"Image must be no larger than 15 MB.");
  const token=csrfToken();if(!token)throw new Error("Secure session token missing. Sign in again.");
  const response=await fetch("/api/admin/promotional-posts/media",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json","Content-Type":"application/octet-stream","X-Media-Content-Type":mime,"X-CSRF-Token":token},body:file});
  const data=await response.json().catch(()=>({}));
