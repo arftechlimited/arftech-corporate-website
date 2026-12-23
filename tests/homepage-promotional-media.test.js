@@ -42,13 +42,13 @@ test("homepage promotional media uses a high-definition 16:9 frame", () => {
   assert.ok(homepageStyles.includes("aspect-ratio:16/9;min-height:300px;max-height:560px"));
 });
 
-test("Command Centre Drive video previews use native muted video rather than an embedded iframe", () => {
+test("Command Centre Drive video previews use the Google Drive preview player", () => {
   assert.ok(commandCentreApp.includes("drive.google.com/uc?export=download&id="));
   assert.ok(commandCentreApp.includes('drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview'));
   assert.ok(commandCentreApp.includes('document.createElement("video")'));
   assert.ok(commandCentreApp.includes("video.defaultMuted=true"));
   assert.ok(commandCentreApp.includes('video.setAttribute("muted","")'));
-  assert.ok(!commandCentreApp.includes('drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview'));
+  assert.ok(commandCentreApp.includes('drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview'));
   assert.ok(commandCentreStyles.includes("aspect-ratio:16/9;min-height:0;max-height:360px"));
 });
 
