@@ -19,12 +19,15 @@ test("homepage and Store fetch promotional posts from the public Command Centre 
   assert.ok(!storePromotions.includes("https://api.arftech.com.ng/public/promotional-posts"));
 });
 
-test("homepage promotional media resolves Google Drive share links to playable media URLs", () => {
-  assert.ok(homepageSlider.includes("drive.google.com/uc?export=download&id="));
+test("homepage promotional media uses the Google Drive preview player for shared videos", () => {
+  assert.ok(homepageSlider.includes("drive.google.com/file/d/"));
+  assert.ok(homepageSlider.includes("/preview"));
+  assert.ok(homepageSlider.includes("player.allowFullscreen = true"));
   assert.ok(homepageSlider.includes("drive.google.com/thumbnail?id="));
+  assert.ok(!homepageSlider.includes("drive.google.com/uc?export=download&id="));
 });
 
-test("homepage promotional videos are muted by default, inline and user controlled", () => {
+test("homepage direct-file promotional videos are muted by default and user controlled", () => {
   assert.ok(homepageSlider.includes("video.controls = true"));
   assert.ok(homepageSlider.includes("video.playsInline = true"));
   assert.ok(homepageSlider.includes("video.muted = true"));

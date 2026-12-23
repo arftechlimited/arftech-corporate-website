@@ -26,9 +26,7 @@
     if (!url) return '';
     const id = driveFileId(url);
     if (!id) return url;
-    return mediaType === 'video'
-      ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id)
-      : 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w2000';
+    return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w2000';
   };
   const makeManagedSlide = post => {
     const article = document.createElement('article');
@@ -49,18 +47,39 @@
       image.style.objectPosition = 'center';
       media.append(image);
     } else if (post.mediaType === 'video') {
-      const video = document.createElement('video');
-      video.src = mediaSource(post.mediaUrl, 'video');
-      video.controls = true;
-      video.preload = 'metadata';
-      video.style.objectFit = 'cover';
-      video.style.objectPosition = 'center';
-      video.playsInline = true;
-      video.muted = true;
-      video.defaultMuted = true;
-      video.setAttribute('muted', '');
-      video.setAttribute('aria-label', String(post.imageAlt || post.title || 'ARFTECH promotional video'));
-      media.append(video);
+      const sourceUrl = safeLink(post.mediaUrl);
+      const driveId = driveFileId(sourceUrl);
+      if (driveId) {
+        // Google Drive's download URL often returns a confirmation/HTML page instead of
+        // a playable MP4. Use Drive's supported preview player so the video renders.
+        const player = document.createElement('iframe');
+        player.src = 'https://drive.google.com/file/d/' + encodeURIComponent(driveId) + '/preview';
+        player.title = String(post.imageAlt || post.title || 'ARFTECH promotional video');
+        player.loading = 'eager';
+        player.allow = 'fullscreen; picture-in-picture';
+        player.allowFullscreen = true;
+        player.referrerPolicy = 'strict-origin-when-cross-origin';
+        player.setAttribute('frameborder', '0');
+        media.append(player);
+      } else {
+        const video = document.createElement('video');
+        video.src = sourceUrl;
+        video.controls = true;
+        video.preload = 'metadata';
+        video.playsInline = true;
+        video.muted = true;
+        video.defaultMuted = true;
+        video.setAttribute('muted', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('aria-label', String(post.imageAlt || post.title || 'ARFTECH promotional video'));
+        video.addEventListener('error', () => {
+          const notice = document.createElement('p');
+          notice.className = 'promo-video-fallback';
+          notice.textContent = 'This video could not be loaded. Please try again later.';
+          media.replaceChildren(notice);
+        }, { once: true });
+        media.append(video);
+      }
     } else {
       media.classList.add('promo-managed-text-media');
       media.setAttribute('aria-hidden', 'true');
@@ -80,7 +99,7 @@
     if (post.body) copy.append(body);
     panel.append(media, copy);
     const destination = safeLink(post.destinationUrl);
-    if (destination) {
+    if (destination && post.mediaType !== 'video') {
       const link = document.createElement('a');
       link.className = 'promo-managed-link';
       link.href = destination;
