@@ -34,8 +34,11 @@ test("homepage direct-file promotional videos are muted by default and user cont
   assert.ok(homepageSlider.includes("video.playsInline = true"));
   assert.ok(homepageSlider.includes("video.muted = true"));
   assert.ok(homepageSlider.includes("video.defaultMuted = true"));
-  assert.ok(!homepageSlider.includes("video.autoplay = true"));
+  assert.ok(homepageSlider.includes("video.autoplay = true"));
+  assert.ok(homepageSlider.includes("video.loop = true"));
   assert.ok(homepageSlider.includes("querySelector('video')?.pause()"));
+  assert.ok(homepageSlider.includes("frame.dataset.src"));
+  assert.ok(homepageSlider.includes("frame.src = 'about:blank'"));
 });
 
 test("homepage promotional media uses a high-definition 16:9 frame", () => {
