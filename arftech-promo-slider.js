@@ -5,6 +5,10 @@
   const dotsHost = root.querySelector('.promo-dots');
   const counterTotal = root.querySelector('.promo-counter');
   const endpoint = 'https://command-centre.arftech.com.ng/public/promotional-posts?destination=homepage';
+  const showcaseStyles = document.createElement('link');
+  showcaseStyles.rel = 'stylesheet';
+  showcaseStyles.href = '/homepage-promo-showcase.css';
+  document.head.append(showcaseStyles);
   const safeLink = value => {
     if (!value) return '';
     try { const url = new URL(value, location.href); return url.protocol === 'https:' ? url.href : ''; }
@@ -38,15 +42,19 @@
       const image = document.createElement('img');
       image.src = mediaSource(post.mediaUrl, post.mediaType);
       image.alt = String(post.imageAlt || post.title || 'ARFTECH promotional poster');
-      image.loading = 'lazy';
+      image.loading = 'eager';
       image.decoding = 'async';
-      image.style.objectFit = post.mediaFit === 'cover' ? 'cover' : 'contain';
+      image.fetchPriority = 'high';
+      image.style.objectFit = 'cover';
+      image.style.objectPosition = 'center';
       media.append(image);
     } else if (post.mediaType === 'video') {
       const video = document.createElement('video');
       video.src = mediaSource(post.mediaUrl, 'video');
       video.controls = true;
       video.preload = 'metadata';
+      video.style.objectFit = 'cover';
+      video.style.objectPosition = 'center';
       video.playsInline = true;
       video.muted = true;
       video.defaultMuted = true;
@@ -92,6 +100,7 @@
         (post.mediaType === 'text' || safeLink(post.mediaUrl))
       ).slice(0, 20) : [];
       if (!posts.length) return;
+      root.classList.add('has-managed-promotions');
       track.replaceChildren(...posts.map(makeManagedSlide));
       dotsHost.replaceChildren(...posts.map((_, index) => {
         const dot = document.createElement('button');
