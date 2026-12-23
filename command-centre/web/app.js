@@ -2550,29 +2550,21 @@ document.addEventListener("DOMContentLoaded",()=>enhanceFulfilmentLocationFields
 let promotionalPostCache=[];
 let editingPromotionalPostId=null;
 function promotionalPostsView(){
- return '<div class="admin-toolbar"><div><div class="eyebrow">HOMEPAGE CAMPAIGNS</div><h2>Promotional Posts</h2><p class="panel-sub">Create and preview posters before publishing them to the public homepage.</p></div><button class="secondary-button" id="refreshPromotionalPosts" type="button">Refresh</button></div>'+
+ return '<div class="admin-toolbar"><div><div class="eyebrow">HOMEPAGE + STORE</div><h2>Promotional Posts</h2><p class="panel-sub">Share an image or video and a short message. Choose where it should appear, then post.</p></div><button class="secondary-button" id="refreshPromotionalPosts" type="button">Refresh</button></div>'+
  '<section class="panel promo-admin-panel"><form id="promotionalPostForm" class="promo-admin-form">'+
- '<div class="promo-admin-form-heading"><h3 id="promoFormTitle">Create a poster</h3><span class="status-tag">ADMIN ONLY</span></div>'+
- '<label>Poster headline<input name="title" maxlength="160" required placeholder="Your announcement headline"></label>'+
- '<label>Supporting text<textarea name="body" maxlength="1600" rows="3" placeholder="Short details about this promotion or announcement"></textarea></label>'+
- '<div class="promo-admin-fields"><label>Content type<select name="mediaType"><option value="image">Image</option><option value="video">Video</option><option value="animation">Animation / GIF</option><option value="text">Text only</option></select></label>'+
- '<label>Media link (Google Drive share link or direct media URL)<input name="mediaUrl" type="url" maxlength="2048" placeholder="https://drive.google.com/file/d/.../view?usp=sharing"></label><label>Or upload image, video or animation<input name="mediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime"></label><small class="promo-upload-help">For Drive videos, set General access to Anyone with the link — Viewer. Drive share links are converted to native video playback. Preview starts muted; customers can choose to unmute. Set Drive access to Anyone with the link — Viewer. Uploaded videos remain subject to the existing 50 MB limit.</small>'+
- '<label>Poster destination link<input name="destinationUrl" type="url" maxlength="2048" placeholder="https://arftech.com.ng/..."></label>'+
- '<label>Button label<input name="buttonLabel" maxlength="48" placeholder="Learn more"></label>'+
- '<label>Image description<input name="imageAlt" maxlength="240" placeholder="Describe the poster image"></label>'+
- '<label>Media fitting<select name="mediaFit"><option value="contain">Contain — show full media</option><option value="cover">Cover — fill poster frame</option></select></label>'+
- '<label>Publishing status<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="paused">Paused</option></select></label>'+
- '<label>Display order<input name="displayOrder" type="number" min="0" max="10000" value="0"></label>'+
- '<label>Start date (optional)<input name="startsAt" type="datetime-local"></label>'+
- '<label>End date (optional)<input name="endsAt" type="datetime-local"></label></div>'+
- '<div class="promo-admin-preview-wrap"><b>Poster preview</b><div id="promotionalPostPreview" class="promo-admin-preview"><span>Preview your poster here</span></div><small>Preview adapts to a wide desktop poster and a narrow mobile screen.</small></div>'+
- '<div class="promo-admin-actions"><button class="primary-button" type="submit" id="savePromotionalPost">Save poster</button><button class="secondary-button" type="button" id="cancelPromotionalEdit" hidden>Cancel edit</button><span id="promotionalPostFeedback" role="status"></span></div></form></section>'+
- '<section class="panel"><div class="directory-heading"><div><h3>Saved posters</h3><p class="panel-sub">Only published, in-date posters appear on the public homepage.</p></div><span id="promotionalPostCount">0 posts</span></div><div id="promotionalPostList" class="promo-admin-list"><div class="empty-state">Loading posters…</div></div></section>'+
- '<section class="panel"><div class="directory-heading"><div><h3>Customer campaign history</h3><p class="panel-sub">Queue processing and in-app notification-service acceptance for published posters.</p></div><button class="secondary-button" id="refreshPromotionCampaigns" type="button">Refresh history</button></div><div id="promotionCampaignHistory"><div class="empty-state">Loading campaign history…</div></div><p class="note">“Sent” means the notification service accepted the in-app campaign for opted-in accounts. Device delivery, push delivery and customer reads are not confirmed here.</p></section>';
+ '<div class="promo-admin-form-heading"><h3 id="promoFormTitle">Create a promotion</h3><span class="status-tag">ADMIN ONLY</span></div>'+
+ '<label>Media type<select name="mediaType"><option value="image">Image</option><option value="video">Video</option><option value="animation">Animation / GIF</option></select></label>'+
+ '<label>Google Drive media link<input name="mediaUrl" type="url" maxlength="2048" required placeholder="https://drive.google.com/file/d/.../view"></label>'+
+ '<small class="promo-upload-help">Set Google Drive access to Anyone with the link — Viewer. Videos start muted; customers can choose to unmute.</small>'+
+ '<label>Motivational comment / promotional message<textarea name="body" maxlength="500" rows="3" required placeholder="Write a short motivational or promotional message…"></textarea></label>'+
+ '<label>Post to<select name="destinationScope"><option value="homepage">Homepage promotion</option><option value="store">Store promotion</option></select></label>'+
+ '<div class="promo-admin-preview-wrap"><b>Preview</b><div id="promotionalPostPreview" class="promo-admin-preview"><span>Paste a media link and write your message to preview.</span></div></div>'+
+ '<div class="promo-admin-actions"><button class="primary-button" type="submit" id="savePromotionalPost">Post</button><button class="secondary-button" type="button" id="cancelPromotionalEdit" hidden>Cancel edit</button><span id="promotionalPostFeedback" role="status"></span></div></form></section>'+
+ '<section class="panel"><div class="directory-heading"><div><h3>Post History</h3><p class="panel-sub">Every saved post appears here with its destination and publishing status.</p></div><span id="promotionalPostCount">0 posts</span></div><div id="promotionalPostList" class="promo-admin-list"><div class="empty-state">Loading post history…</div></div></section>';
 }
 function promoFormData(form){
- const d=new FormData(form),v=Object.fromEntries(d.entries());
- return {title:v.title,body:v.body,mediaType:v.mediaType,mediaUrl:v.mediaType==="text"?null:(v.mediaUrl||null),destinationUrl:v.destinationUrl||null,buttonLabel:v.buttonLabel||null,imageAlt:v.imageAlt||"",mediaFit:v.mediaFit,status:v.status,displayOrder:Number(v.displayOrder||0),startsAt:v.startsAt?new Date(v.startsAt).toISOString():null,endsAt:v.endsAt?new Date(v.endsAt).toISOString():null};
+ const v=Object.fromEntries(new FormData(form).entries()),message=String(v.body||"").trim();
+ return {title:message.slice(0,160)||"ARFTECH Promotion",body:message,mediaType:v.mediaType,mediaUrl:String(v.mediaUrl||"").trim(),destinationScope:v.destinationScope,destinationUrl:null,buttonLabel:null,imageAlt:message.slice(0,240),mediaFit:"contain",status:"published",displayOrder:0,startsAt:null,endsAt:null};
 }
 function promotionalDriveFileId(value){
  try{const url=new URL(String(value||""));if(!/(^|\.)drive\.google\.com$/i.test(url.hostname))return "";return url.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||url.searchParams.get("id")||"";}catch{return "";}
@@ -2584,80 +2576,45 @@ function renderPromotionalPreview(){
  const form=$("#promotionalPostForm"),host=$("#promotionalPostPreview");if(!form||!host)return;
  const v=promoFormData(form),source=promotionalMediaSource(v.mediaUrl,v.mediaType);host.innerHTML="";
  const media=document.createElement("div");media.className="promo-admin-preview-media";
- if(v.mediaType==="image"&&source){const img=document.createElement("img");img.src=source;img.alt=v.imageAlt;img.loading="lazy";img.decoding="async";img.style.objectFit=v.mediaFit;media.append(img);}
- else if(v.mediaType==="video"&&source){const video=document.createElement("video");video.src=source;video.controls=true;video.preload="metadata";video.playsInline=true;video.muted=true;video.defaultMuted=true;video.setAttribute("muted","");video.setAttribute("aria-label",v.imageAlt||v.title||"ARFTECH promotional video preview");media.append(video);}
- else if(v.mediaType==="animation"&&source){const img=document.createElement("img");img.src=source;img.alt=v.imageAlt;img.loading="lazy";img.decoding="async";img.style.objectFit=v.mediaFit;media.append(img);}
- else {media.classList.add("text-only");media.textContent=v.mediaType==="text"?"Text-only poster":"Add a media URL to preview this poster";}
+ if((v.mediaType==="image"||v.mediaType==="animation")&&source){const img=document.createElement("img");img.src=source;img.alt=v.imageAlt;img.loading="lazy";img.decoding="async";img.style.objectFit="contain";media.append(img);}
+ else if(v.mediaType==="video"&&source){const video=document.createElement("video");video.src=source;video.controls=true;video.preload="metadata";video.playsInline=true;video.muted=true;video.defaultMuted=true;video.setAttribute("muted","");video.setAttribute("aria-label",v.title||"ARFTECH promotional video preview");media.append(video);}
+ else{media.classList.add("text-only");media.textContent="Paste a Google Drive media link to preview.";}
  const copy=document.createElement("div");copy.className="promo-admin-preview-copy";
- const title=document.createElement("h4");title.textContent=v.title||"Poster headline";copy.append(title);
- const body=document.createElement("p");body.textContent=v.body||"Supporting text will appear here.";copy.append(body);
- if(v.buttonLabel){const cta=document.createElement("span");cta.className="promo-admin-preview-cta";cta.textContent=v.buttonLabel;copy.append(cta);}
+ const body=document.createElement("p");body.textContent=v.body||"Your short message will appear here.";copy.append(body);
  host.append(media,copy);
 }
 async function loadPromotionalPosts(){
- void loadPromotionCampaignHistory();
- const host=$("#promotionalPostList");if(!host)return;host.innerHTML='<div class="empty-state">Loading posters…</div>';
- try{const data=await api("/api/admin/promotional-posts");promotionalPostCache=Array.isArray(data.posts)?data.posts:[];$("#promotionalPostCount").textContent=promotionalPostCache.length+" posts";
- host.innerHTML=promotionalPostCache.length?promotionalPostCache.map(p=>'<article class="promo-admin-row"><div><b>'+esc(p.title)+'</b><small>'+esc(p.mediaType)+' · '+esc(p.status)+' · order '+Number(p.displayOrder)+'</small><small>'+(p.destinationUrl?'Link attached':'No destination link')+'</small></div><div class="promo-admin-row-actions"><button type="button" class="small-button" data-promo-edit="'+esc(p.id)+'">Edit</button><button type="button" class="small-button" data-promo-status="'+esc(p.id)+'" data-next-status="'+(p.status==="published"?"paused":"published")+'">'+(p.status==="published"?"Pause":"Publish")+'</button><button type="button" class="small-button" data-promo-delete="'+esc(p.id)+'">Delete</button></div></article>').join(""):'<div class="empty-state">No posters yet. Create the first homepage announcement above.</div>';
- }catch(error){host.innerHTML='<div class="empty-state">Could not load posters: '+esc(error.message)+'</div>';}
-}
-async function loadPromotionCampaignHistory(){
- const host=$("#promotionCampaignHistory");if(!host)return;
- host.innerHTML='<div class="empty-state">Loading campaign history…</div>';
+ const host=$("#promotionalPostList");if(!host)return;host.innerHTML='<div class="empty-state">Loading post history…</div>';
  try{
-  const data=await api("/api/admin/promotional-posts/campaigns");
-  const campaigns=Array.isArray(data.campaigns)?data.campaigns:[];
-  if(!campaigns.length){host.innerHTML='<div class="empty-state">No customer campaigns have been queued yet. Publishing an active poster will create a campaign automatically.</div>';return;}
-  const date=value=>value?new Date(value).toLocaleString():"—";
-  const status=value=>value==="sent"?"Accepted by notification inbox":value==="processing"?"Processing":"Queued / retry scheduled";
-  host.innerHTML='<div class="promo-campaign-list">'+campaigns.map(c=>{
-   const count=Number.isSafeInteger(c.recipientCount)?c.recipientCount:null;
-   return '<article class="promo-admin-row"><div><b>'+esc(c.title||"Promotional post")+'</b><small>'+esc(status(c.status))+' · '+(count===null?"Recipient count pending":count+" opted-in account"+(count===1?"":"s"))+'</small><small>Attempts: '+Number(c.attempts||0)+' · Created: '+esc(date(c.createdAt))+(c.sentAt?' · Accepted: '+esc(date(c.sentAt)):'')+'</small>'+(c.lastError?'<small>Latest retry reason: '+esc(c.lastError)+'</small>':'')+(c.status!=="sent"&&c.nextAttemptAt?'<small>Next attempt: '+esc(date(c.nextAttemptAt))+'</small>':'')+'</div><span class="status-tag">'+esc(String(c.status||"pending").toUpperCase())+'</span></article>';
-  }).join("")+'</div>';
- }catch(error){host.innerHTML='<div class="empty-state">Could not load campaign history: '+esc(error.message)+'</div>';}
+  const data=await api("/api/admin/promotional-posts");promotionalPostCache=Array.isArray(data.posts)?data.posts:[];
+  $("#promotionalPostCount").textContent=promotionalPostCache.length+" posts";
+  host.innerHTML=promotionalPostCache.length?promotionalPostCache.map(p=>'<article class="promo-admin-row"><div><b>'+esc(p.title||p.body||"ARFTECH Promotion")+'</b><small>'+esc(p.destinationScope==="store"?"Store promotion":"Homepage promotion")+' · '+esc(p.status)+'</small><small>'+esc(p.mediaType)+' · '+esc(p.createdAt?new Date(p.createdAt).toLocaleString():"Saved")+'</small></div><div class="promo-admin-row-actions"><button type="button" class="small-button" data-promo-edit="'+esc(p.id)+'">Edit</button><button type="button" class="small-button" data-promo-status="'+esc(p.id)+'" data-next-status="'+(p.status==="published"?"paused":"published")+'">'+(p.status==="published"?"Pause":"Publish")+'</button><button type="button" class="small-button" data-promo-delete="'+esc(p.id)+'">Delete</button></div></article>').join(""):'<div class="empty-state">No posts yet. Create your first promotion above.</div>';
+ }catch(error){host.innerHTML='<div class="empty-state">Could not load post history: '+esc(error.message)+'</div>';}
 }
-document.addEventListener("click",event=>{if(event.target.closest("#refreshPromotionCampaigns"))void loadPromotionCampaignHistory();});
 function resetPromotionalForm(){
- const form=$("#promotionalPostForm");if(!form)return;form.reset();form.elements.mediaUrl.value="";form.elements.displayOrder.value="0";editingPromotionalPostId=null;$("#promoFormTitle").textContent="Create a poster";$("#savePromotionalPost").textContent="Save poster";$("#cancelPromotionalEdit").hidden=true;$("#promotionalPostFeedback").textContent="";renderPromotionalPreview();
+ const form=$("#promotionalPostForm");if(!form)return;form.reset();editingPromotionalPostId=null;$("#promoFormTitle").textContent="Create a promotion";$("#savePromotionalPost").textContent="Post";$("#cancelPromotionalEdit").hidden=true;$("#promotionalPostFeedback").textContent="";renderPromotionalPreview();
 }
 document.addEventListener("input",event=>{if(event.target.closest("#promotionalPostForm"))renderPromotionalPreview();});
-async function uploadPromotionalPostMedia(file){
- const form=$("#promotionalPostForm"),feedback=$("#promotionalPostFeedback"),button=$("#savePromotionalPost");
- if(!form||!file)return;
- const allowed=["image/jpeg","image/png","image/webp","image/avif","image/gif","video/mp4","video/webm","video/quicktime"];
- if(!allowed.includes(file.type)){feedback.textContent="Choose a supported image, GIF or video file.";form.elements.mediaFile.value="";return;}
- const max=file.type.startsWith("video/")?50*1024*1024:15*1024*1024;
- if(file.size>max){feedback.textContent="This file is too large for the selected media type.";form.elements.mediaFile.value="";return;}
- button.disabled=true;feedback.textContent="Uploading media securely…";
- try{
-  const response=await fetch("/api/admin/promotional-posts/media",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream","X-Media-Content-Type":file.type,"Accept":"application/json"},body:file});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.mediaUrl)throw new Error(data.message||data.error||"Media upload failed.");
-  form.elements.mediaUrl.value=data.mediaUrl;
-  form.elements.mediaType.value=file.type.startsWith("video/")?"video":file.type==="image/gif"?"animation":"image";
-  feedback.textContent="Media uploaded and ready to publish.";
-  renderPromotionalPreview();
- }catch(error){feedback.textContent=error.message;form.elements.mediaUrl.value="";}
- finally{button.disabled=false;}
-}
-document.addEventListener("change",event=>{
- if(!event.target.closest("#promotionalPostForm"))return;
- const form=$("#promotionalPostForm");if(!form)return;
- if(event.target.name==="mediaFile"){const file=event.target.files&&event.target.files[0];if(file)uploadPromotionalPostMedia(file);return;}
- const media=form.elements.mediaType;
- if(media.value==="text"){form.elements.mediaUrl.value="";form.elements.mediaFile.value="";}
- renderPromotionalPreview();
-});
+document.addEventListener("change",event=>{if(event.target.closest("#promotionalPostForm"))renderPromotionalPreview();});
 document.addEventListener("submit",async event=>{
  const form=event.target;if(!form.matches("#promotionalPostForm"))return;event.preventDefault();
- const feedback=$("#promotionalPostFeedback"),button=$("#savePromotionalPost");button.disabled=true;feedback.textContent="Saving…";
- try{const payload=promoFormData(form);const data=await api(editingPromotionalPostId?"/api/admin/promotional-posts/"+encodeURIComponent(editingPromotionalPostId):"/api/admin/promotional-posts",{method:editingPromotionalPostId?"PATCH":"POST",body:JSON.stringify(payload)});feedback.textContent="Poster saved.";resetPromotionalForm();await loadPromotionalPosts();}
- catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+ const feedback=$("#promotionalPostFeedback"),button=$("#savePromotionalPost");button.disabled=true;feedback.textContent="Posting…";
+ try{
+  const payload=promoFormData(form);
+  const data=await api(editingPromotionalPostId?"/api/admin/promotional-posts/"+encodeURIComponent(editingPromotionalPostId):"/api/admin/promotional-posts",{method:editingPromotionalPostId?"PATCH":"POST",body:JSON.stringify(payload)});
+  if(!data?.post?.id)throw new Error("The post was not confirmed as saved. Refresh Post History before trying again.");
+  feedback.textContent="Posted successfully.";
+  resetPromotionalForm();
+  await loadPromotionalPosts();
+ }catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
 });
 document.addEventListener("click",async event=>{
- if(event.target.closest("#refreshPromotionalPosts")){loadPromotionalPosts();return;}
+ if(event.target.closest("#refreshPromotionalPosts")){void loadPromotionalPosts();return;}
  if(event.target.closest("#cancelPromotionalEdit")){resetPromotionalForm();return;}
- const edit=event.target.closest("[data-promo-edit]");if(edit){const p=promotionalPostCache.find(x=>x.id===edit.dataset.promoEdit);if(!p)return;const f=$("#promotionalPostForm");editingPromotionalPostId=p.id;for(const [key,value] of Object.entries({title:p.title,body:p.body,mediaType:p.mediaType,mediaUrl:p.mediaUrl||"",destinationUrl:p.destinationUrl||"",buttonLabel:p.buttonLabel||"",imageAlt:p.imageAlt||"",mediaFit:p.mediaFit,status:p.status,displayOrder:p.displayOrder,startsAt:p.startsAt?new Date(p.startsAt).toISOString().slice(0,16):"",endsAt:p.endsAt?new Date(p.endsAt).toISOString().slice(0,16):""})){if(f.elements[key])f.elements[key].value=value;}f.elements.mediaUrl.value=p.mediaUrl||"";f.elements.mediaUrl.disabled=p.mediaType==="text";$("#promoFormTitle").textContent="Edit poster";$("#savePromotionalPost").textContent="Update poster";$("#cancelPromotionalEdit").hidden=false;renderPromotionalPreview();f.scrollIntoView({behavior:"smooth",block:"start"});return;}
- const status=event.target.closest("[data-promo-status]");if(status){status.disabled=true;try{const p=promotionalPostCache.find(x=>x.id===status.dataset.promoStatus);if(p){await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"PATCH",body:JSON.stringify({...p,status:status.dataset.nextStatus})});await loadPromotionalPosts();}}catch(error){alert(error.message);}finally{status.disabled=false;}return;}
- const del=event.target.closest("[data-promo-delete]");if(del){const p=promotionalPostCache.find(x=>x.id===del.dataset.promoDelete);if(!p||!confirm("Delete this promotional post?"))return;del.disabled=true;try{await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"DELETE"});await loadPromotionalPosts();}catch(error){alert(error.message);}finally{del.disabled=false;}}
+ const edit=event.target.closest("[data-promo-edit]");
+ if(edit){const p=promotionalPostCache.find(x=>x.id===edit.dataset.promoEdit);if(!p)return;const f=$("#promotionalPostForm");editingPromotionalPostId=p.id;f.elements.body.value=p.body||"";f.elements.mediaType.value=p.mediaType||"image";f.elements.mediaUrl.value=p.mediaUrl||"";f.elements.destinationScope.value=p.destinationScope||"homepage";$("#promoFormTitle").textContent="Edit promotion";$("#savePromotionalPost").textContent="Save changes";$("#cancelPromotionalEdit").hidden=false;renderPromotionalPreview();f.scrollIntoView({behavior:"smooth",block:"start"});return;}
+ const status=event.target.closest("[data-promo-status]");
+ if(status){status.disabled=true;try{const p=promotionalPostCache.find(x=>x.id===status.dataset.promoStatus);if(p){await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"PATCH",body:JSON.stringify({...p,status:status.dataset.nextStatus})});await loadPromotionalPosts();}}catch(error){alert(error.message);}finally{status.disabled=false;}return;}
+ const del=event.target.closest("[data-promo-delete]");
+ if(del){const p=promotionalPostCache.find(x=>x.id===del.dataset.promoDelete);if(!p||!confirm("Delete this promotional post?"))return;del.disabled=true;try{await api("/api/admin/promotional-posts/"+encodeURIComponent(p.id),{method:"DELETE"});await loadPromotionalPosts();}catch(error){alert(error.message);}finally{del.disabled=false;}}
 });

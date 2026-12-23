@@ -8,6 +8,7 @@ interface PromotionalMediaBucket { put(key: string, value: ArrayBuffer | ArrayBu
 
 const mediaTypes = ["image", "video", "animation", "text"] as const;
 const statuses = ["draft", "published", "paused"] as const;
+const destinations = ["homepage", "store"] as const;
 const urlSchema = z.string().trim().url().max(2048).refine(value => {
   try {
     const parsed = new URL(value);
@@ -19,6 +20,7 @@ const inputSchema = z.object({
   title: z.string().trim().min(1).max(160),
   body: z.string().trim().max(1600).default(""),
   mediaType: z.enum(mediaTypes),
+  destinationScope: z.enum(destinations).default("homepage"),
   mediaUrl: urlSchema.nullable().optional(),
   destinationUrl: urlSchema.nullable().optional(),
   buttonLabel: z.string().trim().max(48).nullable().optional(),
@@ -34,11 +36,11 @@ const inputSchema = z.object({
   if (value.startsAt && value.endsAt && Date.parse(value.endsAt) <= Date.parse(value.startsAt)) ctx.addIssue({code:"custom",path:["endsAt"],message:"End time must be after start time."});
 });
 type Input = z.infer<typeof inputSchema>;
-const selectFields = "id,title,body,media_type,media_url,destination_url,button_label,image_alt,media_fit,status,display_order,starts_at,ends_at,created_at,updated_at";
+const selectFields = "id,title,body,media_type,media_url,destination_scope,destination_url,button_label,image_alt,media_fit,status,display_order,starts_at,ends_at,created_at,updated_at";
 function present(row: Record<string, unknown>) {
   return {
     id: row.id, title: row.title, body: row.body, mediaType: row.media_type,
-    mediaUrl: row.media_url, destinationUrl: row.destination_url, buttonLabel: row.button_label,
+    mediaUrl: row.media_url, destinationScope: row.destination_scope ?? "homepage", destinationUrl: row.destination_url, buttonLabel: row.button_label,
     imageAlt: row.image_alt, mediaFit: row.media_fit, status: row.status,
     displayOrder: Number(row.display_order), startsAt: row.starts_at instanceof Date ? row.starts_at.toISOString() : row.starts_at,
     endsAt: row.ends_at instanceof Date ? row.ends_at.toISOString() : row.ends_at,
@@ -77,10 +79,10 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
     const org = req.principal?.organisationId;
     if (!db || !org) { res.status(503).json({ error: "promotional_campaign_history_unavailable" }); return; }
     try {
-      const result = await db.query(`SELECT o.post_id, o.campaign_id, p.title, o.status, o.attempts, o.recipient_count, o.next_attempt_at, o.last_error, o.created_at, o.sent_at FROM promotional_campaign_outbox o JOIN promotional_posts p ON p.id=o.post_id WHERE p.organisation_id=$1::uuid ORDER BY o.created_at DESC LIMIT 50`, [org]);
+      const result = await db.query(`SELECT o.post_id, o.campaign_id, p.title, p.destination_scope, o.status, o.attempts, o.recipient_count, o.next_attempt_at, o.last_error, o.created_at, o.sent_at FROM promotional_campaign_outbox o JOIN promotional_posts p ON p.id=o.post_id WHERE p.organisation_id=$1::uuid ORDER BY o.created_at DESC LIMIT 50`, [org]);
       const iso = (value: unknown) => value instanceof Date ? value.toISOString() : value ?? null;
       res.setHeader("Cache-Control", "no-store");
-      res.json({ campaigns: result.rows.map((row: Record<string, unknown>) => ({ postId: row.post_id, campaignId: row.campaign_id, title: row.title, status: row.status, attempts: Number(row.attempts ?? 0), recipientCount: row.recipient_count == null ? null : Number(row.recipient_count), nextAttemptAt: iso(row.next_attempt_at), lastError: row.last_error ?? null, createdAt: iso(row.created_at), sentAt: iso(row.sent_at) })) });
+      res.json({ campaigns: result.rows.map((row: Record<string, unknown>) => ({ postId: row.post_id, campaignId: row.campaign_id, title: row.title, destinationScope: row.destination_scope ?? "homepage", status: row.status, attempts: Number(row.attempts ?? 0), recipientCount: row.recipient_count == null ? null : Number(row.recipient_count), nextAttemptAt: iso(row.next_attempt_at), lastError: row.last_error ?? null, createdAt: iso(row.created_at), sentAt: iso(row.sent_at) })) });
     } catch { res.status(503).json({ error: "promotional_campaign_history_unavailable" }); }
   });
   router.post("/promotional-posts/media", raw({ type: "application/octet-stream", limit: "50mb" }), async (req,res) => {
@@ -126,9 +128,9 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
       const actor=await actorId(db,org,subject);if(!actor){res.status(403).json({error:"active_super_admin_membership_required"});return;}
       const v=parsed.data;
       const result=await db.query(`INSERT INTO promotional_posts
-        (id,organisation_id,title,body,media_type,media_url,destination_url,button_label,image_alt,media_fit,status,display_order,starts_at,ends_at,created_by,updated_by)
-        VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15)
-        RETURNING ${selectFields}`,[randomUUID(),org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
+        (id,organisation_id,title,body,media_type,media_url,destination_scope,destination_url,button_label,image_alt,media_fit,status,display_order,starts_at,ends_at,created_by,updated_by)
+        VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16)
+        RETURNING ${selectFields}`,[randomUUID(),org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationScope,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
       res.status(201).json({post:present(result.rows[0]!)});
     } catch {res.status(503).json({error:"promotional_post_create_failed"});}
   });
@@ -145,8 +147,8 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
       const merged=inputSchema.safeParse({...old,...parsed.data});
       if(!merged.success){res.status(400).json({error:"invalid_promotional_post",details:merged.error.issues.map(i=>({field:i.path.join("."),message:i.message}))});return;}
       const v=merged.data;
-      const result=await db.query(`UPDATE promotional_posts SET title=$3,body=$4,media_type=$5,media_url=$6,destination_url=$7,button_label=$8,image_alt=$9,media_fit=$10,status=$11,display_order=$12,starts_at=$13,ends_at=$14,updated_by=$15,updated_at=now()
-        WHERE id=$1::uuid AND organisation_id=$2::uuid RETURNING ${selectFields}`,[id,org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
+      const result=await db.query(`UPDATE promotional_posts SET title=$3,body=$4,media_type=$5,media_url=$6,destination_scope=$7,destination_url=$8,button_label=$9,image_alt=$10,media_fit=$11,status=$12,display_order=$13,starts_at=$14,ends_at=$15,updated_by=$16,updated_at=now()
+        WHERE id=$1::uuid AND organisation_id=$2::uuid RETURNING ${selectFields}`,[id,org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationScope,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
       res.json({post:present(result.rows[0]!)});
     } catch {res.status(503).json({error:"promotional_post_update_failed"});}
   });
@@ -165,12 +167,12 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
 }
 export function createPublicPromotionalPostsRouter(db?: PromotionalDatabase): RequestHandler {
   const router=Router();
-  router.get("/promotional-posts",async(_req,res)=>{
+  router.get("/promotional-posts",async(req,res)=>{
     if(!db){res.status(503).json({error:"promotional_posts_unavailable"});return;}
     try {
       const rows=await db.query(`SELECT id,title,body,media_type,media_url,destination_url,button_label,image_alt,media_fit,display_order,starts_at,ends_at
-        FROM promotional_posts WHERE status='published' AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
-        ORDER BY display_order,created_at DESC LIMIT 20`);
+        FROM promotional_posts WHERE status='published' AND destination_scope=$1 AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
+        ORDER BY display_order,created_at DESC LIMIT 20`,[req.query.destination === "store" ? "store" : "homepage"]);
       res.setHeader("Cache-Control","public, max-age=60, s-maxage=60");
       res.json({posts:rows.rows.map(present)});
     } catch {res.status(503).json({error:"promotional_posts_unavailable"});}
