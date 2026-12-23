@@ -10,6 +10,14 @@ const homepageStyles = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const commandCentreApp = fs.readFileSync(path.join(root, "command-centre/web/app.js"), "utf8");
 const commandCentreStyles = fs.readFileSync(path.join(root, "command-centre/web/styles.css"), "utf8");
 
+test("homepage and Store fetch promotional posts from the public Command Centre feed", () => {
+  assert.ok(homepageSlider.includes("https://command-centre.arftech.com.ng/public/promotional-posts?destination=homepage"));
+  assert.ok(!homepageSlider.includes("https://api.arftech.com.ng/public/promotional-posts"));
+  const storePromotions = fs.readFileSync(path.join(root, "store-promotions.js"), "utf8");
+  assert.ok(storePromotions.includes("https://command-centre.arftech.com.ng/public/promotional-posts?destination=store"));
+  assert.ok(!storePromotions.includes("https://api.arftech.com.ng/public/promotional-posts"));
+});
+
 test("homepage promotional media resolves Google Drive share links to playable media URLs", () => {
   assert.ok(homepageSlider.includes("drive.google.com/uc?export=download&id="));
   assert.ok(homepageSlider.includes("drive.google.com/thumbnail?id="));
