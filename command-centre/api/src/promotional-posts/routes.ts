@@ -85,7 +85,7 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
       res.json({ campaigns: result.rows.map((row: Record<string, unknown>) => ({ postId: row.post_id, campaignId: row.campaign_id, title: row.title, destinationScope: row.destination_scope ?? "homepage", status: row.status, attempts: Number(row.attempts ?? 0), recipientCount: row.recipient_count == null ? null : Number(row.recipient_count), nextAttemptAt: iso(row.next_attempt_at), lastError: row.last_error ?? null, createdAt: iso(row.created_at), sentAt: iso(row.sent_at) })) });
     } catch { res.status(503).json({ error: "promotional_campaign_history_unavailable" }); }
   });
-  router.post("/promotional-posts/media", raw({ type: "application/octet-stream", limit: "50mb" }), async (req,res) => {
+  router.post("/promotional-posts/media", raw({ type: "application/octet-stream", limit: "200mb" }), async (req,res) => {
     const org=req.principal?.organisationId, subject=req.principal?.subject;
     if (!mediaBucket || !db || !org || !subject) { res.status(503).json({error:"promotional_media_upload_unavailable"}); return; }
     try {
@@ -99,7 +99,7 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
     const mime=String(req.header("x-media-content-type") || "").toLowerCase().split(";")[0]?.trim() ?? "";
     const extension=mediaMime.get(mime);
     if (!extension) { res.status(415).json({error:"unsupported_media_type",message:"Use JPEG, PNG, WebP, AVIF, GIF, MP4, WebM or MOV."}); return; }
-    const maxBytes=mime.startsWith("video/") ? 50*1024*1024 : 15*1024*1024;
+    const maxBytes=mime.startsWith("video/") ? 200*1024*1024 : 15*1024*1024;
     if (req.body.length > maxBytes) { res.status(413).json({error:"media_file_too_large",maxBytes}); return; }
     if (!validMediaSignature(req.body,mime)) { res.status(415).json({error:"media_content_type_mismatch"}); return; }
     try {
