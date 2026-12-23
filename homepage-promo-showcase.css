@@ -188,9 +188,9 @@
 /* Clean clickable promotional showcase: compact frame, message-only overlay, no controls. */
 .promo-showcase.has-managed-promotions,
 .promo-showcase.has-managed-promotions .promo-track {
-  height: clamp(300px, 46svh, 560px) !important;
-  min-height: 300px !important;
-  max-height: 560px !important;
+  height: clamp(360px, 62svh, 720px) !important;
+  min-height: 360px !important;
+  max-height: 720px !important;
 }
 .promo-showcase.has-managed-promotions .promo-managed-link {
   display: block; width: 100%; height: 100%; color: inherit; text-decoration: none; cursor: pointer;
@@ -213,7 +213,7 @@
 .promo-showcase.has-managed-promotions .promo-video-sound { display: none !important; }
 @media (max-width: 760px) {
  .promo-showcase.has-managed-promotions,
- .promo-showcase.has-managed-promotions .promo-track { height: clamp(260px, 40svh, 420px) !important; min-height: 260px !important; max-height: 420px !important; }
+ .promo-showcase.has-managed-promotions .promo-track { height: clamp(320px, 54svh, 560px) !important; min-height: 320px !important; max-height: 560px !important; }
  .promo-showcase.has-managed-promotions .promo-managed-copy { padding: 22px 6%; }
  .promo-showcase.has-managed-promotions .promo-managed-copy .hero-lead { max-width: 100%; font-size: clamp(20px, 6vw, 32px); line-height: 1.12; font-weight: 800; }
 }
