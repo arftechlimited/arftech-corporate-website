@@ -55,7 +55,7 @@ export async function dispatchPendingPromotionalCampaigns(
        SELECT o.id
        FROM promotional_campaign_outbox o
        JOIN promotional_posts p ON p.id=o.post_id
-       WHERE p.status='published'
+       WHERE p.status='published' AND p.destination_scope='homepage'
          AND (p.starts_at IS NULL OR p.starts_at<=now())
          AND (p.ends_at IS NULL OR p.ends_at>now())
          AND (
