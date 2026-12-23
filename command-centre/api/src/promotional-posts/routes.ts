@@ -132,7 +132,7 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
         VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16)
         RETURNING ${selectFields}`,[randomUUID(),org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationScope,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
       res.status(201).json({post:present(result.rows[0]!)});
-    } catch {res.status(503).json({error:"promotional_post_create_failed"});}
+    } catch (error) { console.error("[promotional-posts] create failed", error); res.status(503).json({error:"promotional_post_create_failed"}); }
   });
   router.patch("/promotional-posts/:id", async (req,res) => {
     const org=req.principal?.organisationId, subject=req.principal?.subject, id=String(req.params.id??"");
