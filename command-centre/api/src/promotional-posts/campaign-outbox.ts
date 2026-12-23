@@ -31,7 +31,7 @@ export async function enqueueActivePromotionalCampaigns(db: PromotionalDatabase)
   const result = await db.query<{ post_id: string }>(
     `INSERT INTO promotional_campaign_outbox (post_id)
      SELECT p.id FROM promotional_posts p
-     WHERE p.status='published'
+     WHERE p.status='published' AND p.destination_scope='homepage'
        AND (p.starts_at IS NULL OR p.starts_at<=now())
        AND (p.ends_at IS NULL OR p.ends_at>now())
      ON CONFLICT (post_id) DO NOTHING
