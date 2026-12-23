@@ -2564,7 +2564,7 @@ function promotionalPostsView(){
 }
 function promoFormData(form){
  const v=Object.fromEntries(new FormData(form).entries()),message=String(v.body||"").trim();
- return {title:message.slice(0,160)||"ARFTECH Promotion",body:message,mediaType:v.mediaType,mediaUrl:String(v.mediaUrl||"").trim(),destinationScope:v.destinationScope,destinationUrl:null,buttonLabel:null,imageAlt:message.slice(0,240),mediaFit:"contain",status:"published",displayOrder:0,startsAt:null,endsAt:null};
+ return {title:message.slice(0,160)||"ARFTECH Promotion",body:message,mediaType:v.mediaType,mediaUrl:String(v.mediaUrl||"").trim(),destinationScope:v.destinationScope,destinationUrl:null,buttonLabel:null,imageAlt:message.slice(0,240),mediaFit:"cover",status:"published",displayOrder:0,startsAt:null,endsAt:null};
 }
 function promotionalDriveFileId(value){
  try{const url=new URL(String(value||""));if(!/(^|\.)drive\.google\.com$/i.test(url.hostname))return "";return url.pathname.match(/\/file\/d\/([^/]+)/)?.[1]||url.searchParams.get("id")||"";}catch{return "";}
@@ -2577,7 +2577,7 @@ function renderPromotionalPreview(){
  const v=promoFormData(form),source=promotionalMediaSource(v.mediaUrl,v.mediaType);host.innerHTML="";
  const media=document.createElement("div");media.className="promo-admin-preview-media";
  if((v.mediaType==="image"||v.mediaType==="animation")&&source){const img=document.createElement("img");img.src=source;img.alt=v.imageAlt;img.loading="lazy";img.decoding="async";img.style.objectFit="contain";media.append(img);}
- else if(v.mediaType==="video"&&source){const video=document.createElement("video");video.src=source;video.controls=true;video.preload="metadata";video.playsInline=true;video.muted=true;video.defaultMuted=true;video.setAttribute("muted","");video.setAttribute("aria-label",v.title||"ARFTECH promotional video preview");media.append(video);}
+ else if(v.mediaType==="video"&&source){const driveId=promotionalDriveFileId(v.mediaUrl);if(driveId){const frame=document.createElement("iframe");frame.src="https://drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview";frame.title=v.title||"ARFTECH promotional video preview";frame.allow="fullscreen; picture-in-picture";frame.allowFullscreen=true;frame.loading="lazy";media.append(frame);}else{const video=document.createElement("video");video.src=source;video.controls=true;video.preload="metadata";video.playsInline=true;video.muted=true;video.defaultMuted=true;video.setAttribute("muted","");video.setAttribute("aria-label",v.title||"ARFTECH promotional video preview");media.append(video);}}
  else{media.classList.add("text-only");media.textContent="Paste a Google Drive media link to preview.";}
  const copy=document.createElement("div");copy.className="promo-admin-preview-copy";
  const body=document.createElement("p");body.textContent=v.body||"Your short message will appear here.";copy.append(body);
