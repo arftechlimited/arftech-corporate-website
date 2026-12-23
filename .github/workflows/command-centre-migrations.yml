@@ -87,7 +87,7 @@ jobs:
           const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
           try {
             const history = await pool.query("SELECT count(*)::int AS count FROM schema_migrations");
-            if (history.rows[0].count !== 90) throw new Error(`Expected 90 migrations, got ${history.rows[0].count}`);
+            if (history.rows[0].count !== 91) throw new Error(`Expected 91 migrations, got ${history.rows[0].count}`);
             const schema = await pool.query(`
               SELECT
                 to_regclass('public.promotional_campaign_outbox') IS NOT NULL
