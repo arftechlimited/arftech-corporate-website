@@ -129,7 +129,7 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
       const v=parsed.data;
       const result=await db.query(`INSERT INTO promotional_posts
         (id,organisation_id,title,body,media_type,media_url,destination_scope,destination_url,button_label,image_alt,media_fit,status,display_order,starts_at,ends_at,created_by,updated_by)
-        VALUES($1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17)
+        VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16)
         RETURNING ${selectFields}`,[randomUUID(),org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationScope,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
       res.status(201).json({post:present(result.rows[0]!)});
     } catch {res.status(503).json({error:"promotional_post_create_failed"});}
