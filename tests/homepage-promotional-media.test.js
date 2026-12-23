@@ -23,6 +23,8 @@ test("homepage promotional media uses the Google Drive preview player for shared
   assert.ok(homepageSlider.includes("drive.google.com/file/d/"));
   assert.ok(homepageSlider.includes("/preview"));
   assert.ok(homepageSlider.includes("player.allowFullscreen = true"));
+  assert.ok(homepageSlider.includes("/preview?autoplay=1&mute=1"));
+  assert.ok(homepageSlider.includes("player.allow = 'autoplay; fullscreen; picture-in-picture'"));
   assert.ok(homepageSlider.includes("drive.google.com/thumbnail?id="));
   assert.ok(!homepageSlider.includes("drive.google.com/uc?export=download&id="));
 });
@@ -32,20 +34,25 @@ test("homepage direct-file promotional videos are muted by default and user cont
   assert.ok(homepageSlider.includes("video.playsInline = true"));
   assert.ok(homepageSlider.includes("video.muted = true"));
   assert.ok(homepageSlider.includes("video.defaultMuted = true"));
-  assert.ok(!homepageSlider.includes("video.autoplay = true"));
-  assert.ok(homepageSlider.includes("querySelector('video')?.pause()"));
+  assert.ok(homepageSlider.includes("video.autoplay = true"));
+  assert.ok(homepageSlider.includes("video.loop = true"));
+  assert.ok(homepageSlider.includes("const video = slide.querySelector('video')"));
+  assert.ok(homepageSlider.includes("if (!selected) video?.pause()"));
+  assert.ok(homepageSlider.includes("frame.dataset.src"));
+  assert.ok(homepageSlider.includes("frame.src = 'about:blank'"));
 });
 
 test("homepage promotional media uses a high-definition 16:9 frame", () => {
   assert.ok(homepageStyles.includes("aspect-ratio:16/9;min-height:300px;max-height:560px"));
 });
 
-test("Command Centre Drive video previews use native muted video rather than an embedded iframe", () => {
+test("Command Centre Drive video previews use the Google Drive preview player", () => {
   assert.ok(commandCentreApp.includes("drive.google.com/uc?export=download&id="));
+  assert.ok(commandCentreApp.includes('drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview'));
   assert.ok(commandCentreApp.includes('document.createElement("video")'));
   assert.ok(commandCentreApp.includes("video.defaultMuted=true"));
   assert.ok(commandCentreApp.includes('video.setAttribute("muted","")'));
-  assert.ok(!commandCentreApp.includes('drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview'));
+  assert.ok(commandCentreApp.includes('drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview'));
   assert.ok(commandCentreStyles.includes("aspect-ratio:16/9;min-height:0;max-height:360px"));
 });
 
@@ -54,7 +61,9 @@ test("homepage promotional posts use a full-width half-screen media showcase", (
   assert.ok(homepageSlider.includes("/homepage-promo-showcase.css"));
   assert.ok(homepageSlider.includes("root.classList.add('has-managed-promotions')"));
   assert.ok(showcaseStyles.includes("height: clamp(360px, 54svh, 640px)"));
+  assert.ok(showcaseStyles.includes("height: clamp(360px, 58svh, 720px)"));
   assert.ok(showcaseStyles.includes("height: clamp(340px, 50svh, 520px)"));
+  assert.ok(showcaseStyles.includes("height: clamp(300px, 48svh, 520px)"));
   assert.ok(showcaseStyles.includes("object-fit: cover !important"));
   assert.ok(showcaseStyles.includes("object-position: center center"));
   assert.ok(showcaseStyles.includes("position: absolute"));

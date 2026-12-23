@@ -53,10 +53,10 @@
         // Google Drive's download URL often returns a confirmation/HTML page instead of
         // a playable MP4. Use Drive's supported preview player so the video renders.
         const player = document.createElement('iframe');
-        player.src = 'https://drive.google.com/file/d/' + encodeURIComponent(driveId) + '/preview';
+        player.dataset.src = 'https://drive.google.com/file/d/' + encodeURIComponent(driveId) + '/preview?autoplay=1&mute=1&loop=1';
         player.title = String(post.imageAlt || post.title || 'ARFTECH promotional video');
         player.loading = 'eager';
-        player.allow = 'fullscreen; picture-in-picture';
+        player.allow = 'autoplay; fullscreen; picture-in-picture';
         player.allowFullscreen = true;
         player.referrerPolicy = 'strict-origin-when-cross-origin';
         player.setAttribute('frameborder', '0');
@@ -67,6 +67,8 @@
         video.controls = true;
         video.preload = 'metadata';
         video.playsInline = true;
+        video.autoplay = true;
+        video.loop = true;
         video.muted = true;
         video.defaultMuted = true;
         video.setAttribute('muted', '');
@@ -87,16 +89,10 @@
     }
     const copy = document.createElement('div');
     copy.className = 'promo-managed-copy';
-    const eyebrow = document.createElement('div');
-    eyebrow.className = 'eyebrow';
-    eyebrow.textContent = 'ARFTECH • FEATURED';
-    const heading = document.createElement('h2');
-    heading.textContent = String(post.title || 'ARFTECH announcement');
     const body = document.createElement('p');
     body.className = 'hero-lead';
-    body.textContent = String(post.body || '');
-    copy.append(eyebrow, heading);
-    if (post.body) copy.append(body);
+    body.textContent = String(post.body || post.title || '');
+    copy.append(body);
     panel.append(media, copy);
     const destination = safeLink(post.destinationUrl);
     if (destination && post.mediaType !== 'video') {
@@ -148,7 +144,14 @@
         slide.classList.toggle('is-active', selected);
         slide.setAttribute('aria-hidden', String(!selected));
         slide.inert = !selected;
-        if (!selected) slide.querySelector('video')?.pause();
+        const frame = slide.querySelector('iframe');
+        if (frame) {
+          if (selected && frame.dataset.src && frame.getAttribute('src') !== frame.dataset.src) frame.src = frame.dataset.src;
+          if (!selected && frame.getAttribute('src') && frame.getAttribute('src') !== 'about:blank') frame.src = 'about:blank';
+        }
+        const video = slide.querySelector('video');
+        if (!selected) video?.pause();
+        else if (video?.autoplay) video.play().catch(() => {});
       });
       dots.forEach((dot, i) => {
         const selected = i === active;
@@ -161,7 +164,7 @@
     const stop = () => { if (timer) window.clearInterval(timer); timer = null; };
     const start = () => {
       stop();
-      if (!paused && !document.hidden && slides.length > 1) timer = window.setInterval(() => show(active + 1), 6500);
+      if (!paused && !document.hidden && slides.length > 1) timer = window.setInterval(() => show(active + 1), 16000);
       if (pauseButton) {
         pauseButton.textContent = paused ? '▶' : 'Ⅱ';
         pauseButton.setAttribute('aria-label', paused ? 'Resume automatic sliding' : 'Pause automatic sliding');
@@ -171,10 +174,6 @@
     root.querySelector('[data-promo-next]')?.addEventListener('click', () => { show(active + 1); start(); });
     dots.forEach(dot => dot.addEventListener('click', () => { show(Number(dot.dataset.promoDot)); start(); }));
     pauseButton?.addEventListener('click', () => { paused = !paused; start(); });
-    root.addEventListener('mouseenter', stop);
-    root.addEventListener('mouseleave', start);
-    root.addEventListener('focusin', stop);
-    root.addEventListener('focusout', start);
     document.addEventListener('visibilitychange', start);
     show(0);
     start();

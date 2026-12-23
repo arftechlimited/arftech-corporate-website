@@ -125,9 +125,9 @@
 /* Video rendering: native media and Google Drive's embedded player share the full frame. */
 .promo-showcase.has-managed-promotions,
 .promo-showcase.has-managed-promotions .promo-track {
-  height: clamp(300px, 50svh, 620px) !important;
-  min-height: 300px !important;
-  max-height: 620px !important;
+  height: clamp(360px, 58svh, 720px) !important;
+  min-height: 360px !important;
+  max-height: 720px !important;
 }
 .promo-showcase.has-managed-promotions .promo-managed-media iframe {
   position: absolute;
@@ -156,8 +156,8 @@
 @media (max-width: 760px) {
   .promo-showcase.has-managed-promotions,
   .promo-showcase.has-managed-promotions .promo-track {
-    height: clamp(260px, 42svh, 440px) !important;
-    min-height: 260px !important;
-    max-height: 440px !important;
+    height: clamp(300px, 48svh, 520px) !important;
+    min-height: 300px !important;
+    max-height: 520px !important;
   }
 }

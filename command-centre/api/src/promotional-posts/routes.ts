@@ -132,7 +132,7 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
         VALUES($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16)
         RETURNING ${selectFields}`,[randomUUID(),org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationScope,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
       res.status(201).json({post:present(result.rows[0]!)});
-    } catch {res.status(503).json({error:"promotional_post_create_failed"});}
+    } catch (error) { console.error("[promotional-posts] create failed", error); res.status(503).json({error:"promotional_post_create_failed"}); }
   });
   router.patch("/promotional-posts/:id", async (req,res) => {
     const org=req.principal?.organisationId, subject=req.principal?.subject, id=String(req.params.id??"");
@@ -150,7 +150,7 @@ export function createPromotionalAdminRouter(db?: PromotionalDatabase, mediaBuck
       const result=await db.query(`UPDATE promotional_posts SET title=$3,body=$4,media_type=$5,media_url=$6,destination_scope=$7,destination_url=$8,button_label=$9,image_alt=$10,media_fit=$11,status=$12,display_order=$13,starts_at=$14,ends_at=$15,updated_by=$16,updated_at=now()
         WHERE id=$1::uuid AND organisation_id=$2::uuid RETURNING ${selectFields}`,[id,org,v.title,v.body,v.mediaType,v.mediaUrl??null,v.destinationScope,v.destinationUrl??null,v.buttonLabel??null,v.imageAlt,v.mediaFit,v.status,v.displayOrder,v.startsAt??null,v.endsAt??null,actor]);
       res.json({post:present(result.rows[0]!)});
-    } catch {res.status(503).json({error:"promotional_post_update_failed"});}
+    } catch (error) { console.error("[promotional-posts] update failed", { postId: id, error }); res.status(503).json({error:"promotional_post_update_failed"}); }
   });
   router.delete("/promotional-posts/:id", async (req,res) => {
     const org=req.principal?.organisationId,subject=req.principal?.subject,id=String(req.params.id??"");
