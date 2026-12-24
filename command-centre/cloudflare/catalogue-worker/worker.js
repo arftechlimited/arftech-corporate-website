@@ -19,7 +19,17 @@ const PUBLIC_PRODUCTS_SQL = `
     p.price::text AS price,
     p.currency,
     p.availability,
-    p.stock_quantity,
+    COALESCE((SELECT max(l.stock_quantity) FROM public.catalogue_product_locations l
+              WHERE l.product_id=p.id AND l.is_active=true),p.stock_quantity) AS stock_quantity,
+    p.customer_minimum_order,
+    p.customer_maximum_order,
+    COALESCE((SELECT jsonb_agg(jsonb_build_object(
+      'state',l.state,'city',l.city,'stockLocation',l.stock_location,
+      'dispatchPoint',l.dispatch_point,'stockQuantity',l.stock_quantity)
+      ORDER BY l.state,l.city,l.stock_location)
+      FROM public.catalogue_product_locations l
+      WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),
+      '[]'::jsonb) AS dispatch_locations,
     p.verified,
     p.payment_enabled,
     p.workflow_status,
@@ -63,6 +73,9 @@ function productFromRow(row) {
     currency: row.currency,
     stockQuantity: Number(row.stock_quantity),
     availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock",
+    customerMinimumOrder: row.customer_minimum_order == null ? null : Number(row.customer_minimum_order),
+    customerMaximumOrder: row.customer_maximum_order == null ? null : Number(row.customer_maximum_order),
+    dispatchLocations: Array.isArray(row.dispatch_locations) ? row.dispatch_locations : [],
     verified: row.verified,
     paymentEnabled: row.payment_enabled,
     workflowStatus: row.workflow_status,
