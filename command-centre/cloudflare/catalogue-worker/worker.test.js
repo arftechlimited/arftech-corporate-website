@@ -178,7 +178,7 @@ test("returns only the public catalogue projection and closes the client", async
     { minimumQuantity: 1, maximumQuantity: 10, unitPrice: 4700 }
   ]);
   assert.match(sqlSeen, /catalogue_product_price_tiers/);
-  assert.match(sqlSeen, /t\\.is_active=true/);
+  assert.match(sqlSeen, /t\.is_active=true/);
   assert.deepEqual(body.products[0].dispatchLocations, [{
     state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
     dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2
