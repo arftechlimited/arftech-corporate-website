@@ -1501,3 +1501,14 @@
   .store-product-copy h3{font-size:14px}
   .store-card-description{font-size:11px!important;-webkit-line-clamp:3;max-height:4.05em}
 }
+
+
+/* Product information and enquiry actions are lightweight text links, not boxed buttons. */
+.store-product-inline-links .store-details-button,
+.store-product-inline-links .store-enquire-button{
+  display:inline-flex;align-items:center;gap:4px;margin:0;padding:4px 0;border:0;
+  background:transparent;color:#087b43;font:700 10px/1.4 var(--sans);
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer;
+}
+.store-product-inline-links .store-details-button:hover,
+.store-product-inline-links .store-enquire-button:hover{color:#005f32;background:transparent}
