@@ -415,7 +415,7 @@ function renderStore(selectedCategory = "All categories") {
       const hasDispatchLocation = Array.isArray(item.dispatchLocations) && item.dispatchLocations.some(location => location && location.state && location.city && Number(location.stockQuantity) > 0);
       const canCheckout = hasPrice && stockQuantity >= customerMinimumOrder && paymentEnabled && hasDispatchLocation;
       const hasStockData = item.stockQuantity != null && Number.isInteger(Number(item.stockQuantity)) && Number(item.stockQuantity) >= 0;
-      const canAddToBasket = Boolean(item.id) && hasPrice && hasStockData && stockQuantity > 0 && stockQuantity >= customerMinimumOrder;
+      const canAddToBasket = Boolean(item.id) && canCheckout && hasStockData;
       const stockLabel = hasStockData
         ? { quantity: `${stockQuantity} available`, status: stockQuantity > 0 ? "In stock" : "Out of stock" }
         : { quantity: "Stock confirmation pending", status: "Check availability" };
