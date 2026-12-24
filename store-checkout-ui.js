@@ -21,7 +21,11 @@
       </div>
       <button class="store-checkout-close" type="button" aria-label="Close checkout">×</button>
     </div>
-    <div class="store-checkout-product" data-checkout-product></div>
+    <section class="store-cart-review" data-cart-review>
+      <div class="store-cart-review-heading"><h3>Review your cart</h3><p>Adjust quantities and check the prices before continuing.</p></div>
+      <div class="store-checkout-product" data-checkout-product></div>
+      <button class="store-checkout-primary" type="button" data-continue-checkout>Continue to delivery <b>↗</b></button>
+    </section>
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
       <div class="store-saved-address-summary" data-checkout-address-summary hidden><div><strong>Delivering to your saved address</strong><p data-checkout-address-text></p></div><button type="button" data-checkout-edit-address>Update address</button></div>
@@ -494,6 +498,7 @@
 
   const stopPolling = () => { if (state.pollTimer) clearTimeout(state.pollTimer); state.pollTimer = null; };
   const showPanel = (name) => {
+    $("[data-cart-review]").hidden = name !== "cart";
     $("[data-quote-panel]").hidden = name !== "quote";
     $("[data-receipt-panel]").hidden = name !== "receipt";
   };
@@ -577,15 +582,15 @@
     return Number.isFinite(price)&&price>0?price:Number(item.price);
   }
   function renderCart() {
-    const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
     const checkoutItems = activeCheckoutItems();
+    const count = checkoutItems.reduce((sum, item) => sum + item.quantity, 0);
     cartButton.textContent = "Cart (" + count + ")";
     cartButton.disabled = count === 0 || !checkoutModes.available;
     cartButton.setAttribute("aria-label", "Open shopping cart with " + count + " items");
     const lines = checkoutItems.map(item => {
-      const cartActions = state.checkoutItems ? "" :
-        '<span class="store-cart-actions">' +
+      const cartActions = '<span class="store-cart-actions">' +
         '<button type="button" data-cart-minus="' + escapeHTML(item.id) + '" aria-label="Decrease ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity <= (item.minimumOrder || 1) ? 'disabled' : '') + '>−</button>' +
+        '<output aria-label="Quantity">' + item.quantity + '</output>' +
         '<button type="button" data-cart-plus="' + escapeHTML(item.id) + '" aria-label="Increase ' + escapeHTML(item.name) + ' quantity" ' + (item.quantity >= Math.min(item.stock, item.maximumOrder || item.stock) ? 'disabled' : '') + '>+</button>' +
         '<button type="button" data-cart-remove="' + escapeHTML(item.id) + '">Remove</button></span>';
       const unitPrice = effectiveUnitPrice(item);
@@ -598,8 +603,8 @@
           (activeTier.maximumQuantity == null ? '+ units' : '–' + Number(activeTier.maximumQuantity) + ' units') +
           ' · ' + money(Math.round(unitPrice * 100)) + ' each'
         : money(Math.round(unitPrice * 100)) + ' each';
-      return '<div class="store-cart-line"><span>' + escapeHTML(item.name) + ' · ' + money(Math.round(unitPrice * 100) * item.quantity) +
-        '<small class="store-cart-quantity">Qty ' + item.quantity + ' · ' + escapeHTML(priceBasis) + '</small></span>' + cartActions + '</div>';
+      return '<div class="store-cart-line"><div class="store-cart-item-copy"><strong>' + escapeHTML(item.name) + '</strong>' +
+        '<small class="store-cart-quantity">' + escapeHTML(priceBasis) + '</small><b class="store-cart-line-total">' + money(Math.round(unitPrice * 100) * item.quantity) + '</b></div>' + cartActions + '</div>';
     }).join("");
     const subtotal = checkoutItems.reduce((sum, item) => sum + Math.round(effectiveUnitPrice(item) * 100) * item.quantity, 0);
     $("[data-checkout-product]").innerHTML = lines
@@ -613,7 +618,7 @@
     const id = plus?.dataset.cartPlus || minus?.dataset.cartMinus || remove?.dataset.cartRemove;
     if (!id) return;
     if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before changing the cart."); return; }
-    const item = state.cart.find(entry => entry.id === id);
+    const item = activeCheckoutItems().find(entry => entry.id === id);
     if (!item) return;
     if (remove) state.cart = state.cart.filter(entry => entry.id !== id);
     else if (plus && item.quantity < Math.min(item.stock, item.maximumOrder || item.stock)) item.quantity += 1;
@@ -624,12 +629,12 @@
     status(state.cart.length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
   });
   cartButton.addEventListener("click", () => {
-    if (!checkoutModes.available || !state.cart.length) return;
+    if (!checkoutModes.available || !state.cart.length || state.orderId) return;
     state.checkoutItems = null;
     state.product = state.cart[0];
     renderCart();
+    showPanel("cart");
     dialog.showModal();
-    void beginSavedAddressCheckout();
   });
 
 
@@ -756,6 +761,7 @@
     if (!state.orderId) {
       state.checkoutItems = null;
       renderCart();
+      showPanel("cart");
     }
     dialog.close();
   };
@@ -787,11 +793,12 @@
     }
     if (product.stock < product.minimumOrder) { status("This product does not currently have enough stock to meet its minimum order of " + product.minimumOrder + "."); return; }
     if (directButton) {
-      state.checkoutItems = [{ ...product, quantity: product.minimumOrder }];
+      state.checkoutItems = null;
+      state.cart = [{ ...product, quantity: product.minimumOrder }];
       state.product = product;
       renderCart();
+      showPanel("cart");
       dialog.showModal();
-      void beginSavedAddressCheckout();
       return;
     }
     state.checkoutItems = null;
@@ -849,6 +856,11 @@
   }
   $("[data-guest-fast]").addEventListener("click", () => requestAutomaticDeliveryQuote("fast", "guest"));
   $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
+
+  $("[data-continue-checkout]").addEventListener("click", () => {
+    if (!activeCheckoutItems().length || state.orderId) return;
+    void beginSavedAddressCheckout();
+  });
 
   async function beginSavedAddressCheckout() {
     stopPolling();
