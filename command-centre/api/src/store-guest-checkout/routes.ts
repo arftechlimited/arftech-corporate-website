@@ -413,6 +413,14 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
                 o.delivery_quote_expires_at,o.payment_status,o.stock_commit_status,o.status,
                 o.paystack_reference,o.paystack_amount_kobo,o.paystack_fees_kobo,o.paystack_paid_at,
                 o.created_at,
+                COALESCE((SELECT jsonb_agg(DISTINCT jsonb_build_object(
+                  'country',r.location_snapshot->>'freeShippingCountry',
+                  'scope',r.location_snapshot->>'freeShippingScope',
+                  'states',r.location_snapshot->'freeShippingStates',
+                  'lgas',r.location_snapshot->'freeShippingLgas'
+                )) FROM public.store_guest_order_items coverage_item
+                   JOIN public.catalogue_checkout_stock_reservations r ON r.id=coverage_item.reservation_reference
+                   WHERE coverage_item.order_id=o.id AND r.location_snapshot->>'freeShipping'='true'),'[]'::jsonb) AS free_delivery_coverage,
                 COALESCE(json_agg(json_build_object(
                   'product_name',i.product_name,'quantity',i.quantity,
                   'line_total_kobo',i.line_total_kobo
