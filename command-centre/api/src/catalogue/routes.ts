@@ -626,7 +626,9 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
       res.status(200).json({ locations: rows.rows.map((row: any) => ({
         id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
         dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
-        stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,\n        freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope,\n        freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {},
+        stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
+        freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope,
+        freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {},
         reservationCount: Number(row.reservation_count || 0),
         createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
       })) });
@@ -641,6 +643,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     if (!productIdPattern.test(productId)) { res.status(400).json({ error: "invalid_product_id" }); return; }
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
     const parsed = ProductLocationSchema.safeParse(req.body);
+    const coverageError = parsed.success ? freeShippingCoverageError(parsed.data) : null;
+    if (coverageError) { res.status(400).json({ error: coverageError }); return; }
     if (!parsed.success) { res.status(400).json({ error: "invalid_product_location", details: parsed.error.flatten() }); return; }
     if (parsed.data.freeShipping === true && !principal.roles.includes("super_admin")) {
       res.status(403).json({ error: "free_shipping_entitlement_requires_super_admin" }); return;
@@ -671,6 +675,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
           stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
+          freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope,
+          freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {},
           createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
@@ -692,6 +698,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     }
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
     const parsed = ProductLocationSchema.partial().safeParse(req.body);
+    const coverageError = parsed.success ? freeShippingCoverageError(parsed.data) : null;
+    if (coverageError) { res.status(400).json({ error: coverageError }); return; }
     if (!parsed.success || Object.keys(parsed.data || {}).length === 0) {
       res.status(400).json({ error: "invalid_product_location_update", details: parsed.success ? undefined : parsed.error.flatten() }); return;
     }
@@ -774,6 +782,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
           stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
+          freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope,
+          freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {},
           createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
