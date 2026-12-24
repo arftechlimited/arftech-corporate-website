@@ -380,9 +380,13 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   for (const name of ['Enquiry-only product','Price but no stock','Stock but no price','Payment disabled product']) {
     assert.equal(await card(name).locator('.store-pay-button').count(),0, name + ' must not show a checkout button')
     assert.equal(await card(name).locator('.store-enquire-button').count(),1, name + ' must retain enquiry')
+    assert.equal(await card(name).locator('.store-product-share-inline').count(),1, name + ' must retain Share')
+    assert.equal(await card(name).locator('.store-card-stock-row').count(),1, name + ' must retain the stock row')
+    assert.equal(await card(name).locator('.store-cart-icon-button').count(),1, name + ' must retain a consistently placed basket control')
+    assert.equal(await card(name).locator('.store-cart-icon-button').isDisabled(),true, name + ' must disable basket when not purchasable')
   }
-  assert.equal(await card('Enquiry-only product').locator('.store-card-stock').count(),0,
-    'enquiry-only products must not display invented zero-stock information')
+  assert.equal(await card('Enquiry-only product').locator('.store-card-stock').count(),1,
+    'enquiry-only products must still show the explicit stock state')
   assert.equal(await card('Purchasable product').locator('.store-cart-icon-button').count(),1,
     'purchasable products must offer the basket icon')
   assert.equal(await card('Purchasable product').locator('.store-product-share-inline[data-share-id]').count(),1,
@@ -444,6 +448,10 @@ test('browser E2E: catalogue purchase controls remain visible while checkout is 
     'catalogue-approved products retain direct Checkout')
   assert.equal(await card.locator('.store-enquire-button').count(),1)
   await card.locator('[data-checkout-id]').click()
+  const feedback=page.locator('.store-cart-feedback.is-visible')
+  await feedback.waitFor()
+  assert.match(await feedback.textContent(),/Added to basket.*Available but checkout paused/,
+    'basket tap must visibly confirm the selected product')
   const cartButton=page.locator('.store-cart-launch')
   await cartButton.waitFor()
   assert.equal(await cartButton.textContent(),'Cart (1)',
@@ -708,4 +716,28 @@ test('product detail actions and information layout remain usable on mobile', as
   assert.ok(layout.actionsRight<=layout.dialogWidth+1,'action row must not overflow the dialog')
   assert.ok(layout.buttons.every(button=>button.visible&&button.height>=36),'Order, Enquire and Share must remain usable')
   await page.close()
+})
+
+
+test('browser E2E: closing one direct-checkout review allows the next product checkout without refreshing', async () => {
+  const page = await openStore({multi:true,openCart:false})
+  const first = page.locator('[data-checkout-direct-id="22222222-2222-4222-8222-222222222222"]')
+  const second = page.locator('[data-checkout-direct-id="33333333-3333-4333-8333-333333333333"]')
+  await first.click()
+  const dialog=page.locator('.store-checkout-dialog:not(.store-wallet-confirm-dialog)')
+  await dialog.waitFor({state:'visible'})
+  assert.match(await page.locator('[data-checkout-product]').textContent(),/Browser E2E Product/)
+  await dialog.locator('.store-checkout-close').click()
+  await dialog.waitFor({state:'hidden'})
+  await second.click()
+  await dialog.waitFor({state:'visible'})
+  assert.match(await page.locator('[data-checkout-product]').textContent(),/Second E2E Product/,
+    'the next direct checkout must use the newly selected product without a page refresh')
+  await page.close()
+})
+
+test('completed paid receipt releases the local checkout lock for the next purchase', async () => {
+  const source=await readFile(resolve(root,'store-checkout-ui.js'),'utf8')
+  assert.match(source,/function releaseCompletedOrderForNextPurchase\(\) \{[\s\S]*?if \(state\.receiptOrder\?\.payment_status !== "paid"\) return false;[\s\S]*?state\.orderId = null;[\s\S]*?state\.cart = \[\];/)
+  assert.match(source,/if \(state\.receiptOrder\?\.payment_status === "paid"\) \{\s*releaseCompletedOrderForNextPurchase\(\);/)
 })
