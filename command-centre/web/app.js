@@ -496,22 +496,10 @@ document.addEventListener("submit",async event=>{
  try{
   const selectedLgas=[...form.elements.freeShippingLgas.selectedOptions].map(option=>option.value),freeShippingLgas={};
   selectedLgas.forEach(value=>{const [state,lga]=value.split("::");if(state&&lga){freeShippingLgas[state]=freeShippingLgas[state]||[];freeShippingLgas[state].push(lga);}});
-  const parseOffers=(field,level)=>String(v[field]||"").split(String.fromCharCode(10)).map(line=>line.trim()).filter(Boolean).map(line=>{
-   const parts=line.split("|").map(part=>part.trim());if(parts.length!==4)throw new Error("Each "+level+" offer must have four | separated fields.");
-   const [scope,areas,fee,deliveryWindow]=parts;if(!["country","states","lgas"].includes(scope))throw new Error("Offer coverage must be country, states, or lgas.");
-   const states=scope==="states"?areas.split(",").map(x=>x.trim()).filter(Boolean):[],lgas={};
-   const knownStates=catalogueNigeriaLocationsCache?.states||[];
-   if(scope==="states"&&states.some(state=>!knownStates.some(item=>item.name.toLowerCase()===state.toLowerCase())))throw new Error("Use exact Nigerian state names in delivery coverage.");
-   if(scope==="lgas")areas.split(";").map(x=>x.trim()).filter(Boolean).forEach(pair=>{const at=pair.indexOf(":");if(at<1||at===pair.length-1)throw new Error("LGA coverage must use State:LGA pairs.");const state=pair.slice(0,at).trim(),lga=pair.slice(at+1).trim(),known=knownStates.find(item=>item.name.toLowerCase()===state.toLowerCase());if(!known||!known.lgas.some(name=>name.toLowerCase()===lga.toLowerCase()))throw new Error("Use an exact Nigerian state and LGA name for delivery coverage.");lgas[known.name]=lgas[known.name]||[];lgas[known.name].push(known.lgas.find(name=>name.toLowerCase()===lga.toLowerCase()));});
-   const feeKobo=Math.round(Number(fee)*100);if(!Number.isSafeInteger(feeKobo)||feeKobo<0)throw new Error("Enter a valid delivery fee.");
-   if((level==="free"&&feeKobo!==0)||(level!=="free"&&feeKobo<=0))throw new Error(level==="free"?"Free delivery offers must have a zero fee.":"Normal and Fast delivery offers need a positive fee.");
-   if(scope==="states"&&!states.length)throw new Error("Choose at least one state for each offer.");if(scope==="lgas"&&!Object.keys(lgas).length)throw new Error("Choose at least one LGA for each offer.");
-   if(!deliveryWindow||deliveryWindow.length<3)throw new Error("Enter a delivery estimate for each offer.");
-   return {serviceLevel:level,country:"Nigeria",scope,states,lgas,feeKobo,deliveryWindow,enabled:true};
-  });
   const deliveryOffers=[];
   for(const row of form.querySelectorAll("[data-delivery-offer-row]")){
-   const level=row.dataset.deliveryOfferRow,scope=row.querySelector("[data-offer-scope]").value,states=[...row.querySelector("[data-offer-states]").selectedOptions].map(option=>option.value),lgas={};
+   const level=row.dataset.deliveryOfferRow,scope=row.querySelector("[data-offer-scope]").value;
+   const states=[...row.querySelector("[data-offer-states]").selectedOptions].map(option=>option.value),lgas={};
    if(scope==="lgas")for(const option of row.querySelector("[data-offer-lgas]").selectedOptions){const [state,lga]=option.value.split("::");if(state&&lga){lgas[state]=lgas[state]||[];lgas[state].push(lga);}}
    const feeKobo=Math.round(Number(row.querySelector("[data-offer-fee]").value)*100),deliveryWindow=row.querySelector("[data-offer-window]").value.trim();
    if(scope==="states"&&!states.length)throw new Error("Select at least one state for each delivery offer.");
