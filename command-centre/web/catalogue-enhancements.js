@@ -292,7 +292,7 @@
           if(total)total.textContent=profile?"Verified total landed cost: ₦"+Number(profile.totalLandedCost).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}):"Total landed cost: not yet recorded";
         }catch(error){const feedback=document.querySelector("#catalogueFeedback");if(feedback)feedback.textContent="Could not load private landed-cost details: "+error.message;}
       }
-      for (const name of ["brand","productType","variant","netWeightValue","netWeightUnit","netVolumeValue","netVolumeUnit","packQuantity","packUnit","material","colour","manufacturer","countryOfOrigin","capacityOrDimensions","gtin"]) {
+      for (const name of ["brand","productType","variant","netWeightValue","netWeightUnit","netVolumeValue","netVolumeUnit","packQuantity","packUnit","material","colour","manufacturer","countryManufactured","countryOfOrigin","distributedBy","ingredients","ageSuitability","ageDetails","expiryOrShelfLife","storageInstructions","warnings","certification","capacityOrDimensions","gtin"]) {
         const input = form.elements["attr_" + name];
         if (input) input.value = specs[name] == null ? "" : String(specs[name]);
       }
