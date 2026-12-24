@@ -42,10 +42,12 @@ const QuoteInputSchema = z.object({
   validForMinutes: z.number().int().min(1).max(30).optional().default(30),
 }).strict().refine(value => {
   const freeQuote = Number(value.amountNaira) === 0;
-  return freeQuote
-    ? !value.eta && !value.etaEvidence
-    : Boolean(value.eta && value.etaEvidence && value.etaEvidence.length >= 8);
-}, { message: "Paid Normal delivery quotes require a confirmed ETA and supporting evidence; approved free quotes must not include ETA fields." });
+  const service = value.service.trim().toLowerCase();
+  const hasVerifiedEta = Boolean(value.eta && value.etaEvidence && value.etaEvidence.length >= 8);
+  if (service === "free shipping") return freeQuote && !value.eta && !value.etaEvidence;
+  if (service === "normal delivery" || service === "fast delivery") return !freeQuote && hasVerifiedEta;
+  return freeQuote ? !value.eta && !value.etaEvidence : hasVerifiedEta;
+}, { message: "Normal and Fast delivery require a paid quote with verified ETA evidence; Free shipping must be ₦0.00 and must not include ETA fields." });
 
 export function nairaToKobo(value: string): number {
   if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) throw new Error("invalid_delivery_amount");
