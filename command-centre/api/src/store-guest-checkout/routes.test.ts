@@ -273,7 +273,25 @@ test("fully free-shipping guest orders receive a zero quote from trusted reserva
 });
 
 test("Fast guest delivery cannot silently fall back to a Normal rate", async () => {
-  await withServer(undefined, async baseUrl => {
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            delivery_state: "FCT", delivery_lga: "Zuba", delivery_quote_status: "pending",
+            payment_status: "pending", subtotal_kobo: 2500 }] };
+        }
+        if (sql.includes("bool_and(")) {
+          return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false,
+            delivery_offer_sets: [[]], dispatch_state_count: 1, dispatch_state: "FCT", dispatch_lga: "Zuba" }] };
+        }
+        if (sql.includes("UPDATE public.store_guest_orders")) return { rows: [] };
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
     const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-guest-order-access": validToken },
@@ -281,6 +299,44 @@ test("Fast guest delivery cannot silently fall back to a Normal rate", async () 
     });
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(), { error: "delivery_rates_unavailable" });
+  });
+});
+
+test("Fast guest delivery uses a matching product-specific offer and exact fee", async () => {
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => work({
+      query: async (sql: string, values?: readonly unknown[]) => {
+        if (sql.includes("FROM public.store_guest_orders") && sql.includes("FOR UPDATE")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote",
+            delivery_state: "FCT", delivery_lga: "Abuja Municipal", delivery_quote_status: "pending",
+            payment_status: "pending", subtotal_kobo: 2500 }] };
+        }
+        if (sql.includes("bool_and(")) {
+          return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false,
+            delivery_offer_sets: [[{ serviceLevel: "fast", country: "Nigeria", scope: "states", states: ["FCT"],
+              lgas: {}, feeKobo: 500000, deliveryWindow: "Same day", enabled: true }]],
+            dispatch_state_count: 1, dispatch_state: "FCT", dispatch_lga: "Zuba" }] };
+        }
+        if (sql.includes("UPDATE public.store_guest_orders")) {
+          assert.equal(values?.[1], 500000);
+          assert.equal(values?.[3], "fast");
+          return { rows: [] };
+        }
+        throw new Error("unexpected_query");
+      },
+    }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/delivery-quote/automatic`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-guest-order-access": validToken },
+      body: JSON.stringify({ serviceLevel: "fast" }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { quote: { amount_kobo: number; service_level: string } };
+    assert.equal(body.quote.amount_kobo, 500000);
+    assert.equal(body.quote.service_level, "fast");
   });
 });
 
