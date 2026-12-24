@@ -632,3 +632,44 @@
 .store-product-whatsapp svg{display:block!important;width:23px!important;height:23px!important;stroke:#00a651!important;stroke-width:1.8!important}
 .store-product-whatsapp:hover{background:rgba(0,166,81,.09)!important}
 .store-product-whatsapp:focus-visible{outline:2px solid #00a651!important;outline-offset:3px!important}
+
+
+/* 2026-12 compact mobile catalogue: two readable columns and complete product imagery. */
+@media(max-width:640px){
+  .store-catalogue{padding:22px 3.5% 34px}
+  .store-section-heading{margin-bottom:9px}
+  .store-section-heading h2{font-size:clamp(24px,6vw,30px)}
+  .store-category-list{margin-bottom:9px!important;gap:6px}
+  .store-category{min-height:32px;padding:6px 8px;font-size:10px}
+  .store-toolbar{margin-bottom:8px;padding-bottom:7px}
+  .store-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .store-product-card{border-radius:7px;overflow:hidden}
+  .store-product-image{height:clamp(92px,29vw,126px);min-height:0;background:#f1f4ef}
+  .store-product-image .store-product-main-image{width:100%;height:100%;object-fit:contain!important;padding:5px}
+  .store-product-copy{padding:8px;gap:0}
+  .store-product-copy h3{font-size:12px;line-height:1.25;margin:0 0 5px}
+  .store-card-origin{font-size:9px;line-height:1.3;margin-bottom:4px}
+  .store-card-stock{font-size:8px;padding:3px 5px;margin:2px 0 5px}
+  .store-card-description{font-size:9px!important;line-height:1.35!important;-webkit-line-clamp:2;max-height:2.7em;margin-bottom:5px!important}
+  .store-product-inline-links{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px}
+  .store-product-inline-links .store-details-button,
+  .store-product-inline-links .store-enquire-button{
+    display:inline!important;align-self:auto;margin:0;padding:0;border:0;background:none;color:#087b43;
+    font:700 9px/1.3 var(--sans);text-decoration:underline;text-underline-offset:2px;cursor:pointer
+  }
+  .store-product-inline-links .store-details-button span,
+  .store-product-inline-links .store-enquire-button span{font-size:10px;margin-left:2px}
+  .store-product-bottom{display:flex;flex-direction:column;align-items:stretch;gap:5px;margin-top:auto;padding-top:6px}
+  .store-product-price-delivery{display:flex;align-items:center;justify-content:space-between;gap:4px}
+  .store-product-price{font-size:10px}
+  .store-product-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%}
+  .store-product-actions .store-pay-button{min-height:28px;padding:5px 3px;font-size:8px;line-height:1.2;white-space:normal}
+  .store-product-share-footer{display:none}
+}
+@media(max-width:359px){
+  .store-product-grid{grid-template-columns:minmax(0,1fr)!important}
+  .store-product-image{height:clamp(130px,45vw,180px)}
+  .store-product-copy{padding:10px}
+  .store-product-copy h3{font-size:14px}
+  .store-card-description{font-size:11px!important;-webkit-line-clamp:3;max-height:4.05em}
+}
