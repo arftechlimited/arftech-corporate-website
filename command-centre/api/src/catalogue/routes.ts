@@ -586,7 +586,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     city: z.string().trim().min(1).max(100),
     stockLocation: z.string().trim().min(2).max(180),
     dispatchPoint: z.string().trim().min(2).max(180),
-    unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/)]),
+    unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]),
     stockQuantity: z.number().int().min(0).max(100000000).default(0),
     isActive: z.boolean().default(true),
     freeShipping: z.boolean().default(false),
@@ -614,7 +614,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     try {
       const rows = await db.query(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,l.unit_price::text AS unit_price,
-                l.stock_quantity,l.is_active,l.free_shipping,l.free_shipping_country,l.free_shipping_scope,\n                l.free_shipping_states,l.free_shipping_lgas,l.created_at,l.updated_at,
+                l.stock_quantity,l.is_active,l.free_shipping,l.free_shipping_country,l.free_shipping_scope,
+                l.free_shipping_states,l.free_shipping_lgas,l.created_at,l.updated_at,
                  (SELECT count(*)::text FROM catalogue_checkout_stock_reservations r WHERE r.location_id=l.id) AS reservation_count
          FROM catalogue_product_locations l
          JOIN catalogue_products p ON p.id=l.product_id
@@ -655,12 +656,15 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         const input = parsed.data;
         const saved = await tx.query(
           `INSERT INTO catalogue_product_locations
-           (id,product_id,state,city,stock_location,dispatch_point,unit_price,stock_quantity,is_active,free_shipping)
-           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9,$10::boolean)
+           (id,product_id,state,city,stock_location,dispatch_point,unit_price,stock_quantity,is_active,free_shipping,
+            free_shipping_country,free_shipping_scope,free_shipping_states,free_shipping_lgas)
+           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9,$10::boolean,$11,$12,$13::text[],$14::jsonb)
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
-                     stock_quantity,is_active,free_shipping,created_at,updated_at`,
+                     stock_quantity,is_active,free_shipping,free_shipping_country,free_shipping_scope,
+                     free_shipping_states,free_shipping_lgas,created_at,updated_at`,
           [randomUUID(), productId, input.state, input.city, input.stockLocation, input.dispatchPoint,
-            String(input.unitPrice), input.stockQuantity, input.isActive, input.freeShipping]);
+            String(input.unitPrice), input.stockQuantity, input.isActive, input.freeShipping,
+            input.freeShippingCountry, input.freeShippingScope, input.freeShippingStates, JSON.stringify(input.freeShippingLgas)]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_insert_failed");
         return {
@@ -739,14 +743,22 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
              unit_price=COALESCE($7::numeric,unit_price),
              stock_quantity=COALESCE($8::integer,stock_quantity),
              is_active=COALESCE($9::boolean,is_active),
-             free_shipping=COALESCE($10::boolean,free_shipping), updated_at=now()
+             free_shipping=COALESCE($10::boolean,free_shipping),
+             free_shipping_country=COALESCE($11,free_shipping_country),
+             free_shipping_scope=COALESCE($12,free_shipping_scope),
+             free_shipping_states=COALESCE($13::text[],free_shipping_states),
+             free_shipping_lgas=COALESCE($14::jsonb,free_shipping_lgas), updated_at=now()
            WHERE id=$1::uuid AND product_id=$2::uuid
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
-                     stock_quantity,is_active,free_shipping,created_at,updated_at`,
+                     stock_quantity,is_active,free_shipping,free_shipping_country,free_shipping_scope,
+                     free_shipping_states,free_shipping_lgas,created_at,updated_at`,
           [locationId, productId, input.state ?? null, input.city ?? null,
             input.stockLocation ?? null, input.dispatchPoint ?? null,
             input.unitPrice === undefined ? null : String(input.unitPrice),
-            input.stockQuantity ?? null, input.isActive ?? null, input.freeShipping ?? null,\n            input.freeShippingCountry ?? null, input.freeShippingScope ?? null,\n            input.freeShippingStates === undefined ? null : input.freeShippingStates,\n            input.freeShippingLgas === undefined ? null : JSON.stringify(input.freeShippingLgas)]);
+            input.stockQuantity ?? null, input.isActive ?? null, input.freeShipping ?? null,
+            input.freeShippingCountry ?? null, input.freeShippingScope ?? null,
+            input.freeShippingStates === undefined ? null : input.freeShippingStates,
+            input.freeShippingLgas === undefined ? null : JSON.stringify(input.freeShippingLgas)]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_not_found");
         if (input.freeShipping !== undefined && entitlementActorId) {
