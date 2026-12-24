@@ -1,5 +1,6 @@
 -- Product- and dispatch-location-specific free-delivery coverage.
 -- Legacy free-shipping flags intentionally receive scope=none: they must be
+-- configured by an administrator before the public Store can promise free delivery.
 -- explicitly configured before checkout can promise free delivery.
 BEGIN;
 ALTER TABLE public.catalogue_product_locations
