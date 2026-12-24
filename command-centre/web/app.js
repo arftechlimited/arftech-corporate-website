@@ -340,7 +340,32 @@ function catalogueView(){
 }
 
 let catalogueNigeriaLocationsCache=null;
-async function populateNigeriaSelects(root){try{if(!catalogueNigeriaLocationsCache){const response=await fetch("nigeria-locations.json",{cache:"no-cache"});if(!response.ok)throw new Error("Nigeria location list unavailable");catalogueNigeriaLocationsCache=await response.json();}const states=catalogueNigeriaLocationsCache.states||[];[...root.querySelectorAll('select[name="state"],select[name="originState"]')].forEach(select=>{const selected=select.value;select.innerHTML=(select.name==="originState"?'<option value="">Not specified</option>':'<option value="">Choose state</option>')+states.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("");if(selected)select.value=selected;});const form=root.querySelector(".catalogue-location-form");if(form){const state=form.elements.state,city=form.elements.city;const update=()=>{const item=states.find(x=>x.name===state.value);city.innerHTML='<option value="">Choose local government area</option>'+(item?item.lgas:[]).map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");city.disabled=!item;};state.addEventListener("change",update);update();}}catch(error){const feedback=root.querySelector("#catalogueFeedback,.form-feedback");if(feedback)feedback.textContent=error.message;}}
+async function populateNigeriaSelects(root){
+ try{
+  if(!catalogueNigeriaLocationsCache){const response=await fetch("nigeria-locations.json",{cache:"no-cache"});if(!response.ok)throw new Error("Nigeria location list unavailable");catalogueNigeriaLocationsCache=await response.json();}
+  const states=catalogueNigeriaLocationsCache.states||[];
+  [...root.querySelectorAll('select[name="state"],select[name="originState"]')].forEach(select=>{const selected=select.value;select.innerHTML=(select.name==="originState"?'<option value="">Not specified</option>':'<option value="">Choose state</option>')+states.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("");if(selected)select.value=selected;});
+  const form=root.querySelector(".catalogue-location-form");
+  if(form){
+   const state=form.elements.state,city=form.elements.city;
+   const updateCity=()=>{const item=states.find(x=>x.name===state.value);city.innerHTML='<option value="">Choose local government area</option>'+(item?item.lgas:[]).map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");city.disabled=!item;};
+   state.addEventListener("change",updateCity);updateCity();
+   const enabled=form.elements.freeShipping,scope=form.elements.freeShippingScope,country=form.elements.freeShippingCountry;
+   const coverage=form.querySelector("[data-free-delivery-coverage]"),stateWrap=form.querySelector("[data-free-delivery-states-wrap]"),lgaWrap=form.querySelector("[data-free-delivery-lgas-wrap]");
+   const statesSelect=form.elements.freeShippingStates,lgasSelect=form.elements.freeShippingLgas;
+   statesSelect.innerHTML=states.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("");
+   const updateCoverage=()=>{
+    const on=enabled.value==="true",mode=scope.value;coverage.hidden=!on;scope.disabled=!on;country.disabled=!on;
+    stateWrap.hidden=!on||!["states","lgas"].includes(mode);lgaWrap.hidden=!on||mode!=="lgas";
+    statesSelect.disabled=!on||!["states","lgas"].includes(mode);lgasSelect.disabled=!on||mode!=="lgas";
+    const selectedStates=[...statesSelect.selectedOptions].map(o=>o.value),selectedLgas=[...lgasSelect.selectedOptions].map(o=>o.value);
+    lgasSelect.innerHTML=states.filter(x=>selectedStates.includes(x.name)).flatMap(x=>x.lgas.map(lga=>'<option value="'+esc(x.name+"::"+lga)+'">'+esc(x.name+" — "+lga)+'</option>')).join("");
+    selectedLgas.forEach(value=>{const option=[...lgasSelect.options].find(o=>o.value===value);if(option)option.selected=true;});
+   };
+   enabled.addEventListener("change",updateCoverage);scope.addEventListener("change",updateCoverage);statesSelect.addEventListener("change",updateCoverage);updateCoverage();
+  }
+ }catch(error){const feedback=root.querySelector("#catalogueFeedback,.form-feedback");if(feedback)feedback.textContent=error.message;}
+}
 async function loadCatalogueInventoryBatches(productId,locationId,isActive=true){
  const panel=document.querySelector('[data-location-batches-panel="'+CSS.escape(locationId)+'"]');
  if(!panel)return;
@@ -429,19 +454,6 @@ document.addEventListener("change",async event=>{
  }
 });
 document.addEventListener("click",event=>{const button=event.target.closest("[data-catalogue-locations]");if(button)loadCatalogueLocations(button.dataset.catalogueLocations);});
-document.addEventListener("change",async event=>{
- const toggle=event.target.closest("[data-location-free]");if(!toggle)return;
- const enabled=toggle.value==="true";toggle.disabled=true;
- try{
-  await api("/api/catalogue/products/"+encodeURIComponent(toggle.dataset.productId)+"/locations/"+encodeURIComponent(toggle.dataset.locationId),{method:"PATCH",body:JSON.stringify({freeShipping:enabled})});
-  await loadCatalogueLocations(toggle.dataset.productId);
- }catch(error){
-  toggle.value=String(!enabled);toggle.disabled=false;
-  const panel=toggle.closest(".catalogue-location-panel");
-  const note=document.createElement("p");note.className="form-feedback";note.setAttribute("role","status");note.textContent="Could not update free-shipping setting: "+error.message;
-  panel?.prepend(note);
- }
-});
 document.addEventListener("submit",async event=>{
  const form=event.target.closest(".catalogue-location-form");if(!form)return;event.preventDefault();
  const feedback=form.querySelector("[data-location-feedback]"),button=form.querySelector('button[type="submit"]'),v=Object.fromEntries(new FormData(form));
