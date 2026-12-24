@@ -19,8 +19,7 @@ const PUBLIC_PRODUCTS_SQL = `
     p.price::text AS price,
     p.currency,
     p.availability,
-    COALESCE((SELECT max(l.stock_quantity) FROM public.catalogue_product_locations l
-              WHERE l.product_id=p.id AND l.is_active=true),p.stock_quantity) AS stock_quantity,
+    p.stock_quantity,
     p.customer_minimum_order,
     p.customer_maximum_order,
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
