@@ -168,7 +168,7 @@ test("shared order quote is calculated before the final Paystack or Wallet decis
   assert.ok(checkout.includes("pollOrderQuote()"));
   assert.match(checkout, /delivery_quote_status/);
   assert.match(checkout, /data-final-wallet/);
-  assert.match(checkout, /qualifies for ARFTECH free shipping/);
+  assert.match(checkout, /Free delivery applies to this order within/);\n  assert.match(checkout, /Free delivery for this product is limited to/);\n  assert.match(checkout, /free_delivery_coverage/);
 });
 
 test("guest and Wallet checkout never expose manual delivery speed choices", () => {
