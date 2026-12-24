@@ -621,7 +621,10 @@
     if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before changing the cart."); return; }
     const item = activeCheckoutItems().find(entry => entry.id === id);
     if (!item) return;
-    if (remove) state.cart = state.cart.filter(entry => entry.id !== id);
+    if (remove) {
+      if (state.checkoutItems) state.checkoutItems = state.checkoutItems.filter(entry => entry.id !== id);
+      else state.cart = state.cart.filter(entry => entry.id !== id);
+    }
     else if (plus && item.quantity < Math.min(item.stock, item.maximumOrder || item.stock)) item.quantity += 1;
     else if (minus && item.quantity > (item.minimumOrder || 1)) {
       item.quantity -= 1;
