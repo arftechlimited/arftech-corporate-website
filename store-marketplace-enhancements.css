@@ -1771,3 +1771,47 @@
   .store-card-stock-row{gap:4px!important;margin-bottom:4px!important}
   .store-card-stock-row .store-cart-icon-button{width:23px!important;height:23px!important;min-height:23px!important;flex-basis:23px!important}
 }
+
+
+/* Share now lives beside the product title, leaving image badges unobstructed. */
+.store-product-title-row{
+  display:flex!important;align-items:flex-start!important;justify-content:space-between!important;
+  gap:6px!important;width:100%!important;min-width:0!important;margin:0 0 5px!important;
+}
+.store-product-title-row h3{
+  flex:1 1 auto!important;min-width:0!important;margin:0!important;
+}
+.store-product-title-row .store-product-share-inline{
+  position:static!important;inset:auto!important;z-index:auto!important;
+  display:inline-grid!important;flex:0 0 22px!important;place-items:center!important;
+  width:22px!important;height:22px!important;min-height:22px!important;
+  margin:0!important;padding:0!important;border:1px solid #e2ebe4!important;
+  border-radius:50%!important;background:#fff!important;color:#278354!important;
+  box-shadow:0 1px 3px rgba(15,35,22,.10)!important;
+}
+.store-product-title-row .store-product-share-inline svg{
+  width:12px!important;height:12px!important;fill:none!important;
+  stroke:currentColor!important;stroke-width:1.7!important;
+}
+.store-product-image{
+  box-sizing:border-box!important;width:100%!important;max-width:100%!important;
+  padding:0!important;overflow:hidden!important;
+}
+.store-product-image .store-product-main-image{
+  box-sizing:border-box!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;padding:0!important;
+  object-fit:contain!important;object-position:center!important;
+}
+@media(max-width:640px){
+  .store-product-title-row{gap:4px!important;margin-bottom:4px!important}
+  .store-product-title-row .store-product-share-inline{
+    flex-basis:20px!important;width:20px!important;height:20px!important;min-height:20px!important;
+  }
+  .store-product-title-row .store-product-share-inline svg{width:11px!important;height:11px!important}
+  .store-product-image{
+    height:clamp(160px,42vw,205px)!important;min-height:160px!important;padding:0!important;
+  }
+}
+@media(max-width:359px){
+  .store-product-image{height:clamp(160px,54vw,195px)!important;min-height:160px!important}
+}

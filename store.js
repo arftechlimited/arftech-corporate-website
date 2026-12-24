@@ -424,9 +424,12 @@ function renderStore(selectedCategory = "All categories") {
           <span class="store-product-category">${escapeHTML(item.category)}</span>
           ${isNewProduct(item) ? '<span class="store-product-new-badge">NEW</span>' : ""}
         </button>
-        ${canCheckout ? '<button class="store-share-icon-button store-product-share-button store-product-share-corner" type="button" data-share-id="' + escapeHTML(item.id) + '" aria-label="Share ' + escapeHTML(item.name) + '" title="Share product"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button>' : ""}
+
         <div class="store-product-copy">
+        <div class="store-product-title-row">
           <h3>${escapeHTML(item.name)}</h3>
+          ${canCheckout ? '<button class="store-share-icon-button store-product-share-button store-product-share-inline" type="button" data-share-id="' + escapeHTML(item.id) + '" aria-label="Share ' + escapeHTML(item.name) + '" title="Share product"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button>' : ""}
+        </div>
           <div class="store-card-origin">Order quantity: ${customerMinimumOrder} min · ${customerMaximumOrder ? customerMaximumOrder + ' max' : 'up to available stock'}</div>
           <div class="store-card-origin">Dispatch: ${escapeHTML(dispatchLocationLabel(item))}</div>
           ${hasBulkPricing ? '<div class="store-card-origin">Automatic bulk pricing available</div>' : ''}

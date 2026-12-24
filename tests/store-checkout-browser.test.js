@@ -385,8 +385,8 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
     'enquiry-only products must not display invented zero-stock information')
   assert.equal(await card('Purchasable product').locator('.store-cart-icon-button').count(),1,
     'purchasable products must offer the basket icon')
-  assert.equal(await card('Purchasable product').locator('.store-product-share-corner[data-share-id]').count(),1,
-    'purchasable products must show the compact Share icon at the card corner')
+  assert.equal(await card('Purchasable product').locator('.store-product-share-inline[data-share-id]').count(),1,
+    'purchasable products must show the compact Share icon beside the product title')
   assert.equal(await card('Purchasable product').locator('.store-product-actions').count(),0,
     'basket and Share controls must not reserve a separate bottom action row')
   const stockRow=card('Purchasable product').locator('.store-card-stock-row')
@@ -396,8 +396,19 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   const basketBox=await stockRow.locator('.store-cart-icon-button').boundingBox()
   assert.ok(Math.abs((stockBox.y+stockBox.height/2)-(basketBox.y+basketBox.height/2))<=3,
     'basket icon must be vertically aligned with the stock line')
-  assert.equal(await card('Purchasable product').locator('.store-product-share-corner').evaluate(el=>getComputedStyle(el).position),'absolute',
-    'Share icon must float at the top-right without adding card height')
+  const shareBox=await card('Purchasable product').locator('.store-product-share-inline').boundingBox()
+  const titleBox=await card('Purchasable product').locator('.store-product-title-row').boundingBox()
+  assert.ok(shareBox && titleBox && shareBox.x >= titleBox.x && shareBox.y >= titleBox.y,
+    'Share icon must sit in the product title row, clear of image badges')
+  const productImageLocator=card('Purchasable product').locator('.store-product-main-image')
+  if(await productImageLocator.count()){
+    const imageFrame=await card('Purchasable product').locator('.store-product-image').boundingBox()
+    const productImage=await productImageLocator.boundingBox()
+    const imageFit=await productImageLocator.evaluate(el=>getComputedStyle(el).objectFit)
+    assert.ok(imageFrame && productImage && Math.abs(imageFrame.width-productImage.width)<=1.5,
+      'product image must use the full available frame width')
+    assert.equal(imageFit,'contain','product image must remain fully visible without cropping')
+  }
   assert.equal(await card('Purchasable product').locator('.store-direct-pay-button').count(),1,
     'purchasable products must offer direct Checkout')
   assert.equal(await card('Purchasable product').locator('[data-checkout-id]').count(),1)
@@ -425,8 +436,8 @@ test('browser E2E: catalogue purchase controls remain visible while checkout is 
   await card.waitFor()
   assert.equal(await card.locator('.store-cart-icon-button').count(),1,
     'catalogue-approved products retain the basket action')
-  assert.equal(await card.locator('.store-product-share-corner[data-share-id]').count(),1,
-    'catalogue-approved products retain the top-corner Share action')
+  assert.equal(await card.locator('.store-product-share-inline[data-share-id]').count(),1,
+    'catalogue-approved products retain the title-row Share action')
   assert.equal(await card.locator('.store-card-stock-row .store-cart-icon-button').count(),1,
     'basket action remains beside available stock')
   assert.equal(await card.locator('.store-direct-pay-button').count(),1,
