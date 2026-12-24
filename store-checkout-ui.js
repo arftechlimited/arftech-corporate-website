@@ -583,7 +583,8 @@
   }
   function renderCart() {
     const checkoutItems = activeCheckoutItems();
-    const count = checkoutItems.reduce((sum, item) => sum + item.quantity, 0);
+    // The catalogue cart badge reflects the persistent cart, not a temporary direct-checkout selection.
+    const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
     cartButton.textContent = "Cart (" + count + ")";
     cartButton.disabled = count === 0 || !checkoutModes.available;
     cartButton.setAttribute("aria-label", "Open shopping cart with " + count + " items");
