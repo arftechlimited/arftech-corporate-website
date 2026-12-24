@@ -82,7 +82,8 @@ export function createCatalogueStockReservationRouter(
     try {
       const result = await db.query<{
         id:string; state:string; city:string; stock_location:string; dispatch_point:string;
-        unit_price:string; stock_quantity:number; free_shipping:boolean; free_shipping_country:string;\n        free_shipping_scope:string; free_shipping_states:string[]; free_shipping_lgas:Record<string,string[]>;
+        unit_price:string; stock_quantity:number; free_shipping:boolean; free_shipping_country:string;
+        free_shipping_scope:string; free_shipping_states:string[]; free_shipping_lgas:Record<string,string[]>;
       }>(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,
                 l.unit_price::text AS unit_price,l.stock_quantity,l.free_shipping
