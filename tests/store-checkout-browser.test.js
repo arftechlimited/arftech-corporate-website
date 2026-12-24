@@ -81,6 +81,7 @@ async function openStore({ multi = false, openCart = true } = {}) {
   if (multi) await page.locator('[data-checkout-id="33333333-3333-4333-8333-333333333333"]').click()
   if (openCart) {
     await page.locator('.store-cart-launch').click()
+    await page.locator('[data-continue-checkout]').click()
     await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
   }
   return page
@@ -128,6 +129,7 @@ test('browser E2E: multi-product guest Paystack checkout quotes once and require
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
   await page.locator('.store-cart-launch').click()
+  await page.locator('[data-continue-checkout]').click()
   await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
   await page.locator('[data-accept-quote]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-order-totals]').innerText(),/₦3,350\.00/)
@@ -272,6 +274,7 @@ test('browser E2E: Wallet payment requires explicit confirmation and renders a d
     await route.fulfill({status:404,contentType:'application/json',body:'{"error":"unexpected_test_request"}'})
   })
   await page.locator('.store-cart-launch').click()
+  await page.locator('[data-continue-checkout]').click()
   await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
   await page.locator('[data-accept-quote]').waitFor({state:'visible'})
   await page.locator('[data-accept-quote]').click()
@@ -348,6 +351,7 @@ test('browser E2E: direct checkout opens one selected product without changing t
     root.append(card)
   })
   await page.locator('[data-checkout-direct-id]').click()
+  await page.locator('[data-continue-checkout]').click()
   await page.locator('[data-quote-panel]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-checkout-product]').innerText(),/Direct Product/)
   assert.equal(await page.locator('.store-cart-launch').innerText(),'Cart (0)')
@@ -608,6 +612,7 @@ test('browser E2E: product minimum order above 100 is accepted by checkout prepa
     new URL(request.url()).pathname === '/api/store/guest-checkout' && request.method() === 'POST',
     {timeout:5000})
   await direct.click()
+  await page.locator('[data-continue-checkout]').click()
   const submitted = await checkoutRequest
   assert.deepEqual(submitted.postDataJSON().items,[{productId:'22222222-2222-4222-8222-222222222222',quantity:101}])
   await page.close()
