@@ -33,7 +33,10 @@ const PUBLIC_PRODUCTS_SQL = `
       '[]'::jsonb) AS pricing_tiers,
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'state',l.state,'city',l.city,'stockLocation',l.stock_location,
-      'dispatchPoint',l.dispatch_point,'stockQuantity',l.stock_quantity,\n       'freeShipping',l.free_shipping,'freeShippingCountry',l.free_shipping_country,\n       'freeShippingScope',l.free_shipping_scope,'freeShippingStates',to_jsonb(l.free_shipping_states),\n       'freeShippingLgas',l.free_shipping_lgas)
+      'dispatchPoint',l.dispatch_point,'stockQuantity',l.stock_quantity,
+       'freeShipping',l.free_shipping,'freeShippingCountry',l.free_shipping_country,
+       'freeShippingScope',l.free_shipping_scope,'freeShippingStates',to_jsonb(l.free_shipping_states),
+       'freeShippingLgas',l.free_shipping_lgas)
       ORDER BY l.state,l.city,l.stock_location)
       FROM public.catalogue_product_locations l
       WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),

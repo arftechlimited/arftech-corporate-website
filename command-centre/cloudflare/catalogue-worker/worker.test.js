@@ -142,7 +142,10 @@ test("returns only the public catalogue projection and closes the client", async
         ],
         dispatch_locations: [
           { state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
-            dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2 }
+            dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2,
+            freeShipping: true, freeShippingCountry: "NG",
+            freeShippingScope: "states", freeShippingStates: ["FCT"],
+            freeShippingLgas: [] }
         ],
         verified: true,
         payment_enabled: false,
@@ -181,7 +184,10 @@ test("returns only the public catalogue projection and closes the client", async
   assert.match(sqlSeen, /t\.is_active=true/);
   assert.deepEqual(body.products[0].dispatchLocations, [{
     state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
-    dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2
+    dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2,
+    freeShipping: true, freeShippingCountry: "NG",
+    freeShippingScope: "states", freeShippingStates: ["FCT"],
+    freeShippingLgas: []
   }]);
   assert.match(sqlSeen, /catalogue_product_locations/);
   assert.match(sqlSeen, /l\.is_active=true AND l\.stock_quantity>0/);
