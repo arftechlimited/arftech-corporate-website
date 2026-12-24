@@ -14,7 +14,4 @@ BEGIN
       CHECK (jsonb_typeof(delivery_offers)='array');
   END IF;
 END $$;
-INSERT INTO public.schema_migrations (name, applied_at)
-VALUES ('0086_product_location_delivery_offers.sql', now())
-ON CONFLICT (name) DO NOTHING;
 COMMIT;
