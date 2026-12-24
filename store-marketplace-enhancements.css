@@ -2082,3 +2082,22 @@
 @media(prefers-reduced-motion:reduce){
   .store-details-actions .store-detail-order-button{transition:none!important}
 }
+
+
+/* Consistent product cards for every catalogue item, including enquiry-only items. */
+.store-product-card{display:flex;flex-direction:column;min-width:0;height:100%}
+.store-product-copy{display:flex;flex:1 1 auto;flex-direction:column;min-width:0}
+.store-product-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;width:100%;min-width:0}
+.store-product-title-row h3{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.store-product-title-row .store-product-share-inline{display:inline-grid!important;flex:0 0 24px!important;place-items:center!important;width:24px!important;height:24px!important;min-height:24px!important;margin:0!important}
+.store-card-stock-row{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:7px!important;width:100%!important;min-height:28px!important;min-width:0!important;margin:4px 0 5px!important}
+.store-card-stock-row .store-card-stock{display:flex!important;flex:1 1 auto!important;align-items:center!important;flex-wrap:wrap!important;min-width:0!important;gap:5px!important;margin:0!important}
+.store-card-stock-row .store-cart-icon-button{display:inline-grid!important;flex:0 0 28px!important;place-items:center!important;width:28px!important;height:28px!important;min-height:28px!important;margin:0!important;padding:0!important;border:1px solid #dce8df!important;border-radius:7px!important;background:#f2f8f4!important;color:#087b43!important;transition:transform .16s ease,background .16s ease,box-shadow .16s ease!important}
+.store-card-stock-row .store-cart-icon-button:disabled{opacity:.38!important;cursor:not-allowed!important;background:#f2f3f2!important;color:#89928b!important}
+.store-card-stock-row .store-cart-icon-button svg{width:16px!important;height:16px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.store-product-bottom{margin-top:auto!important}
+.store-product-card button:active:not(:disabled),.store-details-dialog button:active:not(:disabled),.store-checkout-dialog button:active:not(:disabled),.store-enquiry-dialog button:active:not(:disabled),.store-share-dialog button:active:not(:disabled){transform:scale(.97)}
+@media(max-width:640px){
+ .store-product-title-row .store-product-share-inline{flex-basis:22px!important;width:22px!important;height:22px!important;min-height:22px!important}
+ .store-card-stock-row .store-cart-icon-button{flex-basis:26px!important;width:26px!important;height:26px!important;min-height:26px!important}
+}
