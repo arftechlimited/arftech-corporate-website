@@ -356,3 +356,35 @@
  .store-scroll-link{margin-top:14px}
  .store-catalogue{padding-top:30px}
 }
+
+
+/* 2026-12 cart review and quantity controls: compact, clear and touch-friendly. */
+.store-cart-review{margin-top:10px}
+.store-cart-review[hidden]{display:none!important}
+.store-cart-review-heading h3{margin:0 0 4px;font:800 17px Manrope,sans-serif}
+.store-cart-review-heading p{margin:0 0 10px;color:#68766a;font-size:11px;line-height:1.45}
+.store-cart-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #dfe5dd}
+.store-cart-item-copy{display:grid;gap:4px;min-width:0}
+.store-cart-item-copy>strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.store-cart-quantity{font-size:10px;line-height:1.4;color:#68766a;opacity:1}
+.store-cart-line-total{font-size:13px;color:#14251a}
+.store-cart-actions{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}
+.store-cart-actions button{display:grid;place-items:center;min-width:32px;min-height:32px;padding:3px 7px;border:1px solid #bfcbbf;border-radius:6px;background:#fff;color:#173d27;font-weight:800;cursor:pointer}
+.store-cart-actions button[data-cart-remove]{min-width:0;border:0;background:transparent;color:#9b3333;font-size:10px;font-weight:600;text-decoration:underline}
+.store-cart-actions output{min-width:20px;text-align:center;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.store-cart-actions button:disabled{opacity:.35;cursor:not-allowed}
+.store-cart-subtotal{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border:0}
+.store-cart-subtotal strong{font-size:13px}
+.store-cart-review [data-continue-checkout]{margin-top:10px}
+.store-checkout-dialog [hidden]{display:none!important}
+@media(max-width:480px){
+ .store-checkout-dialog{width:calc(100% - 16px);padding:14px}
+ .store-checkout-head{gap:8px}
+ .store-checkout-head h2{font-size:25px}
+ .store-checkout-head p{font-size:11px;line-height:1.45;margin-bottom:10px}
+ .store-cart-line{grid-template-columns:minmax(0,1fr);gap:7px;padding:9px 0}
+ .store-cart-actions{justify-content:flex-start}
+ .store-cart-actions button{min-width:36px;min-height:34px}
+ .store-cart-review-heading h3{font-size:15px}
+ .store-checkout-product{padding:8px 10px;margin-bottom:8px}
+}
