@@ -1461,3 +1461,58 @@
   .store-product-copy h3{font-size:12px}
   .store-product-copy .store-card-description{font-size:9px}
 }
+
+
+/* Mobile product-card readability: keep the two-column catalogue while making
+   product names, fulfilment details, descriptions and actions easier to read. */
+@media(max-width:640px){
+  .store-product-grid{gap:12px!important;align-items:stretch}
+  .store-product-card{min-width:0}
+  .store-product-copy{gap:8px;padding:12px}
+  .store-product-copy h3{
+    min-height:2.7em;
+    font-size:14px!important;
+    line-height:1.35!important;
+  }
+  .store-product-copy .store-card-origin{
+    font-size:9px!important;
+    line-height:1.3!important;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  .store-product-copy .store-card-description{
+    display:-webkit-box!important;
+    -webkit-box-orient:vertical!important;
+    -webkit-line-clamp:3!important;
+    overflow:hidden!important;
+    max-height:4.5em!important;
+    font-size:11px!important;
+    line-height:1.5!important;
+  }
+  .store-product-inline-links{gap:9px}
+  .store-product-inline-links>.store-details-button,
+  .store-product-inline-links>.store-enquire-button{
+    min-height:30px;
+    font-size:10px!important;
+  }
+  .store-product-bottom{gap:8px;align-items:flex-start}
+  .store-product-bottom .store-product-price-delivery .store-product-price{
+    font-size:15px!important;
+    line-height:1.25;
+  }
+  .store-product-actions{gap:6px!important}
+  .store-product-actions>.store-pay-button{
+    min-height:40px!important;
+    padding:8px 6px!important;
+    font-size:10px!important;
+    line-height:1.2;
+  }
+}
+@media(max-width:380px){
+  .store-product-copy{padding:10px}
+  .store-product-copy h3{font-size:13px!important}
+  .store-product-copy .store-card-origin{font-size:8.5px!important}
+  .store-product-copy .store-card-description{font-size:10px!important}
+  .store-product-bottom .store-product-price-delivery .store-product-price{font-size:14px!important}
+  .store-product-actions>.store-pay-button{font-size:9px!important}
+}
