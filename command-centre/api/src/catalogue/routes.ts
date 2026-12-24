@@ -54,7 +54,7 @@ export const ProductInputSchema = z.object({
   originState: z.string().trim().max(100).optional().or(z.literal("")),
   sellerType: z.enum(["arftech_direct", "b2b_partner"]).default("arftech_direct"),
   supplierBusinessName: z.string().trim().max(180).optional().or(z.literal("")),
-  price: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]).optional(),
+  price: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/).refine(value => Number(value) > 0, "Price must be greater than zero.")]).optional(),
   stockQuantity: z.number().int().min(0).max(100000000).default(0),
 }).refine(value => value.sellerType !== "b2b_partner" || Boolean(value.supplierBusinessName?.trim()), {
   message: "Enter the approved B2B supplier or business name.", path: ["supplierBusinessName"],
