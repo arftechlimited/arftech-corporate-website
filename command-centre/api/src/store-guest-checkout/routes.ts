@@ -307,10 +307,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           }
           const result = await tx.query<{
             id: string; name: string; specifications: Record<string, unknown> | null; unit_price: string; stock_quantity: number;
-            location_id: string; state: string; city: string; stock_location: string; dispatch_point: string; free_shipping:boolean;
+            location_id: string; state: string; city: string; stock_location: string; dispatch_point: string; free_shipping:boolean;\n            free_shipping_country:string; free_shipping_scope:string; free_shipping_states:string[]; free_shipping_lgas:Record<string,string[]>;
           }>(
             `SELECT p.id,p.name,p.specifications,l.unit_price::text AS unit_price,l.stock_quantity,
-                    l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point,l.free_shipping
+                    l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point,l.free_shipping,\n                     l.free_shipping_country,l.free_shipping_scope,l.free_shipping_states,l.free_shipping_lgas
              FROM public.catalogue_products p
              JOIN public.organisations o ON o.id=p.organisation_id
              JOIN public.catalogue_product_locations l ON l.product_id=p.id
@@ -344,7 +344,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           lines.push({
             productId, productName: product.name, quantity: requested.quantity, unitPrice: product.unit_price,
             unitPriceKobo, lineTotalKobo: unitPriceKobo * requested.quantity, locationId: product.location_id,
-            locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point, freeShipping: product.free_shipping },
+            locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point, freeShipping: product.free_shipping, freeShippingCountry: product.free_shipping_country, freeShippingScope: product.free_shipping_scope, freeShippingStates: product.free_shipping_states || [], freeShippingLgas: product.free_shipping_lgas || {} },
           });
         }
         const subtotalKobo = lines.reduce((sum,line) => sum + line.lineTotalKobo, 0);
@@ -461,11 +461,35 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
         const eligibility = await tx.query<{
           item_count: number; active_reservation_count: number; all_free_shipping: boolean | null;
           dispatch_state_count: number; dispatch_state: string | null; dispatch_lga: string | null;
+          free_shipping_coverage: Array<Record<string,unknown>> | null;
         }>(
           `SELECT count(i.id)::int AS item_count,
                   count(r.id) FILTER (WHERE r.status='reserved' AND r.expires_at>now())::int AS active_reservation_count,
-                  bool_and(r.location_snapshot->>'freeShipping' = 'true')
-                    FILTER (WHERE r.id IS NOT NULL) AS all_free_shipping,
+                  bool_and(
+                    r.location_snapshot->>'freeShipping' = 'true'
+                    AND lower(coalesce(r.location_snapshot->>'freeShippingCountry','')) = 'nigeria'
+                    AND CASE r.location_snapshot->>'freeShippingScope'
+                      WHEN 'country' THEN true
+                      WHEN 'states' THEN EXISTS (
+                        SELECT 1 FROM jsonb_array_elements_text(
+                          coalesce(r.location_snapshot->'freeShippingStates','[]'::jsonb)) AS covered(state_name)
+                        WHERE lower(trim(covered.state_name))=lower(trim($2)))
+                      WHEN 'lgas' THEN EXISTS (
+                        SELECT 1 FROM jsonb_each(
+                          coalesce(r.location_snapshot->'freeShippingLgas','{}'::jsonb)) AS covered(state_name,lga_values)
+                        WHERE lower(trim(covered.state_name))=lower(trim($2))
+                          AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(covered.lga_values) AS covered_lga(lga_name)
+                            WHERE lower(trim(covered_lga.lga_name))=lower(trim(coalesce($3,''))))
+                      )
+                      ELSE false
+                    END
+                  ) FILTER (WHERE r.id IS NOT NULL) AS all_free_shipping,
+                  coalesce(jsonb_agg(DISTINCT jsonb_build_object(
+                    'country',r.location_snapshot->>'freeShippingCountry',
+                    'scope',r.location_snapshot->>'freeShippingScope',
+                    'states',r.location_snapshot->'freeShippingStates',
+                    'lgas',r.location_snapshot->'freeShippingLgas'
+                  )) FILTER (WHERE r.id IS NOT NULL AND r.location_snapshot->>'freeShipping'='true'),'[]'::jsonb) AS free_shipping_coverage,
                   count(DISTINCT lower(trim(r.location_snapshot->>'state')))
                     FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL)::int AS dispatch_state_count,
                   min(trim(r.location_snapshot->>'state'))
@@ -475,7 +499,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
            FROM public.store_guest_order_items i
            LEFT JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
            WHERE i.order_id=$1::uuid`,
-          [id.data],
+          [id.data, order.delivery_state, order.delivery_lga || ""],
         );
         const eligibilityRow = eligibility.rows[0];
         if (!eligibilityRow || eligibilityRow.item_count < 1
@@ -517,7 +541,9 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           [id.data, amount, expiresAt],
         );
         return { amount_kobo: amount, currency: "NGN", service_level: "normal",
-          provider: "ARFTECH delivery", expires_at: expiresAt.toISOString() };
+          provider: "ARFTECH delivery", expires_at: expiresAt.toISOString(),
+          free_delivery_eligible: eligibilityRow.all_free_shipping === true,
+          free_delivery_coverage: eligibilityRow.free_shipping_coverage || [] };
       });
       return res.status(200).json({ quote });
     } catch (error) {
