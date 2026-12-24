@@ -12,10 +12,15 @@ interface StockDatabase {
   transaction<T>(work: (tx: StockTx) => Promise<T>): Promise<T>;
 }
 const Uuid = z.string().uuid();
-function isApprovedFreeShippingPair(productId: string, locationId: string): boolean {
-  return (productId === "4ca0733e-30e8-4158-be16-e124d20f4b42" && locationId === "1af609f9-ca91-423f-9dcf-7bbda74c6724") ||
-    (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "0e01296a-404a-4c1b-b27b-4c7e5471be42") ||
-    (productId === "fe243086-6608-4e72-8be0-0b8d09e9af28" && locationId === "46cef4ea-20ba-4dfd-9f22-d3b0e03fc554");
+function hasConfiguredFreeShipping(location: {
+  free_shipping: boolean; free_shipping_scope: string; free_shipping_country: string;
+  free_shipping_states: string[]; free_shipping_lgas: Record<string,string[]>;
+}): boolean {
+  if (location.free_shipping !== true || location.free_shipping_country?.toLowerCase() !== "nigeria") return false;
+  if (location.free_shipping_scope === "country") return true;
+  if (location.free_shipping_scope === "states") return Array.isArray(location.free_shipping_states) && location.free_shipping_states.length > 0;
+  if (location.free_shipping_scope === "lgas") return !!location.free_shipping_lgas && Object.values(location.free_shipping_lgas).some(items => Array.isArray(items) && items.length > 0);
+  return false;
 }
 const ReserveSchema = z.object({
   action: z.literal("reserve"),
@@ -94,7 +99,7 @@ export function createCatalogueStockReservationRouter(
       res.status(200).json({ locations: result.rows.map(row => ({
         id:row.id,state:row.state,city:row.city,stockLocation:row.stock_location,
         dispatchPoint:row.dispatch_point,unitPrice:row.unit_price,stockQuantity:Number(row.stock_quantity),
-        freeShipping:row.free_shipping === true && isApprovedFreeShippingPair(productId, row.id),
+        freeShipping:hasConfiguredFreeShipping(row),
       })) });
     } catch (error) {
       const databaseCode = typeof (error as { code?: unknown })?.code === "string" &&
@@ -163,7 +168,7 @@ export function createCatalogueStockReservationRouter(
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
             unitPrice=product.price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id),freeShippingCountry:location.free_shipping_country,freeShippingScope:location.free_shipping_scope,freeShippingStates:location.free_shipping_states || [],freeShippingLgas:location.free_shipping_lgas || {}};
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:hasConfiguredFreeShipping(location),freeShippingCountry:location.free_shipping_country,freeShippingScope:location.free_shipping_scope,freeShippingStates:location.free_shipping_states || [],freeShippingLgas:location.free_shipping_lgas || {}};
           } else {
             // ARFTECH operations selects an active, stocked dispatch location anywhere
             // in the approved national catalogue. Customers never choose a warehouse.
@@ -182,7 +187,7 @@ export function createCatalogueStockReservationRouter(
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('arftech_dispatch_location_unavailable'),{statusCode:409});
             unitPrice=product.price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id),freeShippingCountry:location.free_shipping_country,freeShippingScope:location.free_shipping_scope,freeShippingStates:location.free_shipping_states || [],freeShippingLgas:location.free_shipping_lgas || {}};;
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:hasConfiguredFreeShipping(location),freeShippingCountry:location.free_shipping_country,freeShippingScope:location.free_shipping_scope,freeShippingStates:location.free_shipping_states || [],freeShippingLgas:location.free_shipping_lgas || {}};;
           }
           // Resolve quantity pricing inside the authoritative stock transaction.
           // Browser-supplied prices are never trusted. The catalogue price remains
