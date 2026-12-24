@@ -1,4 +1,5 @@
 name: ARFTECH Command Centre production migrations
+# The 0085 release uses the explicitly approved snapshot marker in the commit message.
 # Verification script quoting corrected after successful migration 0080 application.
 
 on:
