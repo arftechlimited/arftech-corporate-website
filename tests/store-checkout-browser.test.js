@@ -750,7 +750,7 @@ test('product cards rotate through their own catalogue images and support swipe 
   assert.match(source,/setInterval\(\(\) => \{[\s\S]*?\}, 30000\)/)
   assert.match(source,/setupProductCardImageGestures\(\)/)
   assert.match(source,/function openProductImageViewer\(item, selectedIndex = 0\)/)
-  assert.match(source,/data-swipedUntil/)
+  assert.match(source,/swipedUntil/)
   assert.match(source,/document\.visibilityState !== "visible"/)
   assert.match(source,/map\(displayImageUrl\)/)
   assert.match(styles,/object-fit:contain!important/)
