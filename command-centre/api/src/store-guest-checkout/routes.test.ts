@@ -314,7 +314,7 @@ test("Fast guest delivery uses a matching product-specific offer and exact fee",
         }
         if (sql.includes("bool_and(")) {
           return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false,
-            delivery_offer_sets: [[{ serviceLevel: "fast", country: "Nigeria", scope: "states", states: ["FCT"],
+            delivery_offer_sets: [[{ serviceLevel: "fast", country: "Nigeria", scope: "states", states: ["Federal Capital Territory"],
               lgas: {}, feeKobo: 500000, deliveryWindow: "Same day", enabled: true }]],
             dispatch_state_count: 1, dispatch_state: "FCT", dispatch_lga: "Zuba" }] };
         }

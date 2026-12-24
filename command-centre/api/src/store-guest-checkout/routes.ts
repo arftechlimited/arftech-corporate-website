@@ -516,17 +516,21 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
         }
         let amount = 0;
         let deliveryWindow: string | null = null;
-        const destinationState = String(order.delivery_state || "").trim().toLowerCase();
+        const normalizeState = (value: unknown) => {
+          const normalized = String(value || "").trim().toLowerCase();
+          return normalized === "fct" || normalized === "federal capital territory" ? "fct" : normalized;
+        };
+        const destinationState = normalizeState(order.delivery_state);
         const destinationLga = String(order.delivery_lga || "").trim().toLowerCase();
         const offerSets = Array.isArray(eligibilityRow.delivery_offer_sets) ? eligibilityRow.delivery_offer_sets : [];
         const matches = (offer: Record<string,unknown>) => {
           if (offer.enabled === false || String(offer.country || "Nigeria").toLowerCase() !== "nigeria") return false;
           const scope = String(offer.scope || "");
           if (scope === "country") return true;
-          if (scope === "states") return Array.isArray(offer.states) && offer.states.some(state => String(state).trim().toLowerCase() === destinationState);
+          if (scope === "states") return Array.isArray(offer.states) && offer.states.some(state => normalizeState(state) === destinationState);
           if (scope === "lgas") {
             const lgas = offer.lgas && typeof offer.lgas === "object" ? offer.lgas as Record<string,unknown> : {};
-            const stateKey = Object.keys(lgas).find(state => state.trim().toLowerCase() === destinationState);
+            const stateKey = Object.keys(lgas).find(state => normalizeState(state) === destinationState);
             const values = stateKey && Array.isArray(lgas[stateKey]) ? lgas[stateKey] as unknown[] : [];
             return values.some(lga => String(lga).trim().toLowerCase() === destinationLga);
           }
