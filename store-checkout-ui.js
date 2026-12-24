@@ -994,7 +994,7 @@
       const result = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId));
       const order = result.order || {};
       const subtotal = Number(order.subtotal_kobo || 0);
-      const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider, free_delivery_coverage: Array.isArray(order.free_delivery_coverage) ? order.free_delivery_coverage : [] };
+      const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider, service_level: order.delivery_quote_service_level, delivery_window: order.delivery_quote_window, free_delivery_coverage: Array.isArray(order.free_delivery_coverage) ? order.free_delivery_coverage : [] };
       if (quote.status === "quoted" && Number.isSafeInteger(Number(quote.amount_kobo)) && Number(quote.amount_kobo) >= 0) {
         const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
@@ -1010,7 +1010,9 @@
         const deliveryRows = routeBreakdown.length > 1
           ? routeBreakdown.map(route => "<div><span>Delivery — " + escapeHTML(route.dispatchState || "Dispatch centre") + "</span><strong>" + money(route.amountKobo) + "</strong></div>").join("")
           : "<div><span>Delivery</span><strong>" + (freeShipping ? "FREE" : money(quote.amount_kobo)) + "</strong></div>";
-        $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div>" + deliveryRows + "<div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
+        const deliveryServiceLabel = quote.service_level === "fast" ? "Fast delivery" : quote.service_level === "normal" ? "Normal delivery" : "";
+        const deliveryEstimateRow = (deliveryServiceLabel ? "<div><span>Delivery service</span><strong>" + deliveryServiceLabel + "</strong></div>" : "") + (quote.delivery_window ? "<div><span>Estimated delivery</span><strong>" + escapeHTML(quote.delivery_window) + "</strong></div>" : "");
+        $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div>" + deliveryRows + deliveryEstimateRow + "<div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
         const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
         if (deliveryOptions) deliveryOptions.hidden = freeShipping;
         const coverageLabels = (quote.free_delivery_coverage || []).map(coverage => {
