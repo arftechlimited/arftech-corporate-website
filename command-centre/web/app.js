@@ -375,7 +375,7 @@ function addDeliveryOfferRow(form,level,offer={}){
  row.innerHTML='<label>Coverage <select data-offer-scope><option value="country">Entire Nigeria</option><option value="states">Selected states</option><option value="lgas">Selected LGAs</option></select></label><label data-offer-states-wrap>State(s) covered <select data-offer-states multiple size="4">'+stateOptions+'</select></label><label data-offer-lgas-wrap hidden>LGAs covered <select data-offer-lgas multiple size="5"></select></label><label>Delivery fee (NGN) <input data-offer-fee type="number" min="0" max="10000000" step="0.01" inputmode="decimal" value="'+(level==="free"?"0":(Number(offer.feeKobo||0)/100).toFixed(2))+'" '+(level==="free"?'readonly':'required')+'></label><label>Estimated delivery time <input data-offer-window maxlength="80" minlength="3" required placeholder="e.g. 2–4 business days" value="'+esc(offer.deliveryWindow||"")+'"></label><button type="button" class="secondary-button" data-delivery-offer-remove>Remove offer</button>';
  list.append(row);
  const scope=row.querySelector("[data-offer-scope]"),stateSelect=row.querySelector("[data-offer-states]"),lgaSelect=row.querySelector("[data-offer-lgas]"),stateWrap=row.querySelector("[data-offer-states-wrap]"),lgaWrap=row.querySelector("[data-offer-lgas-wrap]");
- if(offer.scope)scope.value=offer.scope;
+ scope.value=offer.scope||"states";
  const update=()=>{
   const mode=scope.value;stateWrap.hidden=mode==="country";lgaWrap.hidden=mode!=="lgas";
   const chosen=[...stateSelect.selectedOptions].map(x=>x.value),previous=[...lgaSelect.selectedOptions].map(x=>x.value);
