@@ -411,7 +411,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
     try {
       const found = await database.query<Record<string, unknown>>(
         `SELECT o.id,o.order_number,o.subtotal_kobo,o.delivery_total_kobo,o.grand_total_kobo,
-                o.delivery_quote_status,o.delivery_quote_amount_kobo,o.delivery_quote_provider,
+                o.delivery_quote_status,o.delivery_quote_amount_kobo,o.delivery_quote_provider,o.delivery_quote_window,
                 o.delivery_quote_expires_at,o.payment_status,o.stock_commit_status,o.status,
                 o.paystack_reference,o.paystack_amount_kobo,o.paystack_fees_kobo,o.paystack_paid_at,
                 o.created_at,
@@ -515,6 +515,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           throw Object.assign(new Error("guest_order_stock_reservations_expired"), { statusCode: 409 });
         }
         let amount = 0;
+        let deliveryWindow: string | null = null;
         const destinationState = String(order.delivery_state || "").trim().toLowerCase();
         const destinationLga = String(order.delivery_lga || "").trim().toLowerCase();
         const offerSets = Array.isArray(eligibilityRow.delivery_offer_sets) ? eligibilityRow.delivery_offer_sets : [];
@@ -536,6 +537,11 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           set.some(offer => offer.serviceLevel === "free" && matches(offer)));
         if (service.data.serviceLevel === "normal" && (eligibilityRow.all_free_shipping === true || allFreeOffer)) {
           amount = 0;
+          if (allFreeOffer) {
+            const windows = perLine.map(set => set.find(offer => offer.serviceLevel === "free" && matches(offer))?.deliveryWindow)
+              .filter((window): window is string => typeof window === "string" && window.length > 0);
+            deliveryWindow = [...new Set(windows)].join(" / ") || null;
+          }
         } else {
           const matchedOffers = perLine.map(set => set.find(offer => offer.serviceLevel === service.data.serviceLevel && matches(offer)));
           const configuredOfferCount = perLine.filter(set => set.some(offer => offer.serviceLevel === service.data.serviceLevel && offer.enabled !== false)).length;
@@ -545,6 +551,9 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
               if (!Number.isSafeInteger(fee) || fee <= 0) throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
               return sum + fee;
             }, 0);
+            const windows = matchedOffers.map(offer => offer?.deliveryWindow)
+              .filter((window): window is string => typeof window === "string" && window.length > 0);
+            deliveryWindow = [...new Set(windows)].join(" / ") || null;
           } else if (configuredOfferCount > 0 || service.data.serviceLevel === "fast") {
             throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
           } else {
@@ -571,12 +580,12 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           `UPDATE public.store_guest_orders
            SET delivery_quote_status='quoted',delivery_quote_amount_kobo=$2,
                delivery_quote_provider='ARFTECH delivery',delivery_quote_service_level=$4,
-               delivery_quote_expires_at=$3,updated_at=now()
+               delivery_quote_expires_at=$3,delivery_quote_window=$5,updated_at=now()
            WHERE id=$1::uuid`,
-          [id.data, amount, expiresAt, service.data.serviceLevel],
+          [id.data, amount, expiresAt, service.data.serviceLevel, deliveryWindow],
         );
         return { amount_kobo: amount, currency: "NGN", service_level: service.data.serviceLevel,
-          provider: "ARFTECH delivery", expires_at: expiresAt.toISOString(),
+          provider: "ARFTECH delivery", delivery_window: deliveryWindow, expires_at: expiresAt.toISOString(),
           free_delivery_eligible: eligibilityRow.all_free_shipping === true || allFreeOffer,
           free_delivery_coverage: eligibilityRow.free_shipping_coverage || [] };
       });
