@@ -1621,7 +1621,19 @@
 
 
 /* Keep product prices fully readable and pin the Checkout action to the far right.
-   The green glow is deliberately restrained and respects reduced-motion settings. */
+   The more-specific bottom-row rule also overrides legacy inline-flex sizing. */
+.store-product-bottom .store-product-price-delivery{
+  display:grid!important;
+  flex:0 0 100%!important;
+  grid-template-columns:minmax(0,1fr) 88px!important;
+  align-items:center!important;
+  justify-items:stretch!important;
+  align-self:stretch!important;
+  box-sizing:border-box!important;
+  column-gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+}
 .store-product-price-delivery{
   display:grid!important;
   grid-template-columns:minmax(0,1fr) 88px!important;
@@ -1681,7 +1693,7 @@
   50%{box-shadow:0 0 0 2px rgba(22,160,90,.08),0 4px 14px rgba(8,123,67,.36),inset 0 1px 0 rgba(255,255,255,.22)}
 }
 @media(max-width:640px){
-  .store-product-price-delivery{
+  .store-product-bottom .store-product-price-delivery{
     grid-template-columns:minmax(0,1fr) 74px!important;
     column-gap:6px!important;
   }
@@ -1700,7 +1712,7 @@
   }
 }
 @media(max-width:359px){
-  .store-product-price-delivery{
+  .store-product-bottom .store-product-price-delivery{
     grid-template-columns:minmax(0,1fr) 70px!important;
     column-gap:5px!important;
   }
