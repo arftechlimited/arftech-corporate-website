@@ -741,3 +741,19 @@ test('completed paid receipt releases the local checkout lock for the next purch
   assert.match(source,/function releaseCompletedOrderForNextPurchase\(\) \{[\s\S]*?if \(state\.receiptOrder\?\.payment_status !== "paid"\) return false;[\s\S]*?state\.orderId = null;[\s\S]*?state\.cart = \[\];/)
   assert.match(source,/if \(state\.receiptOrder\?\.payment_status === "paid"\) \{\s*releaseCompletedOrderForNextPurchase\(\);/)
 })
+
+
+test('product cards rotate through their own catalogue images and support swipe and full-screen viewing', async () => {
+  const source=await readFile(resolve(root,'store.js'),'utf8')
+  const styles=await readFile(resolve(root,'store-marketplace-enhancements.css'),'utf8')
+  assert.match(source,/data-product-images=/)
+  assert.match(source,/setInterval\(\(\) => \{[\s\S]*?\}, 30000\)/)
+  assert.match(source,/setupProductCardImageGestures\(\)/)
+  assert.match(source,/function openProductImageViewer\(item, selectedIndex = 0\)/)
+  assert.match(source,/data-swipedUntil/)
+  assert.match(source,/document\.visibilityState !== "visible"/)
+  assert.match(source,/map\(displayImageUrl\)/)
+  assert.match(styles,/object-fit:contain!important/)
+  assert.match(styles,/\.store-product-image-counter/)
+  assert.match(styles,/\.store-media-nav/)
+})
