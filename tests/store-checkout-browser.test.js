@@ -678,3 +678,34 @@ test('browser E2E: product price stays left while Checkout stays separated at th
   assert.ok(await checkout.isVisible())
   await page.close()
 })
+
+
+test('product detail Order now targets the direct checkout control, not Add to basket', async () => {
+  const storeSource = await readFile(resolve(root,'store.js'),'utf8')
+  assert.match(storeSource,/productRoot\.querySelector\('\[data-checkout-direct-id=/)
+  assert.match(storeSource,/if\(checkoutButton&&!checkoutButton\.disabled\)\{detailsDialog\.close\(\);checkoutButton\.click\(\);\}/)
+  assert.doesNotMatch(storeSource,/productRoot\.querySelector\('\[data-checkout-id=/)
+  assert.match(storeSource,/if \(item\) \{ detailsDialog\.close\(\); openEnquiry\(item\); \}/)
+})
+
+test('product detail actions and information layout remain usable on mobile', async () => {
+  const page = await openStore({openCart:false})
+  await page.setViewportSize({width:360,height:820})
+  await page.evaluate(() => {
+    const dialog=document.querySelector('.store-details-dialog')
+    const content=dialog.querySelector('.store-details-content')
+    content.innerHTML='<div class="store-details-heading"><div class="store-details-title-copy"><span class="store-details-category">Agriculture</span><h2>4tree Fertilizer A4s Efficiency Enhancer</h2><p>Product overview for farmers and agricultural users.</p></div><div class="store-details-availability is-available">5 available · In stock</div></div><div class="store-details-order-facts"><section class="store-detail-fact"><span>ORDER QUANTITY</span><strong>Minimum 1 unit</strong><small>Maximum available stock</small></section><section class="store-detail-fact"><span>DISPATCH LOCATION</span><strong>Abuja Dispatch Centre — Zuba, Gwagwalada, FCT</strong><small>Confirmed at checkout.</small></section></div><div class="store-detail-section"><h3>Full product description</h3><p>Full product description.</p></div><div class="store-details-info-grid"><section class="store-detail-section"><h3>Key features</h3><ul><li>Feature detail</li></ul></section><section class="store-detail-section"><h3>Key benefits</h3><ul><li>Benefit detail</li></ul></section></div><div class="store-details-footer"><div class="store-details-price-block"><span>PRICE</span><strong>₦100</strong></div><div class="store-details-actions"><button class="store-pay-button store-detail-order-button">Order now</button><button class="store-enquire-button store-detail-enquire-button">Enquire ↗</button><button class="store-details-share-icon" aria-label="Share">↗</button></div><p class="store-details-action-note"></p></div>'
+    dialog.showModal()
+  })
+  const layout=await page.locator('.store-details-dialog').evaluate(dialog => {
+    const content=dialog.querySelector('.store-details-content').getBoundingClientRect()
+    const actions=dialog.querySelector('.store-details-actions').getBoundingClientRect()
+    const buttons=[...dialog.querySelectorAll('.store-detail-order-button,.store-detail-enquire-button,.store-details-share-icon')]
+    return {dialogWidth:dialog.getBoundingClientRect().width,contentWidth:content.width,actionsRight:actions.right,buttons:buttons.map(button=>({visible:button.getBoundingClientRect().width>0,height:button.getBoundingClientRect().height})),scrollWidth:dialog.scrollWidth,clientWidth:dialog.clientWidth}
+  })
+  assert.ok(layout.dialogWidth<=360,'detail dialog must fit the phone viewport')
+  assert.ok(layout.contentWidth<=layout.dialogWidth,'detail content must fit inside the dialog')
+  assert.ok(layout.actionsRight<=layout.dialogWidth+1,'action row must not overflow the dialog')
+  assert.ok(layout.buttons.every(button=>button.visible&&button.height>=36),'Order, Enquire and Share must remain usable')
+  await page.close()
+})

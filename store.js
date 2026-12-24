@@ -195,7 +195,9 @@ function openProductDetails(item) {
     ? '<div class="store-detail-section"><h3>Automatic bulk pricing</h3><ul>' + pricingTiers.map(t => '<li>' + Number(t.minimumQuantity) + (t.maximumQuantity == null ? '+ units' : '–' + Number(t.maximumQuantity) + ' units') + ': ' + formatStoreNaira(t.unitPrice) + ' each</li>').join('') + '</ul><p>Bulk prices apply automatically when you order the qualifying quantity.</p></div>'
     : '';
   const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
-  const availability = !hasPrice ? "" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "0 available · Out of stock";
+  const hasDispatchLocation = Array.isArray(item.dispatchLocations) && item.dispatchLocations.some(location => location && location.state && location.city && Number(location.stockQuantity) > 0);
+  const canOrder = hasPrice && stockQuantity >= customerMinimumOrder && item.paymentEnabled === true && hasDispatchLocation;
+  const availability = !hasPrice ? "Price confirmation required" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "Out of stock";
   const productImages = Array.isArray(item.imageUrls)
     ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")).map(url => ({ type: "image", source: displayImageUrl(url), title: item.name }))
     : [];
@@ -247,18 +249,19 @@ function openProductDetails(item) {
   content.innerHTML =
     '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
     galleryMarkup +
-    '<div class="store-details-heading"><div><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div>' + (availability ? '<div class="store-details-availability">' + escapeHTML(availability) + '</div>' : "") + '</div>' +
-    '<div class="store-detail-section"><h3>Order quantity</h3><p>Minimum: ' + customerMinimumOrder + (customerMinimumOrder === 1 ? ' unit' : ' units') + (customerMaximumOrder ? ' · Maximum: ' + customerMaximumOrder + (customerMaximumOrder === 1 ? ' unit' : ' units') : ' · Maximum: available stock') + '</p></div>' +
-    '<div class="store-detail-section"><h3>Dispatch location</h3><p>' + escapeHTML(dispatchLocationLabel(item)) + '</p><small>Final dispatch location is confirmed with the stock reservation at checkout.</small></div>' +
+    '<header class="store-details-heading"><div class="store-details-title-copy"><span class="store-details-category">' + escapeHTML(item.category || "Product") + '</span><h2>' + escapeHTML(item.name) + '</h2><p>' + escapeHTML(item.description || "") + '</p></div><div class="store-details-availability' + (stockQuantity > 0 && hasPrice ? ' is-available' : ' is-unavailable') + '" role="status">' + escapeHTML(availability) + '</div></header>' +
+    '<div class="store-details-order-facts"><section class="store-detail-fact"><span>ORDER QUANTITY</span><strong>Minimum ' + customerMinimumOrder + (customerMinimumOrder === 1 ? ' unit' : ' units') + '</strong><small>' + (customerMaximumOrder ? 'Maximum ' + customerMaximumOrder + (customerMaximumOrder === 1 ? ' unit' : ' units') : 'Maximum available stock') + '</small></section><section class="store-detail-fact"><span>DISPATCH LOCATION</span><strong>' + escapeHTML(dispatchLocationLabel(item)) + '</strong><small>Final dispatch location is confirmed with the stock reservation at checkout.</small></section></div>' +
     bulkPricingMarkup +
     section("Full product description", specs.fullDescription) +
+    '<div class="store-details-info-grid">' +
     section("Key features", specs.keyFeatures) +
     section("Key benefits", specs.keyBenefits) +
     section("Technical specifications", specs.technicalSpecifications) +
     productAttributesMarkup +
     section("Application instructions", specs.applicationInstructions) +
     section("Safety information", specs.safetyInformation) +
-    '<div class="store-details-footer"><span>' + (item.price && Number(item.price) > 0 ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</span><div class="store-details-actions"><button class="store-pay-button" type="button" data-detail-order="' + escapeHTML(item.id) + '">Order now</button><button class="store-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire about this product <b>↗</b></button><button class="store-share-icon-button store-details-share-icon" type="button" data-detail-share="' + escapeHTML(item.id) + '" aria-label="Share ' + escapeHTML(item.name) + '" title="Share product"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button></div></div>' +
+    '</div>' +
+    '<div class="store-details-footer"><div class="store-details-price-block"><span>PRICE</span><strong>' + (hasPrice ? "₦" + Number(item.price).toLocaleString("en-NG") : "Price on request") + '</strong></div><div class="store-details-actions"><button class="store-pay-button store-detail-order-button" type="button" data-detail-order="' + escapeHTML(item.id) + '"' + (canOrder ? '' : ' disabled aria-disabled="true"') + '>' + (canOrder ? 'Order now' : 'Unavailable') + '</button><button class="store-enquire-button store-detail-enquire-button" type="button" data-detail-enquire="' + escapeHTML(item.id) + '">Enquire <b>↗</b></button><button class="store-share-icon-button store-details-share-icon" type="button" data-detail-share="' + escapeHTML(item.id) + '" aria-label="Share ' + escapeHTML(item.name) + '" title="Share product"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button></div><p class="store-details-action-note" data-detail-action-note role="status" aria-live="polite"></p></div>' +
     (item.brochureUrl ? '<a class="store-details-brochure" href="' + escapeHTML(item.brochureUrl) + '" target="_blank" rel="noopener noreferrer">View product brochure ↗</a>' : "");
   renderProductGallery();
   if (!document.querySelector("#store-product-attribute-style")) {
@@ -587,7 +590,18 @@ detailsDialog?.addEventListener("click", event => {
   const detailShare=event.target.closest("[data-detail-share]");
   if(detailShare){const item=storeItems.find(entry=>entry.id===detailShare.dataset.detailShare);if(item)shareProduct(item);return;}
   const detailOrder=event.target.closest("[data-detail-order]");
-  if(detailOrder){const item=storeItems.find(entry=>entry.id===detailOrder.dataset.detailOrder);if(item){detailsDialog.close();const cardButton=productRoot.querySelector('[data-checkout-id="'+CSS.escape(String(item.id))+'"]');if(cardButton&&!cardButton.disabled)cardButton.click();else openEnquiry(item);}return;}
+  if(detailOrder){
+    const item=storeItems.find(entry=>entry.id===detailOrder.dataset.detailOrder);
+    if(item){
+      const checkoutButton=productRoot.querySelector('[data-checkout-direct-id="'+CSS.escape(String(item.id))+'"]');
+      if(checkoutButton&&!checkoutButton.disabled){detailsDialog.close();checkoutButton.click();}
+      else {
+        const note=detailsDialog.querySelector("[data-detail-action-note]");
+        if(note)note.textContent="Direct checkout is currently unavailable for this product. Please use Enquire and our team will assist you.";
+      }
+    }
+    return;
+  }
   const enquireButton = event.target.closest("[data-detail-enquire]");
   if (enquireButton) {
     const item = storeItems.find(entry => entry.id === enquireButton.dataset.detailEnquire);
