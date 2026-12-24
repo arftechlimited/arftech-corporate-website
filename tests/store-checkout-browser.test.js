@@ -427,8 +427,8 @@ test('browser E2E: catalogue purchase controls remain visible while checkout is 
   await card.waitFor()
   assert.equal(await card.locator('.store-cart-icon-button').count(),1,
     'catalogue-approved products retain the basket action')
-  assert.equal(await card.locator('.store-product-share-corner[data-share-id]').count(),1,
-    'catalogue-approved products retain the top-corner Share action')
+  assert.equal(await card.locator('.store-product-share-inline[data-share-id]').count(),1,
+    'catalogue-approved products retain the title-row Share action')
   assert.equal(await card.locator('.store-card-stock-row .store-cart-icon-button').count(),1,
     'basket action remains beside available stock')
   assert.equal(await card.locator('.store-direct-pay-button').count(),1,
