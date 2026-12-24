@@ -471,7 +471,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
         const eligibility = await tx.query<{
           item_count: number; active_reservation_count: number; all_free_shipping: boolean | null;
           dispatch_state_count: number; dispatch_state: string | null; dispatch_lga: string | null;
-          free_shipping_coverage: Array<Record<string,unknown>> | null;
+          free_shipping_coverage: Array<Record<string,unknown>> | null; delivery_offer_sets: Array<Array<Record<string,unknown>>> | null;
         }>(
           `SELECT count(i.id)::int AS item_count,
                   count(r.id) FILTER (WHERE r.status='reserved' AND r.expires_at>now())::int AS active_reservation_count,
@@ -500,6 +500,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
                     'states',r.location_snapshot->'freeShippingStates',
                     'lgas',r.location_snapshot->'freeShippingLgas'
                   )) FILTER (WHERE r.id IS NOT NULL AND r.location_snapshot->>'freeShipping'='true'),'[]'::jsonb) AS free_shipping_coverage,
+                   coalesce(jsonb_agg(coalesce(r.location_snapshot->'deliveryOffers','[]'::jsonb)) FILTER (WHERE r.id IS NOT NULL),'[]'::jsonb) AS delivery_offer_sets,
                   count(DISTINCT lower(trim(r.location_snapshot->>'state')))
                     FILTER (WHERE r.id IS NOT NULL AND nullif(trim(r.location_snapshot->>'state'),'') IS NOT NULL)::int AS dispatch_state_count,
                   min(trim(r.location_snapshot->>'state'))
@@ -517,40 +518,67 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           throw Object.assign(new Error("guest_order_stock_reservations_expired"), { statusCode: 409 });
         }
         let amount = 0;
-        if (eligibilityRow.all_free_shipping !== true) {
-          // A non-free order must have one verified dispatch origin. Mixed-origin
-          // baskets need an explicit multi-origin pricing policy; never guess a fee.
-          if (eligibilityRow.dispatch_state_count !== 1 || !eligibilityRow.dispatch_state) {
-            throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+        const destinationState = String(order.delivery_state || "").trim().toLowerCase();
+        const destinationLga = String(order.delivery_lga || "").trim().toLowerCase();
+        const offerSets = Array.isArray(eligibilityRow.delivery_offer_sets) ? eligibilityRow.delivery_offer_sets : [];
+        const matches = (offer: Record<string,unknown>) => {
+          if (offer.enabled === false || String(offer.country || "Nigeria").toLowerCase() !== "nigeria") return false;
+          const scope = String(offer.scope || "");
+          if (scope === "country") return true;
+          if (scope === "states") return Array.isArray(offer.states) && offer.states.some(state => String(state).trim().toLowerCase() === destinationState);
+          if (scope === "lgas") {
+            const lgas = offer.lgas && typeof offer.lgas === "object" ? offer.lgas as Record<string,unknown> : {};
+            const stateKey = Object.keys(lgas).find(state => state.trim().toLowerCase() === destinationState);
+            const values = stateKey && Array.isArray(lgas[stateKey]) ? lgas[stateKey] as unknown[] : [];
+            return values.some(lga => String(lga).trim().toLowerCase() === destinationLga);
           }
-          const rateResult = await tx.query<{ amount_kobo: string | number }>(
-            `SELECT amount_kobo
-             FROM public.store_delivery_state_rates
-             WHERE is_active=true AND service_level='normal'
-               AND lower(trim(dispatch_state))=lower(trim($1))
-               AND lower(trim(destination_state))=lower(trim($2))
-               AND (dispatch_lga IS NULL OR lower(trim(dispatch_lga))=lower(trim($3)))
-               AND (destination_lga IS NULL OR lower(trim(destination_lga))=lower(trim($4)))
-             ORDER BY (dispatch_lga IS NOT NULL)::int + (destination_lga IS NOT NULL)::int DESC
-             LIMIT 1`,
-            [eligibilityRow.dispatch_state, order.delivery_state, eligibilityRow.dispatch_lga || "", order.delivery_lga || ""],
-          );
-          const rate = rateResult.rows[0];
-          if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) {
+          return false;
+        };
+        const perLine = offerSets.map(set => Array.isArray(set) ? set : []);
+        const allFreeOffer = perLine.length === eligibilityRow.item_count && perLine.every(set =>
+          set.some(offer => offer.serviceLevel === "free" && matches(offer)));
+        if (service.data.serviceLevel === "normal" && (eligibilityRow.all_free_shipping === true || allFreeOffer)) {
+          amount = 0;
+        } else {
+          const matchedOffers = perLine.map(set => set.find(offer => offer.serviceLevel === service.data.serviceLevel && matches(offer)));
+          const configuredOfferCount = perLine.filter(set => set.some(offer => offer.serviceLevel === service.data.serviceLevel && offer.enabled !== false)).length;
+          if (matchedOffers.every(Boolean) && matchedOffers.length === eligibilityRow.item_count) {
+            amount = matchedOffers.reduce((sum, offer) => {
+              const fee = Number(offer!.feeKobo);
+              if (!Number.isSafeInteger(fee) || fee <= 0) throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+              return sum + fee;
+            }, 0);
+          } else if (configuredOfferCount > 0 || service.data.serviceLevel === "fast") {
             throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+          } else {
+            if (service.data.serviceLevel !== "normal" || eligibilityRow.dispatch_state_count !== 1 || !eligibilityRow.dispatch_state) {
+              throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+            }
+            const rateResult = await tx.query<{ amount_kobo: string | number }>(
+              `SELECT amount_kobo FROM public.store_delivery_state_rates
+               WHERE is_active=true AND service_level='normal'
+                 AND lower(trim(dispatch_state))=lower(trim($1))
+                 AND lower(trim(destination_state))=lower(trim($2))
+                 AND (dispatch_lga IS NULL OR lower(trim(dispatch_lga))=lower(trim($3)))
+                 AND (destination_lga IS NULL OR lower(trim(destination_lga))=lower(trim($4)))
+               ORDER BY (dispatch_lga IS NOT NULL)::int + (destination_lga IS NOT NULL)::int DESC LIMIT 1`,
+              [eligibilityRow.dispatch_state, order.delivery_state, eligibilityRow.dispatch_lga || "", order.delivery_lga || ""],
+            );
+            const rate = rateResult.rows[0];
+            if (!rate || !Number.isSafeInteger(Number(rate.amount_kobo)) || Number(rate.amount_kobo) <= 0) throw Object.assign(new Error("delivery_rates_unavailable"), { statusCode: 409 });
+            amount = Number(rate.amount_kobo);
           }
-          amount = Number(rate.amount_kobo);
         }
         const expiresAt = new Date(Date.now() + 15 * 60_000);
         await tx.query(
           `UPDATE public.store_guest_orders
            SET delivery_quote_status='quoted',delivery_quote_amount_kobo=$2,
-               delivery_quote_provider='ARFTECH delivery',delivery_quote_service_level='normal',
+               delivery_quote_provider='ARFTECH delivery',delivery_quote_service_level=$4,
                delivery_quote_expires_at=$3,updated_at=now()
            WHERE id=$1::uuid`,
-          [id.data, amount, expiresAt],
+          [id.data, amount, expiresAt, service.data.serviceLevel],
         );
-        return { amount_kobo: amount, currency: "NGN", service_level: "normal",
+        return { amount_kobo: amount, currency: "NGN", service_level: service.data.serviceLevel,
           provider: "ARFTECH delivery", expires_at: expiresAt.toISOString(),
           free_delivery_eligible: eligibilityRow.all_free_shipping === true,
           free_delivery_coverage: eligibilityRow.free_shipping_coverage || [] };
