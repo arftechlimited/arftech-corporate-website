@@ -133,6 +133,12 @@ test("returns only the public catalogue projection and closes the client", async
         price: "5000.00",
         currency: "NGN",
         stock_quantity: 3,
+        customer_minimum_order: 2,
+        customer_maximum_order: 8,
+        dispatch_locations: [
+          { state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
+            dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2 }
+        ],
         verified: true,
         payment_enabled: false,
         workflow_status: "approved",
@@ -159,6 +165,14 @@ test("returns only the public catalogue projection and closes the client", async
   assert.equal(body.products[0].name, "4Tree Booster");
   assert.equal(body.products[0].stockQuantity, 3);
   assert.equal(body.products[0].availability, "in_stock");
+  assert.equal(body.products[0].customerMinimumOrder, 2);
+  assert.equal(body.products[0].customerMaximumOrder, 8);
+  assert.deepEqual(body.products[0].dispatchLocations, [{
+    state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
+    dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2
+  }]);
+  assert.match(sqlSeen, /catalogue_product_locations/);
+  assert.match(sqlSeen, /l\.is_active=true AND l\.stock_quantity>0/);
   assert.equal(body.products[0].paymentEnabled, false);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://www.arftech.com.ng");
   assert.equal(closed, true);
