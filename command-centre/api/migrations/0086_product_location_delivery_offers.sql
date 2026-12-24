@@ -3,6 +3,8 @@
 BEGIN;
 ALTER TABLE public.catalogue_product_locations
   ADD COLUMN IF NOT EXISTS delivery_offers jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.store_guest_orders
+  ADD COLUMN IF NOT EXISTS delivery_quote_window text;
 DO $$
 BEGIN
   IF NOT EXISTS (
