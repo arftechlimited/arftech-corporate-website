@@ -155,20 +155,20 @@ export function createCatalogueStockReservationRouter(
           let locationId: string|null = null;
           let locationSnapshot: Record<string,unknown>|null = null;
           if (input.locationId) {
-            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string;free_shipping:boolean}>(
+            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string;free_shipping:boolean;free_shipping_country:string;free_shipping_scope:string;free_shipping_states:string[];free_shipping_lgas:Record<string,string[]>}>(
               `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping
                FROM public.catalogue_product_locations
                WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true FOR UPDATE`,[input.locationId,input.productId]);
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('product_location_unavailable'),{statusCode:404});
             unitPrice=product.price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id),freeShippingCountry:location.free_shipping_country,freeShippingScope:location.free_shipping_scope,freeShippingStates:location.free_shipping_states || [],freeShippingLgas:location.free_shipping_lgas || {}};
           } else {
             // ARFTECH operations selects an active, stocked dispatch location anywhere
             // in the approved national catalogue. Customers never choose a warehouse.
             // Restricting this query to Zuba/Gwagwalada made valid non-FCT products
             // impossible to purchase even when their own locations had available stock.
-            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string;free_shipping:boolean}>(
+            const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string;free_shipping:boolean;free_shipping_country:string;free_shipping_scope:string;free_shipping_states:string[];free_shipping_lgas:Record<string,string[]>}>(
               `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping
                FROM public.catalogue_product_locations
                WHERE product_id=$1::uuid AND is_active=true
@@ -180,7 +180,7 @@ export function createCatalogueStockReservationRouter(
             const location = foundLocation.rows[0];
             if (!location) throw Object.assign(new Error('arftech_dispatch_location_unavailable'),{statusCode:409});
             unitPrice=product.price; availableStock=Number(location.stock_quantity); locationId=location.id;
-            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id)};;
+            locationSnapshot={id:location.id,state:location.state,city:location.city,stockLocation:location.stock_location,dispatchPoint:location.dispatch_point,freeShipping:location.free_shipping === true && isApprovedFreeShippingPair(input.productId, location.id),freeShippingCountry:location.free_shipping_country,freeShippingScope:location.free_shipping_scope,freeShippingStates:location.free_shipping_states || [],freeShippingLgas:location.free_shipping_lgas || {}};;
           }
           // Resolve quantity pricing inside the authoritative stock transaction.
           // Browser-supplied prices are never trusted. The catalogue price remains
