@@ -1624,8 +1624,11 @@
    The green glow is deliberately restrained and respects reduced-motion settings. */
 .store-product-price-delivery{
   display:grid!important;
-  grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-columns:minmax(0,1fr) 88px!important;
   align-items:center!important;
+  justify-items:stretch!important;
+  align-self:stretch!important;
+  box-sizing:border-box!important;
   column-gap:8px!important;
   width:100%!important;
   min-width:0!important;
@@ -1643,9 +1646,10 @@
 }
 .store-product-price-delivery .store-direct-pay-button{
   justify-self:end!important;
-  flex:0 0 88px!important;
+  box-sizing:border-box!important;
   width:88px!important;
-  min-width:88px!important;
+  max-width:100%!important;
+  min-width:0!important;
   min-height:34px!important;
   height:34px!important;
   padding:0 9px!important;
@@ -1686,9 +1690,8 @@
   }
   .store-product-price-delivery .store-direct-pay-button{
     justify-self:end!important;
-    flex-basis:74px!important;
     width:74px!important;
-    min-width:74px!important;
+    min-width:0!important;
     min-height:29px!important;
     height:29px!important;
     padding:0 6px!important;
@@ -1702,7 +1705,6 @@
     column-gap:5px!important;
   }
   .store-product-price-delivery .store-direct-pay-button{
-    flex-basis:70px!important;
     width:70px!important;
     min-width:70px!important;
     font-size:8px!important;
