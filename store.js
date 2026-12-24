@@ -230,11 +230,19 @@ function openProductDetails(item) {
   if (Number.isInteger(Number(specs.packQuantity)) && Number(specs.packQuantity) > 0 && specs.packUnit) {
     attributeRows.push(["Pack contents", Number(specs.packQuantity).toLocaleString("en-NG") + " " + String(specs.packUnit)]);
   }
-  const productAttributesMarkup = attributeRows.length
-    ? '<section class="store-detail-section store-product-attributes"><h3>Product size and specifications</h3><dl>' +
-      attributeRows.map(([label,value]) => '<div class="store-product-attribute-row"><dt>' + escapeHTML(label) + '</dt><dd>' + escapeHTML(value) + '</dd></div>').join("") +
-      '</dl></section>'
-    : "";
+  const productAttributeGroups = [
+    { title: "Product information", labels: ["Brand","Product type","Variant / model","Manufacturer","Country manufactured","Country of origin","Distributed by","Registration / certification","Barcode / GTIN"] },
+    { title: "Contents and suitability", labels: ["Ingredients / composition","Material","Colour","Net weight","Net volume","Pack contents","Capacity / dimensions","Age suitability","Age details"] },
+    { title: "Expiry, storage and precautions", labels: ["Expiry / shelf life","Storage instructions","Warnings / precautions"] }
+  ];
+  const productAttributesMarkup = productAttributeGroups.map(group => {
+    const rows = attributeRows.filter(([label]) => group.labels.includes(label));
+    return rows.length
+      ? '<section class="store-detail-section store-product-attributes"><h3>' + group.title + '</h3><dl>' +
+        rows.map(([label,value]) => '<div class="store-product-attribute-row"><dt>' + escapeHTML(label) + '</dt><dd>' + escapeHTML(value) + '</dd></div>').join("") +
+        '</dl></section>'
+      : "";
+  }).join("");
   const content = detailsDialog.querySelector(".store-details-content");
   content.innerHTML =
     '<div class="store-details-kicker">ARFTECH / UNIQUE STORE</div>' +
