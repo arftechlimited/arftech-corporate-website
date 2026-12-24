@@ -3,6 +3,9 @@ name: Deploy public Command Centre Worker to Cloudflare
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["ARFTECH Command Centre production migrations"]
+    types: [completed]
   push:
     branches:
       - main
@@ -20,11 +23,17 @@ concurrency:
 
 jobs:
   verify-and-deploy:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[apply-store-product-pricing-policy]')
+    if: >-
+      (github.event_name != 'push' ||
+       (!contains(github.event.head_commit.message, '[apply-store-product-pricing-policy]') &&
+        !contains(github.event.head_commit.message, '[apply-free-delivery-coverage-0085]'))) &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
