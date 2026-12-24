@@ -534,7 +534,7 @@ function renderStore(selectedCategory = "All categories") {
           ${images.length > 1 ? '<span class="store-product-image-counter" aria-live="polite">' + (initialImageIndex + 1) + ' / ' + images.length + '</span>' : ''}
           <span class="store-product-category">${escapeHTML(item.category)}</span>
           ${isNewProduct(item) ? '<span class="store-product-new-badge">NEW</span>' : ""}
-        </button>`;
+        </button>
 
         <div class="store-product-copy">
         <div class="store-product-title-row">
