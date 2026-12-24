@@ -521,10 +521,21 @@ function renderStore(selectedCategory = "All categories") {
       const stockLabel = hasStockData
         ? { quantity: `${stockQuantity} available`, status: stockQuantity > 0 ? "In stock" : "Out of stock" }
         : { quantity: "Stock confirmation pending", status: "Check availability" };
-      const freeDelivery = item.freeDelivery === true || item.free_delivery === true ||
-        item.specifications?.freeDelivery === true || item.specifications?.free_delivery === true ||
-        item.deliveryFee === 0 || item.delivery_fee === 0 ||
-        item.deliveryCharge === 0 || item.delivery_charge === 0;
+      const freeDeliveryLocations = (Array.isArray(item.dispatchLocations) ? item.dispatchLocations : [])
+        .filter(location => location && location.freeShipping === true && ["country","states","lgas"].includes(location.freeShippingScope));
+      const freeDelivery = freeDeliveryLocations.length > 0;
+      const freeDeliveryCoverage = [...new Set(freeDeliveryLocations.map(location => {
+        if (location.freeShippingScope === "country") return "Entire " + (location.freeShippingCountry || "Nigeria");
+        if (location.freeShippingScope === "states") return (location.freeShippingStates || []).join(", ");
+        if (location.freeShippingScope === "lgas") return Object.entries(location.freeShippingLgas || {}).map(([state, lgas]) => state + ": " + lgas.join(", ")).join("; ");
+        return "";
+      }).filter(Boolean))];
+      const freeDeliveryBadgeText = !freeDelivery ? "" : freeDeliveryCoverage.length === 1
+        ? "FREE DELIVERY · " + (freeDeliveryCoverage[0].length > 24 ? "SEE AREAS" : freeDeliveryCoverage[0].toUpperCase())
+        : "FREE DELIVERY · SEE AREAS";
+      const freeDeliveryDescription = freeDeliveryCoverage.length
+        ? "Free delivery coverage: " + freeDeliveryCoverage.join("; ")
+        : "Free delivery coverage must be confirmed at checkout.";
       const images = Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")).map(displayImageUrl) : [];
       const initialImageIndex = images.length > 1 ? Math.floor(Date.now() / 30000) % images.length : 0;
       const image = images[initialImageIndex] || "";
@@ -554,7 +565,7 @@ function renderStore(selectedCategory = "All categories") {
           </div>
           <div class="store-product-contact-row">
             <a class="store-product-whatsapp" href="${escapeHTML(productWhatsAppSupportUrl(item))}" target="_blank" rel="noopener noreferrer" aria-label="Ask ARFTECH about ${escapeHTML(item.name)} on WhatsApp" title="Ask ARFTECH about this product on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 11.8a8.2 8.2 0 0 1-12.1 7.1L4 20l1.1-4A8.2 8.2 0 1 1 20.2 11.8Z"/><path d="M9 8.3c.2-.4.4-.4.7-.4h.5c.2 0 .4.1.5.4l.7 1.7c.1.2 0 .4-.1.6l-.5.6c-.2.2-.2.4 0 .7.5.9 1.2 1.5 2.1 1.9.2.1.4.1.6-.1l.7-.8c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5 0 .4-.2 1-.6 1.3-.4.4-1 .6-1.6.5-1-.1-2.2-.6-3.5-1.7-1.4-1.2-2.3-2.7-2.5-3.7-.2-.9.1-1.7.5-2.2Z"/></svg></a>
-            ${freeDelivery ? '<span class="store-free-delivery" aria-label="Free delivery">FREE DELIVERY</span>' : ""}
+            ${freeDelivery ? '<span class="store-free-delivery" aria-label="' + escapeHTML(freeDeliveryDescription) + '" title="' + escapeHTML(freeDeliveryDescription) + '">' + escapeHTML(freeDeliveryBadgeText) + '</span>' : ""}
           </div>
           <div class="store-product-bottom">
             <div class="store-product-price-delivery">
