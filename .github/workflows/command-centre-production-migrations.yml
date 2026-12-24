@@ -311,3 +311,40 @@ jobs:
             await pool.end();
           }
           NODE
+
+      - name: Verify product-specific delivery offers schema
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({
+            connectionString: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const result = await pool.query(`
+              SELECT
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public'
+                    AND table_name='catalogue_product_locations'
+                    AND column_name='delivery_offers'
+                    AND data_type='jsonb'
+                ) AS delivery_offers,
+                EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public'
+                    AND table_name='store_guest_orders'
+                    AND column_name='delivery_quote_window'
+                ) AS delivery_quote_window
+            `);
+            const state = result.rows[0];
+            if (!state.delivery_offers || !state.delivery_quote_window) {
+              throw new Error("Product-specific delivery offers schema verification failed.");
+            }
+            console.log("Product-specific delivery offers and checkout quote-window columns verified.");
+          } finally {
+            await pool.end();
+          }
+          NODE
