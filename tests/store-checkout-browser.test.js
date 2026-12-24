@@ -623,3 +623,30 @@ test('browser E2E: product minimum order above 100 is accepted by checkout prepa
   assert.deepEqual(submitted.postDataJSON().items,[{productId:'22222222-2222-4222-8222-222222222222',quantity:101}])
   await page.close()
 })
+
+
+test('browser E2E: product price stays left while Checkout stays separated at the right', async () => {
+  const page = await openStore({openCart:false})
+  await page.setViewportSize({width:360,height:900})
+  await page.evaluate(() => {
+    const card=document.createElement('article')
+    card.className='store-product-card'
+    card.innerHTML='<div class="store-product-copy"><div class="store-product-bottom"><div class="store-product-price-delivery"><span class="store-product-price">₦1,250,000.00</span><button class="store-pay-button store-direct-pay-button" type="button">Checkout</button></div></div></div>'
+    document.querySelector('#store-products').append(card)
+  })
+  const row=page.locator('.store-product-price-delivery').last()
+  const price=row.locator('.store-product-price')
+  const checkout=row.locator('.store-direct-pay-button')
+  const layout=await row.evaluate(el => {
+    const price=el.querySelector('.store-product-price').getBoundingClientRect()
+    const button=el.querySelector('.store-direct-pay-button').getBoundingClientRect()
+    const row=el.getBoundingClientRect()
+    return {priceLeft:price.left,priceRight:price.right,buttonLeft:button.left,buttonRight:button.right,rowRight:row.right,priceText:el.querySelector('.store-product-price').textContent}
+  })
+  assert.ok(layout.priceLeft < layout.buttonLeft,'price must remain on the left of Checkout')
+  assert.ok(layout.buttonLeft-layout.priceRight >= 4,'Checkout must have a visible gap from the price')
+  assert.ok(Math.abs(layout.buttonRight-layout.rowRight) <= 1,'Checkout must stay pinned to the far right edge')
+  assert.equal(layout.priceText,'₦1,250,000.00','long prices must remain intact')
+  assert.ok(await checkout.isVisible())
+  await page.close()
+})

@@ -1618,3 +1618,113 @@
   .store-product-price{font-size:12px!important}
   .store-product-price-delivery .store-direct-pay-button{min-width:70px!important}
 }
+
+
+/* Keep product prices fully readable and pin the Checkout action to the far right.
+   The more-specific bottom-row rule also overrides legacy inline-flex sizing. */
+.store-product-bottom .store-product-price-delivery{
+  display:grid!important;
+  flex:0 0 100%!important;
+  grid-template-columns:minmax(0,1fr) 88px!important;
+  align-items:center!important;
+  justify-items:stretch!important;
+  align-self:stretch!important;
+  box-sizing:border-box!important;
+  column-gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.store-product-price-delivery{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) 88px!important;
+  align-items:center!important;
+  justify-items:stretch!important;
+  align-self:stretch!important;
+  box-sizing:border-box!important;
+  column-gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+}
+.store-product-price-delivery .store-product-price{
+  display:block!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin:0!important;
+  white-space:nowrap!important;
+  font-variant-numeric:tabular-nums!important;
+  letter-spacing:-.025em!important;
+  line-height:1.15!important;
+  overflow:visible!important;
+}
+.store-product-price-delivery .store-direct-pay-button{
+  justify-self:end!important;
+  box-sizing:border-box!important;
+  width:88px!important;
+  max-width:100%!important;
+  min-width:0!important;
+  min-height:34px!important;
+  height:34px!important;
+  padding:0 9px!important;
+  border:1px solid #087b43!important;
+  border-radius:9px!important;
+  background:linear-gradient(135deg,#16a05a 0%,#087b43 58%,#056334 100%)!important;
+  color:#fff!important;
+  font-size:11px!important;
+  font-weight:800!important;
+  letter-spacing:.01em!important;
+  line-height:1!important;
+  white-space:nowrap!important;
+  box-shadow:0 3px 10px rgba(8,123,67,.28),inset 0 1px 0 rgba(255,255,255,.22)!important;
+  transition:box-shadow .18s ease,filter .18s ease,transform .18s ease!important;
+  animation:arftech-checkout-glow 2.8s ease-in-out infinite!important;
+}
+.store-product-price-delivery .store-direct-pay-button:hover,
+.store-product-price-delivery .store-direct-pay-button:focus-visible{
+  filter:brightness(1.08)!important;
+  box-shadow:0 0 0 3px rgba(22,160,90,.15),0 5px 16px rgba(8,123,67,.38),inset 0 1px 0 rgba(255,255,255,.25)!important;
+  transform:translateY(-1px)!important;
+}
+.store-product-price-delivery .store-direct-pay-button:focus-visible{
+  outline:2px solid #087b43!important;
+  outline-offset:2px!important;
+}
+@keyframes arftech-checkout-glow{
+  0%,100%{box-shadow:0 3px 10px rgba(8,123,67,.24),inset 0 1px 0 rgba(255,255,255,.22)}
+  50%{box-shadow:0 0 0 2px rgba(22,160,90,.08),0 4px 14px rgba(8,123,67,.36),inset 0 1px 0 rgba(255,255,255,.22)}
+}
+@media(max-width:640px){
+  .store-product-bottom .store-product-price-delivery{
+    grid-template-columns:minmax(0,1fr) 74px!important;
+    column-gap:6px!important;
+  }
+  .store-product-price-delivery .store-product-price{
+    font-size:clamp(8px,2.55vw,11px)!important;
+  }
+  .store-product-price-delivery .store-direct-pay-button{
+    justify-self:end!important;
+    width:74px!important;
+    min-width:0!important;
+    min-height:29px!important;
+    height:29px!important;
+    padding:0 6px!important;
+    border-radius:8px!important;
+    font-size:9px!important;
+  }
+}
+@media(max-width:359px){
+  .store-product-bottom .store-product-price-delivery{
+    grid-template-columns:minmax(0,1fr) 70px!important;
+    column-gap:5px!important;
+  }
+  .store-product-price-delivery .store-direct-pay-button{
+    width:70px!important;
+    min-width:70px!important;
+    font-size:8px!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .store-product-price-delivery .store-direct-pay-button{
+    animation:none!important;
+    transition:none!important;
+  }
+}
