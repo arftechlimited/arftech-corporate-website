@@ -586,11 +586,25 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     city: z.string().trim().min(1).max(100),
     stockLocation: z.string().trim().min(2).max(180),
     dispatchPoint: z.string().trim().min(2).max(180),
-    unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)]),
+    unitPrice: z.union([z.number().positive().finite(), z.string().regex(/^\\d{1,12}(\\.\\d{1,2})?$/)]),
     stockQuantity: z.number().int().min(0).max(100000000).default(0),
     isActive: z.boolean().default(true),
     freeShipping: z.boolean().default(false),
+    freeShippingCountry: z.string().trim().min(2).max(100).default("Nigeria"),
+    freeShippingScope: z.enum(["none","country","states","lgas"]).default("none"),
+    freeShippingStates: z.array(z.string().trim().min(2).max(100)).max(37).default([]),
+    freeShippingLgas: z.record(z.array(z.string().trim().min(1).max(100))).default({}),
   });
+  function freeShippingCoverageError(value: {
+    freeShipping?: boolean; freeShippingScope?: string;
+    freeShippingStates?: string[]; freeShippingLgas?: Record<string,string[]>;
+  }): string | null {
+    if (value.freeShipping !== true) return null;
+    if (!value.freeShippingScope || value.freeShippingScope === "none") return "free_delivery_coverage_required";
+    if (value.freeShippingScope === "states" && !(value.freeShippingStates?.length)) return "select_at_least_one_free_delivery_state";
+    if (value.freeShippingScope === "lgas" && !Object.values(value.freeShippingLgas || {}).some(items => items.length > 0)) return "select_at_least_one_free_delivery_lga";
+    return null;
+  }
 
   router.get("/catalogue/products/:productId/locations", requireAuthenticated, async (req, res) => {
     const principal = req.principal!;
@@ -600,7 +614,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     try {
       const rows = await db.query(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,l.unit_price::text AS unit_price,
-                l.stock_quantity,l.is_active,l.free_shipping,l.created_at,l.updated_at,
+                l.stock_quantity,l.is_active,l.free_shipping,l.free_shipping_country,l.free_shipping_scope,\n                l.free_shipping_states,l.free_shipping_lgas,l.created_at,l.updated_at,
                  (SELECT count(*)::text FROM catalogue_checkout_stock_reservations r WHERE r.location_id=l.id) AS reservation_count
          FROM catalogue_product_locations l
          JOIN catalogue_products p ON p.id=l.product_id
@@ -611,7 +625,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
       res.status(200).json({ locations: rows.rows.map((row: any) => ({
         id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
         dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
-        stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
+        stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,\n        freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope,\n        freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {},
         reservationCount: Number(row.reservation_count || 0),
         createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
       })) });
@@ -732,7 +746,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           [locationId, productId, input.state ?? null, input.city ?? null,
             input.stockLocation ?? null, input.dispatchPoint ?? null,
             input.unitPrice === undefined ? null : String(input.unitPrice),
-            input.stockQuantity ?? null, input.isActive ?? null, input.freeShipping ?? null]);
+            input.stockQuantity ?? null, input.isActive ?? null, input.freeShipping ?? null,\n            input.freeShippingCountry ?? null, input.freeShippingScope ?? null,\n            input.freeShippingStates === undefined ? null : input.freeShippingStates,\n            input.freeShippingLgas === undefined ? null : JSON.stringify(input.freeShippingLgas)]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_not_found");
         if (input.freeShipping !== undefined && entitlementActorId) {
