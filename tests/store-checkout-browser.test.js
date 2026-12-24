@@ -383,8 +383,10 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   }
   assert.equal(await card('Enquiry-only product').locator('.store-card-stock').count(),0,
     'enquiry-only products must not display invented zero-stock information')
-  assert.equal(await card('Purchasable product').locator('.store-pay-button').count(),2,
-    'purchasable products must offer Add to cart and direct Checkout')
+  assert.equal(await card('Purchasable product').locator('.store-cart-icon-button').count(),1,
+    'purchasable products must offer the basket icon')
+  assert.equal(await card('Purchasable product').locator('.store-direct-pay-button').count(),1,
+    'purchasable products must offer direct Checkout')
   assert.equal(await card('Purchasable product').locator('[data-checkout-id]').count(),1)
   assert.equal(await card('Purchasable product').locator('[data-checkout-direct-id]').count(),1)
   assert.equal(await card('Purchasable product').locator('.store-enquire-button').count(),1)
@@ -408,8 +410,10 @@ test('browser E2E: catalogue purchase controls remain visible while checkout is 
   await page.goto(base + '/store.html')
   const card=page.locator('.store-product-card').filter({has:page.getByRole('heading',{name:'Available but checkout paused'})})
   await card.waitFor()
-  assert.equal(await card.locator('.store-pay-button').count(),2,
-    'catalogue-approved products retain Add to cart and direct Checkout controls')
+  assert.equal(await card.locator('.store-cart-icon-button').count(),1,
+    'catalogue-approved products retain the basket action')
+  assert.equal(await card.locator('.store-direct-pay-button').count(),1,
+    'catalogue-approved products retain direct Checkout')
   assert.equal(await card.locator('.store-enquire-button').count(),1)
   await card.locator('[data-checkout-id]').click()
   const cartButton=page.locator('.store-cart-launch')
