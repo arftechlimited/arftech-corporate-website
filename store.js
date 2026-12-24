@@ -117,7 +117,7 @@ function setupMediaViewer() {
   const dialog = document.createElement("dialog");
   dialog.className = "store-media-dialog";
   dialog.setAttribute("aria-label", "Product media viewer");
-  dialog.innerHTML = '<button class="store-media-close" type="button" aria-label="Close media viewer">×</button><div class="store-media-stage"></div>';
+  dialog.innerHTML = '<button class="store-media-close" type="button" aria-label="Close media viewer">×</button><button class="store-media-nav store-media-prev" type="button" aria-label="Previous product image">‹</button><div class="store-media-stage"></div><button class="store-media-nav store-media-next" type="button" aria-label="Next product image">›</button><span class="store-media-counter" aria-live="polite"></span>';
   document.body.append(dialog);
   dialog.querySelector(".store-media-close").addEventListener("click", () => {
     closeMediaViewer();
@@ -291,6 +291,9 @@ function openMediaViewer(type, source, title) {
   if(!mediaViewer||!source)return;
   const stage=mediaViewer.querySelector(".store-media-stage"), isVideo=type==="video";
   stage.classList.toggle("is-video",isVideo);
+  mediaViewer.querySelectorAll(".store-media-nav").forEach(button => { button.hidden = true; });
+  const mediaCounter = mediaViewer.querySelector(".store-media-counter");
+  if (mediaCounter) mediaCounter.textContent = "";
   if (detailsDialog?.open) {
     reopenDetailsAfterVideo = true;
     detailsDialog.close();
@@ -326,6 +329,105 @@ function openMediaViewer(type, source, title) {
     }
   } else stage.innerHTML='<img src="'+escapeHTML(source)+'" alt="'+escapeHTML(title)+'">';
 }
+let activeCardViewerImages = [];
+let activeCardViewerIndex = 0;
+function renderCardImageViewer() {
+  if (!mediaViewer?.open || !activeCardViewerImages.length) return;
+  const stage = mediaViewer.querySelector(".store-media-stage");
+  stage.classList.remove("is-video");
+  const image = document.createElement("img");
+  image.src = activeCardViewerImages[activeCardViewerIndex];
+  image.alt = "Product image " + (activeCardViewerIndex + 1);
+  image.draggable = false;
+  stage.replaceChildren(image);
+  const counter = mediaViewer.querySelector(".store-media-counter");
+  if (counter) counter.textContent = (activeCardViewerIndex + 1) + " / " + activeCardViewerImages.length;
+  mediaViewer.querySelectorAll(".store-media-nav").forEach(button => {
+    button.hidden = activeCardViewerImages.length < 2;
+  });
+}
+function openProductImageViewer(item, selectedIndex = 0) {
+  const images = Array.isArray(item?.imageUrls)
+    ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")).map(displayImageUrl)
+    : [];
+  if (!images.length) { openProductDetails(item); return; }
+  activeCardViewerImages = images;
+  activeCardViewerIndex = Math.max(0, Math.min(images.length - 1, selectedIndex));
+  mediaViewer.querySelector(".store-media-nav").hidden = images.length < 2;
+  mediaViewer.showModal();
+  renderCardImageViewer();
+}
+function moveCardViewerImage(step) {
+  if (activeCardViewerImages.length < 2) return;
+  activeCardViewerIndex = (activeCardViewerIndex + step + activeCardViewerImages.length) % activeCardViewerImages.length;
+  renderCardImageViewer();
+}
+mediaViewer?.addEventListener("click", event => {
+  if (event.target.closest(".store-media-prev")) moveCardViewerImage(-1);
+  if (event.target.closest(".store-media-next")) moveCardViewerImage(1);
+});
+let mediaViewerSwipeStart = null;
+mediaViewer?.addEventListener("pointerdown", event => {
+  if (event.pointerType === "mouse" || !event.target.closest(".store-media-stage")) return;
+  mediaViewerSwipeStart = { x: event.clientX, y: event.clientY };
+}, { passive: true });
+mediaViewer?.addEventListener("pointerup", event => {
+  if (!mediaViewerSwipeStart) return;
+  const start = mediaViewerSwipeStart; mediaViewerSwipeStart = null;
+  const dx = event.clientX - start.x, dy = event.clientY - start.y;
+  if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.2) moveCardViewerImage(dx < 0 ? 1 : -1);
+}, { passive: true });
+mediaViewer?.addEventListener("pointercancel", () => { mediaViewerSwipeStart = null; }, { passive: true });
+let cardImageRotationTimer = null;
+function setupProductCardImageRotation() {
+  if (cardImageRotationTimer) clearInterval(cardImageRotationTimer);
+  cardImageRotationTimer = setInterval(() => {
+    if (document.visibilityState !== "visible" || mediaViewer?.open || detailsDialog?.open) return;
+    productRoot?.querySelectorAll(".store-main-media-button[data-product-images]").forEach(button => {
+      if (button.matches(":hover") || button.contains(document.activeElement)) return;
+      const rect = button.getBoundingClientRect();
+      if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) return;
+      let images = [];
+      try { images = JSON.parse(button.dataset.productImages || "[]"); } catch { return; }
+      if (images.length < 2) return;
+      const next = ((Number(button.dataset.imageIndex) || 0) + 1) % images.length;
+      const image = button.querySelector(".store-product-main-image");
+      if (!image) return;
+      image.src = images[next];
+      button.dataset.imageIndex = String(next);
+      const counter = button.querySelector(".store-product-image-counter");
+      if (counter) counter.textContent = (next + 1) + " / " + images.length;
+    });
+  }, 30000);
+}
+function setupProductCardImageGestures() {
+  let start = null;
+  productRoot?.addEventListener("pointerdown", event => {
+    const button = event.target.closest(".store-main-media-button[data-product-images]");
+    if (!button || event.pointerType === "mouse") return;
+    start = { button, x: event.clientX, y: event.clientY };
+  }, { passive: true });
+  productRoot?.addEventListener("pointerup", event => {
+    if (!start) return;
+    const current = start; start = null;
+    const dx = event.clientX - current.x, dy = event.clientY - current.y;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    let images = [];
+    try { images = JSON.parse(current.button.dataset.productImages || "[]"); } catch { return; }
+    if (images.length < 2) return;
+    const next = (Number(current.button.dataset.imageIndex || 0) + (dx < 0 ? 1 : -1) + images.length) % images.length;
+    const image = current.button.querySelector(".store-product-main-image");
+    if (!image) return;
+    image.src = images[next];
+    current.button.dataset.imageIndex = String(next);
+    const counter = current.button.querySelector(".store-product-image-counter");
+    if (counter) counter.textContent = (next + 1) + " / " + images.length;
+    current.button.dataset.swipedUntil = String(Date.now() + 500);
+  }, { passive: true });
+  productRoot?.addEventListener("pointercancel", () => { start = null; }, { passive: true });
+}
+setupProductCardImageGestures();
+
 function productDate(item) {
   const value = item.publishedAt || item.published_at || item.createdAt || item.created_at || item.updatedAt || item.updated_at;
   const time = value ? new Date(value).getTime() : 0;
@@ -423,11 +525,13 @@ function renderStore(selectedCategory = "All categories") {
         item.specifications?.freeDelivery === true || item.specifications?.free_delivery === true ||
         item.deliveryFee === 0 || item.delivery_fee === 0 ||
         item.deliveryCharge === 0 || item.delivery_charge === 0;
-      const images = Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")) : [];
-      const image = images[0] ? displayImageUrl(images[0]) : "";
+      const images = Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")).map(displayImageUrl) : [];
+      const initialImageIndex = images.length > 1 ? Math.floor(Date.now() / 30000) % images.length : 0;
+      const image = images[initialImageIndex] || "";
       return `<article class="store-product-card">
-        <button class="store-product-image store-main-media-button" type="button" data-open-product-id="${escapeHTML(item.id)}" aria-label="Open ${escapeHTML(item.name)} product details">
+        <button class="store-product-image store-main-media-button" type="button" data-open-product-id="${escapeHTML(item.id)}" data-product-images="${escapeHTML(JSON.stringify(images))}" data-image-index="${initialImageIndex}" aria-label="View ${escapeHTML(item.name)} photos">
           ${image ? '<img class="store-product-main-image" src="' + escapeHTML(image) + '" alt="' + escapeHTML(item.name) + '" loading="lazy" referrerpolicy="no-referrer">' : '<span class="store-product-image-placeholder">ARFTECH</span>'}
+          ${images.length > 1 ? '<span class="store-product-image-counter" aria-live="polite">' + (initialImageIndex + 1) + ' / ' + images.length + '</span>' : ''}
           <span class="store-product-category">${escapeHTML(item.category)}</span>
           ${isNewProduct(item) ? '<span class="store-product-new-badge">NEW</span>' : ""}
         </button>
@@ -544,10 +648,12 @@ async function loadPublicCatalogue(){
   // actions; the checkout controller and API still enforce live availability.
   storeItems = products.map(item => ({ ...item, paymentEnabled: item.paymentEnabled === true }));
   renderStore();
+  setupProductCardImageRotation();
 
   await availabilityPromise;
   const activeCategory = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
   renderStore(activeCategory);
+  setupProductCardImageRotation();
   const sharedProductId=new URLSearchParams(window.location.search).get("product");
   if(sharedProductId){const sharedProduct=storeItems.find(item=>String(item.id)===sharedProductId);if(sharedProduct){renderStore("All categories");openProductDetails(sharedProduct);}}
 }
@@ -644,8 +750,9 @@ productRoot?.addEventListener("click", (event) => {
   }
   const mainImageButton = event.target.closest("[data-open-product-id]");
   if (mainImageButton) {
+    if (Number(mainImageButton.dataset.swipedUntil) > Date.now()) return;
     const item = storeItems.find(entry => entry.id === mainImageButton.dataset.openProductId);
-    if (item) openProductDetails(item);
+    if (item) openProductImageViewer(item, Number(mainImageButton.dataset.imageIndex) || 0);
     return;
   }
   if (event.target.closest("#store-retry")) { loadPublicCatalogue(); return; }
