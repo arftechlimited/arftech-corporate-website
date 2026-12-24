@@ -775,7 +775,7 @@
 
   productRoot.addEventListener("click", event => {
     const directButton = event.target.closest("[data-checkout-direct-id]");
-    const button = directButton || event.target.closest(".store-pay-button");
+    const button = directButton || event.target.closest(".store-cart-icon-button, .store-pay-button");
     if (!button || button.disabled) return;
     event.preventDefault();
     if (!checkoutModes.available && directButton) { status("Secure checkout is reconnecting. Your product is eligible, but no order or payment can start until the checkout service confirms availability."); return; }
