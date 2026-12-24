@@ -577,7 +577,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
         );
         return { amount_kobo: amount, currency: "NGN", service_level: service.data.serviceLevel,
           provider: "ARFTECH delivery", expires_at: expiresAt.toISOString(),
-          free_delivery_eligible: eligibilityRow.all_free_shipping === true,
+          free_delivery_eligible: eligibilityRow.all_free_shipping === true || allFreeOffer,
           free_delivery_coverage: eligibilityRow.free_shipping_coverage || [] };
       });
       return res.status(200).json({ quote });
