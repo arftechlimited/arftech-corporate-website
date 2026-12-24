@@ -388,3 +388,17 @@
  .store-cart-review-heading h3{font-size:15px}
  .store-checkout-product{padding:8px 10px;margin-bottom:8px}
 }
+
+
+/* Live feedback for Store actions and add-to-basket confirmation. */
+.store-cart-feedback{position:fixed;z-index:10050;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100vw - 28px);padding:12px 16px;border:1px solid #b8dfc5;border-radius:12px;background:#103d25;color:#fff;box-shadow:0 12px 34px rgba(0,0,0,.24);font:700 12px/1.45 Manrope,sans-serif;text-align:center;opacity:0;transform:translate(-50%,12px);pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+.store-cart-feedback[hidden]{display:none!important}
+.store-cart-feedback.is-visible{opacity:1;transform:translate(-50%,0)}
+.store-cart-feedback[data-kind="warning"]{border-color:#ead39a;background:#624b16;color:#fff}
+.store-button-feedback{animation:store-button-feedback .24s ease-out}
+.store-cart-added{animation:store-basket-added .58s ease-out}
+.store-cart-launch.store-cart-updated{animation:store-cart-badge-pulse .62s ease-out}
+@keyframes store-button-feedback{0%{filter:brightness(1)}45%{filter:brightness(.86)}100%{filter:brightness(1)}}
+@keyframes store-basket-added{0%{transform:scale(1)}35%{transform:scale(1.18);background:#d9f6e3!important;box-shadow:0 0 0 5px rgba(0,166,81,.14)}100%{transform:scale(1)}}
+@keyframes store-cart-badge-pulse{0%{transform:scale(1)}35%{transform:scale(1.045);box-shadow:0 0 0 5px rgba(0,166,81,.18)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.store-cart-feedback,.store-button-feedback,.store-cart-added,.store-cart-launch.store-cart-updated{animation:none!important;transition:none!important}}

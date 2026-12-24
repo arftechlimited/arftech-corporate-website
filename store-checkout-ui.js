@@ -76,6 +76,41 @@
   cartButton.className = "store-cart-launch";
   cartButton.textContent = "Cart (0)";
   cartButton.setAttribute("aria-label", "Open shopping cart");
+  const cartFeedback = document.createElement("div");
+  cartFeedback.className = "store-cart-feedback";
+  cartFeedback.setAttribute("role", "status");
+  cartFeedback.setAttribute("aria-live", "polite");
+  cartFeedback.setAttribute("aria-atomic", "true");
+  cartFeedback.hidden = true;
+  document.body.append(cartFeedback);
+  let cartFeedbackTimer = null;
+  function showCartFeedback(message, kind = "success") {
+    cartFeedback.textContent = message;
+    cartFeedback.dataset.kind = kind;
+    cartFeedback.hidden = false;
+    cartFeedback.classList.remove("is-visible");
+    void cartFeedback.offsetWidth;
+    cartFeedback.classList.add("is-visible");
+    if (cartFeedbackTimer) clearTimeout(cartFeedbackTimer);
+    cartFeedbackTimer = setTimeout(() => {
+      cartFeedback.classList.remove("is-visible");
+      cartFeedbackTimer = setTimeout(() => { cartFeedback.hidden = true; }, 220);
+    }, 2600);
+    cartButton.classList.remove("store-cart-updated");
+    void cartButton.offsetWidth;
+    cartButton.classList.add("store-cart-updated");
+    setTimeout(() => cartButton.classList.remove("store-cart-updated"), 700);
+  }
+  // Give every Store button an immediate pressed-state response while keeping
+  // loading, success and error states in their existing action handlers.
+  document.addEventListener("click", event => {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!button || button.disabled) return;
+    button.classList.remove("store-button-feedback");
+    void button.offsetWidth;
+    button.classList.add("store-button-feedback");
+    setTimeout(() => button.classList.remove("store-button-feedback"), 260);
+  }, true);
   const storeToolbar=document.querySelector(".store-toolbar");
   if(storeToolbar)storeToolbar.append(cartButton);else productRoot.parentElement.insertBefore(cartButton,productRoot);
 
@@ -634,7 +669,13 @@
     status(activeCheckoutItems().length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
   });
   cartButton.addEventListener("click", () => {
-    if (!checkoutModes.available || !state.cart.length || state.orderId) return;
+    if (state.orderId) {
+      showPanel(state.receiptOrder ? "receipt" : "quote");
+      dialog.showModal();
+      status("You already have an order in progress. Continue reviewing that order here; a second order will not be started until it is resolved.");
+      return;
+    }
+    if (!checkoutModes.available || !state.cart.length) return;
     state.checkoutItems = null;
     state.product = state.cart[0];
     renderCart();
@@ -755,15 +796,34 @@
     }
   });
   $("[data-receipt-retry]").addEventListener("click", verifyReturnedGuestPayment);
+  function releaseCompletedOrderForNextPurchase() {
+    if (state.receiptOrder?.payment_status !== "paid") return false;
+    stopPolling();
+    state.orderId = null;
+    state.accessToken = null;
+    state.guestIdempotencyKey = null;
+    state.checkoutItems = null;
+    state.product = null;
+    state.cart = [];
+    state.walletIdempotencyKey = null;
+    state.receiptOrder = null;
+    sessionStorage.removeItem("arftech-last-store-receipt-order");
+    renderCart();
+    showPanel("cart");
+    return true;
+  }
   $("[data-receipt-close]").addEventListener("click", () => {
     stopPolling();
+    releaseCompletedOrderForNextPurchase();
     sessionStorage.removeItem("arftech-last-store-receipt-order");
     dialog.close();
   });
 
   const close = () => {
     stopPolling();
-    if (!state.orderId) {
+    if (state.receiptOrder?.payment_status === "paid") {
+      releaseCompletedOrderForNextPurchase();
+    } else if (!state.orderId) {
       state.checkoutItems = null;
       renderCart();
       showPanel("cart");
@@ -779,7 +839,13 @@
     if (!button || button.disabled) return;
     event.preventDefault();
     if (!checkoutModes.available && directButton) { status("Secure checkout is reconnecting. Your product is eligible, but no order or payment can start until the checkout service confirms availability."); return; }
-    if (state.orderId) { status("Your order is already prepared. Complete or allow that checkout to expire before starting another."); return; }
+    if (state.orderId) {
+      showPanel(state.receiptOrder ? "receipt" : "quote");
+      dialog.showModal();
+      status("Your previous order is still in progress. Continue that checkout here before starting another order.");
+      showCartFeedback("You have an order in progress. Reopen it to continue.", "warning");
+      return;
+    }
     const card = button.closest(".store-product-card");
     let pricingTiers=[];
     try{const parsed=JSON.parse(button.dataset.checkoutTiers||"[]");if(Array.isArray(parsed))pricingTiers=parsed;}catch{}
@@ -809,18 +875,25 @@
     const existing = state.cart.find(item => item.id === product.id);
     if (existing) {
       if (existing.quantity >= Math.min(product.stock, product.maximumOrder || product.stock)) {
-        status("The available stock limit for " + product.name + " has been reached.");
+        const message = "The available stock limit for " + product.name + " has been reached.";
+        status(message);
+        showCartFeedback(message, "warning");
         return;
       }
       existing.quantity += 1;
     } else {
       if (state.cart.length >= 20) {
-        status("Your cart can contain up to 20 different products. Remove an item before adding another.");
+        const message = "Your cart can contain up to 20 different products. Remove an item before adding another.";
+        status(message);
+        showCartFeedback(message, "warning");
         return;
       }
       state.cart.push({ ...product, quantity: product.minimumOrder });
     }
     renderCart();
+    button.classList.add("store-cart-added");
+    setTimeout(() => button.classList.remove("store-cart-added"), 650);
+    showCartFeedback("✓ Added to basket · " + product.name);
     status(product.name + " added to your cart.");
   });
 
