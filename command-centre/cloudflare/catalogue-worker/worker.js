@@ -36,7 +36,8 @@ const PUBLIC_PRODUCTS_SQL = `
       'dispatchPoint',l.dispatch_point,'stockQuantity',l.stock_quantity,
        'freeShipping',l.free_shipping,'freeShippingCountry',l.free_shipping_country,
        'freeShippingScope',l.free_shipping_scope,'freeShippingStates',to_jsonb(l.free_shipping_states),
-       'freeShippingLgas',l.free_shipping_lgas)
+       'freeShippingLgas',l.free_shipping_lgas,
+       'deliveryOffers',l.delivery_offers)
       ORDER BY l.state,l.city,l.stock_location)
       FROM public.catalogue_product_locations l
       WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),
