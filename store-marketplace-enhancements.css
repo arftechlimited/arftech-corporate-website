@@ -1512,3 +1512,36 @@
 }
 .store-product-inline-links .store-details-button:hover,
 .store-product-inline-links .store-enquire-button:hover{color:#005f32;background:transparent}
+
+/* Final product media and free-delivery alignment refinement.
+   Keep the complete product visible; align the delivery label beside WhatsApp. */
+.store-product-image{
+  min-height:190px!important;height:clamp(190px,24vw,250px)!important;
+  padding:10px!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;background:#f1f4ef!important;
+}
+.store-product-image .store-product-main-image{
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;object-fit:contain!important;
+  object-position:center!important;padding:0!important;transform:none!important;
+}
+.store-product-inline-links{display:flex!important;flex-flow:row wrap!important;align-items:center!important;gap:8px!important}
+.store-product-inline-links .store-product-whatsapp{
+  display:inline-grid!important;place-items:center!important;width:34px!important;height:34px!important;
+  min-height:34px!important;flex:0 0 34px!important;margin:0!important;vertical-align:middle!important;
+}
+.store-product-inline-links .store-free-delivery{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  min-height:26px!important;margin:0!important;padding:5px 8px!important;
+  border:1px solid #b9dfc7!important;border-radius:7px!important;background:#eff8f2!important;
+  color:#176b3a!important;font-size:9px!important;font-weight:800!important;
+  line-height:1!important;white-space:nowrap!important;vertical-align:middle!important;
+}
+@media(max-width:640px){
+  .store-product-image{min-height:150px!important;height:clamp(150px,43vw,190px)!important;padding:8px!important}
+  .store-product-inline-links{gap:6px!important}
+  .store-product-inline-links .store-free-delivery{min-height:25px!important;padding:5px 7px!important;font-size:8px!important}
+}
+@media(max-width:359px){
+  .store-product-image{min-height:160px!important;height:clamp(160px,52vw,190px)!important}
+}
