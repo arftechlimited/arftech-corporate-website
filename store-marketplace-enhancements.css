@@ -1545,3 +1545,53 @@
 @media(max-width:359px){
   .store-product-image{min-height:160px!important;height:clamp(160px,52vw,190px)!important}
 }
+
+
+/* Compact product actions: price stays in place; basket, checkout and share sit below it. */
+.store-product-actions{
+  display:grid!important;
+  grid-template-columns:42px minmax(0,1fr) 38px!important;
+  align-items:center!important;
+  gap:7px!important;
+  width:100%!important;
+}
+.store-product-actions .store-cart-icon-button{
+  display:inline-grid!important;
+  width:40px!important;height:40px!important;min-height:40px!important;
+  place-items:center!important;padding:0!important;margin:0!important;
+  border:1px solid #dce8df!important;border-radius:10px!important;
+  background:#f2f8f4!important;color:#087b43!important;cursor:pointer!important;
+}
+.store-product-actions .store-cart-icon-button svg{
+  width:22px!important;height:22px!important;fill:none!important;
+  stroke:currentColor!important;stroke-width:1.8!important;
+  stroke-linecap:round!important;stroke-linejoin:round!important;
+}
+.store-product-actions .store-pay-button.store-direct-pay-button{
+  width:100%!important;min-width:0!important;min-height:40px!important;
+  padding:7px 10px!important;border-radius:9px!important;
+  font-size:11px!important;white-space:nowrap!important;
+}
+.store-product-actions .store-product-share-button{
+  display:inline-grid!important;width:38px!important;height:38px!important;
+  min-height:38px!important;place-items:center!important;padding:0!important;
+  margin:0!important;border:1px solid #e2ebe4!important;border-radius:50%!important;
+  background:#fff!important;color:#278354!important;
+}
+.store-product-actions .store-product-share-button svg{
+  width:17px!important;height:17px!important;fill:none!important;
+  stroke:currentColor!important;stroke-width:1.7!important;
+}
+.store-product-share-footer{display:none!important}
+@media(max-width:640px){
+  .store-product-bottom{gap:4px!important;padding-top:5px!important}
+  .store-product-actions{grid-template-columns:34px minmax(0,1fr) 32px!important;gap:5px!important}
+  .store-product-actions .store-cart-icon-button{width:33px!important;height:33px!important;min-height:33px!important;border-radius:8px!important}
+  .store-product-actions .store-cart-icon-button svg{width:19px!important;height:19px!important}
+  .store-product-actions .store-pay-button.store-direct-pay-button{min-height:33px!important;padding:5px 6px!important;font-size:9px!important}
+  .store-product-actions .store-product-share-button{width:31px!important;height:31px!important;min-height:31px!important}
+  .store-product-actions .store-product-share-button svg{width:15px!important;height:15px!important}
+}
+@media(max-width:359px){
+  .store-product-actions{grid-template-columns:36px minmax(0,1fr) 34px!important}
+}
