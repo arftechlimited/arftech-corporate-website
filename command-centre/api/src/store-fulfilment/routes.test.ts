@@ -476,6 +476,16 @@ test("staff may submit a zero delivery quote for backend verification of free-sh
     },
   });
   await withServer(router, async base => {
+    const paidAsFree = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({checkoutType:"customer",amountNaira:"10",provider:"ARFTECH",service:"Free shipping",eta:"2 business days",etaEvidence:"verified carrier confirmation"}),
+    });
+    assert.equal(paidAsFree.status,400);
+    const freeAsPaid = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({checkoutType:"customer",amountNaira:"0",provider:"ARFTECH",service:"Normal delivery"}),
+    });
+    assert.equal(freeAsPaid.status,400);
     const response = await fetch(base + "/api/store-fulfilment/orders/" + orderId + "/delivery-quote", {
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({checkoutType:"customer",amountNaira:"0",provider:"ARFTECH",service:"Free shipping"}),
