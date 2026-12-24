@@ -254,7 +254,7 @@ test("ordinary staff cannot create a dispatch location with free shipping", asyn
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ state: "FCT", city: "Zuba", stockLocation: "Zuba warehouse",
         dispatchPoint: "Zuba depot", unitPrice: "1000.00", stockQuantity: 5,
-        isActive: true, freeShipping: true }),
+        isActive: true, freeShipping: true, freeShippingScope: "country" }),
     });
     assert.equal(response.status, 403);
     assert.equal(app.transactions(), 0);
@@ -278,7 +278,7 @@ test("free-shipping location updates fail closed when the database transaction f
   try {
     const response = await fetch(app.url + "/catalogue/products/fe243086-6608-4e72-8be0-0b8d09e9af28/locations/33333333-3333-4333-8333-333333333333", {
       method: "PATCH", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ freeShipping: true }),
+      body: JSON.stringify({ freeShipping: true, freeShippingCountry: "Nigeria", freeShippingScope: "country" }),
     });
     assert.equal(response.status, 503);
     assert.equal(app.transactions(), 1);
