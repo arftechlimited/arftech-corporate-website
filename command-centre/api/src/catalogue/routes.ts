@@ -395,7 +395,6 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         const actor = await tx.query<{ id: string }>(
           `SELECT u.id FROM platform_users u JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
            WHERE u.identity_subject=$2 AND u.is_active=true AND m.membership_status='active'
-             AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='super_admin')
            LIMIT 1 FOR SHARE OF u,m`, [principal.organisationId, principal.subject]);
         const actorId = actor.rows[0]?.id;
         if (!actorId) throw new Error("catalogue_permission_denied");
