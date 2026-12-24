@@ -291,6 +291,9 @@ function openMediaViewer(type, source, title) {
   if(!mediaViewer||!source)return;
   const stage=mediaViewer.querySelector(".store-media-stage"), isVideo=type==="video";
   stage.classList.toggle("is-video",isVideo);
+  mediaViewer.querySelectorAll(".store-media-nav").forEach(button => { button.hidden = true; });
+  const mediaCounter = mediaViewer.querySelector(".store-media-counter");
+  if (mediaCounter) mediaCounter.textContent = "";
   if (detailsDialog?.open) {
     reopenDetailsAfterVideo = true;
     detailsDialog.close();
@@ -363,6 +366,18 @@ mediaViewer?.addEventListener("click", event => {
   if (event.target.closest(".store-media-prev")) moveCardViewerImage(-1);
   if (event.target.closest(".store-media-next")) moveCardViewerImage(1);
 });
+let mediaViewerSwipeStart = null;
+mediaViewer?.addEventListener("pointerdown", event => {
+  if (event.pointerType === "mouse" || !event.target.closest(".store-media-stage")) return;
+  mediaViewerSwipeStart = { x: event.clientX, y: event.clientY };
+}, { passive: true });
+mediaViewer?.addEventListener("pointerup", event => {
+  if (!mediaViewerSwipeStart) return;
+  const start = mediaViewerSwipeStart; mediaViewerSwipeStart = null;
+  const dx = event.clientX - start.x, dy = event.clientY - start.y;
+  if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.2) moveCardViewerImage(dx < 0 ? 1 : -1);
+}, { passive: true });
+mediaViewer?.addEventListener("pointercancel", () => { mediaViewerSwipeStart = null; }, { passive: true });
 let cardImageRotationTimer = null;
 function setupProductCardImageRotation() {
   if (cardImageRotationTimer) clearInterval(cardImageRotationTimer);
