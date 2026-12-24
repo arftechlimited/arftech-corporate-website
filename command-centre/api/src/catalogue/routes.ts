@@ -593,7 +593,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     freeShippingCountry: z.string().trim().min(2).max(100).default("Nigeria"),
     freeShippingScope: z.enum(["none","country","states","lgas"]).default("none"),
     freeShippingStates: z.array(z.string().trim().min(2).max(100)).max(37).default([]),
-    freeShippingLgas: z.record(z.array(z.string().trim().min(1).max(100))).default({}),
+    freeShippingLgas: z.record(z.string(), z.array(z.string().trim().min(1).max(100))).default({}),
   });
   function freeShippingCoverageError(value: {
     freeShipping?: boolean; freeShippingScope?: string;
