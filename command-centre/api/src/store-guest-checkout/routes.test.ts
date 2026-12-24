@@ -251,7 +251,7 @@ test("fully free-shipping guest orders receive a zero quote from trusted reserva
             delivery_state: "FCT", delivery_city: "Zuba", delivery_quote_status: "pending",
             payment_status: "pending", subtotal_kobo: 2500 }] };
         }
-        if (sql.includes("bool_and(r.location_snapshot")) {
+        if (sql.includes("bool_and(")) {
           return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: true }] };
         }
         if (sql.includes("UPDATE public.store_guest_orders")) return { rows: [] };
@@ -353,7 +353,7 @@ test("zero delivery quote acceptance revalidates every reservation free-shipping
         }
         if (sql.includes("JOIN public.catalogue_checkout_stock_reservations")) return { rows: [{ id: "reservation-1" }] };
         if (sql.includes("count(*)")) return { rows: [{ count: 1 }] };
-        if (sql.includes("bool_and(r.location_snapshot")) {
+        if (sql.includes("bool_and(")) {
           return { rows: [{ item_count: 1, active_reservation_count: 1, all_free_shipping: false }] };
         }
         throw new Error("zero_quote_must_not_be_accepted");

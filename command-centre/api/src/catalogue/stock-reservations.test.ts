@@ -29,8 +29,8 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", loc
           const match=priceTiers.filter((tier:any)=>tier.minimum_quantity<=quantity&&(tier.maximum_quantity==null||tier.maximum_quantity>=quantity)).sort((a:any,b:any)=>b.minimum_quantity-a.minimum_quantity)[0];
           return { rows: match ? [{ unit_price: match.unit_price }] : [] };
         }
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE product_id=$1::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: dispatchState, city: dispatchCity, stock_location: dispatchCity + " Warehouse", dispatch_point: dispatchPoint, free_shipping: dispatchFreeShipping }] };
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: explicitLocationState, city: explicitLocationCity, stock_location: explicitLocationCity === "Zuba" ? "Zuba Warehouse" : "Warehouse A", dispatch_point: explicitDispatchPoint, free_shipping: explicitFreeShipping }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE product_id=$1::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: dispatchState, city: dispatchCity, stock_location: dispatchCity + " Warehouse", dispatch_point: dispatchPoint, free_shipping: dispatchFreeShipping, free_shipping_country: "Nigeria", free_shipping_scope: dispatchFreeShipping ? "country" : "none", free_shipping_states: [], free_shipping_lgas: {} }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: explicitLocationState, city: explicitLocationCity, stock_location: explicitLocationCity === "Zuba" ? "Zuba Warehouse" : "Warehouse A", dispatch_point: explicitDispatchPoint, free_shipping: explicitFreeShipping, free_shipping_country: "Nigeria", free_shipping_scope: explicitFreeShipping ? "country" : "none", free_shipping_states: [], free_shipping_lgas: {} }] };
         if (sql.includes("UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2")) { locationStock -= Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_product_locations") && sql.includes("SET stock_quantity=stock_quantity+$2")) { locationStock += Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_checkout_stock_reservations") && sql.includes("RETURNING quantity")) {
@@ -244,7 +244,7 @@ test("public Store location feed requires the private stock-service secret and r
       return { rows: [{
         id: locationId, state: "FCT", city: "Zuba",
         stock_location: "Zuba Warehouse", dispatch_point: "Zuba depot",
-        unit_price: "1250.00", stock_quantity: 4, free_shipping: true,
+        unit_price: "1250.00", stock_quantity: 4, free_shipping: true, free_shipping_country: "Nigeria", free_shipping_scope: "country", free_shipping_states: [], free_shipping_lgas: {},
       }] };
     },
     transaction: async () => { throw new Error("not_used"); },
