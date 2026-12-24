@@ -994,7 +994,7 @@
       const result = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId));
       const order = result.order || {};
       const subtotal = Number(order.subtotal_kobo || 0);
-      const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider };
+      const quote = { status: order.delivery_quote_status, amount_kobo: order.delivery_quote_amount_kobo, provider: order.delivery_quote_provider, free_delivery_coverage: Array.isArray(order.free_delivery_coverage) ? order.free_delivery_coverage : [] };
       if (quote.status === "quoted" && Number.isSafeInteger(Number(quote.amount_kobo)) && Number(quote.amount_kobo) >= 0) {
         const quoteExpiry = order.delivery_quote_expires_at ? Date.parse(order.delivery_quote_expires_at) : 0;
         if (!Number.isFinite(quoteExpiry) || quoteExpiry <= Date.now()) {
@@ -1013,9 +1013,18 @@
         $("[data-order-totals]").innerHTML = "<div><span>Product subtotal</span><strong>" + money(subtotal) + "</strong></div>" + deliveryRows + "<div class='total'><span>Final total</span><strong>" + money(subtotal + Number(quote.amount_kobo)) + "</strong></div>";
         const deliveryOptions = $("[data-quote-panel] .store-checkout-delivery-options");
         if (deliveryOptions) deliveryOptions.hidden = freeShipping;
+        const coverageLabels = (quote.free_delivery_coverage || []).map(coverage => {
+          if (coverage.scope === "country") return "all of " + (coverage.country || "Nigeria");
+          if (coverage.scope === "states") return (coverage.states || []).join(", ");
+          if (coverage.scope === "lgas") return Object.entries(coverage.lgas || {}).map(([state, lgas]) => state + " (" + lgas.join(", ") + ")").join("; ");
+          return "";
+        }).filter(Boolean);
+        const coverageText = [...new Set(coverageLabels)].join("; ");
         $("[data-quote-status]").textContent = freeShipping
-          ? "This order qualifies for ARFTECH free shipping. No delivery fee applies; only your delivery information is required."
-          : "Delivery charge confirmed. Review the final total and accept before continuing.";
+          ? "Free delivery applies to this order within " + (coverageText || "the configured coverage area") + ". No delivery fee applies; only your delivery information is required."
+          : (coverageText
+            ? "Free delivery for this product is limited to " + coverageText + ". Your delivery address is outside that coverage, so the applicable paid delivery charge applies."
+            : "This order is not eligible for free delivery at the delivery address provided. The applicable paid delivery charge applies.") + " Review the final total and accept before continuing.";
         $("[data-accept-quote]").textContent = "Confirm delivery total ↗";
         $("[data-accept-quote]").hidden = false;
         status("Your delivery quote is ready for review.");
