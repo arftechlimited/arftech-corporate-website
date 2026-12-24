@@ -703,11 +703,10 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     if (!parsed.success || Object.keys(parsed.data || {}).length === 0) {
       res.status(400).json({ error: "invalid_product_location_update", details: parsed.success ? undefined : parsed.error.flatten() }); return;
     }
-    if (parsed.data.freeShipping !== undefined) {
-      if (!principal.roles.includes("super_admin")) {
-        res.status(403).json({ error: "free_shipping_entitlement_requires_super_admin" }); return;
-      }
-
+    const freeShippingConfigTouched = ["freeShipping","freeShippingCountry","freeShippingScope","freeShippingStates","freeShippingLgas"]
+      .some(key => Object.prototype.hasOwnProperty.call(parsed.data, key));
+    if (freeShippingConfigTouched && !principal.roles.includes("super_admin")) {
+      res.status(403).json({ error: "free_shipping_entitlement_requires_super_admin" }); return;
     }
     try {
       const location = await db.transaction(async tx => {
@@ -722,7 +721,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         if (!found.rows[0]) throw new Error("product_location_not_found");
         const input = parsed.data;
         let entitlementActorId: string | null = null;
-        if (input.freeShipping !== undefined) {
+        if (freeShippingConfigTouched) {
           const actor = await tx.query<{ id: string }>(
             `SELECT u.id FROM platform_users u
              JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=$1::uuid
@@ -769,14 +768,14 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
             input.freeShippingLgas === undefined ? null : JSON.stringify(input.freeShippingLgas)]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_not_found");
-        if (input.freeShipping !== undefined && entitlementActorId) {
+        if (freeShippingConfigTouched && entitlementActorId) {
           await tx.query(
             `INSERT INTO audit_events
              (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
              VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.location_free_shipping_updated',
                'catalogue_product_location',$4,'success',$5,$6::jsonb)`,
             [randomUUID(), principal.organisationId, entitlementActorId, row.id, randomUUID(),
-              JSON.stringify({ productId, locationId, freeShipping: row.free_shipping === true })]);
+              JSON.stringify({ productId, locationId, freeShipping: row.free_shipping === true, freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope, freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {} })]);
         }
         return {
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
