@@ -135,6 +135,11 @@ test("returns only the public catalogue projection and closes the client", async
         stock_quantity: 3,
         customer_minimum_order: 2,
         customer_maximum_order: 8,
+        quantity_pricing_enabled: true,
+        pricing_tiers: [
+          { minimumQuantity: 11, maximumQuantity: 50, unitPrice: "4300.00" },
+          { minimumQuantity: 1, maximumQuantity: 10, unitPrice: "4700.00" }
+        ],
         dispatch_locations: [
           { state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
             dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2 }
@@ -167,6 +172,13 @@ test("returns only the public catalogue projection and closes the client", async
   assert.equal(body.products[0].availability, "in_stock");
   assert.equal(body.products[0].customerMinimumOrder, 2);
   assert.equal(body.products[0].customerMaximumOrder, 8);
+  assert.equal(body.products[0].quantityPricingEnabled, true);
+  assert.deepEqual(body.products[0].pricingTiers, [
+    { minimumQuantity: 11, maximumQuantity: 50, unitPrice: 4300 },
+    { minimumQuantity: 1, maximumQuantity: 10, unitPrice: 4700 }
+  ]);
+  assert.match(sqlSeen, /catalogue_product_price_tiers/);
+  assert.match(sqlSeen, /t\.is_active=true/);
   assert.deepEqual(body.products[0].dispatchLocations, [{
     state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
     dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2
