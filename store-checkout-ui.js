@@ -630,7 +630,7 @@
       item.quantity -= 1;
     }
     renderCart();
-    status(state.cart.length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
+    status(activeCheckoutItems().length ? "Cart updated. Review quantities before continuing." : "Your cart is empty. Add products from the catalogue.");
   });
   cartButton.addEventListener("click", () => {
     if (!checkoutModes.available || !state.cart.length || state.orderId) return;
@@ -861,7 +861,9 @@
   $("[data-guest-normal]").addEventListener("click", () => requestAutomaticDeliveryQuote("normal", "guest"));
 
   $("[data-continue-checkout]").addEventListener("click", () => {
-    if (!activeCheckoutItems().length || state.orderId) return;
+    const button = $("[data-continue-checkout]");
+    if (!activeCheckoutItems().length || state.orderId || button.disabled) return;
+    button.disabled = true;
     void beginSavedAddressCheckout();
   });
 
@@ -875,18 +877,23 @@
     $("[data-quote-status]").textContent="Loading your saved delivery address…";
     if (!await prefillCheckoutFromSavedAddress()) {
       $("[data-quote-status]").textContent="Checkout is paused. Update your shipping address from the catalogue, then select Checkout again.";
+      $("[data-continue-checkout]").disabled = false;
       return;
     }
     sessionStorage.removeItem("arftech-last-store-receipt-order");
     const items=activeCheckoutItems();
     if (!items.length || items.some(item=>!/^[0-9a-f-]{36}$/i.test(item.id)||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>100000000)) {
-      status("Your cart is empty or contains an invalid product or quantity."); return;
+      status("Your cart is empty or contains an invalid product or quantity.");
+      $("[data-continue-checkout]").disabled = false;
+      return;
     }
     const a=state.savedShippingAddress;
     const customer={fullName:String(a.shipping_recipient_name??a.recipient??"").trim(),phone:String(a.shipping_phone_number??a.phone??"").trim(),email:String(a.email??"").trim()};
     const fulfilment={method:"delivery",address:String(a.shipping_address_line1??a.line1??"").trim(),city:String(a.shipping_city??a.city??"").trim(),state:String(a.shipping_state??a.state??"").trim(),lga:String(a.shipping_lga??a.lga??"").trim(),postcode:String(a.shipping_postal_code??a.postalCode??"").trim(),deliveryNote:String(a.shipping_delivery_note??a.deliveryNote??"").trim()};
     if (!customer.fullName||!customer.phone||!customer.email||!fulfilment.address||!fulfilment.city||!fulfilment.state||!fulfilment.lga) {
-      status("Your saved shipping address is incomplete. Update it from the catalogue. No order was created.");return;
+      status("Your saved shipping address is incomplete. Update it from the catalogue. No order was created.");
+      $("[data-continue-checkout]").disabled = false;
+      return;
     }
     status("Preparing your order using your saved shipping address…");
     try {
@@ -902,6 +909,7 @@
     } catch(error) {
       status(error.message||"We could not prepare this order. No payment was taken.");
       $("[data-quote-status]").textContent="Order preparation failed. Retry Checkout; no payment was started.";
+      $("[data-continue-checkout]").disabled = false;
     }
   }
   $("[data-checkout-edit-address]").addEventListener("click",()=>{dialog.close();addressButton.click();});
