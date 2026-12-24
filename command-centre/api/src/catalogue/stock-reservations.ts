@@ -156,7 +156,8 @@ export function createCatalogueStockReservationRouter(
           let locationSnapshot: Record<string,unknown>|null = null;
           if (input.locationId) {
             const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string;free_shipping:boolean;free_shipping_country:string;free_shipping_scope:string;free_shipping_states:string[];free_shipping_lgas:Record<string,string[]>}>(
-              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping
+              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping,
+                free_shipping_country,free_shipping_scope,free_shipping_states,free_shipping_lgas
                FROM public.catalogue_product_locations
                WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true FOR UPDATE`,[input.locationId,input.productId]);
             const location = foundLocation.rows[0];
@@ -169,7 +170,8 @@ export function createCatalogueStockReservationRouter(
             // Restricting this query to Zuba/Gwagwalada made valid non-FCT products
             // impossible to purchase even when their own locations had available stock.
             const foundLocation = await tx.query<{id:string;unit_price:string;stock_quantity:number;state:string;city:string;stock_location:string;dispatch_point:string;free_shipping:boolean;free_shipping_country:string;free_shipping_scope:string;free_shipping_states:string[];free_shipping_lgas:Record<string,string[]>}>(
-              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping
+              `SELECT id,unit_price::text AS unit_price,stock_quantity,state,city,stock_location,dispatch_point,free_shipping,
+                free_shipping_country,free_shipping_scope,free_shipping_states,free_shipping_lgas
                FROM public.catalogue_product_locations
                WHERE product_id=$1::uuid AND is_active=true
                  AND stock_quantity > 0
