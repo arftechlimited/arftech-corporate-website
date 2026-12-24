@@ -481,6 +481,8 @@ test('browser E2E: guest saves a reusable shipping address and checkout shows th
   })
   await page.locator('[data-checkout-id="88888888-8888-4888-8888-888888888888"]').click()
   await page.locator('.store-cart-launch').click()
+  await page.locator('[data-continue-checkout]').click()
+  await page.locator('[data-quote-panel]').waitFor({state:'visible'})
   await page.locator('[data-checkout-address-summary]').waitFor({state:'visible'})
   assert.match(await page.locator('[data-checkout-address-text]').innerText(),/Guest E2E.*12 Guest Road/)
   assert.equal(await page.locator('[data-guest-form]').count(),0)
