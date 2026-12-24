@@ -411,7 +411,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
     try {
       const found = await database.query<Record<string, unknown>>(
         `SELECT o.id,o.order_number,o.subtotal_kobo,o.delivery_total_kobo,o.grand_total_kobo,
-                o.delivery_quote_status,o.delivery_quote_amount_kobo,o.delivery_quote_provider,o.delivery_quote_window,
+                o.delivery_quote_status,o.delivery_quote_amount_kobo,o.delivery_quote_provider,o.delivery_quote_service_level,o.delivery_quote_window,
                 o.delivery_quote_expires_at,o.payment_status,o.stock_commit_status,o.status,
                 o.paystack_reference,o.paystack_amount_kobo,o.paystack_fees_kobo,o.paystack_paid_at,
                 o.created_at,
