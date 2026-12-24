@@ -212,8 +212,11 @@ function openProductDetails(item) {
   ) : "";
   const attributeLabels = [
     ["brand","Brand"],["productType","Product type"],["variant","Variant / model"],
-    ["material","Material / composition"],["colour","Colour"],["manufacturer","Manufacturer"],
-    ["countryOfOrigin","Country of origin"],["capacityOrDimensions","Capacity / dimensions"],["gtin","Barcode / GTIN"]
+    ["material","Material"],["colour","Colour"],["manufacturer","Manufacturer"],
+    ["countryManufactured","Country manufactured"],["countryOfOrigin","Country of origin"],["distributedBy","Distributed by"],
+    ["ingredients","Ingredients / composition"],["ageSuitability","Age suitability"],["ageDetails","Age details"],
+    ["expiryOrShelfLife","Expiry / shelf life"],["storageInstructions","Storage instructions"],["warnings","Warnings / precautions"],
+    ["certification","Registration / certification"],["capacityOrDimensions","Capacity / dimensions"],["gtin","Barcode / GTIN"]
   ];
   const attributeRows = attributeLabels
     .filter(([key]) => specs[key] != null && String(specs[key]).trim() !== "")
