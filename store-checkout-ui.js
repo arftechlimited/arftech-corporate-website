@@ -610,6 +610,7 @@
     $("[data-checkout-product]").innerHTML = lines
       ? lines + '<div class="store-cart-line store-cart-subtotal"><strong>Cart subtotal</strong><strong>' + money(subtotal) + '</strong></div>'
       : "Your cart is empty.";
+    $("[data-continue-checkout]").disabled = !checkoutItems.length || Boolean(state.orderId);
   }
   dialog.addEventListener("click", event => {
     const plus = event.target.closest("[data-cart-plus]");
@@ -793,8 +794,7 @@
     }
     if (product.stock < product.minimumOrder) { status("This product does not currently have enough stock to meet its minimum order of " + product.minimumOrder + "."); return; }
     if (directButton) {
-      state.checkoutItems = null;
-      state.cart = [{ ...product, quantity: product.minimumOrder }];
+      state.checkoutItems = [{ ...product, quantity: product.minimumOrder }];
       state.product = product;
       renderCart();
       showPanel("cart");
