@@ -310,7 +310,6 @@ function openMediaViewer(type, source, title) {
       video.setAttribute("playsinline","");
       video.setAttribute("preload","metadata");
       video.setAttribute("controls","");
-      video.setAttribute("playsinline","");
       // Playback starts only after the customer presses the native play control.
       video.setAttribute("aria-label",title+" demonstration video");
       video.src=source;
@@ -319,7 +318,6 @@ function openMediaViewer(type, source, title) {
         const note=document.createElement("p");note.className="store-video-error";note.textContent="This demonstration video could not be loaded.";stage.replaceChildren(note);
       },{once:true});
       stage.replaceChildren(video);
-      video.play().catch(()=>{});
     }
   } else stage.innerHTML='<img src="'+escapeHTML(source)+'" alt="'+escapeHTML(title)+'">';
 }
