@@ -47,8 +47,17 @@
       '<label>Pack unit<input name="attr_packUnit" maxlength="60" placeholder="e.g. bottles, sachets, pieces"></label>' +
       '<label>Material / composition<input name="attr_material" maxlength="240" placeholder="e.g. ceramic"></label>' +
       '<label>Colour<input name="attr_colour" maxlength="80"></label>' +
-      '<label>Manufacturer<input name="attr_manufacturer" maxlength="160"></label>' +
-      '<label>Country of origin<input name="attr_countryOfOrigin" maxlength="100"></label>' +
+      '<label>Manufacturer<input name="attr_manufacturer" maxlength="160" placeholder="Official manufacturer name"></label>' +
+      '<label>Country manufactured<input name="attr_countryManufactured" maxlength="100" placeholder="Where it was made"></label>' +
+      '<label>Country of origin<input name="attr_countryOfOrigin" maxlength="100" placeholder="If different from manufacturing country"></label>' +
+      '<label>Distributed by<input name="attr_distributedBy" maxlength="180" placeholder="Distributor or local representative"></label>' +
+      '<label>Ingredients / composition<input name="attr_ingredients" maxlength="2000" placeholder="As stated on the official label; if applicable"></label>' +
+      '<label>Age suitability<select name="attr_ageSuitability"><option value="">Not specified / not applicable</option><option value="Adults">Adults</option><option value="Children">Children</option><option value="Adults and children">Adults and children</option><option value="All ages">All ages</option><option value="Age-restricted — see label">Age-restricted — see label</option></select></label>' +
+      '<label>Age details<input name="attr_ageDetails" maxlength="160" placeholder="e.g. 12 years and above, if stated"></label>' +
+      '<label>Expiry / shelf life<input name="attr_expiryOrShelfLife" maxlength="160" placeholder="If applicable and confirmed"></label>' +
+      '<label>Storage instructions<input name="attr_storageInstructions" maxlength="500" placeholder="Follow the product label"></label>' +
+      '<label>Warnings / precautions<input name="attr_warnings" maxlength="1000" placeholder="If applicable; use verified label wording"></label>' +
+      '<label>Registration / certification<input name="attr_certification" maxlength="300" placeholder="Only verified registration or certification details"></label>' +
       '<label>Capacity / dimensions<input name="attr_capacityOrDimensions" maxlength="160" placeholder="e.g. 330 ml capacity or 20 × 10 cm"></label>' +
       '<label>Barcode / GTIN<input name="attr_gtin" maxlength="32" placeholder="If available"></label>' +
       '</div><small class="catalogue-field-help">Weight and volume are separate. For example, a 50 ml roll-on uses net volume; a 25 kg bag uses net weight. Pack quantity describes how many individual units are included.</small></div>';
@@ -82,7 +91,7 @@
     }
     const maxOrder=String(form.elements.customerMaximumOrder?.value||"").trim();
     if(maxOrder) result.customerMaximumOrder=Math.max(1,Math.trunc(Number(maxOrder))); else delete result.customerMaximumOrder;
-     const attributeNames = ["brand","productType","variant","netWeightValue","netWeightUnit","netVolumeValue","netVolumeUnit","packQuantity","packUnit","material","colour","manufacturer","countryOfOrigin","capacityOrDimensions","gtin"];
+     const attributeNames = ["brand","productType","variant","netWeightValue","netWeightUnit","netVolumeValue","netVolumeUnit","packQuantity","packUnit","material","colour","manufacturer","countryManufactured","countryOfOrigin","distributedBy","ingredients","ageSuitability","ageDetails","expiryOrShelfLife","storageInstructions","warnings","certification","capacityOrDimensions","gtin"];
     for (const name of attributeNames) {
       const input = form.elements["attr_" + name];
       if (!input) continue;
