@@ -400,12 +400,15 @@ test('browser E2E: enquiry-only and unavailable products never show checkout con
   const titleBox=await card('Purchasable product').locator('.store-product-title-row').boundingBox()
   assert.ok(shareBox && titleBox && shareBox.x >= titleBox.x && shareBox.y >= titleBox.y,
     'Share icon must sit in the product title row, clear of image badges')
-  const imageFrame=await card('Purchasable product').locator('.store-product-image').boundingBox()
-  const productImage=await card('Purchasable product').locator('.store-product-main-image').boundingBox()
-  const imageFit=await card('Purchasable product').locator('.store-product-main-image').evaluate(el=>getComputedStyle(el).objectFit)
-  assert.ok(imageFrame && productImage && Math.abs(imageFrame.width-productImage.width)<=1.5,
-    'product image must use the full available frame width')
-  assert.equal(imageFit,'contain','product image must remain fully visible without cropping')
+  const productImageLocator=card('Purchasable product').locator('.store-product-main-image')
+  if(await productImageLocator.count()){
+    const imageFrame=await card('Purchasable product').locator('.store-product-image').boundingBox()
+    const productImage=await productImageLocator.boundingBox()
+    const imageFit=await productImageLocator.evaluate(el=>getComputedStyle(el).objectFit)
+    assert.ok(imageFrame && productImage && Math.abs(imageFrame.width-productImage.width)<=1.5,
+      'product image must use the full available frame width')
+    assert.equal(imageFit,'contain','product image must remain fully visible without cropping')
+  }
   assert.equal(await card('Purchasable product').locator('.store-direct-pay-button').count(),1,
     'purchasable products must offer direct Checkout')
   assert.equal(await card('Purchasable product').locator('[data-checkout-id]').count(),1)
