@@ -307,7 +307,8 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           }
           const result = await tx.query<{
             id: string; name: string; specifications: Record<string, unknown> | null; unit_price: string; stock_quantity: number;
-            location_id: string; state: string; city: string; stock_location: string; dispatch_point: string; free_shipping:boolean;\n            free_shipping_country:string; free_shipping_scope:string; free_shipping_states:string[]; free_shipping_lgas:Record<string,string[]>;
+            location_id: string; state: string; city: string; stock_location: string; dispatch_point: string; free_shipping:boolean;
+            free_shipping_country:string; free_shipping_scope:string; free_shipping_states:string[]; free_shipping_lgas:Record<string,string[]>;
           }>(
             `SELECT p.id,p.name,p.specifications,l.unit_price::text AS unit_price,l.stock_quantity,
                     l.id AS location_id,l.state,l.city,l.stock_location,l.dispatch_point,l.free_shipping,\n                     l.free_shipping_country,l.free_shipping_scope,l.free_shipping_states,l.free_shipping_lgas
