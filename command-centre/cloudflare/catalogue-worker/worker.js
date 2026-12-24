@@ -22,6 +22,15 @@ const PUBLIC_PRODUCTS_SQL = `
     p.stock_quantity,
     p.customer_minimum_order,
     p.customer_maximum_order,
+    p.quantity_pricing_enabled,
+    COALESCE((SELECT jsonb_agg(jsonb_build_object(
+      'minimumQuantity',t.minimum_quantity,
+      'maximumQuantity',t.maximum_quantity,
+      'unitPrice',t.unit_price::text)
+      ORDER BY t.minimum_quantity DESC)
+      FROM public.catalogue_product_price_tiers t
+      WHERE t.product_id=p.id AND t.is_active=true),
+      '[]'::jsonb) AS pricing_tiers,
     COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'state',l.state,'city',l.city,'stockLocation',l.stock_location,
       'dispatchPoint',l.dispatch_point,'stockQuantity',l.stock_quantity)
@@ -74,6 +83,12 @@ function productFromRow(row) {
     availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock",
     customerMinimumOrder: row.customer_minimum_order == null ? null : Number(row.customer_minimum_order),
     customerMaximumOrder: row.customer_maximum_order == null ? null : Number(row.customer_maximum_order),
+    quantityPricingEnabled: row.quantity_pricing_enabled === true,
+    pricingTiers: Array.isArray(row.pricing_tiers) ? row.pricing_tiers.map(tier => ({
+      minimumQuantity: Number(tier.minimumQuantity),
+      maximumQuantity: tier.maximumQuantity == null ? null : Number(tier.maximumQuantity),
+      unitPrice: Number(tier.unitPrice)
+    })) : [],
     dispatchLocations: Array.isArray(row.dispatch_locations) ? row.dispatch_locations : [],
     verified: row.verified,
     paymentEnabled: row.payment_enabled,
