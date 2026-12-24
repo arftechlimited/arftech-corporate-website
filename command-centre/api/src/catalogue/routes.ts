@@ -594,7 +594,30 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     freeShippingScope: z.enum(["none","country","states","lgas"]).default("none"),
     freeShippingStates: z.array(z.string().trim().min(2).max(100)).max(37).default([]),
     freeShippingLgas: z.record(z.string(), z.array(z.string().trim().min(1).max(100))).default({}),
+    deliveryOffers: z.array(z.object({
+      serviceLevel: z.enum(["free","normal","fast"]),
+      country: z.string().trim().min(2).max(100).default("Nigeria"),
+      scope: z.enum(["country","states","lgas"]),
+      states: z.array(z.string().trim().min(2).max(100)).max(37).default([]),
+      lgas: z.record(z.string(), z.array(z.string().trim().min(1).max(100))).default({}),
+      feeKobo: z.number().int().min(0).max(1000000000),
+      deliveryWindow: z.string().trim().min(3).max(80),
+      enabled: z.boolean().default(true),
+    })).max(15).default([]),
   });
+  function deliveryOffersError(offers: Array<{serviceLevel:string;scope:string;states:string[];lgas:Record<string,string[]>;feeKobo:number;deliveryWindow:string}>): string | null {
+    for (const level of ["free","normal","fast"]) {
+      const group = offers.filter(offer => offer.serviceLevel === level);
+      if (group.length > 5) return "maximum_five_delivery_offers_per_service";
+      for (const offer of group) {
+        if (offer.scope === "states" && !offer.states.length) return "delivery_offer_state_required";
+        if (offer.scope === "lgas" && !Object.values(offer.lgas).some(items => items.length > 0)) return "delivery_offer_lga_required";
+        if (level === "free" && offer.feeKobo !== 0) return "free_delivery_offer_must_be_zero";
+        if (level !== "free" && offer.feeKobo <= 0) return "paid_delivery_offer_fee_required";
+      }
+    }
+    return null;
+  }
   function freeShippingCoverageError(value: {
     freeShipping?: boolean; freeShippingScope?: string;
     freeShippingStates?: string[]; freeShippingLgas?: Record<string,string[]>;
@@ -615,7 +638,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
       const rows = await db.query(
         `SELECT l.id,l.state,l.city,l.stock_location,l.dispatch_point,l.unit_price::text AS unit_price,
                 l.stock_quantity,l.is_active,l.free_shipping,l.free_shipping_country,l.free_shipping_scope,
-                l.free_shipping_states,l.free_shipping_lgas,l.created_at,l.updated_at,
+                l.free_shipping_states,l.free_shipping_lgas,l.delivery_offers,l.created_at,l.updated_at,
                  (SELECT count(*)::text FROM catalogue_checkout_stock_reservations r WHERE r.location_id=l.id) AS reservation_count
          FROM catalogue_product_locations l
          JOIN catalogue_products p ON p.id=l.product_id
@@ -629,6 +652,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
         freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope,
         freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {},
+        deliveryOffers: row.delivery_offers || [],
         reservationCount: Number(row.reservation_count || 0),
         createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
       })) });
@@ -644,7 +668,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
     const parsed = ProductLocationSchema.safeParse(req.body);
     const coverageError = parsed.success ? freeShippingCoverageError(parsed.data) : null;
-    if (coverageError) { res.status(400).json({ error: coverageError }); return; }
+    const offersError = parsed.success ? deliveryOffersError(parsed.data.deliveryOffers) : null;
+    if (coverageError || offersError) { res.status(400).json({ error: coverageError || offersError }); return; }
     if (!parsed.success) { res.status(400).json({ error: "invalid_product_location", details: parsed.error.flatten() }); return; }
     if (parsed.data.freeShipping === true && !principal.roles.includes("super_admin")) {
       res.status(403).json({ error: "free_shipping_entitlement_requires_super_admin" }); return;
@@ -661,14 +686,14 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         const saved = await tx.query(
           `INSERT INTO catalogue_product_locations
            (id,product_id,state,city,stock_location,dispatch_point,unit_price,stock_quantity,is_active,free_shipping,
-            free_shipping_country,free_shipping_scope,free_shipping_states,free_shipping_lgas)
-           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9,$10::boolean,$11,$12,$13::text[],$14::jsonb)
+            free_shipping_country,free_shipping_scope,free_shipping_states,free_shipping_lgas,delivery_offers)
+           VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7::numeric,$8::integer,$9,$10::boolean,$11,$12,$13::text[],$14::jsonb,$15::jsonb)
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
                      stock_quantity,is_active,free_shipping,free_shipping_country,free_shipping_scope,
-                     free_shipping_states,free_shipping_lgas,created_at,updated_at`,
+                     free_shipping_states,free_shipping_lgas,delivery_offers,created_at,updated_at`,
           [randomUUID(), productId, input.state, input.city, input.stockLocation, input.dispatchPoint,
             String(input.unitPrice), input.stockQuantity, input.isActive, input.freeShipping,
-            input.freeShippingCountry, input.freeShippingScope, input.freeShippingStates, JSON.stringify(input.freeShippingLgas)]);
+            input.freeShippingCountry, input.freeShippingScope, input.freeShippingStates, JSON.stringify(input.freeShippingLgas), JSON.stringify(input.deliveryOffers)]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_insert_failed");
         return {
@@ -677,6 +702,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
           freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope,
           freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {},
+          deliveryOffers: row.delivery_offers || [],
           createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
@@ -699,7 +725,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     if (!db || !principal.organisationId) { res.status(503).json({ error: "catalogue_not_configured" }); return; }
     const parsed = ProductLocationSchema.partial().safeParse(req.body);
     const coverageError = parsed.success ? freeShippingCoverageError(parsed.data) : null;
-    if (coverageError) { res.status(400).json({ error: coverageError }); return; }
+    const offersError = parsed.success && parsed.data.deliveryOffers !== undefined ? deliveryOffersError(parsed.data.deliveryOffers) : null;
+    if (coverageError || offersError) { res.status(400).json({ error: coverageError || offersError }); return; }
     if (!parsed.success || Object.keys(parsed.data || {}).length === 0) {
       res.status(400).json({ error: "invalid_product_location_update", details: parsed.success ? undefined : parsed.error.flatten() }); return;
     }
@@ -754,18 +781,20 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
              free_shipping_country=COALESCE($11,free_shipping_country),
              free_shipping_scope=COALESCE($12,free_shipping_scope),
              free_shipping_states=COALESCE($13::text[],free_shipping_states),
-             free_shipping_lgas=COALESCE($14::jsonb,free_shipping_lgas), updated_at=now()
+             free_shipping_lgas=COALESCE($14::jsonb,free_shipping_lgas),
+             delivery_offers=COALESCE($15::jsonb,delivery_offers), updated_at=now()
            WHERE id=$1::uuid AND product_id=$2::uuid
            RETURNING id,state,city,stock_location,dispatch_point,unit_price::text AS unit_price,
                      stock_quantity,is_active,free_shipping,free_shipping_country,free_shipping_scope,
-                     free_shipping_states,free_shipping_lgas,created_at,updated_at`,
+                     free_shipping_states,free_shipping_lgas,delivery_offers,created_at,updated_at`,
           [locationId, productId, input.state ?? null, input.city ?? null,
             input.stockLocation ?? null, input.dispatchPoint ?? null,
             input.unitPrice === undefined ? null : String(input.unitPrice),
             input.stockQuantity ?? null, input.isActive ?? null, input.freeShipping ?? null,
             input.freeShippingCountry ?? null, input.freeShippingScope ?? null,
             input.freeShippingStates === undefined ? null : input.freeShippingStates,
-            input.freeShippingLgas === undefined ? null : JSON.stringify(input.freeShippingLgas)]);
+            input.freeShippingLgas === undefined ? null : JSON.stringify(input.freeShippingLgas),
+            input.deliveryOffers === undefined ? null : JSON.stringify(input.deliveryOffers)]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_not_found");
         if (freeShippingConfigTouched && entitlementActorId) {
@@ -783,6 +812,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           stockQuantity: Number(row.stock_quantity), isActive: row.is_active, freeShipping: row.free_shipping === true,
           freeShippingCountry: row.free_shipping_country, freeShippingScope: row.free_shipping_scope,
           freeShippingStates: row.free_shipping_states || [], freeShippingLgas: row.free_shipping_lgas || {},
+          deliveryOffers: row.delivery_offers || [],
           createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
         };
       });
