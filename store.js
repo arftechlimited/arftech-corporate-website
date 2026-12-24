@@ -195,7 +195,8 @@ function openProductDetails(item) {
     ? '<div class="store-detail-section"><h3>Automatic bulk pricing</h3><ul>' + pricingTiers.map(t => '<li>' + Number(t.minimumQuantity) + (t.maximumQuantity == null ? '+ units' : '–' + Number(t.maximumQuantity) + ' units') + ': ' + formatStoreNaira(t.unitPrice) + ' each</li>').join('') + '</ul><p>Bulk prices apply automatically when you order the qualifying quantity.</p></div>'
     : '';
   const hasPrice = Number.isFinite(Number(item.price)) && Number(item.price) > 0;
-  const canOrder = hasPrice && stockQuantity > 0 && stockQuantity >= customerMinimumOrder;
+  const hasDispatchLocation = Array.isArray(item.dispatchLocations) && item.dispatchLocations.some(location => location && location.state && location.city && Number(location.stockQuantity) > 0);
+  const canOrder = hasPrice && stockQuantity >= customerMinimumOrder && item.paymentEnabled === true && hasDispatchLocation;
   const availability = !hasPrice ? "Price confirmation required" : stockQuantity > 0 ? `${stockQuantity} available · In stock` : "Out of stock";
   const productImages = Array.isArray(item.imageUrls)
     ? item.imageUrls.filter(url => typeof url === "string" && url.startsWith("https://")).map(url => ({ type: "image", source: displayImageUrl(url), title: item.name }))
