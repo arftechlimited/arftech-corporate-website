@@ -213,7 +213,7 @@ jobs:
 
       - name: Verify private verified landed-cost schema and guards
         env:
-          DATABASE_URL: \${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
         run: |
           node --input-type=module <<'NODE'
           import pg from "pg";
