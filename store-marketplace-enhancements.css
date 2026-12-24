@@ -1728,3 +1728,46 @@
     transition:none!important;
   }
 }
+
+
+/* Compact product controls: keep Share at the card's top-right and Basket on the stock row. */
+.store-product-card{position:relative!important}
+.store-product-card > .store-product-share-corner{
+  position:absolute!important;top:5px!important;right:5px!important;z-index:4!important;
+  display:grid!important;place-items:center!important;
+  width:23px!important;height:23px!important;min-height:23px!important;
+  margin:0!important;padding:0!important;border:1px solid rgba(218,231,221,.95)!important;
+  border-radius:50%!important;background:rgba(255,255,255,.94)!important;
+  color:#24794d!important;box-shadow:0 1px 4px rgba(15,35,22,.12)!important;
+}
+.store-product-card > .store-product-share-corner svg{
+  width:12px!important;height:12px!important;fill:none!important;
+  stroke:currentColor!important;stroke-width:1.8!important;
+}
+.store-card-stock-row{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:5px!important;width:100%!important;min-width:0!important;margin:0 0 5px!important;
+}
+.store-card-stock-row .store-card-stock{
+  display:flex!important;flex:1 1 auto!important;align-items:center!important;
+  flex-wrap:wrap!important;min-width:0!important;gap:5px!important;margin:0!important;
+}
+.store-card-stock-row .store-cart-icon-button{
+  display:inline-grid!important;flex:0 0 24px!important;place-items:center!important;
+  width:24px!important;height:24px!important;min-height:24px!important;
+  margin:0!important;padding:0!important;border:1px solid #dce8df!important;
+  border-radius:6px!important;background:#f2f8f4!important;color:#087b43!important;
+}
+.store-card-stock-row .store-cart-icon-button svg{
+  width:15px!important;height:15px!important;fill:none!important;
+  stroke:currentColor!important;stroke-width:1.8!important;
+  stroke-linecap:round!important;stroke-linejoin:round!important;
+}
+@media(max-width:640px){
+  .store-product-card > .store-product-share-corner{
+    top:4px!important;right:4px!important;width:21px!important;height:21px!important;min-height:21px!important;
+  }
+  .store-product-card > .store-product-share-corner svg{width:11px!important;height:11px!important}
+  .store-card-stock-row{gap:4px!important;margin-bottom:4px!important}
+  .store-card-stock-row .store-cart-icon-button{width:23px!important;height:23px!important;min-height:23px!important;flex-basis:23px!important}
+}
