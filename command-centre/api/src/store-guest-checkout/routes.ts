@@ -346,7 +346,7 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           lines.push({
             productId, productName: product.name, quantity: requested.quantity, unitPrice: product.unit_price,
             unitPriceKobo, lineTotalKobo: unitPriceKobo * requested.quantity, locationId: product.location_id,
-            locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point, freeShipping: product.free_shipping, freeShippingCountry: product.free_shipping_country, freeShippingScope: product.free_shipping_scope, freeShippingStates: product.free_shipping_states || [], freeShippingLgas: product.free_shipping_lgas || {} },
+            locationSnapshot: { id: product.location_id, state: product.state, city: product.city, stockLocation: product.stock_location, dispatchPoint: product.dispatch_point, freeShipping: product.free_shipping, freeShippingCountry: product.free_shipping_country, freeShippingScope: product.free_shipping_scope, freeShippingStates: product.free_shipping_states || [], freeShippingLgas: product.free_shipping_lgas || {}, deliveryOffers: product.delivery_offers || [] },
           });
         }
         const subtotalKobo = lines.reduce((sum,line) => sum + line.lineTotalKobo, 0);
