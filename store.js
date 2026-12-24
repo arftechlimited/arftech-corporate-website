@@ -299,8 +299,8 @@ function openMediaViewer(type, source, title) {
     if(driveId){
       const frame=document.createElement("iframe");
       frame.title=title+" demonstration video";
-      frame.src="https://drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview?autoplay=1";
-      frame.allow="autoplay; encrypted-media; picture-in-picture";
+      frame.src="https://drive.google.com/file/d/"+encodeURIComponent(driveId)+"/preview";
+      frame.allow="encrypted-media; picture-in-picture";
       frame.allowFullscreen=true;
       frame.referrerPolicy="no-referrer";
       frame.loading="eager";
@@ -308,10 +308,10 @@ function openMediaViewer(type, source, title) {
     } else {
       const video=document.createElement("video");
       video.setAttribute("playsinline","");
-      video.setAttribute("preload","auto");
+      video.setAttribute("preload","metadata");
       video.setAttribute("controls","");
-      video.setAttribute("autoplay","");
-      video.muted=true;
+      video.setAttribute("playsinline","");
+      // Playback starts only after the customer presses the native play control.
       video.setAttribute("aria-label",title+" demonstration video");
       video.src=source;
       video.addEventListener("ended",closeMediaViewer,{once:true});
