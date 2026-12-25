@@ -966,7 +966,7 @@
     } catch (error) {
       message.textContent = error.message === "delivery_route_unconfigured"
         ? "Delivery pricing for this destination is not configured yet. No payment was taken. Please contact ARFTECH for assistance."
-        : (error.message || "Automatic delivery pricing is unavailable. No payment was taken.");
+        : "We couldn’t calculate delivery just now. No payment has been taken. Please try again.";
       buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
       // Delivery service selection is never a customer fallback. The server
       // must apply verified free shipping or calculate the applicable rate.
@@ -1087,8 +1087,8 @@
       }
       $("[data-quote-status]").textContent = "ARFTECH’s delivery team is confirming the Normal delivery fee and ETA for your route. We’ll update this order when the quote is ready. No payment has been initiated.";
       state.pollTimer = setTimeout(pollOrderQuote, 7000);
-    } catch (error) {
-      status(error.message || "We could not refresh the delivery quote.");
+    } catch {
+      $("[data-quote-status]").textContent = "We’re still checking your delivery total. No payment has been started. We’ll try again automatically.";
       state.pollTimer = setTimeout(pollOrderQuote, 12000);
     }
   }
