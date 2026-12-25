@@ -17,3 +17,10 @@
 .account-orders-actions .signout:disabled{cursor:wait;opacity:.65}
 .account-orders-refresh-status{margin:-5px 0 12px;color:#718078;font-size:.76rem;line-height:1.45}
 @media(max-width:480px){.account-orders-actions{gap:8px}.account-orders-actions .signout{padding:8px 10px}}
+
+.account-order-total{font-weight:800;margin-bottom:5px}
+.account-order-price-breakdown{display:grid;gap:7px;margin:10px 0 13px;padding:11px 12px;border:1px solid var(--dash-line,#e5ece6);border-radius:10px;background:var(--dash-surface-soft,#f8fbf8)}
+.account-order-price-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-size:.8rem;line-height:1.4}
+.account-order-price-row dt{color:var(--dash-muted,#65736a)}
+.account-order-price-row dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:480px){.account-order-price-breakdown{padding:9px 10px}.account-order-price-row{font-size:.76rem}}
