@@ -11,6 +11,8 @@
   let toggle;
   let status;
   let preferencesPanel;
+  let permissionPrompt;
+  const PROMPT_SNOOZE_KEY = "arftech-notification-prompt-snooze-until";
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -50,11 +52,21 @@
     const base64 = String(value).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(value).length + 3) % 4);
     return Uint8Array.from(atob(base64), char => char.charCodeAt(0));
   }
-  async function enablePush() {
+  function requestPushPermissionFromGesture() {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) ||
+        !window.isSecureContext || !("PushManager" in window) || Notification.permission === "denied") return null;
+    if (Notification.permission === "default") {
+      try { return Notification.requestPermission().catch(() => "denied"); }
+      catch { return Promise.resolve("denied"); }
+    }
+    return Promise.resolve(Notification.permission);
+  }
+  async function enablePush(permissionRequest = null) {
     if (!("Notification" in window) || !("serviceWorker" in navigator)) return false;
     if (!window.isSecureContext || !("PushManager" in window)) return false;
     let permission = Notification.permission;
-    if (permission === "default") permission = await Notification.requestPermission();
+    if (permission === "default") permission = permissionRequest ? await permissionRequest : await Notification.requestPermission();
+    else if (permissionRequest) permission = await permissionRequest;
     if (permission !== "granted") return false;
     const keyResponse = await fetch(API + "/api/customer/notifications/push-public-key", { cache: "no-store" });
     if (!keyResponse.ok) throw new Error("Device notifications are temporarily unavailable. Your account inbox is still enabled.");
@@ -81,6 +93,83 @@
       throw error;
     }
     return true;
+  }
+  function notificationPromptSnoozed() {
+    try { return Number(localStorage.getItem(PROMPT_SNOOZE_KEY) || 0) > Date.now(); }
+    catch { return false; }
+  }
+  function snoozeNotificationPrompt() {
+    try { localStorage.setItem(PROMPT_SNOOZE_KEY, String(Date.now() + 30 * 24 * 60 * 60 * 1000)); }
+    catch { /* A blocked storage API must not block the notification inbox. */ }
+  }
+  function buildPermissionPrompt() {
+    if (permissionPrompt) return permissionPrompt;
+    permissionPrompt = el("dialog", "arf-notification-permission-prompt");
+    permissionPrompt.setAttribute("aria-labelledby", "arf-notification-permission-title");
+    const content = el("div", "arf-notification-permission-content");
+    content.append(el("span", "dash-eyebrow", "STAY CONNECTED"));
+    const heading = el("h2", "", "Stay up to date with ARFTECH");
+    heading.id = "arf-notification-permission-title";
+    content.append(heading, el("p", "", "Get alerts when new products arrive, items are restocked, homepage promotions are published, and important platform updates are available."));
+    const actions = el("div", "arf-notification-permission-actions");
+    const allow = el("button", "arf-notification-allow", "Allow Notifications");
+    allow.type = "button";
+    const later = el("button", "arf-notification-later", "Not now");
+    later.type = "button";
+    later.addEventListener("click", () => { snoozeNotificationPrompt(); permissionPrompt.close(); });
+    allow.addEventListener("click", async () => {
+      allow.disabled = true;
+      // Start the browser permission request immediately within the tap gesture,
+      // before any network request can consume the transient user activation.
+      const permissionRequest = requestPushPermissionFromGesture();
+      try {
+        // This clear button click is the customer's explicit promotional opt-in.
+        await request("/api/customer/notifications/preferences", {
+          method: "PUT", body: { marketing_in_app_opt_in: true },
+        });
+        let pushed = false;
+        let pushMessage = "";
+        if ("Notification" in window && "serviceWorker" in navigator &&
+            window.isSecureContext && "PushManager" in window && Notification.permission !== "denied") {
+          pushed = await enablePush(permissionRequest).catch(error => { pushMessage = error.message || "Device alerts could not be enabled."; return false; });
+        }
+        permissionPrompt.close();
+        if (pushed) {
+          try { localStorage.removeItem(PROMPT_SNOOZE_KEY); } catch {}
+          setStatus("Promotional notifications are enabled on this device.");
+        } else {
+          snoozeNotificationPrompt();
+          setStatus(pushMessage || "ARFTECH updates are enabled in your account inbox. Device alerts depend on your browser permission and device support.", Boolean(pushMessage));
+        }
+        await load();
+      } catch (error) {
+        setStatus(error.message || "Your notification preference could not be saved.", true);
+        allow.disabled = false;
+      }
+    });
+    actions.append(allow, later);
+    content.append(actions);
+    permissionPrompt.append(content);
+    permissionPrompt.addEventListener("cancel", snoozeNotificationPrompt);
+    permissionPrompt.addEventListener("click", event => {
+      if (event.target === permissionPrompt) { snoozeNotificationPrompt(); permissionPrompt.close(); }
+    });
+    document.body.append(permissionPrompt);
+    return permissionPrompt;
+  }
+  async function maybeShowNotificationPrompt() {
+    if (notificationPromptSnoozed()) return;
+    if ("Notification" in window && Notification.permission === "denied") return;
+    try {
+      const result = await request("/api/customer/notifications/preferences");
+      const preferences = result.preferences || {};
+      if (preferences.marketing_in_app_opt_in === true &&
+          (preferences.marketing_push_opt_in === true || !("Notification" in window) || Notification.permission === "denied")) return;
+      const prompt = buildPermissionPrompt();
+      if (!prompt.open) prompt.showModal();
+    } catch {
+      // Public browsing and expired sessions must never be interrupted by the prompt.
+    }
   }
   async function disablePush() {
     if (!("serviceWorker" in navigator)) return;
@@ -149,8 +238,7 @@
       const unread = Math.max(0, Number(inbox.unread_count) || 0);
       count.textContent = unread > 99 ? "99+" : String(unread);
       count.hidden = unread === 0;
-      toggle.checked = preferences.preferences?.marketing_email_opt_in === true &&
-        preferences.preferences?.marketing_in_app_opt_in === true;
+      toggle.checked = preferences.preferences?.marketing_in_app_opt_in === true;
       if (preferencesPanel) {
         preferencesPanel.hidden = toggle.checked && "Notification" in window && Notification.permission === "granted";
       }
@@ -196,13 +284,15 @@
     dialog.addEventListener("click", event => { if (event.target === dialog) closeDialog(); });
     toggle.addEventListener("change", async () => {
       const enabled = toggle.checked; toggle.disabled = true;
+      // Request OS permission during the checkbox interaction, not after the API round trip.
+      const permissionRequest = enabled ? requestPushPermissionFromGesture() : null;
       try {
         await request("/api/customer/notifications/preferences", {
           method: "PUT", body: { marketing_email_opt_in: enabled, marketing_in_app_opt_in: enabled },
         });
         if (enabled) {
           let pushWarning = "";
-          const pushed = await enablePush().catch(error => { pushWarning = error.message || "Device alerts could not be enabled. Your account inbox remains active."; return false; });
+          const pushed = await enablePush(permissionRequest).catch(error => { pushWarning = error.message || "Device alerts could not be enabled. Your account inbox remains active."; return false; });
           if (pushed) {
             prefs.hidden = "Notification" in window && Notification.permission === "granted";
             setStatus("Notifications are enabled.");
@@ -264,6 +354,9 @@
         if (typeof token === "string" && token) {
           if (!dialog) buildDialog();
           await load();
+          // Ask once at a natural app-entry point; the system prompt is opened only
+          // after the customer taps the explicit Allow Notifications button.
+          await maybeShowNotificationPrompt();
         }
       } catch { /* Sign-in is optional on public pages. */ }
     })();

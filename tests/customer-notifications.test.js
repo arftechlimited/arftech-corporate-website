@@ -90,3 +90,17 @@ test("notification board removes the introductory sentence and hides the enable 
   assert.match(homeWidget, /preferencesPanel\.hidden = toggle\.checked && "Notification" in window && Notification\.permission === "granted"/);
   assert.match(accountScript, /preferencePanel\.hidden = enabled\.checked && "Notification" in window && Notification\.permission === "granted"/);
 });
+
+
+test("homepage and Store show a simple opt-in prompt after customer sign-in", async () => {
+  const widget = await readFile(new URL("customer-notifications-global.js", root), "utf8");
+  const css = await readFile(new URL("customer-notifications.css", root), "utf8");
+  assert.match(widget, /Stay up to date with ARFTECH/);
+  assert.match(widget, /Allow Notifications/);
+  assert.match(widget, /maybeShowNotificationPrompt\(\)/);
+  assert.match(widget, /marketing_in_app_opt_in: true/);
+  assert.match(widget, /Notification\.requestPermission\(\)/);
+  assert.match(widget, /snoozeNotificationPrompt/);
+  assert.match(css, /\.arf-notification-permission-prompt/);
+  assert.match(widget, /Notification\.permission !== "denied"/);
+});
