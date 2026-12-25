@@ -28,7 +28,7 @@
     </section>
     <section class="store-checkout-quote" data-quote-panel hidden>
       <h3>Delivery and order total</h3>
-      <div class="store-saved-address-summary" data-checkout-address-summary hidden><div><strong>Delivering to your saved address</strong><p data-checkout-address-text></p></div><button type="button" data-checkout-edit-address>Update address</button></div>
+      <div class="store-saved-address-summary" data-checkout-address-summary hidden><div class="store-checkout-address-review"><strong>Delivery destination — check before confirming</strong><div class="store-checkout-address-grid"><div><span>Street address</span><b data-checkout-address-line></b></div><div><span>City / town</span><b data-checkout-address-city></b></div><div><span>Local Government Area (LGA)</span><b data-checkout-address-lga></b></div><div><span>State</span><b data-checkout-address-state></b></div></div><p data-checkout-address-text></p><small>Delivery availability and charges are determined by the selected State and LGA.</small></div><button type="button" data-checkout-edit-address>Update address</button></div>
       <div class="store-checkout-totals" data-order-totals></div>
       <p class="store-checkout-help" data-quote-status>Choose an available delivery service to calculate the approved fee from ARFTECH’s verified dispatch location. No payment starts until you accept the final total.</p><div class="store-checkout-delivery-options" hidden><button type="button" class="store-checkout-choice" data-guest-normal>Normal delivery</button><button type="button" class="store-checkout-choice" data-guest-fast>Fast delivery</button></div>
       <button class="store-checkout-primary" type="button" data-accept-quote hidden>Confirm delivery total <b>↗</b></button>
@@ -482,7 +482,11 @@
     const stateName = address.shipping_state ?? address.state ?? "";
     const note = address.shipping_delivery_note ?? address.deliveryNote ?? "";
     const summary = $("[data-checkout-address-summary]");
-    $("[data-checkout-address-text]").textContent = [recipient,phone,line1,[city,lga,stateName].filter(Boolean).join(", "),address.email || "",note].filter(Boolean).join(" · ");
+    $("[data-checkout-address-line]").textContent = line1 || "Not provided";
+    $("[data-checkout-address-city]").textContent = city || "Not provided";
+    $("[data-checkout-address-lga]").textContent = lga || "Not provided";
+    $("[data-checkout-address-state]").textContent = stateName || "Not provided";
+    $("[data-checkout-address-text]").textContent = [recipient,phone,address.email || "",note].filter(Boolean).join(" · ");
     if (summary) summary.hidden = false;
   }
 
