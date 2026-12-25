@@ -16,6 +16,7 @@ on:
       - "command-centre/api/migrations/0082_catalogue_product_inventory_batch_dispatches.sql"
       - "command-centre/api/migrations/0085_product_location_free_shipping_coverage.sql"
       - "command-centre/api/migrations/0086_product_location_delivery_offers.sql"
+      - "command-centre/api/migrations/0087_customer_product_notification_outbox.sql"
       - ".github/workflows/command-centre-production-migrations.yml"
   workflow_dispatch:
     inputs:
@@ -95,6 +96,8 @@ jobs:
             echo "Approved free-delivery coverage snapshot reference is present."
           elif [[ "$COMMIT_MESSAGE" == *"[apply-product-delivery-offers-0086]"* && "$COMMIT_MESSAGE" == *"backup:snap-flat-smoke-bgszh7dj"* ]]; then
             echo "Approved product-delivery offers snapshot reference is present."
+          elif [[ "$COMMIT_MESSAGE" == *"[apply-product-notification-outbox-0087]"* && "$COMMIT_MESSAGE" == *"backup:snap-long-paper-bgf6iec4"* ]]; then
+            echo "Approved product-notification outbox snapshot reference is present."
           else
             echo "::error::The production migration commit is missing its approved migration marker or snapshot reference."
             exit 1
@@ -149,6 +152,33 @@ jobs:
           PGSSL: "true"
           NODE_ENV: production
         run: npm run db:migrate
+
+      - name: Verify customer product notification outbox schema
+        env:
+          DATABASE_URL: ${{ secrets.NEON_PRODUCTION_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg";
+          const pool = new pg.Pool({
+            connectionString: process.env.DATABASE_URL,
+            ssl: { rejectUnauthorized: true },
+          });
+          try {
+            const result = await pool.query(`
+              SELECT
+                to_regclass('public.customer_product_notification_outbox') IS NOT NULL AS table_exists,
+                to_regclass('public.customer_product_notification_outbox_due_idx') IS NOT NULL AS due_index_exists,
+                to_regclass('public.customer_product_notification_outbox_product_created_idx') IS NOT NULL AS product_index_exists
+            `);
+            const state = result.rows[0];
+            if (!state.table_exists || !state.due_index_exists || !state.product_index_exists) {
+              throw new Error("Customer product notification outbox schema is incomplete.");
+            }
+            console.log("Customer product notification outbox table and indexes verified.");
+          } finally {
+            await pool.end();
+          }
+          NODE
 
       - name: Verify national delivery pricing schema and seed profiles
         env:
