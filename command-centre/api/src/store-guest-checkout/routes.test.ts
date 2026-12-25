@@ -140,6 +140,49 @@ const validBody = {
   fulfilment: { method: "delivery", address: "1 Test Street", city: "Zuba", state: "FCT", lga: "Gwagwalada" },
 };
 
+test("guest checkout cancellation releases reserved stock and closes only an unpaid order", async () => {
+  const statements: string[] = [];
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql: string) => {
+        statements.push(sql);
+        if (sql.includes("SELECT id,status,payment_status,stock_commit_status,paystack_reference")) {
+          return { rows: [{ id: "4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "awaiting_delivery_quote", payment_status: "pending", stock_commit_status: "pending", paystack_reference: null }] };
+        }
+        if (sql.includes("SELECT r.product_id")) return { rows: [{ product_id: "7c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a" }] };
+        if (sql.includes("SELECT r.id,r.product_id,r.quantity,r.location_id,r.status")) {
+          return { rows: [{ id: "8c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", product_id: "7c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", quantity: 2, location_id: "9c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a", status: "reserved" }] };
+        }
+        return { rows: [] };
+      } }),
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/cancel`, {
+      method: "POST", headers: { "x-guest-order-access": validToken, "content-type": "application/json" }, body: "{}",
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: "cancelled" });
+  });
+  assert.ok(statements.some(sql => sql.includes("SET status='released'")));
+  assert.ok(statements.some(sql => sql.includes("UPDATE public.catalogue_product_locations")));
+  assert.ok(statements.some(sql => sql.includes("SET status='cancelled',stock_commit_status='released'")));
+});
+
+test("guest checkout cancellation rejects a missing capability token before database access", async () => {
+  let touched = false;
+  const database = {
+    query: async () => { touched = true; return { rows: [] }; },
+    transaction: async () => { touched = true; throw new Error("should_not_run"); },
+  };
+  await withServer(database as unknown as Parameters<typeof createGuestStoreCheckoutRouter>[0], async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/store/guest-orders/4c0f2b6a-8d6f-4c7d-9d9a-1a1a1a1a1a1a/cancel`, { method: "POST" });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "guest_order_not_found" });
+  });
+  assert.equal(touched, false);
+});
+
 test("guest checkout rejects a missing or malformed capability token before database access", async () => {
   let touched = false;
   const database = {

@@ -819,19 +819,54 @@
     dialog.close();
   });
 
-  const close = () => {
+  let checkoutCloseInFlight = false;
+  const close = async () => {
+    if (checkoutCloseInFlight) return;
     stopPolling();
     if (state.receiptOrder?.payment_status === "paid") {
       releaseCompletedOrderForNextPurchase();
-    } else if (!state.orderId) {
+    } else if (state.orderId && state.accessToken) {
+      checkoutCloseInFlight = true;
+      const closeButton = $(".store-checkout-close");
+      if (closeButton) closeButton.disabled = true;
+      try {
+        await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/cancel", {
+          method: "POST", body: "{}"
+        });
+        sessionStorage.removeItem("arftech-guest-order-" + state.orderId);
+        localStorage.removeItem("arftech-guest-order-" + state.orderId);
+        state.orderId = null;
+        state.accessToken = null;
+        state.guestIdempotencyKey = null;
+        state.checkoutItems = null;
+        state.product = null;
+        state.walletIdempotencyKey = null;
+        state.receiptOrder = null;
+        $("[data-order-totals]").innerHTML = "";
+        $("[data-final-payment]").hidden = true;
+        $("[data-accept-quote]").hidden = true;
+        $("[data-quote-status]").textContent = "Your unpaid checkout was cancelled and its reserved stock was released. You can select another product now.";
+        renderCart();
+        showPanel("cart");
+        status("Checkout closed safely. You can start a fresh order.");
+      } catch (error) {
+        status(error.message || "This checkout could not be cancelled safely. Your current order has been kept unchanged.");
+        if (closeButton) closeButton.disabled = false;
+        checkoutCloseInFlight = false;
+        return;
+      }
+    } else {
       state.checkoutItems = null;
       renderCart();
       showPanel("cart");
     }
     dialog.close();
+    window.dispatchEvent(new Event("arftech:catalogue-refresh"));
+    checkoutCloseInFlight = false;
   };
-  $(".store-checkout-close").addEventListener("click", close);
-  dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
+  $(".store-checkout-close").addEventListener("click", () => { void close(); });
+  dialog.addEventListener("click", event => { if (event.target === dialog) void close(); });
+  dialog.addEventListener("cancel", event => { event.preventDefault(); void close(); });
 
   productRoot.addEventListener("click", event => {
     const directButton = event.target.closest("[data-checkout-direct-id]");
