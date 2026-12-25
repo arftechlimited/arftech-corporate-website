@@ -24,13 +24,17 @@ test("live sitemap includes the digital service landing page and published catal
   await assert.rejects(access(new URL("../sitemap.xml", import.meta.url)));
 });
 
-test("robots policy allows crawlers and advertises the canonical sitemap", async () => {
+test("robots policy allows Applebot and all crawlers and advertises IndexNow and the sitemap", async () => {
   const robots = await read("robots.txt");
-  assert.match(robots, /User-agent: Applebot[\\s\\S]*Allow: \\//);\n  assert.match(robots, /User-agent: \\*/);
-  assert.ok(robots.includes("Allow: /"));\n  const indexNowWorkflow = await read(".github/workflows/indexnow.yml");\n  assert.match(indexNowWorkflow, /api\\.indexnow\\.org\\/indexnow/);\n  assert.match(indexNowWorkflow, /sitemap\\.xml/);\n  assert.match(indexNowWorkflow, /workflow_run/);
-  assert.match(robots, /Sitemap: https:\/\/arftech\.com\.ng\/sitemap\.xml/);
+  assert.ok(robots.includes("User-agent: Applebot\nAllow: /"));
+  assert.ok(robots.includes("User-agent: *"));
+  assert.ok(robots.includes("Allow: /"));
+  assert.ok(robots.includes("Sitemap: https://arftech.com.ng/sitemap.xml"));
+  const indexNowWorkflow = await read(".github/workflows/indexnow.yml");
+  assert.ok(indexNowWorkflow.includes("api.indexnow.org/indexnow"));
+  assert.ok(indexNowWorkflow.includes("sitemap.xml"));
+  assert.ok(indexNowWorkflow.includes("workflow_run"));
 });
-
 test("ArfDigital Service landing page has searchable service content and canonical metadata", async () => {
   const page = await read("digital-services.html");
   assert.match(page, /<title>ArfDigital Service/);
