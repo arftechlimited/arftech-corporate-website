@@ -2034,14 +2034,9 @@ try {
       typeof pending.name.first_name === "string" && typeof pending.name.surname === "string") {
     pendingVerificationEmail = pending.email;
     pendingRegistrationName = pending.name;
-    pendingRegistrationVerified = pending.verified === true;
-    if (!pendingRegistrationVerified) {
-      setText("#verification-email-label", pendingVerificationEmail);
-      document.querySelector("#customer-auth-form").hidden = true;
-      document.querySelector("#email-verification-form").hidden = false;
-      document.querySelector("#account-links").hidden = true;
-      showNote("Continue verifying the email address used for your new account.", "success");
-    }
+    // Registration no longer blocks on email OTP. Existing pending registrations
+    // can finish their profile after the customer signs in.
+    pendingRegistrationVerified = true;
   }
 } catch {}
 
@@ -2057,9 +2052,9 @@ async function completePendingRegistrationProfile() {
     pendingRegistrationVerified = false;
     pendingVerificationEmail = "";
     try { sessionStorage.removeItem("arftech:pending-registration:v1"); } catch {}
-    showNote("Your email is verified and your customer profile is ready.", "success");
+    showNote("Your customer profile is ready.", "success");
   } catch (error) {
-    showNote("Your email is verified. We’ll finish saving your profile when the secure service is available.", "warning");
+    showNote("Your account is active. We’ll finish saving your profile when the secure service is available.", "warning");
     reportError(error);
   } finally {
     pendingRegistrationSaveInProgress = false;
@@ -2098,21 +2093,10 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
     if (mode === "signup") {
       pendingVerificationEmail = email;
       pendingRegistrationName = registrationName;
-      try { sessionStorage.setItem("arftech:pending-registration:v1", JSON.stringify({ email, name: registrationName, verified: false })); } catch {}
-      setText("#verification-email-label", email);
-      form.hidden = true;
-      document.querySelector("#email-verification-form").hidden = false;
-      document.querySelector("#account-links").hidden = true;
-
-      // Signup creates the account, but the customer verification screen uses
-      // the Email OTP API. Request that OTP explicitly instead of assuming that
-      // signUp.email also dispatched the matching OTP message.
-      const otpResult = await authClient.emailOtp.sendVerificationOtp({
-        email: pendingVerificationEmail,
-        type: "email-verification",
-      });
-      if (otpResult?.error) throw otpResult.error;
-      showNote("Your account was created. A verification code has been sent to your email.", "success");
+      pendingRegistrationVerified = true;
+      try { sessionStorage.setItem("arftech:pending-registration:v1", JSON.stringify({ email, name: registrationName, verified: true })); } catch {}
+      showNote("Your account has been created. Opening your customer account…", "success");
+      await refreshSession();
       return;
     }
     showNote("Signed in successfully.", "success");
@@ -2125,54 +2109,9 @@ document.querySelector("#customer-auth-form").addEventListener("submit", async (
   }
 });
 
-document.querySelector("#email-verification-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const button = form.querySelector("button[type=submit]");
-  const otp = document.querySelector("#email-verification-code").value.trim();
-  if (!pendingVerificationEmail || !/^\d{6,8}$/.test(otp)) {
-    showNote("Enter the verification code sent to your email.", "error");
-    return;
-  }
-  button.disabled = true;
-  try {
-    await ensureAuthReady();
-    const result = await authClient.emailOtp.verifyEmail({ email: pendingVerificationEmail, otp });
-    if (result?.error) throw result.error;
-    form.hidden = true;
-    document.querySelector("#customer-auth-form").hidden = false;
-    document.querySelector("#account-links").hidden = false;
-    pendingRegistrationVerified = Boolean(pendingRegistrationName);
-    try {
-      const pending = JSON.parse(sessionStorage.getItem("arftech:pending-registration:v1") || "null");
-      if (pending && pending.name) sessionStorage.setItem("arftech:pending-registration:v1", JSON.stringify({ ...pending, verified: true }));
-    } catch {}
-    pendingVerificationEmail = "";
-    showNote("Email verified. Completing your customer profile…", "success");
-    await refreshSession();
-    if (!pendingRegistrationName) showNote("Email verified. You are signed in.", "success");
-  } catch (error) {
-    reportError(error);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-document.querySelector("#resend-verification-code").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  if (!pendingVerificationEmail) return;
-  button.disabled = true;
-  try {
-    await ensureAuthReady();
-    const result = await authClient.emailOtp.sendVerificationOtp({ email: pendingVerificationEmail, type: "email-verification" });
-    if (result?.error) throw result.error;
-    showNote("A new verification code has been requested. Check your inbox and Spam or Promotions folders.", "success");
-  } catch (error) {
-    reportError(error);
-  } finally {
-    button.disabled = false;
-  }
-});
+// Customer registration email OTP is temporarily suspended. The legacy
+// verification form remains hidden for compatibility; password-reset OTP is
+// intentionally unchanged.
 
 document.querySelector("#forgot-password-button").addEventListener("click", async () => {
   const email = document.querySelector("#customer-email").value.trim();
