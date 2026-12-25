@@ -41,3 +41,14 @@ test("customers can refresh order status without losing previously loaded inform
   assert.match(css, /\.account-orders-actions/);
   assert.match(css, /\.account-orders-refresh-status/);
 });
+
+test("customer order history shows every loaded record and paginates older orders", () => {
+  assert.match(script, /for \(const order of combinedOrders\) \{/);
+  assert.doesNotMatch(script, /combinedOrders\.slice\(0,\s*2\)/);
+  assert.match(script, /function loadMoreCustomerOrders\(\)/);
+  assert.match(script, /\/api\/customer\/orders\?limit=" \+ pageSize \+ "&offset=" \+ storeOrderOffset/);
+  assert.match(script, /renderOrders\(orders, true, serviceOrders\)/);
+  assert.match(script, /more\.hidden = orders\.length < pageSize/);
+  assert.match(script, /orders-more.*addEventListener/);
+  assert.match(account, /id="orders-more"/);
+});
