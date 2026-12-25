@@ -8,7 +8,7 @@ const css = await readFile(new URL("../customer-order-progress.css", import.meta
 
 test("customer Store order cards distinguish payment, stock processing and dispatch", () => {
   assert.match(account, /customer-order-progress\.css\?v=20261225a/);
-  assert.match(account, /account-live-20261203a\.js\?v=20261225a/);
+  assert.match(account, /account-live-20261203a\.js\?v=20261222h-orderrefresh/);
   assert.match(script, /function appendStoreOrderProgress\(card, order\)/);
   assert.match(script, /Payment confirmed/);
   assert.match(script, /Stock confirmation pending/);
@@ -28,4 +28,16 @@ test("order progress layout remains compact and mobile responsive", () => {
   assert.match(css, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css, /@media\(max-width:480px\)/);
   assert.match(css, /overflow-wrap:anywhere/);
+});
+
+test("customers can refresh order status without losing previously loaded information on failure", () => {
+  assert.match(account, /id="orders-refresh"/);
+  assert.match(account, /id="orders-refresh-status"/);
+  assert.match(account, /aria-live="polite"/);
+  assert.match(script, /document\.querySelector\("#orders-refresh"\)\?\.addEventListener\("click"/);
+  assert.match(script, /Checking for the latest payment, stock and dispatch updates/);
+  assert.match(script, /Your previously loaded order information is still shown/);
+  assert.match(script, /Last checked /);
+  assert.match(css, /\.account-orders-actions/);
+  assert.match(css, /\.account-orders-refresh-status/);
 });

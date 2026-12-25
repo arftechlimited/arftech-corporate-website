@@ -1784,6 +1784,7 @@ async function loadCustomerOrders() {
 
   // Keep the dashboard focused on the two most recent shopping/service transactions.
   document.querySelector("#orders-more").hidden = true;
+  setText("#orders-refresh-status", "Last checked " + new Date().toLocaleString());
 }
 let dataCatalogueLoadPromise = null;
 function scheduleDataCatalogueLoad() {
@@ -2187,6 +2188,21 @@ serviceSearch?.addEventListener("input", () => {
 });
 serviceOptions.forEach(option => option.addEventListener("click", closeServiceCentre));
 
+
+document.querySelector("#orders-refresh")?.addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = "Refreshing…";
+  setText("#orders-refresh-status", "Checking for the latest payment, stock and dispatch updates…");
+  try {
+    await loadCustomerOrders();
+  } catch {
+    setText("#orders-refresh-status", "Could not refresh just now. Your previously loaded order information is still shown. Please try again.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Refresh status";
+  }
+});
 
 document.querySelector("#wallet-activity-refresh")?.addEventListener("click", async event => {
   const button = event.currentTarget;
