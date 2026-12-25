@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dispatchPendingCustomerProductNotifications } from "./product-notification-outbox.js";
+import { dispatchPendingCustomerProductNotifications, enqueueCustomerProductNotification } from "./product-notification-outbox.js";
 
 const event = {
   id: "outbox-row",
@@ -65,4 +65,38 @@ test("temporary product notification API failures remain retryable", async () =>
   assert.deepEqual(result, { sent: 0, deferred: 1 });
   assert.equal(updates.length, 1);
   assert.equal(updates[0]?.[2], "platform_api_http_503");
+});
+
+
+test("newly published products are queued transactionally with a unique event ID", async () => {
+  let sql = "";
+  let values: readonly unknown[] = [];
+  const queued = await enqueueCustomerProductNotification({
+    query: async (query, params = []) => { sql = query; values = params; return { rows: [{ event_id: String(params[0]) }] }; },
+  }, {
+    productId: event.product_id, eventType: "new_product",
+    title: "New product: 4Tree Booster",
+    body: "A new product has just been added to ARFTECH Store. Explore it now.",
+  });
+  assert.equal(queued, true);
+  assert.match(sql, /INSERT INTO customer_product_notification_outbox/);
+  assert.match(sql, /RETURNING event_id/);
+  assert.equal(values[1], event.product_id);
+  assert.equal(values[2], "new_product");
+  assert.equal(values[5], "A new product has just been added to ARFTECH Store. Explore it now.");
+});
+
+test("restock notices are rate-limited per product to prevent repeated inventory-change spam", async () => {
+  let sql = "";
+  let values: readonly unknown[] = [];
+  await enqueueCustomerProductNotification({
+    query: async (query, params = []) => { sql = query; values = params; return { rows: [] }; },
+  }, {
+    productId: event.product_id, eventType: "restock",
+    title: "Back in stock: 4Tree Booster",
+    body: "Additional stock is now available in ARFTECH Store.",
+  });
+  assert.match(sql, /created_at>now\(\)-interval '6 hours'/);
+  assert.match(sql, /status IN \('pending','processing','sent'\)/);
+  assert.equal(values[2], "restock");
 });
