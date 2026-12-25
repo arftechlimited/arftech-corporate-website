@@ -40,6 +40,7 @@ function showView(name) {
   showNote("");
   if (name === "signed-in") {
     void loadCustomerNotifications();
+    void maybePromptForCustomerNotifications();
     if (location.hash === "#customer-notifications") openCustomerNotificationDialog();
   }
 }
@@ -213,6 +214,58 @@ async function enableCustomerPushNotifications() {
   }
   return true;
 }
+async function maybePromptForCustomerNotifications() {
+  if (!activeCustomerUser) return;
+  try {
+    if (sessionStorage.getItem("arftech-notification-prompt-dismissed") === "1") return;
+  } catch {}
+  let preferences;
+  try {
+    const result = await customerRequest("/api/customer/notifications/preferences");
+    preferences = result.preferences || {};
+  } catch { return; }
+  const permission = "Notification" in window ? Notification.permission : "unsupported";
+  if (preferences.marketing_in_app_opt_in === true &&
+      (preferences.marketing_push_opt_in === true || permission === "denied" || permission === "unsupported")) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "customer-notification-permission-dialog";
+  dialog.setAttribute("aria-labelledby", "arf-account-notification-permission-title");
+  const content = document.createElement("div"); content.className = "customer-notification-permission-content";
+  const eyebrow = document.createElement("span"); eyebrow.className = "dash-eyebrow"; eyebrow.textContent = "STAY IN THE LOOP";
+  const title = document.createElement("h2"); title.id = "arf-account-notification-permission-title"; title.textContent = "Never miss an ARFTECH update";
+  const description = document.createElement("p"); description.textContent = "Get notified about new products, restocks, homepage announcements and useful platform updates. You can change your preferences at any time.";
+  const actions = document.createElement("div"); actions.className = "customer-notification-permission-actions";
+  const allow = document.createElement("button"); allow.type = "button"; allow.className = "customer-notification-permission-allow"; allow.textContent = "Allow notifications";
+  const later = document.createElement("button"); later.type = "button"; later.className = "customer-notification-permission-later"; later.textContent = "Not now";
+  const note = document.createElement("p"); note.className = "customer-notification-permission-note"; note.textContent = "Your phone or browser may ask you to confirm. Device alerts can only be enabled with your approval.";
+  const dismiss = () => {
+    try { sessionStorage.setItem("arftech-notification-prompt-dismissed", "1"); } catch {}
+    if (dialog.open) dialog.close();
+    dialog.remove();
+  };
+  later.addEventListener("click", dismiss);
+  allow.addEventListener("click", async () => {
+    allow.disabled = true; allow.textContent = "Enabling…";
+    try {
+      await customerRequest("/api/customer/notifications/preferences", {
+        method: "PUT", body: { marketing_in_app_opt_in: true },
+      });
+      let pushWarning = "";
+      try { await enableCustomerPushNotifications(); }
+      catch (error) { pushWarning = error?.message || "Device alerts could not be enabled."; }
+      dismiss();
+      if (pushWarning) showSectionNote("#customer-notification-preference-note",
+        "Your ARFTECH inbox is enabled. " + pushWarning, "warning");
+    } catch (error) {
+      allow.disabled = false; allow.textContent = "Allow notifications";
+      note.textContent = error?.message || "We couldn't save your choice. Please try again.";
+    }
+  });
+  actions.append(allow, later); content.append(eyebrow, title, description, actions, note);
+  dialog.append(content); document.body.append(dialog);
+  try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); dialog.setAttribute("aria-modal", "true"); }
+}
+
 async function disableCustomerPushNotifications() {
   if (!("serviceWorker" in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration();
