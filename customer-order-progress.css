@@ -11,3 +11,9 @@
 .account-order-progress-note{margin:9px 0 0!important;font-size:.72rem!important;line-height:1.45;color:#718078}
 @media(max-width:480px){.account-order-progress{padding:10px}.account-order-progress-list{gap:5px}.account-order-progress-step{padding:8px 6px}.account-order-progress-name,.account-order-progress-state{font-size:.68rem}}
 @media(prefers-reduced-motion:reduce){.account-order-progress *{transition:none!important}}
+
+.account-orders-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.account-orders-actions .signout{padding:8px 12px;font-size:.8rem}
+.account-orders-actions .signout:disabled{cursor:wait;opacity:.65}
+.account-orders-refresh-status{margin:-5px 0 12px;color:#718078;font-size:.76rem;line-height:1.45}
+@media(max-width:480px){.account-orders-actions{gap:8px}.account-orders-actions .signout{padding:8px 10px}}
