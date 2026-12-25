@@ -226,9 +226,10 @@ async function maybePromptForCustomerNotifications() {
   const permission = "Notification" in window ? Notification.permission : "unsupported";
   if (preferences.marketing_in_app_opt_in === true &&
       (preferences.marketing_push_opt_in === true || permission === "denied" || permission === "unsupported")) return;
-  const dialog = document.createElement("dialog");
+  const dialog = document.createElement("aside");
   dialog.className = "customer-notification-permission-dialog";
-  dialog.setAttribute("aria-labelledby", "arf-account-notification-permission-title");
+  dialog.setAttribute("role", "region");
+  dialog.setAttribute("aria-label", "ARFTECH notification invitation");
   const content = document.createElement("div"); content.className = "customer-notification-permission-content";
   const eyebrow = document.createElement("span"); eyebrow.className = "dash-eyebrow"; eyebrow.textContent = "STAY IN THE LOOP";
   const title = document.createElement("h2"); title.id = "arf-account-notification-permission-title"; title.textContent = "Never miss an ARFTECH update";
@@ -239,7 +240,6 @@ async function maybePromptForCustomerNotifications() {
   const note = document.createElement("p"); note.className = "customer-notification-permission-note"; note.textContent = "Your phone or browser may ask you to confirm. Device alerts can only be enabled with your approval.";
   const dismiss = () => {
     try { sessionStorage.setItem("arftech-notification-prompt-dismissed", "1"); } catch {}
-    if (dialog.open) dialog.close();
     dialog.remove();
   };
   later.addEventListener("click", dismiss);
@@ -262,7 +262,7 @@ async function maybePromptForCustomerNotifications() {
   });
   actions.append(allow, later); content.append(eyebrow, title, description, actions, note);
   dialog.append(content); document.body.append(dialog);
-  try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); dialog.setAttribute("aria-modal", "true"); }
+
 }
 
 async function disableCustomerPushNotifications() {
