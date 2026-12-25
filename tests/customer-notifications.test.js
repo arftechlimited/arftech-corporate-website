@@ -14,7 +14,7 @@ test("signed-in customer dashboard provides a notification bell, inbox and email
     assert.ok(account.includes(marker), "missing " + marker);
   }
   assert.match(account, /customer-notifications\.css\?v=20261225-onboarding-2/);
-  assert.match(account, /account-live-20261203a\.js\?v=20261225-notification-onboarding-2/);
+  assert.match(account, /account-live-20261203a\.js\?v=20261225-registration-no-otp-1/);
 });
 
 test("notification inbox uses authenticated customer endpoints and customer-owned read actions", () => {
