@@ -216,9 +216,9 @@ async function enableCustomerPushNotifications() {
 async function maybePromptForCustomerNotifications() {
   if (!activeCustomerUser) return;
   try {
-      const snoozedUntil = Number(localStorage.getItem("arftech-notification-prompt-snoozed-until") || 0);
-      if (snoozedUntil > Date.now()) return;
-    } catch {}
+    const snoozedUntil = Number(localStorage.getItem("arftech-notification-prompt-snoozed-until") || 0);
+    if (snoozedUntil > Date.now()) return;
+  } catch {}
   let preferences;
   try {
     const result = await customerRequest("/api/customer/notifications/preferences");
