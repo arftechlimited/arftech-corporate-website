@@ -83,7 +83,7 @@ test("newly published products are queued transactionally with a unique event ID
   assert.match(sql, /RETURNING event_id/);
   assert.equal(values[1], event.product_id);
   assert.equal(values[2], "new_product");
-  assert.equal(values[5], "A new product has just been added to ARFTECH Store. Explore it now.");
+  assert.equal(values[4], "A new product has just been added to ARFTECH Store. Explore it now.");
 });
 
 test("restock notices are rate-limited per product to prevent repeated inventory-change spam", async () => {
