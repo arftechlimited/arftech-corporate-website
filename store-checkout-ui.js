@@ -1226,6 +1226,7 @@
     status("Wallet payment cancelled. No debit was made.");
   });
   async function startWalletPayment() {
+    if (state.deliveryAddressChanged) return;
     const button = $("[data-final-wallet]");
     button.disabled = true;
     button.textContent = "Checking ARFTECH sign-in…";
@@ -1280,6 +1281,7 @@
     }
   }
   async function confirmWalletPayment() {
+    if (state.deliveryAddressChanged) return;
     const pending = pendingWalletPayment;
     if (!pending || pending.processing) return;
     pending.processing = true;
