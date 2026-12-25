@@ -26,22 +26,64 @@ jobs:
           python - <<'PY'
           import json
           import os
+          import urllib.error
           import urllib.request
           import xml.etree.ElementTree as ET
 
-          sitemap_url = "https://arftech.com.ng/sitemap.xml"
-          with urllib.request.urlopen(sitemap_url, timeout=45) as response:
-              sitemap = ET.fromstring(response.read())
+          headers = {
+              "User-Agent": "Mozilla/5.0 (compatible; ARFTECHIndexNotifier/1.0; +https://arftech.com.ng/)",
+              "Accept": "application/xml, text/xml, application/json, */*"
+          }
 
-          namespace = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          def get(url):
+              request = urllib.request.Request(url, headers=headers)
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  return response.read()
+
           urls = []
-          for node in sitemap.findall("sm:url/sm:loc", namespace):
-              if node.text and node.text.startswith("https://arftech.com.ng/"):
-                  urls.append(node.text.strip())
+          sitemap_sources = [
+              "https://arftech.com.ng/sitemap.xml",
+              "https://www.arftech.com.ng/sitemap.xml",
+              "https://arftech-corporate-website.pages.dev/sitemap.xml"
+          ]
+          namespace = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+
+          for sitemap_url in sitemap_sources:
+              try:
+                  sitemap = ET.fromstring(get(sitemap_url))
+                  urls = [
+                      node.text.strip()
+                      for node in sitemap.findall("sm:url/sm:loc", namespace)
+                      if node.text and node.text.strip().startswith("https://arftech.com.ng/")
+                  ]
+                  if urls:
+                      print("Read published sitemap from " + sitemap_url)
+                      break
+              except Exception as error:
+                  print("Sitemap source unavailable: " + sitemap_url + " (" + str(error) + ")")
+
+          if not urls:
+              print("Using the public approved catalogue as a sitemap fallback.")
+              urls = [
+                  "https://arftech.com.ng/",
+                  "https://arftech.com.ng/store.html",
+                  "https://arftech.com.ng/digital-services.html",
+                  "https://arftech.com.ng/services.html",
+                  "https://arftech.com.ng/contact.html"
+              ]
+              try:
+                  catalogue = json.loads(get("https://catalogue-api.arftech.com.ng/public/catalogue/products"))
+                  for product in catalogue.get("products", []):
+                      product_id = str(product.get("id") or "").strip()
+                      if product_id and len(product_id) <= 160:
+                          from urllib.parse import quote
+                          urls.append("https://arftech.com.ng/store/share/" + quote(product_id, safe=""))
+              except Exception as error:
+                  raise SystemExit("Could not read the sitemap or public catalogue: " + str(error))
 
           urls = list(dict.fromkeys(urls))[:10000]
           if not urls:
-              raise SystemExit("The published sitemap contained no ARFTECH URLs.")
+              raise SystemExit("No ARFTECH URLs were available for IndexNow.")
 
           key = os.environ["INDEXNOW_KEY"]
           payload = {
@@ -53,11 +95,15 @@ jobs:
           request = urllib.request.Request(
               "https://api.indexnow.org/indexnow",
               data=json.dumps(payload).encode("utf-8"),
-              headers={"Content-Type": "application/json; charset=utf-8"},
+              headers={"Content-Type": "application/json; charset=utf-8", **headers},
               method="POST"
           )
-          with urllib.request.urlopen(request, timeout=45) as response:
-              if response.status < 200 or response.status >= 300:
-                  raise SystemExit("IndexNow returned HTTP " + str(response.status))
-              print("IndexNow accepted " + str(len(urls)) + " ARFTECH URLs.")
+          try:
+              with urllib.request.urlopen(request, timeout=45) as response:
+                  if response.status < 200 or response.status >= 300:
+                      raise SystemExit("IndexNow returned HTTP " + str(response.status))
+                  print("IndexNow accepted " + str(len(urls)) + " ARFTECH URLs.")
+          except urllib.error.HTTPError as error:
+              detail = error.read(500).decode("utf-8", "replace")
+              raise SystemExit("IndexNow rejected the URL batch: HTTP " + str(error.code) + " " + detail)
           PY
