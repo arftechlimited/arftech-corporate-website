@@ -13,8 +13,8 @@ test("signed-in customer dashboard provides a notification bell, inbox and email
   for (const marker of ['id="customer-notification-bell"', 'id="customer-notifications"', 'id="customer-notification-list"', 'id="customer-notifications-enabled"', 'id="customer-notification-read-all"']) {
     assert.ok(account.includes(marker), "missing " + marker);
   }
-  assert.match(account, /customer-notifications\.css\?v=20261225-onboarding-1/);
-  assert.match(account, /account-live-20261203a\.js\?v=20261225-notification-onboarding-1/);
+  assert.match(account, /customer-notifications\.css\?v=20261225-onboarding-2/);
+  assert.match(account, /account-live-20261203a\.js\?v=20261225-notification-onboarding-2/);
 });
 
 test("notification inbox uses authenticated customer endpoints and customer-owned read actions", () => {
@@ -64,7 +64,7 @@ test("homepage and Store open the same notification modal without navigating awa
   ]);
   assert.match(home, /customer-notifications-global\.js/);
   assert.match(store, /customer-notifications-global\.js/);
-  assert.match(widget, /customer-notification-permission-dialog/);
+  assert.match(widget, /dialog\\.showModal\\(\\)/);
   assert.match(widget, /createInternalNeonAuth/);
   assert.match(widget, /data-arf-notification-launcher|dataset\.arfNotificationLauncher/);
   assert.match(widget, /\/api\/customer\/notifications\?limit=30/);
