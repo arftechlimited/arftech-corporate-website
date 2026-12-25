@@ -383,6 +383,7 @@ async function startProductNotificationServer(existingStock = 0) {
     query: async () => ({ rows: [] }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
       work({ query: async (sql, values = []) => {
+        if (sql.includes("to_regclass")) return { rows: [{ exists: true }] };
         if (sql.includes("SELECT u.id FROM platform_users")) return { rows: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] };
         if (sql.includes("SELECT name,stock_quantity,is_published FROM catalogue_products")) {
           return { rows: [{ name: product.name, stock_quantity: existingStock, is_published: true }] };
