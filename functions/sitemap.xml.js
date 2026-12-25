@@ -3,6 +3,7 @@ const STATIC_URLS = [
   "https://arftech.com.ng/",
   "https://arftech.com.ng/about.html",
   "https://arftech.com.ng/services.html",
+  "https://arftech.com.ng/digital-services.html",
   "https://arftech.com.ng/contact.html",
   "https://arftech.com.ng/store.html",
   "https://arftech.com.ng/account.html",
@@ -36,7 +37,7 @@ export async function onRequestGet() {
       }
     }
   } catch {
-    // Keep the stable site URLs available if the catalogue service is temporarily offline.
+    // Keep stable site URLs available if the catalogue service is temporarily offline.
   }
 
   const body = '<?xml version="1.0" encoding="UTF-8"?>' +
