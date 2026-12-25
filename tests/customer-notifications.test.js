@@ -76,7 +76,7 @@ test("global notification widget preserves a single customer-facing enable switc
   const widget = await readFile(new URL("customer-notifications-global.js", root), "utf8");
   assert.match(widget, /Enable notifications/);
   assert.match(widget, /marketing_in_app_opt_in: enabled/);
-  assert.match(widget, /enablePush\(\)/);
+  assert.match(widget, /enablePush\(permissionRequest\)/);
   assert.match(widget, /disablePush\(\)/);
 });
 
@@ -100,7 +100,7 @@ test("signed-in public-page customers receive a simple, explicit first-visit not
   assert.match(widget, /Allow notifications/);
   assert.match(widget, /Not now/);
   assert.match(widget, /marketing_in_app_opt_in: true/);
-  assert.match(widget, /await enablePush\(\)/);
+  assert.match(widget, /await enablePush\(permissionRequest\)/);
   assert.match(widget, /Notification\.permission/);
   assert.match(widget, /sessionStorage\.getItem\("arftech-notification-prompt-dismissed"\)/);
   assert.match(css, /\.customer-notification-permission-dialog/);
@@ -114,5 +114,21 @@ test("signed-in account dashboard offers the same simple opt-in invitation", asy
   assert.match(script, /Allow notifications/);
   assert.match(script, /Not now/);
   assert.match(script, /marketing_in_app_opt_in: true/);
-  assert.match(script, /enableCustomerPushNotifications\(\)/);
+  assert.match(script, /enableCustomerPushNotifications\(permissionRequest\)/);
+});
+
+
+test("browser notification permission is requested directly in the Allow button gesture before network work", async () => {
+  const [globalWidget, accountScript] = await Promise.all([
+    readFile(new URL("customer-notifications-global.js", root), "utf8"),
+    readFile(new URL("account-live-20261203a.js", root), "utf8"),
+  ]);
+  assert.match(globalWidget, /function beginNotificationPermissionRequest\(\)[\s\S]*?return Notification\.requestPermission\(\)/);
+  assert.match(accountScript, /function beginCustomerNotificationPermissionRequest\(\)[\s\S]*?return Notification\.requestPermission\(\)/);
+  const globalAllow = globalWidget.slice(globalWidget.indexOf('allow.addEventListener("click"'), globalWidget.indexOf('actions.append(allow, later)'));
+  const accountAllow = accountScript.slice(accountScript.indexOf('allow.addEventListener("click"'), accountScript.indexOf('actions.append(allow, later)'));
+  assert.ok(globalAllow.indexOf("beginNotificationPermissionRequest()") < globalAllow.indexOf('request("/api/customer/notifications/preferences"'));
+  assert.ok(accountAllow.indexOf("beginCustomerNotificationPermissionRequest()") < accountAllow.indexOf('customerRequest("/api/customer/notifications/preferences"'));
+  assert.match(globalWidget, /enablePush\(permissionRequest\)/);
+  assert.match(accountScript, /enableCustomerPushNotifications\(permissionRequest\)/);
 });

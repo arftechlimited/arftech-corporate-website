@@ -50,11 +50,16 @@
     const base64 = String(value).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(value).length + 3) % 4);
     return Uint8Array.from(atob(base64), char => char.charCodeAt(0));
   }
-  async function enablePush() {
+  function beginNotificationPermissionRequest() {
+    if (!("Notification" in window)) return Promise.resolve("unsupported");
+    if (Notification.permission !== "default") return Promise.resolve(Notification.permission);
+    try { return Notification.requestPermission(); }
+    catch { return Promise.resolve("denied"); }
+  }
+  async function enablePush(permissionRequest) {
     if (!("Notification" in window) || !("serviceWorker" in navigator)) return false;
     if (!window.isSecureContext || !("PushManager" in window)) return false;
-    let permission = Notification.permission;
-    if (permission === "default") permission = await Notification.requestPermission();
+    const permission = await (permissionRequest || Promise.resolve(Notification.permission));
     if (permission !== "granted") return false;
     const keyResponse = await fetch(API + "/api/customer/notifications/push-public-key", { cache: "no-store" });
     if (!keyResponse.ok) throw new Error("Device notifications are temporarily unavailable. Your account inbox is still enabled.");
@@ -195,13 +200,14 @@
     dialog.addEventListener("click", event => { if (event.target === dialog) closeDialog(); });
     toggle.addEventListener("change", async () => {
       const enabled = toggle.checked; toggle.disabled = true;
+      const permissionRequest = enabled ? beginNotificationPermissionRequest() : null;
       try {
         await request("/api/customer/notifications/preferences", {
           method: "PUT", body: { marketing_in_app_opt_in: enabled },
         });
         if (enabled) {
           let pushWarning = "";
-          const pushed = await enablePush().catch(error => { pushWarning = error.message || "Device alerts could not be enabled. Your account inbox remains active."; return false; });
+          const pushed = await enablePush(permissionRequest).catch(error => { pushWarning = error.message || "Device alerts could not be enabled. Your account inbox remains active."; return false; });
           if (pushed) {
             prefs.hidden = "Notification" in window && Notification.permission === "granted";
             setStatus("Notifications are enabled.");
@@ -291,13 +297,14 @@
     allow.addEventListener("click", async () => {
       allow.disabled = true;
       allow.textContent = "Enabling…";
+      const permissionRequest = beginNotificationPermissionRequest();
       try {
         await request("/api/customer/notifications/preferences", {
           method: "PUT", body: { marketing_in_app_opt_in: true },
         });
         let pushEnabled = false;
         let pushError = "";
-        try { pushEnabled = await enablePush(); }
+        try { pushEnabled = await enablePush(permissionRequest); }
         catch (error) { pushError = error.message || "Device alerts could not be enabled."; }
         dismiss();
         if (!pushEnabled) {
