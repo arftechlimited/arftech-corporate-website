@@ -1,0 +1,13 @@
+.account-order-progress{margin-top:13px;padding:12px;border:1px solid #e5ece6;border-radius:11px;background:#f8fbf8;min-width:0}
+.account-order-progress-title{display:block;color:#173d27;font-size:.84rem;margin-bottom:9px}
+.account-order-progress-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}
+.account-order-progress-step{display:grid;align-content:start;gap:5px;min-width:0;padding:9px 8px;border:1px solid #e1e9e2;border-radius:8px;background:#fff}
+.account-order-progress-name{font-size:.7rem;font-weight:800;color:#526456}
+.account-order-progress-state{font-size:.74rem;line-height:1.4;color:#536158;overflow-wrap:anywhere}
+.account-order-progress-step.is-complete{border-color:#b8d9c1;background:#f0f8f1}
+.account-order-progress-step.is-complete .account-order-progress-state{color:#176b43;font-weight:750}
+.account-order-progress-step.needs-attention{border-color:#e8c9a2;background:#fffaf2}
+.account-order-progress-step.needs-attention .account-order-progress-state{color:#85521a;font-weight:750}
+.account-order-progress-note{margin:9px 0 0!important;font-size:.72rem!important;line-height:1.45;color:#718078}
+@media(max-width:480px){.account-order-progress{padding:10px}.account-order-progress-list{gap:5px}.account-order-progress-step{padding:8px 6px}.account-order-progress-name,.account-order-progress-state{font-size:.68rem}}
+@media(prefers-reduced-motion:reduce){.account-order-progress *{transition:none!important}}
