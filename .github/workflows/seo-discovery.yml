@@ -1,0 +1,40 @@
+name: ARFTECH search discovery checks
+
+on:
+  pull_request:
+    paths:
+      - "functions/**"
+      - "digital-services.html"
+      - "robots.txt"
+      - "tests/seo-discovery.test.js"
+      - "package.json"
+      - ".github/workflows/seo-discovery.yml"
+  push:
+    branches: [main]
+    paths:
+      - "functions/**"
+      - "digital-services.html"
+      - "robots.txt"
+      - "tests/seo-discovery.test.js"
+      - "package.json"
+      - ".github/workflows/seo-discovery.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  seo-discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run search discovery regression tests
+        run: npm run test:seo
+      - name: Validate Cloudflare Pages function syntax
+        run: |
+          node --check 'functions/store/share/[id].js'
+          node --check functions/sitemap.xml.js
