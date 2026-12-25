@@ -673,3 +673,40 @@
 @media(prefers-reduced-motion:reduce){
   .store-product-card,.store-details-dialog *{scroll-behavior:auto}
 }
+
+
+/* 2026-12-25: compact Store cards with two-line summaries.
+   Full product information remains available in the existing Read more dialog. */
+.store-product-copy .store-card-description{
+  display:-webkit-box!important;
+  -webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;
+  line-clamp:2;
+  overflow:hidden!important;
+  max-height:calc(1.45em * 2)!important;
+  height:auto!important;
+  margin:2px 0 3px!important;
+  line-height:1.45!important;
+  text-overflow:ellipsis!important;
+  overflow-wrap:anywhere;
+}
+.store-product-copy{gap:5px!important}
+.store-product-copy h3{margin:0 0 2px!important}
+.store-product-copy .store-card-origin{margin:1px 0!important;line-height:1.3!important}
+.store-product-copy .store-card-stock-row{margin:2px 0!important}
+.store-product-inline-links{gap:5px!important;margin:1px 0 2px!important}
+.store-product-contact-row{margin:1px 0!important}
+.store-product-bottom{gap:5px!important;margin-top:2px!important;padding-top:4px!important}
+@media(max-width:640px){
+  .store-product-copy{gap:5px!important;padding:10px!important}
+  .store-product-copy .store-card-description{
+    font-size:11px!important;
+    line-height:1.45!important;
+    max-height:calc(1.45em * 2)!important;
+    margin:1px 0 2px!important;
+  }
+  .store-product-copy .store-card-origin{font-size:9.5px!important}
+  .store-product-inline-links{gap:8px!important;margin:0!important}
+  .store-product-inline-links button{min-height:28px!important;padding:4px 0!important}
+  .store-product-bottom{gap:5px!important;margin-top:1px!important;padding-top:3px!important}
+}
