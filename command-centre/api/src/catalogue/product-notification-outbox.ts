@@ -16,21 +16,28 @@ export async function enqueueCustomerProductNotification(
   tx: ProductNotificationTransaction,
   event: ProductNotificationEventInput,
 ): Promise<boolean> {
-  const result = await tx.query<{ event_id: string }>(
-    `INSERT INTO customer_product_notification_outbox
-       (event_id,product_id,event_type,title,body,action_url)
-     SELECT $1::uuid,$2::uuid,$3,$4,$5,'/store.html'
-     WHERE $3 <> 'restock' OR NOT EXISTS (
-       SELECT 1 FROM customer_product_notification_outbox
-       WHERE product_id=$2::uuid AND event_type='restock'
-         AND created_at>now()-interval '6 hours'
-         AND status IN ('pending','processing','sent')
-     )
-     ON CONFLICT (event_id) DO NOTHING
-     RETURNING event_id`,
-    [randomUUID(), event.productId, event.eventType, event.title.trim().slice(0, 140), event.body.trim().slice(0, 2000)],
-  );
-  return result.rows.length > 0;
+  try {
+    const result = await tx.query<{ event_id: string }>(
+      `INSERT INTO customer_product_notification_outbox
+         (event_id,product_id,event_type,title,body,action_url)
+       SELECT $1::uuid,$2::uuid,$3,$4,$5,'/store.html'
+       WHERE $3 <> 'restock' OR NOT EXISTS (
+         SELECT 1 FROM customer_product_notification_outbox
+         WHERE product_id=$2::uuid AND event_type='restock'
+           AND created_at>now()-interval '6 hours'
+           AND status IN ('pending','processing','sent')
+       )
+       ON CONFLICT (event_id) DO NOTHING
+       RETURNING event_id`,
+      [randomUUID(), event.productId, event.eventType, event.title.trim().slice(0, 140), event.body.trim().slice(0, 2000)],
+    );
+    return result.rows.length > 0;
+  } catch (error) {
+    // Until the guarded production migration has applied, never let a missing
+    // notification table block a product publish or stock-management action.
+    if (error && typeof error === "object" && "code" in error && error.code === "42P01") return false;
+    throw error;
+  }
 }
 interface ProductNotificationDatabase {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
