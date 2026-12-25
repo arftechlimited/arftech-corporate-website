@@ -361,3 +361,91 @@ test("ordinary staff cannot invoke the enquiry notification retry", async () => 
     assert.equal(app.auditWrites.length, 0);
   } finally { app.server.close(); await once(app.server, "close"); }
 });
+
+
+async function startProductNotificationServer(existingStock = 0) {
+  const queued: Array<{ sql: string; values: readonly unknown[] }> = [];
+  const eventProduct = {
+    ...product,
+    stock_quantity: 5,
+    verified: true,
+    payment_enabled: true,
+    workflow_status: "approved",
+    is_published: true,
+    customer_minimum_order: 1,
+    customer_maximum_order: null,
+    minimum_selling_price: "250000.00",
+    quantity_pricing_enabled: false,
+    pricing_tiers: [],
+    dispatch_locations: [],
+  };
+  const database = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("SELECT u.id FROM platform_users")) return { rows: [{ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }] };
+        if (sql.includes("SELECT name,stock_quantity,is_published FROM catalogue_products")) {
+          return { rows: [{ name: product.name, stock_quantity: existingStock, is_published: true }] };
+        }
+        if (sql.includes("UPDATE catalogue_products")) return { rows: [eventProduct] };
+        if (sql.includes("INSERT INTO customer_product_notification_outbox")) {
+          queued.push({ sql, values });
+          return { rows: [{ event_id: String(values?.[0]) }] };
+        }
+        return { rows: [] };
+      } }),
+  };
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as typeof req & { principal?: unknown }).principal = {
+      organisationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      subject: "admin-subject", roles: ["super_admin"], divisionIds: [], projectIds: [],
+    };
+    next();
+  });
+  app.use(createCatalogueRouter(database as never));
+  const server = app.listen(0);
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${address.port}`, queued };
+}
+
+test("publishing an approved product queues one product launch notification in the same transaction", async () => {
+  const app = await startProductNotificationServer();
+  try {
+    const response = await fetch(app.url + `/catalogue/products/${product.id}/publish`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+    });
+    assert.equal(response.status, 200);
+    assert.equal(app.queued.length, 1);
+    assert.equal(app.queued[0]?.values[2], "new_product");
+    assert.equal(app.queued[0]?.values[3], `New product: ${product.name}`);
+  } finally { app.server.close(); await once(app.server, "close"); }
+});
+
+test("increasing stock on a published product queues a restock notification", async () => {
+  const app = await startProductNotificationServer(0);
+  try {
+    const response = await fetch(app.url + `/catalogue/products/${product.id}/stock`, {
+      method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ stockQuantity: 5 }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(app.queued.length, 1);
+    assert.equal(app.queued[0]?.values[2], "restock");
+    assert.equal(app.queued[0]?.values[3], `Back in stock: ${product.name}`);
+  } finally { app.server.close(); await once(app.server, "close"); }
+});
+
+test("reducing stock does not send a misleading restock notification", async () => {
+  const app = await startProductNotificationServer(8);
+  try {
+    const response = await fetch(app.url + `/catalogue/products/${product.id}/stock`, {
+      method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ stockQuantity: 5 }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(app.queued.length, 0);
+  } finally { app.server.close(); await once(app.server, "close"); }
+});
