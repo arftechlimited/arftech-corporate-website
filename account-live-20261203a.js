@@ -127,8 +127,7 @@ async function loadCustomerNotifications() {
     if (readAll) readAll.hidden = !(Number(inbox.unread_count) > 0);
     const enabled = document.querySelector("#customer-notifications-enabled");
     if (enabled && !customerNotificationPreferenceSaving) {
-      enabled.checked = preferences.preferences?.marketing_email_opt_in === true &&
-        preferences.preferences?.marketing_in_app_opt_in === true;
+      enabled.checked = preferences.preferences?.marketing_in_app_opt_in === true;
       const preferencePanel = enabled.closest(".customer-notification-preferences");
       if (preferencePanel) {
         preferencePanel.hidden = enabled.checked && "Notification" in window && Notification.permission === "granted";
@@ -287,7 +286,7 @@ document.querySelector("#customer-notifications-enabled")?.addEventListener("cha
   try {
     if (enabled) {
       await customerRequest("/api/customer/notifications/preferences", {
-        method: "PUT", body: { marketing_email_opt_in: true, marketing_in_app_opt_in: true },
+        method: "PUT", body: { marketing_in_app_opt_in: true },
       });
       let pushWarning = "";
       try {
@@ -299,7 +298,7 @@ document.querySelector("#customer-notifications-enabled")?.addEventListener("cha
     } else {
       await disableCustomerPushNotifications();
       await customerRequest("/api/customer/notifications/preferences", {
-        method: "PUT", body: { marketing_email_opt_in: false, marketing_in_app_opt_in: false, marketing_push_opt_in: false },
+        method: "PUT", body: { marketing_in_app_opt_in: false, marketing_push_opt_in: false },
       });
     }
     if (!enabled) showSectionNote("#customer-notification-preference-note",
