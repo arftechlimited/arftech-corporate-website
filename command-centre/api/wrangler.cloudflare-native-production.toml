@@ -9,6 +9,10 @@ workers_dev = false
 preview_urls = false
 keep_vars = true
 
+# Process promotional and product notification outboxes in bounded five-minute batches.
+[triggers]
+crons = ["*/5 * * * *"]
+
 # Preserve the existing production Neon database used by the native Worker.
 [[hyperdrive]]
 binding = "HYPERDRIVE"
