@@ -31,6 +31,7 @@ test("routes guest checkout, guest order, and Paystack webhook endpoints", () =>
   for (const path of [
     "/api/store/guest-checkout",
     "/api/store/guest-orders/11111111-1111-4111-8111-111111111111",
+    "/api/store/guest-orders/11111111-1111-4111-8111-111111111111/cancel",
     "/api/store/guest-orders/11111111-1111-4111-8111-111111111111/paystack/initialize",
     "/api/payments/paystack/webhook",
     "/api/paystack/webhook",
