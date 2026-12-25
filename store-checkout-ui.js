@@ -861,6 +861,7 @@
       showPanel("cart");
     }
     dialog.close();
+    window.dispatchEvent(new Event("arftech:catalogue-refresh"));
     checkoutCloseInFlight = false;
   };
   $(".store-checkout-close").addEventListener("click", () => { void close(); });
