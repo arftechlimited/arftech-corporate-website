@@ -102,7 +102,9 @@ test("signed-in public-page customers receive a simple, explicit first-visit not
   assert.match(widget, /marketing_in_app_opt_in: true/);
   assert.match(widget, /await enablePush\(\)/);
   assert.match(widget, /Notification\.permission/);
-  assert.match(widget, /sessionStorage\.getItem\("arftech-notification-prompt-dismissed"\)/);
+  assert.match(widget, /localStorage\.getItem\("arftech-notification-prompt-snoozed-until"\)/);
+  assert.match(widget, /snoozedUntil > Date.now\(\)/);
+  assert.match(widget, /30 \* 24 \* 60 \* 60 \* 1000/);
   assert.match(css, /\.customer-notification-permission-dialog/);
   assert.match(css, /\.customer-notification-permission-allow/);
 });

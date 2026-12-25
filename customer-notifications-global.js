@@ -256,7 +256,8 @@
   async function maybePromptForNotifications() {
     if (!document.querySelector(".site-header")) return;
     try {
-      if (sessionStorage.getItem("arftech-notification-prompt-dismissed") === "1") return;
+      const snoozedUntil = Number(localStorage.getItem("arftech-notification-prompt-snoozed-until") || 0);
+      if (snoozedUntil > Date.now()) return;
     } catch {}
     let preferences;
     try {
@@ -283,7 +284,7 @@
     later.type = "button";
     const note = el("p", "customer-notification-permission-note", "Your device may ask you to confirm permission. ARFTECH cannot turn on device alerts without that approval.");
     const dismiss = () => {
-      try { sessionStorage.setItem("arftech-notification-prompt-dismissed", "1"); } catch {}
+      try { localStorage.setItem("arftech-notification-prompt-snoozed-until", String(Date.now() + 30 * 24 * 60 * 60 * 1000)); } catch {}
       permissionDialog?.remove();
       permissionDialog = null;
     };
