@@ -180,12 +180,17 @@ function customerPushApplicationKey(value) {
   const base64 = String(value).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(value).length + 3) % 4);
   return Uint8Array.from(atob(base64), char => char.charCodeAt(0));
 }
-async function enableCustomerPushNotifications() {
+function beginCustomerNotificationPermissionRequest() {
+  if (!("Notification" in window)) return Promise.resolve("unsupported");
+  if (Notification.permission !== "default") return Promise.resolve(Notification.permission);
+  try { return Notification.requestPermission(); }
+  catch { return Promise.resolve("denied"); }
+}
+async function enableCustomerPushNotifications(permissionRequest) {
   if (!window.isSecureContext || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
     throw new Error("This browser cannot receive device notifications. Your account inbox can still be used.");
   }
-  let permission = Notification.permission;
-  if (permission === "default") permission = await Notification.requestPermission();
+  const permission = await (permissionRequest || Promise.resolve(Notification.permission));
   if (permission !== "granted") throw new Error("Allow notifications in your browser settings to receive device alerts. Your account inbox remains available.");
   const keyResponse = await fetch(PLATFORM_API_URL + "/api/customer/notifications/push-public-key", { cache: "no-store" });
   if (!keyResponse.ok) throw new Error("Device notifications are temporarily unavailable. Your account inbox remains enabled.");
@@ -245,12 +250,13 @@ async function maybePromptForCustomerNotifications() {
   later.addEventListener("click", dismiss);
   allow.addEventListener("click", async () => {
     allow.disabled = true; allow.textContent = "Enabling…";
+    const permissionRequest = beginCustomerNotificationPermissionRequest();
     try {
       await customerRequest("/api/customer/notifications/preferences", {
         method: "PUT", body: { marketing_in_app_opt_in: true },
       });
       let pushWarning = "";
-      try { await enableCustomerPushNotifications(); }
+      try { await enableCustomerPushNotifications(permissionRequest); }
       catch (error) { pushWarning = error?.message || "Device alerts could not be enabled."; }
       dismiss();
       if (pushWarning) showSectionNote("#customer-notification-preference-note",
@@ -280,6 +286,7 @@ document.querySelector("#customer-notifications-enabled")?.addEventListener("cha
   const input = event.currentTarget;
   const enabled = input.checked;
   input.disabled = true;
+  const permissionRequest = enabled ? beginCustomerNotificationPermissionRequest() : null;
   customerNotificationPreferenceSaving = true;
   showSectionNote("#customer-notification-preference-note",
     enabled ? "Enabling notifications on this device…" : "Turning notifications off…");
@@ -290,7 +297,7 @@ document.querySelector("#customer-notifications-enabled")?.addEventListener("cha
       });
       let pushWarning = "";
       try {
-        await enableCustomerPushNotifications();
+        await enableCustomerPushNotifications(permissionRequest);
       } catch (error) {
         pushWarning = error?.message || "Account notifications are enabled; device alerts need browser permission.";
       }
