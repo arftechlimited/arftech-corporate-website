@@ -8,7 +8,7 @@ on:
       - "robots.txt"
       - "tests/seo-discovery.test.js"
       - "package.json"
-      - ".github/workflows/seo-discovery.yml"
+      - ".github/workflows/seo-discovery.yml"\n      - ".github/workflows/indexnow.yml"
   push:
     branches: [main]
     paths:
