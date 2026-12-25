@@ -21,6 +21,7 @@ export async function enqueueCustomerProductNotification(
   );
   // The guarded production migration may still be pending. Check first so a
   // missing optional notification table never aborts the catalogue transaction.
+  // Once the migration is present, the outbox insert shares the caller transaction.
   if (table.rows[0]?.exists !== true) return false;
   const result = await tx.query<{ event_id: string }>(
     `INSERT INTO customer_product_notification_outbox
