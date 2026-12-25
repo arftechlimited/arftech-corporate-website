@@ -20,6 +20,15 @@ test("homepage and Store fetch promotional posts from the public Command Centre 
   assert.ok(!storePromotions.includes("https://api.arftech.com.ng/public/promotional-posts"));
 });
 
+test("homepage starts at a random managed post while preserving published slide order", () => {
+  assert.ok(homepageSlider.includes("Math.floor(Math.random() * slides.length)"));
+  assert.ok(homepageSlider.includes("root.classList.contains('has-managed-promotions')"));
+  assert.ok(homepageSlider.includes("track.replaceChildren(...posts.map(makeManagedSlide))"));
+  assert.ok(homepageSlider.includes("show(active);"));
+  assert.ok(!homepageSlider.includes("posts.sort("));
+  assert.ok(!homepageSlider.includes("posts.reverse("));
+});
+
 test("homepage promotional media uses the Google Drive preview player for shared videos", () => {
   assert.ok(homepageSlider.includes("drive.google.com/file/d/"));
   assert.ok(homepageSlider.includes("/preview"));
