@@ -20,7 +20,7 @@ function imageCandidates(product) {
       const source = new URL(value, "https://arftech.com.ng");
       if (source.protocol !== "https:") continue;
       if (source.hostname === "drive.google.com") {
-        const id = source.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1] || source.searchParams.get("id");
+        const id = source.pathname.match(/\/file\/d\/([^/]+)/)?.[1] || source.searchParams.get("id");
         if (id) {
           images.push("https://drive.google.com/thumbnail?id=" + encodeURIComponent(id) + "&sz=w1200");
           images.push("https://drive.google.com/uc?export=view&id=" + encodeURIComponent(id));
@@ -60,9 +60,9 @@ export async function onRequestGet({ params }) {
     });
   }
 
-  const name = String(product.name || "ARFTECH product").replace(/\\s+/g, " ").trim().slice(0, 180);
+  const name = String(product.name || "ARFTECH product").replace(/\s+/g, " ").trim().slice(0, 180);
   const longDescription = String(product.description || "Explore this product on ARFTECH UNIQUE STORE. View product details and available order options.")
-    .replace(/\\s+/g, " ").trim().slice(0, 2000);
+    .replace(/\s+/g, " ").trim().slice(0, 2000);
   const description = longDescription.slice(0, 260);
   const price = Number(product.price);
   const hasPrice = Number.isFinite(price) && price > 0;
@@ -104,7 +104,7 @@ export async function onRequestGet({ params }) {
     '<meta property="og:image:secure_url" content="' + escapeHtml(image) + '">' +
     '<meta property="og:image:alt" content="' + escapeHtml(name) + '">' +
     (index === 0 ? '<meta name="twitter:image" content="' + escapeHtml(image) + '"><meta name="twitter:image:alt" content="' + escapeHtml(name) + '">' : "")
-  ).join("\\n");
+  ).join("\n");
   const stockText = hasKnownStock
     ? (stockQuantity > 0 ? '<p class="stock in-stock">In stock</p>' : '<p class="stock out-stock">Currently out of stock</p>')
     : "";
