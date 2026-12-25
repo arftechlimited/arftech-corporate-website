@@ -452,10 +452,10 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           id:string; status:string; payment_status:string; stock_commit_status:string;
           paystack_reference:string|null;
         }>(
-          \`SELECT id,status,payment_status,stock_commit_status,paystack_reference
+          `SELECT id,status,payment_status,stock_commit_status,paystack_reference
            FROM public.store_guest_orders
            WHERE id=$1::uuid AND guest_token_hash=$2
-           FOR UPDATE\`,
+           FOR UPDATE`,
           [id.data,hashToken(token.data)],
         );
         const order = locked.rows[0];
@@ -467,62 +467,62 @@ export function createGuestStoreCheckoutRouter(database?: GuestDatabase, receipt
           throw Object.assign(new Error("guest_order_cannot_be_cancelled"),{statusCode:409});
         }
         const lines = await tx.query<{product_id:string}>(
-          \`SELECT r.product_id
+          `SELECT r.product_id
            FROM public.store_guest_order_items i
            JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
            WHERE i.order_id=$1::uuid
-           ORDER BY r.product_id,r.id\`,
+           ORDER BY r.product_id,r.id`,
           [id.data],
         );
         const productIds = [...new Set(lines.rows.map(line=>line.product_id))].sort();
         for (const productId of productIds) {
-          await tx.query(\`SELECT id FROM public.catalogue_products WHERE id=$1::uuid FOR UPDATE\`,[productId]);
+          await tx.query(`SELECT id FROM public.catalogue_products WHERE id=$1::uuid FOR UPDATE`,[productId]);
         }
         const reservations = await tx.query<{
           id:string; product_id:string; quantity:number; location_id:string|null; status:string;
         }>(
-          \`SELECT r.id,r.product_id,r.quantity,r.location_id,r.status
+          `SELECT r.id,r.product_id,r.quantity,r.location_id,r.status
            FROM public.store_guest_order_items i
            JOIN public.catalogue_checkout_stock_reservations r ON r.id=i.reservation_reference
            WHERE i.order_id=$1::uuid
            ORDER BY r.product_id,r.id
-           FOR UPDATE OF r\`,
+           FOR UPDATE OF r`,
           [id.data],
         );
         for (const reservation of reservations.rows) {
           if (reservation.status !== "reserved") continue;
           await tx.query(
-            \`UPDATE public.catalogue_checkout_stock_reservations
+            `UPDATE public.catalogue_checkout_stock_reservations
              SET status='released',updated_at=now()
-             WHERE id=$1::uuid AND status='reserved'\`,
+             WHERE id=$1::uuid AND status='reserved'`,
             [reservation.id],
           );
           if (reservation.location_id) {
             await tx.query(
-              \`UPDATE public.catalogue_product_locations
+              `UPDATE public.catalogue_product_locations
                SET stock_quantity=stock_quantity+$2,updated_at=now()
-               WHERE id=$1::uuid AND product_id=$3::uuid\`,
+               WHERE id=$1::uuid AND product_id=$3::uuid`,
               [reservation.location_id,Number(reservation.quantity),reservation.product_id],
             );
           } else {
             await tx.query(
-              \`UPDATE public.catalogue_products
+              `UPDATE public.catalogue_products
                SET stock_quantity=stock_quantity+$2,
                    availability=CASE WHEN stock_quantity+$2>0 THEN 'in_stock' ELSE 'out_of_stock' END,
                    updated_at=now()
-               WHERE id=$1::uuid\`,
+               WHERE id=$1::uuid`,
               [reservation.product_id,Number(reservation.quantity)],
             );
           }
         }
         await tx.query(
-          \`UPDATE public.store_guest_orders
+          `UPDATE public.store_guest_orders
            SET status='cancelled',stock_commit_status='released',
                delivery_quote_status='expired',delivery_quote_amount_kobo=NULL,
                delivery_quote_provider=NULL,delivery_quote_service_level=NULL,
                delivery_quote_window=NULL,delivery_quote_expires_at=NULL,
                delivery_total_kobo=0,grand_total_kobo=0,updated_at=now()
-           WHERE id=$1::uuid AND guest_token_hash=$2\`,
+           WHERE id=$1::uuid AND guest_token_hash=$2`,
           [id.data,hashToken(token.data)],
         );
         return {status:"cancelled"};
