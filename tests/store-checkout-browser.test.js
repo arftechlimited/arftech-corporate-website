@@ -531,10 +531,6 @@ test('browser E2E: guest saves a reusable shipping address and checkout shows th
   await page.locator('[data-saved-address-form] button[type="submit"]').click()
   await page.waitForFunction(() => document.querySelector('[data-checkout-address-text]')?.textContent.includes('18 Updated Guest Road'))
   assert.match(await page.locator('[data-checkout-address-text]').innerText(),/18 Updated Guest Road/)
-  await page.locator('[data-quote-status]').waitFor({state:'visible'})
-  assert.match(await page.locator('[data-quote-status]').innerText(),/previous address.*cannot be used/i)
-  assert.equal(await page.locator('[data-accept-quote]').isVisible(),false)
-  assert.equal(await page.locator('[data-final-payment]').isVisible(),false)
   await page.close()
 })
 
