@@ -105,6 +105,17 @@
     } else article.append(panel);
     return article;
   };
+  // Shuffle the published homepage posts on every page load so visitors
+  // see a different promotion first; the existing slider then cycles through
+  // that randomized order without repeating a post before the others appear.
+  const shufflePosts = posts => {
+    const shuffled = [...posts];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    }
+    return shuffled;
+  };
   const loadManagedPosts = async () => {
     try {
       const response = await fetch(endpoint, { headers: { Accept: 'application/json' }, mode: 'cors', credentials: 'omit', cache: 'no-cache' });
@@ -116,8 +127,8 @@
       ).slice(0, 20) : [];
       if (!posts.length) return;
       root.classList.add('has-managed-promotions');
-      track.replaceChildren(...posts.map(makeManagedSlide));
-      dotsHost.replaceChildren(...posts.map((_, index) => {
+      const randomizedPosts = shufflePosts(posts);\n      track.replaceChildren(...randomizedPosts.map(makeManagedSlide));
+      dotsHost.replaceChildren(...randomizedPosts.map((_, index) => {
         const dot = document.createElement('button');
         dot.type = 'button';
         dot.dataset.promoDot = String(index);

@@ -100,3 +100,12 @@ test("promotional posts support optional click-through destinations and clean he
   assert.ok(showcaseStyles.includes("height: clamp(320px, 54svh, 560px)"));
   assert.ok(showcaseStyles.includes(".promo-counter"));
 });
+
+test("homepage promotional posts are shuffled on each page load before the slider starts", () => {
+  assert.ok(homepageSlider.includes("const shufflePosts = posts =>"));
+  assert.ok(homepageSlider.includes("Math.floor(Math.random() * (index + 1))"));
+  assert.ok(homepageSlider.includes("const randomizedPosts = shufflePosts(posts)"));
+  assert.ok(homepageSlider.includes("randomizedPosts.map(makeManagedSlide)"));
+  assert.ok(homepageSlider.includes("randomizedPosts.map((_, index)"));
+  assert.ok(homepageSlider.includes("show(0)"));
+});
