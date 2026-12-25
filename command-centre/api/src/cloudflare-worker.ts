@@ -171,6 +171,7 @@ export default {
       await getApiHandler(env);
       const serverModule = await import("./server.js");
       await serverModule.dispatchPromotionalCampaignOutbox();
+      await serverModule.dispatchCustomerProductNotificationOutbox();
       const campaignSecret = env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET;
       if (env.PLATFORM_API && typeof campaignSecret === "string" && campaignSecret.length >= 32) {
         const pushResponse = await env.PLATFORM_API.fetch(new Request(

@@ -6,6 +6,7 @@ import type { RequestHandler } from "express";
 import { requireAnyRole, requireAuthenticated } from "../security/authorization.js";
 import type { ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
 import type { PublicEnquiryNotifier } from "./public-enquiry-notifier.js";
+import { enqueueCustomerProductNotification } from "./product-notification-outbox.js";
 
 interface CatalogueDatabase {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
@@ -433,6 +434,11 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
           [principal.organisationId, principal.subject]);
         const actorId = actor.rows[0]?.id;
         if (!actorId) throw new Error("active_organisation_membership_required");
+        const existing = await tx.query<{ name: string; stock_quantity: number; is_published: boolean }>(
+          `SELECT name,stock_quantity,is_published FROM catalogue_products
+           WHERE id=$1::uuid AND organisation_id=$2::uuid FOR UPDATE`,
+          [productId, principal.organisationId]);
+        if (!existing.rows[0]) throw new Error("catalogue_product_not_found");
         const saved = await tx.query<ProductRow>(
           `UPDATE catalogue_products
            SET stock_quantity=$3::integer,
@@ -449,6 +455,13 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
            VALUES ($1::uuid,$2::uuid,$3::uuid,'catalogue.stock_quantity_updated','catalogue_product',$4,'success',$5,$6::jsonb)`,
           [randomUUID(), principal.organisationId, actorId, row.id, randomUUID(),
             JSON.stringify({ stockQuantity: parsed.data.stockQuantity })]);
+        if (existing.rows[0].is_published && parsed.data.stockQuantity > Number(existing.rows[0].stock_quantity)) {
+          await enqueueCustomerProductNotification(tx, {
+            productId: row.id, eventType: "restock",
+            title: Number(existing.rows[0].stock_quantity) === 0 ? `Back in stock: ${row.name}` : `More stock: ${row.name}`,
+            body: "Additional stock is now available in ARFTECH Store.",
+          });
+        }
         return present(row);
       });
       res.setHeader("Cache-Control", "no-store");
@@ -540,6 +553,13 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
         const updated = await tx.query<ProductRow>(sql, values);
         const row = updated.rows[0];
         if (!row) throw new Error("catalogue_transition_not_allowed");
+        if (action === "publish") {
+          await enqueueCustomerProductNotification(tx, {
+            productId: row.id, eventType: "new_product",
+            title: `New product: ${row.name}`,
+            body: "A new product has just been added to ARFTECH Store. Explore it now.",
+          });
+        }
         await tx.query(
           `INSERT INTO audit_events
            (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
@@ -675,8 +695,8 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     }
     try {
       const location = await db.transaction(async tx => {
-        const product = await tx.query<{ id: string }>(
-          `SELECT id FROM catalogue_products
+        const product = await tx.query<{ id: string; name: string; is_published: boolean }>(
+          `SELECT id,name,is_published FROM catalogue_products
            WHERE id=$1::uuid AND organisation_id=$2::uuid AND workflow_status <> 'archived'
            FOR UPDATE`,
           [productId, principal.organisationId]);
@@ -695,6 +715,13 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
             input.freeShippingCountry, input.freeShippingScope, input.freeShippingStates, JSON.stringify(input.freeShippingLgas), JSON.stringify(input.deliveryOffers)]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_insert_failed");
+        if (product.rows[0].is_published && input.stockQuantity > 0) {
+          await enqueueCustomerProductNotification(tx, {
+            productId, eventType: "restock",
+            title: `New stock available: ${product.rows[0].name}`,
+            body: "Additional stock is now available in ARFTECH Store.",
+          });
+        }
         return {
           id: row.id, state: row.state, city: row.city, stockLocation: row.stock_location,
           dispatchPoint: row.dispatch_point, unitPrice: row.unit_price,
@@ -738,13 +765,13 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
     }
     try {
       const location = await db.transaction(async tx => {
-        const found = await tx.query<{ id: string }>(
-          `SELECT l.id
+        const found = await tx.query<{ id: string; stock_quantity: number; name: string; is_published: boolean }>(
+          `SELECT l.id,l.stock_quantity,p.name,p.is_published
            FROM catalogue_product_locations l
            JOIN catalogue_products p ON p.id=l.product_id
            WHERE l.id=$1::uuid AND l.product_id=$2::uuid
              AND p.organisation_id=$3::uuid
-           FOR UPDATE OF l`,
+           FOR UPDATE OF l,p`,
           [locationId, productId, principal.organisationId]);
         if (!found.rows[0]) throw new Error("product_location_not_found");
         const input = parsed.data;
@@ -798,6 +825,16 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
             input.deliveryOffers === undefined ? null : JSON.stringify(input.deliveryOffers)]);
         const row = saved.rows[0];
         if (!row) throw new Error("product_location_not_found");
+        if (input.stockQuantity !== undefined && found.rows[0].is_published &&
+            input.stockQuantity > Number(found.rows[0].stock_quantity)) {
+          await enqueueCustomerProductNotification(tx, {
+            productId, eventType: "restock",
+            title: Number(found.rows[0].stock_quantity) === 0
+              ? `Back in stock: ${found.rows[0].name}`
+              : `More stock: ${found.rows[0].name}`,
+            body: "Additional stock is now available in ARFTECH Store.",
+          });
+        }
         if (freeShippingConfigTouched && entitlementActorId) {
           await tx.query(
             `INSERT INTO audit_events
