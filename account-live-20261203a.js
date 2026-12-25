@@ -216,8 +216,9 @@ async function enableCustomerPushNotifications() {
 async function maybePromptForCustomerNotifications() {
   if (!activeCustomerUser) return;
   try {
-    if (sessionStorage.getItem("arftech-notification-prompt-dismissed") === "1") return;
-  } catch {}
+      const snoozedUntil = Number(localStorage.getItem("arftech-notification-prompt-snoozed-until") || 0);
+      if (snoozedUntil > Date.now()) return;
+    } catch {}
   let preferences;
   try {
     const result = await customerRequest("/api/customer/notifications/preferences");
@@ -239,7 +240,7 @@ async function maybePromptForCustomerNotifications() {
   const later = document.createElement("button"); later.type = "button"; later.className = "customer-notification-permission-later"; later.textContent = "Not now";
   const note = document.createElement("p"); note.className = "customer-notification-permission-note"; note.textContent = "Your phone or browser may ask you to confirm. Device alerts can only be enabled with your approval.";
   const dismiss = () => {
-    try { sessionStorage.setItem("arftech-notification-prompt-dismissed", "1"); } catch {}
+    try { localStorage.setItem("arftech-notification-prompt-snoozed-until", String(Date.now() + 30 * 24 * 60 * 60 * 1000)); } catch {}
     dialog.remove();
   };
   later.addEventListener("click", dismiss);
