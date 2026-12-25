@@ -581,8 +581,14 @@ function renderStore(selectedCategory = "All categories") {
   if (resultCount) resultCount.textContent = `${visible.length} ${visible.length === 1 ? "product" : "products"}`;
   if (sortSelect) sortSelect.disabled = visible.length < 2;
 }
-async function loadPublicCatalogue(){
-  if (!productRoot) return;
+let catalogueRefreshInFlight = false;
+let lastCatalogueRefreshAt = 0;
+async function loadPublicCatalogue(options = {}) {
+  if (!productRoot || catalogueRefreshInFlight) return;
+  const silentRefresh = options.silent === true;
+  if (silentRefresh && document.querySelector("dialog[open]")) return;
+  catalogueRefreshInFlight = true;
+  lastCatalogueRefreshAt = Date.now();
   const isStorePreview = window.location.hostname === "arftech-store-ui-review.pages.dev" ||
     window.location.hostname.endsWith(".arftech-store-ui-review.pages.dev");
   const previewCatalogueBase = isStorePreview ? window.location.origin : "";
@@ -594,7 +600,7 @@ async function loadPublicCatalogue(){
 
   // Show progress immediately; do not make the catalogue wait for checkout capability.
   productRoot.setAttribute("aria-live", "polite");
-  productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Loading the ARFTECH collection…</h3><p>Connecting to the live product catalogue. This should only take a moment.</p></div>';
+  if (!silentRefresh) productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Loading the ARFTECH collection…</h3><p>Connecting to the live product catalogue. This should only take a moment.</p></div>';
 
   const availabilityPromise = (async () => {
     if (!platformBase) return false;
@@ -618,7 +624,8 @@ async function loadPublicCatalogue(){
   })();
 
   if (!catalogueBase) {
-    productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';
+    if (!silentRefresh) productRoot.innerHTML = '<div class="store-empty-state" role="status"><h3>Catalogue temporarily unavailable.</h3><p>Please contact info@arftech.com.ng for product information.</p></div>';
+    catalogueRefreshInFlight = false;
     return;
   }
 
@@ -656,15 +663,16 @@ async function loadPublicCatalogue(){
   // A temporary checkout-status network failure must not erase eligible product
   // actions; the checkout controller and API still enforce live availability.
   storeItems = products.map(item => ({ ...item, paymentEnabled: item.paymentEnabled === true }));
-  renderStore();
-  setupProductCardImageRotation();
-
-  await availabilityPromise;
   const activeCategory = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
   renderStore(activeCategory);
   setupProductCardImageRotation();
+
+  await availabilityPromise;
+  renderStore(activeCategory);
+  setupProductCardImageRotation();
   const sharedProductId=new URLSearchParams(window.location.search).get("product");
-  if(sharedProductId){const sharedProduct=storeItems.find(item=>String(item.id)===sharedProductId);if(sharedProduct){renderStore("All categories");openProductDetails(sharedProduct);}}
+  if(sharedProductId && !silentRefresh){const sharedProduct=storeItems.find(item=>String(item.id)===sharedProductId);if(sharedProduct){renderStore("All categories");openProductDetails(sharedProduct);}}
+  catalogueRefreshInFlight = false;
 }
 sortSelect?.addEventListener("change", () => {
   const active = categoryRoot?.querySelector(".store-category.active")?.dataset.category || "All categories";
@@ -831,5 +839,17 @@ enquiryForm?.addEventListener("submit", async (event) => {
 });
 
 loadPublicCatalogue();
+
+// Keep catalogue prices, stock and product eligibility current without forcing
+// a page reload. Refresh on return/focus and periodically while the Store is visible.
+function refreshCatalogueWhenReady() {
+  if (document.visibilityState !== "visible" || document.querySelector("dialog[open]")) return;
+  if (Date.now() - lastCatalogueRefreshAt < 10000) return;
+  void loadPublicCatalogue({ silent: true });
+}
+window.addEventListener("focus", refreshCatalogueWhenReady);
+window.addEventListener("pageshow", refreshCatalogueWhenReady);
+document.addEventListener("visibilitychange", refreshCatalogueWhenReady);
+setInterval(refreshCatalogueWhenReady, 45000);
 
 })();
