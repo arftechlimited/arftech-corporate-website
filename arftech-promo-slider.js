@@ -135,10 +135,15 @@
     const current = root.querySelector('[data-promo-current]');
     const pauseButton = root.querySelector('[data-promo-pause]');
     if (!slides.length) return;
-    // Pick a random starting post without changing the published feed order.
+    // Choose every slide independently at random; never immediately repeat the current slide.
     let active = root.classList.contains('has-managed-promotions') && slides.length > 1
       ? Math.floor(Math.random() * slides.length)
       : 0;
+    const randomNext = () => {
+      if (slides.length < 2) return active;
+      const candidate = Math.floor(Math.random() * (slides.length - 1));
+      return candidate >= active ? candidate + 1 : candidate;
+    };
     let timer = null;
     let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const show = index => {
@@ -174,14 +179,14 @@
     const stop = () => { if (timer) window.clearInterval(timer); timer = null; };
     const start = () => {
       stop();
-      if (!paused && !document.hidden && slides.length > 1) timer = window.setInterval(() => show(active + 1), 16000);
+      if (!paused && !document.hidden && slides.length > 1) timer = window.setInterval(() => show(randomNext()), 16000);
       if (pauseButton) {
         pauseButton.textContent = paused ? '▶' : 'Ⅱ';
         pauseButton.setAttribute('aria-label', paused ? 'Resume automatic sliding' : 'Pause automatic sliding');
       }
     };
-    root.querySelector('[data-promo-prev]')?.addEventListener('click', () => { show(active - 1); start(); });
-    root.querySelector('[data-promo-next]')?.addEventListener('click', () => { show(active + 1); start(); });
+    root.querySelector('[data-promo-prev]')?.addEventListener('click', () => { show(randomNext()); start(); });
+    root.querySelector('[data-promo-next]')?.addEventListener('click', () => { show(randomNext()); start(); });
     dots.forEach(dot => dot.addEventListener('click', () => { show(Number(dot.dataset.promoDot)); start(); }));
     pauseButton?.addEventListener('click', () => { paused = !paused; start(); });
     document.addEventListener('visibilitychange', start);

@@ -20,11 +20,17 @@ test("homepage and Store fetch promotional posts from the public Command Centre 
   assert.ok(!storePromotions.includes("https://api.arftech.com.ng/public/promotional-posts"));
 });
 
-test("homepage starts at a random managed post while preserving published slide order", () => {
+test("homepage chooses a fresh random promotional slide at every transition", () => {
   assert.ok(homepageSlider.includes("Math.floor(Math.random() * slides.length)"));
-  assert.ok(homepageSlider.includes("root.classList.contains('has-managed-promotions')"));
+  assert.ok(homepageSlider.includes("const randomNext = () =>"));
+  assert.ok(homepageSlider.includes("Math.floor(Math.random() * (slides.length - 1))"));
+  assert.ok(homepageSlider.includes("return candidate >= active ? candidate + 1 : candidate"));
+  assert.ok(homepageSlider.includes("setInterval(() => show(randomNext()), 16000)"));
+  assert.ok(homepageSlider.includes("show(randomNext()); start();"));
   assert.ok(homepageSlider.includes("track.replaceChildren(...posts.map(makeManagedSlide))"));
-  assert.ok(homepageSlider.includes("show(active);"));
+  assert.ok(homepageSlider.includes("dots.forEach(dot => dot.addEventListener('click', () => { show(Number(dot.dataset.promoDot)); start(); }))"));
+  assert.ok(!homepageSlider.includes("show(active + 1)"));
+  assert.ok(!homepageSlider.includes("show(active - 1)"));
   assert.ok(!homepageSlider.includes("posts.sort("));
   assert.ok(!homepageSlider.includes("posts.reverse("));
 });
