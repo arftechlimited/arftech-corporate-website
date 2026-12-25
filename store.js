@@ -849,6 +849,10 @@ function refreshCatalogueWhenReady() {
 }
 window.addEventListener("focus", refreshCatalogueWhenReady);
 window.addEventListener("pageshow", refreshCatalogueWhenReady);
+window.addEventListener("arftech:catalogue-refresh", () => {
+  lastCatalogueRefreshAt = 0;
+  refreshCatalogueWhenReady();
+});
 document.addEventListener("visibilitychange", refreshCatalogueWhenReady);
 setInterval(refreshCatalogueWhenReady, 45000);
 
