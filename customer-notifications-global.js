@@ -52,11 +52,21 @@
     const base64 = String(value).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(value).length + 3) % 4);
     return Uint8Array.from(atob(base64), char => char.charCodeAt(0));
   }
-  async function enablePush() {
+  function requestPushPermissionFromGesture() {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) ||
+        !window.isSecureContext || !("PushManager" in window) || Notification.permission === "denied") return null;
+    if (Notification.permission === "default") {
+      try { return Notification.requestPermission().catch(() => "denied"); }
+      catch { return Promise.resolve("denied"); }
+    }
+    return Promise.resolve(Notification.permission);
+  }
+  async function enablePush(permissionRequest = null) {
     if (!("Notification" in window) || !("serviceWorker" in navigator)) return false;
     if (!window.isSecureContext || !("PushManager" in window)) return false;
     let permission = Notification.permission;
-    if (permission === "default") permission = await Notification.requestPermission();
+    if (permission === "default") permission = permissionRequest ? await permissionRequest : await Notification.requestPermission();
+    else if (permissionRequest) permission = await permissionRequest;
     if (permission !== "granted") return false;
     const keyResponse = await fetch(API + "/api/customer/notifications/push-public-key", { cache: "no-store" });
     if (!keyResponse.ok) throw new Error("Device notifications are temporarily unavailable. Your account inbox is still enabled.");
@@ -109,6 +119,9 @@
     later.addEventListener("click", () => { snoozeNotificationPrompt(); permissionPrompt.close(); });
     allow.addEventListener("click", async () => {
       allow.disabled = true;
+      // Start the browser permission request immediately within the tap gesture,
+      // before any network request can consume the transient user activation.
+      const permissionRequest = requestPushPermissionFromGesture();
       try {
         // This clear button click is the customer's explicit promotional opt-in.
         await request("/api/customer/notifications/preferences", {
@@ -118,7 +131,7 @@
         let pushMessage = "";
         if ("Notification" in window && "serviceWorker" in navigator &&
             window.isSecureContext && "PushManager" in window && Notification.permission !== "denied") {
-          pushed = await enablePush().catch(error => { pushMessage = error.message || "Device alerts could not be enabled."; return false; });
+          pushed = await enablePush(permissionRequest).catch(error => { pushMessage = error.message || "Device alerts could not be enabled."; return false; });
         }
         permissionPrompt.close();
         if (pushed) {
@@ -271,13 +284,15 @@
     dialog.addEventListener("click", event => { if (event.target === dialog) closeDialog(); });
     toggle.addEventListener("change", async () => {
       const enabled = toggle.checked; toggle.disabled = true;
+      // Request OS permission during the checkbox interaction, not after the API round trip.
+      const permissionRequest = enabled ? requestPushPermissionFromGesture() : null;
       try {
         await request("/api/customer/notifications/preferences", {
           method: "PUT", body: { marketing_email_opt_in: enabled, marketing_in_app_opt_in: enabled },
         });
         if (enabled) {
           let pushWarning = "";
-          const pushed = await enablePush().catch(error => { pushWarning = error.message || "Device alerts could not be enabled. Your account inbox remains active."; return false; });
+          const pushed = await enablePush(permissionRequest).catch(error => { pushWarning = error.message || "Device alerts could not be enabled. Your account inbox remains active."; return false; });
           if (pushed) {
             prefs.hidden = "Notification" in window && Notification.permission === "granted";
             setStatus("Notifications are enabled.");
