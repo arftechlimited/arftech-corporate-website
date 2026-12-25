@@ -106,3 +106,13 @@ test("signed-in public-page customers receive a simple, explicit first-visit not
   assert.match(css, /\.customer-notification-permission-dialog/);
   assert.match(css, /\.customer-notification-permission-allow/);
 });
+
+test("signed-in account dashboard offers the same simple opt-in invitation", async () => {
+  const script = await readFile(new URL("account-live-20261203a.js", root), "utf8");
+  assert.match(script, /maybePromptForCustomerNotifications/);
+  assert.match(script, /Never miss an ARFTECH update/);
+  assert.match(script, /Allow notifications/);
+  assert.match(script, /Not now/);
+  assert.match(script, /marketing_in_app_opt_in: true/);
+  assert.match(script, /enableCustomerPushNotifications\(\)/);
+});
