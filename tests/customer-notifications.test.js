@@ -13,8 +13,8 @@ test("signed-in customer dashboard provides a notification bell, inbox and email
   for (const marker of ['id="customer-notification-bell"', 'id="customer-notifications"', 'id="customer-notification-list"', 'id="customer-notifications-enabled"', 'id="customer-notification-read-all"']) {
     assert.ok(account.includes(marker), "missing " + marker);
   }
-  assert.match(account, /customer-notifications\.css\?v=20261222d/);
-  assert.match(account, /account-live-20261203a\.js\?v=20261222h/);
+  assert.match(account, /customer-notifications\.css\?v=20261225-onboarding-2/);
+  assert.match(account, /account-live-20261203a\.js\?v=20261225-notification-onboarding-2/);
 });
 
 test("notification inbox uses authenticated customer endpoints and customer-owned read actions", () => {
@@ -27,7 +27,7 @@ test("notification inbox uses authenticated customer endpoints and customer-owne
 });
 
 test("one notification preference is explicit and persisted through the API", () => {
-  assert.match(script, /body: \{ marketing_email_opt_in: true, marketing_in_app_opt_in: true \}/);
+  assert.match(script, /body: { marketing_in_app_opt_in: true }/);
   assert.match(script, /input\.checked = !enabled/);
   assert.match(account, /Enable notifications/);
   assert.match(account, /Important account and transaction notices remain available/);
@@ -49,7 +49,7 @@ test("notification inbox has compact mobile and dark-theme styling", () => {
 
 test("notification modal and unified opt-out preserve essential account notices", () => {
   assert.match(account, /id="customer-notifications"[^>]*aria-labelledby/);
-  assert.match(script, /body: \{ marketing_email_opt_in: false, marketing_in_app_opt_in: false, marketing_push_opt_in: false \}/);
+  assert.match(script, /body: { marketing_in_app_opt_in: false, marketing_push_opt_in: false }/);
   assert.match(script, /async function enableCustomerPushNotifications/);
   assert.match(script, /pushManager\.subscribe/);
   assert.match(script, /Promotional notifications are turned off/);
@@ -75,7 +75,7 @@ test("homepage and Store open the same notification modal without navigating awa
 test("global notification widget preserves a single customer-facing enable switch", async () => {
   const widget = await readFile(new URL("customer-notifications-global.js", root), "utf8");
   assert.match(widget, /Enable notifications/);
-  assert.match(widget, /marketing_email_opt_in: enabled, marketing_in_app_opt_in: enabled/);
+  assert.match(widget, /marketing_in_app_opt_in: enabled/);
   assert.match(widget, /enablePush\(\)/);
   assert.match(widget, /disablePush\(\)/);
 });
@@ -89,4 +89,30 @@ test("notification board removes the introductory sentence and hides the enable 
   assert.doesNotMatch(account, /Important account updates, new products and offers from ARFTECH/);
   assert.match(homeWidget, /preferencesPanel\.hidden = toggle\.checked && "Notification" in window && Notification\.permission === "granted"/);
   assert.match(accountScript, /preferencePanel\.hidden = enabled\.checked && "Notification" in window && Notification\.permission === "granted"/);
+});
+
+
+test("signed-in public-page customers receive a simple, explicit first-visit notification invitation", async () => {
+  const widget = await readFile(new URL("customer-notifications-global.js", root), "utf8");
+  const css = await readFile(new URL("customer-notifications.css", root), "utf8");
+  assert.match(widget, /maybePromptForNotifications/);
+  assert.match(widget, /Never miss an ARFTECH update/);
+  assert.match(widget, /Allow notifications/);
+  assert.match(widget, /Not now/);
+  assert.match(widget, /marketing_in_app_opt_in: true/);
+  assert.match(widget, /await enablePush\(\)/);
+  assert.match(widget, /Notification\.permission/);
+  assert.match(widget, /sessionStorage\.getItem\("arftech-notification-prompt-dismissed"\)/);
+  assert.match(css, /\.customer-notification-permission-dialog/);
+  assert.match(css, /\.customer-notification-permission-allow/);
+});
+
+test("signed-in account dashboard offers the same simple opt-in invitation", async () => {
+  const script = await readFile(new URL("account-live-20261203a.js", root), "utf8");
+  assert.match(script, /maybePromptForCustomerNotifications/);
+  assert.match(script, /Never miss an ARFTECH update/);
+  assert.match(script, /Allow notifications/);
+  assert.match(script, /Not now/);
+  assert.match(script, /marketing_in_app_opt_in: true/);
+  assert.match(script, /enableCustomerPushNotifications\(\)/);
 });

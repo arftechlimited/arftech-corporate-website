@@ -47,3 +47,20 @@ html[data-arf-theme="dark"] .customer-notification-close{background:#26392d;colo
 
 
 .customer-notification-support-link{display:inline-flex;align-items:center;gap:6px;margin:6px 0 10px;color:#008f46;font-size:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}.customer-notification-support-link:focus-visible{outline:2px solid #00a651;outline-offset:3px}
+
+/* Simple, non-blocking first-visit notification invitation. */
+.customer-notification-permission-dialog{position:fixed;inset:auto 14px 16px auto;transform:none;width:min(440px,calc(100vw - 28px));max-width:none;margin:0;padding:0;border:0;background:transparent;color:#17251c;z-index:1600;pointer-events:none}
+.customer-notification-permission-content{pointer-events:auto;padding:clamp(20px,4vw,26px);border:1px solid #dce8df;border-radius:18px;background:#fbfdfb;box-shadow:0 18px 55px rgba(0,0,0,.25)}
+.customer-notification-permission-content .dash-eyebrow{display:block;color:#176b43;font-size:.68rem;font-weight:850;letter-spacing:.13em}
+.customer-notification-permission-content h2{margin:9px 0 8px;font-size:clamp(1.2rem,5vw,1.5rem);line-height:1.18}
+.customer-notification-permission-content>p{margin:0;color:#5e6c62;font-size:.88rem;line-height:1.55}
+.customer-notification-permission-actions{display:grid;gap:8px;margin-top:17px}
+.customer-notification-permission-actions button{min-height:46px;border-radius:11px;font:inherit;font-weight:800;cursor:pointer}
+.customer-notification-permission-allow{border:1px solid #176b43;background:#176b43;color:#fff}
+.customer-notification-permission-later{border:1px solid #d7e2da;background:#fff;color:#34483a}
+.customer-notification-permission-actions button:disabled{opacity:.65;cursor:wait}
+.customer-notification-permission-note{margin:11px 0 0!important;color:#78857c!important;font-size:.71rem!important;line-height:1.4!important}
+html[data-arf-theme="dark"] .customer-notification-permission-content{border-color:#34463a;background:#17231b;color:#e5f0e8}
+html[data-arf-theme="dark"] .customer-notification-permission-content>p{color:#b1c0b5}
+html[data-arf-theme="dark"] .customer-notification-permission-later{border-color:#34463a;background:#26392d;color:#e5f0e8}
+@media(max-width:520px){.customer-notification-permission-dialog{inset:auto 12px 12px;width:calc(100vw - 24px)}}

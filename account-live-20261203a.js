@@ -40,6 +40,7 @@ function showView(name) {
   showNote("");
   if (name === "signed-in") {
     void loadCustomerNotifications();
+    void maybePromptForCustomerNotifications();
     if (location.hash === "#customer-notifications") openCustomerNotificationDialog();
   }
 }
@@ -126,8 +127,7 @@ async function loadCustomerNotifications() {
     if (readAll) readAll.hidden = !(Number(inbox.unread_count) > 0);
     const enabled = document.querySelector("#customer-notifications-enabled");
     if (enabled && !customerNotificationPreferenceSaving) {
-      enabled.checked = preferences.preferences?.marketing_email_opt_in === true &&
-        preferences.preferences?.marketing_in_app_opt_in === true;
+      enabled.checked = preferences.preferences?.marketing_in_app_opt_in === true;
       const preferencePanel = enabled.closest(".customer-notification-preferences");
       if (preferencePanel) {
         preferencePanel.hidden = enabled.checked && "Notification" in window && Notification.permission === "granted";
@@ -213,6 +213,58 @@ async function enableCustomerPushNotifications() {
   }
   return true;
 }
+async function maybePromptForCustomerNotifications() {
+  if (!activeCustomerUser) return;
+  try {
+    if (sessionStorage.getItem("arftech-notification-prompt-dismissed") === "1") return;
+  } catch {}
+  let preferences;
+  try {
+    const result = await customerRequest("/api/customer/notifications/preferences");
+    preferences = result.preferences || {};
+  } catch { return; }
+  const permission = "Notification" in window ? Notification.permission : "unsupported";
+  if (preferences.marketing_in_app_opt_in === true &&
+      (preferences.marketing_push_opt_in === true || permission === "denied" || permission === "unsupported")) return;
+  const dialog = document.createElement("aside");
+  dialog.className = "customer-notification-permission-dialog";
+  dialog.setAttribute("role", "region");
+  dialog.setAttribute("aria-label", "ARFTECH notification invitation");
+  const content = document.createElement("div"); content.className = "customer-notification-permission-content";
+  const eyebrow = document.createElement("span"); eyebrow.className = "dash-eyebrow"; eyebrow.textContent = "STAY IN THE LOOP";
+  const title = document.createElement("h2"); title.id = "arf-account-notification-permission-title"; title.textContent = "Never miss an ARFTECH update";
+  const description = document.createElement("p"); description.textContent = "Get notified about new products, restocks, homepage announcements and useful platform updates. You can change your preferences at any time.";
+  const actions = document.createElement("div"); actions.className = "customer-notification-permission-actions";
+  const allow = document.createElement("button"); allow.type = "button"; allow.className = "customer-notification-permission-allow"; allow.textContent = "Allow notifications";
+  const later = document.createElement("button"); later.type = "button"; later.className = "customer-notification-permission-later"; later.textContent = "Not now";
+  const note = document.createElement("p"); note.className = "customer-notification-permission-note"; note.textContent = "Your phone or browser may ask you to confirm. Device alerts can only be enabled with your approval.";
+  const dismiss = () => {
+    try { sessionStorage.setItem("arftech-notification-prompt-dismissed", "1"); } catch {}
+    dialog.remove();
+  };
+  later.addEventListener("click", dismiss);
+  allow.addEventListener("click", async () => {
+    allow.disabled = true; allow.textContent = "Enabling…";
+    try {
+      await customerRequest("/api/customer/notifications/preferences", {
+        method: "PUT", body: { marketing_in_app_opt_in: true },
+      });
+      let pushWarning = "";
+      try { await enableCustomerPushNotifications(); }
+      catch (error) { pushWarning = error?.message || "Device alerts could not be enabled."; }
+      dismiss();
+      if (pushWarning) showSectionNote("#customer-notification-preference-note",
+        "Your ARFTECH inbox is enabled. " + pushWarning, "warning");
+    } catch (error) {
+      allow.disabled = false; allow.textContent = "Allow notifications";
+      note.textContent = error?.message || "We couldn't save your choice. Please try again.";
+    }
+  });
+  actions.append(allow, later); content.append(eyebrow, title, description, actions, note);
+  dialog.append(content); document.body.append(dialog);
+
+}
+
 async function disableCustomerPushNotifications() {
   if (!("serviceWorker" in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration();
@@ -234,7 +286,7 @@ document.querySelector("#customer-notifications-enabled")?.addEventListener("cha
   try {
     if (enabled) {
       await customerRequest("/api/customer/notifications/preferences", {
-        method: "PUT", body: { marketing_email_opt_in: true, marketing_in_app_opt_in: true },
+        method: "PUT", body: { marketing_in_app_opt_in: true },
       });
       let pushWarning = "";
       try {
@@ -246,7 +298,7 @@ document.querySelector("#customer-notifications-enabled")?.addEventListener("cha
     } else {
       await disableCustomerPushNotifications();
       await customerRequest("/api/customer/notifications/preferences", {
-        method: "PUT", body: { marketing_email_opt_in: false, marketing_in_app_opt_in: false, marketing_push_opt_in: false },
+        method: "PUT", body: { marketing_in_app_opt_in: false, marketing_push_opt_in: false },
       });
     }
     if (!enabled) showSectionNote("#customer-notification-preference-note",
