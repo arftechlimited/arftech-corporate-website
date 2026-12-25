@@ -190,3 +190,12 @@ test("checkout review displays street, city, LGA and State as separate delivery 
   assert.match(checkout, /\$\("\[data-checkout-address-lga\]"\)\.textContent = lga/);
   assert.match(checkout, /\$\("\[data-checkout-address-state\]"\)\.textContent = stateName/);
 });
+
+test("editing the saved delivery address invalidates the old quote and blocks payment until fresh checkout", () => {
+  assert.match(checkout, /state\.deliveryAddressChanged = true/);
+  assert.match(checkout, /This delivery quote belongs to your previous address and cannot be used/);
+  assert.match(checkout, /if \(state\.deliveryAddressChanged\) return/);
+  assert.match(checkout, /state\.deliveryAddressChanged \|\| !state\.orderId/);
+  assert.match(checkout, /if \(state\.deliveryAddressChanged\) return;[\s\S]*?const button = \$\("\[data-final-wallet\]"\)/);
+  assert.match(checkout, /Close this checkout and start a fresh checkout to calculate a new delivery total/);
+});
