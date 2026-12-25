@@ -33,7 +33,7 @@ test("robots policy allows Applebot and all crawlers and advertises IndexNow and
   const indexNowWorkflow = await read(".github/workflows/indexnow.yml");
   assert.ok(indexNowWorkflow.includes("api.indexnow.org/indexnow"));
   assert.ok(indexNowWorkflow.includes("sitemap.xml"));
-  assert.ok(indexNowWorkflow.includes("workflow_run"));
+  assert.ok(indexNowWorkflow.includes("workflow_run"));\n  assert.ok(indexNowWorkflow.includes("public/catalogue/products"));\n  assert.ok(indexNowWorkflow.includes("User-Agent"));
 });
 test("ArfDigital Service landing page has searchable service content and canonical metadata", async () => {
   const page = await read("digital-services.html");
