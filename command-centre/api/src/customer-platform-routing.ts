@@ -22,6 +22,7 @@ export function isCustomerPlatformRequest(request: Request): boolean {
     pathname.startsWith("/api/customer/") ||
     CUSTOMER_PLATFORM_EXACT_PATHS.has(pathname) ||
     new RegExp("^/api/store/guest-orders/" + UUID + "$", "i").test(pathname) ||
+    new RegExp("^/api/store/guest-orders/" + UUID + "/cancel$", "i").test(pathname) ||
     new RegExp("^/api/store/guest-orders/" + UUID + "/delivery-quote/automatic$", "i").test(pathname) ||
     new RegExp("^/api/store/guest-orders/" + UUID + "/paystack/(initialize|verify)$", "i").test(pathname) ||
     new RegExp("^/api/internal/store/customer-orders/" + UUID + "/(reconcile-stock|delivery-quote)$", "i").test(pathname) ||
