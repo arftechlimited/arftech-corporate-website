@@ -6,27 +6,27 @@ const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 
 test("product share pages expose crawlable product content and structured data", async () => {
   const source = await read("functions/store/share/[id].js");
-  assert.match(source, /application\\/ld\\+json/);
-  assert.match(source, /"@type": "Product"/);
-  assert.match(source, /name="robots" content="index,follow/);
-  assert.match(source, /<h1>\\$\\{escapeHtml\\(name\\)\\}<\\/h1>/);
-  assert.match(source, /<img class="product-image"/);
-  assert.match(source, /View product and order/);
-  assert.doesNotMatch(source, /window\\.location\\.replace/);
+  assert.ok(source.includes("application/ld+json"));
+  assert.ok(source.includes('"@type": "Product"'));
+  assert.ok(source.includes('name="robots" content="index,follow'));
+  assert.ok(source.includes("<h1>${escapeHtml(name)}</h1>"));
+  assert.ok(source.includes('<img class="product-image"'));
+  assert.ok(source.includes("View product and order"));
+  assert.ok(!source.includes("window.location.replace"));
 });
 
 test("live sitemap includes the digital service landing page and published catalogue products", async () => {
   const source = await read("functions/sitemap.xml.js");
-  assert.match(source, /https:\\/\\/arftech\\.com\\.ng\\/digital-services\\.html/);
-  assert.match(source, /public\\/catalogue\\/products/);
-  assert.match(source, /store\\/share\\//);
-  assert.match(source, /application\\/xml/);
+  assert.ok(source.includes("https://arftech.com.ng/digital-services.html"));
+  assert.ok(source.includes("public/catalogue/products"));
+  assert.ok(source.includes("store/share/"));
+  assert.ok(source.includes("application/xml"));
   await assert.rejects(access(new URL("../sitemap.xml", import.meta.url)));
 });
 
 test("robots policy allows Applebot and all crawlers and advertises IndexNow and the sitemap", async () => {
   const robots = await read("robots.txt");
-  assert.ok(robots.includes("User-agent: Applebot\\nAllow: /"));
+  assert.ok(robots.includes("User-agent: Applebot\nAllow: /"));
   assert.ok(robots.includes("User-agent: *"));
   assert.ok(robots.includes("Allow: /"));
   assert.ok(robots.includes("Sitemap: https://arftech.com.ng/sitemap.xml"));
@@ -40,9 +40,9 @@ test("robots policy allows Applebot and all crawlers and advertises IndexNow and
 
 test("ArfDigital Service landing page has searchable service content and canonical metadata", async () => {
   const page = await read("digital-services.html");
-  assert.match(page, /<title>ArfDigital Service/);
-  assert.match(page, /rel="canonical" href="https:\\/\\/arftech\\.com\\.ng\\/digital-services\\.html"/);
-  assert.match(page, /Online Airtime Services/);
-  assert.match(page, /Online Mobile Data Services/);
-  assert.match(page, /Open ArfDigital Service/);
+  assert.ok(page.includes("<title>ArfDigital Service"));
+  assert.ok(page.includes('rel="canonical" href="https://arftech.com.ng/digital-services.html"'));
+  assert.ok(page.includes("Online Airtime Services"));
+  assert.ok(page.includes("Online Mobile Data Services"));
+  assert.ok(page.includes("Open ArfDigital Service"));
 });
