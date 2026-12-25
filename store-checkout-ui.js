@@ -486,7 +486,7 @@
     $("[data-checkout-address-city]").textContent = city || "Not provided";
     $("[data-checkout-address-lga]").textContent = lga || "Not provided";
     $("[data-checkout-address-state]").textContent = stateName || "Not provided";
-    $("[data-checkout-address-text]").textContent = [recipient,phone,address.email || "",note].filter(Boolean).join(" · ");
+    $("[data-checkout-address-text]").textContent = [recipient,phone,line1,[city,lga,stateName].filter(Boolean).join(", "),address.email || "",note].filter(Boolean).join(" · ");
     if (summary) summary.hidden = false;
   }
 
