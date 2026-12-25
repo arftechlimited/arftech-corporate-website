@@ -52,6 +52,8 @@ jobs:
          inputs.backup_confirmed == 'yes') ||
         (github.event_name == 'push' &&
          (
+           (contains(github.event.head_commit.message, '[apply-product-notification-outbox-0087]') &&
+            contains(github.event.head_commit.message, 'backup:snap-long-paper-bgf6iec4')) ||
            (contains(github.event.head_commit.message, '[apply-national-delivery-migration]') &&
             contains(github.event.head_commit.message, 'backup:snap-cold-term-bgpyc5hz')) ||
            (contains(github.event.head_commit.message, '[apply-store-product-pricing-policy]') &&
