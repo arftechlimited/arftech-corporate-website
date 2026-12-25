@@ -597,14 +597,33 @@
 
   const request = async (path, options = {}) => {
     if (!apiBase) throw new Error("The ARFTECH payment service address is not configured.");
-    const response = await fetch(apiBase + path, {
-      ...options,
-      headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(state.customerToken ? { Authorization: "Bearer " + state.customerToken } : {}), ...((state.accessToken && (path === "/api/store/guest-checkout" || path.startsWith("/api/store/guest-orders/"))) ? { "X-Guest-Order-Access": state.accessToken } : {}), ...(options.headers || {}) },
-      cache: "no-store"
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || data.error || "Checkout service is temporarily unavailable (HTTP " + response.status + ").");
-    return data;
+    const method = String(options.method || "GET").toUpperCase();
+    // Bound read-only requests so a weak mobile connection cannot leave checkout
+    // waiting forever. Never time out or automatically retry payment/order mutations:
+    // their server-side outcome may be unknown after a dropped connection.
+    const readOnly = method === "GET" || method === "HEAD";
+    const controller = readOnly && typeof AbortController === "function" ? new AbortController() : null;
+    let timedOut = false;
+    const timeout = controller ? setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 18000) : null;
+    try {
+      const response = await fetch(apiBase + path, {
+        ...options,
+        ...(controller ? { signal: controller.signal } : {}),
+        headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(state.customerToken ? { Authorization: "Bearer " + state.customerToken } : {}), ...((state.accessToken && (path === "/api/store/guest-checkout" || path.startsWith("/api/store/guest-orders/"))) ? { "X-Guest-Order-Access": state.accessToken } : {}), ...(options.headers || {}) },
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || "Checkout service is temporarily unavailable (HTTP " + response.status + ").");
+      return data;
+    } catch (error) {
+      if (timedOut) throw new Error("The connection is taking longer than expected. Your order and payment have not been changed. Please try again.");
+      throw error;
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
   };
 
 
