@@ -1,6 +1,37 @@
+import { randomUUID } from "node:crypto";
 import type { CampaignFetchResponse } from "../promotional-posts/campaign-outbox.js";
 
 export type ProductNotificationFetcher = (input: string | URL | Request, init?: RequestInit) => Promise<CampaignFetchResponse>;
+
+export interface ProductNotificationTransaction {
+  query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
+}
+export interface ProductNotificationEventInput {
+  productId: string;
+  eventType: "new_product" | "restock";
+  title: string;
+  body: string;
+}
+export async function enqueueCustomerProductNotification(
+  tx: ProductNotificationTransaction,
+  event: ProductNotificationEventInput,
+): Promise<boolean> {
+  const result = await tx.query<{ event_id: string }>(
+    `INSERT INTO customer_product_notification_outbox
+       (event_id,product_id,event_type,title,body,action_url)
+     SELECT $1::uuid,$2::uuid,$3,$4,$5,'/store.html'
+     WHERE $3 <> 'restock' OR NOT EXISTS (
+       SELECT 1 FROM customer_product_notification_outbox
+       WHERE product_id=$2::uuid AND event_type='restock'
+         AND created_at>now()-interval '6 hours'
+         AND status IN ('pending','processing','sent')
+     )
+     ON CONFLICT (event_id) DO NOTHING
+     RETURNING event_id`,
+    [randomUUID(), event.productId, event.eventType, event.title.trim().slice(0, 140), event.body.trim().slice(0, 2000)],
+  );
+  return result.rows.length > 0;
+}
 interface ProductNotificationDatabase {
   query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }>;
 }
