@@ -27,7 +27,7 @@ test("live sitemap includes the digital service landing page and published catal
 test("robots policy allows crawlers and advertises the canonical sitemap", async () => {
   const robots = await read("robots.txt");
   assert.match(robots, /User-agent: \*/);
-  assert.match(robots, /Allow: \/);
+  assert.ok(robots.includes("Allow: /"));
   assert.match(robots, /Sitemap: https:\/\/arftech\.com\.ng\/sitemap\.xml/);
 });
 
