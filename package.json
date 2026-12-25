@@ -4,7 +4,8 @@
   "scripts": {
     "test:checkout-browser": "node --test tests/store-checkout-browser.test.js tests/store-wallet-browser.test.js",
     "test:customer-data": "node --test tests/data-network-prefix-warning.test.js",
-    "test:theme-pwa": "node --test tests/standard-theme-android-pwa.test.js"
+    "test:theme-pwa": "node --test tests/standard-theme-android-pwa.test.js",
+    "test:seo": "node --test tests/seo-discovery.test.js"
   },
   "devDependencies": {
     "playwright": "^1.57.0"
