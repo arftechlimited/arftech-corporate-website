@@ -26,8 +26,8 @@ test("live sitemap includes the digital service landing page and published catal
 
 test("robots policy allows crawlers and advertises the canonical sitemap", async () => {
   const robots = await read("robots.txt");
-  assert.match(robots, /User-agent: \*/);
-  assert.ok(robots.includes("Allow: /"));
+  assert.match(robots, /User-agent: Applebot[\\s\\S]*Allow: \\//);\n  assert.match(robots, /User-agent: \\*/);
+  assert.ok(robots.includes("Allow: /"));\n  const indexNowWorkflow = await read(".github/workflows/indexnow.yml");\n  assert.match(indexNowWorkflow, /api\\.indexnow\\.org\\/indexnow/);\n  assert.match(indexNowWorkflow, /sitemap\\.xml/);\n  assert.match(indexNowWorkflow, /workflow_run/);
   assert.match(robots, /Sitemap: https:\/\/arftech\.com\.ng\/sitemap\.xml/);
 });
 
