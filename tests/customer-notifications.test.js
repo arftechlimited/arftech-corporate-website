@@ -76,7 +76,7 @@ test("global notification widget preserves a single customer-facing enable switc
   const widget = await readFile(new URL("customer-notifications-global.js", root), "utf8");
   assert.match(widget, /Enable notifications/);
   assert.match(widget, /marketing_in_app_opt_in: enabled/);
-  assert.match(widget, /enablePush\(\)/);
+  assert.match(widget, /enablePush\(permissionRequest\)/);
   assert.match(widget, /disablePush\(\)/);
 });
 
