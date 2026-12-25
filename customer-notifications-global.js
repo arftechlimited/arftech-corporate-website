@@ -225,8 +225,7 @@
       const unread = Math.max(0, Number(inbox.unread_count) || 0);
       count.textContent = unread > 99 ? "99+" : String(unread);
       count.hidden = unread === 0;
-      toggle.checked = preferences.preferences?.marketing_email_opt_in === true &&
-        preferences.preferences?.marketing_in_app_opt_in === true;
+      toggle.checked = preferences.preferences?.marketing_in_app_opt_in === true;
       if (preferencesPanel) {
         preferencesPanel.hidden = toggle.checked && "Notification" in window && Notification.permission === "granted";
       }
