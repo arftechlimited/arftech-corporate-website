@@ -72,7 +72,7 @@ test("newly published products are queued transactionally with a unique event ID
   let sql = "";
   let values: readonly unknown[] = [];
   const queued = await enqueueCustomerProductNotification({
-    query: async (query, params = []) => { sql = query; values = params; return { rows: [{ event_id: String(params[0]) }] }; },
+    query: async <Row = Record<string, unknown>>(query: string, params: readonly unknown[] = []): Promise<{ rows: Row[] }> => { sql = query; values = params; return { rows: [{ event_id: String(params[0]) }] as Row[] }; },
   }, {
     productId: event.product_id, eventType: "new_product",
     title: "New product: 4Tree Booster",
