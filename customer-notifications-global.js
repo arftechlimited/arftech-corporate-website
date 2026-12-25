@@ -268,8 +268,9 @@
         (preferences.marketing_push_opt_in === true || permission === "denied" || permission === "unsupported")) return;
     if (permission === "granted" && preferences.marketing_in_app_opt_in === true &&
         preferences.marketing_push_opt_in === true) return;
-    permissionDialog = el("dialog", "customer-notification-permission-dialog");
-    permissionDialog.setAttribute("aria-labelledby", "arf-notification-permission-title");
+    permissionDialog = el("aside", "customer-notification-permission-dialog");
+    permissionDialog.setAttribute("role", "region");
+    permissionDialog.setAttribute("aria-label", "ARFTECH notification invitation");
     const content = el("div", "customer-notification-permission-content");
     const eyebrow = el("span", "dash-eyebrow", "STAY IN THE LOOP");
     const title = el("h2", "", "Never miss an ARFTECH update");
@@ -283,7 +284,6 @@
     const note = el("p", "customer-notification-permission-note", "Your device may ask you to confirm permission. ARFTECH cannot turn on device alerts without that approval.");
     const dismiss = () => {
       try { sessionStorage.setItem("arftech-notification-prompt-dismissed", "1"); } catch {}
-      if (permissionDialog?.open) permissionDialog.close();
       permissionDialog?.remove();
       permissionDialog = null;
     };
@@ -316,12 +316,7 @@
     content.append(eyebrow, title, description, actions, note);
     permissionDialog.append(content);
     document.body.append(permissionDialog);
-    try {
-      permissionDialog.showModal();
-    } catch {
-      permissionDialog.setAttribute("open", "");
-      permissionDialog.setAttribute("aria-modal", "true");
-    }
+
   }
 
   if (document.querySelector(".site-header")) {
