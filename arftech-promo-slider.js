@@ -135,7 +135,11 @@
     const current = root.querySelector('[data-promo-current]');
     const pauseButton = root.querySelector('[data-promo-pause]');
     if (!slides.length) return;
-    let active = 0, timer = null;
+    // Pick a random starting post without changing the published feed order.
+    let active = root.classList.contains('has-managed-promotions') && slides.length > 1
+      ? Math.floor(Math.random() * slides.length)
+      : 0;
+    let timer = null;
     let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const show = index => {
       active = (index + slides.length) % slides.length;
@@ -181,7 +185,7 @@
     dots.forEach(dot => dot.addEventListener('click', () => { show(Number(dot.dataset.promoDot)); start(); }));
     pauseButton?.addEventListener('click', () => { paused = !paused; start(); });
     document.addEventListener('visibilitychange', start);
-    show(0);
+    show(active);
     start();
   };
   loadManagedPosts().finally(initialise);
