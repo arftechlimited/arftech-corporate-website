@@ -72,7 +72,7 @@ test("newly published products are queued transactionally with a unique event ID
   let sql = "";
   let values: readonly unknown[] = [];
   const queued = await enqueueCustomerProductNotification({
-    query: async <Row = Record<string, unknown>>(query: string, params: readonly unknown[] = []): Promise<{ rows: Row[] }> => { sql = query; values = params; return { rows: [{ event_id: String(params[0]) }] as Row[] }; },
+    query: async <Row = Record<string, unknown>>(query: string, params: readonly unknown[] = []): Promise<{ rows: Row[] }> => { if (query.includes("to_regclass")) return { rows: [{ exists: true }] as Row[] }; sql = query; values = params; return { rows: [{ event_id: String(params[0]) }] as Row[] }; },
   }, {
     productId: event.product_id, eventType: "new_product",
     title: "New product: 4Tree Booster",
@@ -90,7 +90,7 @@ test("restock notices are rate-limited per product to prevent repeated inventory
   let sql = "";
   let values: readonly unknown[] = [];
   await enqueueCustomerProductNotification({
-    query: async (query, params = []) => { sql = query; values = params; return { rows: [] }; },
+    query: async (query, params = []) => { if (query.includes("to_regclass")) return { rows: [{ exists: true }] }; sql = query; values = params; return { rows: [] }; },
   }, {
     productId: event.product_id, eventType: "restock",
     title: "Back in stock: 4Tree Booster",
@@ -99,4 +99,22 @@ test("restock notices are rate-limited per product to prevent repeated inventory
   assert.match(sql, /created_at>now\(\)-interval '6 hours'/);
   assert.match(sql, /status IN \('pending','processing','sent'\)/);
   assert.equal(values[2], "restock");
+});
+
+
+test("missing production outbox table does not abort product publishing or stock updates", async () => {
+  const statements: string[] = [];
+  const queued = await enqueueCustomerProductNotification({
+    query: async <Row = Record<string, unknown>>(sql: string): Promise<{ rows: Row[] }> => {
+      statements.push(sql);
+      return { rows: [{ exists: false }] as Row[] };
+    },
+  }, {
+    productId: event.product_id, eventType: "new_product",
+    title: "New product: 4Tree Booster",
+    body: "A new product has just been added to ARFTECH Store. Explore it now.",
+  });
+  assert.equal(queued, false);
+  assert.equal(statements.length, 1);
+  assert.match(statements[0] || "", /to_regclass/);
 });
