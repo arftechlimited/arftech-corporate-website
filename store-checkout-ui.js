@@ -820,41 +820,49 @@
   });
 
   let checkoutCloseInFlight = false;
-  const close = async () => {
+  const close = () => {
     if (checkoutCloseInFlight) return;
     stopPolling();
     if (state.receiptOrder?.payment_status === "paid") {
       releaseCompletedOrderForNextPurchase();
     } else if (state.orderId && state.accessToken) {
+      // Dismiss the checkout immediately. Keep the order capability in memory
+      // until the server confirms cancellation, so a second order cannot race
+      // the reservation release.
       checkoutCloseInFlight = true;
+      const orderId = state.orderId;
       const closeButton = $(".store-checkout-close");
       if (closeButton) closeButton.disabled = true;
-      try {
-        await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId) + "/cancel", {
-          method: "POST", body: "{}"
-        });
-        sessionStorage.removeItem("arftech-guest-order-" + state.orderId);
-        localStorage.removeItem("arftech-guest-order-" + state.orderId);
-        state.orderId = null;
-        state.accessToken = null;
-        state.guestIdempotencyKey = null;
-        state.checkoutItems = null;
-        state.product = null;
-        state.walletIdempotencyKey = null;
-        state.receiptOrder = null;
-        $("[data-order-totals]").innerHTML = "";
-        $("[data-final-payment]").hidden = true;
-        $("[data-accept-quote]").hidden = true;
-        $("[data-quote-status]").textContent = "Your unpaid checkout was cancelled and its reserved stock was released. You can select another product now.";
-        renderCart();
-        showPanel("cart");
-        status("Checkout closed safely. You can start a fresh order.");
-      } catch (error) {
-        status(error.message || "This checkout could not be cancelled safely. Your current order has been kept unchanged.");
+      showPanel("cart");
+      dialog.close();
+      void request("/api/store/guest-orders/" + encodeURIComponent(orderId) + "/cancel", {
+        method: "POST", body: "{}"
+      }).then(() => {
+        sessionStorage.removeItem("arftech-guest-order-" + orderId);
+        localStorage.removeItem("arftech-guest-order-" + orderId);
+        if (state.orderId === orderId) {
+          state.orderId = null;
+          state.accessToken = null;
+          state.guestIdempotencyKey = null;
+          state.checkoutItems = null;
+          state.product = null;
+          state.walletIdempotencyKey = null;
+          state.receiptOrder = null;
+          $("[data-order-totals]").innerHTML = "";
+          $("[data-final-payment]").hidden = true;
+          $("[data-accept-quote]").hidden = true;
+          renderCart();
+        }
+        window.dispatchEvent(new Event("arftech:catalogue-refresh"));
+      }).catch(() => {
+        // The order remains protected and can be reopened from the cart.
+        // Avoid exposing API/error wording in the customer-facing Store UI.
+        showCartFeedback("Your current order is still active. Open your cart to continue.", "warning");
         if (closeButton) closeButton.disabled = false;
+      }).finally(() => {
         checkoutCloseInFlight = false;
-        return;
-      }
+      });
+      return;
     } else {
       state.checkoutItems = null;
       renderCart();
