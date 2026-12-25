@@ -572,11 +572,36 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     const rawStatus = String(order.status || "pending").replaceAll("_", " ");
     status.textContent = rawStatus;
     head.append(number, status);
+    const currency = order.currency || "NGN";
+    const formatOrderAmount = value => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(value || 0));
     const total = document.createElement("p");
-    total.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: order.currency || "NGN" }).format(Number(order.grand_total || 0));
+    total.className = "account-order-total";
+    total.textContent = "Order total · " + formatOrderAmount(order.grand_total);
     const date = document.createElement("p");
     date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
     card.append(head, total, date);
+
+    const priceRows = [
+      ["Items subtotal", order.subtotal],
+      ["Discount", order.discount_total, true],
+      ["Delivery", order.delivery_total],
+      ["Tax", order.tax_total],
+    ].filter(([, value]) => value !== null && value !== undefined && Number.isFinite(Number(value)) && Number(value) !== 0);
+    if (priceRows.length) {
+      const breakdown = document.createElement("dl");
+      breakdown.className = "account-order-price-breakdown";
+      for (const [label, value, isDiscount] of priceRows) {
+        const row = document.createElement("div");
+        row.className = "account-order-price-row";
+        const name = document.createElement("dt");
+        name.textContent = label;
+        const amount = document.createElement("dd");
+        amount.textContent = (isDiscount ? "−" : "") + formatOrderAmount(value);
+        row.append(name, amount);
+        breakdown.append(row);
+      }
+      card.append(breakdown);
+    }
     appendStoreOrderProgress(card, order);
     appendOrderSupportLink(card, 'store order', order.order_number || order.id);
     if (Array.isArray(order.items) && order.items.length) {

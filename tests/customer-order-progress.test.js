@@ -52,3 +52,13 @@ test("customer order history shows every loaded record and paginates older order
   assert.match(script, /orders-more.*addEventListener/);
   assert.match(account, /id="orders-more"/);
 });
+
+test("customer Store order cards show the recorded price breakdown", () => {
+  assert.match(script, /Items subtotal/);
+  assert.match(script, /Discount/);
+  assert.match(script, /Delivery/);
+  assert.match(script, /Tax/);
+  assert.match(script, /account-order-price-breakdown/);
+  assert.match(script, /order\.grand_total/);
+  assert.match(script, /value !== null && value !== undefined/);
+});
