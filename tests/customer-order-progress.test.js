@@ -29,3 +29,15 @@ test("order progress layout remains compact and mobile responsive", () => {
   assert.match(css, /@media\(max-width:480px\)/);
   assert.match(css, /overflow-wrap:anywhere/);
 });
+
+test("customers can refresh order status without losing previously loaded information on failure", () => {
+  assert.match(account, /id="orders-refresh"/);
+  assert.match(account, /id="orders-refresh-status"/);
+  assert.match(account, /aria-live="polite"/);
+  assert.match(script, /document\.querySelector\("#orders-refresh"\)\?\.addEventListener\("click"/);
+  assert.match(script, /Checking for the latest payment, stock and dispatch updates/);
+  assert.match(script, /Your previously loaded order information is still shown/);
+  assert.match(script, /Last checked /);
+  assert.match(css, /\.account-orders-actions/);
+  assert.match(css, /\.account-orders-refresh-status/);
+});
