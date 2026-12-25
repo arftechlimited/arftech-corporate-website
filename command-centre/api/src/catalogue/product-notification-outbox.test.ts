@@ -90,7 +90,7 @@ test("restock notices are rate-limited per product to prevent repeated inventory
   let sql = "";
   let values: readonly unknown[] = [];
   await enqueueCustomerProductNotification({
-    query: async (query, params = []) => { if (query.includes("to_regclass")) return { rows: [{ exists: true }] }; sql = query; values = params; return { rows: [] }; },
+    query: async <Row = Record<string, unknown>>(query: string, params: readonly unknown[] = []): Promise<{ rows: Row[] }> => { if (query.includes("to_regclass")) return { rows: [{ exists: true }] as Row[] }; sql = query; values = params; return { rows: [] as Row[] }; },
   }, {
     productId: event.product_id, eventType: "restock",
     title: "Back in stock: 4Tree Booster",
