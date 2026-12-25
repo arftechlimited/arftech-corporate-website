@@ -530,8 +530,8 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     ...orders.map(order => ({ ...order, _record_type: "store" })),
     ...serviceOrders.map(order => ({ ...order, _record_type: "service" })),
   ].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
-  // The dashboard preview is intentionally limited to the two newest combined store/service records.
-  for (const order of combinedOrders.slice(0, 2)) {
+  // Render every record in the currently loaded page; older pages are fetched on demand.
+  for (const order of combinedOrders) {
     if (order._record_type === "service") {
       const card = document.createElement("article");
       card.className = "account-order";
@@ -1767,7 +1767,8 @@ let storeOrderOffset = 0;
 let serviceOrderOffset = 0;
 let totalOrdersLoaded = 0;
 async function loadCustomerOrders() {
-  const result = await customerRequest("/api/customer/orders?limit=10&offset=0");
+  const pageSize = 10;
+  const result = await customerRequest("/api/customer/orders?limit=" + pageSize + "&offset=0");
   const orders = result.orders || [];
   const serviceOrders = result.service_orders || [];
   renderOrders(orders, false, serviceOrders);
@@ -1782,9 +1783,40 @@ async function loadCustomerOrders() {
   setText("#active-orders-count", String(active));
   setText("#welcome-active-count", String(active));
 
-  // Keep the dashboard focused on the two most recent shopping/service transactions.
-  document.querySelector("#orders-more").hidden = true;
+  const more = document.querySelector("#orders-more");
+  more.hidden = orders.length < pageSize;
+  more.disabled = false;
+  more.textContent = "Load more orders";
   setText("#orders-refresh-status", "Last checked " + new Date().toLocaleString());
+}
+
+async function loadMoreCustomerOrders() {
+  const pageSize = 10;
+  const button = document.querySelector("#orders-more");
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  button.textContent = "Loading…";
+  try {
+    const result = await customerRequest("/api/customer/orders?limit=" + pageSize + "&offset=" + storeOrderOffset);
+    const orders = result.orders || [];
+    const serviceOrders = result.service_orders || [];
+    if (orders.length || serviceOrders.length) {
+      renderOrders(orders, true, serviceOrders);
+      storeOrderOffset += orders.length;
+      serviceOrderOffset += serviceOrders.length;
+      totalOrdersLoaded += orders.length + serviceOrders.length;
+      setText("#orders-count", String(totalOrdersLoaded));
+      setText("#welcome-orders-count", String(totalOrdersLoaded));
+    }
+    button.hidden = orders.length < pageSize;
+    setText("#orders-refresh-status", "Order history updated " + new Date().toLocaleString());
+  } catch {
+    setText("#orders-refresh-status", "Older orders could not be loaded just now. Your current order history is still shown. Please try again.");
+    button.hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Load more orders";
+  }
 }
 let dataCatalogueLoadPromise = null;
 function scheduleDataCatalogueLoad() {
@@ -2188,6 +2220,8 @@ serviceSearch?.addEventListener("input", () => {
 });
 serviceOptions.forEach(option => option.addEventListener("click", closeServiceCentre));
 
+
+document.querySelector("#orders-more")?.addEventListener("click", loadMoreCustomerOrders);
 
 document.querySelector("#orders-refresh")?.addEventListener("click", async event => {
   const button = event.currentTarget;
