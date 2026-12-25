@@ -179,3 +179,14 @@ test("guest and Wallet checkout never expose manual delivery speed choices", () 
   assert.doesNotMatch(checkout, /deliveryOptions\.hidden = false/);
   assert.doesNotMatch(checkout, /deliveryOptions\.hidden = error\.message/);
 });
+
+test("checkout review displays street, city, LGA and State as separate delivery destination fields", () => {
+  assert.match(checkout, /Delivery destination — check before confirming/);
+  assert.match(checkout, /data-checkout-address-line/);
+  assert.match(checkout, /data-checkout-address-city/);
+  assert.match(checkout, /data-checkout-address-lga/);
+  assert.match(checkout, /data-checkout-address-state/);
+  assert.match(checkout, /Delivery availability and charges are determined by the selected State and LGA/);
+  assert.match(checkout, /\$\("\[data-checkout-address-lga\]"\)\.textContent = lga/);
+  assert.match(checkout, /\$\("\[data-checkout-address-state\]"\)\.textContent = stateName/);
+});
