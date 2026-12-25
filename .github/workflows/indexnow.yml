@@ -1,0 +1,63 @@
+name: Notify search engines when ARFTECH pages change
+
+on:
+  workflow_run:
+    workflows: ["Deploy ARFTECH website to Cloudflare Pages production"]
+    types: [completed]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  submit-indexnow:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Submit published sitemap URLs to IndexNow
+        env:
+          INDEXNOW_KEY: "97f3b06a3cc844a191c8499ff1e06bd0"
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          sitemap_url = "https://arftech.com.ng/sitemap.xml"
+          with urllib.request.urlopen(sitemap_url, timeout=45) as response:
+              sitemap = ET.fromstring(response.read())
+
+          namespace = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+          urls = []
+          for node in sitemap.findall("sm:url/sm:loc", namespace):
+              if node.text and node.text.startswith("https://arftech.com.ng/"):
+                  urls.append(node.text.strip())
+
+          urls = list(dict.fromkeys(urls))[:10000]
+          if not urls:
+              raise SystemExit("The published sitemap contained no ARFTECH URLs.")
+
+          key = os.environ["INDEXNOW_KEY"]
+          payload = {
+              "host": "arftech.com.ng",
+              "key": key,
+              "keyLocation": "https://arftech.com.ng/" + key + ".txt",
+              "urlList": urls
+          }
+          request = urllib.request.Request(
+              "https://api.indexnow.org/indexnow",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json; charset=utf-8"},
+              method="POST"
+          )
+          with urllib.request.urlopen(request, timeout=45) as response:
+              if response.status < 200 or response.status >= 300:
+                  raise SystemExit("IndexNow returned HTTP " + str(response.status))
+              print("IndexNow accepted " + str(len(urls)) + " ARFTECH URLs.")
+          PY
