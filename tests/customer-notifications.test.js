@@ -27,7 +27,7 @@ test("notification inbox uses authenticated customer endpoints and customer-owne
 });
 
 test("one notification preference is explicit and persisted through the API", () => {
-  assert.match(script, /body: \{ marketing_email_opt_in: true, marketing_in_app_opt_in: true \}/);
+  assert.match(script, /body: { marketing_in_app_opt_in: true }/);
   assert.match(script, /input\.checked = !enabled/);
   assert.match(account, /Enable notifications/);
   assert.match(account, /Important account and transaction notices remain available/);
@@ -49,7 +49,7 @@ test("notification inbox has compact mobile and dark-theme styling", () => {
 
 test("notification modal and unified opt-out preserve essential account notices", () => {
   assert.match(account, /id="customer-notifications"[^>]*aria-labelledby/);
-  assert.match(script, /body: \{ marketing_email_opt_in: false, marketing_in_app_opt_in: false, marketing_push_opt_in: false \}/);
+  assert.match(script, /body: { marketing_in_app_opt_in: false, marketing_push_opt_in: false }/);
   assert.match(script, /async function enableCustomerPushNotifications/);
   assert.match(script, /pushManager\.subscribe/);
   assert.match(script, /Promotional notifications are turned off/);
@@ -75,7 +75,7 @@ test("homepage and Store open the same notification modal without navigating awa
 test("global notification widget preserves a single customer-facing enable switch", async () => {
   const widget = await readFile(new URL("customer-notifications-global.js", root), "utf8");
   assert.match(widget, /Enable notifications/);
-  assert.match(widget, /marketing_email_opt_in: enabled, marketing_in_app_opt_in: enabled/);
+  assert.match(widget, /marketing_in_app_opt_in: enabled/);
   assert.match(widget, /enablePush\(\)/);
   assert.match(widget, /disablePush\(\)/);
 });
