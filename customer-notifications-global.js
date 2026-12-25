@@ -149,8 +149,7 @@
       const unread = Math.max(0, Number(inbox.unread_count) || 0);
       count.textContent = unread > 99 ? "99+" : String(unread);
       count.hidden = unread === 0;
-      toggle.checked = preferences.preferences?.marketing_email_opt_in === true &&
-        preferences.preferences?.marketing_in_app_opt_in === true;
+      toggle.checked = preferences.preferences?.marketing_in_app_opt_in === true;
       if (preferencesPanel) {
         preferencesPanel.hidden = toggle.checked && "Notification" in window && Notification.permission === "granted";
       }
@@ -186,7 +185,7 @@
     const label = el("label", "customer-notification-master");
     toggle = document.createElement("input"); toggle.type = "checkbox";
     const copy = el("span");
-    copy.append(el("strong", "", "Enable notifications"), el("small", "", "Receive ARFTECH updates and offers without separate settings."));
+    copy.append(el("strong", "", "Enable notifications"), el("small", "", "Receive new products, restocks and ARFTECH announcements in your app and on this device."));
     label.append(toggle, copy);
     prefs.append(label, el("p", "", "Important account and transaction notices remain available."));
     status = el("span", "customer-notification-preference-note");
@@ -198,7 +197,7 @@
       const enabled = toggle.checked; toggle.disabled = true;
       try {
         await request("/api/customer/notifications/preferences", {
-          method: "PUT", body: { marketing_email_opt_in: enabled, marketing_in_app_opt_in: enabled },
+          method: "PUT", body: { marketing_in_app_opt_in: enabled },
         });
         if (enabled) {
           let pushWarning = "";
@@ -209,7 +208,7 @@
           } else setStatus(pushWarning || "Account notifications are enabled. Allow browser notifications to receive alerts on this device.", Boolean(pushWarning));
         } else {
           await disablePush();
-          await request("/api/customer/notifications/preferences", { method: "PUT", body: { marketing_push_opt_in: false } });
+          await request("/api/customer/notifications/preferences", { method: "PUT", body: { marketing_in_app_opt_in: false, marketing_push_opt_in: false } });
           setStatus("Promotional notifications are turned off. Important account notices remain available.");
         }
       } catch (error) {
