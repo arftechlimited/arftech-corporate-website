@@ -47,3 +47,20 @@ html[data-arf-theme="dark"] .customer-notification-close{background:#26392d;colo
 
 
 .customer-notification-support-link{display:inline-flex;align-items:center;gap:6px;margin:6px 0 10px;color:#008f46;font-size:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}.customer-notification-support-link:focus-visible{outline:2px solid #00a651;outline-offset:3px}
+
+
+/* One-tap, consent-first push onboarding on homepage and Store. */
+.arf-notification-permission-prompt{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 28px));max-width:none;margin:0;padding:0;border:1px solid #dce8df;border-radius:18px;background:#fbfdfb;color:#17251c;box-shadow:0 24px 90px rgba(0,0,0,.32);z-index:1600}
+.arf-notification-permission-prompt::backdrop{background:rgba(4,12,7,.68);backdrop-filter:blur(3px)}
+.arf-notification-permission-content{padding:24px}
+.arf-notification-permission-content h2{margin:7px 0 9px;font-size:1.2rem;line-height:1.3}
+.arf-notification-permission-content p{margin:0;color:#5e6c62;font-size:.88rem;line-height:1.6}
+.arf-notification-permission-actions{display:flex;align-items:center;gap:10px;margin-top:20px}
+.arf-notification-permission-actions button{min-height:44px;padding:10px 16px;border-radius:10px;font:inherit;font-weight:750;cursor:pointer}
+.arf-notification-allow{flex:1;border:1px solid #176b43;background:#176b43;color:#fff}
+.arf-notification-later{border:1px solid #d8e2da;background:#fff;color:#536158}
+.arf-notification-permission-actions button:disabled{opacity:.6;cursor:wait}
+html[data-arf-theme="dark"] .arf-notification-permission-prompt{border-color:#34463a;background:#17231b;color:#e5f0e8}
+html[data-arf-theme="dark"] .arf-notification-permission-content p{color:#b1c0b5}
+html[data-arf-theme="dark"] .arf-notification-later{border-color:#34463a;background:#26392d;color:#e5f0e8}
+@media(max-width:420px){.arf-notification-permission-content{padding:20px}.arf-notification-permission-actions{flex-direction:column}.arf-notification-permission-actions button{width:100%}}
