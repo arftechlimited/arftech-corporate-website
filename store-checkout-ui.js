@@ -293,14 +293,29 @@
       }
       applySavedShippingAddressToCheckout(shipping_address);
       addressDialog.close();
-      status("Your shipping address is saved and ready for checkout.");
+      if (state.orderId) {
+        state.deliveryAddressChanged = true;
+        stopPolling();
+        $("[data-accept-quote]").hidden = true;
+        $("[data-final-payment]").hidden = true;
+        const options = $("[data-quote-panel] .store-checkout-delivery-options");
+        if (options) options.hidden = true;
+        ["[data-guest-fast]", "[data-guest-normal]", "[data-accept-quote]", "[data-final-paystack]", "[data-final-wallet]"].forEach(selector => {
+          const control = $(selector);
+          if (control) control.disabled = true;
+        });
+        $("[data-quote-status]").textContent = "Your address has changed. This delivery quote belongs to your previous address and cannot be used. Close this checkout and start a fresh checkout to calculate a new delivery total. No payment has been started.";
+        status("Address saved. A fresh checkout is required to recalculate delivery.");
+      } else {
+        status("Your shipping address is saved and ready for checkout.");
+      }
       note.textContent = "Your shipping address has been saved. It will be shown automatically at checkout.";
     } catch (error) { note.textContent = error.message || "We could not save your address. Please try again."; }
     finally { submit.disabled = false; }
   });
 
 
-  const state = { cart: [], checkoutItems: null, product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, customerAddresses: [], savedShippingAddress: null, pollTimer: null, walletIdempotencyKey: null, receiptOrder: null };
+  const state = { cart: [], checkoutItems: null, product: null, orderId: null, accessToken: null, guestIdempotencyKey: null, customerToken: null, customerAddresses: [], savedShippingAddress: null, pollTimer: null, walletIdempotencyKey: null, receiptOrder: null, deliveryAddressChanged: false };
   const checkoutModes = { guest: false, wallet: false, available: false };
   cartButton.disabled = true;
   async function loadCheckoutAvailability() {
@@ -966,6 +981,7 @@
 
 
   async function requestAutomaticDeliveryQuote(serviceLevel, checkoutType) {
+    if (state.deliveryAddressChanged) return;
     stopPolling();
     const buttons = checkoutType === "wallet"
       ? ["[data-wallet-fast]", "[data-wallet-normal]"]
@@ -1010,6 +1026,7 @@
 
   async function beginSavedAddressCheckout() {
     stopPolling();
+    state.deliveryAddressChanged = false;
     state.orderId=null; state.accessToken=null; state.guestIdempotencyKey=null;
     showPanel("quote");
     $("[data-order-totals]").innerHTML="";
@@ -1056,7 +1073,7 @@
   $("[data-checkout-edit-address]").addEventListener("click",()=>{dialog.close();addressButton.click();});
 
   async function pollOrderQuote() {
-    if (!state.orderId || !state.accessToken) return;
+    if (state.deliveryAddressChanged || !state.orderId || !state.accessToken) return;
     try {
       const result = await request("/api/store/guest-orders/" + encodeURIComponent(state.orderId));
       const order = result.order || {};
@@ -1117,6 +1134,7 @@
   }
 
   $("[data-accept-quote]").addEventListener("click", async () => {
+    if (state.deliveryAddressChanged) return;
     const button = $("[data-accept-quote]");
     button.disabled = true;
     button.textContent = "Confirming delivery total…";
@@ -1154,6 +1172,7 @@
   });
 
   async function startGuestPaystackPayment() {
+    if (state.deliveryAddressChanged) return;
     const button = $("[data-final-paystack]");
     button.disabled = true;
     button.textContent = "Opening secure Paystack checkout…";
