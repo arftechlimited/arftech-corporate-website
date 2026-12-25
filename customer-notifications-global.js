@@ -253,6 +253,78 @@
       header.insertBefore(button, anchor || null);
     }
   }
+  let permissionDialog;
+  async function maybePromptForNotifications() {
+    if (!document.querySelector(".site-header")) return;
+    try {
+      if (sessionStorage.getItem("arftech-notification-prompt-dismissed") === "1") return;
+    } catch {}
+    let preferences;
+    try {
+      const result = await request("/api/customer/notifications/preferences");
+      preferences = result.preferences || {};
+    } catch { return; }
+    const permission = "Notification" in window ? Notification.permission : "unsupported";
+    if (preferences.marketing_in_app_opt_in === true &&
+        (preferences.marketing_push_opt_in === true || permission === "denied" || permission === "unsupported")) return;
+    if (permission === "granted" && preferences.marketing_in_app_opt_in === true &&
+        preferences.marketing_push_opt_in === true) return;
+    permissionDialog = el("dialog", "customer-notification-permission-dialog");
+    permissionDialog.setAttribute("aria-labelledby", "arf-notification-permission-title");
+    const content = el("div", "customer-notification-permission-content");
+    const eyebrow = el("span", "dash-eyebrow", "STAY IN THE LOOP");
+    const title = el("h2", "", "Never miss an ARFTECH update");
+    title.id = "arf-notification-permission-title";
+    const description = el("p", "", "Get notified about new products, restocks, homepage announcements and useful platform updates. You can change your preferences at any time.");
+    const actions = el("div", "customer-notification-permission-actions");
+    const allow = el("button", "customer-notification-permission-allow", "Allow notifications");
+    allow.type = "button";
+    const later = el("button", "customer-notification-permission-later", "Not now");
+    later.type = "button";
+    const note = el("p", "customer-notification-permission-note", "Your device may ask you to confirm permission. ARFTECH cannot turn on device alerts without that approval.");
+    const dismiss = () => {
+      try { sessionStorage.setItem("arftech-notification-prompt-dismissed", "1"); } catch {}
+      if (permissionDialog?.open) permissionDialog.close();
+      permissionDialog?.remove();
+      permissionDialog = null;
+    };
+    later.addEventListener("click", dismiss);
+    allow.addEventListener("click", async () => {
+      allow.disabled = true;
+      allow.textContent = "Enabling…";
+      try {
+        await request("/api/customer/notifications/preferences", {
+          method: "PUT", body: { marketing_in_app_opt_in: true },
+        });
+        let pushEnabled = false;
+        let pushError = "";
+        try { pushEnabled = await enablePush(); }
+        catch (error) { pushError = error.message || "Device alerts could not be enabled."; }
+        dismiss();
+        if (!pushEnabled) {
+          open();
+          setStatus(pushError || (permission === "denied"
+            ? "Your ARFTECH inbox is enabled. To receive device alerts, allow notifications in your browser or phone settings."
+            : "Your ARFTECH inbox is enabled. Device alerts can be enabled later from notification settings."), Boolean(pushError));
+        }
+      } catch (error) {
+        allow.disabled = false;
+        allow.textContent = "Allow notifications";
+        note.textContent = error.message || "We couldn't save your notification choice. Please try again.";
+      }
+    });
+    actions.append(allow, later);
+    content.append(eyebrow, title, description, actions, note);
+    permissionDialog.append(content);
+    document.body.append(permissionDialog);
+    try {
+      permissionDialog.showModal();
+    } catch {
+      permissionDialog.setAttribute("open", "");
+      permissionDialog.setAttribute("aria-modal", "true");
+    }
+  }
+
   if (document.querySelector(".site-header")) {
     addLauncher();
     // Seed and load account inbox notices automatically for signed-in customers.
@@ -264,6 +336,7 @@
         if (typeof token === "string" && token) {
           if (!dialog) buildDialog();
           await load();
+          await maybePromptForNotifications();
         }
       } catch { /* Sign-in is optional on public pages. */ }
     })();
