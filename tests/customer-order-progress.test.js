@@ -8,7 +8,7 @@ const css = await readFile(new URL("../customer-order-progress.css", import.meta
 
 test("customer Store order cards distinguish payment, stock processing and dispatch", () => {
   assert.match(account, /customer-order-progress\.css\?v=20261225a/);
-  assert.match(account, /account-live-20261203a\.js\?v=20261225a/);
+  assert.match(account, /account-live-20261203a\.js\?v=20261225b-orderrefresh/);
   assert.match(script, /function appendStoreOrderProgress\(card, order\)/);
   assert.match(script, /Payment confirmed/);
   assert.match(script, /Stock confirmation pending/);
