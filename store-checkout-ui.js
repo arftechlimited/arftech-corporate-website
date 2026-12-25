@@ -860,6 +860,7 @@
         showCartFeedback("Your current order is still active. Open your cart to continue.", "warning");
         if (closeButton) closeButton.disabled = false;
       }).finally(() => {
+        if (closeButton) closeButton.disabled = false;
         checkoutCloseInFlight = false;
       });
       return;
