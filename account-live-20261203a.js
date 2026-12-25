@@ -459,6 +459,58 @@ function appendOrderSupportLink(card, category, reference) {
   link.setAttribute("aria-label", "Email ARFTECH support about " + (safeReference || category || "this record"));
   card.append(link);
 }
+function appendStoreOrderProgress(card, order) {
+  const payment = String(order.payment_status || order.provider_payment_status || "").toLowerCase();
+  const stock = String(order.stock_commit_status || "").toLowerCase();
+  const stockJob = String(order.stock_processing_status || "").toLowerCase();
+  const dispatchAt = order.dispatched_at ? new Date(order.dispatched_at) : null;
+  const validDispatchAt = dispatchAt && !Number.isNaN(dispatchAt.getTime()) ? dispatchAt : null;
+
+  const paymentLabel = payment === "paid" ? "Payment confirmed"
+    : ["failed", "reversed", "refunded"].includes(payment) ? "Payment " + payment
+    : payment ? "Awaiting payment confirmation" : "Payment status unavailable";
+  const stockLabel = stock === "committed" ? "Stock confirmed"
+    : stock === "reconciliation_required" || stockJob === "manual_review" ? "Stock review in progress"
+    : stock === "pending" || stockJob === "pending" || stockJob === "processing" ? "Stock confirmation pending"
+    : payment === "paid" ? "Awaiting stock confirmation" : "After payment confirmation";
+  const dispatchLabel = validDispatchAt ? "Dispatched"
+    : stock === "committed" ? "Not dispatched yet" : "Awaiting stock confirmation";
+
+  const progress = document.createElement("section");
+  progress.className = "account-order-progress";
+  progress.setAttribute("aria-label", "Order progress");
+  const heading = document.createElement("strong");
+  heading.className = "account-order-progress-title";
+  heading.textContent = "Order progress";
+  progress.append(heading);
+
+  const stages = [
+    { title: "Payment", label: paymentLabel, done: payment === "paid", attention: ["failed", "reversed", "refunded"].includes(payment) },
+    { title: "Stock processing", label: stockLabel, done: stock === "committed", attention: stock === "reconciliation_required" || stockJob === "manual_review" },
+    { title: "Dispatch", label: validDispatchAt ? "Dispatched " + validDispatchAt.toLocaleString() : dispatchLabel, done: Boolean(validDispatchAt), attention: false },
+  ];
+  const list = document.createElement("ol");
+  list.className = "account-order-progress-list";
+  for (const stage of stages) {
+    const item = document.createElement("li");
+    item.className = "account-order-progress-step" + (stage.done ? " is-complete" : "") + (stage.attention ? " needs-attention" : "");
+    const name = document.createElement("span");
+    name.className = "account-order-progress-name";
+    name.textContent = stage.title;
+    const state = document.createElement("span");
+    state.className = "account-order-progress-state";
+    state.textContent = stage.label;
+    item.append(name, state);
+    list.append(item);
+  }
+  progress.append(list);
+  const note = document.createElement("p");
+  note.className = "account-order-progress-note";
+  note.textContent = "Payment confirmation, stock processing and dispatch are separate steps. Dispatch is shown only after ARFTECH records dispatch.";
+  progress.append(note);
+  card.append(progress);
+}
+
 function renderOrders(orders, append = false, serviceOrders = []) {
   const container = document.querySelector("#customer-orders");
   if (!append) container.replaceChildren();
@@ -525,6 +577,7 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     const date = document.createElement("p");
     date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
     card.append(head, total, date);
+    appendStoreOrderProgress(card, order);
     appendOrderSupportLink(card, 'store order', order.order_number || order.id);
     if (Array.isArray(order.items) && order.items.length) {
       const list = document.createElement("ul");
