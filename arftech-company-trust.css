@@ -59,3 +59,18 @@ html[data-arf-theme="dark"] .arf-company-partnership-form>label,html[data-arf-th
 html[data-arf-theme="dark"] .arf-company-partnership-form input:not([type=radio]):not([type=checkbox]),html[data-arf-theme="dark"] .arf-company-partnership-form textarea{background:#101a13;color:#e5f0e8;border-color:#405247}
 html[data-arf-theme="dark"] .arf-company-choice{color:#c4d2c8}
 @media(max-width:420px){.arf-company-trust-panel{padding:20px}.arf-company-trust-cac-mark{flex-basis:42px;width:42px;height:42px}.arf-company-trust-registration{align-items:flex-start;flex-direction:column;gap:4px}.arf-company-trust-number{font-size:1.45rem}}
+
+
+/* Keep the registration details and ecosystem heading on one line, including narrow phones. */
+.arf-company-trust-registration{display:flex;flex-direction:row!important;align-items:center!important;justify-content:flex-start;flex-wrap:nowrap;gap:6px;white-space:nowrap}
+.arf-company-trust-registration .arf-company-trust-label{flex:0 1 auto;white-space:nowrap;font-size:clamp(.56rem,2.35vw,.72rem)}
+.arf-company-trust-registration .arf-company-trust-number{flex:0 0 auto;white-space:nowrap;font-size:clamp(1rem,4.4vw,1.45rem)}
+.arf-company-trust-system-title{white-space:nowrap;font-size:clamp(.61rem,2.75vw,.94rem);letter-spacing:clamp(.005em,.35vw,.045em);line-height:1.2}
+.arf-company-trust-link{white-space:nowrap}
+.arf-company-partnership-footer-link{margin-left:0}
+.footer-bottom .arf-company-trust-link{margin:8px 12px 8px 0}
+@media(max-width:360px){
+  .arf-company-trust-registration .arf-company-trust-label{font-size:.54rem}
+  .arf-company-trust-registration .arf-company-trust-number{font-size:.96rem}
+  .arf-company-trust-system-title{font-size:.58rem;letter-spacing:0}
+}
