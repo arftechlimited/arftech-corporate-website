@@ -307,7 +307,7 @@ test("Store, checkout, wallet and account workflow copy is mapped across all fiv
   const phrases = ["Close share options","Close enquiry form","Close media viewer","Product images and videos","Catalogue temporarily unavailable.","Submit enquiry","Close checkout","Cancel Wallet payment","Update your shipping address","Add a new address","Choose state","Choose LGA","Order number","Quantity","Confirm delivery total","Allow notifications","Order progress","No orders yet","Add money to wallet","Verify a Payment","Continue to Paystack","Checking current provider pricing…","Refresh all networks","Save changes"];
   assert.ok(script.includes("const workflowTerms = {"), "workflow translation map must exist");
   for (const language of ["fr","ha","yo","ig","ar"]) {
-    const match = script.match(new RegExp("\\\\n    " + language + ": \\\\{([\\\\s\\\\S]*?)(?=\\\\n    (?:fr|ha|yo|ig|ar): \\\\{|\\\\n  \\\\};)"));
+    const match = script.match(new RegExp("\n    " + language + ": \\{([\\s\\S]*?)(?=\n    (?:fr|ha|yo|ig|ar): \\{|\n  \\};)"));
     assert.ok(match, language + " workflow dictionary must exist");
     for (const phrase of phrases) assert.ok(match[1].includes(JSON.stringify(phrase)), language + " missing workflow phrase: " + phrase);
   }
