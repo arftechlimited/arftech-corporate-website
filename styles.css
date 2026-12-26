@@ -819,3 +819,30 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
  .promo-managed-media img,.promo-managed-media video{min-height:0;max-height:none}
 }
 @media(prefers-reduced-motion:reduce){.promo-slide-managed,.promo-managed-media{transition:none!important}}
+
+
+/* Homepage paragraph rhythm: compact, readable spacing between copy blocks */
+#about .intro-copy > p {
+  margin: 0 0 14px;
+  line-height: 1.72;
+}
+#about .intro-copy > .large-copy {
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+#about .intro-copy > p:last-of-type {
+  margin-bottom: 0;
+}
+#about .intro-copy .underlined-link {
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  #about .intro-copy > p {
+    margin-bottom: 12px;
+    line-height: 1.68;
+  }
+  #about .intro-copy > .large-copy {
+    margin-bottom: 14px;
+    line-height: 1.48;
+  }
+}
