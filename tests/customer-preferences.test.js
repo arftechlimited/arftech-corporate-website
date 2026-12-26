@@ -86,6 +86,30 @@ test("live service-centre, airtime, wallet and notification feedback is translat
   }
 });
 
+test("account history, notification consent and local-photo feedback have five-language coverage", () => {
+  const start = script.indexOf("const accountRuntimeTerms = {");
+  const end = script.indexOf("const originalText = new WeakMap()", start);
+  assert.ok(start >= 0 && end > start, "account runtime dictionary must exist");
+  const block = script.slice(start, end);
+  const phrases = [
+    "Never miss an ARFTECH update",
+    "Get notified about new products, restocks, homepage announcements and useful platform updates. You can change your preferences at any time.",
+    "Your phone or browser may ask you to confirm. Device alerts can only be enabled with your approval.",
+    "Your profile photo is saved on this device for this account only. It has not been uploaded.",
+    "The photo could not be read. Please choose another image.",
+    "Order progress",
+    "Payment confirmation, stock processing and dispatch are separate steps. Dispatch is shown only after ARFTECH records dispatch.",
+    "Shopping transaction history",
+    "No orders yet",
+    "Transfer to this account to fund your ARFTECH Wallet. Your balance updates after Paystack confirms the payment."
+  ];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const match = block.match(new RegExp("\\n    "+language+": \\{([\\s\\S]*?)(?=\\n    (?:fr|ha|yo|ig|ar): \\{|\\n  \\};)"));
+    assert.ok(match, language+" account runtime dictionary must exist");
+    for (const phrase of phrases) assert.ok(match[1].includes('"'+phrase+'"'), language+" missing "+phrase);
+  }
+});
+
 test("language switching restores source phrases and observes live text updates", () => {
   assert.match(script, /const translated = dictionary\[phrase\] \? match\[1\] \+ dictionary\[phrase\] \+ match\[3\] : original/);
   assert.match(script, /const translated = dictionary\?\.\[original\] \|\| original/);
