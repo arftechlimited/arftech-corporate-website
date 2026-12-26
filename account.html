@@ -205,7 +205,21 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 
   <link rel="stylesheet" href="/arftech-pwa-install.css?v=20261219a">
   <link rel="stylesheet" href="/arftech-preferences.css?v=20261226-system-theme">
-  <link rel="stylesheet" href="/arftech-company-trust.css?v=20261226c"></head>
+  <link rel="stylesheet" href="/arftech-company-trust.css?v=20261226c"><style>
+.orders-history-link{display:inline-flex;align-items:center;gap:6px;margin:12px 0 0;padding:4px 0;border:0;background:transparent;color:var(--dash-green);font:inherit;font-size:.86rem;font-weight:750;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.orders-history-link:hover{color:#0d4d2e}
+.orders-history-dialog{width:min(720px,calc(100% - 24px));max-width:720px;max-height:min(88vh,820px);padding:0;border:1px solid #dce7df;border-radius:20px;background:#f8fbf8;color:#17221b;box-shadow:0 26px 90px #06180e45;overflow:hidden}
+.orders-history-dialog::backdrop{background:#07170dcc;backdrop-filter:blur(3px)}
+.orders-history-shell{display:flex;flex-direction:column;max-height:min(88vh,820px);padding:clamp(17px,4vw,26px)}
+.orders-history-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:17px;border-bottom:1px solid #e1e9e2}
+.orders-history-header h2{margin:7px 0 5px;font-size:clamp(1.2rem,4vw,1.5rem);letter-spacing:-.03em}
+.orders-history-header p{margin:0;color:#718078;font-size:.84rem;line-height:1.5}
+.orders-history-close{width:36px;height:36px;flex:0 0 36px;border:1px solid #dce7df;border-radius:50%;background:#fff;color:#34443a;font-size:1.35rem;cursor:pointer}
+.orders-history-list{overflow:auto;overscroll-behavior:contain;padding:16px 3px 8px}
+.orders-history-list:empty{display:none}
+.orders-history-more{align-self:flex-start;margin:14px 0 0;border:0;background:transparent;color:#176b43;font:inherit;font-size:.86rem;font-weight:750;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+@media(max-width:520px){.orders-history-dialog{width:calc(100% - 16px);max-height:90vh;border-radius:16px}.orders-history-shell{max-height:90vh;padding:16px}.orders-history-list{gap:9px}.orders-history-header p{max-width:270px}}
+</style></head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
@@ -311,7 +325,7 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 <section class="dash-section" id="orders">
 <div class="dash-section-head"><h2>Recent orders</h2><div class="account-orders-actions"><button id="orders-refresh" class="signout" type="button">Refresh status</button><a href="/store">Continue shopping →</a></div></div><p id="orders-refresh-status" class="account-orders-refresh-status" role="status" aria-live="polite">Order status updates appear here after they are checked.</p>
 <div id="customer-orders" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading your order history…</p></div></div>
-<button id="orders-more" class="signout" type="button" hidden>Load more orders</button>
+<button id="orders-more" class="signout" type="button" hidden>Load older transactions</button>
 <div class="dash-help" style="margin:14px 0 0">
   <strong>Need help with an order or service?</strong>
   <a href="mailto:info@arftech.com.ng?subject=ARFTECH%20Customer%20Support">Email info@arftech.com.ng</a>
