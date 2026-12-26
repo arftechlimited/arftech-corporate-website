@@ -120,7 +120,10 @@ test("promotional posts support optional click-through destinations and clean he
 test("homepage promotional feed bypasses intermediary caches and keeps slide controls available", () => {
   assert.ok(promotionalRoutes.includes('"no-store, no-cache, must-revalidate, max-age=0"'));
   assert.ok(homepageSlider.includes("cache: 'no-store'"));
-  assert.ok(homepageSlider.includes("'Cache-Control': 'no-cache'"));
+  assert.ok(homepageSlider.includes("headers: { Accept: 'application/json' }"));
+  assert.ok(homepageSlider.includes("CORS-simple"));
+  assert.ok(!homepageSlider.includes("'Cache-Control': 'no-cache'"));
+  assert.ok(!homepageSlider.includes("'Pragma': 'no-cache'"));
   assert.ok(showcaseStyles.includes(".promo-showcase.has-managed-promotions [data-promo-pause] { display: flex; }"));
   assert.ok(showcaseStyles.includes("font-weight: 600"));
   assert.ok(!showcaseStyles.includes("font-weight: 800"));
