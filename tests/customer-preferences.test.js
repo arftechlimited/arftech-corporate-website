@@ -110,6 +110,30 @@ test("account history, notification consent and local-photo feedback have five-l
   }
 });
 
+test("wallet, airtime, data and account-session runtime statuses are translated in all five languages", () => {
+  const start = script.indexOf("const accountFinancialTerms = {");
+  const end = script.indexOf("for (const [language, terms] of Object.entries(accountFinancialTerms))", start);
+  assert.ok(start >= 0 && end > start, "account financial dictionary must exist");
+  const block = script.slice(start, end);
+  const phrases = [
+    "Wallet funding could not be started.",
+    "That payment reference is not in the expected ARFTECH format.",
+    "Your airtime purchase was successful.",
+    "The airtime request was not completed. Your wallet reservation was released.",
+    "Your data purchase was successful.",
+    "The data purchase was not completed. Your wallet reservation was released.",
+    "Your data request is still being confirmed. Do not submit another purchase.",
+    "Your profile has been saved.",
+    "Your password has been reset. Sign in with your new password.",
+    "Your customer profile is ready."
+  ];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const match = block.match(new RegExp('"' + language + '": \\{([\\s\\S]*?)\\n  \\}'));
+    assert.ok(match, language+" financial dictionary must exist");
+    for (const phrase of phrases) assert.ok(match[1].includes('"'+phrase+'"'), language+" missing "+phrase);
+  }
+});
+
 test("language switching restores source phrases and observes live text updates", () => {
   assert.match(script, /const translated = dictionary\[phrase\] \? match\[1\] \+ dictionary\[phrase\] \+ match\[3\] : original/);
   assert.match(script, /const translated = dictionary\?\.\[original\] \|\| original/);
