@@ -1141,6 +1141,17 @@
   // Arabic layouts mirror directional dashboard elements while preserving
   // logical reading order and the mobile horizontal navigation treatment.
   
+  // Shared customer-interface vocabulary used across the Store, account and services.
+  // Page-specific phrases remain in the language dictionaries above.
+  const sharedTerms = {
+    fr: {"Home":"Accueil","Store":"Boutique","Digital Service":"Service numérique","Notifications":"Notifications","Profile":"Profil","Settings":"Paramètres","Search":"Rechercher","Filter":"Filtrer","Sort by":"Trier par","View details":"Voir les détails","Details":"Détails","Continue":"Continuer","Submit":"Envoyer","Update":"Mettre à jour","Delete":"Supprimer","Remove":"Retirer","Edit":"Modifier","Yes":"Oui","No":"Non","OK":"OK","Done":"Terminé","Retry":"Réessayer","Error":"Erreur","Success":"Réussite","Warning":"Avertissement","Required":"Obligatoire","Optional":"Facultatif","Select an option":"Sélectionner une option","Choose file":"Choisir un fichier","No results found":"Aucun résultat trouvé","Please wait":"Veuillez patienter","Something went wrong":"Une erreur s’est produite","Network error":"Erreur réseau","Try again later":"Réessayez plus tard","First name":"Prénom","Last name":"Nom","Email":"E-mail","Message":"Message","Description":"Description","Amount":"Montant","Date":"Date","Status":"Statut","Pending":"En attente","Successful":"Réussi","Failed":"Échoué","Processing":"En cours de traitement","Available":"Disponible","Unavailable":"Indisponible","Notifications":"Notifications","Mark as read":"Marquer comme lu","View all":"Tout afficher","Language":"Langue"},
+    ha: {"Home":"Gida","Store":"Shago","Digital Service":"Sabis na Dijital","Notifications":"Sanarwa","Profile":"Bayanan asusu","Settings":"Saituna","Search":"Nema","Filter":"Tace","Sort by":"Jera bisa","View details":"Duba cikakkun bayanai","Details":"Cikakkun bayanai","Continue":"Ci gaba","Submit":"Aika","Update":"Sabunta","Delete":"Goge","Remove":"Cire","Edit":"Gyara","Yes":"Eh","No":"A'a","OK":"To","Done":"An gama","Retry":"Sake gwadawa","Error":"Kuskure","Success":"Nasara","Warning":"Gargadi","Required":"Dole ne","Optional":"Ba dole ba","Select an option":"Zaɓi wani zaɓi","Choose file":"Zaɓi fayil","No results found":"Ba a sami sakamako ba","Please wait":"Da fatan za a jira","Something went wrong":"Wani abu ya samu matsala","Network error":"Kuskuren hanyar sadarwa","Try again later":"Sake gwadawa daga baya","First name":"Suna","Last name":"Sunan iyali","Email":"Imel","Message":"Saƙo","Description":"Bayani","Amount":"Adadi","Date":"Kwanan wata","Status":"Matsayi","Pending":"Yana jira","Successful":"Ya yi nasara","Failed":"Ya gaza","Processing":"Ana aiwatarwa","Available":"Akwai","Unavailable":"Babu","Mark as read":"Alama a matsayin an karanta","View all":"Duba duka","Language":"Harshe"},
+    yo: {"Home":"Ilé","Store":"Ṣọ́ọ̀bù","Digital Service":"Iṣẹ́ Díjítà","Notifications":"Àwọn ìfitónilétí","Profile":"Profaili","Settings":"Ètò","Search":"Wá","Filter":"Àlẹ̀mọ́","Sort by":"Tò nípa","View details":"Wo àlàyé","Details":"Àlàyé","Continue":"Tẹ̀síwájú","Submit":"Fi ránṣẹ́","Update":"Ṣe àtúnṣe","Delete":"Pa rẹ́","Remove":"Yọ kúrò","Edit":"Ṣàtúnṣe","Yes":"Bẹ́ẹ̀ni","No":"Rárá","Done":"Ti parí","Retry":"Tún gbìyànjú","Error":"Àṣìṣe","Success":"Àṣeyọrí","Warning":"Ìkìlọ̀","Required":"Ó pọndandan","Optional":"Kì í ṣe dandan","Select an option":"Yan àṣàyàn kan","Choose file":"Yan fáìlì","No results found":"A kò rí èsì kankan","Please wait":"Jọ̀wọ́ dúró","Something went wrong":"Ohun kan ṣẹ̀ṣẹ̀ ṣàṣìṣe","Network error":"Àṣìṣe nẹ́tíwọ́ọ̀kì","Try again later":"Tún gbìyànjú lẹ́yìn náà","First name":"Orúkọ àkọ́kọ́","Last name":"Orúkọ ìdílé","Email":"Í-meèlì","Message":"Ìránṣẹ́","Description":"Àpèjúwe","Amount":"Iye","Date":"Ọjọ́","Status":"Ipò","Pending":"Ń dúró","Successful":"Àṣeyọrí","Failed":"Kùnà","Processing":"Ń ṣiṣẹ́","Available":"Ó wà","Unavailable":"Kò sí","Mark as read":"Sàmì sí i pé a ti kà á","View all":"Wo gbogbo rẹ̀","Language":"Èdè"},
+    ig: {"Home":"Ụlọ","Store":"Ụlọ ahịa","Digital Service":"Ọrụ Dijitalụ","Notifications":"Ọkwa","Profile":"Profaịlụ","Settings":"Ntọala","Search":"Chọọ","Filter":"Họrọ","Sort by":"Hazie site na","View details":"Lee nkọwa","Details":"Nkọwa","Continue":"Gaa n'ihu","Submit":"Zipu","Update":"Melite","Delete":"Hichapụ","Remove":"Wepụ","Edit":"Dezie","Yes":"Ee","No":"Mba","Done":"Emechaala","Retry":"Nwaa ọzọ","Error":"Njehie","Success":"Ihe ịga nke ọma","Warning":"Ịdọ aka ná ntị","Required":"Achọrọ ya","Optional":"Ọ bụghị iwu","Select an option":"Họrọ otu nhọrọ","Choose file":"Họrọ faịlụ","No results found":"Ahụghị nsonaazụ","Please wait":"Biko chere","Something went wrong":"Ihe adịghị mma","Network error":"Njehie netwọkụ","Try again later":"Nwaa ọzọ ma emechaa","First name":"Aha mbụ","Last name":"Aha nna","Email":"Ozi-e","Message":"Ozi","Description":"Nkọwa","Amount":"Ọnụọgụ ego","Date":"Ụbọchị","Status":"Ọnọdụ","Pending":"Na-eche","Successful":"Ọ gara nke ọma","Failed":"Ọ dara","Processing":"A na-ahazi ya","Available":"Ọ dị","Unavailable":"Ọ dịghị","Mark as read":"Kaa ya dị ka agụọla","View all":"Lee ha niile","Language":"Asụsụ"},
+    ar: {"Home":"الرئيسية","Store":"المتجر","Digital Service":"الخدمات الرقمية","Notifications":"الإشعارات","Profile":"الملف الشخصي","Settings":"الإعدادات","Search":"بحث","Filter":"تصفية","Sort by":"ترتيب حسب","View details":"عرض التفاصيل","Details":"التفاصيل","Continue":"متابعة","Submit":"إرسال","Update":"تحديث","Delete":"حذف","Remove":"إزالة","Edit":"تعديل","Yes":"نعم","No":"لا","Done":"تم","Retry":"إعادة المحاولة","Error":"خطأ","Success":"نجاح","Warning":"تحذير","Required":"مطلوب","Optional":"اختياري","Select an option":"اختر خيارًا","Choose file":"اختر ملفًا","No results found":"لم يتم العثور على نتائج","Please wait":"يرجى الانتظار","Something went wrong":"حدث خطأ ما","Network error":"خطأ في الشبكة","Try again later":"حاول مرة أخرى لاحقًا","First name":"الاسم الأول","Last name":"اسم العائلة","Email":"البريد الإلكتروني","Message":"الرسالة","Description":"الوصف","Amount":"المبلغ","Date":"التاريخ","Status":"الحالة","Pending":"قيد الانتظار","Successful":"ناجح","Failed":"فشل","Processing":"قيد المعالجة","Available":"متاح","Unavailable":"غير متاح","Mark as read":"وضع علامة كمقروء","View all":"عرض الكل","Language":"اللغة"}
+  };
+  for (const [language, terms] of Object.entries(sharedTerms)) Object.assign(translations[language], terms);
+
   const originalText = new WeakMap();
   const lastAppliedText = new WeakMap();
   const lastAppliedAttributes = new WeakMap();
@@ -1165,7 +1176,22 @@
       if (node.nodeValue !== translated) node.nodeValue = translated;
       lastAppliedText.set(node, translated);
     }
-    const attrs = ["placeholder", "aria-label", "title"];
+    const valueElements = root.nodeType === Node.ELEMENT_NODE
+      ? [root, ...(root.querySelectorAll ? root.querySelectorAll('input[type="button"],input[type="submit"],input[type="reset"],button') : [])]
+      : (root.querySelectorAll ? [...root.querySelectorAll('input[type="button"],input[type="submit"],input[type="reset"],button')] : []);
+    for (const el of valueElements) {
+      if (!("value" in el) || !["button","submit","reset"].includes((el.type || "").toLowerCase())) continue;
+      let saved = originalAttributes.get(el);
+      if (!saved) { saved = {}; originalAttributes.set(el, saved); }
+      let applied = lastAppliedAttributes.get(el);
+      if (!applied) { applied = {}; lastAppliedAttributes.set(el, applied); }
+      const current = el.value;
+      if (!("value" in saved) || ("value" in applied && current !== applied.value)) saved.value = current;
+      const translated = dictionary[saved.value] || saved.value;
+      if (current !== translated) el.value = translated;
+      applied.value = translated;
+    }
+    const attrs = ["placeholder", "aria-label", "title", "alt", "data-tooltip"];
     const elements = root.nodeType === Node.ELEMENT_NODE
       ? [root, ...(root.querySelectorAll ? root.querySelectorAll("*") : [])]
       : (root.querySelectorAll ? [...root.querySelectorAll("*")] : []);
@@ -1315,7 +1341,7 @@
   });
   const observeTranslations = () => translationObserver.observe(document.body, {
     childList: true, characterData: true, attributes: true,
-    attributeFilter: ["placeholder", "aria-label", "title"], subtree: true
+    attributeFilter: ["placeholder", "aria-label", "title", "alt", "data-tooltip"], subtree: true
   });
   if (document.body) observeTranslations();
   else document.addEventListener("DOMContentLoaded", observeTranslations, { once: true });
