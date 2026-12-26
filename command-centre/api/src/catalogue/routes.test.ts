@@ -179,7 +179,7 @@ test("public enquiry is persisted before customer and staff email notifications 
 });
 
 test("public partnership enquiry accepts an omitted email and still notifies ARFTECH staff", async () => {
-  let notified: { contactEmail: string; contactPhone: string; message: string } | undefined;
+  const notified: Array<{ contactEmail: string; contactPhone: string; message: string }> = [];
   const database = {
     query: async (sql: string) => {
       if (sql.includes("SELECT id FROM organisations")) return { rows: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
@@ -190,7 +190,7 @@ test("public partnership enquiry accepts an omitted email and still notifies ARF
   };
   const notifier: PublicEnquiryNotifier = {
     notify: async enquiry => {
-      notified = { contactEmail: enquiry.contactEmail, contactPhone: enquiry.contactPhone, message: enquiry.message };
+      notified.push({ contactEmail: enquiry.contactEmail, contactPhone: enquiry.contactPhone, message: enquiry.message });
       return { customerAcknowledgementSent: false, staffNotificationSent: true };
     },
   };
@@ -207,9 +207,9 @@ test("public partnership enquiry accepts an omitted email and still notifies ARF
       }),
     });
     assert.equal(response.status, 201);
-    assert.equal(notified?.contactEmail, "");
-    assert.equal(notified?.contactPhone, "+2347053167121");
-    assert.match(notified?.message || "", /Amina Ventures/);
+    assert.equal(notified[0]?.contactEmail, "");
+    assert.equal(notified[0]?.contactPhone, "+2347053167121");
+    assert.match(notified[0]?.message || "", /Amina Ventures/);
     const body = await response.json() as { emailDelivery: { customerAcknowledgementSent: boolean; staffNotificationSent: boolean } };
     assert.deepEqual(body.emailDelivery, { customerAcknowledgementSent: false, staffNotificationSent: true });
   } finally {
