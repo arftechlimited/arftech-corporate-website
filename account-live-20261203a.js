@@ -564,9 +564,58 @@ function appendStoreOrderProgress(card, order) {
   card.append(progress);
 }
 
+function ensureOrdersHistoryDialog() {
+  let dialog = document.querySelector("#customer-orders-history-dialog");
+  if (dialog) return dialog;
+  dialog = document.createElement("dialog");
+  dialog.id = "customer-orders-history-dialog";
+  dialog.className = "orders-history-dialog";
+  dialog.setAttribute("aria-labelledby", "customer-orders-history-title");
+  const shell = document.createElement("div");
+  shell.className = "orders-history-shell";
+  const header = document.createElement("div");
+  header.className = "orders-history-header";
+  const headingWrap = document.createElement("div");
+  const eyebrow = document.createElement("span");
+  eyebrow.className = "dash-eyebrow";
+  eyebrow.textContent = "YOUR ARFTECH ACCOUNT";
+  const heading = document.createElement("h2");
+  heading.id = "customer-orders-history-title";
+  heading.textContent = "Shopping transaction history";
+  const intro = document.createElement("p");
+  intro.textContent = "Review your previous orders, payment confirmation, stock processing and dispatch updates.";
+  headingWrap.append(eyebrow, heading, intro);
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "orders-history-close";
+  close.setAttribute("aria-label", "Close transaction history");
+  close.textContent = "×";
+  close.addEventListener("click", () => dialog.close());
+  header.append(headingWrap, close);
+  const list = document.createElement("div");
+  list.id = "customer-orders-history-list";
+  list.className = "orders-list orders-history-list";
+  const loadMore = document.querySelector("#orders-more");
+  if (loadMore) {
+    loadMore.textContent = "Load older transactions";
+    loadMore.className = "orders-history-more";
+    loadMore.hidden = true;
+  }
+  shell.append(header, list);
+  if (loadMore) shell.append(loadMore);
+  dialog.append(shell);
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog) dialog.close();
+  });
+  document.body.append(dialog);
+  return dialog;
+}
+
 function renderOrders(orders, append = false, serviceOrders = []) {
   const container = document.querySelector("#customer-orders");
-  if (!append) container.replaceChildren();
+  const dialog = ensureOrdersHistoryDialog();
+  const historyList = dialog.querySelector("#customer-orders-history-list");
+  if (!append) { container.replaceChildren(); historyList.replaceChildren(); }
   if (!orders.length && !serviceOrders.length && !append) {
     const empty = document.createElement("div");
     empty.className = "dash-empty";
@@ -583,8 +632,9 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     ...orders.map(order => ({ ...order, _record_type: "store" })),
     ...serviceOrders.map(order => ({ ...order, _record_type: "service" })),
   ].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
-  // Render every record in the currently loaded page; older pages are fetched on demand.
-  for (const order of combinedOrders) {
+  // Keep the newest record on the dashboard; place every other record in the history dialog.
+  for (const [recordIndex, order] of combinedOrders.entries()) {
+    const recordTarget = (!append && recordIndex === 0) ? container : historyList;
     if (order._record_type === "service") {
       const card = document.createElement("article");
       card.className = "account-order";
@@ -611,7 +661,7 @@ function renderOrders(orders, append = false, serviceOrders = []) {
       date.textContent = order.created_at ? new Date(order.created_at).toLocaleString() : "";
       card.append(date);
       appendOrderSupportLink(card, String(order.service_type || 'digital service'), order.request_id || order.provider_reference);
-      container.append(card);
+      recordTarget.append(card);
       continue;
     }
     const card = document.createElement("article");
@@ -684,7 +734,15 @@ function renderOrders(orders, append = false, serviceOrders = []) {
       }
       card.append(list);
     }
-    container.append(card);
+    recordTarget.append(card);
+  }
+  if (!append && combinedOrders.length > 1) {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "orders-history-link";
+    link.textContent = "View all transactions (" + (totalOrdersLoaded || combinedOrders.length) + ")";
+    link.addEventListener("click", () => dialog.showModal());
+    container.append(link);
   }
 }
 
@@ -1886,7 +1944,7 @@ async function loadMoreCustomerOrders() {
       setText("#orders-count", String(totalOrdersLoaded));
       setText("#welcome-orders-count", String(totalOrdersLoaded));
     }
-    button.hidden = orders.length < pageSize;
+    button.hidden = orders.length < pageSize && serviceOrders.length < pageSize;
     setText("#orders-refresh-status", "Order history updated " + new Date().toLocaleString());
   } catch {
     setText("#orders-refresh-status", "Older orders could not be loaded just now. Your current order history is still shown. Please try again.");
