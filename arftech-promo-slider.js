@@ -107,7 +107,7 @@
   };
   const loadManagedPosts = async () => {
     try {
-      const response = await fetch(endpoint, { headers: { Accept: 'application/json', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }, mode: 'cors', credentials: 'omit', cache: 'no-store' });
+      // Keep this cross-origin request CORS-simple: Cache-Control and Pragma are not safelisted request headers and trigger a preflight that the public API intentionally does not allow. The Fetch cache mode bypasses browser caching without adding those headers.\n      const response = await fetch(endpoint, { headers: { Accept: 'application/json' }, mode: 'cors', credentials: 'omit', cache: 'no-store' });
       if (!response.ok) return;
       const data = await response.json();
       const posts = Array.isArray(data.posts) ? data.posts.filter(post =>
