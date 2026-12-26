@@ -20,3 +20,42 @@ html[data-arf-theme="dark"] .arf-company-trust-icon{background:#23452f;color:#9b
 
 .arf-loading-company-line{display:block;margin:-13px auto 0;color:#65736a;font-size:clamp(10px,2.8vw,12px);font-weight:650;letter-spacing:.015em;text-align:center}
 html[data-arf-theme="dark"] .arf-loading-company-line{color:#b1c0b5}
+
+
+.arf-company-trust-heading-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.arf-company-trust-heading-copy{min-width:0;flex:1}
+.arf-company-trust-heading-copy .arf-company-trust-eyebrow{margin-bottom:8px}
+.arf-company-trust-heading-copy h2{max-width:330px;font-size:clamp(1.05rem,3.5vw,1.28rem);line-height:1.25}
+.arf-company-trust-cac-mark{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border:2px solid #167343;border-radius:50%;background:#e8f4eb;color:#167343;font-size:.78rem;font-weight:900;letter-spacing:.04em}
+.arf-company-trust-name{margin:8px 0 0;font-size:1.12rem;font-weight:850;letter-spacing:.015em}
+.arf-company-trust-registration{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 0 12px;border-bottom:1px solid #dce7df}
+.arf-company-trust-registration .arf-company-trust-label{margin:0;font-size:.72rem}
+.arf-company-trust-number{font-size:1.55rem;font-weight:900;white-space:nowrap}
+.arf-company-trust-system-title{margin:8px 0 0;font-size:.94rem;font-weight:800;letter-spacing:.065em;line-height:1.35}
+.arf-company-trust-partnership-prompt{margin:5px 0 0;color:#65736a;font-size:.78rem;line-height:1.5}
+.arf-company-trust-partnership-link{justify-self:start;border:1px solid #16804a;border-radius:999px;background:#edf7ef;color:#126b3d;padding:10px 16px;font:inherit;font-size:.8rem;font-weight:800;cursor:pointer}
+.arf-company-trust-contacts{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 0;color:#65736a;font-size:.76rem}
+.arf-company-trust-contacts a{color:#087a42;text-decoration:underline;text-underline-offset:3px}
+.arf-company-partnership-dialog{width:min(520px,calc(100vw - 28px));max-height:min(90vh,820px);overflow:auto}
+.arf-company-partnership-dialog .arf-company-trust-panel{gap:12px}
+.arf-company-partnership-form{display:grid;gap:12px}
+.arf-company-partnership-form>label{display:grid;gap:6px;color:#314238;font-size:.78rem;font-weight:700}
+.arf-company-partnership-form input:not([type=radio]):not([type=checkbox]),.arf-company-partnership-form textarea{width:100%;min-width:0;border:1px solid #cbd9ce;border-radius:10px;background:#fff;color:#17251c;padding:11px 12px;font:inherit;font-size:.9rem}
+.arf-company-partnership-form textarea{resize:vertical;line-height:1.5}
+.arf-company-partnership-form fieldset{display:grid;gap:8px;margin:0;padding:11px 12px;border:1px solid #d5e0d8;border-radius:12px}
+.arf-company-partnership-form legend{padding:0 5px;color:#314238;font-size:.78rem;font-weight:800}
+.arf-company-choice{display:flex;align-items:flex-start;gap:8px;color:#45564b;font-size:.78rem;line-height:1.4}
+.arf-company-choice input{margin:2px 0 0;accent-color:#16804a}
+.arf-company-optional{color:#718077;font-weight:500}
+.arf-company-honeypot{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;overflow:hidden!important}
+.arf-company-form-status{margin:0;color:#a12d2d;font-size:.78rem}
+.arf-company-trust-submit{justify-self:start;border:0;border-radius:999px;background:#087a42;color:#fff;padding:12px 18px;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
+.arf-company-trust-submit:disabled{opacity:.65;cursor:wait}
+html[data-arf-theme="dark"] .arf-company-trust-cac-mark{background:#23452f;color:#b6efc8;border-color:#70c18b}
+html[data-arf-theme="dark"] .arf-company-trust-registration{border-color:#34463a}
+html[data-arf-theme="dark"] .arf-company-trust-partnership-prompt,html[data-arf-theme="dark"] .arf-company-trust-contacts{color:#b1c0b5}
+html[data-arf-theme="dark"] .arf-company-trust-partnership-link{background:#203d2a;color:#b6efc8;border-color:#4e9668}
+html[data-arf-theme="dark"] .arf-company-partnership-form>label,html[data-arf-theme="dark"] .arf-company-partnership-form legend{color:#dbe8df}
+html[data-arf-theme="dark"] .arf-company-partnership-form input:not([type=radio]):not([type=checkbox]),html[data-arf-theme="dark"] .arf-company-partnership-form textarea{background:#101a13;color:#e5f0e8;border-color:#405247}
+html[data-arf-theme="dark"] .arf-company-choice{color:#c4d2c8}
+@media(max-width:420px){.arf-company-trust-panel{padding:20px}.arf-company-trust-cac-mark{flex-basis:42px;width:42px;height:42px}.arf-company-trust-registration{align-items:flex-start;flex-direction:column;gap:4px}.arf-company-trust-number{font-size:1.45rem}}
