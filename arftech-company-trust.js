@@ -71,33 +71,42 @@
     <button class="arf-company-trust-close" type="button" data-partnership-close>Close</button>
     <p class="arf-company-trust-eyebrow">ARFTECH LIMITED / PARTNERSHIPS</p>
     <h2 id="arf-company-partnership-title">Partnership interest form</h2>
-    <p class="arf-company-trust-note">Tell us about your business, the services you are interested in and how you would like to contribute.</p>
+    <p class="arf-company-trust-note">Share your contact details, tell us about your organisation and select the opportunity you would like to discuss.</p>
     <form class="arf-company-partnership-form" novalidate>
-      <label>Full name<input name="fullName" autocomplete="name" required maxlength="120"></label>
-      <label>Business / organisation name<input name="businessName" autocomplete="organization" required maxlength="160"></label>
-      <fieldset><legend>Do you have CAC registration documents?</legend>
-        <label class="arf-company-choice"><input type="radio" name="hasCAC" value="Yes" required> Yes</label>
-        <label class="arf-company-choice"><input type="radio" name="hasCAC" value="No"> No</label>
-      </fieldset>
-      <fieldset><legend>Which best describes you?</legend>
-        <label class="arf-company-choice"><input type="radio" name="applicantType" value="Supplier" required> Supplier</label>
-        <label class="arf-company-choice"><input type="radio" name="applicantType" value="Company / B2B business"> Company / B2B business</label>
-      </fieldset>
-      <fieldset class="arf-company-services"><legend>What would you like to discuss with ARFTECH?</legend>
-        <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Contract opportunity"> Contract opportunity</label>
-        <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Web development"> Web development</label>
-        <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Business analysis"> Business analysis</label>
-        <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Other business or technology partnership"> Other business or technology partnership</label>
-      </fieldset>
-      <label>Website link <span class="arf-company-optional">(optional, if available)</span><input name="companyWebsite" type="url" inputmode="url" placeholder="https://example.com" maxlength="500"></label>
-      <label>Tell us about your business, offer or proposed project<textarea name="contribution" rows="4" required maxlength="1200"></textarea></label>
-      <fieldset><legend>Would you describe yourself as computer literate?</legend>
-        <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="Yes" required> Yes</label>
-        <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="Basic knowledge"> Basic knowledge</label>
-        <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="No"> No</label>
-      </fieldset>
-      <label>Phone number<input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="30"></label>
-      <label>Email address <span class="arf-company-optional">(optional)</span><input name="email" type="email" autocomplete="email" maxlength="254"></label>
+      <div class="arf-company-form-section">
+        <h3>Your contact information</h3>
+        <label>Full name <span class="arf-company-required">Required</span><input name="fullName" autocomplete="name" required maxlength="120"></label>
+        <label>Phone number <span class="arf-company-required">Required</span><input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="30"></label>
+        <label>Email address <span class="arf-company-optional">(optional)</span><input name="email" type="email" autocomplete="email" maxlength="254"></label>
+      </div>
+      <div class="arf-company-form-section">
+        <h3>Business information</h3>
+        <label>Business / organisation name <span class="arf-company-required">Required</span><input name="businessName" autocomplete="organization" required maxlength="160"></label>
+        <fieldset><legend>Which best describes you? <span class="arf-company-required">Required</span></legend>
+          <label class="arf-company-choice"><input type="radio" name="applicantType" value="Supplier" required> Supplier</label>
+          <label class="arf-company-choice"><input type="radio" name="applicantType" value="Company / B2B business"> Company / B2B business</label>
+        </fieldset>
+        <label>Business website <span class="arf-company-optional">(optional, if available)</span><input name="companyWebsite" type="url" inputmode="url" placeholder="https://example.com" maxlength="500"></label>
+        <fieldset><legend>Do you have CAC registration documents? <span class="arf-company-required">Required</span></legend>
+          <label class="arf-company-choice"><input type="radio" name="hasCAC" value="Yes" required> Yes</label>
+          <label class="arf-company-choice"><input type="radio" name="hasCAC" value="No"> No</label>
+        </fieldset>
+      </div>
+      <div class="arf-company-form-section">
+        <h3>Partnership details</h3>
+        <fieldset class="arf-company-services"><legend>What would you like to discuss with ARFTECH? <span class="arf-company-required">Select at least one</span></legend>
+          <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Contract opportunity"> Contract opportunity</label>
+          <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Web development"> Web development</label>
+          <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Business analysis"> Business analysis</label>
+          <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Other business or technology partnership"> Other business or technology partnership</label>
+        </fieldset>
+        <label>Tell us about your business, offer or proposed project <span class="arf-company-required">Required</span><textarea name="contribution" rows="4" required maxlength="1200" placeholder="Briefly describe your business, what you offer or the project you would like to discuss."></textarea></label>
+        <fieldset><legend>Would you describe yourself as computer literate? <span class="arf-company-required">Required</span></legend>
+          <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="Yes" required> Yes</label>
+          <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="Basic knowledge"> Basic knowledge</label>
+          <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="No"> No</label>
+        </fieldset>
+      </div>
       <label class="arf-company-honeypot" aria-hidden="true">Company fax<input name="website" tabindex="-1" autocomplete="off"></label>
       <p class="arf-company-form-status" role="status" aria-live="polite"></p>
       <button class="arf-company-trust-submit" type="submit">Submit partnership interest</button>
