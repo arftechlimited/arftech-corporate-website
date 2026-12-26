@@ -1485,6 +1485,14 @@
     }
   };
   for (const [language, terms] of Object.entries(serviceFeedbackTerms)) Object.assign(translations[language], terms);
+  const accountControlTerms = {
+    fr: {"Filter wallet transactions":"Filtrer les transactions du portefeuille","Search transactions":"Rechercher des transactions","Transaction type":"Type de transaction","All activity":"Toute l’activité","Money in":"Entrées d’argent","Money out":"Sorties d’argent","Transaction status":"État de la transaction","All statuses":"Tous les états","Completed":"Terminé","Reversed":"Annulé","Country":"Pays","Wallet currency: Nigerian naira":"Devise du portefeuille : naira nigérian","Dedicated bank account details":"Coordonnées du compte bancaire dédié"},
+    ha: {"Filter wallet transactions":"Tace cinikayen walat","Search transactions":"Nemo cinikaye","Transaction type":"Nau'in ciniki","All activity":"Dukkan ayyuka","Money in":"Kuɗin da aka shigo da su","Money out":"Kuɗin da aka fitar","Transaction status":"Matsayin ciniki","All statuses":"Dukkan matsayi","Completed":"An kammala","Reversed":"An mayar","Country":"Ƙasa","Wallet currency: Nigerian naira":"Kuɗin walat: Naira ta Najeriya","Dedicated bank account details":"Bayanan asusun banki na musamman"},
+    yo: {"Filter wallet transactions":"Ṣàlẹ̀ àwọn ìṣòwò àpamọ́ owó","Search transactions":"Wá àwọn ìṣòwò","Transaction type":"Irú ìṣòwò","All activity":"Gbogbo ìṣe","Money in":"Owó tó wọlé","Money out":"Owó tó jáde","Transaction status":"Ipò ìṣòwò","All statuses":"Gbogbo ipò","Completed":"Ti parí","Reversed":"Ti yí padà","Country":"Orílẹ̀-èdè","Wallet currency: Nigerian naira":"Owó àpamọ́: Nàírà Nàìjíríà","Dedicated bank account details":"Àlàyé àkọọ́lẹ̀ báńkì pàtó"},
+    ig: {"Filter wallet transactions":"Nyocha azụmahịa obere akpa","Search transactions":"Chọọ azụmahịa","Transaction type":"Ụdị azụmahịa","All activity":"Ọrụ niile","Money in":"Ego batara","Money out":"Ego pụtara","Transaction status":"Ọnọdụ azụmahịa","All statuses":"Ọnọdụ niile","Completed":"Emechaala","Reversed":"Eweghachila azụ","Country":"Mba","Wallet currency: Nigerian naira":"Ego obere akpa: Naira Naịjirịa","Dedicated bank account details":"Nkọwa akaụntụ ụlọ akụ pụrụ iche"},
+    ar: {"Filter wallet transactions":"تصفية معاملات المحفظة","Search transactions":"البحث عن المعاملات","Transaction type":"نوع المعاملة","All activity":"كل الأنشطة","Money in":"الأموال الواردة","Money out":"الأموال الصادرة","Transaction status":"حالة المعاملة","All statuses":"كل الحالات","Completed":"مكتملة","Reversed":"معكوسة","Country":"البلد","Wallet currency: Nigerian naira":"عملة المحفظة: النايرا النيجيرية","Dedicated bank account details":"تفاصيل الحساب المصرفي المخصص"}
+  };
+  for (const [language, terms] of Object.entries(accountControlTerms)) Object.assign(translations[language], terms);
 
   const originalText = new WeakMap();
   const lastAppliedText = new WeakMap();
