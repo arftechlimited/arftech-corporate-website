@@ -1175,7 +1175,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
   });
   const PublicEnquirySchema = z.object({
     contactName: z.string().trim().min(2).max(120),
-    contactEmail: z.string().trim().email().max(254),
+    contactEmail: z.string().trim().email().max(254).optional().or(z.literal("")),
     contactPhone: z.string().trim().min(7).max(30).optional().or(z.literal("")),
     productId: z.string().uuid().optional(),
     productName: z.string().trim().min(2).max(180),
