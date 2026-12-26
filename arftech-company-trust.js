@@ -265,7 +265,7 @@
     window.setTimeout(() => {
       toast.classList.add("is-leaving");
       window.setTimeout(() => toast.remove(), 350);
-    }, 6500);
+    }, 13000);
   };
 
   const shouldShow = () => {
