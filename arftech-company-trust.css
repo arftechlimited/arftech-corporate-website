@@ -98,3 +98,14 @@ html[data-arf-theme="dark"] .arf-company-form-section{border-color:#34463a}
 html[data-arf-theme="dark"] .arf-company-form-section h3{color:#e5f0e8}
 html[data-arf-theme="dark"] .arf-company-required{color:#f0aaaa}
 .arf-company-partnership-form input:focus-visible,.arf-company-partnership-form textarea:focus-visible{outline:2px solid #16804a;outline-offset:2px}
+
+
+/* Shareable partnership form action and compact CAC notice controls. */
+.arf-company-form-share-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:-4px}
+.arf-company-form-share{border:1px solid #16804a;border-radius:8px;background:#edf7ef;color:#126b3d;padding:10px 15px;font:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
+.arf-company-form-share-status{color:#167343;font-size:.74rem;line-height:1.4}
+.arf-company-trust-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.arf-company-trust-dismiss{border:0;background:transparent;color:#53645a;font:inherit;font-size:.72rem;font-weight:750;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:7px 2px}
+.arf-company-trust-more,.arf-company-trust-dismiss{white-space:nowrap}
+html[data-arf-theme="dark"] .arf-company-form-share{background:#203d2a;color:#b6efc8;border-color:#4e9668}
+html[data-arf-theme="dark"] .arf-company-form-share-status,html[data-arf-theme="dark"] .arf-company-trust-dismiss{color:#b6efc8}
