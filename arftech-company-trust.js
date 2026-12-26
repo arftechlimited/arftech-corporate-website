@@ -48,7 +48,7 @@
   const systemTitle = make("h3", "arf-company-trust-system-title", "ONE CONNECTED BUSINESS ECOSYSTEM");
   const systemCopy = make("p", "arf-company-trust-note", "ARFTECH combines intelligent systems, advanced technology, mathematical thinking and practical business strategies to connect suppliers, sellers and customers. Acting as a coordinated digital layer between businesses, our platform enables more direct communication, smoother coordination and stronger business connections—linking supplier to seller and seller to customer through one connected ecosystem, built to make commerce work more effectively across Africa.");
   const partnershipPrompt = make("p", "arf-company-trust-partnership-prompt", "For partnership opportunities, please complete our short form.");
-  const partnershipLink = make("button", "arf-company-trust-partnership-link", "Partnership application");
+  const partnershipLink = make("button", "arf-company-trust-partnership-link", "Explore partnership opportunities");
   partnershipLink.type = "button";
   const official = make("a", "arf-company-trust-official", "Visit the Corporate Affairs Commission");
   official.href = "https://www.cac.gov.ng/";
