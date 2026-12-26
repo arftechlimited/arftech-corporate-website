@@ -513,3 +513,9 @@ html[data-arf-theme="dark"] :is(button,a,[tabindex]):focus-visible{outline:3px s
 
 /* Product catalogue: clear, accessible required-field markers. */
 .catalogue-required-star{color:#d92d20;font-weight:800;margin-left:3px}.catalogue-conditional-required{color:var(--muted,#667085);font-size:.9em}.catalogue-required-star[aria-hidden="true"]{user-select:none}
+
+
+/* Compact dispatch item details: location stays on one line with no expansion control. */
+.store-dispatch-item{gap:5px;padding:8px 10px}
+.store-dispatch-location{display:block;min-width:0;color:var(--muted,#66736a);font-size:12px;line-height:1.3}
+.store-dispatch-location-text{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
