@@ -315,3 +315,117 @@ html[data-arf-theme="dark"] :is(button,a,[tabindex]):focus-visible{outline-color
   .us-hero-inner,.us-directory-head{width:100%;max-width:100%;min-width:0}
   .us-directory{padding-left:14px;padding-right:14px}
 }
+
+
+/* Unified customer dark mode: Store catalogue and Digital Service dashboard.
+   These rules intentionally win over component-level light defaults while
+   leaving product imagery, brand artwork and promotional media unchanged. */
+html[data-arf-theme="dark"] body,
+html[data-arf-theme="dark"] .store-page,
+html[data-arf-theme="dark"] .store-catalogue,
+html[data-arf-theme="dark"] .store-enquiry-section,
+html[data-arf-theme="dark"] .account-wrap,
+html[data-arf-theme="dark"] .account-shell,
+html[data-arf-theme="dark"] .dashboard-layout,
+html[data-arf-theme="dark"] .dash-main,
+html[data-arf-theme="dark"] .dash-section,
+html[data-arf-theme="dark"] .us-hero,
+html[data-arf-theme="dark"] .us-directory,
+html[data-arf-theme="dark"] .page-cta {
+  background-color:#0b120e!important;
+  color:#f0f5f1!important;
+}
+html[data-arf-theme="dark"] .store-sticky-controls,
+html[data-arf-theme="dark"] .store-product-card,
+html[data-arf-theme="dark"] .store-category,
+html[data-arf-theme="dark"] .store-toolbar,
+html[data-arf-theme="dark"] .store-search,
+html[data-arf-theme="dark"] .store-form-panel,
+html[data-arf-theme="dark"] .store-enquiry-intro,
+html[data-arf-theme="dark"] .account-shell,
+html[data-arf-theme="dark"] .dash-sidebar,
+html[data-arf-theme="dark"] .dash-stat,
+html[data-arf-theme="dark"] .dash-action,
+html[data-arf-theme="dark"] .account-order,
+html[data-arf-theme="dark"] .profile-card,
+html[data-arf-theme="dark"] .dash-empty,
+html[data-arf-theme="dark"] .dash-help,
+html[data-arf-theme="dark"] .data-network-card,
+html[data-arf-theme="dark"] .data-network-tab,
+html[data-arf-theme="dark"] .airtime-network-option,
+html[data-arf-theme="dark"] .us-category,
+html[data-arf-theme="dark"] .us-hero-meta span {
+  background-color:#111a14!important;
+  color:#edf4ee!important;
+  border-color:#3b4b40!important;
+}
+html[data-arf-theme="dark"] .store-product-copy,
+html[data-arf-theme="dark"] .store-product-copy h3,
+html[data-arf-theme="dark"] .store-product-copy p,
+html[data-arf-theme="dark"] .store-results-heading,
+html[data-arf-theme="dark"] .store-toolbar label,
+html[data-arf-theme="dark"] .store-enquiry-intro h2,
+html[data-arf-theme="dark"] .store-form-panel h3,
+html[data-arf-theme="dark"] .dash-title,
+html[data-arf-theme="dark"] .dash-section h2,
+html[data-arf-theme="dark"] .dash-stat strong,
+html[data-arf-theme="dark"] .dash-action strong,
+html[data-arf-theme="dark"] .account-order-head strong,
+html[data-arf-theme="dark"] .profile-card strong,
+html[data-arf-theme="dark"] .us-hero h1,
+html[data-arf-theme="dark"] .us-directory-head h2 {
+  color:#f0f5f1!important;
+}
+html[data-arf-theme="dark"] .store-product-card p,
+html[data-arf-theme="dark"] .store-product-card small,
+html[data-arf-theme="dark"] .store-form-hint,
+html[data-arf-theme="dark"] .store-enquiry-intro p,
+html[data-arf-theme="dark"] .dash-sidebar,
+html[data-arf-theme="dark"] .dash-user,
+html[data-arf-theme="dark"] .dash-subtitle,
+html[data-arf-theme="dark"] .dash-stat span,
+html[data-arf-theme="dark"] .dash-stat small,
+html[data-arf-theme="dark"] .dash-action small,
+html[data-arf-theme="dark"] .account-order p,
+html[data-arf-theme="dark"] .account-order-items,
+html[data-arf-theme="dark"] .account-note,
+html[data-arf-theme="dark"] .account-legal,
+html[data-arf-theme="dark"] .us-hero p,
+html[data-arf-theme="dark"] .us-directory-head p {
+  color:#c1cec4!important;
+}
+html[data-arf-theme="dark"] .store-page input,
+html[data-arf-theme="dark"] .store-page select,
+html[data-arf-theme="dark"] .store-page textarea,
+html[data-arf-theme="dark"] .account-wrap input,
+html[data-arf-theme="dark"] .account-wrap select,
+html[data-arf-theme="dark"] .account-wrap textarea,
+html[data-arf-theme="dark"] .account-wrap button:not(.account-action):not(.account-tabs button) {
+  background-color:#17231b!important;
+  color:#f0f5f1!important;
+  border-color:#46594b!important;
+  color-scheme:dark;
+}
+html[data-arf-theme="dark"] .store-page input::placeholder,
+html[data-arf-theme="dark"] .store-page textarea::placeholder,
+html[data-arf-theme="dark"] .account-wrap input::placeholder {
+  color:#b5c3b9!important;opacity:1;
+}
+html[data-arf-theme="dark"] .dash-nav a,
+html[data-arf-theme="dark"] .dash-section-head a,
+html[data-arf-theme="dark"] .dash-link,
+html[data-arf-theme="dark"] .store-page a:not(.button):not(.brand),
+html[data-arf-theme="dark"] .us-category summary {
+  color:#8ee2ad;
+}
+html[data-arf-theme="dark"] .dash-nav a.active,
+html[data-arf-theme="dark"] .dash-nav a:hover,
+html[data-arf-theme="dark"] .data-network-tab[aria-pressed="true"] {
+  background:#1b3022!important;color:#a8efbf!important;border-color:#4d795a!important;
+}
+html[data-arf-theme="dark"] .store-promo-stage,
+html[data-arf-theme="dark"] .store-promo-slide,
+html[data-arf-theme="dark"] .store-promo-visual,
+html[data-arf-theme="dark"] .store-product-image {
+  color:inherit;
+}
