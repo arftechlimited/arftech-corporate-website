@@ -1174,6 +1174,111 @@
   };
   for (const [language, terms] of Object.entries(workflowTerms)) Object.assign(translations[language], terms);
 
+  const checkoutStatusTerms = {
+    fr: {
+      "Your saved addresses are ready. Select another address or add a new one.":"Vos adresses enregistrées sont prêtes. Sélectionnez une autre adresse ou ajoutez-en une nouvelle.",
+      "Your saved address is ready. Your guest delivery details are loaded; make changes and save.":"Votre adresse enregistrée est prête. Les informations de livraison invité sont chargées ; modifiez-les et enregistrez.",
+      "Address deleted.":"Adresse supprimée.",
+      "Saving your address securely…":"Enregistrement sécurisé de votre adresse…",
+      "Your address has changed. This delivery quote belongs to your previous address and cannot be used. Close this checkout and start a fresh checkout to calculate a new delivery total. No payment has been started.":"Votre adresse a changé. Ce devis de livraison correspond à l’ancienne adresse et ne peut pas être utilisé. Fermez ce paiement et recommencez pour calculer un nouveau total. Aucun paiement n’a été lancé.",
+      "Your shipping address has been saved. It will be shown automatically at checkout.":"Votre adresse de livraison a été enregistrée. Elle s’affichera automatiquement au paiement.",
+      "Verifying your Paystack payment and stock settlement. Please do not pay again.":"Vérification de votre paiement Paystack et du traitement du stock. Veuillez ne pas payer à nouveau.",
+      "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.":"Paystack indique que ce paiement n’a pas abouti. Aucun paiement réussi n’est enregistré. Contactez ARFTECH si votre compte bancaire a été débité.",
+      "Payment is still being verified or stock settlement is processing. Do not pay again. You can check this same order again shortly.":"Le paiement est toujours en cours de vérification ou le traitement du stock est en cours. Ne payez pas à nouveau. Vous pourrez vérifier cette même commande bientôt.",
+      "Your ARFTECH receipt download has started.":"Le téléchargement de votre reçu ARFTECH a commencé.",
+      "Checkout is paused. Update your shipping address from the catalogue, then select Checkout again.":"Le paiement est en pause. Mettez à jour votre adresse de livraison depuis le catalogue, puis sélectionnez à nouveau Payer.",
+      "Order preparation failed. Retry Checkout; no payment was started.":"La préparation de la commande a échoué. Réessayez le paiement ; aucun paiement n’a été lancé.",
+      "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No payment has been initiated.":"Ce devis de livraison a expiré. Recommencez le paiement pour obtenir un nouveau devis. Aucun paiement n’a été lancé.",
+      "Your delivery total has been accepted. Choose how you want to pay.":"Le total de livraison a été accepté. Choisissez votre mode de paiement.",
+      "Your final order total is confirmed. Choose one payment method below.":"Le total final de la commande est confirmé. Choisissez un mode de paiement ci-dessous.",
+      "Wallet payment cancelled. No money was deducted.":"Paiement par portefeuille annulé. Aucun montant n’a été débité.",
+      "Wallet payment confirmed.":"Paiement par portefeuille confirmé.",
+      "Your prepared order is restored. Connecting your ARFTECH Digital Wallet…":"Votre commande préparée a été restaurée. Connexion à votre portefeuille numérique ARFTECH…"
+    },
+    ha: {
+      "Your saved addresses are ready. Select another address or add a new one.":"Adireshin da ka adana sun shirya. Zaɓi wani adireshi ko ƙara sabo.",
+      "Your saved address is ready. Your guest delivery details are loaded; make changes and save.":"Adireshin da ka adana ya shirya. An loda bayanan isarwa na baƙo; yi gyara sannan ka ajiye.",
+      "Address deleted.":"An goge adireshi.",
+      "Saving your address securely…":"Ana adana adireshinka cikin tsaro…",
+      "Your address has changed. This delivery quote belongs to your previous address and cannot be used. Close this checkout and start a fresh checkout to calculate a new delivery total. No payment has been started.":"Adireshinka ya canza. Wannan ƙididdigar kuɗin isarwa ta tsohon adireshi ce kuma ba za a iya amfani da ita ba. Rufe wannan shafin biya ka fara sabo domin a ƙididdige sabon kuɗin isarwa. Ba a fara biya ba.",
+      "Your shipping address has been saved. It will be shown automatically at checkout.":"An adana adireshin isarwarka. Za a nuna shi kai tsaye lokacin biya.",
+      "Verifying your Paystack payment and stock settlement. Please do not pay again.":"Ana tabbatar da biyan Paystack da shirya kaya. Kada ka sake biya.",
+      "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.":"Paystack ya nuna cewa biyan bai kammala ba. Ba a rubuta nasarar biya ba. Tuntuɓi ARFTECH idan an cire kuɗi daga asusun bankinka.",
+      "Payment is still being verified or stock settlement is processing. Do not pay again. You can check this same order again shortly.":"Ana ci gaba da tabbatar da biya ko shirya kaya. Kada ka sake biya. Za ka iya sake duba wannan odar nan ba da jimawa ba.",
+      "Your ARFTECH receipt download has started.":"An fara sauke rasit ɗin ARFTECH.",
+      "Checkout is paused. Update your shipping address from the catalogue, then select Checkout again.":"An dakatar da biya. Sabunta adireshin isarwa daga kundin kaya, sannan ka sake zaɓar biya.",
+      "Order preparation failed. Retry Checkout; no payment was started.":"Shirya oda ya kasa. Sake gwada biya; ba a fara biyan kuɗi ba.",
+      "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No payment has been initiated.":"Wannan ƙididdigar kuɗin isarwa ta ƙare. Sake fara biya domin neman sabuwar ƙididdiga. Ba a fara biya ba.",
+      "Your delivery total has been accepted. Choose how you want to pay.":"An amince da jimillar kuɗin isarwa. Zaɓi yadda kake son biya.",
+      "Your final order total is confirmed. Choose one payment method below.":"An tabbatar da jimillar kuɗin odarka. Zaɓi hanyar biya ɗaya a ƙasa.",
+      "Wallet payment cancelled. No money was deducted.":"An soke biyan walat. Ba a cire kuɗi ba.",
+      "Wallet payment confirmed.":"An tabbatar da biyan walat.",
+      "Your prepared order is restored. Connecting your ARFTECH Digital Wallet…":"An dawo da odar da aka shirya. Ana haɗawa da walat ɗin ARFTECH…"
+    },
+    yo: {
+      "Your saved addresses are ready. Select another address or add a new one.":"Àwọn àdírẹ́sì tí o fi pamọ́ ti ṣetán. Yan àdírẹ́sì mìíràn tàbí fi tuntun kún un.",
+      "Your saved address is ready. Your guest delivery details are loaded; make changes and save.":"Àdírẹ́sì tí o fi pamọ́ ti ṣetán. A ti gbé àlàyé ìfijiṣẹ́ àlejò wá; ṣe àtúnṣe kí o sì fi pamọ́.",
+      "Address deleted.":"A ti pa àdírẹ́sì rẹ́.",
+      "Saving your address securely…":"Ń fi àdírẹ́sì rẹ pamọ́ ní ààbò…",
+      "Your address has changed. This delivery quote belongs to your previous address and cannot be used. Close this checkout and start a fresh checkout to calculate a new delivery total. No payment has been started.":"Àdírẹ́sì rẹ ti yí padà. Ìṣírò owó ìfijiṣẹ́ yìí jẹ́ ti àdírẹ́sì àtijọ́ rẹ, kò sì ṣeé lò. Pa ìsanwó yìí kí o sì bẹ̀rẹ̀ tuntun láti ṣírò owó ìfijiṣẹ́ tuntun. A kò tíì bẹ̀rẹ̀ ìsanwó.",
+      "Your shipping address has been saved. It will be shown automatically at checkout.":"A ti fi àdírẹ́sì ìfijiṣẹ́ rẹ pamọ́. Yóò hàn fúnra rẹ nígbà ìsanwó.",
+      "Verifying your Paystack payment and stock settlement. Please do not pay again.":"Ń jẹ́rìísí ìsanwó Paystack rẹ àti ìmúrasílẹ̀ ọjà. Jọ̀wọ́ má ṣe tún san owó.",
+      "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.":"Paystack sọ pé ìsanwó yìí kò parí. A kò gba ìsanwó àṣeyọrí sílẹ̀. Kàn sí ARFTECH bí wọ́n bá ti yọ owó kúrò ní àkáǹtì báǹkì rẹ.",
+      "Payment is still being verified or stock settlement is processing. Do not pay again. You can check this same order again shortly.":"A ṣì ń jẹ́rìísí ìsanwó tàbí ń ṣe ìmúrasílẹ̀ ọjà. Má ṣe tún san owó. O lè tún ṣàyẹ̀wò àṣẹ yìí láìpẹ́.",
+      "Your ARFTECH receipt download has started.":"Ìgbàsílẹ̀ risiti ARFTECH rẹ ti bẹ̀rẹ̀.",
+      "Checkout is paused. Update your shipping address from the catalogue, then select Checkout again.":"Ìsanwó dúró fún ìgbà díẹ̀. Ṣàtúnṣe àdírẹ́sì ìfijiṣẹ́ rẹ láti inú kátálọ́ọ̀gù, lẹ́yìn náà yan ìsanwó lẹ́ẹ̀kansi.",
+      "Order preparation failed. Retry Checkout; no payment was started.":"Ìmúrasílẹ̀ àṣẹ kò ṣiṣẹ́. Tun ìsanwó gbìyànjú; a kò tíì bẹ̀rẹ̀ ìsanwó.",
+      "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No payment has been initiated.":"Ìṣírò owó ìfijiṣẹ́ yìí ti parí. Bẹ̀rẹ̀ ìsanwó tuntun láti béèrè ìṣírò tuntun. A kò tíì bẹ̀rẹ̀ ìsanwó.",
+      "Your delivery total has been accepted. Choose how you want to pay.":"A ti gba àpapọ̀ owó ìfijiṣẹ́. Yan bí o ṣe fẹ́ sanwó.",
+      "Your final order total is confirmed. Choose one payment method below.":"A ti jẹ́rìísí àpapọ̀ owó àṣẹ rẹ. Yan ọ̀nà ìsanwó kan ní ìsàlẹ̀.",
+      "Wallet payment cancelled. No money was deducted.":"A fagilé ìsanwó Woletì. A kò yọ owó kankan.",
+      "Wallet payment confirmed.":"A ti jẹ́rìísí ìsanwó Woletì.",
+      "Your prepared order is restored. Connecting your ARFTECH Digital Wallet…":"A ti mú àṣẹ tí a ti pèsè padà. Ń so mọ́ Woletì Díjítà ARFTECH…"
+    },
+    ig: {
+      "Your saved addresses are ready. Select another address or add a new one.":"Adreesị ndị i chekwara adịla njikere. Họrọ adreesị ọzọ ma ọ bụ tinye nke ọhụrụ.",
+      "Your saved address is ready. Your guest delivery details are loaded; make changes and save.":"Adreesị i chekwara adịla njikere. Ebugola nkọwa nnyefe onye ọbịa; mee mgbanwe ma chekwaa.",
+      "Address deleted.":"Ehichapụrụ adreesị.",
+      "Saving your address securely…":"A na-echekwa adreesị gị n'ụzọ nchekwa…",
+      "Your address has changed. This delivery quote belongs to your previous address and cannot be used. Close this checkout and start a fresh checkout to calculate a new delivery total. No payment has been started.":"Adreesị gị agbanweela. Ọnụ ego nnyefe a bụ nke adreesị ochie gị, enweghịkwa ike iji ya. Mechie ịkwụ ụgwọ a ma malite nke ọhụrụ iji gbakọọ ọnụ ego nnyefe ọhụrụ. Amalitebeghị ịkwụ ụgwọ.",
+      "Your shipping address has been saved. It will be shown automatically at checkout.":"Echekwara adreesị nnyefe gị. Ọ ga-apụta n'onwe ya mgbe ị na-akwụ ụgwọ.",
+      "Verifying your Paystack payment and stock settlement. Please do not pay again.":"A na-enyocha ịkwụ ụgwọ Paystack gị na nhazi ngwaahịa. Biko akwụla ụgwọ ọzọ.",
+      "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.":"Paystack kwuru na ịkwụ ụgwọ a emechaghị. Edekọghị ịkwụ ụgwọ gara nke ọma. Kpọtụrụ ARFTECH ma ọ bụrụ na e wepụrụ ego na akaụntụ ụlọ akụ gị.",
+      "Payment is still being verified or stock settlement is processing. Do not pay again. You can check this same order again shortly.":"A ka na-enyocha ịkwụ ụgwọ ma ọ bụ na-ahazi ngwaahịa. Akwụla ụgwọ ọzọ. Ị nwere ike ịlele otu iwu a ọzọ n'oge na-adịghị anya.",
+      "Your ARFTECH receipt download has started.":"Nbudata nnata ARFTECH gị amalitela.",
+      "Checkout is paused. Update your shipping address from the catalogue, then select Checkout again.":"Akwụsịla ịkwụ ụgwọ nwa oge. Melite adreesị nnyefe gị site na katalọgụ, wee họrọ ịkwụ ụgwọ ọzọ.",
+      "Order preparation failed. Retry Checkout; no payment was started.":"Nkwadebe iwu dara. Nwaa ịkwụ ụgwọ ọzọ; amalitebeghị ịkwụ ụgwọ.",
+      "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No payment has been initiated.":"Oge ọnụego nnyefe a agwụla. Malite ịkwụ ụgwọ ọzọ iji rịọ ọnụego ọhụrụ. Amalitebeghị ịkwụ ụgwọ.",
+      "Your delivery total has been accepted. Choose how you want to pay.":"Anabatala mkpokọta ụgwọ nnyefe. Họrọ otu ịchọrọ isi kwụọ ụgwọ.",
+      "Your final order total is confirmed. Choose one payment method below.":"Ekwenyela mkpokọta ụgwọ iwu ikpeazụ gị. Họrọ otu ụzọ ịkwụ ụgwọ dị n'okpuru.",
+      "Wallet payment cancelled. No money was deducted.":"Akagbuola ịkwụ ụgwọ obere akpa. Ewepụghị ego ọ bụla.",
+      "Wallet payment confirmed.":"Ekwenyela ịkwụ ụgwọ obere akpa.",
+      "Your prepared order is restored. Connecting your ARFTECH Digital Wallet…":"Eweghachila iwu gị a kwadebere. A na-ejikọ na obere akpa dijitalụ ARFTECH…"
+    },
+    ar: {
+      "Your saved addresses are ready. Select another address or add a new one.":"عناوينك المحفوظة جاهزة. اختر عنوانًا آخر أو أضف عنوانًا جديدًا.",
+      "Your saved address is ready. Your guest delivery details are loaded; make changes and save.":"عنوانك المحفوظ جاهز. تم تحميل تفاصيل توصيل الضيف؛ أجرِ التعديلات ثم احفظها.",
+      "Address deleted.":"تم حذف العنوان.",
+      "Saving your address securely…":"جارٍ حفظ عنوانك بأمان…",
+      "Your address has changed. This delivery quote belongs to your previous address and cannot be used. Close this checkout and start a fresh checkout to calculate a new delivery total. No payment has been started.":"لقد تغير عنوانك. عرض سعر التوصيل هذا مرتبط بعنوانك السابق ولا يمكن استخدامه. أغلق عملية الدفع هذه وابدأ عملية جديدة لحساب إجمالي توصيل جديد. لم تبدأ أي عملية دفع.",
+      "Your shipping address has been saved. It will be shown automatically at checkout.":"تم حفظ عنوان التوصيل وسيظهر تلقائيًا عند إتمام الشراء.",
+      "Verifying your Paystack payment and stock settlement. Please do not pay again.":"جارٍ التحقق من دفعة Paystack وتسوية المخزون. يرجى عدم الدفع مرة أخرى.",
+      "Paystack reports that this payment did not complete. No successful payment is recorded. Contact ARFTECH if your bank account was debited.":"تفيد Paystack بأن هذه الدفعة لم تكتمل. لم يتم تسجيل دفعة ناجحة. تواصل مع ARFTECH إذا تم خصم المبلغ من حسابك البنكي.",
+      "Payment is still being verified or stock settlement is processing. Do not pay again. You can check this same order again shortly.":"لا يزال التحقق من الدفع جاريًا أو تتم معالجة المخزون. لا تدفع مرة أخرى. يمكنك التحقق من الطلب نفسه بعد قليل.",
+      "Your ARFTECH receipt download has started.":"بدأ تنزيل إيصال ARFTECH الخاص بك.",
+      "Checkout is paused. Update your shipping address from the catalogue, then select Checkout again.":"تم إيقاف إتمام الشراء مؤقتًا. حدّث عنوان التوصيل من الكتالوج، ثم اختر إتمام الشراء مجددًا.",
+      "Order preparation failed. Retry Checkout; no payment was started.":"تعذر تجهيز الطلب. أعد محاولة إتمام الشراء؛ لم تبدأ أي عملية دفع.",
+      "This delivery quote has expired. Restart checkout to request a fresh delivery quote. No payment has been initiated.":"انتهت صلاحية عرض سعر التوصيل. أعد بدء إتمام الشراء لطلب عرض جديد. لم يتم بدء أي دفع.",
+      "Your delivery total has been accepted. Choose how you want to pay.":"تم قبول إجمالي التوصيل. اختر طريقة الدفع التي تفضلها.",
+      "Your final order total is confirmed. Choose one payment method below.":"تم تأكيد الإجمالي النهائي للطلب. اختر طريقة دفع واحدة أدناه.",
+      "Wallet payment cancelled. No money was deducted.":"تم إلغاء الدفع من المحفظة. لم يتم خصم أي مبلغ.",
+      "Wallet payment confirmed.":"تم تأكيد الدفع من المحفظة.",
+      "Your prepared order is restored. Connecting your ARFTECH Digital Wallet…":"تمت استعادة طلبك المُجهز. جارٍ الاتصال بمحفظة ARFTECH الرقمية…"
+    }
+  };
+  for (const [language, terms] of Object.entries(checkoutStatusTerms)) Object.assign(translations[language], terms);
+
+
 
   const originalText = new WeakMap();
   const lastAppliedText = new WeakMap();
