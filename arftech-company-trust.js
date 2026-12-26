@@ -3,6 +3,7 @@
   if (window.__arftechCompanyTrustNotice) return;
   window.__arftechCompanyTrustNotice = true;
 
+  // Company information dialog explains the connected business ecosystem.
   const COMPANY = "ARFTECH LIMITED";
   const RC = "10039209";
   const SESSION_KEY = "arftech-company-trust-seen";
