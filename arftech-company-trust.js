@@ -31,7 +31,7 @@
   close.type = "button";
   close.addEventListener("click", () => dialog.close());
   const eyebrow = make("p", "arf-company-trust-eyebrow", "COMPANY INFORMATION");
-  const title = make("h2", "", "Corporate Affairs Commission (CAC) registration number");
+  const title = make("h2", "", "Company registration details");
   title.id = "arf-company-trust-title";
   const headingRow = make("div", "arf-company-trust-heading-row");
   const headingCopy = make("div", "arf-company-trust-heading-copy");
