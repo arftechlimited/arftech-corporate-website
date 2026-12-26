@@ -1925,6 +1925,90 @@
     "Refresh activity": "تحديث النشاط"
   }
 };
+  const liveRuntimeTerms = {
+    fr: {
+      "Something went wrong. Please try again.":"Une erreur s’est produite. Veuillez réessayer.",
+      "You're all caught up. New company updates will appear here.":"Vous êtes à jour. Les nouvelles actualités de l’entreprise apparaîtront ici.",
+      "Contact Customer Support on WhatsApp":"Contacter le service client sur WhatsApp",
+      "Close notifications":"Fermer les notifications",
+      "Open notifications":"Ouvrir les notifications",
+      "ARFTECH notification invitation":"Invitation aux notifications ARFTECH",
+      "Enabling…":"Activation…",
+      "We couldn't save your notification choice. Please try again.":"Nous n’avons pas pu enregistrer votre choix de notification. Veuillez réessayer.",
+      "Live modification options not confirmed for this account.":"Les options de modification en direct ne sont pas confirmées pour ce compte.",
+      "Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.":"Aperçu du consentement confirmé pour cet écran uniquement. Il n’a pas été envoyé ni enregistré. L’envoi d’identité, le traitement par le fournisseur et les débits du portefeuille restent désactivés ; aucune donnée d’identité n’a été collectée et aucun débit n’a été effectué.",
+      "Preview confirmed — activation disabled":"Aperçu confirmé — activation désactivée",
+      "Copy is unavailable here. Use your phone's Share option.":"La copie n’est pas disponible ici. Utilisez l’option de partage de votre téléphone.",
+      "Link copied. Paste it into your TikTok post or bio.":"Lien copié. Collez-le dans votre publication ou votre bio TikTok.",
+      "Copy the product link and paste it into TikTok.":"Copiez le lien du produit et collez-le dans TikTok."
+    },
+    ha: {
+      "Something went wrong. Please try again.":"Wani abu ya samu matsala. Da fatan za a sake gwadawa.",
+      "You're all caught up. New company updates will appear here.":"Kun gama duba duk sabbin sanarwa. Sabbin bayanan kamfani za su bayyana a nan.",
+      "Contact Customer Support on WhatsApp":"Tuntuɓi tallafin abokan ciniki a WhatsApp",
+      "Close notifications":"Rufe sanarwa",
+      "Open notifications":"Buɗe sanarwa",
+      "ARFTECH notification invitation":"Gayyatar sanarwar ARFTECH",
+      "Enabling…":"Ana kunnawa…",
+      "We couldn't save your notification choice. Please try again.":"Ba a iya adana zaɓin sanarwarku ba. Da fatan za a sake gwadawa.",
+      "Live modification options not confirmed for this account.":"Ba a tabbatar da zaɓuɓɓukan gyara na wannan asusu ba.",
+      "Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.":"An tabbatar da samfotin amincewa don wannan allo kawai. Ba a aika ko adana shi ba. Aika bayanan shaida, sarrafa mai bayar da sabis da cire kuɗi daga walat har yanzu a kashe suke; ba a tattara bayanan shaida kuma ba a cire kuɗi ba.",
+      "Preview confirmed — activation disabled":"An tabbatar da samfoti — kunnawa a kashe yake",
+      "Copy is unavailable here. Use your phone's Share option.":"Ba a samun kwafi a nan. Yi amfani da zaɓin raba bayanai na wayarka.",
+      "Link copied. Paste it into your TikTok post or bio.":"An kwafi hanyar haɗin. Manna ta a saƙon TikTok ko bayanin martabarka.",
+      "Copy the product link and paste it into TikTok.":"Kwafi hanyar haɗin samfurin sannan ka manna ta a TikTok."
+    },
+    yo: {
+      "Something went wrong. Please try again.":"Ohun kan ti bàjẹ́. Jọ̀wọ́ tún gbìyànjú.",
+      "You're all caught up. New company updates will appear here.":"O ti ka gbogbo ìfitónilétí. Àwọn ìròyìn tuntun ilé-iṣẹ́ yóò hàn níbí.",
+      "Contact Customer Support on WhatsApp":"Kàn sí Ẹ̀ka Ìrànlọ́wọ́ Oníbàárà lórí WhatsApp",
+      "Close notifications":"Pa àwọn ìfitónilétí dé",
+      "Open notifications":"Ṣí àwọn ìfitónilétí",
+      "ARFTECH notification invitation":"Ìpè sí àwọn ìfitónilétí ARFTECH",
+      "Enabling…":"Ń ṣiṣẹ́…",
+      "We couldn't save your notification choice. Please try again.":"A kò lè fi àṣàyàn ìfitónilétí rẹ pamọ́. Jọ̀wọ́ tún gbìyànjú.",
+      "Live modification options not confirmed for this account.":"A kò tíì fìdí àwọn àṣàyàn àtúnṣe fún àkọọ́lẹ̀ yìí múlẹ̀.",
+      "Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.":"A ti fìdí àyẹ̀wò ìfọwọ́sí múlẹ̀ fún ojú ìbòjú yìí nìkan. A kò fi ránṣẹ́ tàbí pamọ́. Fífi ìdánimọ̀ ránṣẹ́, ìṣiṣẹ́ olùpèsè àti yíyọ owó kúrò nínú àpamọ́ ṣì wà ní pípa; a kò gba ìwífún ìdánimọ̀ kankan, a kò sì yọ owó kankan.",
+      "Preview confirmed — activation disabled":"A ti fìdí àyẹ̀wò múlẹ̀ — iṣẹ́ ṣì wà ní pípa",
+      "Copy is unavailable here. Use your phone's Share option.":"Kíkọ̀pì kò sí níbí. Lo àṣàyàn Pín lórí fóònù rẹ.",
+      "Link copied. Paste it into your TikTok post or bio.":"A ti kọ̀pì ọ̀nà asopọ̀. Lẹ̀ mọ́ ọn sínú ìtẹ̀jáde tàbí ìtàn ìdánimọ̀ TikTok rẹ.",
+      "Copy the product link and paste it into TikTok.":"Kọ̀pì ọ̀nà asopọ̀ ọjà náà kí o sì lẹ̀ mọ́ ọn sínú TikTok."
+    },
+    ig: {
+      "Something went wrong. Please try again.":"Ihe adịghị mma. Biko nwaa ọzọ.",
+      "You're all caught up. New company updates will appear here.":"Ị gụọla ọkwa niile. Ozi ọhụrụ ụlọ ọrụ ga-apụta ebe a.",
+      "Contact Customer Support on WhatsApp":"Kpọtụrụ Nkwado Ndị Ahịa na WhatsApp",
+      "Close notifications":"Mechie ọkwa",
+      "Open notifications":"Mepee ọkwa",
+      "ARFTECH notification invitation":"Ọkpụkpọ ọkwa ARFTECH",
+      "Enabling…":"A na-eme ka ọ rụọ ọrụ…",
+      "We couldn't save your notification choice. Please try again.":"Anyị enweghị ike ịchekwa nhọrọ ọkwa gị. Biko nwaa ọzọ.",
+      "Live modification options not confirmed for this account.":"Ekwenyebeghị nhọrọ mgbanwe maka akaụntụ a.",
+      "Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.":"Ekwenyela nlele nkwenye maka ihuenyo a naanị. Ezigaghị ya ma ọ bụ chekwaa ya. Izipu njirimara, nhazi onye na-enye ọrụ na iwepụ ego na obere akpa ka mechiri; anakọtaghị nkọwa njirimara, ewepụghịkwa ego.",
+      "Preview confirmed — activation disabled":"Ekwenyela nlele — ọrụ ka mechiri",
+      "Copy is unavailable here. Use your phone's Share option.":"Ịkpọpụtaghachi adịghị ebe a. Jiri nhọrọ Kekọrịta nke ekwentị gị.",
+      "Link copied. Paste it into your TikTok post or bio.":"Eṅomila njikọ ahụ. Tapawa ya n'ime post ma ọ bụ bio TikTok gị.",
+      "Copy the product link and paste it into TikTok.":"Detuo njikọ ngwaahịa ahụ ma tapawa ya na TikTok."
+    },
+    ar: {
+      "Something went wrong. Please try again.":"حدث خطأ ما. يُرجى المحاولة مرة أخرى.",
+      "You're all caught up. New company updates will appear here.":"لقد اطلعت على جميع التحديثات. ستظهر أخبار الشركة الجديدة هنا.",
+      "Contact Customer Support on WhatsApp":"تواصل مع دعم العملاء عبر واتساب",
+      "Close notifications":"إغلاق الإشعارات",
+      "Open notifications":"فتح الإشعارات",
+      "ARFTECH notification invitation":"دعوة إشعارات ARFTECH",
+      "Enabling…":"جارٍ التفعيل…",
+      "We couldn't save your notification choice. Please try again.":"تعذر حفظ اختيار الإشعارات. يُرجى المحاولة مرة أخرى.",
+      "Live modification options not confirmed for this account.":"لم يتم تأكيد خيارات التعديل المباشر لهذا الحساب.",
+      "Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.":"تم تأكيد معاينة الموافقة لهذه الشاشة فقط. لم يتم إرسالها أو حفظها. لا يزال إرسال الهوية ومعالجة المزوّد والخصم من المحفظة معطلاً؛ لم يتم جمع أي بيانات هوية ولم يتم خصم أي مبلغ.",
+      "Preview confirmed — activation disabled":"تم تأكيد المعاينة — التفعيل معطل",
+      "Copy is unavailable here. Use your phone's Share option.":"النسخ غير متاح هنا. استخدم خيار المشاركة في هاتفك.",
+      "Link copied. Paste it into your TikTok post or bio.":"تم نسخ الرابط. الصقه في منشورك أو نبذتك على TikTok.",
+      "Copy the product link and paste it into TikTok.":"انسخ رابط المنتج والصقه في TikTok."
+    }
+  };
+  for (const [language, terms] of Object.entries(liveRuntimeTerms)) Object.assign(translations[language], terms);
+
   for (const [language, terms] of Object.entries(accountFinancialTerms)) Object.assign(translations[language], terms);
 
   const originalText = new WeakMap();
