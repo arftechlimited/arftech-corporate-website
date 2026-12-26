@@ -2241,25 +2241,8 @@ document.querySelector("#google-signin-button").addEventListener("click", async 
     button.disabled = false;
   }
 });
-document.querySelector("#orders-more").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  try {
-    const [storeResult, serviceResult] = await Promise.all([
-      customerRequest("/api/customer/orders?limit=10&offset=" + storeOrderOffset),
-      customerRequest("/api/customer/orders?limit=10&offset=" + serviceOrderOffset),
-    ]);
-    const orders = storeResult.orders || [];
-    const serviceOrders = serviceResult.service_orders || [];
-    renderOrders(orders, true, serviceOrders);
-    storeOrderOffset += orders.length;
-    serviceOrderOffset += serviceOrders.length;
-    totalOrdersLoaded += orders.length + serviceOrders.length;
-    setText("#orders-count", String(totalOrdersLoaded));
-    button.hidden = orders.length < 10 && serviceOrders.length < 10;
-  } catch (error) {
-    showNote(error.message || "Unable to load more orders.", "error");
-  } finally { button.disabled = false; }
+document.querySelector("#orders-more").addEventListener("click", () => {
+  loadMoreCustomerOrders();
 });
 document.querySelector("#signout-button").addEventListener("click", async () => {
   try {
