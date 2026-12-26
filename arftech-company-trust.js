@@ -182,14 +182,20 @@
   const link = make("button", "arf-company-trust-link", "CAC registration number · RC " + RC);
   link.type = "button";
   link.addEventListener("click", openDetails);
+  const partnershipFooterLink = make("button", "arf-company-trust-link arf-company-partnership-footer-link", "Partnership");
+  partnershipFooterLink.type = "button";
+  partnershipFooterLink.addEventListener("click", () => partnershipDialog.showModal());
   const footer = document.querySelector(".footer");
   if (footer) {
-    const footerLinks = footer.querySelector(".footer-links") || footer.querySelector(".footer-bottom");
-    if (footerLinks) footerLinks.append(link);
-    else footer.append(link);
+    const footerBottom = footer.querySelector(".footer-bottom");
+    const footerLinks = footer.querySelector(".footer-links");
+    const destination = footerBottom || footerLinks || footer;
+    destination.append(link, partnershipFooterLink);
   } else {
     link.classList.add("arf-company-trust-floating-link");
-    document.body.append(link);
+    partnershipFooterLink.classList.add("arf-company-trust-floating-link");
+    partnershipFooterLink.style.bottom = "58px";
+    document.body.append(link, partnershipFooterLink);
   }
 
   const showNotice = () => {
