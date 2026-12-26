@@ -173,9 +173,13 @@ export function createPublicPromotionalPostsRouter(db?: PromotionalDatabase): Re
       const rows=await db.query(`SELECT id,title,body,media_type,media_url,destination_url,button_label,image_alt,media_fit,display_order,starts_at,ends_at
         FROM promotional_posts WHERE status='published' AND destination_scope=$1 AND (starts_at IS NULL OR starts_at<=now()) AND (ends_at IS NULL OR ends_at>now())
         ORDER BY display_order,created_at DESC LIMIT 20`,[req.query.destination === "store" ? "store" : "homepage"]);
-      res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
-      res.setHeader("Pragma","no-cache");
-      res.setHeader("Expires","0");
+      if (req.query.destination === "store") {
+        res.setHeader("Cache-Control","public, max-age=60, s-maxage=60");
+      } else {
+        res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
+        res.setHeader("Pragma","no-cache");
+        res.setHeader("Expires","0");
+      }
       res.json({posts:rows.rows.map(present)});
     } catch {res.status(503).json({error:"promotional_posts_unavailable"});}
   });
