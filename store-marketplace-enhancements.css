@@ -2129,8 +2129,7 @@
 @media(prefers-reduced-motion:reduce){.store-product-image .store-product-main-image{transition:none}}
 
 
-/* Compact one-line dispatch summary; expansion control sits below the line. */
-.store-product-copy .store-card-origin--dispatch{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;margin:0!important;line-height:1.25}
-.store-product-copy .store-dispatch-preview{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.store-product-copy .store-card-origin--dispatch.is-expanded .store-dispatch-preview{white-space:normal;overflow:visible;overflow-wrap:anywhere}
-.store-product-copy .store-dispatch-read-more{display:block;align-self:flex-start;margin:0;padding:0;border:0;background:none;color:#087b43;font:700 9px/1.2 var(--sans);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+/* Compact product card facts: order quantity and dispatch each stay on one line; description remains two lines. */
+.store-product-copy .store-card-origin--dispatch{display:block;min-width:0;margin:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.store-product-copy .store-card-origin:not(.store-card-origin--dispatch){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.store-product-copy .store-card-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
