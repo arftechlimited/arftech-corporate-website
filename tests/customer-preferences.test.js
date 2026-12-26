@@ -305,15 +305,10 @@ test("airtime and data sections omit explanatory copy without removing purchase 
 
 test("Store, checkout, wallet and account workflow copy is mapped across all five additional languages", () => {
   const phrases = ["Close share options","Close enquiry form","Close media viewer","Product images and videos","Catalogue temporarily unavailable.","Submit enquiry","Close checkout","Cancel Wallet payment","Update your shipping address","Add a new address","Choose state","Choose LGA","Order number","Quantity","Confirm delivery total","Allow notifications","Order progress","No orders yet","Add money to wallet","Verify a Payment","Continue to Paystack","Checking current provider pricing…","Refresh all networks","Save changes"];
-  const start = script.indexOf("const workflowTerms = {");
-  const end = script.indexOf("for (const [language, terms] of Object.entries(workflowTerms))", start);
-  assert.ok(start >= 0 && end > start, "workflow translation map must exist");
-  const workflow = script.slice(start, end);
+  assert.ok(script.includes("const workflowTerms = {"), "workflow translation map must exist");
   for (const language of ["fr","ha","yo","ig","ar"]) {
-    const languageStart = workflow.indexOf(language + ": {");
-    assert.ok(languageStart >= 0, language + " workflow dictionary must exist");
-    const nextLanguage = workflow.indexOf("\\n    ", languageStart + 1);
-    const dictionary = workflow.slice(languageStart, nextLanguage > 0 ? nextLanguage : undefined);
-    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language + " missing workflow phrase: " + phrase);
+    const match = script.match(new RegExp("\\\\n    " + language + ": \\\\{([\\\\s\\\\S]*?)(?=\\\\n    (?:fr|ha|yo|ig|ar): \\\\{|\\\\n  \\\\};)"));
+    assert.ok(match, language + " workflow dictionary must exist");
+    for (const phrase of phrases) assert.ok(match[1].includes(JSON.stringify(phrase)), language + " missing workflow phrase: " + phrase);
   }
 });
