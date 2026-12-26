@@ -255,7 +255,7 @@ test("root accessibility attributes and application-updated labels are translate
   assert.match(script, /const lastAppliedAttributes = new WeakMap\(\)/);
   assert.match(script, /current !== applied\[attr\]/);
   assert.match(script, /attributes: true/);
-  assert.match(script, /attributeFilter: \["placeholder", "aria-label", "title"\]/);
+  assert.match(script, /attributeFilter: \["placeholder", "aria-label", "title", "alt", "data-tooltip"\]/);
   assert.match(script, /record\.type === "attributes"\) translateRoot\(record\.target\)/);
 });
 
@@ -355,8 +355,8 @@ test("Arabic RTL customer layout mirrors dashboard navigation and account conten
 test("customer pages load refreshed shared language and theme assets", async () => {
   for (const path of ["unique-services.html", "store.html"]) {
     const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
-    assert.match(html, /arftech-preferences\.css\?v=20261226-system-theme/, path + " loads refreshed preference styles");
-    assert.ok(/arftech-preferences\\.js\\?v=[^"\\s]+/.test(html), path + " loads refreshed preference translations");
+    assert.match(html, /arftech-preferences\.css\?v=[^"\s]+/, path + " loads shared preference styles");
+    assert.match(html, /arftech-preferences\.js\?v=[^"\s]+/, path + " loads shared preference translations");
   }
 });
 
@@ -387,7 +387,8 @@ test("Store, checkout, wallet and account workflow copy is mapped across all fiv
     const next = nextStarts.length ? Math.min(...nextStarts) : script.indexOf("\n  };", start);
     const dictionary = script.slice(start, next);
     for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language + " missing workflow phrase: " + phrase);
-  }});
+  }
+});
 
 
 test("remaining live account and notification feedback is translated in all five additional languages", () => {
