@@ -17,3 +17,6 @@
 html[data-arf-theme="dark"] .arf-company-trust-toast,html[data-arf-theme="dark"] .arf-company-trust-dialog,html[data-arf-theme="dark"] .arf-company-trust-floating-link{background:#17231b;color:#e5f0e8;border-color:#34463a}
 html[data-arf-theme="dark"] .arf-company-trust-copy small,html[data-arf-theme="dark"] .arf-company-trust-note,html[data-arf-theme="dark"] .arf-company-trust-label{color:#b1c0b5}
 html[data-arf-theme="dark"] .arf-company-trust-icon{background:#23452f;color:#9be0b2}
+
+.arf-loading-company-line{display:block;margin:-13px auto 0;color:#65736a;font-size:clamp(10px,2.8vw,12px);font-weight:650;letter-spacing:.015em;text-align:center}
+html[data-arf-theme="dark"] .arf-loading-company-line{color:#b1c0b5}
