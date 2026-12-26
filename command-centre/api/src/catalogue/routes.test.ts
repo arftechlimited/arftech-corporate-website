@@ -178,6 +178,46 @@ test("public enquiry is persisted before customer and staff email notifications 
   }
 });
 
+test("public partnership enquiry accepts an omitted email and still notifies ARFTECH staff", async () => {
+  let notified: { contactEmail: string; contactPhone: string; message: string } | undefined;
+  const database = {
+    query: async (sql: string) => {
+      if (sql.includes("SELECT id FROM organisations")) return { rows: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }] };
+      if (sql.includes("INSERT INTO enquiries")) return { rows: [] };
+      throw new Error("unexpected query");
+    },
+    transaction: async () => { throw new Error("not used"); },
+  };
+  const notifier: PublicEnquiryNotifier = {
+    notify: async enquiry => {
+      notified = { contactEmail: enquiry.contactEmail, contactPhone: enquiry.contactPhone, message: enquiry.message };
+      return { customerAcknowledgementSent: false, staffNotificationSent: true };
+    },
+  };
+  const { server, url } = await startServer(database, notifier);
+  try {
+    const response = await fetch(url + "/public/catalogue/enquiries", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        contactName: "Amina Partner",
+        contactPhone: "+2347053167121",
+        productName: "Partnership application",
+        message: "Business: Amina Ventures\\nServices: Software and digital platforms",
+        purpose: "discussion",
+      }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(notified?.contactEmail, "");
+    assert.equal(notified?.contactPhone, "+2347053167121");
+    assert.match(notified?.message || "", /Amina Ventures/);
+    const body = await response.json() as { emailDelivery: { customerAcknowledgementSent: boolean; staffNotificationSent: boolean } };
+    assert.deepEqual(body.emailDelivery, { customerAcknowledgementSent: false, staffNotificationSent: true });
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});
+
 test("public agriculture product enquiries carry the saved product category to the notifier", async () => {
   const productId = "9b9b9b9b-1111-4111-8111-111111111111";
   let notifiedCategory: string | undefined;
