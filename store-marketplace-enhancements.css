@@ -2141,3 +2141,21 @@
   white-space:nowrap!important;
   line-height:1.15!important;
 }
+
+
+/* Final Store metadata override: outrank later checkout-ui generic origin rules.
+   Only Order quantity and Dispatch are affected; all other card content is unchanged. */
+.store-product-card .store-product-copy .store-card-origin--quantity,
+.store-product-card .store-product-copy .store-card-origin--dispatch {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  line-height: 1.15 !important;
+}
+.store-product-card .store-product-copy .store-card-origin--dispatch {
+  margin-top: -3px !important;
+}
