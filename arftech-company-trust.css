@@ -74,3 +74,27 @@ html[data-arf-theme="dark"] .arf-company-choice{color:#c4d2c8}
   .arf-company-trust-registration .arf-company-trust-number{font-size:.96rem}
   .arf-company-trust-system-title{font-size:.58rem;letter-spacing:0}
 }
+
+
+/* Conventional partnership form structure: clear sections, labels and consistent field spacing. */
+.arf-company-partnership-dialog{width:min(560px,calc(100vw - 28px));max-height:min(92vh,900px)}
+.arf-company-partnership-dialog .arf-company-trust-panel{gap:14px}
+.arf-company-partnership-dialog #arf-company-partnership-title{font-size:1.45rem}
+.arf-company-partnership-dialog .arf-company-trust-note{font-size:.84rem}
+.arf-company-partnership-form{gap:18px}
+.arf-company-form-section{display:grid;gap:12px;padding-bottom:16px;border-bottom:1px solid #dce7df}
+.arf-company-form-section h3{margin:0;color:#17251c;font-size:.92rem;font-weight:850;letter-spacing:.01em}
+.arf-company-partnership-form>label{gap:7px;font-size:.82rem}
+.arf-company-partnership-form input:not([type=radio]):not([type=checkbox]),.arf-company-partnership-form textarea{min-height:44px;border-radius:8px;padding:11px 12px;font-size:.9rem}
+.arf-company-partnership-form textarea{min-height:108px}
+.arf-company-partnership-form fieldset{gap:10px;padding:13px 14px;border-radius:8px}
+.arf-company-partnership-form legend{font-size:.82rem;line-height:1.45}
+.arf-company-choice{align-items:center;min-height:28px;font-size:.84rem}
+.arf-company-choice input{width:16px;height:16px;flex:0 0 16px}
+.arf-company-required{color:#8b3434;font-size:.68rem;font-weight:700;margin-left:4px}
+.arf-company-optional{font-size:.72rem}
+.arf-company-trust-submit{width:100%;min-height:46px;border-radius:8px;font-size:.88rem}
+html[data-arf-theme="dark"] .arf-company-form-section{border-color:#34463a}
+html[data-arf-theme="dark"] .arf-company-form-section h3{color:#e5f0e8}
+html[data-arf-theme="dark"] .arf-company-required{color:#f0aaaa}
+.arf-company-partnership-form input:focus-visible,.arf-company-partnership-form textarea:focus-visible{outline:2px solid #16804a;outline-offset:2px}
