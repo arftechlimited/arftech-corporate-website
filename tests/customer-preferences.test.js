@@ -388,3 +388,20 @@ test("Store, checkout, wallet and account workflow copy is mapped across all fiv
     const dictionary = script.slice(start, next);
     for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language + " missing workflow phrase: " + phrase);
   }});
+
+
+test("remaining live account and notification feedback is translated in all five additional languages", () => {
+  const phrases = ["Something went wrong. Please try again.","You're all caught up. New company updates will appear here.","Contact Customer Support on WhatsApp","Close notifications","Open notifications","ARFTECH notification invitation","Enabling…","We couldn't save your notification choice. Please try again.","Live modification options not confirmed for this account.","Preview confirmed — activation disabled","Copy is unavailable here. Use your phone's Share option.","Link copied. Paste it into your TikTok post or bio.","Copy the product link and paste it into TikTok."];
+  const start = script.indexOf("const liveRuntimeTerms = {");
+  assert.ok(start >= 0, "live runtime translation dictionary exists");
+  const end = script.indexOf("\n  };", start);
+  const block = script.slice(start, end);
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const languageStart = block.indexOf(language + ": {");
+    assert.ok(languageStart >= 0, language + " live runtime dictionary exists");
+    const later = ["fr","ha","yo","ig","ar"].map(x => block.indexOf(x + ": {", languageStart + 1)).filter(x => x > languageStart);
+    const languageEnd = later.length ? Math.min(...later) : block.length;
+    const dictionary = block.slice(languageStart, languageEnd);
+    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language + " missing live runtime phrase: " + phrase);
+  }
+});
