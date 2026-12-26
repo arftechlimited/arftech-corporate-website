@@ -54,7 +54,13 @@
   official.href = "https://www.cac.gov.ng/";
   official.target = "_blank";
   official.rel = "noopener noreferrer";
-  panel.append(close, headingRow, name, registrationRow, systemTitle, systemCopy, partnershipPrompt, partnershipLink, official);
+  const companyContacts = make("p", "arf-company-trust-contacts");
+  const emailContact = make("a", "", "info@arftech.com.ng");
+  emailContact.href = "mailto:info@arftech.com.ng";
+  const phoneContact = make("a", "", "07053167121");
+  phoneContact.href = "tel:+2347053167121";
+  companyContacts.append(emailContact, make("span", "", " · "), phoneContact);
+  panel.append(close, headingRow, name, registrationRow, systemTitle, systemCopy, partnershipPrompt, partnershipLink, official, companyContacts);
   dialog.append(panel);
   document.body.append(dialog);
 
@@ -84,7 +90,7 @@
         <label class="arf-company-choice"><input type="checkbox" name="services" value="Technology hubs and digital enablement"> Technology hubs and digital enablement</label>
         <label class="arf-company-choice"><input type="checkbox" name="services" value="Other / open to recommendation"> Other / open to recommendation</label>
       </fieldset>
-      <label>What would you like to contribute to the partnership?<textarea name="contribution" rows="4" required maxlength="1800"></textarea></label>
+      <label>What would you like to contribute to the partnership?<textarea name="contribution" rows="4" required maxlength="1200"></textarea></label>
       <fieldset><legend>Would you describe yourself as computer literate?</legend>
         <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="Yes" required> Yes</label>
         <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="Basic knowledge"> Basic knowledge</label>
