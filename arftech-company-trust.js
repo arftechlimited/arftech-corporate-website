@@ -79,18 +79,18 @@
         <label class="arf-company-choice"><input type="radio" name="hasCAC" value="Yes" required> Yes</label>
         <label class="arf-company-choice"><input type="radio" name="hasCAC" value="No"> No</label>
       </fieldset>
-      <fieldset class="arf-company-services"><legend>Which ARFTECH services are you interested in?</legend>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="Software and digital platforms"> Software and digital platforms</label>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="Artificial intelligence and automation"> Artificial intelligence and automation</label>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="Cloud and enterprise technology"> Cloud and enterprise technology</label>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="ICT infrastructure"> ICT infrastructure</label>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="Digital commerce"> Digital commerce</label>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="Technology consulting and project delivery"> Technology consulting and project delivery</label>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="Digital mobility, logistics and connected services"> Digital mobility, logistics and connected services</label>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="Technology hubs and digital enablement"> Technology hubs and digital enablement</label>
-        <label class="arf-company-choice"><input type="checkbox" name="services" value="Other / open to recommendation"> Other / open to recommendation</label>
+      <fieldset><legend>Which best describes you?</legend>
+        <label class="arf-company-choice"><input type="radio" name="applicantType" value="Supplier" required> Supplier</label>
+        <label class="arf-company-choice"><input type="radio" name="applicantType" value="Company / B2B business"> Company / B2B business</label>
       </fieldset>
-      <label>What would you like to contribute to the partnership?<textarea name="contribution" rows="4" required maxlength="1200"></textarea></label>
+      <fieldset class="arf-company-services"><legend>What would you like to discuss with ARFTECH?</legend>
+        <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Contract opportunity"> Contract opportunity</label>
+        <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Web development"> Web development</label>
+        <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Business analysis"> Business analysis</label>
+        <label class="arf-company-choice"><input type="checkbox" name="engagement" value="Other business or technology partnership"> Other business or technology partnership</label>
+      </fieldset>
+      <label>Website link <span class="arf-company-optional">(optional, if available)</span><input name="companyWebsite" type="url" inputmode="url" placeholder="https://example.com" maxlength="500"></label>
+      <label>Tell us about your business, offer or proposed project<textarea name="contribution" rows="4" required maxlength="1200"></textarea></label>
       <fieldset><legend>Would you describe yourself as computer literate?</legend>
         <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="Yes" required> Yes</label>
         <label class="arf-company-choice"><input type="radio" name="computerLiteracy" value="Basic knowledge"> Basic knowledge</label>
@@ -98,7 +98,7 @@
       </fieldset>
       <label>Phone number<input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="30"></label>
       <label>Email address <span class="arf-company-optional">(optional)</span><input name="email" type="email" autocomplete="email" maxlength="254"></label>
-      <label class="arf-company-honeypot" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <label class="arf-company-honeypot" aria-hidden="true">Company fax<input name="website" tabindex="-1" autocomplete="off"></label>
       <p class="arf-company-form-status" role="status" aria-live="polite"></p>
       <button class="arf-company-trust-submit" type="submit">Submit partnership interest</button>
     </form>`;
@@ -124,10 +124,10 @@
     const status = form.querySelector(".arf-company-form-status");
     const submit = form.querySelector('button[type="submit"]') || form.querySelector(".arf-company-trust-submit");
     const data = new FormData(form);
-    const services = data.getAll("services").map(value => String(value));
+    const engagements = data.getAll("engagement").map(value => String(value));
     if (!form.reportValidity()) return;
-    if (!services.length) {
-      status.textContent = "Please select at least one ARFTECH service you are interested in.";
+    if (!engagements.length) {
+      status.textContent = "Please select at least one type of engagement you would like to discuss.";
       return;
     }
     const apiBase = document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "") || "https://catalogue-api.arftech.com.ng";
@@ -137,9 +137,11 @@
     }
     const details = [
       "Business / organisation: " + String(data.get("businessName") || "").trim(),
+      "Applicant type: " + String(data.get("applicantType") || ""),
       "CAC registration documents: " + String(data.get("hasCAC") || ""),
-      "ARFTECH services of interest: " + services.join(", "),
-      "Proposed contribution: " + String(data.get("contribution") || "").trim(),
+      "Requested engagement: " + engagements.join(", "),
+      "Website: " + String(data.get("companyWebsite") || "").trim(),
+      "Business / project details: " + String(data.get("contribution") || "").trim(),
       "Computer literacy: " + String(data.get("computerLiteracy") || ""),
     ].join("\n\n");
     const payload = {
