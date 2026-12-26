@@ -1,0 +1,19 @@
+.arf-company-trust-toast{position:fixed;z-index:1450;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));display:flex;align-items:center;gap:11px;padding:12px 14px;border:1px solid #d8e6dc;border-radius:14px;background:#fbfdfb;color:#17251c;box-shadow:0 12px 38px rgba(13,35,20,.18);font-family:inherit;animation:arfTrustIn .25s ease-out}
+.arf-company-trust-toast.is-leaving{opacity:0;transform:translate(-50%,-8px);transition:opacity .3s,transform .3s}
+.arf-company-trust-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#e6f4ea;color:#167343;font-weight:900}
+.arf-company-trust-copy{display:grid;gap:2px;min-width:0;flex:1}.arf-company-trust-copy strong{font-size:.82rem}.arf-company-trust-copy small{font-size:.72rem;color:#627268}
+.arf-company-trust-more,.arf-company-trust-link{border:0;background:transparent;color:#087a42;font:inherit;font-size:.76rem;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:7px 2px}
+.arf-company-trust-link{display:inline-flex;margin:8px 12px 8px 0}
+.arf-company-trust-floating-link{position:fixed;z-index:1200;right:12px;bottom:12px;padding:9px 12px;border:1px solid #d8e6dc;border-radius:999px;background:#fbfdfb;box-shadow:0 4px 18px #0002}
+.arf-company-trust-dialog{width:min(440px,calc(100vw - 28px));max-width:none;max-height:min(85vh,680px);padding:0;border:1px solid #d8e6dc;border-radius:20px;background:#fbfdfb;color:#17251c;box-shadow:0 24px 80px #0005}
+.arf-company-trust-dialog::backdrop{background:rgba(8,18,11,.58);backdrop-filter:blur(3px)}
+.arf-company-trust-panel{position:relative;padding:26px;display:grid;gap:10px}.arf-company-trust-close{justify-self:end;border:0;background:transparent;color:#506157;font:inherit;font-size:.8rem;cursor:pointer}
+.arf-company-trust-eyebrow{margin:0;color:#167343;font-size:.67rem;font-weight:900;letter-spacing:.14em}
+.arf-company-trust-panel h2{margin:0;font-size:1.35rem;line-height:1.2}.arf-company-trust-name{margin:8px 0 0;font-size:1.12rem;font-weight:900}.arf-company-trust-status{margin:0;color:#167343;font-size:.85rem;font-weight:800}
+.arf-company-trust-label{margin-top:10px;color:#65736a;font-size:.75rem}.arf-company-trust-number{font-size:1.8rem;letter-spacing:.02em}.arf-company-trust-note{margin:6px 0;color:#66736a;font-size:.78rem;line-height:1.55}
+.arf-company-trust-official{color:#087a42;font-size:.82rem;font-weight:800;text-underline-offset:3px}
+@keyframes arfTrustIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){.arf-company-trust-toast{animation:none}.arf-company-trust-toast.is-leaving{transition:none}}
+html[data-arf-theme="dark"] .arf-company-trust-toast,html[data-arf-theme="dark"] .arf-company-trust-dialog,html[data-arf-theme="dark"] .arf-company-trust-floating-link{background:#17231b;color:#e5f0e8;border-color:#34463a}
+html[data-arf-theme="dark"] .arf-company-trust-copy small,html[data-arf-theme="dark"] .arf-company-trust-note,html[data-arf-theme="dark"] .arf-company-trust-label{color:#b1c0b5}
+html[data-arf-theme="dark"] .arf-company-trust-icon{background:#23452f;color:#9be0b2}
