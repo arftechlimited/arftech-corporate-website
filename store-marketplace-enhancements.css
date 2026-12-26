@@ -2127,3 +2127,11 @@
 .store-media-nav[hidden],.store-media-counter:empty{display:none!important}
 .store-media-stage img{max-width:100%;max-height:78dvh;object-fit:contain;touch-action:pan-y}
 @media(prefers-reduced-motion:reduce){.store-product-image .store-product-main-image{transition:none}}
+
+
+/* Compact one-line dispatch summary with an explicit expansion control. */
+.store-product-copy .store-card-origin--dispatch{display:flex;align-items:baseline;gap:5px;min-width:0;margin:0!important;line-height:1.25}
+.store-product-copy .store-dispatch-preview{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.store-product-copy .store-card-origin--dispatch.is-expanded{align-items:flex-start;flex-wrap:wrap}
+.store-product-copy .store-card-origin--dispatch.is-expanded .store-dispatch-preview{flex:1 1 100%;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.store-product-copy .store-dispatch-read-more{flex:0 0 auto;margin:0;padding:0;border:0;background:none;color:#087b43;font:700 9px/1.2 var(--sans);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
