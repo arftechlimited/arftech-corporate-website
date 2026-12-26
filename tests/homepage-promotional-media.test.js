@@ -126,7 +126,8 @@ test("homepage promotional feed bypasses intermediary caches and keeps slide con
   assert.ok(!showcaseStyles.includes("font-weight: 800"));
 });
 
-\ntest("homepage keeps only the neutral brand hero as fallback until current managed posts load", () => {
+
+test("homepage keeps only the neutral brand hero as fallback until current managed posts load", () => {
   const homepageHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
   assert.ok(homepageHtml.includes('class="promo-slide promo-slide-brand is-active"'));
   assert.ok(!homepageHtml.includes('class="promo-slide promo-slide-feature"'));
