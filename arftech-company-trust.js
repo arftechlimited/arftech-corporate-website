@@ -16,6 +16,13 @@
     return node;
   };
 
+  // Add a quiet registration line beneath the existing loading message; keep loader timing and layout intact.
+  const loadingTagline = document.querySelector(".arftech-loading-tagline, .arf-loading-tagline");
+  if (loadingTagline && !document.querySelector(".arf-loading-company-line")) {
+    const loadingLine = make("small", "arf-loading-company-line", COMPANY + " · CAC Registered · RC " + RC);
+    loadingTagline.insertAdjacentElement("afterend", loadingLine);
+  }
+
   const dialog = make("dialog", "arf-company-trust-dialog");
   dialog.setAttribute("aria-labelledby", "arf-company-trust-title");
   const panel = make("div", "arf-company-trust-panel");
