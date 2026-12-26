@@ -740,7 +740,7 @@ function renderOrders(orders, append = false, serviceOrders = []) {
     const link = document.createElement("button");
     link.type = "button";
     link.className = "orders-history-link";
-    link.textContent = "View all transactions (" + (totalOrdersLoaded || combinedOrders.length) + ")";
+    link.textContent = "View all transactions (" + combinedOrders.length + ")";
     link.addEventListener("click", () => dialog.showModal());
     container.append(link);
   }
@@ -1914,15 +1914,17 @@ async function loadCustomerOrders() {
   setText("#orders-count", String(totalOrdersLoaded));
   setText("#welcome-orders-count", String(totalOrdersLoaded));
   setText("#welcome-transactions-count", document.querySelector("#wallet-transaction-count")?.textContent || "—");
+  const historyLink = document.querySelector(".orders-history-link");
+  if (historyLink) historyLink.textContent = "View all transactions (" + totalOrdersLoaded + ")";
 
   const active = [...orders, ...serviceOrders].filter(order => !["completed", "success", "cancelled", "refunded", "delivered", "failed"].includes(String(order.status || "").toLowerCase())).length;
   setText("#active-orders-count", String(active));
   setText("#welcome-active-count", String(active));
 
   const more = document.querySelector("#orders-more");
-  more.hidden = orders.length < pageSize;
+  more.hidden = orders.length < pageSize && serviceOrders.length < pageSize;
   more.disabled = false;
-  more.textContent = "Load more orders";
+  more.textContent = "Load older transactions";
   setText("#orders-refresh-status", "Last checked " + new Date().toLocaleString());
 }
 
@@ -1943,6 +1945,8 @@ async function loadMoreCustomerOrders() {
       totalOrdersLoaded += orders.length + serviceOrders.length;
       setText("#orders-count", String(totalOrdersLoaded));
       setText("#welcome-orders-count", String(totalOrdersLoaded));
+      const historyLink = document.querySelector(".orders-history-link");
+      if (historyLink) historyLink.textContent = "View all transactions (" + totalOrdersLoaded + ")";
     }
     button.hidden = orders.length < pageSize && serviceOrders.length < pageSize;
     setText("#orders-refresh-status", "Order history updated " + new Date().toLocaleString());
