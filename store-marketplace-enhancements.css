@@ -2129,7 +2129,15 @@
 @media(prefers-reduced-motion:reduce){.store-product-image .store-product-main-image{transition:none}}
 
 
-/* Compact product card facts: order quantity and dispatch each stay on one line; description remains two lines. */
-.store-product-copy .store-card-origin--dispatch{display:block;min-width:0;margin:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
-.store-product-copy .store-card-origin:not(.store-card-origin--dispatch){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.store-product-copy .store-card-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* Store-only display fix: keep just Order quantity and Dispatch on single lines. */
+.store-product-copy .store-card-origin--quantity,
+.store-product-copy .store-card-origin--dispatch{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:0 0 -2px!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  white-space:nowrap!important;
+  line-height:1.15!important;
+}
