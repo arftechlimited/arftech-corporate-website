@@ -61,6 +61,31 @@ test("customer commerce and service controls have translations in every supporte
   }
 });
 
+test("live service-centre, airtime, wallet and notification feedback is translated in all five languages", () => {
+  const start = script.indexOf("const serviceFeedbackTerms = {");
+  const end = script.indexOf("const originalText = new WeakMap()", start);
+  assert.ok(start >= 0 && end > start, "service feedback dictionary must exist");
+  const block = script.slice(start, end);
+  const phrases = [
+    "Checking current provider pricing…",
+    "Provider catalogue price (not final charge):",
+    "Live pricing unavailable. No request or charge was made.",
+    "Live service pricing checked. No identity details were submitted and no wallet charge was made.",
+    "Allow notifications",
+    "You're all caught up. New company updates will appear here.",
+    "Contact Customer Support on WhatsApp",
+    "Checking airtime price…",
+    "Review data purchase",
+    "Wallet data could not be loaded",
+    "Transaction history temporarily unavailable"
+  ];
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const match = block.match(new RegExp("\\n    "+language+": \\{([\\s\\S]*?)(?=\\n    (?:fr|ha|yo|ig|ar): \\{|\\n  \\};)"));
+    assert.ok(match, language+" service feedback dictionary must exist");
+    for (const phrase of phrases) assert.ok(match[1].includes('"'+phrase+'"'), language+" missing "+phrase);
+  }
+});
+
 test("language switching restores source phrases and observes live text updates", () => {
   assert.match(script, /const translated = dictionary\[phrase\] \? match\[1\] \+ dictionary\[phrase\] \+ match\[3\] : original/);
   assert.match(script, /const translated = dictionary\?\.\[original\] \|\| original/);
