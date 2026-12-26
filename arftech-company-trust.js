@@ -130,7 +130,7 @@
       status.textContent = "Please select at least one ARFTECH service you are interested in.";
       return;
     }
-    const apiBase = document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "");
+    const apiBase = document.querySelector('meta[name="arftech-api-base"]')?.content?.trim().replace(/\/$/, "") || "https://catalogue-api.arftech.com.ng";
     if (!apiBase) {
       status.textContent = "The partnership form is temporarily unavailable. Please contact info@arftech.com.ng.";
       return;
