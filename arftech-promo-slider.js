@@ -7,7 +7,7 @@
   const endpoint = 'https://command-centre.arftech.com.ng/public/promotional-posts?destination=homepage';
   const showcaseStyles = document.createElement('link');
   showcaseStyles.rel = 'stylesheet';
-  showcaseStyles.href = '/homepage-promo-showcase.css';
+  showcaseStyles.href = '/homepage-promo-showcase.css?v=20261226-fresh-feed-cross-browser-1';
   document.head.append(showcaseStyles);
   const safeLink = value => {
     if (!value) return '';
@@ -107,7 +107,7 @@
   };
   const loadManagedPosts = async () => {
     try {
-      const response = await fetch(endpoint, { headers: { Accept: 'application/json' }, mode: 'cors', credentials: 'omit', cache: 'no-cache' });
+      const response = await fetch(endpoint, { headers: { Accept: 'application/json', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }, mode: 'cors', credentials: 'omit', cache: 'no-store' });
       if (!response.ok) return;
       const data = await response.json();
       const posts = Array.isArray(data.posts) ? data.posts.filter(post =>

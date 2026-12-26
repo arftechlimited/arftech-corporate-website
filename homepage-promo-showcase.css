@@ -188,6 +188,7 @@
 /* Clean clickable promotional showcase: compact frame, message-only overlay, no controls. */
 .promo-showcase.has-managed-promotions,
 .promo-showcase.has-managed-promotions .promo-track {
+  height: clamp(360px, 62vh, 720px) !important;
   height: clamp(360px, 62svh, 720px) !important;
   min-height: 360px !important;
   max-height: 720px !important;
@@ -201,19 +202,20 @@
 }
 .promo-showcase.has-managed-promotions .promo-managed-copy .hero-lead {
   max-width: 900px; margin: 0; color: #fff; font-size: clamp(21px, 3.2vw, 42px);
-  font-weight: 800; line-height: 1.12; letter-spacing: -.025em; text-shadow: 0 2px 18px rgba(0,0,0,.55);
+  font-family: "DM Sans", Arial, sans-serif; font-weight: 600; line-height: 1.2; letter-spacing: -.015em; text-shadow: 0 2px 18px rgba(0,0,0,.55);
 }
 .promo-showcase.has-managed-promotions .promo-managed-media video { pointer-events: none; }
+.promo-showcase.has-managed-promotions .promo-video-sound { display: none !important; }
+/* Keep slide controls available across browsers, including reduced-motion settings. */
 .promo-showcase.has-managed-promotions .promo-controls,
 .promo-showcase.has-managed-promotions .promo-dots,
 .promo-showcase.has-managed-promotions .promo-counter,
 .promo-showcase.has-managed-promotions [data-promo-prev],
 .promo-showcase.has-managed-promotions [data-promo-next],
-.promo-showcase.has-managed-promotions [data-promo-pause],
-.promo-showcase.has-managed-promotions .promo-video-sound { display: none !important; }
+.promo-showcase.has-managed-promotions [data-promo-pause] { display: flex; }
 @media (max-width: 760px) {
  .promo-showcase.has-managed-promotions,
- .promo-showcase.has-managed-promotions .promo-track { height: clamp(320px, 54svh, 560px) !important; min-height: 320px !important; max-height: 560px !important; }
+ .promo-showcase.has-managed-promotions .promo-track { height: clamp(320px, 54vh, 560px) !important; height: clamp(320px, 54svh, 560px) !important; min-height: 320px !important; max-height: 560px !important; }
  .promo-showcase.has-managed-promotions .promo-managed-copy { padding: 22px 6%; }
- .promo-showcase.has-managed-promotions .promo-managed-copy .hero-lead { max-width: 100%; font-size: clamp(20px, 6vw, 32px); line-height: 1.12; font-weight: 800; }
+ .promo-showcase.has-managed-promotions .promo-managed-copy .hero-lead { max-width: 100%; font-size: clamp(20px, 6vw, 32px); line-height: 1.2; font-weight: 600; font-family: "DM Sans", Arial, sans-serif; }
 }
