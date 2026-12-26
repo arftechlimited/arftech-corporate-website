@@ -72,6 +72,7 @@
     <p class="arf-company-trust-eyebrow">ARFTECH LIMITED / PARTNERSHIPS</p>
     <h2 id="arf-company-partnership-title">Partnership interest form</h2>
     <p class="arf-company-trust-note">Share your contact details, tell us about your organisation and select the opportunity you would like to discuss.</p>
+    <div class="arf-company-form-share-row"><button class="arf-company-form-share" type="button" data-partnership-share>Share this form</button><span class="arf-company-form-share-status" role="status" aria-live="polite"></span></div>
     <form class="arf-company-partnership-form" novalidate>
       <div class="arf-company-form-section">
         <h3>Your contact information</h3>
@@ -112,6 +113,33 @@
       <button class="arf-company-trust-submit" type="submit">Submit partnership interest</button>
     </form>`;
   partnershipDialog.append(partnershipPanel);
+  const shareButton = partnershipPanel.querySelector("[data-partnership-share]");
+  const shareStatus = partnershipPanel.querySelector(".arf-company-form-share-status");
+  const getPartnershipUrl = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("partnership", "1");
+    url.hash = "";
+    return url.toString();
+  };
+  shareButton.addEventListener("click", async () => {
+    const shareUrl = getPartnershipUrl();
+    const shareData = { title: "ARFTECH LIMITED Partnership Form", text: "Please complete this ARFTECH LIMITED partnership interest form.", url: shareUrl };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        shareStatus.textContent = "Share options opened.";
+      } else if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(shareUrl);
+        shareStatus.textContent = "Form link copied. You can now paste it anywhere.";
+      } else {
+        window.prompt("Copy this partnership form link:", shareUrl);
+        shareStatus.textContent = "Copy the link to share the form.";
+      }
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+      shareStatus.textContent = "Sharing was unavailable. Please try again.";
+    }
+  });
   document.body.append(partnershipDialog);
   partnershipDialog.querySelector("[data-partnership-close]").addEventListener("click", () => partnershipDialog.close());
   partnershipDialog.addEventListener("click", event => { if (event.target === partnershipDialog) partnershipDialog.close(); });
@@ -220,10 +248,19 @@
     const heading = make("strong", "", "Corporate Affairs Commission (CAC) registration number");
     const sub = make("small", "", "RC " + RC + " · " + COMPANY);
     copy.append(heading, sub);
+    const actions = make("div", "arf-company-trust-actions");
     const more = make("button", "arf-company-trust-more", "Details");
     more.type = "button";
     more.addEventListener("click", openDetails);
-    toast.append(icon, copy, more);
+    const dismiss = make("button", "arf-company-trust-dismiss", "Dismiss");
+    dismiss.type = "button";
+    dismiss.setAttribute("aria-label", "Dismiss CAC registration notification");
+    dismiss.addEventListener("click", () => {
+      toast.classList.add("is-leaving");
+      window.setTimeout(() => toast.remove(), 300);
+    });
+    actions.append(more, dismiss);
+    toast.append(icon, copy, actions);
     document.body.append(toast);
     window.setTimeout(() => {
       toast.classList.add("is-leaving");
@@ -243,6 +280,10 @@
       return true;
     }
   };
+
+  if (new URLSearchParams(window.location.search).get("partnership") === "1") {
+    window.setTimeout(() => partnershipDialog.showModal(), 350);
+  }
 
   if (shouldShow()) {
     window.setTimeout(showNotice, 1100);
