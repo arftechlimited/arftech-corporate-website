@@ -846,3 +846,94 @@ body :is(main,section,article,header,footer,nav,form,fieldset,div) { min-width:0
     line-height: 1.48;
   }
 }
+
+
+/* Homepage rhythm refinement: consistent, visibly balanced section and text spacing. */
+body:has(main#main-content) main#main-content .section-pad{
+  padding-top:clamp(76px,7.2vw,104px);
+  padding-bottom:clamp(76px,7.2vw,104px);
+}
+#about .section-kicker{margin-bottom:30px}
+#about .intro-layout{column-gap:clamp(44px,7vw,104px);align-items:start}
+#about .intro h2{max-width:620px;line-height:1.12}
+#about .intro-copy{max-width:520px;padding-bottom:0}
+#about .intro-copy>p{
+  margin:0 0 20px;
+  font-size:14px;
+  line-height:1.78;
+  letter-spacing:0;
+}
+#about .intro-copy>p.large-copy{
+  margin:0 0 25px;
+  font-size:clamp(17px,1.45vw,19px);
+  line-height:1.62;
+}
+#about .intro-copy>p strong{
+  display:block;
+  margin:0 0 7px;
+  color:#17231a;
+  font:800 11px/1.4 var(--display);
+  letter-spacing:.075em;
+  text-transform:uppercase;
+}
+#about .intro-copy .underlined-link{margin-top:2px}
+#about .principles{margin-top:64px}
+#about .principles>div{padding-top:26px;row-gap:9px}
+#solutions .section-heading,
+#sectors .section-heading{margin-bottom:44px}
+#solutions .section-heading>p,
+#sectors .section-heading>p{max-width:390px;line-height:1.78}
+#solutions .solution-card{padding:30px 28px;min-height:310px}
+#solutions .solution-card h3{margin-top:36px;margin-bottom:15px}
+#solutions .solution-card p{line-height:1.78}
+#approach .statement-content{margin-top:48px}
+#approach .statement-content p{line-height:1.8}
+#sectors .sector-list>div{padding:24px 0}
+#contact{padding-top:12px;padding-bottom:92px}
+#contact .contact-panel{padding:clamp(48px,5vw,68px) clamp(28px,6vw,84px)}
+#contact .contact-layout{gap:clamp(36px,6vw,84px)}
+#contact .contact-layout p{line-height:1.8;margin:18px 0 0}
+#contact .contact-action{gap:17px}
+
+@media(max-width:900px){
+  body:has(main#main-content) main#main-content .section-pad{padding-top:76px;padding-bottom:76px}
+  #about .intro-layout{column-gap:34px}
+  #about .principles{margin-top:48px}
+}
+@media(max-width:760px){
+  body:has(main#main-content) main#main-content .section-pad{padding-top:58px;padding-bottom:58px}
+  #about .section-kicker{margin-bottom:22px}
+  #about .intro-layout{gap:22px}
+  #about .intro h2{line-height:1.1}
+  #about .intro-copy>p{
+    margin:0 0 16px;
+    font-size:13px;
+    line-height:1.72;
+  }
+  #about .intro-copy>p.large-copy{
+    margin-bottom:20px;
+    font-size:17px;
+    line-height:1.58;
+  }
+  #about .intro-copy>p strong{margin-bottom:5px;font-size:10px}
+  #about .principles{margin-top:36px}
+  #about .principles>div{padding:16px 0;row-gap:5px}
+  #solutions .section-heading,
+  #sectors .section-heading{margin-bottom:24px}
+  #solutions .section-heading>p,
+  #sectors .section-heading>p{margin-top:15px;line-height:1.7}
+  #solutions .solution-card{padding:20px 18px;min-height:0}
+  #solutions .solution-card h3{margin:18px 0 9px}
+  #solutions .solution-card p{line-height:1.68}
+  #approach .statement-content{margin-top:30px}
+  #approach .statement-content p{line-height:1.72}
+  #sectors .sector-list>div{padding:17px 0}
+  #contact{padding-top:0;padding-bottom:58px}
+  #contact .contact-panel{padding:34px 22px}
+  #contact .contact-layout p{margin-top:14px;line-height:1.72}
+  #contact .contact-action{gap:13px}
+}
+@media(max-width:380px){
+  #about .intro-copy>p{font-size:12px}
+  #about .intro-copy>p.large-copy{font-size:16px}
+}
