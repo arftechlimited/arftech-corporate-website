@@ -551,7 +551,7 @@ function renderStore(selectedCategory = "All categories") {
           ${item.id ? '<button class="store-share-icon-button store-product-share-button store-product-share-inline" type="button" data-share-id="' + escapeHTML(item.id) + '" aria-label="Share ' + escapeHTML(item.name) + '" title="Share product"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button>' : ""}
         </div>
           <div class="store-card-origin">Order quantity: ${customerMinimumOrder} min · ${customerMaximumOrder ? customerMaximumOrder + ' max' : 'up to available stock'}</div>
-          <div class="store-card-origin store-card-origin--dispatch"><span class="store-dispatch-preview">Dispatch: ${escapeHTML(dispatchLocationLabel(item))}</span><button class="store-dispatch-read-more" type="button" data-store-dispatch-toggle aria-expanded="false">Read more</button></div>
+          <div class="store-card-origin store-card-origin--dispatch">Dispatch: ${escapeHTML(dispatchLocationLabel(item))}</div>
           ${hasBulkPricing ? '<div class="store-card-origin">Automatic bulk pricing available</div>' : ''}
           <div class="store-card-stock-row"><div class="store-card-stock" data-stock-status="${escapeHTML(item.availability || "unknown")}" data-stock-state="${hasStockData && stockQuantity > 0 ? "in-stock" : hasStockData ? "out-of-stock" : "unknown"}" role="status" aria-label="Stock: ${escapeHTML(stockLabel.quantity + ", " + stockLabel.status)}"><span class="store-card-stock-quantity">${escapeHTML(stockLabel.quantity)}</span><span class="store-card-stock-availability">${escapeHTML(stockLabel.status)}</span></div><button class="store-cart-icon-button" type="button" data-checkout-id="${escapeHTML(item.id)}" data-checkout-name="${escapeHTML(item.name)}" data-checkout-price="${hasPrice ? Number(item.price) : ""}" data-checkout-stock="${stockQuantity}" data-checkout-minimum="${customerMinimumOrder}" data-checkout-maximum="${customerMaximumOrder || ""}" data-checkout-tiers="${escapeHTML(JSON.stringify(item.quantityPricingEnabled ? (item.pricingTiers || []) : []))}" aria-label="${canAddToBasket ? "Add " + escapeHTML(item.name) + " to basket" : "Basket unavailable for " + escapeHTML(item.name)}" title="${canAddToBasket ? "Add to basket" : "Currently unavailable"}" ${canAddToBasket ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 1.9-1.4L22 8H6"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="18" cy="20" r="1.4"></circle></svg></button></div>
           <p class="store-card-description">${escapeHTML(item.description || "")}</p>
@@ -751,14 +751,6 @@ detailsDialog?.addEventListener("touchend", event => {
 }, { passive: true });
 
 productRoot?.addEventListener("click", (event) => {
-  const dispatchToggle = event.target.closest("[data-store-dispatch-toggle]");
-  if (dispatchToggle) {
-    const dispatchRow = dispatchToggle.closest(".store-card-origin--dispatch");
-    const expanded = dispatchRow?.classList.toggle("is-expanded") === true;
-    dispatchToggle.setAttribute("aria-expanded", String(expanded));
-    dispatchToggle.textContent = expanded ? "Read less" : "Read more";
-    return;
-  }
   const detailsButton = event.target.closest("[data-details-id]");
   if (detailsButton) {
     const item = storeItems.find(entry => entry.id === detailsButton.dataset.detailsId);
