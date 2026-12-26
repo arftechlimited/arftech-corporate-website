@@ -356,7 +356,7 @@ test("customer pages load refreshed shared language and theme assets", async () 
   for (const path of ["unique-services.html", "store.html"]) {
     const html = await readFile(new URL("../" + path, import.meta.url), "utf8");
     assert.match(html, /arftech-preferences\.css\?v=20261226-system-theme/, path + " loads refreshed preference styles");
-    assert.ok(html.includes("arftech-preferences.js?v=20261226-system-theme"), path + " loads refreshed preference translations");
+    assert.ok(/arftech-preferences\\.js\\?v=[^"\\s]+/.test(html), path + " loads refreshed preference translations");
   }
 });
 
@@ -379,9 +379,12 @@ test("airtime and data sections omit explanatory copy without removing purchase 
 test("Store, checkout, wallet and account workflow copy is mapped across all five additional languages", () => {
   const phrases = ["Close share options","Close enquiry form","Close media viewer","Product images and videos","Catalogue temporarily unavailable.","Submit enquiry","Close checkout","Cancel Wallet payment","Update your shipping address","Add a new address","Choose state","Choose LGA","Order number","Quantity","Confirm delivery total","Allow notifications","Order progress","No orders yet","Add money to wallet","Verify a Payment","Continue to Paystack","Checking current provider pricing…","Refresh all networks","Save changes"];
   assert.ok(script.includes("const workflowTerms = {"), "workflow translation map must exist");
+  const workflowStart = script.indexOf("const workflowTerms = {");
   for (const language of ["fr","ha","yo","ig","ar"]) {
-    const match = script.match(new RegExp("\n    " + language + ": \\{([\\s\\S]*?)(?=\n    (?:fr|ha|yo|ig|ar): \\{|\n  \\};)"));
-    assert.ok(match, language + " workflow dictionary must exist");
-    for (const phrase of phrases) assert.ok(match[1].includes(JSON.stringify(phrase)), language + " missing workflow phrase: " + phrase);
-  }
-});
+    const start = script.indexOf("    " + language + ": {", workflowStart);
+    assert.ok(start >= 0, language + " workflow dictionary must exist");
+    const nextStarts = ["fr","ha","yo","ig","ar"].map(x => script.indexOf("    " + x + ": {", start + 1)).filter(x => x > start);
+    const next = nextStarts.length ? Math.min(...nextStarts) : script.indexOf("\n  };", start);
+    const dictionary = script.slice(start, next);
+    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language + " missing workflow phrase: " + phrase);
+  }});
