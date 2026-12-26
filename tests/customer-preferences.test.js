@@ -6,7 +6,7 @@ const script = await readFile(new URL("../arftech-preferences.js", import.meta.u
 const css = await readFile(new URL("../arftech-preferences.css", import.meta.url), "utf8");
 const account = await readFile(new URL("../account.html", import.meta.url), "utf8");
 const serviceCentre = await readFile(new URL("../customer-service-centre-20261204.js", import.meta.url), "utf8");
-const pages = ["404.html","about.html","approach.html","contact.html","account.html","customer-dashboard-live.html","index.html","privacy.html","services.html","store.html","unique-services.html"];
+const pages = ["404.html","about.html","approach.html","contact.html","account.html","customer-dashboard-live.html","digital-services.html","index.html","privacy.html","services.html","store.html","unique-services.html"];
 
 test("theme and language are independent persisted preferences", () => {
   assert.match(script, /arftech\.customer\.preferences\.v1/);
@@ -300,4 +300,20 @@ test("airtime and data sections omit explanatory copy without removing purchase 
   assert.doesNotMatch(serviceCentre, /Choose MTN, Airtel, Glo or 9mobile to browse approved Regular data plans/);
   assert.match(serviceCentre, /if\(key==="airtime"\)/);
   assert.match(serviceCentre, /else if\(key==="data"\)/);
+});
+
+
+test("Store, checkout, wallet and account workflow copy is mapped across all five additional languages", () => {
+  const phrases = ["Close share options","Close enquiry form","Close media viewer","Product images and videos","Catalogue temporarily unavailable.","Submit enquiry","Close checkout","Cancel Wallet payment","Update your shipping address","Add a new address","Choose state","Choose LGA","Order number","Quantity","Confirm delivery total","Allow notifications","Order progress","No orders yet","Add money to wallet","Verify a Payment","Continue to Paystack","Checking current provider pricing…","Refresh all networks","Save changes"];
+  const start = script.indexOf("const workflowTerms = {");
+  const end = script.indexOf("for (const [language, terms] of Object.entries(workflowTerms))", start);
+  assert.ok(start >= 0 && end > start, "workflow translation map must exist");
+  const workflow = script.slice(start, end);
+  for (const language of ["fr","ha","yo","ig","ar"]) {
+    const languageStart = workflow.indexOf(language + ": {");
+    assert.ok(languageStart >= 0, language + " workflow dictionary must exist");
+    const nextLanguage = workflow.indexOf("\\n    ", languageStart + 1);
+    const dictionary = workflow.slice(languageStart, nextLanguage > 0 ? nextLanguage : undefined);
+    for (const phrase of phrases) assert.ok(dictionary.includes(JSON.stringify(phrase)), language + " missing workflow phrase: " + phrase);
+  }
 });
