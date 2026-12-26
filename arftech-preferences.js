@@ -7,12 +7,12 @@
     ["en", "English"], ["fr", "Français"], ["ha", "Hausa"],
     ["yo", "Yorùbá"], ["ig", "Igbo"], ["ar", "العربية"]
   ];
-  const defaults = { theme: "light", language: "en" };
+  const defaults = { theme: "system", language: "en" };
   const read = () => {
     try {
       const stored = JSON.parse(localStorage.getItem(KEY) || "{}");
       return {
-        theme: stored.theme === "dark" || stored.theme === "light" ? stored.theme : defaults.theme,
+        theme: ["system", "light", "dark"].includes(stored.theme) ? stored.theme : defaults.theme,
         language: LANGUAGES.some(([code]) => code === stored.language) ? stored.language : defaults.language
       };
     } catch { return { ...defaults }; }
@@ -22,7 +22,8 @@
     try { localStorage.setItem(KEY, JSON.stringify(preferences)); } catch {}
   };
   const applyTheme = () => {
-    const dark = preferences.theme === "dark";
+    const systemPrefersDark = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches === true;
+    const dark = preferences.theme === "dark" || (preferences.theme === "system" && systemPrefersDark);
     document.documentElement.dataset.arfTheme = dark ? "dark" : "light";
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
     const themeColor = document.querySelector('meta[name="theme-color"]');
@@ -1186,12 +1187,12 @@
     if (document.body) translateRoot(document.body);
   };
   const preferenceLabels = {
-    en: { language:"Language", light:"Light", dark:"Dark", themeAria:"Colour theme", languageAria:"Language" },
-    fr: { language:"Langue", light:"Clair", dark:"Sombre", themeAria:"Thème de couleur", languageAria:"Langue" },
-    ha: { language:"Harshe", light:"Haske", dark:"Duhu", themeAria:"Jigon launi", languageAria:"Harshe" },
-    yo: { language:"Èdè", light:"Fẹ́ẹ́rẹ́", dark:"Dúdú", themeAria:"Àwọ̀ ìfihàn", languageAria:"Èdè" },
-    ig: { language:"Asụsụ", light:"Ìhè", dark:"Ọchịchịrị", themeAria:"Agba ngosi", languageAria:"Asụsụ" },
-    ar: { language:"اللغة", light:"فاتح", dark:"داكن", themeAria:"مظهر الألوان", languageAria:"اللغة" }
+    en: { language:"Language", system:"System", light:"Light", dark:"Dark", themeAria:"Colour theme", languageAria:"Language" },
+    fr: { language:"Langue", system:"Système", light:"Clair", dark:"Sombre", themeAria:"Thème de couleur", languageAria:"Langue" },
+    ha: { language:"Harshe", system:"Tsarin waya", light:"Haske", dark:"Duhu", themeAria:"Jigon launi", languageAria:"Harshe" },
+    yo: { language:"Èdè", system:"Ètò fóònù", light:"Fẹ́ẹ́rẹ́", dark:"Dúdú", themeAria:"Àwọ̀ ìfihàn", languageAria:"Èdè" },
+    ig: { language:"Asụsụ", system:"Ntọala ekwentị", light:"Ìhè", dark:"Ọchịchịrị", themeAria:"Agba ngosi", languageAria:"Asụsụ" },
+    ar: { language:"اللغة", system:"النظام", light:"فاتح", dark:"داكن", themeAria:"مظهر الألوان", languageAria:"اللغة" }
   };
   const applyPreferenceLabels = () => {
     const host = document.getElementById("arftech-preferences");
@@ -1232,6 +1233,7 @@
       <span class="arf-pref-control arf-pref-theme-control">
         <a href="#" data-theme-trigger aria-haspopup="true" aria-expanded="false">Light</a>
         <span class="arf-pref-menu" data-theme-options role="menu" aria-label="Colour theme">
+          <a href="#" role="menuitemradio" aria-checked="false" data-theme-option="system">System</a>
           <a href="#" role="menuitemradio" aria-checked="false" data-theme-option="light">Light</a>
           <a href="#" role="menuitemradio" aria-checked="false" data-theme-option="dark">Dark</a>
         </span>
@@ -1292,6 +1294,12 @@
   };
   applyTheme();
   applyLanguage();
+  const systemThemeQuery = window.matchMedia?.("(prefers-color-scheme: dark)");
+  if (systemThemeQuery) {
+    const syncSystemTheme = () => { if (preferences.theme === "system") applyTheme(); };
+    if (typeof systemThemeQuery.addEventListener === "function") systemThemeQuery.addEventListener("change", syncSystemTheme);
+    else if (typeof systemThemeQuery.addListener === "function") systemThemeQuery.addListener(syncSystemTheme);
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
   else mount();
   const translationObserver = new MutationObserver(records => {
@@ -1314,7 +1322,7 @@
   window.ARFTECHPreferences = Object.freeze({
     get: () => ({ ...preferences }),
     set: (next) => {
-      if (next.theme && ["light", "dark"].includes(next.theme)) preferences.theme = next.theme;
+      if (next.theme && ["system", "light", "dark"].includes(next.theme)) preferences.theme = next.theme;
       if (next.language && LANGUAGES.some(([code]) => code === next.language)) preferences.language = next.language;
       save(); applyTheme(); applyLanguage();
       const ui = document.getElementById("arftech-preferences");
