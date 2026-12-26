@@ -19,7 +19,7 @@
   // Add a quiet registration line beneath the existing loading message; keep loader timing and layout intact.
   const loadingTagline = document.querySelector(".arftech-loading-tagline, .arf-loading-tagline");
   if (loadingTagline && !document.querySelector(".arf-loading-company-line")) {
-    const loadingLine = make("small", "arf-loading-company-line", COMPANY + " · CAC Registered · RC " + RC);
+    const loadingLine = make("small", "arf-loading-company-line", COMPANY + " · Connected business technology");
     loadingTagline.insertAdjacentElement("afterend", loadingLine);
   }
 
@@ -33,15 +33,15 @@
   const title = make("h2", "", "Know who you're doing business with");
   title.id = "arf-company-trust-title";
   const name = make("p", "arf-company-trust-name", COMPANY);
-  const status = make("p", "arf-company-trust-status", "CAC registered company");
+  const systemTitle = make("h3", "arf-company-trust-system-title", "One Connected Business Ecosystem");
   const numberLabel = make("span", "arf-company-trust-label", "Corporate Affairs Commission (CAC) registration number");
   const number = make("strong", "arf-company-trust-number", "RC " + RC);
-  const note = make("p", "arf-company-trust-note", "This information identifies the registered company operating this platform. Company registration does not mean CAC endorses or guarantees the platform, its products or services.");
+  const systemCopy = make("p", "arf-company-trust-note", "ARFTECH combines intelligent systems, advanced technology, mathematical thinking and practical business strategies to connect suppliers, sellers and customers. Acting as a coordinated digital layer between businesses, our platform enables more direct communication, smoother coordination and stronger business connections—linking supplier to seller and seller to customer through one connected ecosystem, built to make commerce work more effectively across Africa.");
   const official = make("a", "arf-company-trust-official", "Visit the Corporate Affairs Commission");
   official.href = "https://www.cac.gov.ng/";
   official.target = "_blank";
   official.rel = "noopener noreferrer";
-  panel.append(close, eyebrow, title, name, status, numberLabel, number, note, official);
+  panel.append(close, eyebrow, title, name, systemTitle, systemCopy, numberLabel, number, official);
   dialog.append(panel);
   document.body.append(dialog);
 
@@ -72,7 +72,7 @@
     icon.setAttribute("aria-hidden", "true");
     const copy = make("span", "arf-company-trust-copy");
     const heading = make("strong", "", "ARFTECH LIMITED");
-    const sub = make("small", "", "CAC registered · RC " + RC);
+    const sub = make("small", "", "Intelligent technology connecting businesses");
     copy.append(heading, sub);
     const more = make("button", "arf-company-trust-more", "Details");
     more.type = "button";
