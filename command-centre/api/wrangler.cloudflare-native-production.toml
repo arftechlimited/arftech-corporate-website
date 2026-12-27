@@ -22,10 +22,10 @@ id = "d4e16d6e98624bb5a4503a604a090ef4"
 binding = "PROMOTIONAL_MEDIA"
 bucket_name = "arftech-promotional-media"
 
-# Dedicated private service binding for metadata-only ID Finder staff authorization.
+# Dedicated private Worker: no public hostname or route is attached to its service.
 [[services]]
 binding = "IDFINDER_STAFF_API"
-service = "arftech-platform-api"
+service = "arftech-idfinder-staff"
 
 # Enable sanitized Worker logs so private stock-service failures can be diagnosed
 # without exposing credentials or requiring a public endpoint.
@@ -42,4 +42,3 @@ not_found_handling = "single-page-application"
 [vars]
 EMAIL_FROM = "notifications@mail.arftech.com.ng"
 PROMOTIONAL_MEDIA_PUBLIC_BASE_URL = "https://media.arftech.com.ng"
-
