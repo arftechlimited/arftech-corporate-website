@@ -71,7 +71,7 @@ Use only synthetic staff/customer identifiers and a disposable or explicitly app
 - missing, expired, revoked, cross-organisation, or customer-mismatched grant is denied;
 - missing or revoked consent blocks workflow metadata; consent support returns only active/inactive metadata;
 - audit failure rolls back authorization and does not return an allow decision;
-- public Internet requests without a valid assertion cannot access the private route;
+- the Platform API route is reachable on the public Worker, but requests without a valid short-lived staff assertion are rejected; network-level isolation is not currently established;
 - no request, response, log, or audit row contains NIN/BVN values, provider payloads, photos, signatures, or credentials.
 
 Do not use live NIN/BVN records or call the provider for this verification.
