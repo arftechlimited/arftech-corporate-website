@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setIdFinderStaffPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -9,6 +9,7 @@ interface Env {
   PROMOTIONAL_MEDIA_PUBLIC_BASE_URL?: string;
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
   PARTNER_NETWORK_STAFF_API?: { fetch(request: Request): Promise<Response> };
+  IDFINDER_STAFF_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
 }
@@ -51,6 +52,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "OIDC_POST_LOGIN_REDIRECT_URL",
         "OIDC_TRANSACTION_ENCRYPTION_KEY",
         "PARTNER_STAFF_ASSERTION_PRIVATE_KEY",
+        "IDFINDER_STAFF_ASSERTION_PRIVATE_KEY",
         "RUNTIME_DIAGNOSTICS",
         "EMAIL_FROM",
         "RESEND_API_KEY",
@@ -91,6 +93,11 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PARTNER_NETWORK_STAFF_API!.fetch(new Request(input, init))
         : undefined;
       setPartnerNetworkPlatformFetch(partnerStaffServiceFetch);
+      // ID Finder staff authorization uses its own private service binding and signing key.
+      const idFinderStaffServiceFetch = env.IDFINDER_STAFF_API
+        ? (input: RequestInfo | URL, init?: RequestInit) => env.IDFINDER_STAFF_API!.fetch(new Request(input, init))
+        : undefined;
+      setIdFinderStaffPlatformFetch(idFinderStaffServiceFetch);
 
       // Capture the Worker's native fetch before importing Node-side services.
       // Resend enquiry delivery must not depend on fetch resolution inside the
