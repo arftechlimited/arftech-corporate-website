@@ -133,6 +133,7 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
   app.use("/api/internal/idfinder/staff-metadata", createIdFinderStaffMetadataProxyRouter({
     platformFetch: getIdFinderStaffPlatformFetch(),
     privateKeyPem: process.env.IDFINDER_STAFF_ASSERTION_PRIVATE_KEY,
+    internalServiceSecret: process.env.IDFINDER_INTERNAL_SERVICE_SECRET,
   }));
 
   // The public collection-point directory is read-only and limited to the two official storefront origins.
