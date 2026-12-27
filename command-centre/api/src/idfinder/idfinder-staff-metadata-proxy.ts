@@ -111,6 +111,7 @@ function safeAuthorizationResult(
 export function createIdFinderStaffMetadataProxyRouter(options: {
   platformFetch?: typeof fetch;
   privateKeyPem?: string;
+  internalServiceSecret?: string;
 }) {
   const router = Router();
   router.post("/", requireAuthenticated, async (req: Request, res: ExpressResponse) => {
@@ -121,7 +122,8 @@ export function createIdFinderStaffMetadataProxyRouter(options: {
       return;
     }
     const principal = req.principal;
-    if (!principal || !options.platformFetch || !options.privateKeyPem) {
+    if (!principal || !options.platformFetch || !options.privateKeyPem ||
+        typeof options.internalServiceSecret !== 'string' || options.internalServiceSecret.length < 32) {
       res.status(503).json({ error: "idfinder_staff_proxy_unavailable" });
       return;
     }
@@ -137,6 +139,7 @@ export function createIdFinderStaffMetadataProxyRouter(options: {
         headers: {
           "content-type": "application/json",
           [ASSERTION_HEADER]: assertion,
+          'x-arftech-idfinder-service-secret': options.internalServiceSecret,
         },
         body: JSON.stringify({ ...action, requestId }),
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
