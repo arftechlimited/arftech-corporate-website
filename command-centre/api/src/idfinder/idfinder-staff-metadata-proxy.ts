@@ -123,7 +123,7 @@ export function createIdFinderStaffMetadataProxyRouter(options: {
     }
     const principal = req.principal;
     if (!principal || !options.platformFetch || !options.privateKeyPem ||
-        typeof options.internalServiceSecret !== 'string' || options.internalServiceSecret.length < 32) {
+        typeof options.internalServiceSecret !== 'string' || options.internalServiceSecret.length < 32 || options.internalServiceSecret.length > 512) {
       res.status(503).json({ error: "idfinder_staff_proxy_unavailable" });
       return;
     }
