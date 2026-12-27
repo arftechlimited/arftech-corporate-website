@@ -163,6 +163,21 @@ test("proxy rejects an upstream response that does not match its exact action an
   });
 });
 
+
+test("proxy fails closed when the independent service credential is missing", async () => {
+  const { privateKey } = await generateKeyPair("RS256", { extractable: true });
+  let calls = 0;
+  const router = createIdFinderStaffMetadataProxyRouter({
+    privateKeyPem: await exportPKCS8(privateKey),
+    platformFetch: async () => { calls++; return Response.json({}); },
+  });
+  await withServer(router, staff, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/metadata`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "policy.read" }) });
+    assert.equal(response.status, 503);
+    assert.equal(calls, 0);
+  });
+});
+
 test("proxy fails closed when the signing key or private service binding is missing", async () => {
   let calls = 0;
   const router = createIdFinderStaffMetadataProxyRouter({ platformFetch: async () => { calls++; return Response.json({}); } });
