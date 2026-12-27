@@ -14,6 +14,7 @@ import {
 import type { AuthenticatedPrincipal } from "../security/principal.js";
 
 const customerSubject = "customer-subject-synthetic-001";
+const internalServiceSecret = "synthetic-service-secret-value-with-32-chars-minimum";
 const staff: AuthenticatedPrincipal = {
   subject: "staff-subject-synthetic-001",
   organisationId: "arftech-org-synthetic",
@@ -70,13 +71,15 @@ test("proxy signs verified staff identity and sends only a validated metadata ac
   let calls = 0;
   const router = createIdFinderStaffMetadataProxyRouter({
     privateKeyPem,
+    internalServiceSecret,
     platformFetch: async (input) => {
       calls++;
       const request = new Request(input);
       assert.equal(new URL(request.url).pathname, "/api/internal/idfinder/staff/authorize");
       assert.equal(request.headers.has("cookie"), false);
       assert.equal(request.headers.has("authorization"), false);
-      assert.deepEqual([...request.headers.keys()].sort(), ["content-type", "x-arftech-idfinder-staff-assertion"]);
+      assert.deepEqual([...request.headers.keys()].sort(), ["content-type", "x-arftech-idfinder-service-secret", "x-arftech-idfinder-staff-assertion"]);
+      assert.equal(request.headers.get("x-arftech-idfinder-service-secret"), internalServiceSecret);
       const token = request.headers.get("x-arftech-idfinder-staff-assertion");
       assert.ok(token);
       const { payload } = await jwtVerify(token, await importSPKI(publicKeyPem, "RS256"), {
@@ -119,6 +122,7 @@ test("proxy returns only whitelisted authorization metadata", async () => {
   const { privateKey } = await generateKeyPair("RS256", { extractable: true });
   const router = createIdFinderStaffMetadataProxyRouter({
     privateKeyPem: await exportPKCS8(privateKey),
+    internalServiceSecret,
     platformFetch: async (input) => {
       const request = new Request(input);
       const body = await request.json() as Record<string, unknown>;
