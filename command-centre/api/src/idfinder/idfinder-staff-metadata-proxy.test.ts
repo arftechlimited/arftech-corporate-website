@@ -149,6 +149,7 @@ test("proxy rejects an upstream response that does not match its exact action an
   const { privateKey } = await generateKeyPair("RS256", { extractable: true });
   const router = createIdFinderStaffMetadataProxyRouter({
     privateKeyPem: await exportPKCS8(privateKey),
+    internalServiceSecret,
     platformFetch: async () => Response.json({
       allowed: true,
       action: "workflow_metadata.read",
