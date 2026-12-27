@@ -158,31 +158,20 @@
               copy.append(price);
               const proceed=make("button",{type:"button",class:"identity-service-proceed"},request?"Review request":"Review");
               const review=make("div",{class:"identity-service-review",hidden:""});
-              const consentId="identity-consent-"+key+"-"+codes.join("-").replace(/[^a-z0-9-]/gi,"");
-              const consent=make("input",{type:"checkbox",id:consentId});
-              const consentLabel=make("label",{for:consentId},"I confirm I am the identity holder and, if this service is activated, I authorise ARFTECH to securely process only the information required for this service.");
-              const fee=make("p",{class:"identity-service-fee"},"Fee confirmation will appear after the live provider price is confirmed.");
-              const confirm=make("button",{type:"button",class:"identity-service-confirm",disabled:""},"Confirm consent");
-              const note=make("p",{class:"identity-service-note","aria-live":"polite",hidden:""});
-              review.append(consentLabel,fee,confirm);
-              consent.addEventListener("change",()=>{confirm.disabled=!consent.checked||item.dataset.priceConfirmed!=="true";});
+              const fee=make("p",{class:"identity-service-fee","aria-live":"polite"},"Service availability is being checked.");
+              const note=make("p",{class:"identity-service-note"},"This service is not enabled for customer requests yet. Do not enter or send your NIN or BVN. No identity details are collected and no payment can be made here.");
+              review.append(fee,note);
+              proceed.textContent="View status";
               proceed.addEventListener("click",()=>{
                 review.hidden=!review.hidden;
                 if(!review.hidden){
                   const price=Number(item.dataset.providerPrice);
-                  fee.textContent=item.dataset.priceConfirmed==="true"?"Provider catalogue price: ₦"+price.toLocaleString("en-NG")+". This is not a guaranteed final charge. Provider charge confirmation and transaction safeguards are required before activation. No charge will be made at this stage.":"A single provider catalogue price is not available. You cannot proceed yet.";
-                  consent.checked=false;confirm.disabled=true;
-                  note.hidden=true;
+                  fee.textContent=item.dataset.priceConfirmed==="true"
+                    ?"Provider catalogue reference: ₦"+price.toLocaleString("en-NG")+". This is not ARFTECH's confirmed customer price. The service remains unavailable until eligibility, final pricing and the complete processing workflow are approved."
+                    :"Provider price or account eligibility is not confirmed. This service remains unavailable.";
                 }
               });
-              confirm.addEventListener("click",()=>{
-                if(!consent.checked||item.dataset.priceConfirmed!=="true")return;
-                note.textContent="Consent preview confirmed for this screen only. It has not been submitted or stored. Identity submission, provider processing and wallet deductions are still disabled; no identity details were collected and no charge was made.";
-                note.hidden=false;
-                confirm.disabled=true;
-                confirm.textContent="Preview confirmed — activation disabled";
-              });
-              item.append(copy,proceed,review,note);item.dataset.priceCodes=codes.join(",");list.append(item);
+              item.append(copy,proceed,review);item.dataset.priceCodes=codes.join(",");list.append(item);
             });
             section.append(list);d.append(section);
           };
