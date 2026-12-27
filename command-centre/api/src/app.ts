@@ -26,6 +26,8 @@ import { createNotificationRouter } from "./notifications/routes.js";
 import { evaluateProductionReadiness } from "./operations/production-readiness.js";
 import { capturePaystackWebhookRawBody } from "./store-guest-checkout/paystack-security.js";
 import type { NotificationRepository } from "./notifications/contracts.js";
+import { createIdFinderStaffMetadataProxyRouter } from "./idfinder/idfinder-staff-metadata-proxy.js";
+import { getIdFinderStaffPlatformFetch } from "./runtime-bindings.js";
 import { CreateStaffProfileSchema, CreateLeaveRequestSchema, StaffListSchema, LeaveRequestListSchema, LeaveStatusSchema, AttendanceListSchema, AttendanceRecordSchema, AnnouncementListSchema, AnnouncementSchema, CreateAnnouncementSchema, LifecycleCaseListSchema, LifecycleCaseSchema, CreateLifecycleCaseSchema, CreateLifecycleTaskSchema, UpdateLifecycleTaskSchema, LifecycleTaskSchema, type HrRepository } from "./hr/contracts.js";
 
 export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, overviewProvider?: ExecutiveOverviewProvider, projectRepository?: ProjectRepository, taskRepository?: TaskRepository, crmRepository?: CrmRepository, approvalRepository?: ApprovalRepository, financeRepository?: FinanceRepository, hrRepository?: HrRepository, partnershipRepository?: PartnershipRepository, contractRepository?: ContractRepository, readinessCheck?: () => Promise<boolean>, notificationRepository?: NotificationRepository, sessionAuthentication?: RequestHandler, authenticationRouter?: RequestHandler, userAdministrationRouter?: RequestHandler, auditAdministrationRouter?: RequestHandler, invitationAdministrationRouter?: RequestHandler, catalogueRouter?: RequestHandler, publicCatalogueRouter?: RequestHandler, quotationRouter?: RequestHandler, orderRouter?: RequestHandler, servicePricingRouter?: RequestHandler, internalPricingRouter?: RequestHandler, storeFulfilmentRouter?: RequestHandler, stockReservationRouter?: RequestHandler, guestStoreCheckoutRouter?: RequestHandler, providerAccountsRouter?: RequestHandler, supplierCatalogueRouter?: RequestHandler, airtimeDataPricingRouter?: RequestHandler, internalAirtimeDataPricingRouter?: RequestHandler, customerShippingAddressesRouter?: RequestHandler, arewaReadinessRouter?: RequestHandler, promotionalAdminRouter?: RequestHandler, publicPromotionalRouter?: RequestHandler) {
@@ -125,6 +127,13 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
 
   // Cookie-backed sessions are injected only when a trusted principal resolver is configured.
   if (sessionAuthentication) app.use("/api", sessionAuthentication);
+
+  // Private metadata-only ID Finder staff support. The Platform API independently
+  // verifies the short-lived assertion and enforces grants, scope, and consent.
+  app.use("/api/internal/idfinder/staff-metadata", createIdFinderStaffMetadataProxyRouter({
+    platformFetch: getIdFinderStaffPlatformFetch(),
+    privateKeyPem: process.env.IDFINDER_STAFF_ASSERTION_PRIVATE_KEY,
+  }));
 
   // The public collection-point directory is read-only and limited to the two official storefront origins.
   app.use("/api/store/collection-points", cors({
