@@ -76,6 +76,7 @@ test("proxy signs verified staff identity and sends only a validated metadata ac
       calls++;
       const request = new Request(input);
       assert.equal(new URL(request.url).pathname, "/api/internal/idfinder/staff/authorize");
+      assert.equal(request.redirect, "error");
       assert.equal(request.headers.has("cookie"), false);
       assert.equal(request.headers.has("authorization"), false);
       assert.deepEqual([...request.headers.keys()].sort(), ["content-type", "x-arftech-idfinder-service-secret", "x-arftech-idfinder-staff-assertion"]);
