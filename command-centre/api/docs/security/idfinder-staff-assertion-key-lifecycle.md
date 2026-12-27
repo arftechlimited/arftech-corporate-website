@@ -12,6 +12,7 @@ This is a dedicated RS256 keypair used only for Command Centre staff metadata au
 - Assertion lifetime: 45 seconds
 - Command Centre holds the PKCS#8 private key as the Cloudflare secret `IDFINDER_STAFF_ASSERTION_PRIVATE_KEY`.
 - Platform API holds the SubjectPublicKeyInfo public key as the Cloudflare secret `IDFINDER_STAFF_ASSERTION_PUBLIC_KEY`.
+- Both Workers hold the same independently generated 256-bit-or-stronger random value as `IDFINDER_INTERNAL_SERVICE_SECRET`; it is sent only in the dedicated service-binding request header and compared in constant time by Platform API.
 
 Never reuse the Partner Network key, the ID Finder provider API key, webhook encryption key, OAuth keys, or any customer credential. Never commit PEM content, pass it in a ticket/chat, add it to CI logs, or put it in a Wrangler vars block.
 
@@ -36,12 +37,13 @@ The private PEM must be PKCS#8 (`BEGIN PRIVATE KEY`); the public PEM must be SPK
 Only after both draft PRs have passed review and a separate release approval exists:
 
 1. Confirm the target Worker names and production environment from Cloudflare; do not rely on preview environments.
-2. Add `IDFINDER_STAFF_ASSERTION_PUBLIC_KEY` as a secret to `arftech-platform-api`.
-3. Add `IDFINDER_STAFF_ASSERTION_PRIVATE_KEY` as a secret to `arftech-command-centre-native`.
-4. Confirm only secret binding names and presence; never retrieve or print values.
-5. Configure the dedicated `IDFINDER_STAFF_API` service binding from `arftech-command-centre-native` to `arftech-platform-api` through the reviewed production deployment configuration.
-6. Deploy only through the approved release process, then run the synthetic end-to-end verification below.
-7. Delete local private-key copies after secure transfer and follow the organization's approved backup/retention procedure.
+2. Add `IDFINDER_STAFF_ASSERTION_PUBLIC_KEY` and `IDFINDER_INTERNAL_SERVICE_SECRET` as secrets to `arftech-platform-api`.
+3. Add `IDFINDER_STAFF_ASSERTION_PRIVATE_KEY` and the identical `IDFINDER_INTERNAL_SERVICE_SECRET` as secrets to `arftech-command-centre-native`.
+4. Generate the service credential independently using a cryptographically secure random generator; never reuse the JWT keypair or provider API key.
+5. Confirm only secret binding names and presence; never retrieve or print values.
+6. Configure the dedicated `IDFINDER_STAFF_API` service binding from `arftech-command-centre-native` to `arftech-platform-api` through the reviewed production deployment configuration.
+7. Deploy only through the approved release process, then run the synthetic end-to-end verification below.
+8. Delete local private-key and service-secret staging copies after secure transfer and follow the organization's approved backup/retention procedure.
 
 A missing key or service binding must keep the proxy unavailable (503); do not weaken fail-closed behavior to make a test pass.
 
@@ -71,7 +73,7 @@ Use only synthetic staff/customer identifiers and a disposable or explicitly app
 - missing, expired, revoked, cross-organisation, or customer-mismatched grant is denied;
 - missing or revoked consent blocks workflow metadata; consent support returns only active/inactive metadata;
 - audit failure rolls back authorization and does not return an allow decision;
-- the Platform API route is reachable on the public Worker, but requests without a valid short-lived staff assertion are rejected; network-level isolation is not currently established;
+- the Platform API route is reachable on the public Worker, but requests without both the dedicated service credential and a valid short-lived staff assertion are rejected; network-level isolation is not currently established;
 - no request, response, log, or audit row contains NIN/BVN values, provider payloads, photos, signatures, or credentials.
 
 Do not use live NIN/BVN records or call the provider for this verification.
