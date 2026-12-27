@@ -104,9 +104,9 @@ function safeAuthorizationResult(
 }
 
 /**
- * Private, metadata-only proxy. Keep unmounted until the matching Platform API
- * authorization endpoint and the dedicated signing key are independently
- * configured. No provider operation or identity value is accepted or returned.
+ * Authenticated, metadata-only proxy. It fails closed unless the Platform API
+ * service binding, dedicated signing key, and independent service credential
+ * are configured. No provider operation or identity value is accepted or returned.
  */
 export function createIdFinderStaffMetadataProxyRouter(options: {
   platformFetch?: typeof fetch;
