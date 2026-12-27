@@ -142,6 +142,7 @@ export function createIdFinderStaffMetadataProxyRouter(options: {
           'x-arftech-idfinder-service-secret': options.internalServiceSecret,
         },
         body: JSON.stringify({ ...action, requestId }),
+        redirect: "error",
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       }));
       const payload = await readBoundedJson(upstream);
