@@ -53,6 +53,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "OIDC_TRANSACTION_ENCRYPTION_KEY",
         "PARTNER_STAFF_ASSERTION_PRIVATE_KEY",
         "IDFINDER_STAFF_ASSERTION_PRIVATE_KEY",
+        "IDFINDER_INTERNAL_SERVICE_SECRET",
         "RUNTIME_DIAGNOSTICS",
         "EMAIL_FROM",
         "RESEND_API_KEY",
