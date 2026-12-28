@@ -5,6 +5,7 @@ if (root) {
   const noticeNode = root.querySelector("#idfinder-notice");
   const historyNode = root.querySelector("#idfinder-history");
   const refreshButton = root.querySelector("#idfinder-refresh");
+  const policyPanel = root.querySelector("#idfinder-policy");
 
   function money(kobo, currency = "NGN") {
     const amount = Number(kobo);
@@ -56,7 +57,7 @@ if (root) {
       }
       const requestId = request.requestId || request.request_id;
       card.append(element("p", "", "Request reference: " + String(requestId || "Available in support records")));
-      if (request.state === "succeeded" && requestId && ["nin", "bvn"].includes(request.service)) {
+      if ((request.status === "succeeded" || request.state === "succeeded") && requestId && ["nin", "bvn"].includes(request.service)) {
         const resultButton = element("button", "signout", "View secure result");
         resultButton.type = "button";
         resultButton.addEventListener("click", async () => {
@@ -90,6 +91,66 @@ if (root) {
       historyNode.append(card);
     }
   }
+
+  function renderConsentControls(consents) {
+    root.querySelector("#idfinder-consent-controls")?.remove();
+    if (!consents?.nin?.policyReleased || !consents?.bvn?.policyReleased) return;
+    const panel = element("div", "dash-stat");
+    panel.id = "idfinder-consent-controls";
+    panel.append(element("strong", "", "Your identity-service consent"));
+    panel.append(element("p", "account-legal", "Consent is optional and applies separately to NIN and BVN verification. It does not submit an identity request or authorize a wallet charge."));
+    for (const service of ["nin", "bvn"]) {
+      const current = consents[service];
+      const row = element("div", "account-order");
+      const heading = element("strong", "", service.toUpperCase() + " verification");
+      row.append(heading);
+      const status = element("p", "account-legal", current.consent?.active ? "Consent is active for the published notice." : "No active consent.");
+      row.append(status);
+      const action = element("button", "signout", current.consent?.active ? "Withdraw consent" : "I have read the notice and consent");
+      action.type = "button";
+      const confirmation = document.createElement("input");
+      confirmation.type = "checkbox";
+      confirmation.id = "idfinder-consent-confirm-" + service;
+      confirmation.disabled = Boolean(current.consent?.active);
+      const label = element("label", "account-legal", "I have read the identity verification notice and agree to this service processing my submitted information.");
+      label.htmlFor = confirmation.id;
+      if (!current.consent?.active) row.append(confirmation, label);
+      action.disabled = !current.consent?.active;
+      action.addEventListener("click", async () => {
+        if (!current.consent?.active && !confirmation.checked) {
+          status.textContent = "Please confirm that you have read and agree to the notice.";
+          return;
+        }
+        action.disabled = true;
+        status.textContent = current.consent?.active ? "Withdrawing consent…" : "Recording your consent…";
+        try {
+          await window.arftechIdFinderRequest("/api/customer/idfinder/consent", {
+            method: current.consent?.active ? "DELETE" : "POST",
+            body: current.consent?.active
+              ? { service }
+              : {
+                  service,
+                  purpose: "identity_verification",
+                  policyVersion: current.policyVersion,
+                  noticeSha256: current.noticeSha256,
+                  explicitConsent: true,
+                },
+          });
+          await load();
+        } catch (error) {
+          status.textContent = "Your consent change could not be saved. Please refresh and try again.";
+          action.disabled = false;
+        }
+      });
+      if (!current.consent?.active) {
+        confirmation.addEventListener("change", () => { action.disabled = !confirmation.checked; });
+      }
+      row.append(action);
+      panel.append(row);
+    }
+    policyPanel.append(panel);
+  }
+
   async function load() {
     if (typeof window.arftechIdFinderRequest !== "function") {
       policyStatus.textContent = "Secure customer session is not ready. Reopen this account after signing in.";
@@ -107,6 +168,7 @@ if (root) {
       renderCatalogue(catalogue);
       renderHistory(history);
       const released = ninConsent?.policyReleased === true && bvnConsent?.policyReleased === true;
+      renderConsentControls({ nin: ninConsent, bvn: bvnConsent });
       policyStatus.textContent = released
         ? "The consent notice is published. Customer request submission remains separately controlled."
         : "Consent policy is pending final review. Customer consent and live submissions are disabled.";

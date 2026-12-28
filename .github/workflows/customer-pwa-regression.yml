@@ -11,6 +11,8 @@ on:
       - "manifest.webmanifest"
       - "tests/standard-theme-android-pwa.test.js"
       - "account-live-20261203a.js"
+      - "idfinder-customer-portal.js"
+      - ".github/workflows/customer-pwa-regression.yml"
       - "customer-notifications.css"
       - "tests/customer-notifications.test.js"
       - ".github/workflows/customer-pwa-regression.yml"
@@ -39,5 +41,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Validate ID Finder customer portal JavaScript
+        run: node --check idfinder-customer-portal.js
       - name: Run PWA regression tests
         run: node --test tests/standard-theme-android-pwa.test.js tests/customer-notifications.test.js
