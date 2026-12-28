@@ -582,7 +582,7 @@ test("identity supplier-cost publishing resolves its independent 0% category and
       body: JSON.stringify({ providerCostKobo: 10000 }),
     });
     assert.equal(response.status, 200);
-    const body = await response.json() as { providerCostKobo: number; markupPercent: number; customerPriceKobo: number };
+    const body = await response.json() as { id: string; serviceCode: string; providerCostKobo: number; markupPercent: number; customerPriceKobo: number; version: number; status: string };
     assert.equal(body.providerCostKobo, 10000);
     assert.equal(body.markupPercent, 0);
     assert.equal(body.customerPriceKobo, 10000);
