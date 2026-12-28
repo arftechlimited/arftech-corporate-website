@@ -257,12 +257,16 @@ export function createIdFinderGrantProposalRouter(db?: TransactionalDatabase) {
         return res.status(502).json({ error: "idfinder_platform_grant_creation_unconfirmed", proposalId: proposal.id });
       }
       await db.transaction(async (tx) => {
-        await tx.query(
+        const finalized = await tx.query(
           `UPDATE idfinder_staff_grant_proposals
               SET status='approved',platform_grant_id=$2::uuid,decided_at=now(),last_error_code=NULL
-            WHERE id=$1::uuid AND status='processing' AND approver_subject=$3`,
+            WHERE id=$1::uuid AND status='processing' AND approver_subject=$3
+            RETURNING id`,
           [proposal.id, result.grantId, approver.subject],
         );
+        if (finalized.rows.length !== 1) {
+          throw new Error("idfinder_proposal_finalize_conflict");
+        }
         await tx.query(
           `INSERT INTO idfinder_staff_grant_proposal_events
            (proposal_id,event_type,actor_subject,event_payload)
