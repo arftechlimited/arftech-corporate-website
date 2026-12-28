@@ -582,12 +582,38 @@ test("identity supplier-cost publishing resolves its independent 0% category and
       body: JSON.stringify({ providerCostKobo: 10000 }),
     });
     assert.equal(response.status, 200);
-    const body = await response.json() as { providerCostKobo: number; markupPercent: number; customerPriceKobo: number };
+    const body = await response.json() as { id: string; serviceCode: string; providerCostKobo: number; markupPercent: number; customerPriceKobo: number; version: number; status: string };
     assert.equal(body.providerCostKobo, 10000);
     assert.equal(body.markupPercent, 0);
     assert.equal(body.customerPriceKobo, 10000);
     assert.match(statements[0]!, /JOIN digital_service_categories c ON c.category_code=s.category_code/);
     assert.equal(values.find((v, i) => statements[i]?.includes("INSERT INTO digital_service_price_versions"))?.[2], 10000);
+  });
+});
+
+test("ID Finder identity category markup rounds customer price up to the next kobo", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("SELECT s.service_code, s.category_code, c.markup_percent")) {
+          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "BVN_VERIFICATION", markup_percent: "20" }] };
+        }
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 1 }] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION/cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 10001 }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { id: string; serviceCode: string; providerCostKobo: number; markupPercent: number; customerPriceKobo: number; version: number; status: string };
+    assert.deepEqual(body, {
+      id: body.id, serviceCode: "BVN_VERIFICATION", providerCostKobo: 10001,
+      markupPercent: 20, customerPriceKobo: 12002, version: 1, status: "published",
+    });
   });
 });
 
