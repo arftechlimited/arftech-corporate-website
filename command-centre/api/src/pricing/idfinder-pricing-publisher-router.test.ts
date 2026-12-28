@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { generateKeyPairSync, verify } from "node:crypto";
+import express from "express";
+import test from "node:test";
+import { createInternalIdFinderPricingRouter } from "./idfinder-pricing-publisher-router.js";
+
+const hash = "b".repeat(64);
+const row = {
+  operation_code: "NIN_VERIFICATION",
+  display_name: "NIN Verification",
+  provider_code: "nin",
+  provider_mapping_version: "v1",
+  supplier_cost_kobo: "12500",
+  customer_price_kobo: "15000",
+  price_version: "1",
+  markup_approved_at: "2026-12-28T10:00:00.000Z",
+  markup_approval_sha256: hash,
+  supplier_cost_evidence_sha256: hash,
+  provider_evidence_sha256: hash,
+};
+
+async function withServer(router: express.Router, run: (baseUrl: string) => Promise<void>) {
+  const app = express();
+  app.use(router);
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("test_server_address_unavailable");
+  try {
+    await run(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+}
+
+test("dedicated publisher rejects missing or incorrect credentials before database access", async () => {
+  let databaseCalls = 0;
+  const db = {
+    async query<Row = Record<string, unknown>>() { databaseCalls += 1; return { rows: [] as Row[] }; },
+    async transaction<T>() { databaseCalls += 1; throw new Error("must_not_run"); }
+  };
+  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", "not-used"), async base => {
+    const response = await fetch(base, { headers: { "x-arftech-pricing-key": "wrong" } });
+    assert.equal(response.status, 401);
+  });
+  assert.equal(databaseCalls, 0);
+});
+
+test("publisher fails closed when its dedicated signing key is not configured", async () => {
+  const db = {
+    async query<Row = Record<string, unknown>>() { return { rows: [] as Row[] }; },
+    async transaction<T>() { throw new Error("must_not_run"); }
+  };
+  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", undefined), async base => {
+    const response = await fetch(base, { headers: { "x-arftech-idfinder-pricing-key": "dedicated-secret" } });
+    assert.equal(response.status, 503);
+  });
+});
+
+test("publisher signs only eligible operation rows and advances the persistent sequence", async () => {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+  let sequenceUpdates = 0;
+  const db = {
+    async query<Row = Record<string, unknown>>() { return { rows: [] as Row[] }; },
+    async transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>) {
+      return work({
+        async query<Row = Record<string, unknown>>(sql: string) {
+          if (sql.includes("SELECT operation_code")) return { rows: [row] as Row[] };
+          if (sql.includes("UPDATE idfinder_tariff_snapshot_sequence")) {
+            sequenceUpdates += 1;
+            return { rows: [{ sequence: "7" }] as Row[] };
+          }
+          throw new Error("unexpected_query");
+        }
+      });
+    }
+  };
+  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", privateKeyPem), async base => {
+    const response = await fetch(base, { headers: { "x-arftech-idfinder-pricing-key": "dedicated-secret" } });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { snapshot: string };
+    const [header, payload, signature] = body.snapshot.split(".");
+    assert.ok(header && payload && signature);
+    assert.equal(verify(null, Buffer.from(`${header}.${payload}`), publicKeyPem, Buffer.from(signature, "base64url")), true);
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    assert.equal(claims.sequence, 7);
+    assert.deepEqual(Object.keys(claims.tariffs), ["NIN_VERIFICATION"]);
+  });
+  assert.equal(sequenceUpdates, 1);
+});
+
+test("publisher returns unavailable and does not allocate a sequence without approved rows", async () => {
+  let sequenceUpdates = 0;
+  const db = {
+    async query<Row = Record<string, unknown>>() { return { rows: [] as Row[] }; },
+    async transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>) {
+      return work({
+        async query<Row = Record<string, unknown>>(sql: string) {
+          if (sql.includes("SELECT operation_code")) return { rows: [] as Row[] };
+          if (sql.includes("UPDATE idfinder_tariff_snapshot_sequence")) sequenceUpdates += 1;
+          return { rows: [] as Row[] };
+        }
+      });
+    }
+  };
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", privateKeyPem), async base => {
+    const response = await fetch(base, { headers: { "x-arftech-idfinder-pricing-key": "dedicated-secret" } });
+    assert.equal(response.status, 503);
+  });
+  assert.equal(sequenceUpdates, 0);
+});
