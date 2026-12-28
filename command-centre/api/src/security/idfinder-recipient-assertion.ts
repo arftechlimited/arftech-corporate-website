@@ -70,8 +70,8 @@ export async function createIdFinderRecipientEligibilityAssertion(input: {
   // LIMIT 2 lets us distinguish one exact eligible directory record from
   // missing or ambiguous records without exposing any profile information.
   if (result.rows.length !== 1 ||
-      result.rows[0].subject !== recipientSubject ||
-      result.rows[0].organisation_id !== organisationId) {
+      result.rows[0]?.subject !== recipientSubject ||
+      result.rows[0]?.organisation_id !== organisationId) {
     return null;
   }
 
