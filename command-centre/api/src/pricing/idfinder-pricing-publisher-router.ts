@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
 import { createSignedIdFinderTariffSnapshot, type ApprovedIdFinderTariff } from "./idfinder-tariff-snapshot.js";
 
@@ -29,11 +29,17 @@ interface PublisherRow {
   supplier_cost_evidence_sha256: string;
   provider_evidence_sha256: string;
 }
+interface SnapshotStateRow {
+  last_sequence: number | string;
+  current_tariff_hash: string | null;
+  current_compact_jws: string | null;
+  current_snapshot_expires_at: Date | string | null;
+}
 
 /**
- * Dedicated server-to-server feed. It returns only a signed snapshot of
- * operation rows whose individual provider, cost, markup and publication
- * gates are complete. No generic pricing-feed fallback is permitted.
+ * Dedicated server-to-server feed. Identical approved tariff state reuses the
+ * persisted signed snapshot; only a changed/near-expiry snapshot consumes a
+ * new database sequence. No generic pricing-feed fallback is permitted.
  */
 export function createInternalIdFinderPricingRouter(
   db: IdFinderPublisherDatabase | undefined,
@@ -87,21 +93,46 @@ export function createInternalIdFinderPricingRouter(
           supplierCostEvidenceHash: row.supplier_cost_evidence_sha256,
           providerReadinessEvidenceHash: row.provider_evidence_sha256,
         }));
-        const sequenceResult = await tx.query<{ sequence: number | string }>(
-          `UPDATE idfinder_tariff_snapshot_sequence
-           SET last_sequence = last_sequence + 1, updated_at = now()
+        const tariffHash = createHash("sha256").update(JSON.stringify(tariffs)).digest("hex");
+        const stateResult = await tx.query<SnapshotStateRow>(
+          `SELECT last_sequence, current_tariff_hash, current_compact_jws, current_snapshot_expires_at
+           FROM idfinder_tariff_snapshot_sequence
            WHERE singleton = true
-           RETURNING last_sequence AS sequence`,
+           FOR UPDATE`,
         );
-        const rawSequence = sequenceResult.rows[0]?.sequence;
-        const sequence = typeof rawSequence === "number" ? rawSequence : Number(rawSequence);
-        if (!Number.isSafeInteger(sequence) || sequence < 1) {
+        const state = stateResult.rows[0];
+        if (!state) throw new Error("idfinder_snapshot_sequence_unavailable");
+        const expiry = state.current_snapshot_expires_at
+          ? new Date(state.current_snapshot_expires_at).getTime() : 0;
+        if (state.current_tariff_hash === tariffHash && state.current_compact_jws
+            && Number.isFinite(expiry) && expiry > Date.now() + 10 * 60 * 1000) {
+          return state.current_compact_jws;
+        }
+        const rawSequence = state.last_sequence;
+        const previousSequence = typeof rawSequence === "number" ? rawSequence : Number(rawSequence);
+        if (!Number.isSafeInteger(previousSequence) || previousSequence < 0 || previousSequence >= Number.MAX_SAFE_INTEGER) {
           throw new Error("idfinder_snapshot_sequence_unavailable");
         }
-        return createSignedIdFinderTariffSnapshot(tariffs, {
+        const sequence = previousSequence + 1;
+        const signed = createSignedIdFinderTariffSnapshot(tariffs, {
           privateKeyPem: signingPrivateKeyPem,
           sequence,
-        }).compactJws;
+        });
+        const exp = signed.payload.exp;
+        const snapshotId = signed.payload.snapshotId;
+        if (typeof exp !== "number" || typeof snapshotId !== "string") {
+          throw new Error("idfinder_snapshot_claims_invalid");
+        }
+        const saved = await tx.query(
+          `UPDATE idfinder_tariff_snapshot_sequence
+           SET last_sequence = $1, current_tariff_hash = $2, current_compact_jws = $3,
+               current_snapshot_expires_at = to_timestamp($4), updated_at = now()
+           WHERE singleton = true
+           RETURNING last_sequence`,
+          [sequence, tariffHash, signed.compactJws, exp],
+        );
+        if (saved.rows.length !== 1) throw new Error("idfinder_snapshot_persist_failed");
+        return signed.compactJws;
       });
       return res.status(200).json({ snapshot: compactJws, contentType: "application/jose" });
     } catch {
