@@ -204,10 +204,23 @@ export function createIdFinderGrantProposalRouter(db?: TransactionalDatabase) {
       );
       const requesterRow = requesterResult.rows.length === 1 ? requesterResult.rows[0] : undefined;
       if (!requesterRow || requesterRow.organisation_id !== proposal.organisation_id) {
-        await db.query(
-          `UPDATE idfinder_staff_grant_proposals SET status='failed',decided_at=now(),last_error_code='requester_no_longer_active' WHERE id=$1::uuid AND status='processing'`,
-          [proposal.id],
-        );
+        await db.transaction(async (tx) => {
+          const failed = await tx.query(
+            `UPDATE idfinder_staff_grant_proposals
+                SET status='failed',decided_at=now(),last_error_code='requester_no_longer_active'
+              WHERE id=$1::uuid AND status='processing'
+              RETURNING id`,
+            [proposal.id],
+          );
+          if (failed.rows.length === 1) {
+            await tx.query(
+              `INSERT INTO idfinder_staff_grant_proposal_events
+               (proposal_id,event_type,actor_subject,event_payload)
+               VALUES ($1::uuid,'failed',$2,$3::jsonb)`,
+              [proposal.id, approver.subject, JSON.stringify({ errorCode: "requester_no_longer_active" })],
+            );
+          }
+        });
         return res.status(409).json({ error: "proposal_requester_no_longer_active_super_admin" });
       }
       const requesterPrincipal: AuthenticatedPrincipal = {
@@ -229,10 +242,23 @@ export function createIdFinderGrantProposalRouter(db?: TransactionalDatabase) {
         grantPayloadSha256: proposal.grant_payload_sha256, privateKeyPem: recipientPrivateKey,
       });
       if (!requesterAssertion || !approverAssertion || !recipientAssertion) {
-        await db.query(
-          `UPDATE idfinder_staff_grant_proposals SET status='failed',decided_at=now(),last_error_code='assertion_issuance_failed' WHERE id=$1::uuid AND status='processing'`,
-          [proposal.id],
-        );
+        await db.transaction(async (tx) => {
+          const failed = await tx.query(
+            `UPDATE idfinder_staff_grant_proposals
+                SET status='failed',decided_at=now(),last_error_code='assertion_issuance_failed'
+              WHERE id=$1::uuid AND status='processing'
+              RETURNING id`,
+            [proposal.id],
+          );
+          if (failed.rows.length === 1) {
+            await tx.query(
+              `INSERT INTO idfinder_staff_grant_proposal_events
+               (proposal_id,event_type,actor_subject,event_payload)
+               VALUES ($1::uuid,'failed',$2,$3::jsonb)`,
+              [proposal.id, approver.subject, JSON.stringify({ errorCode: "assertion_issuance_failed" })],
+            );
+          }
+        });
         return res.status(409).json({ error: "idfinder_grant_assertion_issuance_failed" });
       }
 
