@@ -332,6 +332,21 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
   <p class="account-legal">Never email your password, one-time code, BVN or NIN.</p>
 </div>
 </section>
+<section class="dash-section" id="idfinder-customer">
+  <div class="dash-section-head"><div><h2>Identity verification</h2><p class="account-legal">NIN and BVN services from ARFTECH. Identity information is sensitive and must only be submitted by its owner or an authorised representative.</p></div><button id="idfinder-refresh" class="signout" type="button">Refresh</button></div>
+  <div id="idfinder-catalogue" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading approved verification services…</p></div></div>
+  <div id="idfinder-policy" class="dash-stat" style="margin-top:14px">
+    <strong>Customer submissions are not yet open</strong>
+    <p class="account-legal">We are completing the provider, privacy and secure billing release checks. No identity number can be submitted or charged through this section at this time.</p>
+    <p id="idfinder-policy-status" class="account-note" role="status" aria-live="polite">Checking current consent policy…</p>
+    <details style="margin-top:12px"><summary>Read the identity verification notice</summary><pre id="idfinder-notice" style="white-space:pre-wrap;font:inherit;line-height:1.6;color:var(--dash-muted)">Loading notice…</pre></details>
+  </div>
+  <div class="dash-section" style="margin-top:22px">
+    <div class="dash-section-head"><h3>My identity service requests</h3></div>
+    <div id="idfinder-history" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading your request history…</p></div></div>
+  </div>
+  <p class="account-legal">Never share your BVN, NIN, password or one-time code with support staff. Request history is private to your signed-in account.</p>
+</section>
 <section class="dash-section" id="wallet">
 <div class="dash-stats" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
 <div class="dash-stat"><span>Available balance</span><strong id="wallet-balance">₦—</strong><small id="wallet-status">Checking secure wallet service…</small></div>
