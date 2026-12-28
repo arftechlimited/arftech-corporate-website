@@ -1,5 +1,6 @@
 let customerAddressPlatformFetch: typeof fetch | undefined;
 let partnerNetworkPlatformFetch: typeof fetch | undefined;
+let idFinderStaffPlatformFetch: typeof fetch | undefined;
 let publicEnquiryFetch: typeof fetch | undefined;
 
 export function setCustomerAddressPlatformFetch(fetcher: typeof fetch | undefined): void {
@@ -18,6 +19,16 @@ export function setPartnerNetworkPlatformFetch(fetcher: typeof fetch | undefined
 
 export function getPartnerNetworkPlatformFetch(): typeof fetch | undefined {
   return partnerNetworkPlatformFetch;
+}
+
+/** Dedicated private service-binding client for ID Finder staff administration.
+ * Never fall back to the general customer Platform API or Partner Network binding. */
+export function setIdFinderStaffPlatformFetch(fetcher: typeof fetch | undefined): void {
+  idFinderStaffPlatformFetch = fetcher;
+}
+
+export function getIdFinderStaffPlatformFetch(): typeof fetch | undefined {
+  return idFinderStaffPlatformFetch;
 }
 
 /**
