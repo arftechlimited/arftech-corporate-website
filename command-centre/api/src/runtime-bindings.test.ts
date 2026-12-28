@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createCommandCentreUnavailableResponse, getCustomerAddressPlatformFetch, getPartnerNetworkPlatformFetch, getPublicEnquiryFetch, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, getCustomerAddressPlatformFetch, getPartnerNetworkPlatformFetch, getIdFinderStaffPlatformFetch, getPublicEnquiryFetch, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setIdFinderStaffPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 test("stores and returns the Worker-native public enquiry fetch implementation", () => {
   const workerFetch: typeof fetch = async () => new Response("worker-native");
@@ -26,6 +26,27 @@ test("keeps the Partner Network platform service binding explicit and independen
   assert.equal(getCustomerAddressPlatformFetch(), customerFetch);
 
   setCustomerAddressPlatformFetch(undefined);
+});
+
+test("keeps the ID Finder staff service binding isolated from customer and Partner Network APIs", () => {
+  const idFinderFetch: typeof fetch = async () => new Response("idfinder-staff");
+  const customerFetch: typeof fetch = async () => new Response("customer-platform");
+  const partnerFetch: typeof fetch = async () => new Response("partner-platform");
+
+  setCustomerAddressPlatformFetch(customerFetch);
+  setPartnerNetworkPlatformFetch(partnerFetch);
+  setIdFinderStaffPlatformFetch(idFinderFetch);
+
+  assert.equal(getIdFinderStaffPlatformFetch(), idFinderFetch);
+  assert.notEqual(getIdFinderStaffPlatformFetch(), getCustomerAddressPlatformFetch());
+  assert.notEqual(getIdFinderStaffPlatformFetch(), getPartnerNetworkPlatformFetch());
+
+  setIdFinderStaffPlatformFetch(undefined);
+  assert.equal(getIdFinderStaffPlatformFetch(), undefined);
+  assert.equal(getCustomerAddressPlatformFetch(), customerFetch);
+  assert.equal(getPartnerNetworkPlatformFetch(), partnerFetch);
+  setCustomerAddressPlatformFetch(undefined);
+  setPartnerNetworkPlatformFetch(undefined);
 });
 
 test("Command Centre unavailable response never exposes runtime diagnostics", async () => {
