@@ -32,15 +32,19 @@ export async function createIdFinderRecipientEligibilityAssertion(input: {
   recipientSubject: string;
   organisationId: string;
   requestedBySubject: string;
+  proposalId: string;
+  grantPayloadSha256: string;
   privateKeyPem: string | undefined;
   now?: number;
 }): Promise<string | null> {
-  const { db, recipientSubject, requestedBySubject, privateKeyPem } = input;
+  const { db, recipientSubject, requestedBySubject, proposalId, grantPayloadSha256, privateKeyPem } = input;
   const organisationId = typeof input.organisationId === "string" ? input.organisationId.toLowerCase() : input.organisationId;
   if (!db || typeof db.query !== "function" ||
       !validText(recipientSubject, 255) ||
       !validText(organisationId, 36) || !UUID.test(organisationId) ||
       !validText(requestedBySubject, 255) ||
+      !validText(proposalId, 36) || !UUID.test(proposalId) ||
+      typeof grantPayloadSha256 !== "string" || !/^[0-9a-f]{64}$/.test(grantPayloadSha256) ||
       recipientSubject === requestedBySubject ||
       typeof privateKeyPem !== "string" || !privateKeyPem.includes("BEGIN PRIVATE KEY")) {
     return null;
@@ -84,6 +88,8 @@ export async function createIdFinderRecipientEligibilityAssertion(input: {
       purpose: IDFINDER_RECIPIENT_ASSERTION_PURPOSE,
       organisation_id: organisationId,
       requested_by_subject: requestedBySubject,
+      proposal_id: proposalId,
+      grant_payload_sha256: grantPayloadSha256,
     })
       .setProtectedHeader({ alg: "RS256", typ: "JWT" })
       .setIssuer(IDFINDER_RECIPIENT_ASSERTION_ISSUER)
