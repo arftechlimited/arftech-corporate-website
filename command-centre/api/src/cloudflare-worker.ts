@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setIdFinderStaffPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -9,6 +9,7 @@ interface Env {
   PROMOTIONAL_MEDIA_PUBLIC_BASE_URL?: string;
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
   PARTNER_NETWORK_STAFF_API?: { fetch(request: Request): Promise<Response> };
+  IDFINDER_STAFF_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
 }
@@ -53,6 +54,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "PARTNER_STAFF_ASSERTION_PRIVATE_KEY",
         "IDFINDER_GRANT_ADMIN_ASSERTION_PRIVATE_KEY",
         "IDFINDER_RECIPIENT_ASSERTION_PRIVATE_KEY",
+        "IDFINDER_INTERNAL_SERVICE_SECRET",
         "RUNTIME_DIAGNOSTICS",
         "EMAIL_FROM",
         "RESEND_API_KEY",
@@ -93,6 +95,13 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PARTNER_NETWORK_STAFF_API!.fetch(new Request(input, init))
         : undefined;
       setPartnerNetworkPlatformFetch(partnerStaffServiceFetch);
+
+      // ID Finder staff authorization is isolated behind its own private Worker
+      // binding. Never reuse PLATFORM_API or PARTNER_NETWORK_STAFF_API here.
+      const idFinderStaffServiceFetch = env.IDFINDER_STAFF_API
+        ? (input: RequestInfo | URL, init?: RequestInit) => env.IDFINDER_STAFF_API!.fetch(new Request(input, init))
+        : undefined;
+      setIdFinderStaffPlatformFetch(idFinderStaffServiceFetch);
 
       // Capture the Worker's native fetch before importing Node-side services.
       // Resend enquiry delivery must not depend on fetch resolution inside the
