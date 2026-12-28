@@ -35,7 +35,7 @@ export async function createIdFinderRecipientEligibilityAssertion(input: {
   privateKeyPem: string | undefined;
   now?: number;
 }): Promise<string | null> {
-  const { db, recipientSubject, organisationId, requestedBySubject, privateKeyPem } = input;
+  const { db, recipientSubject, requestedBySubject, privateKeyPem } = input;\n  const organisationId = typeof input.organisationId === "string" ? input.organisationId.toLowerCase() : input.organisationId;
   if (!db || typeof db.query !== "function" ||
       !validText(recipientSubject, 255) ||
       !validText(organisationId, 36) || !UUID.test(organisationId) ||
