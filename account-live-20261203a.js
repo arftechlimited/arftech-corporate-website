@@ -400,6 +400,11 @@ async function customerRequest(path, options = {}) {
   return result;
 }
 window.arftechGetIdentityCatalogue = () => customerRequest("/api/customer/identity/services");
+// Authenticated ID Finder read-only customer portal integration.
+window.arftechIdFinderRequest = (path, options = {}) => {
+  if (typeof path !== "string" || !path.startsWith("/api/customer/idfinder/")) throw new Error("Invalid ID Finder request path.");
+  return customerRequest(path, options);
+};
 function setText(selector, value) {
   const element = document.querySelector(selector);
   if (element) element.textContent = value ?? "";
