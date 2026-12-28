@@ -799,7 +799,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                   SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
                   WHERE m.option_id=o.id AND m.status='approved'
                   ORDER BY m.decided_at DESC LIMIT 1
-                 ) IS NOT NULL THEN CEIL(o.supplier_cost_kobo * (
+                 ) IS NOT NULL THEN ROUND(o.supplier_cost_kobo * (
                   1 + (SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
                        WHERE m.option_id=o.id AND m.status='approved'
                        ORDER BY m.decided_at DESC LIMIT 1) / 100.0
@@ -877,7 +877,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
            WHERE option_id=$1::uuid AND status='approved' ORDER BY decided_at DESC LIMIT 1`,[id.data]
         );
         const markup = approved.rows[0]?.markup == null ? null : Number(approved.rows[0].markup);
-        const calculated = markup == null ? null : Math.ceil(cost.data * (1 + markup / 100));
+        const calculated = markup == null ? null : Math.round(cost.data * (1 + markup / 100));
         await tx.query(
           `INSERT INTO identity_printing_option_audit
            (id,option_id,event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,actor_subject,evidence_reference,reason)
@@ -964,7 +964,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         );
         const cost = option.rows[0]?.supplier_cost_kobo == null ? null : Number(option.rows[0].supplier_cost_kobo);
         const markupValue = Number(row.proposed_markup_percent);
-        const calculated = status === "approved" && cost != null ? Math.ceil(cost * (1 + markupValue / 100)) : null;
+        const calculated = status === "approved" && cost != null ? Math.round(cost * (1 + markupValue / 100)) : null;
         await tx.query(
           `INSERT INTO identity_printing_option_audit
            (id,option_id,event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,actor_subject,reason)
