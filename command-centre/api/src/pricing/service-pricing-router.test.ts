@@ -609,7 +609,7 @@ test("ID Finder identity category markup rounds customer price up to the next ko
       body: JSON.stringify({ providerCostKobo: 10001 }),
     });
     assert.equal(response.status, 200);
-    const body = await response.json() as { providerCostKobo: number; markupPercent: number; customerPriceKobo: number };
+    const body = await response.json() as { id: string; serviceCode: string; providerCostKobo: number; markupPercent: number; customerPriceKobo: number; version: number; status: string };
     assert.deepEqual(body, {
       id: body.id, serviceCode: "BVN_VERIFICATION", providerCostKobo: 10001,
       markupPercent: 20, customerPriceKobo: 12002, version: 1, status: "published",
