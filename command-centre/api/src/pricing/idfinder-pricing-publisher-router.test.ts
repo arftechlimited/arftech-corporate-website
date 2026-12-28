@@ -58,20 +58,34 @@ test("publisher fails closed when its dedicated signing key is not configured", 
   });
 });
 
-test("publisher signs only eligible operation rows and advances the persistent sequence", async () => {
+test("publisher persists a signed snapshot and reuses it for unchanged tariff state", async () => {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
   const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+  let sequence = 6;
   let sequenceUpdates = 0;
+  let currentHash: string | null = null;
+  let currentJws: string | null = null;
+  let currentExpiry: Date | null = null;
   const db = {
     async query<Row = Record<string, unknown>>() { return { rows: [] as Row[] }; },
     async transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>) {
       return work({
-        async query<Row = Record<string, unknown>>(sql: string) {
+        async query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) {
           if (sql.includes("SELECT operation_code")) return { rows: [row] as Row[] };
+          if (sql.includes("SELECT last_sequence")) return { rows: [{
+            last_sequence: String(sequence),
+            current_tariff_hash: currentHash,
+            current_compact_jws: currentJws,
+            current_snapshot_expires_at: currentExpiry,
+          }] as Row[] };
           if (sql.includes("UPDATE idfinder_tariff_snapshot_sequence")) {
             sequenceUpdates += 1;
-            return { rows: [{ sequence: "7" }] as Row[] };
+            sequence = Number(values?.[0]);
+            currentHash = String(values?.[1]);
+            currentJws = String(values?.[2]);
+            currentExpiry = new Date(Number(values?.[3]) * 1000);
+            return { rows: [{ last_sequence: sequence }] as Row[] };
           }
           throw new Error("unexpected_query");
         }
@@ -79,16 +93,22 @@ test("publisher signs only eligible operation rows and advances the persistent s
     }
   };
   await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", privateKeyPem), async base => {
-    const response = await fetch(base, { headers: { "x-arftech-idfinder-pricing-key": "dedicated-secret" } });
-    assert.equal(response.status, 200);
-    const body = await response.json() as { snapshot: string };
-    const [header, payload, signature] = body.snapshot.split(".");
+    const headers = { "x-arftech-idfinder-pricing-key": "dedicated-secret" };
+    const first = await fetch(base, { headers });
+    assert.equal(first.status, 200);
+    const firstBody = await first.json() as { snapshot: string };
+    const [header, payload, signature] = firstBody.snapshot.split(".");
     assert.ok(header && payload && signature);
     assert.equal(verify(null, Buffer.from(`${header}.${payload}`), publicKeyPem, Buffer.from(signature, "base64url")), true);
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     assert.equal(claims.sequence, 7);
     assert.deepEqual(Object.keys(claims.tariffs), ["nin"]);
     assert.equal(claims.tariffs.nin.operationCode, "NIN_VERIFICATION");
+
+    const second = await fetch(base, { headers });
+    assert.equal(second.status, 200);
+    const secondBody = await second.json() as { snapshot: string };
+    assert.equal(secondBody.snapshot, firstBody.snapshot);
   });
   assert.equal(sequenceUpdates, 1);
 });
