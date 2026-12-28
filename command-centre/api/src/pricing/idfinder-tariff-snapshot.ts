@@ -1,0 +1,114 @@
+import { randomUUID, sign } from "node:crypto";
+
+export const IDFINDER_SNAPSHOT_ISSUER = "arftech-command-centre";
+export const IDFINDER_SNAPSHOT_AUDIENCE = "arftech-platform-idfinder";
+export const IDFINDER_SNAPSHOT_SCHEMA = "arftech-idfinder-tariffs-v1";
+export const IDFINDER_MARKUP_PERCENT = 20;
+
+const OPERATION_CODES = new Set(["NIN_VERIFICATION", "BVN_VERIFICATION"]);
+
+export interface ApprovedIdFinderTariff {
+  operationCode: string;
+  displayName: string;
+  providerCode: string;
+  providerMappingVersion: string;
+  supplierCostKobo: number;
+  customerPriceKobo: number;
+  priceVersion: number;
+  approvedAt: string;
+  approvalEvidenceHash: string;
+  providerReadinessEvidenceHash: string;
+}
+
+export interface IdFinderSnapshotOptions {
+  privateKeyPem: string;
+  sequence: number;
+  now?: number;
+  ttlSeconds?: number;
+  snapshotId?: string;
+}
+
+function isPositiveSafeInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) > 0;
+}
+
+function isSha256(value: string): boolean {
+  return /^[a-f0-9]{64}$/i.test(value);
+}
+
+function validateTariff(row: ApprovedIdFinderTariff): void {
+  if (!OPERATION_CODES.has(row.operationCode)) throw new Error("idfinder_operation_not_allowlisted");
+  if (!row.displayName.trim() || row.displayName.length > 120) throw new Error("invalid_idfinder_display_name");
+  if (!/^[A-Za-z0-9_.-]{2,80}$/.test(row.providerCode)) throw new Error("invalid_idfinder_provider_mapping");
+  if (!/^[A-Za-z0-9_.-]{1,40}$/.test(row.providerMappingVersion)) throw new Error("invalid_idfinder_mapping_version");
+  if (!isPositiveSafeInteger(row.supplierCostKobo) || !isPositiveSafeInteger(row.customerPriceKobo)) {
+    throw new Error("invalid_idfinder_tariff_amount");
+  }
+  if (row.customerPriceKobo !== Math.ceil(row.supplierCostKobo * 1.2)) {
+    throw new Error("idfinder_customer_price_mismatch");
+  }
+  if (!isPositiveSafeInteger(row.priceVersion)) throw new Error("invalid_idfinder_price_version");
+  if (!Number.isFinite(Date.parse(row.approvedAt))) throw new Error("invalid_idfinder_approval_timestamp");
+  if (!isSha256(row.approvalEvidenceHash) || !isSha256(row.providerReadinessEvidenceHash)) {
+    throw new Error("idfinder_approval_evidence_hash_required");
+  }
+}
+
+function b64url(value: string | Buffer): string {
+  return Buffer.from(value).toString("base64url");
+}
+
+/**
+ * Creates a compact EdDSA JWS for already-approved, evidence-backed ID Finder rows.
+ * This function deliberately does not query or approve database records.
+ */
+export function createSignedIdFinderTariffSnapshot(
+  tariffs: readonly ApprovedIdFinderTariff[],
+  options: IdFinderSnapshotOptions,
+): { compactJws: string; payload: Record<string, unknown> } {
+  if (!options.privateKeyPem?.includes("PRIVATE KEY")) throw new Error("idfinder_snapshot_signing_key_unavailable");
+  if (!isPositiveSafeInteger(options.sequence)) throw new Error("invalid_idfinder_snapshot_sequence");
+  const now = options.now ?? Math.floor(Date.now() / 1000);
+  const ttl = options.ttlSeconds ?? 3600;
+  if (!isPositiveSafeInteger(now) || !isPositiveSafeInteger(ttl) || ttl > 86400) {
+    throw new Error("invalid_idfinder_snapshot_lifetime");
+  }
+  if (!Array.isArray(tariffs) || tariffs.length === 0 || tariffs.length > OPERATION_CODES.size) {
+    throw new Error("idfinder_approved_tariffs_unavailable");
+  }
+  const seen = new Set<string>();
+  for (const row of tariffs) {
+    validateTariff(row);
+    if (seen.has(row.operationCode)) throw new Error("duplicate_idfinder_operation");
+    seen.add(row.operationCode);
+  }
+  const ordered = [...tariffs].sort((a, b) => a.operationCode.localeCompare(b.operationCode));
+  const snapshotId = options.snapshotId ?? randomUUID();
+  if (!/^[0-9a-f-]{36}$/i.test(snapshotId)) throw new Error("invalid_idfinder_snapshot_id");
+  const payload = {
+    iss: IDFINDER_SNAPSHOT_ISSUER,
+    aud: IDFINDER_SNAPSHOT_AUDIENCE,
+    schema: IDFINDER_SNAPSHOT_SCHEMA,
+    snapshotId,
+    sequence: options.sequence,
+    iat: now,
+    exp: now + ttl,
+    tariffs: Object.fromEntries(ordered.map(row => [row.operationCode, {
+      displayName: row.displayName,
+      providerCode: row.providerCode,
+      providerMappingVersion: row.providerMappingVersion,
+      currency: "NGN",
+      supplierCostKobo: row.supplierCostKobo,
+      customerPriceKobo: row.customerPriceKobo,
+      markupPercent: IDFINDER_MARKUP_PERCENT,
+      priceVersion: row.priceVersion,
+      approvedAt: new Date(row.approvedAt).toISOString(),
+      approvalEvidenceHash: row.approvalEvidenceHash.toLowerCase(),
+      providerReadinessEvidenceHash: row.providerReadinessEvidenceHash.toLowerCase(),
+    }])),
+  };
+  const header = { alg: "EdDSA", typ: "JWT" };
+  const signingInput = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`;
+  const signature = sign(null, Buffer.from(signingInput), options.privateKeyPem);
+  return { compactJws: `${signingInput}.${signature.toString("base64url")}`, payload };
+}
