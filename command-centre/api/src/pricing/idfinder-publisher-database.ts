@@ -1,4 +1,4 @@
-import { createDatabaseFromEnvironment, type PostgresDatabase } from "./database/postgres-database.js";
+import { createDatabaseFromEnvironment, type PostgresDatabase } from "../database/postgres-database.js";
 
 export function createIdFinderPublisherDatabase(
   env: NodeJS.ProcessEnv = process.env,
