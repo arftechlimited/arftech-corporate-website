@@ -98,3 +98,13 @@ test("recipient proof rejects invalid inputs before querying the directory", asy
   }), null);
   assert.equal(calls.length, 0);
 });
+
+test("recipient proof rejects a self-target before directory lookup", async () => {
+  const keys = await signingKeys();
+  const { db, calls } = directory([{ subject: requesterSubject, organisation_id: organisationId }]);
+  assert.equal(await createIdFinderRecipientEligibilityAssertion({
+    db, recipientSubject: requesterSubject, organisationId, requestedBySubject: requesterSubject,
+    privateKeyPem: keys.privateKeyPem, now,
+  }), null);
+  assert.equal(calls.length, 0);
+});
