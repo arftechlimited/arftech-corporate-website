@@ -87,7 +87,8 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
            VALUES ('service_supplier_cost',$1,$2,$2,'sole_super_admin',$3)`,
           [code.data, req.principal!.subject, "Super Admin published supplier cost; customer price uses published category markup"],
         );
-        const customerPriceKobo = Math.round(cost.data * (1 + Number(row.markup_percent) / 100));
+        const isIdentityCategory = ["BVN_VERIFICATION", "BVN_MODIFICATION", "NIN_VERIFICATION", "NIN_MODIFICATION"].includes(row.category_code);
+        const customerPriceKobo = (isIdentityCategory ? Math.ceil : Math.round)(cost.data * (1 + Number(row.markup_percent) / 100));
         return { id, serviceCode: code.data, providerCostKobo: cost.data, markupPercent: Number(row.markup_percent), customerPriceKobo, version };
       });
       if (!published) return res.status(404).json({ error: "digital_service_not_found" });
@@ -225,6 +226,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                     ORDER BY p.version DESC LIMIT 1),
                   'customer_price_kobo', (SELECT CASE
                     WHEN p.pricing_mode='fixed_override' THEN p.customer_price_kobo
+                    WHEN p.pricing_mode='category_markup' AND s.category_code IN ('BVN_VERIFICATION','BVN_MODIFICATION','NIN_VERIFICATION','NIN_MODIFICATION') THEN CEIL(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
                     WHEN p.pricing_mode='category_markup' THEN ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
                     END FROM digital_service_price_versions p
                     WHERE p.service_code=s.service_code AND p.status='approved'
@@ -797,7 +799,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
                   SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
                   WHERE m.option_id=o.id AND m.status='approved'
                   ORDER BY m.decided_at DESC LIMIT 1
-                ) IS NOT NULL THEN ROUND(o.supplier_cost_kobo * (
+                 ) IS NOT NULL THEN CEIL(o.supplier_cost_kobo * (
                   1 + (SELECT m.proposed_markup_percent FROM identity_printing_markup_proposals m
                        WHERE m.option_id=o.id AND m.status='approved'
                        ORDER BY m.decided_at DESC LIMIT 1) / 100.0
@@ -875,7 +877,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
            WHERE option_id=$1::uuid AND status='approved' ORDER BY decided_at DESC LIMIT 1`,[id.data]
         );
         const markup = approved.rows[0]?.markup == null ? null : Number(approved.rows[0].markup);
-        const calculated = markup == null ? null : Math.round(cost.data * (1 + markup / 100));
+        const calculated = markup == null ? null : Math.ceil(cost.data * (1 + markup / 100));
         await tx.query(
           `INSERT INTO identity_printing_option_audit
            (id,option_id,event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,actor_subject,evidence_reference,reason)
@@ -962,7 +964,7 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
         );
         const cost = option.rows[0]?.supplier_cost_kobo == null ? null : Number(option.rows[0].supplier_cost_kobo);
         const markupValue = Number(row.proposed_markup_percent);
-        const calculated = status === "approved" && cost != null ? Math.round(cost * (1 + markupValue / 100)) : null;
+        const calculated = status === "approved" && cost != null ? Math.ceil(cost * (1 + markupValue / 100)) : null;
         await tx.query(
           `INSERT INTO identity_printing_option_audit
            (id,option_id,event_type,supplier_cost_kobo,markup_percent,calculated_customer_price_kobo,actor_subject,reason)
@@ -1061,7 +1063,9 @@ export function createInternalServicePricingRouter(db?: PricingDatabase, syncSec
                 CASE
                   WHEN p.pricing_mode = 'fixed_override' THEN p.customer_price_kobo
                   WHEN p.pricing_mode = 'category_markup' THEN
-                    ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
+                    CASE WHEN s.category_code IN ('BVN_VERIFICATION','BVN_MODIFICATION','NIN_VERIFICATION','NIN_MODIFICATION')
+                    THEN CEIL(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint
+                    ELSE ROUND(p.provider_cost_kobo * (1 + p.markup_percent_snapshot / 100.0))::bigint END
                 END AS customer_price_kobo,
                 p.approved_at, p.version
          FROM digital_service_price_versions p
