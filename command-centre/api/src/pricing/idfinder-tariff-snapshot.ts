@@ -95,7 +95,8 @@ export function createSignedIdFinderTariffSnapshot(
     sequence: options.sequence,
     iat: now,
     exp: now + ttl,
-    tariffs: Object.fromEntries(ordered.map(row => [row.operationCode, {
+    tariffs: Object.fromEntries(ordered.map(row => [row.operationCode === "NIN_VERIFICATION" ? "nin" : "bvn", {
+      operationCode: row.operationCode,
       displayName: row.displayName,
       providerCode: row.providerCode,
       providerMappingVersion: row.providerMappingVersion,
