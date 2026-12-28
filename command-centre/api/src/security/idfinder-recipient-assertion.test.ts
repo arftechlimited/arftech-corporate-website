@@ -52,7 +52,9 @@ test("recipient proof is signed, short-lived and contains no HR profile details"
   assert.equal(payload.organisation_id, organisationId);
   assert.equal(payload.requested_by_subject, requesterSubject);
   assert.equal(payload.purpose, IDFINDER_RECIPIENT_ASSERTION_PURPOSE);
-  assert.equal((payload.exp as number) - (payload.iat as number), 30);\n  const queryCall = calls[0];\n  assert.ok(queryCall);
+  assert.equal((payload.exp as number) - (payload.iat as number), 30);
+  const queryCall = calls[0];
+  assert.ok(queryCall);
   assert.deepEqual(Object.keys(payload).sort(), [
     "aud", "exp", "iat", "iss", "jti", "organisation_id", "purpose",
     "requested_by_subject", "sub",
