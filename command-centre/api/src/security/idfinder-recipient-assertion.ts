@@ -39,7 +39,7 @@ export async function createIdFinderRecipientEligibilityAssertion(input: {
   if (!db || typeof db.query !== "function" ||
       !validText(recipientSubject, 255) ||
       !validText(organisationId, 36) || !UUID.test(organisationId) ||
-      !validText(requestedBySubject, 255) ||
+      !validText(requestedBySubject, 255) ||\n      recipientSubject === requestedBySubject ||
       typeof privateKeyPem !== "string" || !privateKeyPem.includes("BEGIN PRIVATE KEY")) {
     return null;
   }
