@@ -40,7 +40,7 @@ test("signs an evidence-backed ID Finder tariff snapshot with Ed25519", () => {
   assert.equal(payload.sequence, 1);
   assert.equal(payload.exp, 1_798_453_600);
   assert.deepEqual(Object.keys(payload.tariffs as object), ["nin"]);
-  assert.equal((payload.tariffs as Record<string, { operationCode: string }>).nin.operationCode, "NIN_VERIFICATION");
+  assert.equal((payload.tariffs as Record<string, { operationCode: string }>).nin?.operationCode, "NIN_VERIFICATION");
 });
 
 test("rejects unsupported service operations rather than guessing provider mappings", () => {
