@@ -12,6 +12,8 @@ import {
 const organisationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const recipientSubject = "recipient-subject";
 const requesterSubject = "requester-super-admin";
+const proposalId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const grantPayloadSha256 = "a".repeat(64);
 const now = Date.parse("2026-12-28T12:00:00.000Z");
 
 async function signingKeys() {
@@ -37,7 +39,7 @@ test("recipient proof is signed, short-lived and contains no HR profile details"
   const keys = await signingKeys();
   const { db, calls } = directory([{ subject: recipientSubject, organisation_id: organisationId }]);
   const token = await createIdFinderRecipientEligibilityAssertion({
-    db, recipientSubject, organisationId, requestedBySubject: requesterSubject,
+    db, recipientSubject, organisationId, requestedBySubject: requesterSubject, proposalId, grantPayloadSha256,
     privateKeyPem: keys.privateKeyPem, now,
   });
   assert.ok(token);
@@ -51,13 +53,15 @@ test("recipient proof is signed, short-lived and contains no HR profile details"
   assert.equal(payload.sub, recipientSubject);
   assert.equal(payload.organisation_id, organisationId);
   assert.equal(payload.requested_by_subject, requesterSubject);
+  assert.equal(payload.proposal_id, proposalId);
+  assert.equal(payload.grant_payload_sha256, grantPayloadSha256);
   assert.equal(payload.purpose, IDFINDER_RECIPIENT_ASSERTION_PURPOSE);
   assert.equal((payload.exp as number) - (payload.iat as number), 30);
   const queryCall = calls[0];
   assert.ok(queryCall);
   assert.deepEqual(Object.keys(payload).sort(), [
     "aud", "exp", "iat", "iss", "jti", "organisation_id", "purpose",
-    "requested_by_subject", "sub",
+    "requested_by_subject", "proposal_id", "grant_payload_sha256", "sub",
   ].sort());
   assert.match(queryCall.sql, /pu\.is_active = true/);
   assert.match(queryCall.sql, /om\.membership_status = 'active'/);
@@ -71,7 +75,7 @@ test("recipient proof fails closed when no eligible staff record exists", async 
   for (const rows of [[], [{ subject: recipientSubject, organisation_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }]]) {
     const { db } = directory(rows);
     assert.equal(await createIdFinderRecipientEligibilityAssertion({
-      db, recipientSubject, organisationId, requestedBySubject: requesterSubject,
+      db, recipientSubject, organisationId, requestedBySubject: requesterSubject, proposalId, grantPayloadSha256,
       privateKeyPem: keys.privateKeyPem, now,
     }), null);
   }
@@ -82,7 +86,7 @@ test("recipient proof fails closed on ambiguous matching directory records", asy
   const row = { subject: recipientSubject, organisation_id: organisationId };
   const { db } = directory([row, row]);
   assert.equal(await createIdFinderRecipientEligibilityAssertion({
-    db, recipientSubject, organisationId, requestedBySubject: requesterSubject,
+    db, recipientSubject, organisationId, requestedBySubject: requesterSubject, proposalId, grantPayloadSha256,
     privateKeyPem: keys.privateKeyPem, now,
   }), null);
 });
@@ -91,12 +95,20 @@ test("recipient proof rejects invalid inputs before querying the directory", asy
   const keys = await signingKeys();
   const { db, calls } = directory([{ subject: recipientSubject, organisation_id: organisationId }]);
   assert.equal(await createIdFinderRecipientEligibilityAssertion({
-    db, recipientSubject, organisationId: "not-a-uuid", requestedBySubject: requesterSubject,
+    db, recipientSubject, organisationId: "not-a-uuid", requestedBySubject: requesterSubject, proposalId, grantPayloadSha256,
     privateKeyPem: keys.privateKeyPem, now,
   }), null);
   assert.equal(await createIdFinderRecipientEligibilityAssertion({
-    db, recipientSubject, organisationId, requestedBySubject: requesterSubject,
+    db, recipientSubject, organisationId, requestedBySubject: requesterSubject, proposalId, grantPayloadSha256,
     privateKeyPem: undefined, now,
+  }), null);
+  assert.equal(await createIdFinderRecipientEligibilityAssertion({
+    db, recipientSubject, organisationId, requestedBySubject: requesterSubject,
+    proposalId: "not-a-uuid", grantPayloadSha256, privateKeyPem: keys.privateKeyPem, now,
+  }), null);
+  assert.equal(await createIdFinderRecipientEligibilityAssertion({
+    db, recipientSubject, organisationId, requestedBySubject: requesterSubject,
+    proposalId, grantPayloadSha256: "bad-digest", privateKeyPem: keys.privateKeyPem, now,
   }), null);
   assert.equal(calls.length, 0);
 });
@@ -105,7 +117,7 @@ test("recipient proof rejects a self-target before directory lookup", async () =
   const keys = await signingKeys();
   const { db, calls } = directory([{ subject: requesterSubject, organisation_id: organisationId }]);
   assert.equal(await createIdFinderRecipientEligibilityAssertion({
-    db, recipientSubject: requesterSubject, organisationId, requestedBySubject: requesterSubject,
+    db, recipientSubject: requesterSubject, organisationId, requestedBySubject: requesterSubject, proposalId, grantPayloadSha256,
     privateKeyPem: keys.privateKeyPem, now,
   }), null);
   assert.equal(calls.length, 0);
