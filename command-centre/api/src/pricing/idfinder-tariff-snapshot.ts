@@ -17,6 +17,7 @@ export interface ApprovedIdFinderTariff {
   priceVersion: number;
   approvedAt: string;
   approvalEvidenceHash: string;
+  supplierCostEvidenceHash: string;
   providerReadinessEvidenceHash: string;
 }
 
@@ -49,7 +50,8 @@ function validateTariff(row: ApprovedIdFinderTariff): void {
   }
   if (!isPositiveSafeInteger(row.priceVersion)) throw new Error("invalid_idfinder_price_version");
   if (!Number.isFinite(Date.parse(row.approvedAt))) throw new Error("invalid_idfinder_approval_timestamp");
-  if (!isSha256(row.approvalEvidenceHash) || !isSha256(row.providerReadinessEvidenceHash)) {
+  if (!isSha256(row.approvalEvidenceHash) || !isSha256(row.supplierCostEvidenceHash)
+      || !isSha256(row.providerReadinessEvidenceHash)) {
     throw new Error("idfinder_approval_evidence_hash_required");
   }
 }
@@ -104,6 +106,7 @@ export function createSignedIdFinderTariffSnapshot(
       priceVersion: row.priceVersion,
       approvedAt: new Date(row.approvedAt).toISOString(),
       approvalEvidenceHash: row.approvalEvidenceHash.toLowerCase(),
+      supplierCostEvidenceHash: row.supplierCostEvidenceHash.toLowerCase(),
       providerReadinessEvidenceHash: row.providerReadinessEvidenceHash.toLowerCase(),
     }])),
   };
