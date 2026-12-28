@@ -456,7 +456,9 @@ test("Staff cannot approve a service activation proposal", async () => {
 test("internal pricing sync requires its secret and filters out services not independently activated", async () => {
   let sql = "";
   const db = { query: async (statement: string) => { sql = statement; return { rows: [{
-    service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: "20000",
+    service_code: "BVN_VERIFICATION", display_name: "BVN verification",
+    category_code: "BVN_VERIFICATION", category_name: "BVN Verification Pricing",
+    currency: "NGN", customer_price_kobo: "20000",
     version: 1, approved_at: "2026-12-04T12:00:00.000Z",
   }] }; }, transaction: async () => ({ rows: [] }) };
   await withServer(createInternalServicePricingRouter(db as never, "sync-secret"), undefined, async url => {
@@ -467,10 +469,15 @@ test("internal pricing sync requires its secret and filters out services not ind
     assert.equal(accepted.headers.get("cache-control"), "no-store");
     const body = await accepted.json() as { prices: Array<Record<string, unknown>> };
     assert.deepEqual(body.prices[0], {
-      service_code: "BVN_VERIFICATION", currency: "NGN", customer_price_kobo: 20000,
+      service_code: "BVN_VERIFICATION", display_name: "BVN verification",
+      category_code: "BVN_VERIFICATION", category_name: "BVN Verification Pricing",
+      currency: "NGN", customer_price_kobo: 20000,
       version: 1, approved_at: "2026-12-04T12:00:00.000Z",
     });
     assert.equal(JSON.stringify(body).includes("provider_cost"), false);
+    assert.match(sql, /s\.display_name/);
+    assert.match(sql, /c\.category_code/);
+    assert.match(sql, /c\.display_name AS category_name/);
     assert.match(sql, /INNER JOIN digital_service_catalog/);
     assert.match(sql, /s.status = 'approved'/);
     assert.match(sql, /s.provider_readiness_status = 'verified'/);
