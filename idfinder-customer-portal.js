@@ -56,7 +56,7 @@ if (root) {
       }
       const requestId = request.requestId || request.request_id;
       card.append(element("p", "", "Request reference: " + String(requestId || "Available in support records")));
-      if (request.state === "succeeded" && requestId && ["nin", "bvn"].includes(request.service)) {
+      if ((request.status === "succeeded" || request.state === "succeeded") && requestId && ["nin", "bvn"].includes(request.service)) {
         const resultButton = element("button", "signout", "View secure result");
         resultButton.type = "button";
         resultButton.addEventListener("click", async () => {
