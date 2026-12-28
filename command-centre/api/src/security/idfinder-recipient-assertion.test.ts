@@ -57,11 +57,11 @@ test("recipient proof is signed, short-lived and contains no HR profile details"
     "aud", "exp", "iat", "iss", "jti", "organisation_id", "purpose",
     "requested_by_subject", "sub",
   ].sort());
-  assert.match(calls[0].sql, /pu\.is_active = true/);
-  assert.match(calls[0].sql, /om\.membership_status = 'active'/);
-  assert.match(calls[0].sql, /o\.status = 'active'/);
-  assert.match(calls[0].sql, /sp\.employment_status = 'active'/);
-  assert.deepEqual(calls[0].values, [recipientSubject, organisationId]);
+  assert.match(calls[0]?.sql, /pu\.is_active = true/);
+  assert.match(calls[0]?.sql, /om\.membership_status = 'active'/);
+  assert.match(calls[0]?.sql, /o\.status = 'active'/);
+  assert.match(calls[0]?.sql, /sp\.employment_status = 'active'/);
+  assert.deepEqual(calls[0]?.values, [recipientSubject, organisationId]);
 });
 
 test("recipient proof fails closed when no eligible staff record exists", async () => {
