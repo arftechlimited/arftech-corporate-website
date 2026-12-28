@@ -54,7 +54,39 @@ if (root) {
         const parsed = new Date(date);
         card.append(element("p", "", Number.isNaN(parsed.getTime()) ? "Submitted date unavailable" : "Created " + parsed.toLocaleString()));
       }
-      card.append(element("p", "", "Request reference: " + String(request.request_id || request.requestId || "Available in support records")));
+      const requestId = request.requestId || request.request_id;
+      card.append(element("p", "", "Request reference: " + String(requestId || "Available in support records")));
+      if (request.state === "succeeded" && requestId && ["nin", "bvn"].includes(request.service)) {
+        const resultButton = element("button", "signout", "View secure result");
+        resultButton.type = "button";
+        resultButton.addEventListener("click", async () => {
+          resultButton.disabled = true;
+          resultButton.textContent = "Loading secure result…";
+          try {
+            const payload = await window.arftechIdFinderRequest(
+              "/api/customer/idfinder/results?requestId=" + encodeURIComponent(requestId) +
+              "&service=" + encodeURIComponent(request.service)
+            );
+            const resultPanel = element("div", "dash-stat");
+            resultPanel.append(element("strong", "", "Your identity verification result"));
+            const fields = payload?.result && typeof payload.result === "object" ? payload.result : {};
+            let count = 0;
+            for (const [key, value] of Object.entries(fields)) {
+              if (["photo", "base64Image", "signature"].includes(key) || value == null) continue;
+              resultPanel.append(element("p", "account-legal", key.replace(/([A-Z])/g, " $1") + ": " + String(value)));
+              count++;
+            }
+            if (!count) resultPanel.append(element("p", "account-legal", "No displayable result fields were returned."));
+            resultPanel.append(element("p", "account-legal", "For privacy, this result is shown only in your signed-in account."));
+            card.append(resultPanel);
+            resultButton.remove();
+          } catch (error) {
+            resultButton.textContent = "Result temporarily unavailable";
+            resultButton.disabled = false;
+          }
+        });
+        card.append(resultButton);
+      }
       historyNode.append(card);
     }
   }
