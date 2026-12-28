@@ -1,8 +1,7 @@
 export interface IdFinderSequenceDatabase {
-  query<T = { sequence: number | string }>(
+  query(
     sql: string,
-    values?: readonly unknown[],
-  ): Promise<{ rows: T[] }>;
+  ): Promise<{ rows: Array<{ sequence: number | string }> }>;
 }
 
 /**
@@ -13,7 +12,7 @@ export interface IdFinderSequenceDatabase {
 export async function allocateIdFinderSnapshotSequence(
   tx: IdFinderSequenceDatabase,
 ): Promise<number> {
-  const result = await tx.query<{ sequence: number | string }>(
+  const result = await tx.query(
     `UPDATE idfinder_tariff_snapshot_sequence
      SET last_sequence = last_sequence + 1, updated_at = now()
      WHERE singleton = true
