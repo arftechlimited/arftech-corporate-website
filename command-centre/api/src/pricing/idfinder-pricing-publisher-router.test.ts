@@ -41,7 +41,7 @@ test("dedicated publisher rejects missing or incorrect credentials before databa
     async transaction<T>() { databaseCalls += 1; throw new Error("must_not_run"); }
   };
   await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", "not-used"), async base => {
-    const response = await fetch(base, { headers: { "x-arftech-pricing-key": "wrong" } });
+    const response = await fetch(base, { headers: { "x-arftech-idfinder-pricing-key": "wrong" } });
     assert.equal(response.status, 401);
   });
   assert.equal(databaseCalls, 0);
