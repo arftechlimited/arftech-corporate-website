@@ -87,7 +87,8 @@ test("publisher signs only eligible operation rows and advances the persistent s
     assert.equal(verify(null, Buffer.from(`${header}.${payload}`), publicKeyPem, Buffer.from(signature, "base64url")), true);
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     assert.equal(claims.sequence, 7);
-    assert.deepEqual(Object.keys(claims.tariffs), ["NIN_VERIFICATION"]);
+    assert.deepEqual(Object.keys(claims.tariffs), ["nin"]);
+    assert.equal(claims.tariffs.nin.operationCode, "NIN_VERIFICATION");
   });
   assert.equal(sequenceUpdates, 1);
 });
