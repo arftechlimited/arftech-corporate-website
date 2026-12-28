@@ -591,6 +591,32 @@ test("identity supplier-cost publishing resolves its independent 0% category and
   });
 });
 
+test("ID Finder identity category markup rounds customer price up to the next kobo", async () => {
+  const db = {
+    query: async () => ({ rows: [] }),
+    transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) =>
+      work({ query: async (sql, values = []) => {
+        if (sql.includes("SELECT s.service_code, s.category_code, c.markup_percent")) {
+          return { rows: [{ service_code: "BVN_VERIFICATION", category_code: "BVN_VERIFICATION", markup_percent: "20" }] };
+        }
+        if (sql.includes("MAX(version)")) return { rows: [{ next_version: 1 }] };
+        return { rows: [] };
+      } }),
+  };
+  await withServer(createServicePricingRouter(db as never), creator, async url => {
+    const response = await fetch(url + "/admin/service-pricing/BVN_VERIFICATION/cost", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ providerCostKobo: 10001 }),
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json() as { providerCostKobo: number; markupPercent: number; customerPriceKobo: number };
+    assert.deepEqual(body, {
+      id: body.id, serviceCode: "BVN_VERIFICATION", providerCostKobo: 10001,
+      markupPercent: 20, customerPriceKobo: 12002, version: 1, status: "published",
+    });
+  });
+});
+
 test("identity activation stays blocked until the service-specific category and approved price gates pass", async () => {
   const statements: string[] = [];
   const db = {
