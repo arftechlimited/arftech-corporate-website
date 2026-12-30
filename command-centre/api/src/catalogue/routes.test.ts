@@ -11,7 +11,7 @@ const product = {
   category: "ICT infrastructure",
   name: "Enterprise network switch",
   description: "Managed network switch for enterprise connectivity.",
-  specifications: { brand: "SwitchCo", originState: "Kano", fullDescription: "Customer description", countryManufactured: "Nigeria", ageSuitability: "General use", netWeightValue: 25, netWeightUnit: "kg", supplierBusinessName: "Private Supplier Ltd", supplierMinimumOrder: 50, sellerType: "b2b_partner", internalNotes: "Do not publish" },
+  specifications: { brand: "SwitchCo", originState: "Kano", fullDescription: "Customer description", countryManufactured: "Nigeria", ageSuitability: "General use", netWeightValue: 25, netWeightUnit: "kg", supplierBusinessName: "Private Supplier Ltd", supplierMinimumOrder: 50, sellerType: "b2b_partner", internalNotes: "Do not publish", technicalSpecifications: "Manufacturer confirmation pending" },
   image_urls: ["https://cdn.example.com/switch.jpg"],
   video_url: null,
   brochure_url: "https://cdn.example.com/switch.pdf",
@@ -98,7 +98,7 @@ test("public catalogue returns only the configured tenant's approved product pro
     assert.deepEqual(firstProduct.specifications, { brand: "SwitchCo", originState: "Kano", fullDescription: "Customer description", countryManufactured: "Nigeria", ageSuitability: "General use", netWeightValue: 25, netWeightUnit: "kg" });
     assert.deepEqual(firstProduct.dispatchLocations, [{ state: "Kano", city: "Kano Municipal", stockLocation: "Kano", freeShipping: true, freeShippingCountry: "NG", freeShippingScope: "states", freeShippingStates: ["Kano"], freeShippingLgas: { Kano: ["Kano Municipal"] } }]);
     for (const forbidden of ["sellerType", "supplierBusinessName", "minimumSellingPrice", "verified", "workflowStatus", "isPublished", "createdAt", "updatedAt"]) assert.equal(Object.hasOwn(firstProduct, forbidden), false, forbidden + " must not be public");
-    for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes"]) assert.equal(Object.hasOwn(firstProduct.specifications as object, forbidden), false, forbidden + " must not be public");
+    for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "technicalSpecifications"]) assert.equal(Object.hasOwn(firstProduct.specifications as object, forbidden), false, forbidden + " must not be public");
     for (const forbidden of ["dispatchPoint", "stockQuantity", "deliveryOffers"]) assert.equal(Object.hasOwn((firstProduct.dispatchLocations as Array<Record<string, unknown>>)[0]!, forbidden), false, forbidden + " must not be public");
     assert.match(queryText, /workflow_status='approved'/);
     assert.match(queryText, /is_published=true/);
