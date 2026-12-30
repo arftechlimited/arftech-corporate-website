@@ -18,7 +18,7 @@ const product = {
   price: "250000.00",
   currency: "NGN",
   availability: "in_stock",
-  stock_quantity: 12,
+  stock_quantity: 4,
   verified: true,
   payment_enabled: true,
   workflow_status: "approved",
@@ -93,8 +93,10 @@ test("public catalogue returns only the configured tenant's approved product pro
     assert.equal(firstProduct.name, product.name);
     assert.deepEqual(firstProduct.imageUrls, product.image_urls);
     assert.equal(firstProduct.paymentEnabled, true);
-    assert.equal(firstProduct.stockQuantity, 12);
+    assert.equal(firstProduct.stockQuantity, 4);
     assert.equal(firstProduct.availability, "in_stock");
+    assert.match(queryText, /COALESCE\(\(SELECT max\(l\.stock_quantity\).*?\),0\) AS stock_quantity/s);
+    assert.match(queryText, /l\.is_active=true AND l\.stock_quantity>0/);
     assert.deepEqual(firstProduct.specifications, { brand: "SwitchCo", originState: "Kano", fullDescription: "Customer description", countryManufactured: "Nigeria", ageSuitability: "General use", netWeightValue: 25, netWeightUnit: "kg" });
     assert.deepEqual(firstProduct.dispatchLocations, [{ state: "Kano", city: "Kano Municipal", stockLocation: "Kano", freeShipping: true, freeShippingCountry: "NG", freeShippingScope: "states", freeShippingStates: ["Kano"], freeShippingLgas: { Kano: ["Kano Municipal"] } }]);
     for (const forbidden of ["sellerType", "supplierBusinessName", "minimumSellingPrice", "verified", "workflowStatus", "isPublished", "createdAt", "updatedAt"]) assert.equal(Object.hasOwn(firstProduct, forbidden), false, forbidden + " must not be public");
