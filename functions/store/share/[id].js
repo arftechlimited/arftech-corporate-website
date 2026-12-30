@@ -76,8 +76,7 @@ export async function onRequestGet({ params }) {
   const title = name + " | ARFTECH UNIQUE STORE";
   const category = typeof product.category === "string" ? product.category :
     (product.category && typeof product.category.name === "string" ? product.category.name : "");
-  const brandName = typeof product.brand === "string" ? product.brand :
-    (typeof product.manufacturer === "string" ? product.manufacturer : "");
+  const brandName = typeof product.brand === "string" ? product.brand : "";
   const productSchema = {
     "@context": "https://schema.org",
     "@type": "Product",
