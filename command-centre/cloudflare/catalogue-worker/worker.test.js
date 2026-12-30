@@ -126,7 +126,7 @@ test("returns only the public catalogue projection and closes the client", async
         category: "Agriculture",
         name: "4Tree Booster",
         description: "A verified agriculture product description.",
-        specifications: {},
+        specifications: { brand: "4Tree", keyFeatures: ["Improves nutrient uptake"], supplierBusinessName: "Private Supplier Ltd", supplierMinimumOrder: 50, sellerType: "b2b_partner", technicalSpecifications: "Manufacturer confirmation pending", internalNotes: "Do not publish", customerMinimumOrder: 2 },
         image_urls: ["https://cdn.example/product.jpg"],
         video_url: null,
         brochure_url: null,
@@ -192,6 +192,17 @@ test("returns only the public catalogue projection and closes the client", async
   assert.match(sqlSeen, /catalogue_product_locations/);
   assert.match(sqlSeen, /l\.is_active=true AND l\.stock_quantity>0/);
   assert.equal(body.products[0].paymentEnabled, false);
+  assert.deepEqual(body.products[0].specifications, {
+    brand: "4Tree",
+    keyFeatures: ["Improves nutrient uptake"],
+    technicalSpecifications: "Manufacturer confirmation pending"
+  });
+  for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "customerMinimumOrder"]) {
+    assert.equal(Object.hasOwn(body.products[0].specifications, forbidden), false, forbidden + " must not be public");
+  }
+  for (const forbidden of ["verified", "workflowStatus", "isPublished", "createdAt", "updatedAt"]) {
+    assert.equal(Object.hasOwn(body.products[0], forbidden), false, forbidden + " must not be public");
+  }
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://www.arftech.com.ng");
   assert.equal(closed, true);
 });
