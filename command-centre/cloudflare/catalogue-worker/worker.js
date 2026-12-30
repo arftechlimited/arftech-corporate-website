@@ -86,6 +86,21 @@ function publicSpecifications(value) {
     .map(key => [key, value[key]]));
 }
 
+function publicDispatchLocations(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter(location => location && typeof location === "object" && location.state && location.city)
+    .map(location => ({
+      state: location.state,
+      city: location.city,
+      stockLocation: location.stockLocation || null,
+      freeShipping: location.freeShipping === true,
+      freeShippingCountry: location.freeShippingCountry || null,
+      freeShippingScope: location.freeShippingScope || "none",
+      freeShippingStates: Array.isArray(location.freeShippingStates) ? location.freeShippingStates : [],
+      freeShippingLgas: location.freeShippingLgas && typeof location.freeShippingLgas === "object" ? location.freeShippingLgas : {}
+    }));
+}
+
 function productFromRow(row) {
   return {
     id: row.id,
@@ -108,7 +123,7 @@ function productFromRow(row) {
       maximumQuantity: tier.maximumQuantity == null ? null : Number(tier.maximumQuantity),
       unitPrice: Number(tier.unitPrice)
     })) : [],
-    dispatchLocations: Array.isArray(row.dispatch_locations) ? row.dispatch_locations : [],
+    dispatchLocations: publicDispatchLocations(row.dispatch_locations),
     paymentEnabled: row.payment_enabled
   };
 }
