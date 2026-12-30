@@ -1159,7 +1159,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
         `SELECT p.id,p.category,p.name,p.description,p.specifications,p.image_urls,p.video_url,p.brochure_url,
                 p.price::text AS price,p.currency,p.availability,
                 COALESCE((SELECT max(l.stock_quantity) FROM catalogue_product_locations l
-                          WHERE l.product_id=p.id AND l.is_active=true),p.stock_quantity) AS stock_quantity,
+                          WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),0) AS stock_quantity,
                 p.payment_enabled,p.customer_minimum_order,p.customer_maximum_order,
                 NULL::text AS minimum_selling_price,p.quantity_pricing_enabled,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object(
