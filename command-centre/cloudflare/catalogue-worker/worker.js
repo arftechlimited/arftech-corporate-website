@@ -73,10 +73,12 @@ function json(data, status = 200, headers = {}) {
 
 const PUBLIC_SPECIFICATION_KEYS = Object.freeze([
   "brand", "productType", "variant", "model", "material", "colour", "manufacturer",
-  "countryOfManufacture", "countryOfOrigin", "distributor", "ingredients", "suitability",
-  "expiry", "storage", "warnings", "certification", "dimensions", "gtin", "weight",
-  "volume", "packContents", "fullDescription", "keyFeatures", "keyBenefits",
-  "applicationInstructions", "safetyInformation", "technicalSpecifications"
+  "countryManufactured", "countryOfOrigin", "distributedBy", "ingredients",
+  "ageSuitability", "ageDetails", "expiryOrShelfLife", "storageInstructions", "warnings",
+  "certification", "capacityOrDimensions", "gtin", "netWeightValue", "netWeightUnit",
+  "netVolumeValue", "netVolumeUnit", "packQuantity", "packUnit",
+  "fullDescription", "keyFeatures", "keyBenefits", "applicationInstructions",
+  "safetyInformation", "technicalSpecifications"
 ]);
 
 function publicSpecifications(value) {
