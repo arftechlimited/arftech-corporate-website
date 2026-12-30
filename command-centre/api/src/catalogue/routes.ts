@@ -266,7 +266,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
          WHERE organisation_id=$1::uuid
          ORDER BY updated_at DESC LIMIT 200`, [principal.organisationId]);
       res.setHeader("Cache-Control", "no-store");
-      res.status(200).json({ products: rows.rows.map(present) });
+      res.status(200).json({ products: rows.rows.map(publicPresent) });
     } catch { res.status(503).json({ error: "catalogue_temporarily_unavailable" }); }
   });
 
@@ -1119,6 +1119,44 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
 }
 
 
+const PUBLIC_SPECIFICATION_KEYS = [
+  "brand", "productType", "variant", "model", "material", "colour", "manufacturer",
+  "countryOfManufacture", "countryOfOrigin", "distributor", "ingredients", "suitability",
+  "expiry", "storage", "warnings", "certification", "dimensions", "gtin", "weight",
+  "volume", "packContents", "fullDescription", "keyFeatures", "keyBenefits",
+  "applicationInstructions", "safetyInformation", "technicalSpecifications",
+] as const;
+
+function publicSpecifications(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const source = value as Record<string, unknown>;
+  return Object.fromEntries(PUBLIC_SPECIFICATION_KEYS.filter(key => Object.prototype.hasOwnProperty.call(source, key)).map(key => [key, source[key]]));
+}
+
+function publicDispatchLocations(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) return [];
+  return value.filter((location): location is Record<string, unknown> => Boolean(location && typeof location === "object" && !Array.isArray(location) && (location as Record<string, unknown>).state && (location as Record<string, unknown>).city)).map(location => ({
+    state: location.state, city: location.city, stockLocation: location.stockLocation || null,
+    freeShipping: location.freeShipping === true, freeShippingCountry: location.freeShippingCountry || null,
+    freeShippingScope: location.freeShippingScope || "none",
+    freeShippingStates: Array.isArray(location.freeShippingStates) ? location.freeShippingStates : [],
+    freeShippingLgas: location.freeShippingLgas && typeof location.freeShippingLgas === "object" ? location.freeShippingLgas : {},
+  }));
+}
+
+function publicPresent(row: ProductRow) {
+  return {
+    id: row.id, category: row.category, name: row.name, description: row.description,
+    specifications: publicSpecifications(row.specifications), imageUrls: row.image_urls,
+    videoUrl: row.video_url, brochureUrl: row.brochure_url, price: row.price, currency: row.currency,
+    stockQuantity: Number(row.stock_quantity), availability: Number(row.stock_quantity) > 0 ? "in_stock" : "out_of_stock",
+    customerMinimumOrder: Number(row.customer_minimum_order || 1),
+    customerMaximumOrder: row.customer_maximum_order == null ? null : Number(row.customer_maximum_order),
+    quantityPricingEnabled: row.quantity_pricing_enabled === true,
+    pricingTiers: Array.isArray(row.pricing_tiers) ? row.pricing_tiers : [],
+    dispatchLocations: publicDispatchLocations(row.dispatch_locations), paymentEnabled: row.payment_enabled,
+  };
+}
 export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisationSlug = process.env.PUBLIC_CATALOGUE_ORGANISATION_SLUG || "arftech-limited", enquiryNotifier?: PublicEnquiryNotifier): RequestHandler {
   const router = Router();
   router.get("/catalogue/products", async (_req, res) => {
@@ -1129,8 +1167,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
                 p.price::text AS price,p.currency,p.availability,
                 COALESCE((SELECT max(l.stock_quantity) FROM catalogue_product_locations l
                           WHERE l.product_id=p.id AND l.is_active=true),p.stock_quantity) AS stock_quantity,
-                p.verified,p.payment_enabled,
-                p.workflow_status,p.is_published,p.customer_minimum_order,p.customer_maximum_order,
+                p.payment_enabled,p.customer_minimum_order,p.customer_maximum_order,
                 NULL::text AS minimum_selling_price,p.quantity_pricing_enabled,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object(
                   'minimumQuantity',t.minimum_quantity,'maximumQuantity',t.maximum_quantity,
@@ -1139,7 +1176,9 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
                   WHERE t.product_id=p.id AND t.is_active=true),'[]'::jsonb) AS pricing_tiers,
                 COALESCE((SELECT jsonb_agg(jsonb_build_object(
                   'state',l.state,'city',l.city,'stockLocation',l.stock_location,
-                  'dispatchPoint',l.dispatch_point,'stockQuantity',l.stock_quantity)
+                  'freeShipping',l.free_shipping,'freeShippingCountry',l.free_shipping_country,
+                  'freeShippingScope',l.free_shipping_scope,'freeShippingStates',to_jsonb(l.free_shipping_states),
+                  'freeShippingLgas',l.free_shipping_lgas)
                   ORDER BY l.state,l.city,l.stock_location)
                   FROM catalogue_product_locations l
                   WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),
