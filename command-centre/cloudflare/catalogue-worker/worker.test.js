@@ -126,7 +126,7 @@ test("returns only the public catalogue projection and closes the client", async
         category: "Agriculture",
         name: "4Tree Booster",
         description: "A verified agriculture product description.",
-        specifications: { brand: "4Tree", keyFeatures: ["Improves nutrient uptake"], supplierBusinessName: "Private Supplier Ltd", supplierMinimumOrder: 50, sellerType: "b2b_partner", technicalSpecifications: "Manufacturer confirmation pending", internalNotes: "Do not publish", customerMinimumOrder: 2 },
+        specifications: { brand: "4Tree", keyFeatures: ["Improves nutrient uptake"], countryManufactured: "Nigeria", ageSuitability: "General use", netWeightValue: 25, netWeightUnit: "kg", supplierBusinessName: "Private Supplier Ltd", supplierMinimumOrder: 50, sellerType: "b2b_partner", technicalSpecifications: "Manufacturer confirmation pending", internalNotes: "Do not publish", customerMinimumOrder: 2 },
         image_urls: ["https://cdn.example/product.jpg"],
         video_url: null,
         brochure_url: null,
@@ -197,6 +197,10 @@ test("returns only the public catalogue projection and closes the client", async
   assert.deepEqual(body.products[0].specifications, {
     brand: "4Tree",
     keyFeatures: ["Improves nutrient uptake"],
+    countryManufactured: "Nigeria",
+    ageSuitability: "General use",
+    netWeightValue: 25,
+    netWeightUnit: "kg",
     technicalSpecifications: "Manufacturer confirmation pending"
   });
   for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "customerMinimumOrder"]) {
