@@ -78,7 +78,7 @@ const PUBLIC_SPECIFICATION_KEYS = Object.freeze([
   "certification", "capacityOrDimensions", "gtin", "netWeightValue", "netWeightUnit",
   "netVolumeValue", "netVolumeUnit", "packQuantity", "packUnit",
   "fullDescription", "keyFeatures", "keyBenefits", "applicationInstructions",
-  "safetyInformation", "technicalSpecifications"
+  "safetyInformation"
 ]);
 
 function publicSpecifications(value) {
