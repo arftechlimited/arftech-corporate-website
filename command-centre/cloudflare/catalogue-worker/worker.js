@@ -19,7 +19,9 @@ const PUBLIC_PRODUCTS_SQL = `
     p.price::text AS price,
     p.currency,
     p.availability,
-    p.stock_quantity,
+    COALESCE((SELECT max(l.stock_quantity)
+      FROM public.catalogue_product_locations l
+      WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),0) AS stock_quantity,
     p.customer_minimum_order,
     p.customer_maximum_order,
     p.quantity_pricing_enabled,
