@@ -266,7 +266,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
          WHERE organisation_id=$1::uuid
          ORDER BY updated_at DESC LIMIT 200`, [principal.organisationId]);
       res.setHeader("Cache-Control", "no-store");
-      res.status(200).json({ products: rows.rows.map(publicPresent) });
+      res.status(200).json({ products: rows.rows.map(present) });
     } catch { res.status(503).json({ error: "catalogue_temporarily_unavailable" }); }
   });
 
@@ -1193,7 +1193,7 @@ export function createPublicCatalogueRouter(db?: CatalogueDatabase, organisation
         [organisationSlug]);
       res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
       res.setHeader("X-Content-Type-Options", "nosniff");
-      res.status(200).json({ products: rows.rows.map(present) });
+      res.status(200).json({ products: rows.rows.map(publicPresent) });
     } catch {
       res.status(503).json({ error: "public_catalogue_temporarily_unavailable" });
     }
