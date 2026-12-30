@@ -132,7 +132,7 @@ test("returns only the public catalogue projection and closes the client", async
         brochure_url: null,
         price: "5000.00",
         currency: "NGN",
-        stock_quantity: 3,
+        stock_quantity: 2,
         customer_minimum_order: 2,
         customer_maximum_order: 8,
         quantity_pricing_enabled: true,
@@ -171,7 +171,7 @@ test("returns only the public catalogue projection and closes the client", async
   assert.match(sqlSeen, /verified = true/);
   assert.doesNotMatch(sqlSeen, /(?:^|;)\s*(?:INSERT\s+INTO|UPDATE\s+\S|DELETE\s+FROM)\b/im);
   assert.equal(body.products[0].name, "4Tree Booster");
-  assert.equal(body.products[0].stockQuantity, 3);
+  assert.equal(body.products[0].stockQuantity, 2);
   assert.equal(body.products[0].availability, "in_stock");
   assert.equal(body.products[0].customerMinimumOrder, 2);
   assert.equal(body.products[0].customerMaximumOrder, 8);
@@ -193,6 +193,7 @@ test("returns only the public catalogue projection and closes the client", async
   }
   assert.match(sqlSeen, /catalogue_product_locations/);
   assert.match(sqlSeen, /l\.is_active=true AND l\.stock_quantity>0/);
+  assert.match(sqlSeen, /COALESCE\(\(SELECT max\(l\.stock_quantity\)[\s\S]*?\),0\) AS stock_quantity/);
   assert.equal(body.products[0].paymentEnabled, false);
   assert.deepEqual(body.products[0].specifications, {
     brand: "4Tree",
