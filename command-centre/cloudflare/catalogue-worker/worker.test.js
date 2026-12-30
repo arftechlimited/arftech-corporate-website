@@ -202,9 +202,8 @@ test("returns only the public catalogue projection and closes the client", async
     ageSuitability: "General use",
     netWeightValue: 25,
     netWeightUnit: "kg",
-    technicalSpecifications: "Manufacturer confirmation pending"
   });
-  for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "customerMinimumOrder"]) {
+  for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "customerMinimumOrder", "technicalSpecifications"]) {
     assert.equal(Object.hasOwn(body.products[0].specifications, forbidden), false, forbidden + " must not be public");
   }
   for (const forbidden of ["verified", "workflowStatus", "isPublished", "createdAt", "updatedAt"]) {
