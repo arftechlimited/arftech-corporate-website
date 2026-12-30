@@ -1120,7 +1120,7 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
 
 
 const PUBLIC_SPECIFICATION_KEYS = [
-  "brand", "productType", "variant", "model", "material", "colour", "manufacturer",
+  "brand", "productType", "variant", "model", "material", "colour", "manufacturer", "originState",
   "countryManufactured", "countryOfOrigin", "distributedBy", "ingredients",
   "ageSuitability", "ageDetails", "expiryOrShelfLife", "storageInstructions", "warnings",
   "certification", "capacityOrDimensions", "gtin", "netWeightValue", "netWeightUnit",
