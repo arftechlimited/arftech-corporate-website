@@ -12,7 +12,7 @@ test("product share pages expose crawlable product content and structured data",
   assert.ok(source.includes("<h1>${escapeHtml(name)}</h1>"));
   assert.ok(source.includes('<img class="product-image"'));
   assert.ok(source.includes("View product and order"));
-  for (const internalField of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "dispatchPoint", "deliveryOffers", "workflowStatus", "verified"]) {
+  for (const internalField of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "dispatchPoint", "deliveryOffers", "workflowStatus", "verified", "manufacturer"]) {
     assert.ok(!source.includes(internalField), "product share page must not expose " + internalField);
   }
   assert.ok(source.includes("escapeHtml(longDescription)"));
