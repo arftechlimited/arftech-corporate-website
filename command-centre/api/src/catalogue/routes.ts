@@ -1121,20 +1121,13 @@ export function createCatalogueRouter(db?: CatalogueDatabase, enquiryNotifier?: 
 
 const PUBLIC_SPECIFICATION_KEYS = [
   "brand", "productType", "variant", "model", "material", "colour", "manufacturer",
-  "countryOfManufacture", "countryOfOrigin", "distributor", "ingredients", "suitability",
-  "expiry", "storage", "warnings", "certification", "dimensions", "gtin", "weight",
-  "volume", "packContents", "fullDescription", "keyFeatures", "keyBenefits",
-  "applicationInstructions", "safetyInformation", "technicalSpecifications",
-] as const;
-
-function publicSpecifications(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const source = value as Record<string, unknown>;
-  return Object.fromEntries(PUBLIC_SPECIFICATION_KEYS.filter(key => Object.prototype.hasOwnProperty.call(source, key)).map(key => [key, source[key]]));
-}
-
-function publicDispatchLocations(value: unknown): Array<Record<string, unknown>> {
-  if (!Array.isArray(value)) return [];
+  "countryManufactured", "countryOfOrigin", "distributedBy", "ingredients",
+  "ageSuitability", "ageDetails", "expiryOrShelfLife", "storageInstructions", "warnings",
+  "certification", "capacityOrDimensions", "gtin", "netWeightValue", "netWeightUnit",
+  "netVolumeValue", "netVolumeUnit", "packQuantity", "packUnit",
+  "fullDescription", "keyFeatures", "keyBenefits", "applicationInstructions",
+  "safetyInformation", "technicalSpecifications",
+];
   return value.filter((location): location is Record<string, unknown> => Boolean(location && typeof location === "object" && !Array.isArray(location) && (location as Record<string, unknown>).state && (location as Record<string, unknown>).city)).map(location => ({
     state: location.state, city: location.city, stockLocation: location.stockLocation || null,
     freeShipping: location.freeShipping === true, freeShippingCountry: location.freeShippingCountry || null,
