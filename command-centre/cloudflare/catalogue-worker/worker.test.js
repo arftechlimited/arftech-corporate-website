@@ -142,10 +142,10 @@ test("returns only the public catalogue projection and closes the client", async
         ],
         dispatch_locations: [
           { state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
-            dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2,
+            dispatchPoint: "Internal dispatch instruction", stockQuantity: 2,
             freeShipping: true, freeShippingCountry: "NG",
             freeShippingScope: "states", freeShippingStates: ["FCT"],
-            freeShippingLgas: [] }
+            freeShippingLgas: { FCT: ["Gwagwalada"] }, deliveryOffers: [{ feeKobo: 250000 }] }
         ],
         verified: true,
         payment_enabled: false,
@@ -184,11 +184,13 @@ test("returns only the public catalogue projection and closes the client", async
   assert.match(sqlSeen, /t\.is_active=true/);
   assert.deepEqual(body.products[0].dispatchLocations, [{
     state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
-    dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2,
     freeShipping: true, freeShippingCountry: "NG",
     freeShippingScope: "states", freeShippingStates: ["FCT"],
-    freeShippingLgas: []
+    freeShippingLgas: { FCT: ["Gwagwalada"] }
   }]);
+  for (const forbidden of ["dispatchPoint", "stockQuantity", "deliveryOffers"]) {
+    assert.equal(Object.hasOwn(body.products[0].dispatchLocations[0], forbidden), false, forbidden + " must not be public");
+  }
   assert.match(sqlSeen, /catalogue_product_locations/);
   assert.match(sqlSeen, /l\.is_active=true AND l\.stock_quantity>0/);
   assert.equal(body.products[0].paymentEnabled, false);
