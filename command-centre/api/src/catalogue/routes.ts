@@ -1126,7 +1126,7 @@ const PUBLIC_SPECIFICATION_KEYS = [
   "certification", "capacityOrDimensions", "gtin", "netWeightValue", "netWeightUnit",
   "netVolumeValue", "netVolumeUnit", "packQuantity", "packUnit",
   "fullDescription", "keyFeatures", "keyBenefits", "applicationInstructions",
-  "safetyInformation", "technicalSpecifications",
+  "safetyInformation",
 ];
   return value.filter((location): location is Record<string, unknown> => Boolean(location && typeof location === "object" && !Array.isArray(location) && (location as Record<string, unknown>).state && (location as Record<string, unknown>).city)).map(location => ({
     state: location.state, city: location.city, stockLocation: location.stockLocation || null,
