@@ -126,7 +126,7 @@ test("returns only the public catalogue projection and closes the client", async
         category: "Agriculture",
         name: "4Tree Booster",
         description: "A verified agriculture product description.",
-        specifications: { brand: "4Tree", keyFeatures: ["Improves nutrient uptake"], originState: "Kano", countryManufactured: "Nigeria", ageSuitability: "General use", netWeightValue: 25, netWeightUnit: "kg", supplierBusinessName: "Private Supplier Ltd", supplierMinimumOrder: 50, sellerType: "b2b_partner", technicalSpecifications: "Manufacturer confirmation pending", internalNotes: "Do not publish", customerMinimumOrder: 2 },
+        specifications: { brand: "4Tree", keyFeatures: ["Improves nutrient uptake"], originState: "Kano", countryManufactured: "Nigeria", ageSuitability: "General use", netWeightValue: 25, netWeightUnit: "kg", supplierBusinessName: "Private Supplier Ltd", supplierMinimumOrder: 50, sellerType: "b2b_partner", technicalSpecifications: "Manufacturer confirmation pending", manufacturer: "Private Supplier Ltd", internalNotes: "Do not publish", customerMinimumOrder: 2 },
         image_urls: ["https://cdn.example/product.jpg"],
         video_url: null,
         brochure_url: null,
@@ -203,7 +203,7 @@ test("returns only the public catalogue projection and closes the client", async
     netWeightValue: 25,
     netWeightUnit: "kg",
   });
-  for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "customerMinimumOrder", "technicalSpecifications"]) {
+  for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "customerMinimumOrder", "technicalSpecifications", "manufacturer"]) {
     assert.equal(Object.hasOwn(body.products[0].specifications, forbidden), false, forbidden + " must not be public");
   }
   for (const forbidden of ["verified", "workflowStatus", "isPublished", "createdAt", "updatedAt"]) {
