@@ -126,13 +126,13 @@ test("returns only the public catalogue projection and closes the client", async
         category: "Agriculture",
         name: "4Tree Booster",
         description: "A verified agriculture product description.",
-        specifications: {},
+        specifications: { brand: "4Tree", keyFeatures: ["Improves nutrient uptake"], originState: "Kano", countryManufactured: "Nigeria", ageSuitability: "General use", netWeightValue: 25, netWeightUnit: "kg", supplierBusinessName: "Private Supplier Ltd", supplierMinimumOrder: 50, sellerType: "b2b_partner", technicalSpecifications: "Manufacturer confirmation pending", manufacturer: "Private Supplier Ltd", internalNotes: "Do not publish", customerMinimumOrder: 2 },
         image_urls: ["https://cdn.example/product.jpg"],
         video_url: null,
         brochure_url: null,
         price: "5000.00",
         currency: "NGN",
-        stock_quantity: 3,
+        stock_quantity: 2,
         customer_minimum_order: 2,
         customer_maximum_order: 8,
         quantity_pricing_enabled: true,
@@ -142,10 +142,10 @@ test("returns only the public catalogue projection and closes the client", async
         ],
         dispatch_locations: [
           { state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
-            dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2,
+            dispatchPoint: "Internal dispatch instruction", stockQuantity: 2,
             freeShipping: true, freeShippingCountry: "NG",
             freeShippingScope: "states", freeShippingStates: ["FCT"],
-            freeShippingLgas: [] }
+            freeShippingLgas: { FCT: ["Gwagwalada"] }, deliveryOffers: [{ feeKobo: 250000 }] }
         ],
         verified: true,
         payment_enabled: false,
@@ -171,7 +171,7 @@ test("returns only the public catalogue projection and closes the client", async
   assert.match(sqlSeen, /verified = true/);
   assert.doesNotMatch(sqlSeen, /(?:^|;)\s*(?:INSERT\s+INTO|UPDATE\s+\S|DELETE\s+FROM)\b/im);
   assert.equal(body.products[0].name, "4Tree Booster");
-  assert.equal(body.products[0].stockQuantity, 3);
+  assert.equal(body.products[0].stockQuantity, 2);
   assert.equal(body.products[0].availability, "in_stock");
   assert.equal(body.products[0].customerMinimumOrder, 2);
   assert.equal(body.products[0].customerMaximumOrder, 8);
@@ -184,14 +184,32 @@ test("returns only the public catalogue projection and closes the client", async
   assert.match(sqlSeen, /t\.is_active=true/);
   assert.deepEqual(body.products[0].dispatchLocations, [{
     state: "FCT", city: "Gwagwalada", stockLocation: "Zuba",
-    dispatchPoint: "Kaduna Road Zuba", stockQuantity: 2,
     freeShipping: true, freeShippingCountry: "NG",
     freeShippingScope: "states", freeShippingStates: ["FCT"],
-    freeShippingLgas: []
+    freeShippingLgas: { FCT: ["Gwagwalada"] }
   }]);
+  for (const forbidden of ["dispatchPoint", "stockQuantity", "deliveryOffers"]) {
+    assert.equal(Object.hasOwn(body.products[0].dispatchLocations[0], forbidden), false, forbidden + " must not be public");
+  }
   assert.match(sqlSeen, /catalogue_product_locations/);
   assert.match(sqlSeen, /l\.is_active=true AND l\.stock_quantity>0/);
+  assert.match(sqlSeen, /COALESCE\(\(SELECT max\(l\.stock_quantity\)[\s\S]*?\),0\) AS stock_quantity/);
   assert.equal(body.products[0].paymentEnabled, false);
+  assert.deepEqual(body.products[0].specifications, {
+    brand: "4Tree",
+    keyFeatures: ["Improves nutrient uptake"],
+    originState: "Kano",
+    countryManufactured: "Nigeria",
+    ageSuitability: "General use",
+    netWeightValue: 25,
+    netWeightUnit: "kg",
+  });
+  for (const forbidden of ["supplierBusinessName", "supplierMinimumOrder", "sellerType", "internalNotes", "customerMinimumOrder", "technicalSpecifications", "manufacturer"]) {
+    assert.equal(Object.hasOwn(body.products[0].specifications, forbidden), false, forbidden + " must not be public");
+  }
+  for (const forbidden of ["verified", "workflowStatus", "isPublished", "createdAt", "updatedAt"]) {
+    assert.equal(Object.hasOwn(body.products[0], forbidden), false, forbidden + " must not be public");
+  }
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "https://www.arftech.com.ng");
   assert.equal(closed, true);
 });

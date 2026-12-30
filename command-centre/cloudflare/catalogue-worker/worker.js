@@ -19,7 +19,9 @@ const PUBLIC_PRODUCTS_SQL = `
     p.price::text AS price,
     p.currency,
     p.availability,
-    p.stock_quantity,
+    COALESCE((SELECT max(l.stock_quantity)
+      FROM public.catalogue_product_locations l
+      WHERE l.product_id=p.id AND l.is_active=true AND l.stock_quantity>0),0) AS stock_quantity,
     p.customer_minimum_order,
     p.customer_maximum_order,
     p.quantity_pricing_enabled,
@@ -71,13 +73,45 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
+const PUBLIC_SPECIFICATION_KEYS = Object.freeze([
+  "brand", "productType", "variant", "model", "material", "colour", "originState",
+  "countryManufactured", "countryOfOrigin", "distributedBy", "ingredients",
+  "ageSuitability", "ageDetails", "expiryOrShelfLife", "storageInstructions", "warnings",
+  "certification", "capacityOrDimensions", "gtin", "netWeightValue", "netWeightUnit",
+  "netVolumeValue", "netVolumeUnit", "packQuantity", "packUnit",
+  "fullDescription", "keyFeatures", "keyBenefits", "applicationInstructions",
+  "safetyInformation"
+]);
+
+function publicSpecifications(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(PUBLIC_SPECIFICATION_KEYS
+    .filter(key => Object.prototype.hasOwnProperty.call(value, key))
+    .map(key => [key, value[key]]));
+}
+
+function publicDispatchLocations(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter(location => location && typeof location === "object" && location.state && location.city)
+    .map(location => ({
+      state: location.state,
+      city: location.city,
+      stockLocation: location.stockLocation || null,
+      freeShipping: location.freeShipping === true,
+      freeShippingCountry: location.freeShippingCountry || null,
+      freeShippingScope: location.freeShippingScope || "none",
+      freeShippingStates: Array.isArray(location.freeShippingStates) ? location.freeShippingStates : [],
+      freeShippingLgas: location.freeShippingLgas && typeof location.freeShippingLgas === "object" ? location.freeShippingLgas : {}
+    }));
+}
+
 function productFromRow(row) {
   return {
     id: row.id,
     category: row.category,
     name: row.name,
     description: row.description,
-    specifications: row.specifications,
+    specifications: publicSpecifications(row.specifications),
     imageUrls: row.image_urls,
     videoUrl: row.video_url,
     brochureUrl: row.brochure_url,
@@ -93,13 +127,8 @@ function productFromRow(row) {
       maximumQuantity: tier.maximumQuantity == null ? null : Number(tier.maximumQuantity),
       unitPrice: Number(tier.unitPrice)
     })) : [],
-    dispatchLocations: Array.isArray(row.dispatch_locations) ? row.dispatch_locations : [],
-    verified: row.verified,
-    paymentEnabled: row.payment_enabled,
-    workflowStatus: row.workflow_status,
-    isPublished: row.is_published,
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString()
+    dispatchLocations: publicDispatchLocations(row.dispatch_locations),
+    paymentEnabled: row.payment_enabled
   };
 }
 
