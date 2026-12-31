@@ -22,6 +22,11 @@ id = "d4e16d6e98624bb5a4503a604a090ef4"
 binding = "PROMOTIONAL_MEDIA"
 bucket_name = "arftech-promotional-media"
 
+# Private staff-approval backend; no public route is exposed by the target Worker.
+[[services]]
+binding = "PARTNER_NETWORK_STAFF_API"
+service = "arftech-partner-network-staff"
+
 # Enable sanitized Worker logs so private stock-service failures can be diagnosed
 # without exposing credentials or requiring a public endpoint.
 [observability]
