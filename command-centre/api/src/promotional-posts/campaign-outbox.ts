@@ -68,7 +68,7 @@ export async function dispatchPendingPromotionalCampaigns(
      )
      UPDATE promotional_campaign_outbox o
        SET status='processing', attempts=o.attempts+1,
-           locked_until=now()+interval '2 minutes'
+           locked_until=now()+interval '10 minutes'
      FROM due, promotional_posts p
      WHERE o.id=due.id AND p.id=o.post_id
      RETURNING o.id,o.post_id,o.campaign_id,o.attempts,p.title,
@@ -88,6 +88,7 @@ export async function dispatchPendingPromotionalCampaigns(
             "content-type": "application/json",
             "x-arftech-promotion-campaign-secret": secret,
           },
+          signal: AbortSignal.timeout(10_000),
           body: JSON.stringify({
             post_id: item.post_id,
             campaign_id: item.campaign_id,
