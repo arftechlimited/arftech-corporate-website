@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { CompactSign, importPKCS8 } from "jose";
+import { CompactSign } from "jose";
 import { Router } from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
@@ -1052,7 +1052,7 @@ export function createInternalServicePricingRouter(
   syncSecret?: string,
   idFinderOptions?: {
     syncSecret?: string;
-    signingPrivateKeyPem?: string;
+    signingSecret?: string;
     readinessSecret?: string;
     readinessFetch?: (secret: string) => Promise<Response>;
   },
@@ -1063,10 +1063,10 @@ export function createInternalServicePricingRouter(
     if (!expectedSecret || !secretMatches(expectedSecret, req.header("x-arftech-idfinder-pricing-key"))) {
       return res.status(401).json({ error: "invalid_idfinder_pricing_credentials" });
     }
-    const privateKeyPem = idFinderOptions?.signingPrivateKeyPem;
+    const signingSecret = idFinderOptions?.signingSecret || expectedSecret;
     const readinessSecret = idFinderOptions?.readinessSecret;
     const readinessFetch = idFinderOptions?.readinessFetch;
-    if (!privateKeyPem?.includes("BEGIN PRIVATE KEY") || !readinessSecret ||
+    if (!signingSecret || signingSecret.length < 32 || !readinessSecret ||
         readinessSecret.length < 32 || typeof readinessFetch !== "function") {
       return res.status(503).json({ error: "idfinder_pricing_snapshot_not_configured" });
     }
@@ -1128,9 +1128,9 @@ export function createInternalServicePricingRouter(
         exp: issuedAt + 24 * 60 * 60,
         tariffs: rows,
       };
-      const signingKey = await importPKCS8(privateKeyPem, "EdDSA");
+      const signingKey = new TextEncoder().encode(signingSecret);
       const snapshot = await new CompactSign(new TextEncoder().encode(JSON.stringify(payload)))
-        .setProtectedHeader({ alg: "EdDSA", typ: "JWT" })
+        .setProtectedHeader({ alg: "HS256", typ: "JWT" })
         .sign(signingKey);
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({ snapshot });
