@@ -5,6 +5,10 @@ if (root) {
   const noticeNode = root.querySelector("#idfinder-notice");
   const historyNode = root.querySelector("#idfinder-history");
   const refreshButton = root.querySelector("#idfinder-refresh");
+  const submissionNode = element("section", "account-order");
+  submissionNode.id = "idfinder-submission";
+  if (noticeNode?.parentNode) noticeNode.parentNode.insertBefore(submissionNode, noticeNode.nextSibling);
+  else root.append(submissionNode);
 
   function money(kobo, currency = "NGN") {
     const amount = Number(kobo);
@@ -90,6 +94,160 @@ if (root) {
       historyNode.append(card);
     }
   }
+  function newIdempotencyKey() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+  }
+  function renderSubmissionForm(catalogue, ninConsent, bvnConsent) {
+    submissionNode.replaceChildren();
+    const services = Array.isArray(catalogue?.services) ? catalogue.services : [];
+    const availableServices = [...new Set(services.map((item) => item?.service).filter((item) => ["nin", "bvn"].includes(item)))];
+    const released = ninConsent?.policyReleased === true && bvnConsent?.policyReleased === true;
+    if (!released) {
+      submissionNode.append(element("p", "account-legal", "Customer submission is unavailable until the consent policy is released."));
+      return;
+    }
+    if (!availableServices.length) {
+      submissionNode.append(element("p", "account-legal", "NIN and BVN submission will appear here once verified supplier prices are approved."));
+      return;
+    }
+
+    submissionNode.append(element("strong", "", "Submit a new identity verification"));
+    submissionNode.append(element("p", "account-legal", "Only submit your own 11-digit identity number. Your number is sent securely for verification and is not displayed in your request history."));
+    const form = element("form", "account-order");
+    const serviceLabel = element("label", "account-legal", "Service");
+    const serviceSelect = element("select", "account-input");
+    serviceSelect.name = "service";
+    for (const service of availableServices) {
+      const option = element("option", "", service === "nin" ? "NIN verification" : "BVN verification");
+      option.value = service;
+      serviceSelect.append(option);
+    }
+    serviceLabel.append(serviceSelect);
+
+    const typeLabel = element("label", "account-legal", "NIN verification type");
+    const typeSelect = element("select", "account-input");
+    typeSelect.name = "ninType";
+    for (const type of [...new Set(services.filter((item) => item?.service === "nin").map((item) => item.ninType).filter((item) => ["nonprem", "prem"].includes(item)))]) {
+      const option = element("option", "", type === "prem" ? "Premium" : "Non-premium");
+      option.value = type;
+      typeSelect.append(option);
+    }
+    typeLabel.append(typeSelect);
+
+    const numberLabel = element("label", "account-legal", "11-digit identity number");
+    const numberInput = element("input", "account-input");
+    numberInput.type = "password";
+    numberInput.name = "identityNumber";
+    numberInput.inputMode = "numeric";
+    numberInput.maxLength = 11;
+    numberInput.minLength = 11;
+    numberInput.autocomplete = "off";
+    numberInput.required = true;
+    numberInput.placeholder = "Enter your own 11-digit number";
+    numberLabel.append(numberInput);
+
+    const priceNode = element("p", "account-legal", "");
+    const consentLabel = element("label", "account-legal");
+    const consentInput = element("input", "");
+    consentInput.type = "checkbox";
+    consentInput.required = true;
+    consentLabel.append(consentInput, document.createTextNode(" I have read and explicitly agree to the identity verification notice above."));
+    const statusNode = element("p", "account-legal", "");
+    const submitButton = element("button", "signout", "Submit verification");
+    submitButton.type = "submit";
+
+    function updateForm() {
+      const service = serviceSelect.value;
+      typeLabel.hidden = service !== "nin";
+      const selectedQuote = services.find((item) => item?.service === service &&
+        (service !== "nin" || item.ninType === typeSelect.value));
+      priceNode.textContent = selectedQuote
+        ? "Customer price: " + money(selectedQuote.customerPriceKobo, selectedQuote.currency) + " (" + Number(selectedQuote.markupPercent || 0) + "% markup)"
+        : "An approved price is not available for this option.";
+      submitButton.disabled = !selectedQuote;
+    }
+    serviceSelect.addEventListener("change", updateForm);
+    typeSelect.addEventListener("change", updateForm);
+    form.append(serviceLabel, typeLabel, numberLabel, priceNode, consentLabel, submitButton, statusNode);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const service = serviceSelect.value;
+      const number = numberInput.value.trim();
+      if (!/^\d{11}$/.test(number)) {
+        statusNode.textContent = "Enter a valid 11-digit number.";
+        return;
+      }
+      if (!consentInput.checked) {
+        statusNode.textContent = "Please confirm that you have read and agree to the notice.";
+        return;
+      }
+      const consent = service === "nin" ? ninConsent : bvnConsent;
+      if (!consent?.policyReleased || !consent?.policyVersion || !consent?.noticeSha256) {
+        statusNode.textContent = "The consent policy is not ready. Please refresh and try again later.";
+        return;
+      }
+      submitButton.disabled = true;
+      statusNode.textContent = "Submitting securely. Please do not close this page.";
+      let identityNumber = number;
+      try {
+        const consentResult = await window.arftechIdFinderRequest("/api/customer/idfinder/consent", {
+          method: "POST",
+          body: {
+            service,
+            purpose: "identity_verification",
+            policyVersion: consent.policyVersion,
+            noticeSha256: consent.noticeSha256,
+            explicitConsent: true,
+          },
+        });
+        const consentEventId = consentResult?.consent?.id;
+        if (typeof consentEventId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(consentEventId)) {
+          throw new Error("consent_event_unavailable");
+        }
+        const body = {
+          service,
+          purpose: "identity_verification",
+          consentEventId,
+          idempotencyKey: newIdempotencyKey(),
+          identityNumber,
+        };
+        if (service === "nin") body.ninType = typeSelect.value;
+        const result = await window.arftechIdFinderRequest("/api/customer/idfinder/requests", {
+          method: "POST",
+          body,
+        });
+        const request = result?.request || {};
+        const reference = request.requestId ? " Reference: " + request.requestId : "";
+        if (request.status === "succeeded") {
+          statusNode.textContent = "Verification completed. Your secure result is available in request history." + reference;
+        } else if (request.status === "pending") {
+          statusNode.textContent = "Your verification is processing. Check request history for updates." + reference;
+        } else {
+          statusNode.textContent = "Your request was received and is awaiting status reconciliation. Do not submit it again." + reference;
+        }
+        numberInput.value = "";
+        consentInput.checked = false;
+        await load();
+      } catch (error) {
+        numberInput.value = "";
+        consentInput.checked = false;
+        const code = error?.payload?.error || error?.code || "";
+        statusNode.textContent = code === "idfinder_insufficient_wallet_balance"
+          ? "Your wallet balance is insufficient. Fund your wallet before submitting again."
+          : "We could not confirm the request outcome. Check request history before attempting another submission.";
+      } finally {
+        identityNumber = null;
+        submitButton.disabled = false;
+        updateForm();
+      }
+    });
+    updateForm();
+    submissionNode.append(form);
+  }
+
   async function load() {
     if (typeof window.arftechIdFinderRequest !== "function") {
       policyStatus.textContent = "Secure customer session is not ready. Reopen this account after signing in.";
@@ -106,9 +264,10 @@ if (root) {
       ]);
       renderCatalogue(catalogue);
       renderHistory(history);
+      renderSubmissionForm(catalogue, ninConsent, bvnConsent);
       const released = ninConsent?.policyReleased === true && bvnConsent?.policyReleased === true;
       policyStatus.textContent = released
-        ? "The consent notice is published. Customer request submission remains separately controlled."
+        ? "The consent notice is active. You can submit a verification request below."
         : "Consent policy is pending final review. Customer consent and live submissions are disabled.";
       noticeNode.textContent = ninConsent?.notice || bvnConsent?.notice || "The identity verification notice is not currently available.";
     } catch (error) {
@@ -116,6 +275,7 @@ if (root) {
       catalogueNode.replaceChildren(element("div", "dash-empty", "Could not load approved identity service prices."));
       historyNode.replaceChildren(element("div", "dash-empty", "Could not load identity request history."));
       noticeNode.textContent = "The notice could not be loaded.";
+      submissionNode.replaceChildren(element("p", "account-legal", "Submission is unavailable while identity service information is loading."));
     } finally {
       refreshButton.disabled = false;
     }
