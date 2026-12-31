@@ -27,6 +27,8 @@ import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
 import { createServicePricingRouter, createInternalServicePricingRouter } from "./pricing/service-pricing-router.js";
+import { createInternalIdFinderPricingRouter } from "./pricing/idfinder-pricing-publisher-router.js";
+import { createIdFinderPublisherDatabase } from "./pricing/idfinder-publisher-database.js";
 import { createStoreFulfilmentRouter } from "./store-fulfilment/routes.js";
 import { createCatalogueStockReservationRouter } from "./catalogue/stock-reservations.js";
 import { createGuestStoreCheckoutRouter } from "./store-guest-checkout/routes.js";
@@ -83,6 +85,9 @@ const invitationEmailSender = emailConfigured && loginConfiguredCount === loginE
   : undefined;
 
 const database = createDatabaseFromEnvironment();
+// ID Finder tariff publication must never use the shared Command Centre/Store database login.
+// Missing dedicated credentials leave the private feed unavailable (503), with no fallback.
+const idFinderPublisherDatabase = createIdFinderPublisherDatabase();
 if (loginConfiguredCount === loginEnvironment.length && !database) {
   throw new Error("OIDC login requires DATABASE_URL for transaction and session storage");
 }
@@ -110,6 +115,11 @@ const quotationRouter = database ? createQuotationRouter(database, quotationEmai
 const orderRouter = database ? createOrderRouter(database) : undefined;
 const servicePricingRouter = createServicePricingRouter(database, undefined, process.env.SOLE_SUPER_ADMIN_APPROVAL_SUBJECT);
 const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
+const internalIdFinderPricingRouter = createInternalIdFinderPricingRouter(
+  idFinderPublisherDatabase,
+  process.env.IDFINDER_PRICING_SYNC_SECRET,
+  process.env.IDFINDER_TARIFF_SIGNING_SECRET,
+);
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
   // The stock-service secret is already shared by the Platform API and native Command Centre Worker.
@@ -197,7 +207,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter, promotionalAdminRouter, publicPromotionalRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter, promotionalAdminRouter, publicPromotionalRouter, internalIdFinderPricingRouter,
 );
 
 const onListening = () => {
@@ -222,7 +232,9 @@ async function shutdown(signal: string) {
   shuttingDown = true;
   process.stdout.write(`[server] ${signal}: shutting down\\n`);
   server.close(async () => {
-    try { await database?.close(); }
+    try {
+      await Promise.all([database?.close(), idFinderPublisherDatabase?.close()]);
+    }
     finally { process.exit(0); }
   });
   setTimeout(() => process.exit(1), 10_000).unref();
