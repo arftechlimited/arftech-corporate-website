@@ -10,7 +10,7 @@ Do not put a password in source control, migration files, deployment logs, or th
 
 ## Owner-run role setup
 
-Run as the database owner/administrator after migrations 0088–0090 have been applied. Generate a unique password in the secret manager and substitute it only in the secure database administration session:
+Run as the database owner/administrator after migrations 0088–0091 have been applied. Generate a unique password in the secret manager and substitute it only in the secure database administration session:
 
 ```sql
 CREATE ROLE idfinder_pricing_publisher LOGIN PASSWORD '<generated-secret>'
@@ -46,7 +46,7 @@ WHERE n.nspname = 'public'
   AND c.relname IN ('idfinder_tariff_operations', 'idfinder_tariff_snapshot_sequence');
 ```
 
-Expected table privileges are exactly SELECT on `idfinder_tariff_operations` and SELECT plus UPDATE on `idfinder_tariff_snapshot_sequence`. Migration `0091` makes tariff-row INSERT/UPDATE/DELETE operations acquire the same sequence-row lock used by the publisher and clear the cached signed snapshot in the same transaction. The publisher acquires that lock before reading tariff rows. This serializes approval changes and publication: a change committed before publication is read by the publisher; a change committed after publication invalidates the cached snapshot before that change commits. The role must have all four elevated-role flags false and must not own either table. Test the connection with this login using read-only checks, then verify a transaction can lock the sequence row and update only that row. Do not enable the feed until all checks pass.
+Expected table privileges are exactly SELECT on `idfinder_tariff_operations` and SELECT plus UPDATE on `idfinder_tariff_snapshot_sequence`. Migration `0091` makes tariff-row INSERT/UPDATE/DELETE operations acquire the same sequence-row lock used by the publisher and clear the cached signed snapshot in the same transaction. Its invalidation trigger is a `SECURITY DEFINER` function with a fixed `pg_catalog, public` search path, allowing the migration owner to perform only the required sequence-row invalidation without granting sequence UPDATE to every tariff approver. Keep the function owned by the trusted migration/database owner; do not transfer ownership to the publisher login. The publisher acquires that lock before reading tariff rows. This serializes approval changes and publication: a change committed before publication is read by the publisher; a change committed after publication invalidates the cached snapshot before that change commits. The role must have all four elevated-role flags false and must not own either table. Test the connection with this login using read-only checks, then verify a transaction can lock the sequence row and update only that row. Do not enable the feed until all checks pass.
 
 ## Rollback
 
