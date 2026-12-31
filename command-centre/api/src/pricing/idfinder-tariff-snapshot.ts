@@ -61,8 +61,9 @@ function b64url(value: string | Buffer): string {
 }
 
 /**
- * Creates a compact EdDSA JWS for already-approved, evidence-backed ID Finder rows.
- * This function deliberately does not query or approve database records.
+ * Creates a compact HS256 JWS matching the Platform ID Finder tariff verifier
+ * for already-approved, evidence-backed rows. This function deliberately does
+ * not query or approve database records.
  */
 export function createSignedIdFinderTariffSnapshot(
   tariffs: readonly ApprovedIdFinderTariff[],
