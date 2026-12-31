@@ -1,4 +1,5 @@
 import { httpServerHandler } from "cloudflare:node";
+import { deriveIdFinderPricingSecrets } from "./idfinder-pricing-secrets.js";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
 import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
@@ -78,6 +79,17 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
       process.env.COMMAND_CENTRE_SERVE_STATIC = "false";
       process.env.PG_CLIENT_PER_OPERATION = "true";
       process.env.CLOUDFLARE_WORKER = "true";
+      // Derive the ID Finder feed authentication and signing keys with the
+      // same purpose-separated HMAC labels used by the Platform Worker. Never
+      // accept a generic pricing secret directly as either ID Finder key.
+      const idFinderPricingSecrets = deriveIdFinderPricingSecrets(process.env.SERVICE_PRICING_SYNC_SECRET);
+      if (idFinderPricingSecrets) {
+        process.env.IDFINDER_PRICING_SYNC_SECRET = idFinderPricingSecrets.syncSecret;
+        process.env.IDFINDER_TARIFF_SIGNING_SECRET = idFinderPricingSecrets.signingSecret;
+      } else {
+        delete process.env.IDFINDER_PRICING_SYNC_SECRET;
+        delete process.env.IDFINDER_TARIFF_SIGNING_SECRET;
+      }
 
       const runtimeBindings = await import("./runtime-bindings.js");
       runtimeBindings.setPromotionalMediaBucket(env.PROMOTIONAL_MEDIA);
