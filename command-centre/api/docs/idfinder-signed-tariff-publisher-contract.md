@@ -5,7 +5,7 @@ Status: implementation contract only. This document does not enable customer sal
 ## Isolation boundary
 
 - Keep this feed separate from `GET /internal/service-pricing` and from airtime/data pricing.
-- Mount only at `/internal/idfinder-pricing` behind a dedicated internal authentication secret (for example, `IDFINDER_PRICING_SYNC_SECRET`) and a separate Ed25519 signing private key.
+- Mount only at `/internal/idfinder-pricing` behind a dedicated internal authentication secret (for example, `IDFINDER_PRICING_SYNC_SECRET`) and a dedicated HS256 signing secret shared with the Platform verifier.
 - Never reuse `SERVICE_PRICING_SYNC_SECRET`, the generic service-pricing serializer, or the generic category-markup calculation.
 - Missing database, authentication secret, signing key, or valid approved rows must fail closed with a non-200 response. Never emit an empty-but-successful snapshot.
 
@@ -35,7 +35,7 @@ Customer price must be computed as `Math.ceil(supplierCostKobo * 1.2)`; the publ
 
 ## Signed snapshot
 
-Use compact JWS with EdDSA/Ed25519. Sign the exact UTF-8 JSON payload bytes with deterministic property ordering. The consumer must verify the signature before parsing or trusting claims.
+Use compact JWS with HS256. Sign the exact UTF-8 JSON payload bytes with the dedicated `IDFINDER_TARIFF_SIGNING_SECRET` (minimum 32 characters). The Platform verifier must use the same secret and verify the signature before parsing or trusting claims.
 
 Required claims:
 - `iss: "arftech-command-centre"`
