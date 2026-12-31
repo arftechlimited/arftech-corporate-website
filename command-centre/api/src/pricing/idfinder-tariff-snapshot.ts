@@ -1,4 +1,4 @@
-import { randomUUID, sign } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 
 export const IDFINDER_SNAPSHOT_ISSUER = "arftech-command-centre";
 export const IDFINDER_SNAPSHOT_AUDIENCE = "arftech-platform-idfinder";
@@ -22,7 +22,7 @@ export interface ApprovedIdFinderTariff {
 }
 
 export interface IdFinderSnapshotOptions {
-  privateKeyPem: string;
+  signingSecret: string;
   sequence: number;
   now?: number;
   ttlSeconds?: number;
@@ -68,7 +68,7 @@ export function createSignedIdFinderTariffSnapshot(
   tariffs: readonly ApprovedIdFinderTariff[],
   options: IdFinderSnapshotOptions,
 ): { compactJws: string; payload: Record<string, unknown> } {
-  if (!options.privateKeyPem?.includes("PRIVATE KEY")) throw new Error("idfinder_snapshot_signing_key_unavailable");
+  if (typeof options.signingSecret !== "string" || options.signingSecret.length < 32) throw new Error("idfinder_snapshot_signing_key_unavailable");
   if (!isPositiveSafeInteger(options.sequence)) throw new Error("invalid_idfinder_snapshot_sequence");
   const now = options.now ?? Math.floor(Date.now() / 1000);
   const ttl = options.ttlSeconds ?? 3600;
@@ -111,8 +111,8 @@ export function createSignedIdFinderTariffSnapshot(
       providerReadinessEvidenceHash: row.providerReadinessEvidenceHash.toLowerCase(),
     }])),
   };
-  const header = { alg: "EdDSA", typ: "JWT" };
+  const header = { alg: "HS256", typ: "JWT" };
   const signingInput = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`;
-  const signature = sign(null, Buffer.from(signingInput), options.privateKeyPem);
-  return { compactJws: `${signingInput}.${signature.toString("base64url")}`, payload };
+  const signature = createHmac("sha256", options.signingSecret).update(signingInput).digest("base64url");
+  return { compactJws: `${signingInput}.${signature}`, payload };
 }
