@@ -1,6 +1,7 @@
 let customerAddressPlatformFetch: typeof fetch | undefined;
 let partnerNetworkPlatformFetch: typeof fetch | undefined;
 let publicEnquiryFetch: typeof fetch | undefined;
+let idFinderProviderReadinessFetch: ((secret: string) => Promise<Response>) | undefined;
 
 export function setCustomerAddressPlatformFetch(fetcher: typeof fetch | undefined): void {
   customerAddressPlatformFetch = fetcher;
@@ -57,4 +58,13 @@ export function setPromotionalMediaBucket(bucket: PromotionalR2Bucket | undefine
 }
 export function getPromotionalMediaBucket(): PromotionalR2Bucket | undefined {
   return promotionalMediaBucket;
+}
+
+/** Private read-only ID Finder provider readiness proxy through the Platform API service binding. */
+export function setIdFinderProviderReadinessFetch(fetcher: ((secret: string) => Promise<Response>) | undefined): void {
+  idFinderProviderReadinessFetch = fetcher;
+}
+
+export function getIdFinderProviderReadinessFetch(): ((secret: string) => Promise<Response>) | undefined {
+  return idFinderProviderReadinessFetch;
 }
