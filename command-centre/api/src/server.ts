@@ -36,7 +36,8 @@ import { createProviderAccountsRouter } from "./providers/provider-accounts-rout
 import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-router.js";
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createCustomerShippingAddressesRouter } from "./customer-addresses/routes.js";
-import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch, getPromotionalMediaBucket } from "./runtime-bindings.js";
+import { getCustomerAddressPlatformFetch, getPartnerNetworkPlatformFetch, getPublicEnquiryFetch, getPromotionalMediaBucket } from "./runtime-bindings.js";
+import { createPartnerStaffActionsProxyRouter } from "./partner-network/staff-actions-proxy.js";
 import { createArewaReadinessRouter } from "./arewa-readiness/routes.js";
 import { createPromotionalAdminRouter, createPublicPromotionalPostsRouter } from "./promotional-posts/routes.js";
 import { dispatchPendingPromotionalCampaigns } from "./promotional-posts/campaign-outbox.js";
@@ -192,12 +193,17 @@ const invitationAdministrationRouter = invitationRepository
   ? createInvitationAdministrationRouter(invitationRepository, invitationEmailSender, process.env.OIDC_POST_LOGIN_REDIRECT_URL)
   : undefined;
 
+const partnerStaffActionsRouter = createPartnerStaffActionsProxyRouter({
+  platformFetch: getPartnerNetworkPlatformFetch(),
+  privateKeyPem: process.env.PARTNER_STAFF_ASSERTION_PRIVATE_KEY,
+});
+
 const app = createApp(
   tokenVerifier, auditSink,
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter, promotionalAdminRouter, publicPromotionalRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter, promotionalAdminRouter, publicPromotionalRouter, partnerStaffActionsRouter,
 );
 
 const onListening = () => {
