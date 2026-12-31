@@ -124,6 +124,55 @@ test("publisher persists a signed snapshot and reuses it for unchanged tariff st
   assert.deepEqual(queryOrder.slice(0, 2), ["sequence-lock", "tariff-read"]);
 });
 
+test("publisher rejects bigint tariff values that JavaScript cannot represent exactly", async () => {
+  let sequenceUpdates = 0;
+  const unsafeRow = { ...row, supplier_cost_kobo: "9007199254740993" };
+  const db = {
+    async query<Row = Record<string, unknown>>() { return { rows: [] as Row[] }; },
+    async transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>) {
+      return work({
+        async query<Row = Record<string, unknown>>(sql: string) {
+          if (sql.includes("SELECT last_sequence")) return { rows: [{
+            last_sequence: "6", current_tariff_hash: null, current_compact_jws: null,
+            current_snapshot_expires_at: null,
+          }] as Row[] };
+          if (sql.includes("SELECT operation_code")) return { rows: [unsafeRow] as Row[] };
+          if (sql.includes("UPDATE idfinder_tariff_snapshot_sequence")) sequenceUpdates += 1;
+          throw new Error("unexpected_query");
+        }
+      });
+    }
+  };
+  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", "idfinder-test-signing-secret-32-bytes-minimum"), async base => {
+    const response = await fetch(base, { headers: { "x-arftech-idfinder-pricing-key": "dedicated-secret" } });
+    assert.equal(response.status, 503);
+  });
+  assert.equal(sequenceUpdates, 0);
+});
+
+test("publisher rejects fractional tariff integers instead of rounding them", async () => {
+  const invalidRow = { ...row, price_version: "1.5" };
+  const db = {
+    async query<Row = Record<string, unknown>>() { return { rows: [] as Row[] }; },
+    async transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>) {
+      return work({
+        async query<Row = Record<string, unknown>>(sql: string) {
+          if (sql.includes("SELECT last_sequence")) return { rows: [{
+            last_sequence: "6", current_tariff_hash: null, current_compact_jws: null,
+            current_snapshot_expires_at: null,
+          }] as Row[] };
+          if (sql.includes("SELECT operation_code")) return { rows: [invalidRow] as Row[] };
+          throw new Error("unexpected_query");
+        }
+      });
+    }
+  };
+  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", "idfinder-test-signing-secret-32-bytes-minimum"), async base => {
+    const response = await fetch(base, { headers: { "x-arftech-idfinder-pricing-key": "dedicated-secret" } });
+    assert.equal(response.status, 503);
+  });
+});
+
 test("publisher returns unavailable and does not allocate a sequence without approved rows", async () => {
   let sequenceUpdates = 0;
   const db = {
