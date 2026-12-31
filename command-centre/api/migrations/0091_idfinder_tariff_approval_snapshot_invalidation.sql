@@ -35,6 +35,8 @@ CREATE TRIGGER idfinder_tariff_snapshot_invalidate
   FOR EACH ROW
   EXECUTE FUNCTION invalidate_idfinder_snapshot_before_tariff_change();
 
+REVOKE ALL ON FUNCTION invalidate_idfinder_snapshot_before_tariff_change() FROM PUBLIC;
+
 COMMENT ON FUNCTION invalidate_idfinder_snapshot_before_tariff_change() IS
   'Serializes tariff evidence changes with the publisher sequence lock and invalidates cached signed snapshots transactionally.';
 
