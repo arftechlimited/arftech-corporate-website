@@ -389,3 +389,45 @@ test("reservation rejects a product without a valid catalogue price", async () =
     assert.equal(state.reservations.size, 0);
   } finally { server.close(); await once(server, "close"); }
 });
+
+test("commit is idempotent and a repeated commit does not mutate the reservation again", async () => {
+  let status = "reserved";
+  let commitUpdates = 0;
+  const database = {
+    transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: any[] }> }) => Promise<T>) =>
+      work({ query: async (sql: string) => {
+        if (sql.includes("SELECT product_id FROM public.catalogue_checkout_stock_reservations")) {
+          return { rows: [{ product_id: productId }] };
+        }
+        if (sql.includes("SELECT id FROM public.catalogue_products")) {
+          return { rows: [{ id: productId }] };
+        }
+        if (sql.includes("SELECT id,product_id,quantity,status,expires_at,location_id")) {
+          return { rows: [{ id: orderId, product_id: productId, quantity: 2, status,
+            expires_at: new Date(Date.now() + 60_000), location_id: locationId }] };
+        }
+        if (sql.includes("SET status='committed'")) {
+          commitUpdates += 1;
+          status = "committed";
+          return { rows: [] };
+        }
+        throw new Error("unexpected query: " + sql);
+      } }),
+  };
+  const { server, url } = await start(database);
+  const headers = { "content-type": "application/json", "x-arftech-stock-service-secret": secret };
+  try {
+    const commit = () => fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers,
+      body: JSON.stringify({ action: "commit", reservationReference: orderId }),
+    });
+    const first = await commit();
+    assert.equal(first.status, 200);
+    assert.deepEqual(await first.json(), { status: "committed" });
+    const second = await commit();
+    assert.equal(second.status, 200);
+    assert.deepEqual(await second.json(), { status: "committed" });
+    assert.equal(status, "committed");
+    assert.equal(commitUpdates, 1);
+  } finally { server.close(); await once(server, "close"); }
+});
