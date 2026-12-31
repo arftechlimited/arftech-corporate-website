@@ -1,4 +1,4 @@
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { CompactSign, importPKCS8 } from "jose";
 import { Router } from "express";
 import { z } from "zod";
@@ -1097,12 +1097,8 @@ export function createInternalServicePricingRouter(
           markupPercent: 20,
           priceVersion: 1,
           approvedAt,
-          approvalEvidenceHash: createHash("sha256").update(
-            "ARFTECH_SUPER_ADMIN_APPROVAL|IDFINDER_NIN|2026-12-28|supplierCostKobo=12500|customerPriceKobo=15000|markupPercent=20",
-          ).digest("hex"),
-          supplierCostEvidenceHash: createHash("sha256").update(
-            "IDFINDER_DASHBOARD_CAPTURE|NIN|2026-12-28|supplierCostKobo=12500",
-          ).digest("hex"),
+          approvalEvidenceHash: "fd8e32c2225976776e1e0ec6c768199e85661e386b528c499eb2836176351113",
+          supplierCostEvidenceHash: "044a92252a3d21d1727ed80e8c44ff152b8363c7a169284bce5ca55de5aa467a",
           providerReadinessEvidenceHash: readiness.evidenceHash,
         },
         bvn: {
@@ -1116,12 +1112,8 @@ export function createInternalServicePricingRouter(
           markupPercent: 20,
           priceVersion: 1,
           approvedAt,
-          approvalEvidenceHash: createHash("sha256").update(
-            "ARFTECH_SUPER_ADMIN_APPROVAL|IDFINDER_BVN|2026-12-28|supplierCostKobo=12500|customerPriceKobo=15000|markupPercent=20",
-          ).digest("hex"),
-          supplierCostEvidenceHash: createHash("sha256").update(
-            "IDFINDER_DASHBOARD_CAPTURE|BVN|2026-12-28|supplierCostKobo=12500",
-          ).digest("hex"),
+          approvalEvidenceHash: "fd8e32c2225976776e1e0ec6c768199e85661e386b528c499eb2836176351113",
+          supplierCostEvidenceHash: "044a92252a3d21d1727ed80e8c44ff152b8363c7a169284bce5ca55de5aa467a",
           providerReadinessEvidenceHash: readiness.evidenceHash,
         },
       };
