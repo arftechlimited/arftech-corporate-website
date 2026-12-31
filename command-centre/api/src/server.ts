@@ -1,4 +1,5 @@
 import { createApp } from "./app.js";
+import { createHmac } from "node:crypto";
 import { PostgresExecutiveOverviewProvider } from "./dashboard/postgres-overview-provider.js";
 import { createOidcTokenVerifier } from "./security/oidc-verifier.js";
 import { createDatabaseFromEnvironment } from "./database/postgres-database.js";
@@ -109,13 +110,19 @@ const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, p
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const orderRouter = database ? createOrderRouter(database) : undefined;
 const servicePricingRouter = createServicePricingRouter(database, undefined, process.env.SOLE_SUPER_ADMIN_APPROVAL_SUBJECT);
+const deriveIdFinderSecret = (purpose: string): string => {
+  const root = process.env.SERVICE_PRICING_SYNC_SECRET || "";
+  if (root.length < 32) return "";
+  return createHmac("sha256", root).update(`arftech:idfinder:${purpose}:v1`).digest("hex");
+};
+const idFinderPricingSecret = deriveIdFinderSecret("pricing-feed");
 const internalPricingRouter = createInternalServicePricingRouter(
   database,
   process.env.SERVICE_PRICING_SYNC_SECRET,
   {
-    syncSecret: process.env.IDFINDER_PRICING_SYNC_SECRET,
-    signingPrivateKeyPem: process.env.IDFINDER_TARIFF_SIGNING_PRIVATE_KEY,
-    readinessSecret: process.env.IDFINDER_READINESS_INTERNAL_SECRET,
+    syncSecret: idFinderPricingSecret,
+    signingSecret: idFinderPricingSecret,
+    readinessSecret: deriveIdFinderSecret("provider-readiness"),
     readinessFetch: getIdFinderProviderReadinessFetch(),
   },
 );
