@@ -6,7 +6,9 @@ BEGIN;
 CREATE OR REPLACE FUNCTION invalidate_idfinder_snapshot_before_tariff_change()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $$
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
 BEGIN
   PERFORM 1
   FROM public.idfinder_tariff_snapshot_sequence
