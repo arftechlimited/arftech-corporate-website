@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setIdFinderProviderReadinessFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -64,6 +64,9 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "PAYSTACK_WEBHOOK_SECRET",
         "STORE_OPERATIONS_SECRET",
         "SERVICE_PRICING_SYNC_SECRET",
+        "IDFINDER_PRICING_SYNC_SECRET",
+        "IDFINDER_TARIFF_SIGNING_PRIVATE_KEY",
+        "IDFINDER_READINESS_INTERNAL_SECRET",
         "AREWA_READINESS_ADMIN_SECRET",
         "PROMOTIONAL_MEDIA_PUBLIC_BASE_URL",
         "PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET",
@@ -86,6 +89,20 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PLATFORM_API!.fetch(new Request(input, init))
         : undefined;
       setCustomerAddressPlatformFetch(platformServiceFetch);
+      const idFinderReadinessFetch = env.PLATFORM_API
+        ? (secret: string) => env.PLATFORM_API!.fetch(new Request(
+            "https://api.arftech.com.ng/api/internal/idfinder/provider-readiness",
+            {
+              method: "GET",
+              headers: {
+                "x-arftech-idfinder-readiness-secret": secret,
+                Accept: "application/json",
+                "cache-control": "no-store",
+              },
+            },
+          ))
+        : undefined;
+      setIdFinderProviderReadinessFetch(idFinderReadinessFetch);
       // Partner Network staff actions must never fall back to the general customer Platform API binding.
       const partnerStaffServiceFetch = env.PARTNER_NETWORK_STAFF_API
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PARTNER_NETWORK_STAFF_API!.fetch(new Request(input, init))
