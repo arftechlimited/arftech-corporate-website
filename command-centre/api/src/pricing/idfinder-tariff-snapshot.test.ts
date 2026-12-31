@@ -46,36 +46,36 @@ test("signs an evidence-backed ID Finder tariff snapshot with HS256", () => {
 
 test("rejects unsupported service operations rather than guessing provider mappings", () => {
   assert.throws(() => createSignedIdFinderTariffSnapshot([{ ...row, operationCode: "PHONE" }], {
-    privateKeyPem, sequence: 1,
+    signingSecret, sequence: 1,
   }), /not_allowlisted/);
 });
 
 test("rejects a customer price that does not match the exact 20 percent formula", () => {
   assert.throws(() => createSignedIdFinderTariffSnapshot([{ ...row, customerPriceKobo: 14999 }], {
-    privateKeyPem, sequence: 1,
+    signingSecret, sequence: 1,
   }), /price_mismatch/);
 });
 
 test("rejects missing evidence, duplicate operations and invalid sequence", () => {
   assert.throws(() => createSignedIdFinderTariffSnapshot([{ ...row, approvalEvidenceHash: "missing" }], {
-    privateKeyPem, sequence: 1,
+    signingSecret, sequence: 1,
   }), /evidence_hash_required/);
   assert.throws(() => createSignedIdFinderTariffSnapshot([row, row], {
-    privateKeyPem, sequence: 1,
+    signingSecret, sequence: 1,
   }), /duplicate_idfinder_operation/);
   assert.throws(() => createSignedIdFinderTariffSnapshot([row], {
-    privateKeyPem, sequence: 0,
+    signingSecret, sequence: 0,
   }), /sequence/);
 });
 
 test("rejects empty snapshots and lifetimes beyond 24 hours", () => {
-  assert.throws(() => createSignedIdFinderTariffSnapshot([], { privateKeyPem, sequence: 1 }), /unavailable/);
+  assert.throws(() => createSignedIdFinderTariffSnapshot([], { signingSecret, sequence: 1 }), /unavailable/);
   assert.throws(() => createSignedIdFinderTariffSnapshot([row], {
-    privateKeyPem, sequence: 1, ttlSeconds: 86401,
+    signingSecret, sequence: 1, ttlSeconds: 86401,
   }), /lifetime/);
 });
 
-test("fails closed without a signing private key", () => {
+test("fails closed without a signing secret", () => {
   assert.throws(() => createSignedIdFinderTariffSnapshot([row], {
     signingSecret: "", sequence: 1,
   }), /signing_key_unavailable/);
