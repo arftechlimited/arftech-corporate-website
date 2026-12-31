@@ -104,7 +104,7 @@ export function createInternalIdFinderPricingRouter(
              AND markup_approved_by IS NOT NULL
              AND markup_proposed_by <> markup_approved_by
              AND markup_approved_at IS NOT NULL
-             AND customer_price_kobo = CEIL(supplier_cost_kobo * 1.2)::bigint
+             AND customer_price_kobo = CEIL(supplier_cost_kobo::numeric * 120 / 100)::bigint
              AND provider_evidence_sha256 ~ '^[a-fA-F0-9]{64}$'
              AND supplier_cost_evidence_sha256 ~ '^[a-fA-F0-9]{64}$'
              AND markup_approval_sha256 ~ '^[a-fA-F0-9]{64}$'
