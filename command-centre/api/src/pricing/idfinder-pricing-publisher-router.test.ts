@@ -65,12 +65,14 @@ test("publisher persists a signed snapshot and reuses it for unchanged tariff st
   let currentHash: string | null = null;
   let currentJws: string | null = null;
   let currentExpiry: Date | null = null;
+  const queryOrder: string[] = [];
   const db = {
     async query<Row = Record<string, unknown>>() { return { rows: [] as Row[] }; },
     async transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>) {
       return work({
         async query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) {
-          if (sql.includes("SELECT operation_code")) {
+          if (sql.includes("SELECT last_sequence")) queryOrder.push("sequence-lock");
+          if (sql.includes("SELECT operation_code")) queryOrder.push("tariff-read");
             assert.doesNotMatch(sql, /FOR SHARE|FOR UPDATE/i, "tariff evidence reads must remain compatible with the SELECT-only publisher role");
             return { rows: [row] as Row[] };
           }
@@ -116,6 +118,7 @@ test("publisher persists a signed snapshot and reuses it for unchanged tariff st
     assert.equal(secondBody.snapshot, firstBody.snapshot);
   });
   assert.equal(sequenceUpdates, 1);
+  assert.deepEqual(queryOrder.slice(0, 2), ["sequence-lock", "tariff-read"]);
 });
 
 test("publisher returns unavailable and does not allocate a sequence without approved rows", async () => {
