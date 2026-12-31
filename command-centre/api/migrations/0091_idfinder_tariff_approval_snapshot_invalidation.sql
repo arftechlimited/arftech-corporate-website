@@ -29,6 +29,8 @@ BEGIN
 END;
 $fn$;
 
+REVOKE ALL ON FUNCTION public.invalidate_idfinder_snapshot_before_tariff_change() FROM PUBLIC;
+
 DROP TRIGGER IF EXISTS idfinder_tariff_snapshot_invalidate ON public.idfinder_tariff_operations;
 CREATE TRIGGER idfinder_tariff_snapshot_invalidate
   BEFORE INSERT OR UPDATE OR DELETE ON public.idfinder_tariff_operations
