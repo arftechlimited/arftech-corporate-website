@@ -118,7 +118,7 @@ const internalPricingRouter = createInternalServicePricingRouter(database, proce
 const internalIdFinderPricingRouter = createInternalIdFinderPricingRouter(
   idFinderPublisherDatabase,
   process.env.IDFINDER_PRICING_SYNC_SECRET,
-  process.env.IDFINDER_TARIFF_SIGNING_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+  process.env.IDFINDER_TARIFF_SIGNING_SECRET,
 );
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
