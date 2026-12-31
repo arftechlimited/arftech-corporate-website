@@ -171,6 +171,7 @@ jobs:
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='oidc_login_transactions' AND column_name='invitation_token_hash')
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oidc_login_transactions' AND column_name = 'browser_binding_hash')
                 AND to_regclass('public.idfinder_tariff_snapshot_sequence') IS NOT NULL
+                AND EXISTS (SELECT 1 FROM information_schema.triggers WHERE trigger_schema='public' AND event_object_table='idfinder_tariff_operations' AND trigger_name='idfinder_tariff_snapshot_invalidate')
                 AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='idfinder_tariff_snapshot_sequence' AND column_name='current_compact_jws' AND data_type='text')
                 AS ready
             `);
