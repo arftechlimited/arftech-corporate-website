@@ -14,7 +14,7 @@ function parsePositiveSafeInteger(value: unknown): number {
     if (Number.isSafeInteger(value) && value > 0) return value;
     throw new Error("idfinder_tariff_integer_invalid");
   }
-  if (typeof value === "string" && /^[1-9]\\d*$/.test(value)) {
+  if (typeof value === "string" && /^[1-9]\d*$/.test(value)) {
     const exact = BigInt(value);
     if (exact <= BigInt(Number.MAX_SAFE_INTEGER)) return Number(exact);
   }
@@ -26,7 +26,7 @@ function parseNonNegativeSafeInteger(value: unknown): number {
     if (Number.isSafeInteger(value) && value >= 0) return value;
     throw new Error("idfinder_snapshot_sequence_unavailable");
   }
-  if (typeof value === "string" && /^(0|[1-9]\\d*)$/.test(value)) {
+  if (typeof value === "string" && /^(0|[1-9]\d*)$/.test(value)) {
     const exact = BigInt(value);
     if (exact <= BigInt(Number.MAX_SAFE_INTEGER)) return Number(exact);
   }
