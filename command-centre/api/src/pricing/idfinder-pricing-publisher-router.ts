@@ -78,8 +78,7 @@ export function createInternalIdFinderPricingRouter(
              AND provider_evidence_sha256 ~ '^[a-fA-F0-9]{64}$'
              AND supplier_cost_evidence_sha256 ~ '^[a-fA-F0-9]{64}$'
              AND markup_approval_sha256 ~ '^[a-fA-F0-9]{64}$'
-           ORDER BY operation_code
-           FOR SHARE`,
+           ORDER BY operation_code`,
         );
         if (selected.rows.length === 0) throw new Error("idfinder_approved_tariffs_unavailable");
         const tariffs: ApprovedIdFinderTariff[] = selected.rows.map(row => ({
