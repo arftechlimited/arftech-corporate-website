@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS idfinder_tariff_operations (
     markup_approval_status <> 'approved'
     OR (markup_proposed_by IS NOT NULL AND markup_approved_by IS NOT NULL
         AND markup_approval_reference IS NOT NULL AND markup_approval_sha256 IS NOT NULL
-        AND markup_approved_at IS NOT NULL)
+        AND markup_approved_at IS NOT NULL AND markup_proposed_by <> markup_approved_by)
   ),
   CONSTRAINT idfinder_price_formula_valid CHECK (
     customer_price_kobo IS NULL OR
