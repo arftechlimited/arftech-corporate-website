@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS idfinder_tariff_operations (
   ),
   CONSTRAINT idfinder_price_formula_valid CHECK (
     customer_price_kobo IS NULL OR
-    (supplier_cost_kobo IS NOT NULL AND customer_price_kobo = CEIL(supplier_cost_kobo * 1.2)::bigint)
+    (supplier_cost_kobo IS NOT NULL AND customer_price_kobo = CEIL(supplier_cost_kobo::numeric * 120 / 100)::bigint)
   ),
   CONSTRAINT idfinder_publication_gate CHECK (
     NOT publication_enabled OR
