@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
 import { once } from "node:events";
-import { generateKeyPairSync } from "node:crypto";
-import { compactVerify, importSPKI } from "jose";
+import { compactVerify } from "jose";
 import type { AddressInfo } from "node:net";
 import { createInternalServicePricingRouter, createServicePricingRouter } from "./service-pricing-router.js";
 import type { AuthenticatedPrincipal } from "../security/principal.js";
@@ -835,13 +834,11 @@ test("staff can read printing history without receiving confidential supplier-co
 
 
 test("ID Finder tariff feed requires its own secret and live provider readiness", async () => {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-  const privateKeyPem = privateKey.export({ format: "pem", type: "pkcs8" }).toString();
-  const publicKeyPem = publicKey.export({ format: "pem", type: "spki" }).toString();
+  const signingSecret = "idfinder-tariff-signing-secret-at-least-32-characters";
   let readinessCalls = 0;
   const options = {
     syncSecret: "idfinder-pricing-secret-at-least-32-characters",
-    signingPrivateKeyPem: privateKeyPem,
+    signingSecret,
     readinessSecret: "idfinder-readiness-secret-at-least-32-chars",
     readinessFetch: async (secret: string) => {
       readinessCalls++;
@@ -865,8 +862,8 @@ test("ID Finder tariff feed requires its own secret and live provider readiness"
     const body = await response.json() as { snapshot: string };
     const verified = await compactVerify(
       body.snapshot,
-      await importSPKI(publicKeyPem, "EdDSA"),
-      { algorithms: ["EdDSA"] },
+      new TextEncoder().encode(signingSecret),
+      { algorithms: ["HS256"] },
     );
     const payload = JSON.parse(new TextDecoder().decode(verified.payload));
     assert.equal(payload.iss, "arftech-command-centre");
@@ -888,11 +885,10 @@ test("ID Finder tariff feed requires its own secret and live provider readiness"
 });
 
 test("ID Finder tariff feed fails closed when provider API access or wallet readiness is unavailable", async () => {
-  const { privateKey } = generateKeyPairSync("ed25519");
-  const privateKeyPem = privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+  const signingSecret = "idfinder-tariff-signing-secret-at-least-32-characters";
   const options = {
     syncSecret: "idfinder-pricing-secret-at-least-32-characters",
-    signingPrivateKeyPem: privateKeyPem,
+    signingSecret,
     readinessSecret: "idfinder-readiness-secret-at-least-32-chars",
     readinessFetch: async () => Response.json({
       ready: false, apiAccess: true, walletAvailable: false, evidenceHash: "b".repeat(64),
