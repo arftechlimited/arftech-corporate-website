@@ -71,17 +71,20 @@ test("publisher persists a signed snapshot and reuses it for unchanged tariff st
     async transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>) {
       return work({
         async query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) {
-          if (sql.includes("SELECT last_sequence")) queryOrder.push("sequence-lock");
-          if (sql.includes("SELECT operation_code")) queryOrder.push("tariff-read");
+          if (sql.includes("SELECT last_sequence")) {
+            queryOrder.push("sequence-lock");
+            return { rows: [{
+              last_sequence: String(sequence),
+              current_tariff_hash: currentHash,
+              current_compact_jws: currentJws,
+              current_snapshot_expires_at: currentExpiry,
+            }] as Row[] };
+          }
+          if (sql.includes("SELECT operation_code")) {
+            queryOrder.push("tariff-read");
             assert.doesNotMatch(sql, /FOR SHARE|FOR UPDATE/i, "tariff evidence reads must remain compatible with the SELECT-only publisher role");
             return { rows: [row] as Row[] };
           }
-          if (sql.includes("SELECT last_sequence")) return { rows: [{
-            last_sequence: String(sequence),
-            current_tariff_hash: currentHash,
-            current_compact_jws: currentJws,
-            current_snapshot_expires_at: currentExpiry,
-          }] as Row[] };
           if (sql.includes("UPDATE idfinder_tariff_snapshot_sequence")) {
             sequenceUpdates += 1;
             sequence = Number(values?.[0]);
