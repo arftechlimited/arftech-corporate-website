@@ -56,6 +56,18 @@ test("rejects a customer price that does not match the exact 20 percent formula"
   }), /price_mismatch/);
 });
 
+test("calculates the 20 percent ceiling exactly for large safe-integer kobo values", () => {
+  const supplierCostKobo = 7505999378850826;
+  const customerPriceKobo = 9007199254620992;
+  const result = createSignedIdFinderTariffSnapshot([{
+    ...row, supplierCostKobo, customerPriceKobo,
+  }], { signingSecret, sequence: 2 });
+  const payload = verifyCompact(result.compactJws);
+  const tariffs = payload.tariffs as Record<string, { supplierCostKobo: number; customerPriceKobo: number }>;
+  assert.equal(tariffs.nin?.supplierCostKobo, supplierCostKobo);
+  assert.equal(tariffs.nin?.customerPriceKobo, customerPriceKobo);
+});
+
 test("rejects missing evidence, duplicate operations and invalid sequence", () => {
   assert.throws(() => createSignedIdFinderTariffSnapshot([{ ...row, approvalEvidenceHash: "missing" }], {
     signingSecret, sequence: 1,
