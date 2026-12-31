@@ -50,7 +50,7 @@ No customer identity data, credentials, secret values, raw provider documents, o
 
 ## Consumer and replay controls
 
-- Verify Ed25519 signature, issuer, audience, schema, issue/expiry window, exact allowlisted operation codes, exact field types, and exact price formula.
+- Verify the HS256 signature with the dedicated Platform-side `IDFINDER_TARIFF_SIGNING_SECRET`, then verify issuer, audience, schema, issue/expiry window, exact allowlisted operation codes, exact field types, and exact price formula.
 - Persist the highest accepted sequence and snapshot hash in the platform ID Finder-specific store using an atomic compare-and-set transaction.
 - Reject sequence less than or equal to the stored sequence. An identical already-accepted snapshot may be treated as idempotent only when both sequence and hash match; it must not refresh expiry or alter prices.
 - Reject a different payload reusing a previously accepted sequence.
@@ -64,7 +64,7 @@ No customer identity data, credentials, secret values, raw provider documents, o
 3. Unapproved, disabled, unverified, unmapped and unknown operations are excluded.
 4. A missing approval/evidence field excludes the row.
 5. Price calculation uses ceiling and rejects any mismatch.
-6. Valid Ed25519 signature accepted; tampered payload, wrong key, wrong issuer/audience/schema rejected.
+6. Valid HS256 signature accepted by the Platform verifier; tampered payload, wrong key, wrong issuer/audience/schema rejected.
 7. Expired, future-issued, overlong, malformed, and duplicate/replayed sequence rejected.
 8. Concurrent publication cannot allocate duplicate sequences.
 9. No changes to the generic service-pricing feed contract or airtime/data pricing.
