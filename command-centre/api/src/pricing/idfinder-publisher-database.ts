@@ -32,6 +32,6 @@ export function createIdFinderPublisherDatabase(
   return createDatabaseFromEnvironment({
     ...env,
     DATABASE_URL: dedicatedUrl,
-    PGPOOL_MAX: env.IDFINDER_PGPOOL_MAX?.trim() || "2",
+    PGPOOL_MAX: env.IDFINDER_PGPOOL_MAX?.trim() || "1",
   });
 }
