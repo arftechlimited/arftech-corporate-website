@@ -21,7 +21,18 @@ if (root) {
     catalogueNode.replaceChildren();
     const services = Array.isArray(data?.services) ? data.services : [];
     if (!services.length) {
-      catalogueNode.append(element("div", "dash-empty", "Approved verification prices are temporarily unavailable."));
+      const pendingServices = [
+        ["NIN Non-premium verification", "nin"],
+        ["NIN Premium verification", "nin"],
+        ["BVN verification", "bvn"],
+      ];
+      for (const [label, service] of pendingServices) {
+        const card = element("article", "account-order");
+        const head = element("div", "account-order-head");
+        head.append(element("strong", "", label), element("span", "order-status", "Pricing pending"));
+        card.append(head, element("p", "", "This service is being connected to ID Finder. Customer submissions and charges are not open yet."));
+        catalogueNode.append(card);
+      }
       return;
     }
     for (const quote of services) {
