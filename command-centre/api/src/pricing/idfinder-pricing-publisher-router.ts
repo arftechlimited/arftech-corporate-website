@@ -9,6 +9,30 @@ interface IdFinderPublisherDatabase extends IdFinderPublisherExecutor {
   transaction<T>(work: (tx: IdFinderPublisherExecutor) => Promise<T>): Promise<T>;
 }
 
+function parsePositiveSafeInteger(value: unknown): number {
+  if (typeof value === "number") {
+    if (Number.isSafeInteger(value) && value > 0) return value;
+    throw new Error("idfinder_tariff_integer_invalid");
+  }
+  if (typeof value === "string" && /^[1-9]\\d*$/.test(value)) {
+    const exact = BigInt(value);
+    if (exact <= BigInt(Number.MAX_SAFE_INTEGER)) return Number(exact);
+  }
+  throw new Error("idfinder_tariff_integer_invalid");
+}
+
+function parseNonNegativeSafeInteger(value: unknown): number {
+  if (typeof value === "number") {
+    if (Number.isSafeInteger(value) && value >= 0) return value;
+    throw new Error("idfinder_snapshot_sequence_unavailable");
+  }
+  if (typeof value === "string" && /^(0|[1-9]\\d*)$/.test(value)) {
+    const exact = BigInt(value);
+    if (exact <= BigInt(Number.MAX_SAFE_INTEGER)) return Number(exact);
+  }
+  throw new Error("idfinder_snapshot_sequence_unavailable");
+}
+
 function matchesSecret(expected: string, supplied: string | undefined): boolean {
   if (!supplied) return false;
   const left = Buffer.from(expected);
@@ -92,9 +116,9 @@ export function createInternalIdFinderPricingRouter(
           displayName: row.display_name,
           providerCode: row.provider_code,
           providerMappingVersion: row.provider_mapping_version,
-          supplierCostKobo: Number(row.supplier_cost_kobo),
-          customerPriceKobo: Number(row.customer_price_kobo),
-          priceVersion: Number(row.price_version),
+          supplierCostKobo: parsePositiveSafeInteger(row.supplier_cost_kobo),
+          customerPriceKobo: parsePositiveSafeInteger(row.customer_price_kobo),
+          priceVersion: parsePositiveSafeInteger(row.price_version),
           approvedAt: row.markup_approved_at instanceof Date
             ? row.markup_approved_at.toISOString() : new Date(row.markup_approved_at).toISOString(),
           approvalEvidenceHash: row.markup_approval_sha256,
@@ -110,9 +134,8 @@ export function createInternalIdFinderPricingRouter(
             && Number.isFinite(expiry) && expiry > Date.now() + 10 * 60 * 1000) {
           return state.current_compact_jws;
         }
-        const rawSequence = state.last_sequence;
-        const previousSequence = typeof rawSequence === "number" ? rawSequence : Number(rawSequence);
-        if (!Number.isSafeInteger(previousSequence) || previousSequence < 0 || previousSequence >= Number.MAX_SAFE_INTEGER) {
+        const previousSequence = parseNonNegativeSafeInteger(state.last_sequence);
+        if (previousSequence >= Number.MAX_SAFE_INTEGER) {
           throw new Error("idfinder_snapshot_sequence_unavailable");
         }
         const sequence = previousSequence + 1;
