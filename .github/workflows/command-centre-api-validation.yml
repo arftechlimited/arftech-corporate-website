@@ -1,0 +1,38 @@
+name: Command Centre API validation
+
+on:
+  push:
+    branches:
+      - feature/idfinder-signed-tariff-publisher
+    paths:
+      - "command-centre/api/**"
+      - ".github/workflows/command-centre-api-validation.yml"
+  pull_request:
+    paths:
+      - "command-centre/api/**"
+      - ".github/workflows/command-centre-api-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: command-centre/api
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: command-centre/api/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type-check Command Centre API
+        run: npm run typecheck
+      - name: Run Command Centre API test suite
+        run: npm test
