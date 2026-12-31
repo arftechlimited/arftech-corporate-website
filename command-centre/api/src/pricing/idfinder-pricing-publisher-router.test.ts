@@ -82,7 +82,7 @@ test("publisher persists a signed snapshot and reuses it for unchanged tariff st
           }
           if (sql.includes("SELECT operation_code")) {
             queryOrder.push("tariff-read");
-            assert.match(sql, /CEIL\\(supplier_cost_kobo::numeric \\* 120 \\/ 100\\)::bigint/,
+            assert.ok(sql.includes("CEIL(supplier_cost_kobo::numeric * 120 / 100)::bigint"),
               "20% customer pricing must use exact NUMERIC arithmetic, not floating point");
             assert.doesNotMatch(sql, /FOR SHARE|FOR UPDATE/i, "tariff evidence reads must remain compatible with the SELECT-only publisher role");
             return { rows: [row] as Row[] };
