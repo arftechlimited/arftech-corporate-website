@@ -156,6 +156,35 @@ export function createCatalogueStockReservationRouter(
              WHERE product_id=$1::uuid AND status='reserved' AND expires_at<=now()
              RETURNING quantity,location_id`,[input.productId]);
           await restoreReservedStock(tx,input.productId,expired.rows);
+          // Idempotency replay must be resolved before choosing a new automatic dispatch location.
+          // The original reservation's location and snapshot are authoritative for every retry.
+          const replay = await tx.query<{
+            id: string; order_reference: string; quantity: number; customer_id: string | null;
+            guest_token_hash: string | null; status: string; expires_at: Date | string;
+            product_name: string; unit_price: string; location_id:string|null; location_snapshot:Record<string,unknown>|null;
+          }>(
+            `SELECT id,order_reference,quantity,customer_id,guest_token_hash,status,expires_at,
+                    product_name,unit_price::text AS unit_price,location_id,location_snapshot
+             FROM public.catalogue_checkout_stock_reservations
+             WHERE product_id=$1::uuid AND idempotency_key=$2
+             FOR UPDATE`,
+            [input.productId,input.idempotencyKey],
+          );
+          if (replay.rows[0]) {
+            const row = replay.rows[0];
+            const ownerMatches = input.customerId
+              ? row.customer_id === input.customerId && row.guest_token_hash === null
+              : row.customer_id === null && row.guest_token_hash === input.guestTokenHash;
+            if (!ownerMatches || row.order_reference !== input.orderReference || Number(row.quantity)!==input.quantity ||
+                (input.locationId !== undefined && row.location_id !== input.locationId)) {
+              throw Object.assign(new Error("stock_idempotency_conflict"), { statusCode:409 });
+            }
+            if (row.status !== "reserved" || new Date(row.expires_at).getTime() <= Date.now()) {
+              throw Object.assign(new Error("stock_reservation_expired"), { statusCode:409 });
+            }
+            return { status:"reserved",reservationReference:row.id,productName:row.product_name,
+              unitPrice:row.unit_price,locationId:row.location_id,locationSnapshot:row.location_snapshot,expiresAt:new Date(row.expires_at).toISOString() };
+          }
           let unitPrice = product.price;
           let availableStock = Number(product.stock_quantity);
           let locationId: string|null = null;
@@ -216,32 +245,6 @@ export function createCatalogueStockReservationRouter(
           if (!Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0 ||
               !Number.isSafeInteger(availableStock) || availableStock < 1) {
             throw Object.assign(new Error("product_location_unavailable"), { statusCode: 409 });
-          }
-          const replay = await tx.query<{
-            id: string; order_reference: string; quantity: number; customer_id: string | null;
-            guest_token_hash: string | null; status: string; expires_at: Date | string;
-            product_name: string; unit_price: string; location_id:string|null; location_snapshot:Record<string,unknown>|null;
-          }>(
-            `SELECT id,order_reference,quantity,customer_id,guest_token_hash,status,expires_at,
-                    product_name,unit_price::text AS unit_price,location_id,location_snapshot
-             FROM public.catalogue_checkout_stock_reservations
-             WHERE product_id=$1::uuid AND idempotency_key=$2
-             FOR UPDATE`,
-            [input.productId,input.idempotencyKey],
-          );
-          if (replay.rows[0]) {
-            const row = replay.rows[0];
-            const ownerMatches = input.customerId
-              ? row.customer_id === input.customerId && row.guest_token_hash === null
-              : row.customer_id === null && row.guest_token_hash === input.guestTokenHash;
-            if (!ownerMatches || row.order_reference !== input.orderReference || Number(row.quantity)!==input.quantity || row.location_id !== locationId) {
-              throw Object.assign(new Error("stock_idempotency_conflict"), { statusCode:409 });
-            }
-            if (row.status !== "reserved" || new Date(row.expires_at).getTime() <= Date.now()) {
-              throw Object.assign(new Error("stock_reservation_expired"), { statusCode:409 });
-            }
-            return { status:"reserved",reservationReference:row.id,productName:row.product_name,
-              unitPrice:row.unit_price,locationId:row.location_id,locationSnapshot:row.location_snapshot,expiresAt:new Date(row.expires_at).toISOString() };
           }
           if (availableStock < input.quantity) throw Object.assign(new Error("insufficient_stock"), { statusCode:409 });
           const expiry = new Date(Date.now()+15*60_000);
