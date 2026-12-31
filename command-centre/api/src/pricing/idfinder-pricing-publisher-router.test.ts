@@ -70,7 +70,10 @@ test("publisher persists a signed snapshot and reuses it for unchanged tariff st
     async transaction<T>(work: (tx: { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[] }> }) => Promise<T>) {
       return work({
         async query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]) {
-          if (sql.includes("SELECT operation_code")) return { rows: [row] as Row[] };
+          if (sql.includes("SELECT operation_code")) {
+            assert.doesNotMatch(sql, /FOR SHARE|FOR UPDATE/i, "tariff evidence reads must remain compatible with the SELECT-only publisher role");
+            return { rows: [row] as Row[] };
+          }
           if (sql.includes("SELECT last_sequence")) return { rows: [{
             last_sequence: String(sequence),
             current_tariff_hash: currentHash,
