@@ -46,7 +46,7 @@ WHERE n.nspname = 'public'
   AND c.relname IN ('idfinder_tariff_operations', 'idfinder_tariff_snapshot_sequence');
 ```
 
-Expected table privileges are exactly SELECT on `idfinder_tariff_operations` and SELECT plus UPDATE on `idfinder_tariff_snapshot_sequence`. The role must have all four elevated-role flags false and must not own either table. Test the connection with this login using read-only checks, then verify a transaction can lock the sequence row and update only that row. Do not enable the feed until all checks pass.
+Expected table privileges are exactly SELECT on `idfinder_tariff_operations` and SELECT plus UPDATE on `idfinder_tariff_snapshot_sequence`. Migration `0091` makes tariff-row INSERT/UPDATE/DELETE operations acquire the same sequence-row lock used by the publisher and clear the cached signed snapshot in the same transaction. The publisher acquires that lock before reading tariff rows. This serializes approval changes and publication: a change committed before publication is read by the publisher; a change committed after publication invalidates the cached snapshot before that change commits. The role must have all four elevated-role flags false and must not own either table. Test the connection with this login using read-only checks, then verify a transaction can lock the sequence row and update only that row. Do not enable the feed until all checks pass.
 
 ## Rollback
 
