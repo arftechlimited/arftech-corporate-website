@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generateKeyPairSync, verify } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createSignedIdFinderTariffSnapshot } from "./idfinder-tariff-snapshot.js";
 
-const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+const signingSecret = "idfinder-test-signing-secret-32-bytes-minimum";
 const hash = "a".repeat(64);
 const row = {
   operationCode: "NIN_VERIFICATION",
@@ -24,14 +22,17 @@ const row = {
 function verifyCompact(compact: string): Record<string, unknown> {
   const [header, payload, signature, extra] = compact.split(".");
   assert.ok(header && payload && signature && !extra);
-  const valid = verify(null, Buffer.from(`${header}.${payload}`), publicKeyPem, Buffer.from(signature, "base64url"));
-  assert.equal(valid, true);
+  const expected = createHmac("sha256", signingSecret).update(`${header}.${payload}`).digest();
+  const actual = Buffer.from(signature, "base64url");
+  assert.equal(actual.length, expected.length);
+  assert.equal(timingSafeEqual(actual, expected), true);
+  assert.equal(JSON.parse(Buffer.from(header, "base64url").toString("utf8")).alg, "HS256");
   return JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
 }
 
-test("signs an evidence-backed ID Finder tariff snapshot with Ed25519", () => {
+test("signs an evidence-backed ID Finder tariff snapshot with HS256", () => {
   const result = createSignedIdFinderTariffSnapshot([row], {
-    privateKeyPem, sequence: 1, now: 1_798_450_000, ttlSeconds: 3600,
+    signingSecret, sequence: 1, now: 1_798_450_000, ttlSeconds: 3600,
     snapshotId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   });
   const payload = verifyCompact(result.compactJws);
@@ -76,6 +77,6 @@ test("rejects empty snapshots and lifetimes beyond 24 hours", () => {
 
 test("fails closed without a signing private key", () => {
   assert.throws(() => createSignedIdFinderTariffSnapshot([row], {
-    privateKeyPem: "", sequence: 1,
+    signingSecret: "", sequence: 1,
   }), /signing_key_unavailable/);
 });
