@@ -8,7 +8,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $fn$
 BEGIN
   PERFORM 1
   FROM public.idfinder_tariff_snapshot_sequence
