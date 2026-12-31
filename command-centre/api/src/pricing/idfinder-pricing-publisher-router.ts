@@ -70,6 +70,9 @@ export function createInternalIdFinderPricingRouter(
              AND supplier_cost_verified_at IS NOT NULL
              AND markup_percent = 20
              AND markup_approval_status = 'approved'
+             AND markup_proposed_by IS NOT NULL
+             AND markup_approved_by IS NOT NULL
+             AND markup_proposed_by <> markup_approved_by
              AND markup_approved_at IS NOT NULL
              AND customer_price_kobo = CEIL(supplier_cost_kobo * 1.2)::bigint
              AND provider_evidence_sha256 ~ '^[a-fA-F0-9]{64}$'
