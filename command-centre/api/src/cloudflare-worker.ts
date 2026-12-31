@@ -1,4 +1,5 @@
 import { httpServerHandler } from "cloudflare:node";
+import { createHmac } from "node:crypto";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
 import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setIdFinderProviderReadinessFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
@@ -8,6 +9,7 @@ interface Env {
   PROMOTIONAL_MEDIA?: { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown> };
   PROMOTIONAL_MEDIA_PUBLIC_BASE_URL?: string;
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
+  SERVICE_PRICING_SYNC_SECRET?: string;
   PARTNER_NETWORK_STAFF_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
@@ -64,10 +66,6 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "PAYSTACK_WEBHOOK_SECRET",
         "STORE_OPERATIONS_SECRET",
         "SERVICE_PRICING_SYNC_SECRET",
-        "IDFINDER_PRICING_SYNC_SECRET",
-        "IDFINDER_TARIFF_SIGNING_PRIVATE_KEY",
-        "IDFINDER_READINESS_INTERNAL_SECRET",
-        "IDFINDER_TARIFF_SYNC_TRIGGER_SECRET",
         "AREWA_READINESS_ADMIN_SECRET",
         "PROMOTIONAL_MEDIA_PUBLIC_BASE_URL",
         "PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET",
@@ -213,7 +211,10 @@ export default {
 
     if (cron === "*/1 * * * *" || cron === "0 */6 * * *") {
       try {
-        const tariffSecret = env.IDFINDER_TARIFF_SYNC_TRIGGER_SECRET;
+        const pricingRoot = env.SERVICE_PRICING_SYNC_SECRET || "";
+        const tariffSecret = pricingRoot.length >= 32
+          ? createHmac("sha256", pricingRoot).update("arftech:idfinder:tariff-sync-trigger:v1").digest("hex")
+          : "";
         if (!env.PLATFORM_API || typeof tariffSecret !== "string" || tariffSecret.length < 32) {
           console.error("idfinder_tariff_sync_not_configured");
           return;
