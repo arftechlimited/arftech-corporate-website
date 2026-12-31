@@ -52,7 +52,7 @@ test("missing campaign secret leaves the outbox queued without contacting the AP
 });
 
 test("successful delivery records sent state and uses only a safe internal action URL", async () => {
-  const { db, updates } = database();
+  const { db, updates, statements } = database();
   let requestUrl = "";
   let requestInit: RequestInit | undefined;
   const result = await dispatchPendingPromotionalCampaigns(db, async (input, init) => {
@@ -63,6 +63,9 @@ test("successful delivery records sent state and uses only a safe internal actio
   assert.deepEqual(result, { enqueued: 1, sent: 1, deferred: 0 });
   assert.equal(requestUrl, "https://api.arftech.com.ng/api/internal/admin/customer-promotion-campaigns");
   assert.equal(new Headers(requestInit?.headers).get("x-arftech-promotion-campaign-secret"), "a".repeat(48));
+  assert.ok(requestInit?.signal instanceof AbortSignal);
+  assert.equal(requestInit?.signal?.aborted, false);
+  assert.match(statements.find((sql) => sql.includes("WITH due AS")) ?? "", /interval '10 minutes'/);
   const payload = JSON.parse(String(requestInit?.body));
   assert.equal(payload.action_url, "/");
   assert.equal(payload.post_id, campaign.post_id);

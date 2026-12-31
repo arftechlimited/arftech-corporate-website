@@ -19,9 +19,6 @@ export async function enqueueCustomerProductNotification(
   const table = await tx.query<{ exists: boolean }>(
     "SELECT to_regclass('public.customer_product_notification_outbox') IS NOT NULL AS exists",
   );
-  // The guarded production migration may still be pending. Check first so a
-  // missing optional notification table never aborts the catalogue transaction.
-  // Once the migration is present, the outbox insert shares the caller transaction.
   if (table.rows[0]?.exists !== true) return false;
   const result = await tx.query<{ event_id: string }>(
     `INSERT INTO customer_product_notification_outbox
@@ -76,7 +73,7 @@ export async function dispatchPendingCustomerProductNotifications(
        LIMIT $1
      )
      UPDATE customer_product_notification_outbox o
-       SET status='processing',attempts=o.attempts+1,locked_until=now()+interval '2 minutes'
+       SET status='processing',attempts=o.attempts+1,locked_until=now()+interval '10 minutes'
      FROM due
      WHERE o.id=due.id
      RETURNING o.id,o.event_id,o.product_id,o.event_type,o.title,o.body,o.action_url,o.attempts`,
@@ -92,6 +89,7 @@ export async function dispatchPendingCustomerProductNotifications(
           "content-type": "application/json",
           "x-arftech-promotion-campaign-secret": secret,
         },
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           post_id: item.event_id,
           campaign_id: item.event_id,

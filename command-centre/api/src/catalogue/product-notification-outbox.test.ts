@@ -38,7 +38,7 @@ test("missing secret leaves product notifications queued without API calls", asy
 });
 
 test("product notification dispatch uses idempotent event IDs and product inbox category", async () => {
-  const { db, updates } = database();
+  const { db, updates, statements } = database();
   let requestUrl = "";
   let requestInit: RequestInit | undefined;
   const result = await dispatchPendingCustomerProductNotifications(db, async (input, init) => {
@@ -49,6 +49,9 @@ test("product notification dispatch uses idempotent event IDs and product inbox 
   assert.deepEqual(result, { sent: 1, deferred: 0 });
   assert.equal(requestUrl, "https://api.arftech.com.ng/api/internal/admin/customer-promotion-campaigns");
   assert.equal(new Headers(requestInit?.headers).get("x-arftech-promotion-campaign-secret"), "c".repeat(48));
+  assert.ok(requestInit?.signal instanceof AbortSignal);
+  assert.equal(requestInit?.signal?.aborted, false);
+  assert.match(statements.find((sql) => sql.includes("WITH due AS")) ?? "", /interval '10 minutes'/);
   const payload = JSON.parse(String(requestInit?.body));
   assert.equal(payload.post_id, event.event_id);
   assert.equal(payload.campaign_id, event.event_id);
@@ -66,7 +69,6 @@ test("temporary product notification API failures remain retryable", async () =>
   assert.equal(updates.length, 1);
   assert.equal(updates[0]?.[2], "platform_api_http_503");
 });
-
 
 test("newly published products are queued transactionally with a unique event ID", async () => {
   let sql = "";
@@ -100,7 +102,6 @@ test("restock notices are rate-limited per product to prevent repeated inventory
   assert.match(sql, /status IN \('pending','processing','sent'\)/);
   assert.equal(values[2], "restock");
 });
-
 
 test("missing production outbox table does not abort product publishing or stock updates", async () => {
   const statements: string[] = [];

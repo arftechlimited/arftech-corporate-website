@@ -15,6 +15,7 @@ const idempotencyKey = "a".repeat(64);
 function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", locationStockInitial = 6, explicitLocationState = "FCT", explicitLocationCity = "Zuba", explicitDispatchPoint = "Zuba depot", explicitFreeShipping = true, dispatchState = "FCT", dispatchCity = "Zuba", dispatchPoint = "Zuba depot", dispatchFreeShipping = true, customerMinimumOrder = 1, customerMaximumOrder = null as number | null, minimumSellingPrice = "1250.00", quantityPricingEnabled = false, priceTiers = [] as Array<{minimum_quantity:number;maximum_quantity:number|null;unit_price:string}> } = {}) {
   let stock = 8;
   let locationStock = locationStockInitial;
+  let automaticLocationSelections = 0;
   const reservations = new Map<string, Record<string, unknown>>();
   const db = {
     transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: any[] }> }) => Promise<T>) =>
@@ -29,7 +30,7 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", loc
           const match=priceTiers.filter((tier:any)=>tier.minimum_quantity<=quantity&&(tier.maximum_quantity==null||tier.maximum_quantity>=quantity)).sort((a:any,b:any)=>b.minimum_quantity-a.minimum_quantity)[0];
           return { rows: match ? [{ unit_price: match.unit_price }] : [] };
         }
-        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE product_id=$1::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: dispatchState, city: dispatchCity, stock_location: dispatchCity + " Warehouse", dispatch_point: dispatchPoint, free_shipping: dispatchFreeShipping, free_shipping_country: "Nigeria", free_shipping_scope: dispatchFreeShipping ? "country" : "none", free_shipping_states: [], free_shipping_lgas: {} }] };
+        if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE product_id=$1::uuid AND is_active=true")) { automaticLocationSelections++; return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: dispatchState, city: dispatchCity, stock_location: dispatchCity + " Warehouse", dispatch_point: dispatchPoint, free_shipping: dispatchFreeShipping, free_shipping_country: "Nigeria", free_shipping_scope: dispatchFreeShipping ? "country" : "none", free_shipping_states: [], free_shipping_lgas: {} }] }; }
         if (sql.includes("FROM public.catalogue_product_locations") && sql.includes("WHERE id=$1::uuid AND product_id=$2::uuid AND is_active=true")) return { rows: [{ id: locationId, unit_price: locationPrice, stock_quantity: locationStock, state: explicitLocationState, city: explicitLocationCity, stock_location: explicitLocationCity === "Zuba" ? "Zuba Warehouse" : "Warehouse A", dispatch_point: explicitDispatchPoint, free_shipping: explicitFreeShipping, free_shipping_country: "Nigeria", free_shipping_scope: explicitFreeShipping ? "country" : "none", free_shipping_states: [], free_shipping_lgas: {} }] };
         if (sql.includes("UPDATE public.catalogue_product_locations SET stock_quantity=stock_quantity-$2")) { locationStock -= Number(values[1]); return { rows: [] }; }
         if (sql.includes("UPDATE public.catalogue_product_locations") && sql.includes("SET stock_quantity=stock_quantity+$2")) { locationStock += Number(values[1]); return { rows: [] }; }
@@ -72,7 +73,7 @@ function fakeDatabase({ productPrice = "1250.00", locationPrice = "1250.00", loc
         throw new Error("unexpected query: " + sql);
       } }),
   };
-  return { db, reservations, getStock: () => stock, getLocationStock: () => locationStock };
+  return { db, reservations, getStock: () => stock, getLocationStock: () => locationStock, getAutomaticLocationSelections: () => automaticLocationSelections };
 }
 
 async function start(database: unknown) {
@@ -175,6 +176,28 @@ test("authenticated Wallet reservation uses the explicit Zuba location and repla
     const secondBody = await second.json() as Record<string, unknown>;
     assert.equal(secondBody.reservationReference, firstBody.reservationReference);
     assert.equal(state.getStock(), 8);
+    assert.equal(state.getLocationStock(), 4);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+test("automatic-location reservation replay returns the original location without selecting a new one", async () => {
+  const state = fakeDatabase({ dispatchState: "FCT", dispatchCity: "Zuba", dispatchPoint: "Zuba depot" });
+  const { server, url } = await start(state.db);
+  const headers = { "content-type": "application/json", "x-arftech-stock-service-secret": secret };
+  const payload = { action: "reserve", productId, orderReference: orderId, idempotencyKey: "9".repeat(64), customerId, quantity: 2 };
+  try {
+    const first = await fetch(url + "/api/internal/stock/reservations", { method: "POST", headers, body: JSON.stringify(payload) });
+    assert.equal(first.status, 200);
+    const firstBody = await first.json() as { reservationReference: string; locationId: string; locationSnapshot: { city: string } };
+    assert.equal(firstBody.locationSnapshot.city, "Zuba");
+    assert.equal(state.getAutomaticLocationSelections(), 1);
+    const replay = await fetch(url + "/api/internal/stock/reservations", { method: "POST", headers, body: JSON.stringify(payload) });
+    assert.equal(replay.status, 200);
+    const replayBody = await replay.json() as { reservationReference: string; locationId: string; locationSnapshot: { city: string } };
+    assert.equal(replayBody.reservationReference, firstBody.reservationReference);
+    assert.equal(replayBody.locationId, firstBody.locationId);
+    assert.equal(replayBody.locationSnapshot.city, "Zuba");
+    assert.equal(state.getAutomaticLocationSelections(), 1);
     assert.equal(state.getLocationStock(), 4);
   } finally { server.close(); await once(server, "close"); }
 });
@@ -387,5 +410,47 @@ test("reservation rejects a product without a valid catalogue price", async () =
     assert.equal(state.getStock(), 8);
     assert.equal(state.getLocationStock(), 6);
     assert.equal(state.reservations.size, 0);
+  } finally { server.close(); await once(server, "close"); }
+});
+
+test("commit is idempotent and a repeated commit does not mutate the reservation again", async () => {
+  let status = "reserved";
+  let commitUpdates = 0;
+  const database = {
+    transaction: async <T>(work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: any[] }> }) => Promise<T>) =>
+      work({ query: async (sql: string) => {
+        if (sql.includes("SELECT product_id FROM public.catalogue_checkout_stock_reservations")) {
+          return { rows: [{ product_id: productId }] };
+        }
+        if (sql.includes("SELECT id FROM public.catalogue_products")) {
+          return { rows: [{ id: productId }] };
+        }
+        if (sql.includes("SELECT id,product_id,quantity,status,expires_at,location_id")) {
+          return { rows: [{ id: orderId, product_id: productId, quantity: 2, status,
+            expires_at: new Date(Date.now() + 60_000), location_id: locationId }] };
+        }
+        if (sql.includes("SET status='committed'")) {
+          commitUpdates += 1;
+          status = "committed";
+          return { rows: [] };
+        }
+        throw new Error("unexpected query: " + sql);
+      } }),
+  };
+  const { server, url } = await start(database);
+  const headers = { "content-type": "application/json", "x-arftech-stock-service-secret": secret };
+  try {
+    const commit = () => fetch(url + "/api/internal/stock/reservations", {
+      method: "POST", headers,
+      body: JSON.stringify({ action: "commit", reservationReference: orderId }),
+    });
+    const first = await commit();
+    assert.equal(first.status, 200);
+    assert.deepEqual(await first.json(), { status: "committed" });
+    const second = await commit();
+    assert.equal(second.status, 200);
+    assert.deepEqual(await second.json(), { status: "committed" });
+    assert.equal(status, "committed");
+    assert.equal(commitUpdates, 1);
   } finally { server.close(); await once(server, "close"); }
 });
