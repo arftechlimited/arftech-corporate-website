@@ -44,7 +44,7 @@ interface SnapshotStateRow {
 export function createInternalIdFinderPricingRouter(
   db: IdFinderPublisherDatabase | undefined,
   syncSecret: string | undefined,
-  signingPrivateKeyPem: string | undefined,
+  signingSecret: string | undefined,
 ) {
   const router = Router();
   router.get("/", async (req, res) => {
@@ -53,7 +53,7 @@ export function createInternalIdFinderPricingRouter(
     if (!syncSecret || !matchesSecret(syncSecret, req.header("x-arftech-idfinder-pricing-key"))) {
       return res.status(401).json({ error: "invalid_idfinder_pricing_credentials" });
     }
-    if (!db || !signingPrivateKeyPem) {
+    if (!db || !signingSecret || signingSecret.length < 32) {
       return res.status(503).json({ error: "idfinder_pricing_publisher_not_configured" });
     }
     try {
@@ -115,7 +115,7 @@ export function createInternalIdFinderPricingRouter(
         }
         const sequence = previousSequence + 1;
         const signed = createSignedIdFinderTariffSnapshot(tariffs, {
-          privateKeyPem: signingPrivateKeyPem,
+          signingSecret,
           sequence,
         });
         const exp = signed.payload.exp;
