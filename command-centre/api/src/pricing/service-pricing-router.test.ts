@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
 import { once } from "node:events";
+import { compactVerify } from "jose";
 import type { AddressInfo } from "node:net";
 import { createInternalServicePricingRouter, createServicePricingRouter } from "./service-pricing-router.js";
 import type { AuthenticatedPrincipal } from "../security/principal.js";
@@ -828,5 +829,76 @@ test("staff can read printing history without receiving confidential supplier-co
     const response = await fetch(url + "/admin/identity-printing-options/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/history");
     assert.equal(response.status, 200);
     assert.match(statements[0]!, /SELECT event_type,supplier_cost_kobo/);
+  });
+});
+
+
+test("ID Finder tariff feed requires its own secret and live provider readiness", async () => {
+  const signingSecret = "idfinder-tariff-signing-secret-at-least-32-characters";
+  let readinessCalls = 0;
+  const options = {
+    syncSecret: "idfinder-pricing-secret-at-least-32-characters",
+    signingSecret,
+    readinessSecret: "idfinder-readiness-secret-at-least-32-chars",
+    readinessFetch: async (secret: string) => {
+      readinessCalls++;
+      assert.equal(secret, options.readinessSecret);
+      return Response.json({
+        ready: true, apiAccess: true, walletAvailable: true,
+        evidenceHash: "a".repeat(64), checkedAt: new Date().toISOString(),
+      });
+    },
+  };
+  await withServer(createInternalServicePricingRouter(undefined, undefined, options), undefined, async url => {
+    const denied = await fetch(url + "/idfinder");
+    assert.equal(denied.status, 401);
+    assert.equal(readinessCalls, 0);
+
+    const response = await fetch(url + "/idfinder", {
+      headers: { "x-arftech-idfinder-pricing-key": options.syncSecret },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const body = await response.json() as { snapshot: string };
+    const verified = await compactVerify(
+      body.snapshot,
+      new TextEncoder().encode(signingSecret),
+      { algorithms: ["HS256"] },
+    );
+    const payload = JSON.parse(new TextDecoder().decode(verified.payload));
+    assert.equal(payload.iss, "arftech-command-centre");
+    assert.equal(payload.aud, "arftech-platform-idfinder");
+    assert.equal(payload.schema, "arftech-idfinder-tariffs-v1");
+    assert.deepEqual(Object.keys(payload.tariffs).sort(), ["bvn", "nin"]);
+    for (const key of ["nin", "bvn"]) {
+      const tariff = payload.tariffs[key];
+      assert.equal(tariff.supplierCostKobo, 12500);
+      assert.equal(tariff.customerPriceKobo, 15000);
+      assert.equal(tariff.markupPercent, 20);
+      assert.equal(tariff.providerMappingVersion, "idfinder-api-v1");
+      assert.match(tariff.approvalEvidenceHash, /^[a-f0-9]{64}$/);
+      assert.match(tariff.supplierCostEvidenceHash, /^[a-f0-9]{64}$/);
+      assert.equal(tariff.providerReadinessEvidenceHash, "a".repeat(64));
+    }
+    assert.equal(readinessCalls, 1);
+  });
+});
+
+test("ID Finder tariff feed fails closed when provider API access or wallet readiness is unavailable", async () => {
+  const signingSecret = "idfinder-tariff-signing-secret-at-least-32-characters";
+  const options = {
+    syncSecret: "idfinder-pricing-secret-at-least-32-characters",
+    signingSecret,
+    readinessSecret: "idfinder-readiness-secret-at-least-32-chars",
+    readinessFetch: async () => Response.json({
+      ready: false, apiAccess: true, walletAvailable: false, evidenceHash: "b".repeat(64),
+    }, { status: 503 }),
+  };
+  await withServer(createInternalServicePricingRouter(undefined, undefined, options), undefined, async url => {
+    const response = await fetch(url + "/idfinder", {
+      headers: { "x-arftech-idfinder-pricing-key": options.syncSecret },
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "idfinder_provider_not_ready" });
   });
 });

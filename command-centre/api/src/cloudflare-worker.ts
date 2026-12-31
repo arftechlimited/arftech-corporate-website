@@ -1,6 +1,7 @@
 import { httpServerHandler } from "cloudflare:node";
+import { createHmac } from "node:crypto";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setIdFinderProviderReadinessFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -8,6 +9,7 @@ interface Env {
   PROMOTIONAL_MEDIA?: { put(key: string, value: ArrayBuffer | ArrayBufferView | ReadableStream, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string,string> }): Promise<unknown> };
   PROMOTIONAL_MEDIA_PUBLIC_BASE_URL?: string;
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
+  SERVICE_PRICING_SYNC_SECRET?: string;
   PARTNER_NETWORK_STAFF_API?: { fetch(request: Request): Promise<Response> };
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
@@ -86,6 +88,20 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PLATFORM_API!.fetch(new Request(input, init))
         : undefined;
       setCustomerAddressPlatformFetch(platformServiceFetch);
+      const idFinderReadinessFetch = env.PLATFORM_API
+        ? (secret: string) => env.PLATFORM_API!.fetch(new Request(
+            "https://api.arftech.com.ng/api/internal/idfinder/provider-readiness",
+            {
+              method: "GET",
+              headers: {
+                "x-arftech-idfinder-readiness-secret": secret,
+                Accept: "application/json",
+                "cache-control": "no-store",
+              },
+            },
+          ))
+        : undefined;
+      setIdFinderProviderReadinessFetch(idFinderReadinessFetch);
       // Partner Network staff actions must never fall back to the general customer Platform API binding.
       const partnerStaffServiceFetch = env.PARTNER_NETWORK_STAFF_API
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PARTNER_NETWORK_STAFF_API!.fetch(new Request(input, init))
@@ -166,28 +182,57 @@ export default {
       return createCommandCentreUnavailableResponse();
     }
   },
-  async scheduled(_controller: { cron?: string }, env: Env): Promise<void> {
-    try {
-      await getApiHandler(env);
-      const serverModule = await import("./server.js");
-      await serverModule.dispatchPromotionalCampaignOutbox();
-      await serverModule.dispatchCustomerProductNotificationOutbox();
-      const campaignSecret = env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET;
-      if (env.PLATFORM_API && typeof campaignSecret === "string" && campaignSecret.length >= 32) {
-        const pushResponse = await env.PLATFORM_API.fetch(new Request(
-          "https://api.arftech.com.ng/api/internal/admin/customer-push-dispatch",
+  async scheduled(controller: { cron?: string }, env: Env): Promise<void> {
+    const cron = controller.cron;
+    if (cron === "*/5 * * * *") {
+      try {
+        await getApiHandler(env);
+        const serverModule = await import("./server.js");
+        await serverModule.dispatchPromotionalCampaignOutbox();
+        await serverModule.dispatchCustomerProductNotificationOutbox();
+        const campaignSecret = env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET;
+        if (env.PLATFORM_API && typeof campaignSecret === "string" && campaignSecret.length >= 32) {
+          const pushResponse = await env.PLATFORM_API.fetch(new Request(
+            "https://api.arftech.com.ng/api/internal/admin/customer-push-dispatch",
+            {
+              method: "POST",
+              headers: { "x-arftech-promotion-campaign-secret": campaignSecret },
+            },
+          ));
+          if (!pushResponse.ok) {
+            console.error("customer_push_scheduled_dispatch_http_error", { status: pushResponse.status });
+          }
+        }
+      } catch (error) {
+        const details = safeErrorDetails(error);
+        console.error("promotional_campaign_outbox_scheduled_dispatch_failed", { errorName: details.name, errorMessage: details.message });
+      }
+    }
+
+    if (cron === "*/1 * * * *" || cron === "0 */6 * * *") {
+      try {
+        const pricingRoot = env.SERVICE_PRICING_SYNC_SECRET || "";
+        const tariffSecret = pricingRoot.length >= 32
+          ? createHmac("sha256", pricingRoot).update("arftech:idfinder:tariff-sync-trigger:v1").digest("hex")
+          : "";
+        if (!env.PLATFORM_API || typeof tariffSecret !== "string" || tariffSecret.length < 32) {
+          console.error("idfinder_tariff_sync_not_configured");
+          return;
+        }
+        const response = await env.PLATFORM_API.fetch(new Request(
+          "https://api.arftech.com.ng/api/internal/admin/idfinder/tariffs/sync",
           {
             method: "POST",
-            headers: { "x-arftech-promotion-campaign-secret": campaignSecret },
+            headers: { "x-arftech-idfinder-tariff-sync": tariffSecret },
           },
         ));
-        if (!pushResponse.ok) {
-          console.error("customer_push_scheduled_dispatch_http_error", { status: pushResponse.status });
+        if (!response.ok) {
+          console.error("idfinder_tariff_scheduled_sync_http_error", { status: response.status });
         }
+      } catch (error) {
+        const details = safeErrorDetails(error);
+        console.error("idfinder_tariff_scheduled_sync_failed", { errorName: details.name, errorMessage: details.message });
       }
-    } catch (error) {
-      const details = safeErrorDetails(error);
-      console.error("promotional_campaign_outbox_scheduled_dispatch_failed", { errorName: details.name, errorMessage: details.message });
     }
   }
 };

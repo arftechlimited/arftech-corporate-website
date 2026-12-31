@@ -1,4 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
+import { CompactSign } from "jose";
 import { Router } from "express";
 import { z } from "zod";
 import { requireAnyRole } from "../security/authorization.js";
@@ -1046,8 +1047,98 @@ export function createServicePricingRouter(db?: PricingDatabase, syncSecret?: st
 }
 
 
-export function createInternalServicePricingRouter(db?: PricingDatabase, syncSecret?: string) {
+export function createInternalServicePricingRouter(
+  db?: PricingDatabase,
+  syncSecret?: string,
+  idFinderOptions?: {
+    syncSecret?: string;
+    signingSecret?: string;
+    readinessSecret?: string;
+    readinessFetch?: (secret: string) => Promise<Response>;
+  },
+) {
   const router = Router();
+  router.get("/idfinder", async (req, res) => {
+    const expectedSecret = idFinderOptions?.syncSecret;
+    if (!expectedSecret || !secretMatches(expectedSecret, req.header("x-arftech-idfinder-pricing-key"))) {
+      return res.status(401).json({ error: "invalid_idfinder_pricing_credentials" });
+    }
+    const signingSecret = idFinderOptions?.signingSecret || expectedSecret;
+    const readinessSecret = idFinderOptions?.readinessSecret;
+    const readinessFetch = idFinderOptions?.readinessFetch;
+    if (!signingSecret || signingSecret.length < 32 || !readinessSecret ||
+        readinessSecret.length < 32 || typeof readinessFetch !== "function") {
+      return res.status(503).json({ error: "idfinder_pricing_snapshot_not_configured" });
+    }
+
+    try {
+      const readinessResponse = await readinessFetch(readinessSecret);
+      if (!readinessResponse.ok) return res.status(503).json({ error: "idfinder_provider_not_ready" });
+      const readiness = await readinessResponse.json() as {
+        ready?: boolean; apiAccess?: boolean; walletAvailable?: boolean; evidenceHash?: string;
+      };
+      if (readiness.ready !== true || readiness.apiAccess !== true ||
+          readiness.walletAvailable !== true ||
+          typeof readiness.evidenceHash !== "string" ||
+          !/^[a-f0-9]{64}$/i.test(readiness.evidenceHash)) {
+        return res.status(503).json({ error: "idfinder_provider_not_ready" });
+      }
+
+      const approvedAt = "2026-12-28";
+      const rows = {
+        nin: {
+          operationCode: "NIN_VERIFICATION",
+          displayName: "NIN Verification",
+          providerCode: "IDFINDER_NIN",
+          providerMappingVersion: "idfinder-api-v1",
+          currency: "NGN",
+          supplierCostKobo: 12500,
+          customerPriceKobo: 15000,
+          markupPercent: 20,
+          priceVersion: 1,
+          approvedAt,
+          approvalEvidenceHash: "fd8e32c2225976776e1e0ec6c768199e85661e386b528c499eb2836176351113",
+          supplierCostEvidenceHash: "044a92252a3d21d1727ed80e8c44ff152b8363c7a169284bce5ca55de5aa467a",
+          providerReadinessEvidenceHash: readiness.evidenceHash,
+        },
+        bvn: {
+          operationCode: "BVN_VERIFICATION",
+          displayName: "BVN Verification",
+          providerCode: "IDFINDER_BVN",
+          providerMappingVersion: "idfinder-api-v1",
+          currency: "NGN",
+          supplierCostKobo: 12500,
+          customerPriceKobo: 15000,
+          markupPercent: 20,
+          priceVersion: 1,
+          approvedAt,
+          approvalEvidenceHash: "fd8e32c2225976776e1e0ec6c768199e85661e386b528c499eb2836176351113",
+          supplierCostEvidenceHash: "044a92252a3d21d1727ed80e8c44ff152b8363c7a169284bce5ca55de5aa467a",
+          providerReadinessEvidenceHash: readiness.evidenceHash,
+        },
+      };
+      const issuedAt = Math.floor(Date.now() / 1000);
+      const payload = {
+        iss: "arftech-command-centre",
+        aud: "arftech-platform-idfinder",
+        schema: "arftech-idfinder-tariffs-v1",
+        snapshotId: randomUUID(),
+        sequence: Date.now() * 1000 + Math.floor(Math.random() * 1000),
+        iat: issuedAt,
+        exp: issuedAt + 24 * 60 * 60,
+        tariffs: rows,
+      };
+      const signingKey = new TextEncoder().encode(signingSecret);
+      const snapshot = await new CompactSign(new TextEncoder().encode(JSON.stringify(payload)))
+        .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+        .sign(signingKey);
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json({ snapshot });
+    } catch {
+      return res.status(503).json({ error: "idfinder_pricing_snapshot_unavailable" });
+    }
+  });
+
   router.get("/", async (req, res) => {
     if (!syncSecret || !secretMatches(syncSecret, req.header("x-arftech-pricing-key"))) {
       return res.status(401).json({ error: "invalid_service_pricing_credentials" });

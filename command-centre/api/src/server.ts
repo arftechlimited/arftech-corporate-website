@@ -1,4 +1,5 @@
 import { createApp } from "./app.js";
+import { createHmac } from "node:crypto";
 import { PostgresExecutiveOverviewProvider } from "./dashboard/postgres-overview-provider.js";
 import { createOidcTokenVerifier } from "./security/oidc-verifier.js";
 import { createDatabaseFromEnvironment } from "./database/postgres-database.js";
@@ -36,7 +37,7 @@ import { createProviderAccountsRouter } from "./providers/provider-accounts-rout
 import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-router.js";
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createCustomerShippingAddressesRouter } from "./customer-addresses/routes.js";
-import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch, getPromotionalMediaBucket } from "./runtime-bindings.js";
+import { getCustomerAddressPlatformFetch, getIdFinderProviderReadinessFetch, getPublicEnquiryFetch, getPromotionalMediaBucket } from "./runtime-bindings.js";
 import { createArewaReadinessRouter } from "./arewa-readiness/routes.js";
 import { createPromotionalAdminRouter, createPublicPromotionalPostsRouter } from "./promotional-posts/routes.js";
 import { dispatchPendingPromotionalCampaigns } from "./promotional-posts/campaign-outbox.js";
@@ -109,7 +110,22 @@ const publicCatalogueRouter = createPublicCatalogueRouter(database, undefined, p
 const quotationRouter = database ? createQuotationRouter(database, quotationEmailSender) : undefined;
 const orderRouter = database ? createOrderRouter(database) : undefined;
 const servicePricingRouter = createServicePricingRouter(database, undefined, process.env.SOLE_SUPER_ADMIN_APPROVAL_SUBJECT);
-const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
+const deriveIdFinderSecret = (purpose: string): string => {
+  const root = process.env.SERVICE_PRICING_SYNC_SECRET || "";
+  if (root.length < 32) return "";
+  return createHmac("sha256", root).update(`arftech:idfinder:${purpose}:v1`).digest("hex");
+};
+const idFinderPricingSecret = deriveIdFinderSecret("pricing-feed");
+const internalPricingRouter = createInternalServicePricingRouter(
+  database,
+  process.env.SERVICE_PRICING_SYNC_SECRET,
+  {
+    syncSecret: idFinderPricingSecret,
+    signingSecret: idFinderPricingSecret,
+    readinessSecret: deriveIdFinderSecret("provider-readiness"),
+    readinessFetch: getIdFinderProviderReadinessFetch(),
+  },
+);
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
   // The stock-service secret is already shared by the Platform API and native Command Centre Worker.
