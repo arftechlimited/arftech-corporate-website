@@ -37,15 +37,19 @@ function isSha256(value: string): boolean {
   return /^[a-f0-9]{64}$/i.test(value);
 }
 
+function hasExactTwentyPercentMarkup(supplierCostKobo: number, customerPriceKobo: number): boolean {
+  if (!isPositiveSafeInteger(supplierCostKobo) || !isPositiveSafeInteger(customerPriceKobo)) return false;
+  const supplier = BigInt(supplierCostKobo);
+  const expectedCustomerPrice = (supplier * 120n + 99n) / 100n;
+  return expectedCustomerPrice === BigInt(customerPriceKobo);
+}
+
 function validateTariff(row: ApprovedIdFinderTariff): void {
   if (!OPERATION_CODES.has(row.operationCode)) throw new Error("idfinder_operation_not_allowlisted");
   if (!row.displayName.trim() || row.displayName.length > 120) throw new Error("invalid_idfinder_display_name");
   if (!/^[A-Za-z0-9_.-]{2,80}$/.test(row.providerCode)) throw new Error("invalid_idfinder_provider_mapping");
   if (!/^[A-Za-z0-9_.-]{1,40}$/.test(row.providerMappingVersion)) throw new Error("invalid_idfinder_mapping_version");
-  if (!isPositiveSafeInteger(row.supplierCostKobo) || !isPositiveSafeInteger(row.customerPriceKobo)) {
-    throw new Error("invalid_idfinder_tariff_amount");
-  }
-  if (row.customerPriceKobo !== Math.ceil(row.supplierCostKobo * 1.2)) {
+  if (!hasExactTwentyPercentMarkup(row.supplierCostKobo, row.customerPriceKobo)) {
     throw new Error("idfinder_customer_price_mismatch");
   }
   if (!isPositiveSafeInteger(row.priceVersion)) throw new Error("invalid_idfinder_price_version");
