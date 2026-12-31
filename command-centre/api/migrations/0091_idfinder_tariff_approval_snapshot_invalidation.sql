@@ -27,7 +27,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$;
+$fn$;
 
 DROP TRIGGER IF EXISTS idfinder_tariff_snapshot_invalidate ON public.idfinder_tariff_operations;
 CREATE TRIGGER idfinder_tariff_snapshot_invalidate
