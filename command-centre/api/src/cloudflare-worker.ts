@@ -67,6 +67,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "IDFINDER_PRICING_SYNC_SECRET",
         "IDFINDER_TARIFF_SIGNING_PRIVATE_KEY",
         "IDFINDER_READINESS_INTERNAL_SECRET",
+        "IDFINDER_TARIFF_SYNC_TRIGGER_SECRET",
         "AREWA_READINESS_ADMIN_SECRET",
         "PROMOTIONAL_MEDIA_PUBLIC_BASE_URL",
         "PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET",
@@ -183,28 +184,54 @@ export default {
       return createCommandCentreUnavailableResponse();
     }
   },
-  async scheduled(_controller: { cron?: string }, env: Env): Promise<void> {
-    try {
-      await getApiHandler(env);
-      const serverModule = await import("./server.js");
-      await serverModule.dispatchPromotionalCampaignOutbox();
-      await serverModule.dispatchCustomerProductNotificationOutbox();
-      const campaignSecret = env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET;
-      if (env.PLATFORM_API && typeof campaignSecret === "string" && campaignSecret.length >= 32) {
-        const pushResponse = await env.PLATFORM_API.fetch(new Request(
-          "https://api.arftech.com.ng/api/internal/admin/customer-push-dispatch",
+  async scheduled(controller: { cron?: string }, env: Env): Promise<void> {
+    const cron = controller.cron;
+    if (cron === "*/5 * * * *") {
+      try {
+        await getApiHandler(env);
+        const serverModule = await import("./server.js");
+        await serverModule.dispatchPromotionalCampaignOutbox();
+        await serverModule.dispatchCustomerProductNotificationOutbox();
+        const campaignSecret = env.PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET;
+        if (env.PLATFORM_API && typeof campaignSecret === "string" && campaignSecret.length >= 32) {
+          const pushResponse = await env.PLATFORM_API.fetch(new Request(
+            "https://api.arftech.com.ng/api/internal/admin/customer-push-dispatch",
+            {
+              method: "POST",
+              headers: { "x-arftech-promotion-campaign-secret": campaignSecret },
+            },
+          ));
+          if (!pushResponse.ok) {
+            console.error("customer_push_scheduled_dispatch_http_error", { status: pushResponse.status });
+          }
+        }
+      } catch (error) {
+        const details = safeErrorDetails(error);
+        console.error("promotional_campaign_outbox_scheduled_dispatch_failed", { errorName: details.name, errorMessage: details.message });
+      }
+    }
+
+    if (cron === "*/1 * * * *" || cron === "0 */6 * * *") {
+      try {
+        const tariffSecret = env.IDFINDER_TARIFF_SYNC_TRIGGER_SECRET;
+        if (!env.PLATFORM_API || typeof tariffSecret !== "string" || tariffSecret.length < 32) {
+          console.error("idfinder_tariff_sync_not_configured");
+          return;
+        }
+        const response = await env.PLATFORM_API.fetch(new Request(
+          "https://api.arftech.com.ng/api/internal/admin/idfinder/tariffs/sync",
           {
             method: "POST",
-            headers: { "x-arftech-promotion-campaign-secret": campaignSecret },
+            headers: { "x-arftech-idfinder-tariff-sync": tariffSecret },
           },
         ));
-        if (!pushResponse.ok) {
-          console.error("customer_push_scheduled_dispatch_http_error", { status: pushResponse.status });
+        if (!response.ok) {
+          console.error("idfinder_tariff_scheduled_sync_http_error", { status: response.status });
         }
+      } catch (error) {
+        const details = safeErrorDetails(error);
+        console.error("idfinder_tariff_scheduled_sync_failed", { errorName: details.name, errorMessage: details.message });
       }
-    } catch (error) {
-      const details = safeErrorDetails(error);
-      console.error("promotional_campaign_outbox_scheduled_dispatch_failed", { errorName: details.name, errorMessage: details.message });
     }
   }
 };
