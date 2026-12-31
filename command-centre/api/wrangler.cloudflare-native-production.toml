@@ -11,7 +11,7 @@ keep_vars = true
 
 # Process promotional and product notification outboxes in bounded five-minute batches.
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/5 * * * *", "*/1 * * * *"]
 
 # Preserve the existing production Neon database used by the native Worker.
 [[hyperdrive]]
@@ -21,6 +21,10 @@ id = "d4e16d6e98624bb5a4503a604a090ef4"
 [[r2_buckets]]
 binding = "PROMOTIONAL_MEDIA"
 bucket_name = "arftech-promotional-media"
+
+[[services]]
+binding = "PLATFORM_API"
+service = "arftech-platform-api"
 
 # Enable sanitized Worker logs so private stock-service failures can be diagnosed
 # without exposing credentials or requiring a public endpoint.
