@@ -58,6 +58,12 @@ export function createInternalIdFinderPricingRouter(
     }
     try {
       const compactJws = await db.transaction(async tx => {
+        const stateResult = await tx.query<SnapshotStateRow>(
+          `SELECT last_sequence, current_tariff_hash, current_compact_jws, current_snapshot_expires_at
+           FROM idfinder_tariff_snapshot_sequence
+           WHERE singleton = true
+           FOR UPDATE`,
+        );
         const selected = await tx.query<PublisherRow>(
           `SELECT operation_code, display_name, provider_code, provider_mapping_version,
                   supplier_cost_kobo, customer_price_kobo, price_version, markup_approved_at,
@@ -96,12 +102,6 @@ export function createInternalIdFinderPricingRouter(
           providerReadinessEvidenceHash: row.provider_evidence_sha256,
         }));
         const tariffHash = createHash("sha256").update(JSON.stringify(tariffs)).digest("hex");
-        const stateResult = await tx.query<SnapshotStateRow>(
-          `SELECT last_sequence, current_tariff_hash, current_compact_jws, current_snapshot_expires_at
-           FROM idfinder_tariff_snapshot_sequence
-           WHERE singleton = true
-           FOR UPDATE`,
-        );
         const state = stateResult.rows[0];
         if (!state) throw new Error("idfinder_snapshot_sequence_unavailable");
         const expiry = state.current_snapshot_expires_at
