@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { generateKeyPairSync, verify } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import express from "express";
 import test from "node:test";
 import { createInternalIdFinderPricingRouter } from "./idfinder-pricing-publisher-router.js";
@@ -59,9 +59,7 @@ test("publisher fails closed when its dedicated signing key is not configured", 
 });
 
 test("publisher persists a signed snapshot and reuses it for unchanged tariff state", async () => {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-  const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-  const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+  const signingSecret = "idfinder-test-signing-secret-32-bytes-minimum";
   let sequence = 6;
   let sequenceUpdates = 0;
   let currentHash: string | null = null;
@@ -92,14 +90,18 @@ test("publisher persists a signed snapshot and reuses it for unchanged tariff st
       });
     }
   };
-  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", privateKeyPem), async base => {
+  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", signingSecret), async base => {
     const headers = { "x-arftech-idfinder-pricing-key": "dedicated-secret" };
     const first = await fetch(base, { headers });
     assert.equal(first.status, 200);
     const firstBody = await first.json() as { snapshot: string };
     const [header, payload, signature] = firstBody.snapshot.split(".");
     assert.ok(header && payload && signature);
-    assert.equal(verify(null, Buffer.from(`${header}.${payload}`), publicKeyPem, Buffer.from(signature, "base64url")), true);
+    const expected = createHmac("sha256", signingSecret).update(`${header}.${payload}`).digest();
+    const actual = Buffer.from(signature, "base64url");
+    assert.equal(actual.length, expected.length);
+    assert.equal(timingSafeEqual(actual, expected), true);
+    assert.equal(JSON.parse(Buffer.from(header, "base64url").toString("utf8")).alg, "HS256");
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     assert.equal(claims.sequence, 7);
     assert.deepEqual(Object.keys(claims.tariffs), ["nin"]);
@@ -127,9 +129,8 @@ test("publisher returns unavailable and does not allocate a sequence without app
       });
     }
   };
-  const { privateKey } = generateKeyPairSync("ed25519");
-  const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", privateKeyPem), async base => {
+  const signingSecret = "idfinder-test-signing-secret-32-bytes-minimum";
+  await withServer(createInternalIdFinderPricingRouter(db, "dedicated-secret", signingSecret), async base => {
     const response = await fetch(base, { headers: { "x-arftech-idfinder-pricing-key": "dedicated-secret" } });
     assert.equal(response.status, 503);
   });
