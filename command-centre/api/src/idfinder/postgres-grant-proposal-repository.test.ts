@@ -359,7 +359,7 @@ test("final capability evidence is re-read from locked approved records and acti
       return { rows: [{
         proposal_id: proposal, grant_payload: grant, proposal_sha256: digest,
         proposal_status: "approved", approval_status: "approved",
-        requester_subject: "requester-subject",
+        requester_subject: "requester-subject", expires_at: "2027-01-08T00:00:00Z",
       }] as Row[] };
     }
     if (sql.includes("FROM approval_stages s")) {
@@ -418,3 +418,30 @@ test("final capability evidence fails closed when either approval stage is not a
     /idfinder_grant_two_distinct_approvals_not_confirmed/,
   );
 });
+
+
+test("final capability evidence rejects an expired approved proposal", async () => {
+  const digest = createIdFinderGrantProposalSha256({ proposalId: proposal, organisationId: org, grant });
+  const query = async <Row>(sql: string) => {
+    if (sql.includes("FROM idfinder_grant_proposals p") && sql.includes("JOIN approvals a")) {
+      return { rows: [{
+        proposal_id: proposal, grant_payload: grant, proposal_sha256: digest,
+        proposal_status: "approved", approval_status: "approved",
+        requester_subject: "requester-subject", expires_at: "2026-12-31T23:59:59Z",
+      }] as Row[] };
+    }
+    return { rows: [] as Row[] };
+  };
+  const tx: ApprovalTransaction = { query };
+  const db: ApprovalDatabase = { query, transaction: async (work) => work(tx) };
+  const repo = new PostgresIdFinderGrantProposalRepository(
+    db, undefined, () => new Date("2027-01-01T00:00:00Z"),
+  );
+  await assert.rejects(
+    () => repo.getApprovedCapabilityEvidence(
+      { organisationId: org, actorSubject: "approver-one", roles: ["super_admin"] }, approval,
+    ),
+    /idfinder_grant_final_approval_not_confirmed/,
+  );
+});
+
