@@ -68,3 +68,17 @@ export function setIdFinderProviderReadinessFetch(fetcher: ((secret: string) => 
 export function getIdFinderProviderReadinessFetch(): ((secret: string) => Promise<Response>) | undefined {
   return idFinderProviderReadinessFetch;
 }
+
+
+/** Private capability dispatch to the dedicated ID Finder staff Worker. */
+export type IdFinderGrantCapabilityDispatch = (
+  action: "create" | "revoke",
+  capability: unknown,
+) => Promise<Response>;
+let idFinderGrantCapabilityDispatch: IdFinderGrantCapabilityDispatch | undefined;
+export function setIdFinderGrantCapabilityDispatch(dispatch: IdFinderGrantCapabilityDispatch | undefined): void {
+  idFinderGrantCapabilityDispatch = dispatch;
+}
+export function getIdFinderGrantCapabilityDispatch(): IdFinderGrantCapabilityDispatch | undefined {
+  return idFinderGrantCapabilityDispatch;
+}
