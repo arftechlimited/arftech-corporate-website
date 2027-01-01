@@ -182,6 +182,12 @@ export class PostgresApprovalRepository implements ApprovalRepository {
       const actorId = actor.rows[0]?.id;
       if (!actorId) throw new Error("active_organisation_membership_required");
 
+      // Generic approvals do not persist or verify the immutable ID Finder grant proposal digest.
+      // Fail closed until the dedicated proposal-backed submission path is used.
+      if (input.approvalType === "idfinder_staff_grant") {
+        throw new Error("idfinder_grant_proposal_required");
+      }
+
       if (input.assignedToUserId) {
         const assignee = await tx.query<{ id: string }>(
           `SELECT u.id FROM platform_users u
