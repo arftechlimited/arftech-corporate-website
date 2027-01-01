@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch, setIdFinderGrantCapabilityDispatch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch, setIdFinderGrantCapabilityDispatch, setIdFinderGrantInspection } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -114,6 +114,29 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
           }
         : undefined;
       setIdFinderGrantCapabilityDispatch(idFinderStaffDispatch);
+      const idFinderGrantInspection = env.IDFINDER_STAFF_API &&
+        typeof idFinderStaffSecret === "string" && idFinderStaffSecret.length >= 32
+        ? async (grantId: string, organisationId: string) => {
+            const response = await env.IDFINDER_STAFF_API!.fetch(new Request(
+              "https://idfinder-staff.internal/api/internal/idfinder/staff/grants",
+              {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  "x-arftech-idfinder-service-secret": idFinderStaffSecret,
+                },
+                body: JSON.stringify({ action: "inspect", grantId, organisationId }),
+              },
+            ));
+            if (!response.ok) throw new Error("idfinder_grant_inspection_unavailable");
+            const payload = await response.json() as { grant?: Record<string, unknown>; grantSha256?: string };
+            if (!payload.grant || typeof payload.grantSha256 !== "string") {
+              throw new Error("idfinder_grant_inspection_invalid_response");
+            }
+            return { grant: payload.grant, grantSha256: payload.grantSha256 };
+          }
+        : undefined;
+      setIdFinderGrantInspection(idFinderGrantInspection);
 
       // Capture the Worker's native fetch before importing Node-side services.
       // Resend enquiry delivery must not depend on fetch resolution inside the
