@@ -159,6 +159,56 @@ export function createIdFinderGrantApprovalCapability(
 }
 
 
+
+/** Stable digest of the immutable persisted grant fields, excluding revoked_at. */
+export function createIdFinderPersistedGrantSha256(grant: {
+  id: string;
+  staffSubject: string;
+  organisationId: string;
+  permission: string;
+  customerSubject: string | null;
+  grantedBySubject: string;
+  approverSubject: string;
+  reason: string;
+  approvalReference: string;
+  effectiveAt: string;
+  expiresAt: string;
+}): string | null {
+  if (!grant || !UUID.test(grant.id) ||
+      !validText(grant.staffSubject, 160) ||
+      !validText(grant.organisationId, 160) ||
+      !PERMISSIONS.has(grant.permission) ||
+      (grant.customerSubject !== null && !validText(grant.customerSubject, 160)) ||
+      !validText(grant.grantedBySubject, 160) ||
+      !validText(grant.approverSubject, 160) ||
+      grant.grantedBySubject === grant.approverSubject ||
+      grant.staffSubject === grant.grantedBySubject ||
+      grant.staffSubject === grant.approverSubject ||
+      !validText(grant.reason, 500) ||
+      !validText(grant.approvalReference, 160) ||
+      !validText(grant.effectiveAt, 40) ||
+      !validText(grant.expiresAt, 40)) return null;
+  const effectiveAt = new Date(grant.effectiveAt);
+  const expiresAt = new Date(grant.expiresAt);
+  if (!Number.isFinite(effectiveAt.getTime()) || !Number.isFinite(expiresAt.getTime()) ||
+      expiresAt <= effectiveAt) return null;
+  const canonical = [
+    "arftech-idfinder-persisted-grant-v1",
+    grant.id,
+    grant.staffSubject,
+    grant.organisationId,
+    grant.permission,
+    grant.customerSubject ?? "",
+    grant.grantedBySubject,
+    grant.approverSubject,
+    grant.reason,
+    grant.approvalReference,
+    effectiveAt.toISOString(),
+    expiresAt.toISOString(),
+  ].join("\\n");
+  return createHash("sha256").update(canonical, "utf8").digest("hex");
+}
+
 export interface IdFinderApprovedRevocationEvidence {
   grantId: string;
   organisationId: string;
