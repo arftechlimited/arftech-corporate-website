@@ -51,21 +51,26 @@ async function withServer(router: express.Router, run: (url: string) => Promise<
 function fakeDatabase(rows = [operation("NIN_VERIFICATION"), operation("BVN_VERIFICATION")]) {
   let storedValues: readonly unknown[] | undefined;
   let transactions = 0;
+  const statements: string[] = [];
   const db = {
     query: async () => ({ rows }),
     transaction: async (work: (tx: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }> }) => Promise<unknown>) => {
       transactions++;
       return work({ query: async (sql, values = []) => {
+        statements.push(sql);
+        if (sql.includes("SELECT operation_code")) return { rows };
         if (sql.includes("SELECT last_sequence")) return { rows: [{ last_sequence: 7 }] };
         if (sql.includes("UPDATE public.idfinder_tariff_snapshot_sequence")) {
           storedValues = values;
           return { rows: [{ last_sequence: values[0] }] };
         }
+        if (sql.includes("INSERT INTO public.idfinder_tariff_operation_audit")) return { rows: [] };
+        if (sql.includes("SET LOCAL ROLE arftech_idfinder_tariff_publisher")) return { rows: [] };
         throw new Error("unexpected_sql");
       } });
     },
   };
-  return { db, get storedValues() { return storedValues; }, get transactions() { return transactions; } };
+  return { db, get storedValues() { return storedValues; }, get transactions() { return transactions; }, statements };
 }
 
 test("publisher requires its dedicated server-to-server credential", async () => {
@@ -114,7 +119,9 @@ test("publisher signs both verified operations and advances the sequence atomica
     assert.deepEqual(Object.keys(payload.tariffs).sort(), ["bvn", "nin"]);
     assert.equal(payload.tariffs.nin.customerPriceKobo, 12000);
     assert.equal(payload.tariffs.bvn.markupPercent, 20);
-    assert.equal(fake.transactions, 1);
+    assert.equal(fake.transactions, 2);
+    assert.equal(fake.statements.filter(sql => sql.includes("SET LOCAL ROLE arftech_idfinder_tariff_publisher")).length, 2);
+    assert.equal(fake.statements.filter(sql => sql.includes("INSERT INTO public.idfinder_tariff_operation_audit")).length, 2);
     assert.equal(fake.storedValues?.[0], 8);
     assert.equal(fake.storedValues?.[4], 7);
   });
