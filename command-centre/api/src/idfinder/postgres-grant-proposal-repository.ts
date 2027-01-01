@@ -132,6 +132,119 @@ export class PostgresIdFinderGrantProposalRepository {
     });
   }
 
+  async createRevocation(
+    scope: IdFinderGrantProposalScope,
+    input: {
+      grant: {
+        id: string; staffSubject: string; organisationId: string; permission: string;
+        customerSubject: string | null; grantedBySubject: string;
+        firstApproverSubject: string; secondApproverSubject: string;
+        reason: string; approvalReference: string; effectiveAt: string; expiresAt: string;
+      };
+      grantSha256: string;
+      reason: string;
+      approvalReference: string;
+      summary: string;
+    },
+  ) {
+    if (!scope.roles.includes("super_admin")) throw new Error("idfinder_grant_revoke_super_admin_required");
+    if (!input || !input.grant || !/^[0-9a-f]{64}$/.test(input.grantSha256) ||
+        typeof input.reason !== "string" || input.reason.trim().length < 3 || input.reason.trim().length > 500 ||
+        typeof input.approvalReference !== "string" || input.approvalReference.trim().length < 1 || input.approvalReference.trim().length > 160 ||
+        typeof input.summary !== "string" || input.summary.trim().length < 3 || input.summary.trim().length > 500 ||
+        input.grant.organisationId !== scope.organisationId || !/^[0-9a-f-]{36}$/i.test(input.grant.id)) {
+      throw new Error("idfinder_grant_revoke_proposal_invalid");
+    }
+    const proposalId = this.uuid();
+    const approvalId = this.uuid();
+    const expiry = new Date(this.now().getTime() + 24 * 60 * 60 * 1000);
+    return this.db.transaction(async (tx) => {
+      const actor = await tx.query<ActorRow>(
+        `SELECT u.id FROM platform_users u
+         JOIN organisation_memberships m ON m.user_id=u.id
+         JOIN organisations o ON o.id=m.organisation_id
+         JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
+         WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+           AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+         FOR SHARE OF u,m,o,r`,
+        [scope.organisationId, scope.actorSubject],
+      );
+      const actorId = actor.rows[0]?.id;
+      if (!actorId) throw new Error("idfinder_grant_revoke_active_super_admin_required");
+      const policy = await tx.query<StagePolicyRow>(
+        `SELECT s.stage_number,s.approver_roles,s.assigned_to_user_id
+         FROM approval_policy_stages s
+         JOIN approval_policies p ON p.organisation_id=s.organisation_id
+           AND p.approval_type=s.approval_type AND p.active=true
+         WHERE s.organisation_id=$1::uuid AND s.approval_type='idfinder_staff_grant_revoke'
+         ORDER BY s.stage_number FOR SHARE OF s,p`,
+        [scope.organisationId],
+      );
+      if (policy.rows.length !== 2 || policy.rows.some((stage, index) =>
+        stage.stage_number !== index + 1 || stage.approver_roles.length !== 1 ||
+        stage.approver_roles[0] !== "super_admin")) {
+        throw new Error("idfinder_grant_revoke_requires_two_super_admin_stages");
+      }
+      if (policy.rows.some((stage) => stage.assigned_to_user_id === actorId)) {
+        throw new Error("idfinder_grant_revoke_requester_cannot_be_assigned_approver");
+      }
+      const assigned = policy.rows.map((stage) => stage.assigned_to_user_id)
+        .filter((value): value is string => value !== null);
+      if (new Set(assigned).size !== assigned.length) throw new Error("idfinder_grant_revoke_stage_approvers_must_be_distinct");
+      if (assigned.length) {
+        const eligible = await tx.query<{ id: string }>(
+          `SELECT u.id FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id
+           JOIN organisations o ON o.id=m.organisation_id
+           JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
+           WHERE m.organisation_id=$1::uuid AND u.id=ANY($2::uuid[])
+             AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+           FOR SHARE OF u,m,o,r`,
+          [scope.organisationId, assigned],
+        );
+        if (eligible.rows.length !== assigned.length) throw new Error("idfinder_grant_revoke_assigned_approver_ineligible");
+      }
+      await tx.query(
+        `INSERT INTO approvals
+          (id,organisation_id,requested_by_user_id,approval_type,resource_type,resource_id,summary,status)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'idfinder_staff_grant_revoke','idfinder_grant_revocation_proposal',$4,$5,'pending')`,
+        [approvalId, scope.organisationId, actorId, proposalId, input.summary.trim()],
+      );
+      await tx.query(
+        `INSERT INTO idfinder_grant_revocation_proposals
+          (id,organisation_id,requested_by_user_id,approval_id,grant_id,grant_snapshot,
+           grant_sha256,reason,approval_reference,summary,status,expires_at)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,$6::jsonb,$7,$8,$9,$10,'pending',$11::timestamptz)`,
+        [proposalId, scope.organisationId, actorId, approvalId, input.grant.id,
+          JSON.stringify(input.grant), input.grantSha256, input.reason.trim(),
+          input.approvalReference.trim(), input.summary.trim(), expiry.toISOString()],
+      );
+      for (const stage of policy.rows) {
+        await tx.query(
+          `INSERT INTO approval_stages
+            (id,organisation_id,approval_id,stage_number,approver_roles,assigned_to_user_id)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5::text[],$6::uuid)`,
+          [this.uuid(), scope.organisationId, approvalId, stage.stage_number, stage.approver_roles, stage.assigned_to_user_id],
+        );
+      }
+      await tx.query(
+        `INSERT INTO approval_history (id,organisation_id,approval_id,event_type,actor_user_id,note,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'submitted',$4::uuid,'ID Finder grant revocation submitted',$5::jsonb)`,
+        [this.uuid(), scope.organisationId, approvalId, actorId,
+          JSON.stringify({ proposalId, grantId: input.grant.id, grantSha256: input.grantSha256, stageCount: 2 })],
+      );
+      await tx.query(
+        `INSERT INTO audit_events
+          (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'idfinder.grant_revocation_proposal_submitted',
+           'idfinder_grant_revocation_proposal',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(), scope.organisationId, actorId, proposalId, this.uuid(),
+          JSON.stringify({ approvalId, grantId: input.grant.id, grantSha256: input.grantSha256 })],
+      );
+      return { proposalId, approvalId, grantId: input.grant.id, grantSha256: input.grantSha256, status: "pending" };
+    });
+  }
+
   async verifyStoredProposal(tx: ApprovalTransaction, scope: IdFinderGrantProposalScope, approvalId: string) {
     const result = await tx.query<{
       id: string; grant_payload: IdFinderGrantProposal; proposal_sha256: string;
