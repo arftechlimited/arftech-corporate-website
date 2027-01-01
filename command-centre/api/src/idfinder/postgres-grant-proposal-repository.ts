@@ -282,21 +282,33 @@ export class PostgresIdFinderGrantProposalRepository {
         proposal_status: string;
         approval_status: string;
         requester_subject: string;
+        expires_at: Date | string;
       }>(
         `SELECT p.id AS proposal_id,p.grant_payload,p.proposal_sha256,
                 p.status AS proposal_status,a.status AS approval_status,
-                requester.identity_subject AS requester_subject
+                requester.identity_subject AS requester_subject,p.expires_at
          FROM idfinder_grant_proposals p
          JOIN approvals a ON a.id=p.approval_id AND a.organisation_id=p.organisation_id
+           AND a.requested_by_user_id=p.requested_by_user_id
+           AND a.resource_id=p.id::text
          JOIN platform_users requester ON requester.id=p.requested_by_user_id
+         JOIN organisation_memberships requester_membership
+           ON requester_membership.user_id=requester.id AND requester_membership.organisation_id=p.organisation_id
+         JOIN organisations requester_organisation ON requester_organisation.id=requester_membership.organisation_id
+         JOIN user_roles requester_role
+           ON requester_role.user_id=requester.id AND requester_role.role='super_admin'
+           AND requester_role.division_id IS NULL
          WHERE p.organisation_id=$1::uuid AND p.approval_id=$2::uuid
            AND a.approval_type='idfinder_staff_grant'
            AND a.resource_type='idfinder_grant_proposal'
-         FOR SHARE OF p,a,requester`,
+           AND requester.is_active=true AND requester_membership.membership_status='active'
+           AND requester_organisation.status='active'
+         FOR SHARE OF p,a,requester,requester_membership,requester_organisation,requester_role`,
         [scope.organisationId, approvalId],
       );
       const proposal = result.rows[0];
-      if (!proposal || proposal.proposal_status !== "approved" || proposal.approval_status !== "approved") {
+      if (!proposal || proposal.proposal_status !== "approved" || proposal.approval_status !== "approved" ||
+          new Date(proposal.expires_at) <= this.now()) {
         throw new Error("idfinder_grant_final_approval_not_confirmed");
       }
       const expected = createIdFinderGrantProposalSha256({
