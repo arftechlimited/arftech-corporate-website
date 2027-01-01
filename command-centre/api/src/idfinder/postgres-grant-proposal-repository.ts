@@ -518,10 +518,12 @@ export class PostgresIdFinderGrantProposalRepository {
     return this.db.transaction(async (tx) => {
       const result = await tx.query<{
         proposal_id: string; grant_snapshot: Record<string, unknown>; grant_sha256: string;
+        proposal_reason: string; proposal_approval_reference: string;
         proposal_status: string; approval_status: string; requester_subject: string;
         expires_at: Date | string;
       }>(
         `SELECT p.id AS proposal_id,p.grant_snapshot,p.grant_sha256,
+                p.reason AS proposal_reason,p.approval_reference AS proposal_approval_reference,
                 p.status AS proposal_status,a.status AS approval_status,
                 requester.identity_subject AS requester_subject,p.expires_at
          FROM idfinder_grant_revocation_proposals p
@@ -589,8 +591,8 @@ export class PostgresIdFinderGrantProposalRepository {
         requesterSubject: proposal.requester_subject,
         firstApproverSubject: stages.rows[0].decided_by_subject,
         secondApproverSubject: stages.rows[1].decided_by_subject,
-        reason: grant.reason,
-        approvalReference: grant.approvalReference,
+        reason: proposal.proposal_reason,
+        approvalReference: proposal.proposal_approval_reference,
         approvalStatus: "approved" as const,
         stageDecisions: [
           { decision: "approved" as const, decidedBySubject: stages.rows[0].decided_by_subject },
