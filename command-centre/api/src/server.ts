@@ -18,6 +18,7 @@ import { PostgresTaskRepository } from "./tasks/postgres-task-repository.js";
 import { PostgresCrmRepository } from "./crm/postgres-crm-repository.js";
 import { PostgresNotificationRepository } from "./notifications/postgres-notification-repository.js";
 import { PostgresApprovalRepository } from "./approvals/postgres-approval-repository.js";
+import { createIdFinderGrantProposalRouter } from "./idfinder/grant-proposal-routes.js";
 import { PostgresFinanceRepository } from "./finance/postgres-finance-repository.js";
 import { PostgresHrRepository } from "./hr/postgres-hr-repository.js";
 import { PostgresPartnershipRepository } from "./partnerships/postgres-partnership-repository.js";
@@ -93,6 +94,7 @@ const projectRepository = database ? new PostgresProjectRepository(database) : u
 const taskRepository = database ? new PostgresTaskRepository(database) : undefined;
 const crmRepository = database ? new PostgresCrmRepository(database) : undefined;
 const approvalRepository = database ? new PostgresApprovalRepository(database) : undefined;
+const idFinderGrantProposalRouter = createIdFinderGrantProposalRouter(database);
 const financeRepository = database ? new PostgresFinanceRepository(database) : undefined;
 const hrRepository = database ? new PostgresHrRepository(database) : undefined;
 const partnershipRepository = database ? new PostgresPartnershipRepository(database) : undefined;
@@ -197,7 +199,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter, promotionalAdminRouter, publicPromotionalRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter, promotionalAdminRouter, publicPromotionalRouter, idFinderGrantProposalRouter,
 );
 
 const onListening = () => {
