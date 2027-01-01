@@ -99,7 +99,12 @@ function decisionDatabase(options: { tamperDigest?: boolean } = {}) {
   const actorOne = "123e4567-e89b-42d3-a456-426614174010";
   const actorTwo = "123e4567-e89b-42d3-a456-426614174011";
   const digest = createIdFinderGrantProposalSha256({ proposalId: proposal, organisationId: org, grant });
-  const state = {
+  const state: {
+    approvalStatus: string;
+    proposalStatus: string;
+    digest: string;
+    stages: Array<{ id: string; stage_number: number; approver_roles: string[]; assigned_to_user_id: string | null; decided_by_user_id: string | null; decision: string | null }>;
+  } = {
     approvalStatus: "pending",
     proposalStatus: "pending",
     digest: options.tamperDigest ? "0".repeat(64) : digest,
