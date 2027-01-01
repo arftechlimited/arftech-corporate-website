@@ -45,10 +45,10 @@ export class PostgresIdFinderGrantProposalRepository {
         `SELECT u.id FROM platform_users u
          JOIN organisation_memberships m ON m.user_id=u.id
          JOIN organisations o ON o.id=m.organisation_id
-         JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+         JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
          WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
            AND u.is_active=true AND m.membership_status='active' AND o.status='active'
-         FOR SHARE OF u,m,o`,
+         FOR SHARE OF u,m,o,r`,
         [scope.organisationId, scope.actorSubject],
       );
       const actorId = actor.rows[0]?.id;
@@ -218,6 +218,9 @@ export class PostgresIdFinderGrantProposalRepository {
         throw new Error("idfinder_grant_requires_two_distinct_super_admins");
       }
       const current = stages.rows.find((stage) => stage.decision === null);
+      if (stages.rows.some((stage) => stage.id !== current?.id && stage.assigned_to_user_id === actorId)) {
+        throw new Error("idfinder_grant_approver_reserved_for_other_stage");
+      }
       if (!current || (current.assigned_to_user_id && current.assigned_to_user_id !== actorId)) {
         throw new Error("idfinder_grant_stage_not_actionable");
       }
