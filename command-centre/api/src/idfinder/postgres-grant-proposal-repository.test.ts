@@ -259,3 +259,24 @@ test("an expired proposal cannot be decided or mutate approval stages", async ()
   assert.equal(state.approvalStatus, "pending");
   assert.equal(state.proposalStatus, "pending");
 });
+
+
+test("proposal creation rejects the same assigned approver for both independent stages", async () => {
+  const repeatedApprover = "123e4567-e89b-42d3-a456-426614174020";
+  const { db, calls } = fakeDatabase([
+    { stage_number: 1, approver_roles: ["super_admin"], assigned_to_user_id: repeatedApprover },
+    { stage_number: 2, approver_roles: ["super_admin"], assigned_to_user_id: repeatedApprover },
+  ]);
+  const repo = new PostgresIdFinderGrantProposalRepository(
+    db, () => proposal, () => new Date("2027-01-01T00:00:00Z"),
+  );
+  await assert.rejects(
+    () => repo.create(
+      { organisationId: org, actorSubject: "super-admin-subject", roles: ["super_admin"] },
+      { grant, summary: "Approve restricted ID Finder policy access" },
+    ),
+    /idfinder_grant_stage_approvers_must_be_distinct/,
+  );
+  assert.equal(calls.some((call) => call.sql.includes("INSERT INTO approvals")), false);
+  assert.equal(calls.some((call) => call.sql.includes("INSERT INTO idfinder_grant_proposals")), false);
+});
