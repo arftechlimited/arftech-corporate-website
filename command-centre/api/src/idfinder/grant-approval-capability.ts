@@ -83,7 +83,7 @@ export function canonicalIdFinderGrantCapability(envelope: Omit<IdFinderGrantCap
     envelope.grantExpiresAt,
     String(envelope.issuedAt),
     String(envelope.expiresAt),
-  ].join("\\n");
+  ].join("\n");
 }
 
 /**
@@ -200,7 +200,7 @@ export function canonicalIdFinderGrantRevocationCapability(
     envelope.approvalReference,
     String(envelope.issuedAt),
     String(envelope.expiresAt),
-  ].join("\\n");
+  ].join("\n");
 }
 
 /**
