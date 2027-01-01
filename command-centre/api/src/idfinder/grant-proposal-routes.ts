@@ -37,7 +37,7 @@ function statusFor(error: unknown): number {
   if (code.includes("not_actionable") || code.includes("digest_mismatch") ||
       code.includes("requires_two") || code.includes("requester_cannot") ||
       code.includes("stage_not_actionable") || code.includes("stage_race") ||
-      code.includes("link_mismatch")) return 409;
+      code.includes("link_mismatch") || code.includes("stage_sequence_invalid")) return 409;
   if (code.includes("invalid") || code.includes("expired")) return 400;
   return 503;
 }
