@@ -48,8 +48,7 @@ if (root) {
         head.append(element("strong", "", label), element("span", "order-status", "Pricing pending"));
         card.append(head, element("p", "", "This service is being connected to ID Finder. Customer submissions and charges are not open yet."));
         addPreviewControl(card, label);
-        addPreviewControl(card, label);
-      catalogueNode.append(card);
+        catalogueNode.append(card);
       }
       return;
     }
@@ -61,6 +60,7 @@ if (root) {
       const head = element("div", "account-order-head");
       head.append(element("strong", "", label), element("span", "order-status", money(quote.customerPriceKobo, quote.currency)));
       card.append(head, element("p", "", "Approved customer price • " + Number(quote.markupPercent || 0) + "% markup"));
+      addPreviewControl(card, label);
       catalogueNode.append(card);
     }
     catalogueNode.append(element("p", "account-legal", "Other identity services are not listed until their exact supplier operation and approved customer price are verified."));
