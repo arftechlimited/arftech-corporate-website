@@ -213,10 +213,16 @@ export interface IdFinderApprovedRevocationEvidence {
   grantId: string;
   organisationId: string;
   grantSha256: string;
-  actorSubject: string;
+  requesterSubject: string;
+  firstApproverSubject: string;
+  secondApproverSubject: string;
   reason: string;
   approvalReference: string;
   approvalStatus: "approved";
+  stageDecisions: readonly [
+    { decision: "approved"; decidedBySubject: string },
+    { decision: "approved"; decidedBySubject: string },
+  ];
 }
 
 /** A revocation is a separate action and cannot be replayed as grant.create. */
@@ -227,7 +233,9 @@ export interface IdFinderGrantRevocationCapabilityEnvelope {
   grantId: string;
   organisationId: string;
   grantSha256: string;
-  actorSubject: string;
+  requesterSubject: string;
+  firstApproverSubject: string;
+  secondApproverSubject: string;
   reason: string;
   approvalReference: string;
   issuedAt: number;
@@ -245,7 +253,9 @@ export function canonicalIdFinderGrantRevocationCapability(
     envelope.grantId,
     envelope.organisationId,
     envelope.grantSha256,
-    envelope.actorSubject,
+    envelope.requesterSubject,
+    envelope.firstApproverSubject,
+    envelope.secondApproverSubject,
     envelope.reason,
     envelope.approvalReference,
     String(envelope.issuedAt),
@@ -267,7 +277,17 @@ export function createIdFinderGrantRevocationCapability(
       !UUID.test(evidence.grantId) ||
       !validText(evidence.organisationId, 160) ||
       !SHA256.test(evidence.grantSha256) ||
-      !validText(evidence.actorSubject, 160) ||
+      !validText(evidence.requesterSubject, 160) ||
+      !validText(evidence.firstApproverSubject, 160) ||
+      !validText(evidence.secondApproverSubject, 160) ||
+      evidence.requesterSubject === evidence.firstApproverSubject ||
+      evidence.requesterSubject === evidence.secondApproverSubject ||
+      evidence.firstApproverSubject === evidence.secondApproverSubject ||
+      !Array.isArray(evidence.stageDecisions) || evidence.stageDecisions.length !== 2 ||
+      evidence.stageDecisions[0]?.decision !== "approved" ||
+      evidence.stageDecisions[1]?.decision !== "approved" ||
+      evidence.stageDecisions[0]?.decidedBySubject !== evidence.firstApproverSubject ||
+      evidence.stageDecisions[1]?.decidedBySubject !== evidence.secondApproverSubject ||
       !validText(evidence.reason, 500) ||
       !validText(evidence.approvalReference, 160) ||
       !validText(hmacKeyBase64Url, 128) ||
@@ -285,7 +305,9 @@ export function createIdFinderGrantRevocationCapability(
       grantId: evidence.grantId,
       organisationId: evidence.organisationId,
       grantSha256: evidence.grantSha256,
-      actorSubject: evidence.actorSubject,
+      requesterSubject: evidence.requesterSubject,
+      firstApproverSubject: evidence.firstApproverSubject,
+      secondApproverSubject: evidence.secondApproverSubject,
       reason: evidence.reason,
       approvalReference: evidence.approvalReference,
       issuedAt,
