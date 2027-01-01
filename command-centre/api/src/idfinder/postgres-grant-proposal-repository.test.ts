@@ -301,3 +301,15 @@ test("proposal creation rejects assigned users who are not active tenant Super A
   assert.equal(calls.some((call) => call.sql.includes("INSERT INTO approvals")), false);
   assert.equal(calls.some((call) => call.sql.includes("FROM platform_users u") && call.sql.includes("ANY($2::uuid[])")), true);
 });
+
+
+test("an approver reserved for the later stage cannot approve the earlier stage", async () => {
+  const { repo, state, calls, actorOne } = decisionDatabase();
+  state.stages[1]!.assigned_to_user_id = actorOne;
+  await assert.rejects(
+    () => repo.decide({ organisationId: org, actorSubject: "admin-one", roles: ["super_admin"] }, approval, { decision: "approved", note: "Attempt to approve the unassigned first stage" }),
+    /idfinder_grant_approver_reserved_for_other_stage/,
+  );
+  assert.equal(calls.some((call) => call.sql.startsWith("UPDATE approval_stages")), false);
+  assert.equal(state.stages[0]!.decision, null);
+});
