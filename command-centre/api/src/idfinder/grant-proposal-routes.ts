@@ -38,7 +38,8 @@ function statusFor(error: unknown): number {
       code.includes("requires_two") || code.includes("requester_cannot") ||
       code.includes("stage_not_actionable") || code.includes("stage_race") ||
       code.includes("link_mismatch") || code.includes("stage_sequence_invalid") ||
-      code.includes("stage_approvers_must_be_distinct") || code.includes("assigned_approver_ineligible")) return 409;
+      code.includes("stage_approvers_must_be_distinct") || code.includes("assigned_approver_ineligible") ||
+      code.includes("approver_reserved_for_other_stage")) return 409;
   if (code.includes("invalid") || code.includes("expired")) return 400;
   return 503;
 }
