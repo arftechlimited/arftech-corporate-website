@@ -296,6 +296,9 @@ export function createIdFinderGrantRevocationCapability(
       evidence.requesterSubject === evidence.firstApproverSubject ||
       evidence.requesterSubject === evidence.secondApproverSubject ||
       evidence.firstApproverSubject === evidence.secondApproverSubject ||
+      evidence.staffSubject === evidence.requesterSubject ||
+      evidence.staffSubject === evidence.firstApproverSubject ||
+      evidence.staffSubject === evidence.secondApproverSubject ||
       !Array.isArray(evidence.stageDecisions) || evidence.stageDecisions.length !== 2 ||
       evidence.stageDecisions[0]?.decision !== "approved" ||
       evidence.stageDecisions[1]?.decision !== "approved" ||
