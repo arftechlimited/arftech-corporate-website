@@ -124,10 +124,16 @@ const revocationEvidence = {
   grantId: "44444444-4444-4444-8444-444444444444",
   organisationId: "arftech-org-001",
   grantSha256: "b".repeat(64),
-  actorSubject: "admin-revoker",
+  requesterSubject: "admin-revoke-requester",
+  firstApproverSubject: "admin-revoke-approver-one",
+  secondApproverSubject: "admin-revoke-approver-two",
   reason: "Staff access no longer required",
   approvalReference: "CC-REVOKE-2027-001",
   approvalStatus: "approved" as const,
+  stageDecisions: [
+    { decision: "approved" as const, decidedBySubject: "admin-revoke-approver-one" },
+    { decision: "approved" as const, decidedBySubject: "admin-revoke-approver-two" },
+  ] as const,
 };
 
 test("creates a separately scoped short-lived grant revocation capability", () => {
@@ -144,7 +150,9 @@ test("creates a separately scoped short-lived grant revocation capability", () =
       grantId: capability.grantId,
       organisationId: capability.organisationId,
       grantSha256: capability.grantSha256,
-      actorSubject: capability.actorSubject,
+      requesterSubject: capability.requesterSubject,
+      firstApproverSubject: capability.firstApproverSubject,
+      secondApproverSubject: capability.secondApproverSubject,
       reason: capability.reason,
       approvalReference: capability.approvalReference,
       issuedAt: capability.issuedAt,
@@ -162,6 +170,13 @@ test("fails closed for malformed or unapproved revocation evidence", () => {
   }, key, now), null);
   assert.equal(createIdFinderGrantRevocationCapability({
     ...revocationEvidence, grantId: "not-a-uuid",
+  }, key, now), null);
+  assert.equal(createIdFinderGrantRevocationCapability({
+    ...revocationEvidence, secondApproverSubject: "admin-revoke-approver-one",
+    stageDecisions: [
+      revocationEvidence.stageDecisions[0],
+      { decision: "approved" as const, decidedBySubject: "admin-revoke-approver-one" },
+    ] as const,
   }, key, now), null);
   assert.equal(createIdFinderGrantRevocationCapability(revocationEvidence, undefined, now), null);
 });
