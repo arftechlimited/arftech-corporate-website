@@ -95,7 +95,7 @@ test("requester cannot be pre-assigned as either approval stage", async () => {
 });
 
 
-function decisionDatabase(options: { tamperDigest?: boolean } = {}) {
+function decisionDatabase(options: { tamperDigest?: boolean; raceStageUpdate?: boolean } = {}) {
   const actorOne = "123e4567-e89b-42d3-a456-426614174010";
   const actorTwo = "123e4567-e89b-42d3-a456-426614174011";
   const digest = createIdFinderGrantProposalSha256({ proposalId: proposal, organisationId: org, grant });
@@ -128,6 +128,7 @@ function decisionDatabase(options: { tamperDigest?: boolean } = {}) {
     }
     if (sql.includes("FROM approval_stages")) return { rows: state.stages as Row[] };
     if (sql.startsWith("UPDATE approval_stages")) {
+      if (options.raceStageUpdate) return { rows: [] as Row[] };
       const stage = state.stages.find((item) => item.id === values[3]);
       if (!stage || stage.decision !== null) return { rows: [] as Row[] };
       stage.decision = String(values[0]);
@@ -232,4 +233,17 @@ test("an out-of-order second-stage decision is rejected without mutation", async
   );
   assert.equal(calls.some((call) => call.sql.startsWith("UPDATE approval_stages")), false);
   assert.equal(state.approvalStatus, "pending");
+});
+
+
+test("a concurrent stage update is detected and does not finalize the approval", async () => {
+  const { repo, state, calls } = decisionDatabase({ raceStageUpdate: true });
+  await assert.rejects(
+    () => repo.decide({ organisationId: org, actorSubject: "admin-one", roles: ["super_admin"] }, approval, { decision: "approved", note: "Concurrent update check" }),
+    /idfinder_grant_stage_race/,
+  );
+  assert.equal(state.approvalStatus, "pending");
+  assert.equal(state.proposalStatus, "pending");
+  assert.equal(calls.some((call) => call.sql.startsWith("UPDATE approvals")), false);
+  assert.equal(calls.some((call) => call.sql.startsWith("UPDATE idfinder_grant_proposals")), false);
 });
