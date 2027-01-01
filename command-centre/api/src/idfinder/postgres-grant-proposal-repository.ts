@@ -313,9 +313,13 @@ export class PostgresIdFinderGrantProposalRepository {
       }>(
         `SELECT s.stage_number,s.decision,u.identity_subject AS decided_by_subject
          FROM approval_stages s
-         LEFT JOIN platform_users u ON u.id=s.decided_by_user_id
+         JOIN platform_users u ON u.id=s.decided_by_user_id
+         JOIN organisation_memberships m ON m.user_id=u.id AND m.organisation_id=s.organisation_id
+         JOIN organisations o ON o.id=m.organisation_id
+         JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
          WHERE s.organisation_id=$1::uuid AND s.approval_id=$2::uuid
-         ORDER BY s.stage_number FOR SHARE OF s`,
+           AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+         ORDER BY s.stage_number FOR SHARE OF s,u,m,o,r`,
         [scope.organisationId, approvalId],
       );
       if (stages.rows.length !== 2 ||
