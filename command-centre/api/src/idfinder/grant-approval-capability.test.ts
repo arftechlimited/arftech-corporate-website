@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import test from "node:test";
+import assert from "node:assert/strict";
 import { exportPKCS8, exportSPKI, generateKeyPair, importSPKI, jwtVerify } from "jose";
 import {
   createIdFinderGrantApprovalCapability,
@@ -25,13 +26,13 @@ const evidence = {
   ] as const,
 };
 
-describe("ID Finder grant approval capability signer", () => {
-  it("signs a 30-second, proposal- and digest-bound capability from two distinct approved stages", async () => {
+
+test("signs a 30-second, proposal- and digest-bound capability from two distinct approved stages", async () => {
     const pair = await generateKeyPair("RS256");
     const privateKeyPem = await exportPKCS8(pair.privateKey);
     const publicKeyPem = await exportSPKI(pair.publicKey);
     const token = await createIdFinderGrantApprovalCapability(evidence, privateKeyPem, now);
-    expect(token).toBeTruthy();
+    assert.ok(token);
     const key = await importSPKI(publicKeyPem, "RS256");
     const verified = await jwtVerify(token!, key, {
       issuer: IDFINDER_GRANT_CAPABILITY_ISSUER,
@@ -39,9 +40,9 @@ describe("ID Finder grant approval capability signer", () => {
       algorithms: ["RS256"],
       currentDate: new Date(now),
       clockTolerance: 0,
-    });
-    expect(verified.protectedHeader).toMatchObject({ alg: "RS256", typ: "JWT" });
-    expect(verified.payload).toMatchObject({
+  });
+    assert.deepEqual({ alg: verified.protectedHeader.alg, typ: verified.protectedHeader.typ }, { alg: "RS256", typ: "JWT" });
+    assert.deepEqual({ ...verified.payload, jti: undefined }, {
       purpose: IDFINDER_GRANT_CAPABILITY_PURPOSE,
       action: "grant.create",
       proposal_id: evidence.proposalId,
@@ -55,15 +56,15 @@ describe("ID Finder grant approval capability signer", () => {
       iat: Math.floor(now / 1000),
       exp: Math.floor(now / 1000) + 30,
     });
-    expect(typeof verified.payload.jti).toBe("string");
+    assert.equal(typeof verified.payload.jti, "string");
   });
 
   it("fails closed if either approval is absent or rejected", async () => {
     const pair = await generateKeyPair("RS256");
     const privateKeyPem = await exportPKCS8(pair.privateKey);
-    expect(await createIdFinderGrantApprovalCapability({
+    assert.equal(await createIdFinderGrantApprovalCapability({
       ...evidence, stageDecisions: [evidence.stageDecisions[0], { decision: "rejected", decidedBySubject: "admin-approver-two" }] as never,
-    }, privateKeyPem, now)).toBeNull();
+    }, privateKeyPem, now), null);
   });
 
   it("rejects the same administrator approving both stages", async () => {
@@ -102,6 +103,6 @@ describe("ID Finder grant approval capability signer", () => {
   });
 
   it("does not sign when the dedicated private key is unavailable", async () => {
-    expect(await createIdFinderGrantApprovalCapability(evidence, undefined, now)).toBeNull();
+    assert.equal(await createIdFinderGrantApprovalCapability(evidence, undefined, now), null);
   });
 });
