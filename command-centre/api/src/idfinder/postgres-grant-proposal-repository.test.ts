@@ -25,6 +25,7 @@ function fakeDatabase(policyRows = [
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
   const query = async <Row>(sql: string, values: readonly unknown[] = []) => {
     calls.push({ sql, values });
+    if (sql.includes("SELECT u.id") && sql.includes("ANY($2::uuid[])")) return { rows: [] as Row[] };
     if (sql.includes("SELECT u.id")) return { rows: [{ id: requester }] as Row[] };
     if (sql.includes("FROM approval_policy_stages")) return { rows: policyRows as Row[] };
     return { rows: [] as Row[] };
@@ -279,4 +280,24 @@ test("proposal creation rejects the same assigned approver for both independent 
   );
   assert.equal(calls.some((call) => call.sql.includes("INSERT INTO approvals")), false);
   assert.equal(calls.some((call) => call.sql.includes("INSERT INTO idfinder_grant_proposals")), false);
+});
+
+
+test("proposal creation rejects assigned users who are not active tenant Super Admins", async () => {
+  const { db, calls } = fakeDatabase([
+    { stage_number: 1, approver_roles: ["super_admin"], assigned_to_user_id: "123e4567-e89b-42d3-a456-426614174021" },
+    { stage_number: 2, approver_roles: ["super_admin"], assigned_to_user_id: null },
+  ]);
+  const repo = new PostgresIdFinderGrantProposalRepository(
+    db, () => proposal, () => new Date("2027-01-01T00:00:00Z"),
+  );
+  await assert.rejects(
+    () => repo.create(
+      { organisationId: org, actorSubject: "super-admin-subject", roles: ["super_admin"] },
+      { grant, summary: "Approve restricted ID Finder policy access" },
+    ),
+    /idfinder_grant_assigned_approver_ineligible/,
+  );
+  assert.equal(calls.some((call) => call.sql.includes("INSERT INTO approvals")), false);
+  assert.equal(calls.some((call) => call.sql.includes("FROM platform_users u") && call.sql.includes("ANY($2::uuid[])")), true);
 });
