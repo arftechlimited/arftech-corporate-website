@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 
 export const IDFINDER_GRANT_CAPABILITY_VERSION = "arftech-idfinder-grant-capability-v2";
 export const IDFINDER_GRANT_CAPABILITY_LIFETIME_SECONDS = 30;
@@ -168,7 +168,8 @@ export function createIdFinderPersistedGrantSha256(grant: {
   permission: string;
   customerSubject: string | null;
   grantedBySubject: string;
-  approverSubject: string;
+  firstApproverSubject: string;
+  secondApproverSubject: string;
   reason: string;
   approvalReference: string;
   effectiveAt: string;
@@ -180,10 +181,14 @@ export function createIdFinderPersistedGrantSha256(grant: {
       !PERMISSIONS.has(grant.permission) ||
       (grant.customerSubject !== null && !validText(grant.customerSubject, 160)) ||
       !validText(grant.grantedBySubject, 160) ||
-      !validText(grant.approverSubject, 160) ||
-      grant.grantedBySubject === grant.approverSubject ||
+      !validText(grant.firstApproverSubject, 160) ||
+      !validText(grant.secondApproverSubject, 160) ||
+      grant.firstApproverSubject === grant.secondApproverSubject ||
+      grant.grantedBySubject === grant.firstApproverSubject ||
+      grant.grantedBySubject === grant.secondApproverSubject ||
       grant.staffSubject === grant.grantedBySubject ||
-      grant.staffSubject === grant.approverSubject ||
+      grant.staffSubject === grant.firstApproverSubject ||
+      grant.staffSubject === grant.secondApproverSubject ||
       !validText(grant.reason, 500) ||
       !validText(grant.approvalReference, 160) ||
       !validText(grant.effectiveAt, 40) ||
@@ -200,7 +205,8 @@ export function createIdFinderPersistedGrantSha256(grant: {
     grant.permission,
     grant.customerSubject ?? "",
     grant.grantedBySubject,
-    grant.approverSubject,
+    grant.firstApproverSubject,
+    grant.secondApproverSubject,
     grant.reason,
     grant.approvalReference,
     effectiveAt.toISOString(),
