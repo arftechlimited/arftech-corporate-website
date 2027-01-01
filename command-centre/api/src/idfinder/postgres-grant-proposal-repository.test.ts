@@ -220,3 +220,16 @@ test("a first-stage rejection closes the approval and proposal immediately", asy
   assert.equal(state.approvalStatus, "rejected");
   assert.equal(state.proposalStatus, "rejected");
 });
+
+
+test("an out-of-order second-stage decision is rejected without mutation", async () => {
+  const { repo, state, calls } = decisionDatabase();
+  state.stages[1]!.decision = "approved";
+  state.stages[1]!.decided_by_user_id = "123e4567-e89b-42d3-a456-426614174016";
+  await assert.rejects(
+    () => repo.decide({ organisationId: org, actorSubject: "admin-one", roles: ["super_admin"] }, approval, { decision: "approved", note: "Attempt to repair inconsistent stages" }),
+    /idfinder_grant_stage_sequence_invalid/,
+  );
+  assert.equal(calls.some((call) => call.sql.startsWith("UPDATE approval_stages")), false);
+  assert.equal(state.approvalStatus, "pending");
+});
