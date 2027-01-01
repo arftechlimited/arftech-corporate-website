@@ -214,8 +214,14 @@ test("computes a stable digest over immutable persisted grant fields", () => {
 });
 
 
-test("rejects a revocation where the staff recipient overlaps either approver", () => {
-  assert.equal(createIdFinderGrantRevocationCapability({
-    ...revocationEvidence, staffSubject: "admin-revoke-approver-one",
-  }, key, now), null);
+test("rejects a revocation where the staff recipient overlaps the requester or either approver", () => {
+  for (const staffSubject of [
+    revocationEvidence.requesterSubject,
+    revocationEvidence.firstApproverSubject,
+    revocationEvidence.secondApproverSubject,
+  ]) {
+    assert.equal(createIdFinderGrantRevocationCapability({
+      ...revocationEvidence, staffSubject,
+    }, key, now), null);
+  }
 });
