@@ -17,6 +17,22 @@ if (root) {
     if (text !== undefined) node.textContent = String(text);
     return node;
   }
+  function addPreviewControl(card, label) {
+    const button = element("button", "signout", "View test information");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      let status = root.querySelector("#idfinder-test-status");
+      if (!status) {
+        status = element("p", "account-note");
+        status.id = "idfinder-test-status";
+        status.setAttribute("role", "status");
+        status.setAttribute("aria-live", "polite");
+        catalogueNode.append(status);
+      }
+      status.textContent = label + " selected in preview mode. No identity number was requested, no provider request was sent and no payment was made.";
+    });
+    card.append(button);
+  }
   function renderCatalogue(data) {
     catalogueNode.replaceChildren();
     const services = Array.isArray(data?.services) ? data.services : [];
@@ -31,7 +47,9 @@ if (root) {
         const head = element("div", "account-order-head");
         head.append(element("strong", "", label), element("span", "order-status", "Pricing pending"));
         card.append(head, element("p", "", "This service is being connected to ID Finder. Customer submissions and charges are not open yet."));
-        catalogueNode.append(card);
+        addPreviewControl(card, label);
+        addPreviewControl(card, label);
+      catalogueNode.append(card);
       }
       return;
     }
