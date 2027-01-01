@@ -4,6 +4,8 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   canonicalIdFinderGrantCapability,
   createIdFinderGrantApprovalCapability,
+  canonicalIdFinderGrantRevocationCapability,
+  createIdFinderGrantRevocationCapability,
   IDFINDER_GRANT_CAPABILITY_LIFETIME_SECONDS,
   IDFINDER_GRANT_CAPABILITY_VERSION,
 } from "./grant-approval-capability.js";
@@ -114,4 +116,51 @@ test("canonical capability binds every immutable grant and approval field", () =
   });
   assert.notEqual(original, original.replace("Approved temporary policy support", "Altered reason"));
   assert.notEqual(original, original.replace("admin-approver-two", "attacker"));
+});
+
+
+const revocationEvidence = {
+  grantId: "44444444-4444-4444-8444-444444444444",
+  organisationId: "arftech-org-001",
+  grantSha256: "b".repeat(64),
+  actorSubject: "admin-revoker",
+  reason: "Staff access no longer required",
+  approvalReference: "CC-REVOKE-2027-001",
+  approvalStatus: "approved" as const,
+};
+
+test("creates a separately scoped short-lived grant revocation capability", () => {
+  const capability = createIdFinderGrantRevocationCapability(revocationEvidence, key, now);
+  assert.ok(capability);
+  assert.equal(capability.action, "grant.revoke");
+  assert.equal(capability.grantId, revocationEvidence.grantId);
+  assert.equal(capability.expiresAt - capability.issuedAt, IDFINDER_GRANT_CAPABILITY_LIFETIME_SECONDS);
+  const expected = createHmac("sha256", Buffer.from(key, "base64url"))
+    .update(canonicalIdFinderGrantRevocationCapability({
+      version: capability.version,
+      jti: capability.jti,
+      action: capability.action,
+      grantId: capability.grantId,
+      organisationId: capability.organisationId,
+      grantSha256: capability.grantSha256,
+      actorSubject: capability.actorSubject,
+      reason: capability.reason,
+      approvalReference: capability.approvalReference,
+      issuedAt: capability.issuedAt,
+      expiresAt: capability.expiresAt,
+    }), "utf8").digest();
+  assert.equal(timingSafeEqual(expected, Buffer.from(capability.signatureHex, "hex")), true);
+});
+
+test("fails closed for malformed or unapproved revocation evidence", () => {
+  assert.equal(createIdFinderGrantRevocationCapability({
+    ...revocationEvidence, approvalStatus: "pending" as never,
+  }, key, now), null);
+  assert.equal(createIdFinderGrantRevocationCapability({
+    ...revocationEvidence, grantSha256: "invalid",
+  }, key, now), null);
+  assert.equal(createIdFinderGrantRevocationCapability({
+    ...revocationEvidence, grantId: "not-a-uuid",
+  }, key, now), null);
+  assert.equal(createIdFinderGrantRevocationCapability(revocationEvidence, undefined, now), null);
 });
