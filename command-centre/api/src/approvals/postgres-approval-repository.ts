@@ -221,15 +221,6 @@ export class PostgresApprovalRepository implements ApprovalRepository {
           if (amountMinor(input.amount)>amountMinor(currencyLimit.max_amount)) throw new Error("approval_amount_exceeds_authority_limit");
         }
       }
-      if (input.approvalType === "idfinder_staff_grant") {
-        const validTwoPersonStages = configuredStages.rows.length === 2
-          && configuredStages.rows[0]?.stage_number === 1
-          && configuredStages.rows[1]?.stage_number === 2
-          && configuredStages.rows.every((stage) => stage.approver_roles.includes("super_admin"));
-        if (!validTwoPersonStages) {
-          throw new Error("idfinder_grant_requires_two_super_admin_stages");
-        }
-      }
       const stageDefinitions = configuredStages.rows.length ? configuredStages.rows :
         [{stage_number:1,approver_roles:[...APPROVER_ROLES],assigned_to_user_id:input.assignedToUserId ?? null}];
       const inserted = await tx.query<ApprovalRow>(
@@ -331,42 +322,6 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND decided_at IS NULL
          ORDER BY stage_number ASC LIMIT 1 FOR UPDATE`,[scope.organisationId,approvalId]);
       const activeStage = stageResult.rows[0];
-      // ID Finder grants require two independently authenticated Super Admins.
-      // Keep this domain invariant scoped so existing approval workflows retain
-      // their current role and staged-approval behaviour.
-      if (pending.approval_type === "idfinder_staff_grant") {
-        if (!scope.roles.includes("super_admin")) {
-          throw new Error("idfinder_grant_super_admin_required");
-        }
-        const grantStages = await tx.query<{ stage_number: number; approver_roles: string[] }>(
-          `SELECT stage_number,approver_roles FROM approval_stages
-           WHERE organisation_id=$1::uuid AND approval_id=$2::uuid
-           ORDER BY stage_number ASC`,
-          [scope.organisationId, approvalId],
-        );
-        if (grantStages.rows.length !== 2
-            || grantStages.rows[0]?.stage_number !== 1
-            || grantStages.rows[1]?.stage_number !== 2
-            || grantStages.rows.some((stage) => !stage.approver_roles.includes("super_admin"))
-            || !activeStage
-            || (activeStage.stage_number !== 1 && activeStage.stage_number !== 2)) {
-          throw new Error("idfinder_grant_requires_two_super_admin_stages");
-        }
-        if (activeStage.stage_number === 2) {
-          const priorDecision = await tx.query<{ decided_by_user_id: string | null }>(
-            `SELECT decided_by_user_id
-             FROM approval_stages
-             WHERE organisation_id = $1::uuid AND approval_id = $2::uuid
-               AND stage_number < $3 AND decision = 'approved'
-             ORDER BY stage_number DESC LIMIT 1`,
-            [scope.organisationId, approvalId, activeStage.stage_number],
-          );
-          const firstApproverId = priorDecision.rows[0]?.decided_by_user_id;
-          if (!firstApproverId || firstApproverId === actorId) {
-            throw new Error("idfinder_grant_requires_two_distinct_super_admins");
-          }
-        }
-      }
       const financialTiers = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(`SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_tiers WHERE organisation_id=$1::uuid AND approval_type=$2 ORDER BY currency,max_amount`,
         [scope.organisationId,pending.approval_type]);
       const financialLimits = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(`SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_limits WHERE organisation_id=$1::uuid AND approval_type=$2`,
