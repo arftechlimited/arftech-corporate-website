@@ -111,6 +111,9 @@ export function createIdFinderGrantApprovalCapability(
       !Number.isFinite(Date.parse(evidence.effectiveAt)) ||
       !Number.isFinite(Date.parse(evidence.expiresAt)) ||
       Date.parse(evidence.expiresAt) <= Date.parse(evidence.effectiveAt) ||
+      evidence.staffSubject === evidence.requesterSubject ||
+      evidence.staffSubject === evidence.firstApproverSubject ||
+      evidence.staffSubject === evidence.secondApproverSubject ||
       evidence.requesterSubject === evidence.firstApproverSubject ||
       evidence.requesterSubject === evidence.secondApproverSubject ||
       evidence.firstApproverSubject === evidence.secondApproverSubject ||
@@ -219,6 +222,7 @@ export interface IdFinderApprovedRevocationEvidence {
   grantId: string;
   organisationId: string;
   grantSha256: string;
+  staffSubject: string;
   requesterSubject: string;
   firstApproverSubject: string;
   secondApproverSubject: string;
@@ -239,6 +243,7 @@ export interface IdFinderGrantRevocationCapabilityEnvelope {
   grantId: string;
   organisationId: string;
   grantSha256: string;
+  staffSubject: string;
   requesterSubject: string;
   firstApproverSubject: string;
   secondApproverSubject: string;
@@ -259,6 +264,7 @@ export function canonicalIdFinderGrantRevocationCapability(
     envelope.grantId,
     envelope.organisationId,
     envelope.grantSha256,
+    envelope.staffSubject,
     envelope.requesterSubject,
     envelope.firstApproverSubject,
     envelope.secondApproverSubject,
@@ -283,6 +289,7 @@ export function createIdFinderGrantRevocationCapability(
       !UUID.test(evidence.grantId) ||
       !validText(evidence.organisationId, 160) ||
       !SHA256.test(evidence.grantSha256) ||
+      !validText(evidence.staffSubject, 160) ||
       !validText(evidence.requesterSubject, 160) ||
       !validText(evidence.firstApproverSubject, 160) ||
       !validText(evidence.secondApproverSubject, 160) ||
@@ -311,6 +318,7 @@ export function createIdFinderGrantRevocationCapability(
       grantId: evidence.grantId,
       organisationId: evidence.organisationId,
       grantSha256: evidence.grantSha256,
+      staffSubject: evidence.staffSubject,
       requesterSubject: evidence.requesterSubject,
       firstApproverSubject: evidence.firstApproverSubject,
       secondApproverSubject: evidence.secondApproverSubject,
