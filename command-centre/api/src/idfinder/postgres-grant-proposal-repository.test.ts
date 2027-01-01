@@ -327,3 +327,21 @@ test("requester and approver identity queries require the organisation-wide Supe
   assert.match(actorLookup.sql, /r\.role='super_admin' AND r\.division_id IS NULL/);
   assert.match(actorLookup.sql, /FOR SHARE OF u,m,o,r/);
 });
+
+test("proposal creation requires and locks an organisation-wide Super Admin identity", async () => {
+  const { db, calls } = fakeDatabase();
+  const ids = [proposal, approval, "123e4567-e89b-42d3-a456-426614174030", "123e4567-e89b-42d3-a456-426614174031", "123e4567-e89b-42d3-a456-426614174032", "123e4567-e89b-42d3-a456-426614174033", "123e4567-e89b-42d3-a456-426614174034"];
+  let index = 0;
+  const repo = new PostgresIdFinderGrantProposalRepository(
+    db, () => ids[index++]!, () => new Date("2027-01-01T00:00:00Z"),
+  );
+  await repo.create(
+    { organisationId: org, actorSubject: "super-admin-subject", roles: ["super_admin"] },
+    { grant, summary: "Verify organisation-wide approval authority" },
+  );
+  const actorLookup = calls.find((call) => call.sql.includes("JOIN user_roles r"));
+  assert.ok(actorLookup);
+  assert.match(actorLookup.sql, /r\\.role='super_admin' AND r\\.division_id IS NULL/);
+  assert.match(actorLookup.sql, /FOR SHARE OF u,m,o,r/);
+});
+
