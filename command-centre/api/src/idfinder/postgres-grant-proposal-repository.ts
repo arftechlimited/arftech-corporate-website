@@ -187,6 +187,11 @@ export class PostgresIdFinderGrantProposalRepository {
         throw new Error("idfinder_grant_requires_two_super_admin_stages");
       }
       const priorDecisions = stages.rows.filter((stage) => stage.decided_by_user_id !== null);
+      const firstPendingIndex = stages.rows.findIndex((stage) => stage.decision === null);
+      if (priorDecisions.some((stage) => stage.decision !== "approved") ||
+          (firstPendingIndex >= 0 && stages.rows.slice(firstPendingIndex + 1).some((stage) => stage.decision !== null))) {
+        throw new Error("idfinder_grant_stage_sequence_invalid");
+      }
       if (priorDecisions.some((stage) => stage.decided_by_user_id === actorId)) {
         throw new Error("idfinder_grant_requires_two_distinct_super_admins");
       }
