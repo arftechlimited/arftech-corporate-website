@@ -99,7 +99,8 @@ test("publisher rejects a tariff that violates the fixed 20 percent formula", as
   await withServer(createInternalIdFinderTariffPublisherRouter(fake.db as never, FEED_SECRET, SIGNING_SECRET, () => NOW), async url => {
     const response = await fetch(url + "/api/internal/idfinder-tariffs", { headers: { "x-arftech-idfinder-pricing-key": FEED_SECRET } });
     assert.equal(response.status, 409);
-    assert.equal(fake.transactions, 0);
+    assert.equal(fake.transactions, 1);
+    assert.equal(fake.statements.filter(sql => sql.includes("SET LOCAL ROLE arftech_idfinder_tariff_publisher")).length, 1);
   });
 });
 
