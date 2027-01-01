@@ -158,6 +158,9 @@ export class PostgresIdFinderGrantProposalRepository {
     }
     const verifiedDigest = createIdFinderPersistedGrantSha256(input.grant);
     if (!verifiedDigest || verifiedDigest !== input.grantSha256) throw new Error("idfinder_grant_revoke_snapshot_digest_mismatch");
+    if (scope.actorSubject === input.grant.staffSubject) {
+      throw new Error("idfinder_grant_revoke_requester_is_grant_recipient");
+    }
     const proposalId = this.uuid();
     const approvalId = this.uuid();
     const expiry = new Date(this.now().getTime() + 24 * 60 * 60 * 1000);
@@ -578,9 +581,7 @@ export class PostgresIdFinderGrantProposalRepository {
         throw new Error("idfinder_grant_revoke_two_distinct_approvals_not_confirmed");
       }
       if ([proposal.requester_subject, stages.rows[0].decided_by_subject, stages.rows[1].decided_by_subject]
-        .includes(grant.staffSubject) ||
-          proposal.requester_subject === grant.grantedBySubject ||
-          stages.rows.some((stage) => stage.decided_by_subject === grant.grantedBySubject)) {
+        .includes(grant.staffSubject)) {
         throw new Error("idfinder_grant_revoke_identity_conflict");
       }
       return {
