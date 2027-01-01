@@ -124,6 +124,7 @@ const revocationEvidence = {
   grantId: "44444444-4444-4444-8444-444444444444",
   organisationId: "arftech-org-001",
   grantSha256: "b".repeat(64),
+  staffSubject: "support-agent",
   requesterSubject: "admin-revoke-requester",
   firstApproverSubject: "admin-revoke-approver-one",
   secondApproverSubject: "admin-revoke-approver-two",
@@ -150,6 +151,7 @@ test("creates a separately scoped short-lived grant revocation capability", () =
       grantId: capability.grantId,
       organisationId: capability.organisationId,
       grantSha256: capability.grantSha256,
+      staffSubject: capability.staffSubject,
       requesterSubject: capability.requesterSubject,
       firstApproverSubject: capability.firstApproverSubject,
       secondApproverSubject: capability.secondApproverSubject,
@@ -209,4 +211,11 @@ test("computes a stable digest over immutable persisted grant fields", () => {
   assert.notEqual(createIdFinderPersistedGrantSha256({
     ...grant, secondApproverSubject: "different-approver",
   }), digest);
+});
+
+
+test("rejects a revocation where the staff recipient overlaps either approver", () => {
+  assert.equal(createIdFinderGrantRevocationCapability({
+    ...revocationEvidence, staffSubject: "admin-revoke-approver-one",
+  }, key, now), null);
 });
