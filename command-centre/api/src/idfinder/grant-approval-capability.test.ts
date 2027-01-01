@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   canonicalIdFinderGrantCapability,
+  createIdFinderPersistedGrantSha256,
   createIdFinderGrantApprovalCapability,
   canonicalIdFinderGrantRevocationCapability,
   createIdFinderGrantRevocationCapability,
@@ -163,4 +164,30 @@ test("fails closed for malformed or unapproved revocation evidence", () => {
     ...revocationEvidence, grantId: "not-a-uuid",
   }, key, now), null);
   assert.equal(createIdFinderGrantRevocationCapability(revocationEvidence, undefined, now), null);
+});
+
+
+test("computes a stable digest over immutable persisted grant fields", () => {
+  const grant = {
+    id: "55555555-5555-4555-8555-555555555555",
+    staffSubject: "support-agent",
+    organisationId: "arftech-org-001",
+    permission: "idfinder.policy.read",
+    customerSubject: null,
+    grantedBySubject: "admin-requester",
+    approverSubject: "admin-approver",
+    reason: "Approved temporary policy support",
+    approvalReference: "CC-APPROVAL-2027-001",
+    effectiveAt: "2027-01-01T12:00:00.000Z",
+    expiresAt: "2027-01-02T12:00:00.000Z",
+  };
+  const digest = createIdFinderPersistedGrantSha256(grant);
+  assert.match(digest ?? "", /^[0-9a-f]{64}$/);
+  assert.equal(createIdFinderPersistedGrantSha256(grant), digest);
+  assert.notEqual(createIdFinderPersistedGrantSha256({
+    ...grant, reason: "Different approved reason",
+  }), digest);
+  assert.notEqual(createIdFinderPersistedGrantSha256({
+    ...grant, approverSubject: "admin-requester",
+  }), digest);
 });
