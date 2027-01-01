@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
 import { createIdFinderGrantProposalSha256, type IdFinderGrantProposal } from "./grant-proposal-digest.js";
+import { createIdFinderPersistedGrantSha256 } from "./grant-approval-capability.js";
 
 export interface IdFinderGrantProposalScope {
   organisationId: string;
@@ -155,6 +156,8 @@ export class PostgresIdFinderGrantProposalRepository {
         input.grant.organisationId !== scope.organisationId || !/^[0-9a-f-]{36}$/i.test(input.grant.id)) {
       throw new Error("idfinder_grant_revoke_proposal_invalid");
     }
+    const verifiedDigest = createIdFinderPersistedGrantSha256(input.grant);
+    if (!verifiedDigest || verifiedDigest !== input.grantSha256) throw new Error("idfinder_grant_revoke_snapshot_digest_mismatch");
     const proposalId = this.uuid();
     const approvalId = this.uuid();
     const expiry = new Date(this.now().getTime() + 24 * 60 * 60 * 1000);
