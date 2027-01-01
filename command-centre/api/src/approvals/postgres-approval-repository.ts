@@ -215,6 +215,15 @@ export class PostgresApprovalRepository implements ApprovalRepository {
           if (amountMinor(input.amount)>amountMinor(currencyLimit.max_amount)) throw new Error("approval_amount_exceeds_authority_limit");
         }
       }
+      if (input.approvalType === "idfinder_staff_grant") {
+        const validTwoPersonStages = configuredStages.rows.length === 2
+          && configuredStages.rows[0]?.stage_number === 1
+          && configuredStages.rows[1]?.stage_number === 2
+          && configuredStages.rows.every((stage) => stage.approver_roles.includes("super_admin"));
+        if (!validTwoPersonStages) {
+          throw new Error("idfinder_grant_requires_two_super_admin_stages");
+        }
+      }
       const stageDefinitions = configuredStages.rows.length ? configuredStages.rows :
         [{stage_number:1,approver_roles:[...APPROVER_ROLES],assigned_to_user_id:input.assignedToUserId ?? null}];
       const inserted = await tx.query<ApprovalRow>(
@@ -317,7 +326,21 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         if (!scope.roles.includes("super_admin")) {
           throw new Error("idfinder_grant_super_admin_required");
         }
-        if (activeStage && activeStage.stage_number > 1) {
+        const grantStages = await tx.query<{ stage_number: number; approver_roles: string[] }>(
+          `SELECT stage_number,approver_roles FROM approval_stages
+           WHERE organisation_id=$1::uuid AND approval_id=$2::uuid
+           ORDER BY stage_number ASC`,
+          [scope.organisationId, approvalId],
+        );
+        if (grantStages.rows.length !== 2
+            || grantStages.rows[0]?.stage_number !== 1
+            || grantStages.rows[1]?.stage_number !== 2
+            || grantStages.rows.some((stage) => !stage.approver_roles.includes("super_admin"))
+            || !activeStage
+            || (activeStage.stage_number !== 1 && activeStage.stage_number !== 2)) {
+          throw new Error("idfinder_grant_requires_two_super_admin_stages");
+        }
+        if (activeStage.stage_number === 2) {
           const priorDecision = await tx.query<{ decided_by_user_id: string | null }>(
             `SELECT decided_by_user_id
              FROM approval_stages
