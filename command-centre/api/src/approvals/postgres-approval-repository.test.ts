@@ -247,3 +247,34 @@ test("tiered authority requires the role assigned to the matching amount band", 
  assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
  assert.equal(calls.some(call=>call.sql.includes("INSERT INTO audit_events")),false);
 });
+
+
+test("ID Finder second grant stage rejects the first Super Admin approving twice", async () => {
+ const actorId="123e4567-e89b-42d3-a456-426614174001";
+ const approvalId="123e4567-e89b-42d3-a456-426614174002";
+ const pending={id:approvalId,approval_type:"idfinder_staff_grant",resource_type:"idfinder_staff_grant",resource_id:"grant-proposal-1",summary:"ID Finder staff grant",status:"pending",requested_by_user_id:"123e4567-e89b-42d3-a456-426614174003",assigned_to_user_id:null,decision_note:null,decided_by_user_id:null,decided_at:null,created_at:"2026-12-31T12:00:00.000Z"};
+ const {db,calls}=fakeDatabase(sql=>{
+  if(sql.includes("SELECT u.id")) return [{id:actorId}];
+  if(sql.includes("FROM approvals")) return [pending];
+  if(sql.includes("FROM approval_policies")) return [{approver_roles:["super_admin"],active:true}];
+  if(sql.includes("FROM approval_stages")) return [{id:"123e4567-e89b-42d3-a456-426614174010",stage_number:2,approver_roles:["super_admin"],assigned_to_user_id:null}];
+  if(sql.includes("SELECT decided_by_user_id FROM approval_stages")) return [{decided_by_user_id:actorId}];
+  return [];
+ });
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.decide({...scope,actorSubject:"super-admin-1",roles:["super_admin"]},approvalId,{decision:"approved",note:"Second review complete"}),/idfinder_grant_requires_two_distinct_super_admins/);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approval_stages")),false);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
+ assert.equal(calls.some(call=>call.sql.includes("INSERT INTO audit_events")),false);
+});
+
+test("ID Finder grant stages require the Super Admin role", async () => {
+ const {db,calls}=fakeDatabase(sql=>{
+  if(sql.includes("SELECT u.id")) return [{id:"123e4567-e89b-42d3-a456-426614174001"}];
+  if(sql.includes("FROM approvals")) return [{id:"123e4567-e89b-42d3-a456-426614174002",approval_type:"idfinder_staff_grant",resource_type:"idfinder_staff_grant",resource_id:"grant-proposal-2",summary:"ID Finder staff grant",status:"pending",requested_by_user_id:"123e4567-e89b-42d3-a456-426614174003",assigned_to_user_id:null,decision_note:null,decided_by_user_id:null,decided_at:null,created_at:"2026-12-31T12:00:00.000Z"}];
+  return [];
+ });
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.decide({...scope,roles:["executive"]},"123e4567-e89b-42d3-a456-426614174002",{decision:"approved",note:"Review complete"}),/idfinder_grant_super_admin_required/);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
+});
