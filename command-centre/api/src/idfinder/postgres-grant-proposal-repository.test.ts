@@ -95,7 +95,7 @@ test("requester cannot be pre-assigned as either approval stage", async () => {
 });
 
 
-function decisionDatabase(options: { tamperDigest?: boolean; raceStageUpdate?: boolean } = {}) {
+function decisionDatabase(options: { tamperDigest?: boolean; raceStageUpdate?: boolean; expiredProposal?: boolean } = {}) {
   const actorOne = "123e4567-e89b-42d3-a456-426614174010";
   const actorTwo = "123e4567-e89b-42d3-a456-426614174011";
   const digest = createIdFinderGrantProposalSha256({ proposalId: proposal, organisationId: org, grant });
@@ -124,7 +124,7 @@ function decisionDatabase(options: { tamperDigest?: boolean; raceStageUpdate?: b
       return { rows: [{ id: approval, status: state.approvalStatus, requested_by_user_id: requester, resource_id: proposal }] as Row[] };
     }
     if (sql.includes("FROM idfinder_grant_proposals")) {
-      return { rows: [{ id: proposal, grant_payload: grant, proposal_sha256: state.digest, status: state.proposalStatus, expires_at: "2027-01-08T00:00:00Z", requested_by_user_id: requester }] as Row[] };
+      return { rows: [{ id: proposal, grant_payload: grant, proposal_sha256: state.digest, status: state.proposalStatus, expires_at: options.expiredProposal ? "2026-12-31T23:59:59Z" : "2027-01-08T00:00:00Z", requested_by_user_id: requester }] as Row[] };
     }
     if (sql.includes("FROM approval_stages")) return { rows: state.stages as Row[] };
     if (sql.startsWith("UPDATE approval_stages")) {
@@ -246,4 +246,16 @@ test("a concurrent stage update is detected and does not finalize the approval",
   assert.equal(state.proposalStatus, "pending");
   assert.equal(calls.some((call) => call.sql.startsWith("UPDATE approvals")), false);
   assert.equal(calls.some((call) => call.sql.startsWith("UPDATE idfinder_grant_proposals")), false);
+});
+
+
+test("an expired proposal cannot be decided or mutate approval stages", async () => {
+  const { repo, calls, state } = decisionDatabase({ expiredProposal: true });
+  await assert.rejects(
+    () => repo.decide({ organisationId: org, actorSubject: "admin-one", roles: ["super_admin"] }, approval, { decision: "approved", note: "Attempt to approve expired proposal" }),
+    /idfinder_grant_proposal_not_actionable/,
+  );
+  assert.equal(calls.some((call) => call.sql.startsWith("UPDATE approval_stages")), false);
+  assert.equal(state.approvalStatus, "pending");
+  assert.equal(state.proposalStatus, "pending");
 });
