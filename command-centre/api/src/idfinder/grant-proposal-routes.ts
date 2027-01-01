@@ -41,7 +41,7 @@ function statusFor(error: unknown): number {
       code.includes("link_mismatch") || code.includes("stage_sequence_invalid") ||
       code.includes("stage_approvers_must_be_distinct") || code.includes("assigned_approver_ineligible") ||
       code.includes("approver_reserved_for_other_stage") || code.includes("conflicted_approver") ||
-      code.includes("identity_conflict")) return 409;
+      code.includes("identity_conflict") || code.includes("requester_is_grant_recipient")) return 409;
   if (code.includes("invalid") || code.includes("expired")) return 400;
   return 503;
 }
