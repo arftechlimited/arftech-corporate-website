@@ -300,3 +300,16 @@ test("generic approval submission rejects ID Finder grants without a persisted p
  assert.equal(calls.some(call=>call.sql.includes("INSERT INTO approvals")),false);
  assert.equal(calls.some(call=>call.sql.includes("INSERT INTO approval_stages")),false);
 });
+
+test("ID Finder grant decision fails closed until its stored proposal digest is verified", async () => {
+ const {db,calls}=fakeDatabase(sql=>{
+  if(sql.includes("SELECT u.id")) return [{id:"123e4567-e89b-42d3-a456-426614174001"}];
+  if(sql.includes("FROM approvals")) return [{id:"123e4567-e89b-42d3-a456-426614174002",approval_type:"idfinder_staff_grant",resource_type:"idfinder_staff_grant",resource_id:"legacy-unbound-grant",summary:"ID Finder staff grant",status:"pending",requested_by_user_id:"123e4567-e89b-42d3-a456-426614174003",assigned_to_user_id:null,decision_note:null,decided_by_user_id:null,decided_at:null,created_at:"2027-01-01T00:00:00.000Z"}];
+  return [];
+ });
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.decide({...scope,roles:["super_admin"]},"123e4567-e89b-42d3-a456-426614174002",{decision:"approved",note:"Reviewed and approved"}),/idfinder_grant_proposal_required/);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approval_stages")),false);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
+ assert.equal(calls.some(call=>call.sql.includes("INSERT INTO audit_events")),false);
+});
