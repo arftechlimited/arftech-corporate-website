@@ -310,6 +310,12 @@ export class PostgresApprovalRepository implements ApprovalRepository {
         return null;
       }
 
+      // A two-stage generic approval is not a verified grant. Until the dedicated
+      // proposal-backed decision path rechecks the stored digest, never decide one here.
+      if (pending.approval_type === "idfinder_staff_grant") {
+        throw new Error("idfinder_grant_proposal_required");
+      }
+
 
       const policy = await tx.query<{ approver_roles: string[]; active: boolean }>(
         `SELECT approver_roles, active FROM approval_policies WHERE organisation_id = $1::uuid AND approval_type = $2 FOR SHARE`,
