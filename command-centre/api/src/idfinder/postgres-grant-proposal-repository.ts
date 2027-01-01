@@ -518,7 +518,19 @@ export class PostgresIdFinderGrantProposalRepository {
   }
 
   async getApprovedRevocationEvidence(scope: IdFinderGrantProposalScope, approvalId: string) {
+    if (!scope.roles.includes("super_admin")) throw new Error("idfinder_grant_revoke_super_admin_required");
     return this.db.transaction(async (tx) => {
+      const actor = await tx.query<ActorRow>(
+        `SELECT u.id FROM platform_users u
+         JOIN organisation_memberships m ON m.user_id=u.id
+         JOIN organisations o ON o.id=m.organisation_id
+         JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
+         WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+           AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+         FOR SHARE OF u,m,o,r`,
+        [scope.organisationId, scope.actorSubject],
+      );
+      if (!actor.rows[0]) throw new Error("idfinder_grant_revoke_active_super_admin_required");
       const result = await tx.query<{
         proposal_id: string; grant_snapshot: Record<string, unknown>; grant_sha256: string;
         proposal_reason: string; proposal_approval_reference: string;
