@@ -190,7 +190,8 @@ test("computes a stable digest over immutable persisted grant fields", () => {
     permission: "idfinder.policy.read",
     customerSubject: null,
     grantedBySubject: "admin-requester",
-    approverSubject: "admin-approver",
+    firstApproverSubject: "admin-approver-one",
+    secondApproverSubject: "admin-approver-two",
     reason: "Approved temporary policy support",
     approvalReference: "CC-APPROVAL-2027-001",
     effectiveAt: "2027-01-01T12:00:00.000Z",
@@ -203,6 +204,9 @@ test("computes a stable digest over immutable persisted grant fields", () => {
     ...grant, reason: "Different approved reason",
   }), digest);
   assert.notEqual(createIdFinderPersistedGrantSha256({
-    ...grant, approverSubject: "admin-requester",
+    ...grant, firstApproverSubject: "admin-requester",
+  }), digest);
+  assert.notEqual(createIdFinderPersistedGrantSha256({
+    ...grant, secondApproverSubject: "different-approver",
   }), digest);
 });
