@@ -521,6 +521,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       }, parsed.data);
       res.status(201).json({ approval });
     } catch (error) {
+      if (error instanceof Error && error.message === "idfinder_grant_proposal_required") {
+        res.status(409).json({ error: "idfinder_grant_proposal_required" }); return;
+      }
       if (error instanceof Error && ["approval_amount_required","approval_financial_policy_missing","approval_amount_exceeds_authority_limit"].includes(error.message)) {
         res.status(422).json({ error: error.message }); return;
       }
