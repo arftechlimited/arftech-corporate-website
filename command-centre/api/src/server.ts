@@ -27,6 +27,7 @@ import { ResendPublicEnquiryNotifier } from "./catalogue/public-enquiry-notifier
 import { createQuotationRouter, ResendQuotationEmailSender } from "./quotations/routes.js";
 import { createOrderRouter } from "./orders/routes.js";
 import { createServicePricingRouter, createInternalServicePricingRouter } from "./pricing/service-pricing-router.js";
+import { createInternalIdFinderTariffPublisherRouter } from "./pricing/idfinder-tariff-publisher.js";
 import { createStoreFulfilmentRouter } from "./store-fulfilment/routes.js";
 import { createCatalogueStockReservationRouter } from "./catalogue/stock-reservations.js";
 import { createGuestStoreCheckoutRouter } from "./store-guest-checkout/routes.js";
@@ -110,6 +111,9 @@ const quotationRouter = database ? createQuotationRouter(database, quotationEmai
 const orderRouter = database ? createOrderRouter(database) : undefined;
 const servicePricingRouter = createServicePricingRouter(database, undefined, process.env.SOLE_SUPER_ADMIN_APPROVAL_SUBJECT);
 const internalPricingRouter = createInternalServicePricingRouter(database, process.env.SERVICE_PRICING_SYNC_SECRET);
+const internalIdFinderTariffPublisherRouter = createInternalIdFinderTariffPublisherRouter(
+  database, process.env.IDFINDER_PRICING_SYNC_SECRET, process.env.IDFINDER_TARIFF_SIGNING_SECRET,
+);
 const storeFulfilmentRouter = createStoreFulfilmentRouter({
   platformApiBaseUrl: process.env.ARFTECH_PLATFORM_API_BASE_URL,
   // The stock-service secret is already shared by the Platform API and native Command Centre Worker.
@@ -197,7 +201,7 @@ const app = createApp(
   overviewProvider, projectRepository, taskRepository,
   crmRepository, approvalRepository, financeRepository, hrRepository, partnershipRepository, contractRepository,
   database ? () => database.checkReady() : undefined, notificationRepository, sessionAuthentication,
-  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter, promotionalAdminRouter, publicPromotionalRouter,
+  authenticationRouter, userAdministrationRouter, auditAdministrationRouter, invitationAdministrationRouter, catalogueRouter, publicCatalogueRouter, quotationRouter, orderRouter, servicePricingRouter, internalPricingRouter, storeFulfilmentRouter, stockReservationRouter, guestStoreCheckoutRouter, providerAccountsRouter, supplierCatalogueRouter, airtimeDataPricingRouter, internalAirtimeDataPricingRouter, customerShippingAddressesRouter, arewaReadinessRouter, promotionalAdminRouter, publicPromotionalRouter, internalIdFinderTariffPublisherRouter,
 );
 
 const onListening = () => {
