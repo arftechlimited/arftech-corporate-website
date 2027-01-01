@@ -351,6 +351,10 @@ export class PostgresIdFinderGrantProposalRepository {
         staffSubject: proposal.grant_payload.staffSubject,
         permission: proposal.grant_payload.permission,
         customerSubject: proposal.grant_payload.customerSubject ?? null,
+        reason: proposal.grant_payload.reason,
+        approvalReference: proposal.grant_payload.approvalReference,
+        effectiveAt: proposal.grant_payload.effectiveAt,
+        expiresAt: proposal.grant_payload.expiresAt,
         approvalStatus: "approved" as const,
         stageDecisions: [
           { decision: "approved" as const, decidedBySubject: stages.rows[0].decided_by_subject },
