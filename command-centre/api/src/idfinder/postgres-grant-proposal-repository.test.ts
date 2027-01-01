@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { ApprovalDatabase, ApprovalTransaction } from "../approvals/postgres-approval-repository.js";
 import { PostgresIdFinderGrantProposalRepository } from "./postgres-grant-proposal-repository.js";
 import { createIdFinderGrantProposalSha256 } from "./grant-proposal-digest.js";
+import { createIdFinderPersistedGrantSha256 } from "./grant-approval-capability.js";
 
 const org = "123e4567-e89b-42d3-a456-426614174000";
 const requester = "123e4567-e89b-42d3-a456-426614174001";
@@ -445,3 +446,79 @@ test("final capability evidence rejects an expired approved proposal", async () 
   );
 });
 
+
+
+test("revocation proposal persists only a tenant-matched grant snapshot with its verified digest", async () => {
+  const { db, calls } = fakeDatabase();
+  const persistedGrant = {
+    id: "123e4567-e89b-42d3-a456-426614174020",
+    staffSubject: "staff-subject-02",
+    organisationId: org,
+    permission: "idfinder.policy.read",
+    customerSubject: null,
+    grantedBySubject: "requester-subject",
+    firstApproverSubject: "approver-subject-one",
+    secondApproverSubject: "approver-subject-two",
+    reason: "Approved restricted policy review",
+    approvalReference: "ARF-IDF-REV-001",
+    effectiveAt: "2027-01-01T00:00:00.000Z",
+    expiresAt: "2027-01-08T00:00:00.000Z",
+  };
+  const digest = createIdFinderPersistedGrantSha256(persistedGrant)!;
+  const ids = [
+    "123e4567-e89b-42d3-a456-426614174021",
+    "123e4567-e89b-42d3-a456-426614174022",
+    "123e4567-e89b-42d3-a456-426614174023",
+    "123e4567-e89b-42d3-a456-426614174024",
+    "123e4567-e89b-42d3-a456-426614174025",
+    "123e4567-e89b-42d3-a456-426614174026",
+  ];
+  let index = 0;
+  const repo = new PostgresIdFinderGrantProposalRepository(db, () => ids[index++]!, () => new Date("2027-01-01T00:00:00Z"));
+  const result = await repo.createRevocation(
+    { organisationId: org, actorSubject: "requester-subject", roles: ["super_admin"] },
+    {
+      grant: persistedGrant,
+      grantSha256: digest,
+      reason: "Staff access is no longer required",
+      approvalReference: "ARF-IDF-REV-001",
+      summary: "Revoke the obsolete staff grant",
+    },
+  );
+  assert.equal(result.status, "pending");
+  assert.equal(result.grantSha256, digest);
+  assert.equal(calls.filter((call) => call.sql.includes("INSERT INTO approvals")).length, 1);
+  assert.equal(calls.filter((call) => call.sql.includes("INSERT INTO idfinder_grant_revocation_proposals")).length, 1);
+  assert.equal(calls.filter((call) => call.sql.includes("INSERT INTO approval_stages")).length, 2);
+  assert.equal(calls.filter((call) => call.sql.includes("INSERT INTO audit_events")).length, 1);
+});
+
+test("revocation proposal rejects a browser-substituted grant fingerprint", async () => {
+  const { db, calls } = fakeDatabase();
+  const persistedGrant = {
+    id: "123e4567-e89b-42d3-a456-426614174020",
+    staffSubject: "staff-subject-02",
+    organisationId: org,
+    permission: "idfinder.policy.read",
+    customerSubject: null,
+    grantedBySubject: "requester-subject",
+    firstApproverSubject: "approver-subject-one",
+    secondApproverSubject: "approver-subject-two",
+    reason: "Approved restricted policy review",
+    approvalReference: "ARF-IDF-REV-001",
+    effectiveAt: "2027-01-01T00:00:00.000Z",
+    expiresAt: "2027-01-08T00:00:00.000Z",
+  };
+  const repo = new PostgresIdFinderGrantProposalRepository(db);
+  await assert.rejects(() => repo.createRevocation(
+    { organisationId: org, actorSubject: "requester-subject", roles: ["super_admin"] },
+    {
+      grant: persistedGrant,
+      grantSha256: "0".repeat(64),
+      reason: "Staff access is no longer required",
+      approvalReference: "ARF-IDF-REV-001",
+      summary: "Revoke the obsolete staff grant",
+    },
+  ), /idfinder_grant_revoke_snapshot_digest_mismatch/);
+  assert.equal(calls.some((call) => call.sql.includes("INSERT INTO approvals")), false);
+});
