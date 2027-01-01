@@ -600,6 +600,46 @@ export class PostgresIdFinderGrantProposalRepository {
     });
   }
 
+  async markRevocationConsumed(scope: IdFinderGrantProposalScope, approvalId: string) {
+    return this.db.transaction(async (tx) => {
+      const actor = await tx.query<ActorRow>(
+        `SELECT u.id FROM platform_users u
+         JOIN organisation_memberships m ON m.user_id=u.id
+         JOIN organisations o ON o.id=m.organisation_id
+         JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
+         WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+           AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+         FOR SHARE OF u,m,o,r`,
+        [scope.organisationId, scope.actorSubject],
+      );
+      const actorId = actor.rows[0]?.id;
+      if (!actorId) throw new Error("idfinder_grant_revoke_active_super_admin_required");
+      const result = await tx.query<{ id: string; status: string }>(
+        `SELECT id,status FROM idfinder_grant_revocation_proposals
+         WHERE organisation_id=$1::uuid AND approval_id=$2::uuid FOR UPDATE`,
+        [scope.organisationId, approvalId],
+      );
+      const proposal = result.rows[0];
+      if (!proposal) throw new Error("idfinder_grant_revoke_proposal_not_found");
+      if (proposal.status === "consumed") return { status: "consumed", proposalId: proposal.id };
+      if (proposal.status !== "approved") throw new Error("idfinder_grant_revoke_proposal_not_approved");
+      await tx.query(
+        `UPDATE idfinder_grant_revocation_proposals SET status='consumed'
+         WHERE id=$1::uuid AND organisation_id=$2::uuid AND status='approved'`,
+        [proposal.id, scope.organisationId],
+      );
+      await tx.query(
+        `INSERT INTO audit_events
+         (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'idfinder.grant_revocation_dispatched',
+           'idfinder_grant_revocation_proposal',$4,'success',$5,$6::jsonb)`,
+        [this.uuid(), scope.organisationId, actorId, proposal.id, this.uuid(),
+          JSON.stringify({ approvalId, status: "consumed" })],
+      );
+      return { status: "consumed", proposalId: proposal.id };
+    });
+  }
+
   /**
    * Re-reads and locks the final approved proposal and both approval-stage
    * records before returning the minimum evidence required by the signer.
