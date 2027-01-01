@@ -184,7 +184,8 @@ export class PostgresApprovalRepository implements ApprovalRepository {
 
       // Generic approvals do not persist or verify the immutable ID Finder grant proposal digest.
       // Fail closed until the dedicated proposal-backed submission path is used.
-      if (input.approvalType === "idfinder_staff_grant") {
+      if (input.approvalType === "idfinder_staff_grant" ||
+          input.approvalType === "idfinder_staff_grant_revoke") {
         throw new Error("idfinder_grant_proposal_required");
       }
 
@@ -303,7 +304,8 @@ export class PostgresApprovalRepository implements ApprovalRepository {
 
       // A two-stage generic approval is not a verified grant. Until the dedicated
       // proposal-backed decision path rechecks the stored digest, never decide one here.
-      if (pending.approval_type === "idfinder_staff_grant") {
+      if (pending.approval_type === "idfinder_staff_grant" ||
+          pending.approval_type === "idfinder_staff_grant_revoke") {
         throw new Error("idfinder_grant_proposal_required");
       }
 
