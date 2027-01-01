@@ -258,6 +258,7 @@ test("ID Finder second grant stage rejects the first Super Admin approving twice
   if(sql.includes("FROM approvals")) return [pending];
   if(sql.includes("FROM approval_policies")) return [{approver_roles:["super_admin"],active:true}];
   if(sql.includes("SELECT decided_by_user_id FROM approval_stages")) return [{decided_by_user_id:actorId}];
+  if(sql.includes("SELECT stage_number,approver_roles FROM approval_stages")) return [{stage_number:1,approver_roles:["super_admin"]},{stage_number:2,approver_roles:["super_admin"]}];
   if(sql.includes("FROM approval_stages")) return [{id:"123e4567-e89b-42d3-a456-426614174010",stage_number:2,approver_roles:["super_admin"],assigned_to_user_id:null}];
   return [];
  });
@@ -276,5 +277,18 @@ test("ID Finder grant stages require the Super Admin role", async () => {
  });
  const repo=new PostgresApprovalRepository(db);
  await assert.rejects(()=>repo.decide({...scope,roles:["executive"]},"123e4567-e89b-42d3-a456-426614174002",{decision:"approved",note:"Review complete"}),/idfinder_grant_super_admin_required/);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
+});
+ 
+test("ID Finder grant cannot be decided when its two-stage policy is missing", async () => {
+ const {db,calls}=fakeDatabase(sql=>{
+  if(sql.includes("SELECT u.id")) return [{id:"123e4567-e89b-42d3-a456-426614174001"}];
+  if(sql.includes("FROM approvals")) return [{id:"123e4567-e89b-42d3-a456-426614174002",approval_type:"idfinder_staff_grant",resource_type:"idfinder_staff_grant",resource_id:"grant-proposal-3",summary:"ID Finder staff grant",status:"pending",requested_by_user_id:"123e4567-e89b-42d3-a456-426614174003",assigned_to_user_id:null,decision_note:null,decided_by_user_id:null,decided_at:null,created_at:"2026-12-31T12:00:00.000Z"}];
+  if(sql.includes("FROM approval_stages")) return [];
+  return [];
+ });
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.decide({...scope,roles:["super_admin"]},"123e4567-e89b-42d3-a456-426614174002",{decision:"approved",note:"Review complete"}),/idfinder_grant_requires_two_super_admin_stages/);
+ assert.equal(calls.some(call=>call.sql.includes("UPDATE approval_stages")),false);
  assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
 });
