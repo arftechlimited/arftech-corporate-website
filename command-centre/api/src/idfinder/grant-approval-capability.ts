@@ -211,7 +211,7 @@ export function createIdFinderPersistedGrantSha256(grant: {
     grant.approvalReference,
     effectiveAt.toISOString(),
     expiresAt.toISOString(),
-  ].join("\\n");
+  ].join("\n");
   return createHash("sha256").update(canonical, "utf8").digest("hex");
 }
 
