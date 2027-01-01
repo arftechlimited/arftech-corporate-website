@@ -382,7 +382,10 @@ test("final capability evidence is re-read from locked approved records and acti
   assert.equal(evidence.firstApproverSubject, "approver-one");
   assert.equal(evidence.secondApproverSubject, "approver-two");
   assert.equal(evidence.staffSubject, grant.staffSubject);
-  assert.match(calls[0]!.sql, /FOR SHARE OF p,a,requester/);
+  assert.match(calls[0]!.sql, /requester_role\.role='super_admin'/);
+  assert.match(calls[0]!.sql, /a\.requested_by_user_id=p\.requested_by_user_id/);
+  assert.match(calls[0]!.sql, /a\.resource_id=p\.id::text/);
+  assert.match(calls[0]!.sql, /FOR SHARE OF p,a,requester,requester_membership,requester_organisation,requester_role/);
   assert.match(calls[1]!.sql, /r\.role='super_admin' AND r\.division_id IS NULL/);
   assert.match(calls[1]!.sql, /FOR SHARE OF s,u,m,o,r/);
 });
