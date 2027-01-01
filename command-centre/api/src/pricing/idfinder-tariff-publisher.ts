@@ -1,5 +1,5 @@
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { CompactSign } from "jose";
+import { CompactSign, compactVerify } from "jose";
 import { Router } from "express";
 
 interface QueryResult<Row> { rows: Row[] }
@@ -149,13 +149,39 @@ export function createInternalIdFinderTariffPublisherRouter(
 
       const compact = await db.transaction(async (tx) => {
         await tx.query("SET LOCAL ROLE arftech_idfinder_tariff_publisher");
-        const state = await tx.query<{ last_sequence: number | string }>(
-          "SELECT last_sequence FROM public.idfinder_tariff_snapshot_sequence WHERE singleton=true FOR UPDATE",
+        const state = await tx.query<{
+          last_sequence: number | string;
+          current_compact_jws: string | null;
+          current_snapshot_expires_at: Date | string | null;
+        }>(
+          `SELECT last_sequence, current_compact_jws, current_snapshot_expires_at
+             FROM public.idfinder_tariff_snapshot_sequence
+            WHERE singleton=true FOR UPDATE`,
         );
         if (state.rows.length !== 1) throw new Error("idfinder_tariff_sequence_state_missing");
         const previous = Number(state.rows[0].last_sequence);
         if (!Number.isSafeInteger(previous) || previous < 0 || previous >= Number.MAX_SAFE_INTEGER) {
           throw new Error("idfinder_tariff_sequence_invalid");
+        }
+        const current = state.rows[0];
+        if (current.current_compact_jws && current.current_snapshot_expires_at) {
+          try {
+            const verifiedCurrent = await compactVerify(
+              current.current_compact_jws,
+              new TextEncoder().encode(signingSecret),
+              { algorithms: ["HS256"] },
+            );
+            const currentPayload = JSON.parse(new TextDecoder().decode(verifiedCurrent.payload));
+            const currentExpiry = new Date(current.current_snapshot_expires_at).getTime();
+            if (currentPayload.iss === ISSUER && currentPayload.aud === AUDIENCE &&
+                currentPayload.schema === SCHEMA && currentPayload.exp * 1000 > nowMs &&
+                currentExpiry > nowMs &&
+                JSON.stringify(currentPayload.tariffs) === JSON.stringify(tariffs)) {
+              return current.current_compact_jws;
+            }
+          } catch {
+            // A corrupt or unverifiable stored snapshot is replaced below.
+          }
         }
         const sequence = previous + 1;
         const payload = {
