@@ -99,18 +99,21 @@ export function createInternalIdFinderTariffPublisherRouter(
       return res.status(503).json({ error: "idfinder_tariff_signing_not_configured" });
     }
     try {
-      const result = await db.query<OperationRow>(
-        `SELECT operation_code, display_name, provider_code, provider_mapping_version,
-                provider_readiness_status, provider_evidence_sha256, provider_verified_by,
-                provider_verified_at, supplier_cost_kobo, supplier_cost_evidence_sha256,
-                supplier_cost_verified_by, supplier_cost_verified_at, markup_percent,
-                markup_approval_status, markup_proposed_by, markup_approved_by,
-                markup_approval_sha256, markup_approved_at, customer_price_kobo,
-                price_version, publication_enabled
-           FROM public.idfinder_tariff_operations
-          WHERE publication_enabled = true
-          ORDER BY operation_code`,
-      );
+      const result = await db.transaction(async (tx) => {
+        await tx.query("SET LOCAL ROLE arftech_idfinder_tariff_publisher");
+        return tx.query<OperationRow>(
+          `SELECT operation_code, display_name, provider_code, provider_mapping_version,
+                  provider_readiness_status, provider_evidence_sha256, provider_verified_by,
+                  provider_verified_at, supplier_cost_kobo, supplier_cost_evidence_sha256,
+                  supplier_cost_verified_by, supplier_cost_verified_at, markup_percent,
+                  markup_approval_status, markup_proposed_by, markup_approved_by,
+                  markup_approval_sha256, markup_approved_at, customer_price_kobo,
+                  price_version, publication_enabled
+             FROM public.idfinder_tariff_operations
+            WHERE publication_enabled = true
+            ORDER BY operation_code`,
+        );
+      });
       const rows = result.rows ?? [];
       if (rows.length !== 2 || rows.some((row) => !validOperation(row)) ||
           new Set(rows.map((row) => row.operation_code)).size !== 2) {
@@ -145,6 +148,7 @@ export function createInternalIdFinderTariffPublisherRouter(
       const snapshotId = randomUUID();
 
       const compact = await db.transaction(async (tx) => {
+        await tx.query("SET LOCAL ROLE arftech_idfinder_tariff_publisher");
         const state = await tx.query<{ last_sequence: number | string }>(
           "SELECT last_sequence FROM public.idfinder_tariff_snapshot_sequence WHERE singleton=true FOR UPDATE",
         );
@@ -172,6 +176,15 @@ export function createInternalIdFinderTariffPublisherRouter(
           [sequence, hash, signed, expiresAt, previous],
         );
         if (saved.rows.length !== 1) throw new Error("idfinder_tariff_sequence_conflict");
+        for (const operationCode of ["NIN_VERIFICATION", "BVN_VERIFICATION"]) {
+          await tx.query(
+            `INSERT INTO public.idfinder_tariff_operation_audit
+               (id, operation_code, event_type, actor_subject, reason)
+             VALUES ($1, $2, 'publication_enabled', $3, $4)`,
+            [randomUUID(), operationCode, "arftech-command-centre-tariff-publisher",
+             `Signed tariff snapshot sequence ${sequence} published`],
+          );
+        }
         return signed;
       });
       res.setHeader("Cache-Control", "no-store");
