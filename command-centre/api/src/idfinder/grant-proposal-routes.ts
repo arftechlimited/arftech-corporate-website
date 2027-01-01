@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import type { ApprovalDatabase } from "../approvals/postgres-approval-repository.js";
 import { PostgresIdFinderGrantProposalRepository } from "./postgres-grant-proposal-repository.js";
-import { createIdFinderGrantApprovalCapability } from "./grant-approval-capability.js";
+import { createIdFinderGrantApprovalCapability, createIdFinderPersistedGrantSha256 } from "./grant-approval-capability.js";
 
 const GrantInputSchema = z.object({
   staffSubject: z.string().trim().min(1).max(160),
@@ -50,6 +50,7 @@ export function createIdFinderGrantProposalRouter(
   options: {
     capabilityKey?: string;
     dispatchCapability?: (action: "create" | "revoke", capability: unknown) => Promise<Response>;
+    inspectGrant?: (grantId: string, organisationId: string) => Promise<{ grant: any; grantSha256: string }>;
   } = {},
 ) {
   const router = Router();
@@ -79,6 +80,52 @@ export function createIdFinderGrantProposalRouter(
       res.status(201).json({ proposal });
     } catch (error) {
       res.status(statusFor(error)).json({ error: "idfinder_grant_proposal_creation_failed" });
+    }
+  });
+
+  router.post("/idfinder/grant-revocation-proposals", requireAuthenticated, requireAnyRole("super_admin"), async (req, res) => {
+    if (!repository || typeof options.inspectGrant !== "function") {
+      res.status(503).json({ error: "idfinder_grant_inspection_not_configured" });
+      return;
+    }
+    if (!req.principal?.organisationId) {
+      res.status(403).json({ error: "organisation_scope_required" });
+      return;
+    }
+    const parsed = z.object({
+      grantId: z.string().uuid(),
+      reason: z.string().trim().min(3).max(500),
+      approvalReference: z.string().trim().min(1).max(160),
+      summary: z.string().trim().min(3).max(500),
+    }).strict().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_idfinder_grant_revocation_proposal" });
+      return;
+    }
+    try {
+      const inspected = await options.inspectGrant(parsed.data.grantId, req.principal.organisationId);
+      const calculated = createIdFinderPersistedGrantSha256(inspected.grant);
+      if (!calculated || calculated !== inspected.grantSha256 ||
+          inspected.grant.id !== parsed.data.grantId ||
+          inspected.grant.organisationId !== req.principal.organisationId) {
+        res.status(409).json({ error: "idfinder_grant_inspection_integrity_failed" });
+        return;
+      }
+      const proposal = await repository.createRevocation({
+        organisationId: req.principal.organisationId,
+        actorSubject: req.principal.subject,
+        roles: req.principal.roles,
+      }, {
+        grant: inspected.grant,
+        grantSha256: calculated,
+        reason: parsed.data.reason,
+        approvalReference: parsed.data.approvalReference,
+        summary: parsed.data.summary,
+      });
+      res.setHeader("Cache-Control", "no-store");
+      res.status(201).json({ proposal });
+    } catch (error) {
+      res.status(statusFor(error)).json({ error: "idfinder_grant_revocation_proposal_creation_failed" });
     }
   });
 
