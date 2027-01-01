@@ -313,3 +313,17 @@ test("an approver reserved for the later stage cannot approve the earlier stage"
   assert.equal(calls.some((call) => call.sql.startsWith("UPDATE approval_stages")), false);
   assert.equal(state.stages[0]!.decision, null);
 });
+
+
+test("requester and approver identity queries require the organisation-wide Super Admin role", async () => {
+  const { repo, calls } = decisionDatabase();
+  await repo.decide(
+    { organisationId: org, actorSubject: "admin-one", roles: ["super_admin"] },
+    approval,
+    { decision: "approved", note: "Verify global Super Admin authority" },
+  );
+  const actorLookup = calls.find((call) => call.sql.includes("JOIN user_roles r"));
+  assert.ok(actorLookup);
+  assert.match(actorLookup.sql, /r\.role='super_admin' AND r\.division_id IS NULL/);
+  assert.match(actorLookup.sql, /FOR SHARE OF u,m,o,r/);
+});
