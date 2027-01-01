@@ -77,6 +77,22 @@ export class PostgresIdFinderGrantProposalRepository {
       if (new Set(assignedApprovers).size !== assignedApprovers.length) {
         throw new Error("idfinder_grant_stage_approvers_must_be_distinct");
       }
+      if (assignedApprovers.length > 0) {
+        const eligible = await tx.query<{ id: string }>(
+          `SELECT u.id
+           FROM platform_users u
+           JOIN organisation_memberships m ON m.user_id=u.id
+           JOIN organisations o ON o.id=m.organisation_id
+           JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin' AND r.division_id IS NULL
+           WHERE m.organisation_id=$1::uuid AND u.id=ANY($2::uuid[])
+             AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+           FOR SHARE OF u,m,o`,
+          [scope.organisationId, assignedApprovers],
+        );
+        if (eligible.rows.length !== assignedApprovers.length) {
+          throw new Error("idfinder_grant_assigned_approver_ineligible");
+        }
+      }
 
       await tx.query(
         `INSERT INTO approvals
