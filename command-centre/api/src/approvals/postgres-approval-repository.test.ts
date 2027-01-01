@@ -292,3 +292,11 @@ test("ID Finder grant cannot be decided when its two-stage policy is missing", a
  assert.equal(calls.some(call=>call.sql.includes("UPDATE approval_stages")),false);
  assert.equal(calls.some(call=>call.sql.includes("UPDATE approvals")),false);
 });
+
+test("generic approval submission rejects ID Finder grants without a persisted proposal digest", async () => {
+ const {db,calls}=fakeDatabase(sql=>sql.includes("SELECT u.id")?[{id:"123e4567-e89b-42d3-a456-426614174001"}]:[]);
+ const repo=new PostgresApprovalRepository(db);
+ await assert.rejects(()=>repo.create({...scope,roles:["super_admin"]},{approvalType:"idfinder_staff_grant",resourceType:"idfinder_staff_grant",resourceId:"untrusted-resource-id",summary:"ID Finder staff grant"}),/idfinder_grant_proposal_required/);
+ assert.equal(calls.some(call=>call.sql.includes("INSERT INTO approvals")),false);
+ assert.equal(calls.some(call=>call.sql.includes("INSERT INTO approval_stages")),false);
+});
