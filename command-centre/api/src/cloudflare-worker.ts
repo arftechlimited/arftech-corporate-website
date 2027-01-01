@@ -1,6 +1,6 @@
 import { httpServerHandler } from "cloudflare:node";
 import { isCustomerPlatformRequest } from "./customer-platform-routing.js";
-import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch } from "./runtime-bindings.js";
+import { createCommandCentreUnavailableResponse, setCustomerAddressPlatformFetch, setPartnerNetworkPlatformFetch, setPublicEnquiryFetch, setIdFinderGrantCapabilityDispatch } from "./runtime-bindings.js";
 
 interface Env {
   HYPERDRIVE: { connectionString: string };
@@ -9,6 +9,8 @@ interface Env {
   PROMOTIONAL_MEDIA_PUBLIC_BASE_URL?: string;
   PLATFORM_API?: { fetch(request: Request): Promise<Response> };
   PARTNER_NETWORK_STAFF_API?: { fetch(request: Request): Promise<Response> };
+  IDFINDER_STAFF_API?: { fetch(request: Request): Promise<Response> };
+  IDFINDER_STAFF_INTERNAL_SERVICE_SECRET?: string;
   RUNTIME_DIAGNOSTICS?: string;
   [key: string]: unknown;
 }
@@ -68,6 +70,7 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         "PROMOTIONAL_MEDIA_PUBLIC_BASE_URL",
         "PROMOTIONAL_CAMPAIGNS_ADMIN_SECRET",
         "ARFTECH_PLATFORM_API_BASE_URL",
+        "IDFINDER_GRANT_CAPABILITY_HMAC_KEY",
       ] as const;
       for (const name of runtimeEnvironmentKeys) {
         const value = env[name];
@@ -91,6 +94,26 @@ async function getApiHandler(env: Env): Promise<ApiRequestHandler> {
         ? (input: RequestInfo | URL, init?: RequestInit) => env.PARTNER_NETWORK_STAFF_API!.fetch(new Request(input, init))
         : undefined;
       setPartnerNetworkPlatformFetch(partnerStaffServiceFetch);
+
+      const idFinderStaffSecret = env.IDFINDER_STAFF_INTERNAL_SERVICE_SECRET;
+      const idFinderStaffDispatch = env.IDFINDER_STAFF_API &&
+        typeof idFinderStaffSecret === "string" && idFinderStaffSecret.length >= 32
+        ? async (action: "create" | "revoke", capability: unknown) => {
+            const response = await env.IDFINDER_STAFF_API!.fetch(new Request(
+              "https://idfinder-staff.internal/api/internal/idfinder/staff/grants",
+              {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  "x-arftech-idfinder-service-secret": idFinderStaffSecret,
+                },
+                body: JSON.stringify({ action, capability }),
+              },
+            ));
+            return response;
+          }
+        : undefined;
+      setIdFinderGrantCapabilityDispatch(idFinderStaffDispatch);
 
       // Capture the Worker's native fetch before importing Node-side services.
       // Resend enquiry delivery must not depend on fetch resolution inside the
