@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import type { ApprovalDatabase } from "../approvals/postgres-approval-repository.js";
 import { PostgresIdFinderGrantProposalRepository } from "./postgres-grant-proposal-repository.js";
-import { createIdFinderGrantApprovalCapability, createIdFinderPersistedGrantSha256 } from "./grant-approval-capability.js";
+import { createIdFinderGrantApprovalCapability, createIdFinderGrantRevocationCapability, createIdFinderPersistedGrantSha256 } from "./grant-approval-capability.js";
 
 const GrantInputSchema = z.object({
   staffSubject: z.string().trim().min(1).max(160),
@@ -160,6 +160,78 @@ export function createIdFinderGrantProposalRouter(
     }
   });
 
+
+  router.post("/approvals/:approvalId/idfinder-revocation-decision", requireAuthenticated, requireAnyRole("super_admin"), async (req, res) => {
+    if (!repository || !req.principal?.organisationId) {
+      res.status(503).json({ error: "idfinder_grant_repository_not_configured" });
+      return;
+    }
+    if (!z.string().uuid().safeParse(req.params.approvalId).success) {
+      res.status(400).json({ error: "invalid_approval_id" });
+      return;
+    }
+    const parsed = DecideSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_idfinder_grant_revocation_decision" });
+      return;
+    }
+    try {
+      const result = await repository.decideRevocation({
+        organisationId: req.principal.organisationId,
+        actorSubject: req.principal.subject,
+        roles: req.principal.roles,
+      }, req.params.approvalId, parsed.data);
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ result });
+    } catch (error) {
+      res.status(statusFor(error)).json({ error: "idfinder_grant_revocation_decision_failed" });
+    }
+  });
+
+  router.post("/approvals/:approvalId/idfinder-revoke", requireAuthenticated, requireAnyRole("super_admin"), async (req, res) => {
+    if (!repository || !req.principal?.organisationId) {
+      res.status(503).json({ error: "idfinder_grant_repository_not_configured" });
+      return;
+    }
+    if (!z.string().uuid().safeParse(req.params.approvalId).success) {
+      res.status(400).json({ error: "invalid_approval_id" });
+      return;
+    }
+    if (typeof options.capabilityKey !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(options.capabilityKey) ||
+        typeof options.dispatchCapability !== "function") {
+      res.status(503).json({ error: "idfinder_grant_revocation_dispatch_not_configured" });
+      return;
+    }
+    try {
+      const scope = {
+        organisationId: req.principal.organisationId,
+        actorSubject: req.principal.subject,
+        roles: req.principal.roles,
+      };
+      const evidence = await repository.getApprovedRevocationEvidence(scope, req.params.approvalId);
+      const capability = createIdFinderGrantRevocationCapability(evidence, options.capabilityKey);
+      if (!capability) {
+        res.status(503).json({ error: "idfinder_grant_revocation_capability_creation_failed" });
+        return;
+      }
+      const dispatched = await options.dispatchCapability("revoke", capability);
+      if (!dispatched.ok) {
+        res.status(503).json({ error: "idfinder_grant_revocation_dispatch_unavailable" });
+        return;
+      }
+      const result = await dispatched.json() as { revoked?: boolean; grantId?: string };
+      if (result.revoked !== true || result.grantId !== evidence.grantId) {
+        res.status(503).json({ error: "idfinder_grant_revocation_dispatch_unconfirmed" });
+        return;
+      }
+      const consumed = await repository.markRevocationConsumed(scope, req.params.approvalId);
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({ revocation: { grantId: evidence.grantId, status: consumed.status } });
+    } catch (error) {
+      res.status(statusFor(error)).json({ error: "idfinder_grant_revocation_failed" });
+    }
+  });
 
   // Issuance is a separate retryable action after the two-stage approval has
   // committed. The opaque capability is dispatched only over the private
