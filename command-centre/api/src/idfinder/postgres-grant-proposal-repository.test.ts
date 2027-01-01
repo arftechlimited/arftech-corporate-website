@@ -299,7 +299,10 @@ test("proposal creation rejects assigned users who are not active tenant Super A
     /idfinder_grant_assigned_approver_ineligible/,
   );
   assert.equal(calls.some((call) => call.sql.includes("INSERT INTO approvals")), false);
-  assert.equal(calls.some((call) => call.sql.includes("FROM platform_users u") && call.sql.includes("ANY($2::uuid[])")), true);
+  const assignedLookup = calls.find((call) => call.sql.includes("ANY($2::uuid[])"));
+  assert.ok(assignedLookup);
+  assert.match(assignedLookup.sql, /r\\.role='super_admin' AND r\\.division_id IS NULL/);
+  assert.match(assignedLookup.sql, /FOR SHARE OF u,m,o,r/);
 });
 
 
