@@ -37,7 +37,7 @@ import { createProviderAccountsRouter } from "./providers/provider-accounts-rout
 import { createSupplierCatalogueRouter } from "./providers/supplier-catalogue-router.js";
 import { createAirtimeDataPricingRouter, createInternalAirtimeDataPricingRouter } from "./pricing/airtime-data-pricing-router.js";
 import { createCustomerShippingAddressesRouter } from "./customer-addresses/routes.js";
-import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch, getPromotionalMediaBucket } from "./runtime-bindings.js";
+import { getCustomerAddressPlatformFetch, getPublicEnquiryFetch, getPromotionalMediaBucket, getIdFinderGrantCapabilityDispatch } from "./runtime-bindings.js";
 import { createArewaReadinessRouter } from "./arewa-readiness/routes.js";
 import { createPromotionalAdminRouter, createPublicPromotionalPostsRouter } from "./promotional-posts/routes.js";
 import { dispatchPendingPromotionalCampaigns } from "./promotional-posts/campaign-outbox.js";
@@ -94,7 +94,10 @@ const projectRepository = database ? new PostgresProjectRepository(database) : u
 const taskRepository = database ? new PostgresTaskRepository(database) : undefined;
 const crmRepository = database ? new PostgresCrmRepository(database) : undefined;
 const approvalRepository = database ? new PostgresApprovalRepository(database) : undefined;
-const idFinderGrantProposalRouter = createIdFinderGrantProposalRouter(database);
+const idFinderGrantProposalRouter = createIdFinderGrantProposalRouter(database, {
+  capabilityKey: process.env.IDFINDER_GRANT_CAPABILITY_HMAC_KEY,
+  dispatchCapability: getIdFinderGrantCapabilityDispatch(),
+});
 const financeRepository = database ? new PostgresFinanceRepository(database) : undefined;
 const hrRepository = database ? new PostgresHrRepository(database) : undefined;
 const partnershipRepository = database ? new PostgresPartnershipRepository(database) : undefined;
