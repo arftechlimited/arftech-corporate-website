@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuthenticated, requireAnyRole } from "../security/authorization.js";
 import type { ApprovalDatabase } from "../approvals/postgres-approval-repository.js";
 import { PostgresIdFinderGrantProposalRepository } from "./postgres-grant-proposal-repository.js";
+import { createIdFinderGrantApprovalCapability } from "./grant-approval-capability.js";
 
 const GrantInputSchema = z.object({
   staffSubject: z.string().trim().min(1).max(160),
@@ -44,7 +45,13 @@ function statusFor(error: unknown): number {
   return 503;
 }
 
-export function createIdFinderGrantProposalRouter(database?: ApprovalDatabase) {
+export function createIdFinderGrantProposalRouter(
+  database?: ApprovalDatabase,
+  options: {
+    capabilityKey?: string;
+    dispatchCapability?: (action: "create" | "revoke", capability: unknown) => Promise<Response>;
+  } = {},
+) {
   const router = Router();
   const repository = database ? new PostgresIdFinderGrantProposalRepository(database) : undefined;
 
@@ -103,6 +110,64 @@ export function createIdFinderGrantProposalRouter(database?: ApprovalDatabase) {
       res.status(200).json({ result });
     } catch (error) {
       res.status(statusFor(error)).json({ error: "idfinder_grant_decision_failed" });
+    }
+  });
+
+
+  // Issuance is a separate retryable action after the two-stage approval has
+  // committed. The opaque capability is dispatched only over the private
+  // Worker service binding and is never returned to the browser.
+  router.post("/approvals/:approvalId/idfinder-issue", requireAuthenticated, requireAnyRole("super_admin"), async (req, res) => {
+    if (!repository) {
+      res.status(503).json({ error: "idfinder_grant_repository_not_configured" });
+      return;
+    }
+    if (!req.principal?.organisationId) {
+      res.status(403).json({ error: "organisation_scope_required" });
+      return;
+    }
+    if (!z.string().uuid().safeParse(req.params.approvalId).success) {
+      res.status(400).json({ error: "invalid_approval_id" });
+      return;
+    }
+    if (typeof options.capabilityKey !== "string" ||
+        !/^[A-Za-z0-9_-]{43}$/.test(options.capabilityKey) ||
+        typeof options.dispatchCapability !== "function") {
+      res.status(503).json({ error: "idfinder_grant_issuer_not_configured" });
+      return;
+    }
+    try {
+      const scope = {
+        organisationId: req.principal.organisationId,
+        actorSubject: req.principal.subject,
+        roles: req.principal.roles,
+      };
+      const evidence = await repository.getApprovedCapabilityEvidence(scope, req.params.approvalId);
+      const capability = createIdFinderGrantApprovalCapability(evidence, options.capabilityKey);
+      if (!capability) {
+        res.status(503).json({ error: "idfinder_grant_capability_creation_failed" });
+        return;
+      }
+      const dispatched = await options.dispatchCapability("create", capability);
+      if (!dispatched.ok) {
+        res.status(503).json({ error: "idfinder_grant_dispatch_unavailable" });
+        return;
+      }
+      const result = await dispatched.json() as { created?: boolean; grantId?: string; permission?: string; expiresAt?: string };
+      if (result.created !== true || !z.string().uuid().safeParse(result.grantId).success) {
+        res.status(503).json({ error: "idfinder_grant_dispatch_unconfirmed" });
+        return;
+      }
+      res.setHeader("Cache-Control", "no-store");
+      res.status(200).json({
+        grant: {
+          id: result.grantId,
+          permission: result.permission,
+          expiresAt: result.expiresAt,
+        },
+      });
+    } catch (error) {
+      res.status(statusFor(error)).json({ error: "idfinder_grant_issuance_failed" });
     }
   });
 
