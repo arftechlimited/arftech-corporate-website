@@ -472,11 +472,9 @@ export class PostgresIdFinderGrantProposalRepository {
       if (!current || (current.assigned_to_user_id && current.assigned_to_user_id !== actorId)) {
         throw new Error("idfinder_grant_revoke_stage_not_actionable");
       }
-      const grant = proposal.grant_snapshot as {
-        staffSubject?: string; grantedBySubject?: string;
-      };
+      const grant = proposal.grant_snapshot as { staffSubject?: string };
       const actorSubject = scope.actorSubject;
-      if (actorSubject === grant.staffSubject || actorSubject === grant.grantedBySubject) {
+      if (actorSubject === grant.staffSubject) {
         throw new Error("idfinder_grant_revoke_conflicted_approver");
       }
       const changed = await tx.query<{ id: string }>(
