@@ -559,6 +559,9 @@ export function createApp(tokenVerifier?: TokenVerifier, auditSink?: AuditSink, 
       }
       res.status(200).json({ approval });
     } catch (error) {
+      if (error instanceof Error && error.message === "idfinder_grant_proposal_required") {
+        res.status(409).json({ error: "idfinder_grant_proposal_required" }); return;
+      }
       if (error instanceof Error && error.message === "approval_policy_role_required") {
         res.status(403).json({ error: "approval_policy_role_required" }); return;
       }
