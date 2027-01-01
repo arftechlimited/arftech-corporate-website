@@ -522,3 +522,110 @@ test("revocation proposal rejects a browser-substituted grant fingerprint", asyn
   ), /idfinder_grant_revoke_snapshot_digest_mismatch/);
   assert.equal(calls.some((call) => call.sql.includes("INSERT INTO approvals")), false);
 });
+
+
+function revocationDecisionDatabase() {
+  const requesterId = "123e4567-e89b-42d3-a456-426614174030";
+  const approverOneId = "123e4567-e89b-42d3-a456-426614174031";
+  const approverTwoId = "123e4567-e89b-42d3-a456-426614174032";
+  const persistedGrant = {
+    id: "123e4567-e89b-42d3-a456-426614174033",
+    staffSubject: "staff-revoke-target",
+    organisationId: org,
+    permission: "idfinder.policy.read",
+    customerSubject: null,
+    grantedBySubject: "grant-creator",
+    firstApproverSubject: "grant-approver-one",
+    secondApproverSubject: "grant-approver-two",
+    reason: "Original approved staff access",
+    approvalReference: "ARF-IDF-GRANT-001",
+    effectiveAt: "2027-01-01T00:00:00.000Z",
+    expiresAt: "2027-01-08T00:00:00.000Z",
+  };
+  const digest = createIdFinderPersistedGrantSha256(persistedGrant)!;
+  const state = {
+    approvalStatus: "pending",
+    proposalStatus: "pending",
+    stages: [
+      { id: "123e4567-e89b-42d3-a456-426614174034", stage_number: 1, approver_roles: ["super_admin"], assigned_to_user_id: null, decided_by_user_id: null as string | null, decision: null as string | null },
+      { id: "123e4567-e89b-42d3-a456-426614174035", stage_number: 2, approver_roles: ["super_admin"], assigned_to_user_id: null, decided_by_user_id: null as string | null, decision: null as string | null },
+    ],
+  };
+  const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
+  const query = async <Row>(sql: string, values: readonly unknown[] = []) => {
+    calls.push({ sql, values });
+    if (sql.includes("SELECT u.id")) {
+      const subject = values[1];
+      const id = subject === "approver-one" ? approverOneId : subject === "approver-two" ? approverTwoId : requesterId;
+      return { rows: [{ id }] as Row[] };
+    }
+    if (sql.includes("FROM approvals") && sql.includes("FOR UPDATE")) {
+      return { rows: [{ id: approval, status: state.approvalStatus, requested_by_user_id: requesterId, resource_id: proposal }] as Row[] };
+    }
+    if (sql.includes("FROM idfinder_grant_revocation_proposals")) {
+      return { rows: [{
+        id: proposal, grant_snapshot: persistedGrant, grant_sha256: digest,
+        status: state.proposalStatus, expires_at: "2027-01-08T00:00:00Z",
+        requested_by_user_id: requesterId,
+      }] as Row[] };
+    }
+    if (sql.includes("FROM approval_stages")) return { rows: state.stages as Row[] };
+    if (sql.startsWith("UPDATE approval_stages")) {
+      const stage = state.stages.find((item) => item.id === values[3]);
+      if (!stage || stage.decision !== null) return { rows: [] as Row[] };
+      stage.decision = String(values[0]);
+      stage.decided_by_user_id = String(values[2]);
+      return { rows: [{ id: stage.id }] as Row[] };
+    }
+    if (sql.startsWith("UPDATE approvals")) state.approvalStatus = String(values[0]);
+    if (sql.startsWith("UPDATE idfinder_grant_revocation_proposals")) state.proposalStatus = String(values[0]);
+    return { rows: [] as Row[] };
+  };
+  const tx: ApprovalTransaction = { query };
+  const db: ApprovalDatabase = { query, transaction: async (work) => work(tx) };
+  const repo = new PostgresIdFinderGrantProposalRepository(db, () => "123e4567-e89b-42d3-a456-426614174036", () => new Date("2027-01-01T00:00:00Z"));
+  return { repo, state, calls };
+}
+
+test("revocation requires two different Super Admins and only stage two finalizes it", async () => {
+  const { repo, state } = revocationDecisionDatabase();
+  const first = await repo.decideRevocation(
+    { organisationId: org, actorSubject: "approver-one", roles: ["super_admin"] },
+    approval, { decision: "approved", note: "Independent revocation review one" },
+  );
+  assert.equal(first.stageNumber, 1);
+  assert.equal(first.finalDecision, false);
+  assert.equal(state.proposalStatus, "pending");
+  const second = await repo.decideRevocation(
+    { organisationId: org, actorSubject: "approver-two", roles: ["super_admin"] },
+    approval, { decision: "approved", note: "Independent revocation review two" },
+  );
+  assert.equal(second.stageNumber, 2);
+  assert.equal(second.finalDecision, true);
+  assert.equal(second.status, "approved");
+  assert.equal(state.approvalStatus, "approved");
+  assert.equal(state.proposalStatus, "approved");
+});
+
+test("revocation requester cannot approve and the first approver cannot approve twice", async () => {
+  const { repo, calls } = revocationDecisionDatabase();
+  await assert.rejects(
+    () => repo.decideRevocation(
+      { organisationId: org, actorSubject: "requester", roles: ["super_admin"] },
+      approval, { decision: "approved", note: "Requester attempts self approval" },
+    ),
+    /idfinder_grant_revoke_requester_cannot_approve/,
+  );
+  await repo.decideRevocation(
+    { organisationId: org, actorSubject: "approver-one", roles: ["super_admin"] },
+    approval, { decision: "approved", note: "First independent revocation review" },
+  );
+  await assert.rejects(
+    () => repo.decideRevocation(
+      { organisationId: org, actorSubject: "approver-one", roles: ["super_admin"] },
+      approval, { decision: "approved", note: "Same approver attempts second stage" },
+    ),
+    /idfinder_grant_revoke_requires_two_distinct_super_admins/,
+  );
+  assert.equal(calls.filter((call) => call.sql.startsWith("UPDATE approval_stages")).length, 1);
+});
