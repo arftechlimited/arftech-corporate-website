@@ -7,6 +7,114 @@ export interface IdFinderGrantProposalScope {
   organisationId: string;
   actorSubject: string;
   roles: readonly string[];
+
+  async decide(
+    scope: IdFinderGrantProposalScope,
+    approvalId: string,
+    input: { decision: "approved" | "rejected"; note: string },
+  ) {
+    if (!scope.roles.includes("super_admin")) throw new Error("idfinder_grant_super_admin_required");
+    if (typeof input.note !== "string" || input.note.trim().length < 3 || input.note.trim().length > 2000) {
+      throw new Error("idfinder_grant_decision_note_invalid");
+    }
+    return this.db.transaction(async (tx) => {
+      const actor = await tx.query<ActorRow>(
+        `SELECT u.id FROM platform_users u
+         JOIN organisation_memberships m ON m.user_id=u.id
+         JOIN organisations o ON o.id=m.organisation_id
+         JOIN user_roles r ON r.user_id=u.id AND r.role='super_admin'
+         WHERE m.organisation_id=$1::uuid AND u.identity_subject=$2
+           AND u.is_active=true AND m.membership_status='active' AND o.status='active'
+         FOR SHARE OF u,m,o`,
+        [scope.organisationId, scope.actorSubject],
+      );
+      const actorId = actor.rows[0]?.id;
+      if (!actorId) throw new Error("idfinder_grant_active_super_admin_required");
+
+      const approvalResult = await tx.query<{
+        id: string; status: string; requested_by_user_id: string; resource_id: string;
+      }>(
+        `SELECT id,status,requested_by_user_id,resource_id FROM approvals
+         WHERE id=$1::uuid AND organisation_id=$2::uuid
+           AND approval_type='idfinder_staff_grant' AND resource_type='idfinder_grant_proposal'
+         FOR UPDATE`,
+        [approvalId, scope.organisationId],
+      );
+      const approval = approvalResult.rows[0];
+      if (!approval || approval.status !== "pending") throw new Error("idfinder_grant_approval_not_actionable");
+      if (approval.requested_by_user_id === actorId) throw new Error("idfinder_grant_requester_cannot_approve");
+
+      const proposal = await this.verifyStoredProposal(tx, scope, approvalId);
+      if (proposal.id !== approval.resource_id) throw new Error("idfinder_grant_proposal_link_mismatch");
+
+      const stages = await tx.query<{
+        id: string; stage_number: number; approver_roles: string[];
+        assigned_to_user_id: string | null; decided_by_user_id: string | null;
+        decision: string | null;
+      }>(
+        `SELECT id,stage_number,approver_roles,assigned_to_user_id,decided_by_user_id,decision
+         FROM approval_stages WHERE organisation_id=$1::uuid AND approval_id=$2::uuid
+         ORDER BY stage_number FOR UPDATE`,
+        [scope.organisationId, approvalId],
+      );
+      if (stages.rows.length !== 2 || stages.rows.some((stage, index) =>
+        stage.stage_number !== index + 1 || stage.approver_roles.length !== 1 ||
+        stage.approver_roles[0] !== "super_admin")) {
+        throw new Error("idfinder_grant_requires_two_super_admin_stages");
+      }
+      const priorDecisions = stages.rows.filter((stage) => stage.decided_by_user_id !== null);
+      if (priorDecisions.some((stage) => stage.decided_by_user_id === actorId)) {
+        throw new Error("idfinder_grant_requires_two_distinct_super_admins");
+      }
+      const current = stages.rows.find((stage) => stage.decision === null);
+      if (!current || (current.assigned_to_user_id && current.assigned_to_user_id !== actorId)) {
+        throw new Error("idfinder_grant_stage_not_actionable");
+      }
+
+      const changed = await tx.query<{ id: string }>(
+        `UPDATE approval_stages SET decision=$1,note=$2,decided_by_user_id=$3::uuid,decided_at=now()
+         WHERE id=$4::uuid AND organisation_id=$5::uuid AND decision IS NULL
+         RETURNING id`,
+        [input.decision, input.note.trim(), actorId, current.id, scope.organisationId],
+      );
+      if (!changed.rows[0]) throw new Error("idfinder_grant_stage_race");
+      const finalDecision = input.decision === "rejected" || current.stage_number === 2;
+      const approvalStatus = input.decision === "rejected" ? "rejected" : finalDecision ? "approved" : "pending";
+
+      if (finalDecision) {
+        await tx.query(
+          `UPDATE approvals SET status=$1,decision_note=$2,decided_by_user_id=$3::uuid,decided_at=now(),updated_at=now()
+           WHERE id=$4::uuid AND organisation_id=$5::uuid AND status='pending'`,
+          [approvalStatus, input.note.trim(), actorId, approvalId, scope.organisationId],
+        );
+        await tx.query(
+          `UPDATE idfinder_grant_proposals SET status=$1
+           WHERE id=$2::uuid AND organisation_id=$3::uuid AND status='pending'`,
+          [approvalStatus, proposal.id, scope.organisationId],
+        );
+      }
+      await tx.query(
+        `INSERT INTO approval_history (id,organisation_id,approval_id,event_type,actor_user_id,note,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5::uuid,$6,$7::jsonb)`,
+        [this.uuid(), scope.organisationId, approvalId, input.decision, actorId, input.note.trim(),
+          JSON.stringify({ stageNumber: current.stage_number, proposalId: proposal.id, proposalSha256: proposal.digest })],
+      );
+      await tx.query(
+        `INSERT INTO audit_events
+         (id,organisation_id,actor_user_id,action,resource_type,resource_id,outcome,request_id,metadata)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,'idfinder.grant_proposal_decided',
+           'idfinder_grant_proposal',$4,$5,$6,$7::jsonb)`,
+        [this.uuid(), scope.organisationId, actorId, proposal.id, input.decision,
+          this.uuid(), JSON.stringify({ approvalId, stageNumber: current.stage_number, proposalSha256: proposal.digest })],
+      );
+      return {
+        proposalId: proposal.id, approvalId, digest: proposal.digest,
+        status: approvalStatus, stageNumber: current.stage_number,
+        finalDecision,
+      };
+    });
+  }
+
 }
 export interface CreateIdFinderGrantProposalInput {
   grant: IdFinderGrantProposal;
