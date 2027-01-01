@@ -348,3 +348,70 @@ test("proposal creation requires and locks an organisation-wide Super Admin iden
   assert.match(actorLookup.sql, /FOR SHARE OF u,m,o,r/);
 });
 
+
+
+test("final capability evidence is re-read from locked approved records and active global approvers", async () => {
+  const digest = createIdFinderGrantProposalSha256({ proposalId: proposal, organisationId: org, grant });
+  const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
+  const query = async <Row>(sql: string, values: readonly unknown[] = []) => {
+    calls.push({ sql, values });
+    if (sql.includes("FROM idfinder_grant_proposals p") && sql.includes("JOIN approvals a")) {
+      return { rows: [{
+        proposal_id: proposal, grant_payload: grant, proposal_sha256: digest,
+        proposal_status: "approved", approval_status: "approved",
+        requester_subject: "requester-subject",
+      }] as Row[] };
+    }
+    if (sql.includes("FROM approval_stages s")) {
+      return { rows: [
+        { stage_number: 1, decision: "approved", decided_by_subject: "approver-one" },
+        { stage_number: 2, decision: "approved", decided_by_subject: "approver-two" },
+      ] as Row[] };
+    }
+    return { rows: [] as Row[] };
+  };
+  const tx: ApprovalTransaction = { query };
+  const db: ApprovalDatabase = { query, transaction: async (work) => work(tx) };
+  const repo = new PostgresIdFinderGrantProposalRepository(db);
+  const evidence = await repo.getApprovedCapabilityEvidence(
+    { organisationId: org, actorSubject: "approver-two", roles: ["super_admin"] },
+    approval,
+  );
+  assert.equal(evidence.proposalSha256, digest);
+  assert.equal(evidence.requesterSubject, "requester-subject");
+  assert.equal(evidence.firstApproverSubject, "approver-one");
+  assert.equal(evidence.secondApproverSubject, "approver-two");
+  assert.equal(evidence.staffSubject, grant.staffSubject);
+  assert.match(calls[0]!.sql, /FOR SHARE OF p,a,requester/);
+  assert.match(calls[1]!.sql, /r\.role='super_admin' AND r\.division_id IS NULL/);
+  assert.match(calls[1]!.sql, /FOR SHARE OF s,u,m,o,r/);
+});
+
+test("final capability evidence fails closed when either approval stage is not approved", async () => {
+  const digest = createIdFinderGrantProposalSha256({ proposalId: proposal, organisationId: org, grant });
+  const query = async <Row>(sql: string) => {
+    if (sql.includes("FROM idfinder_grant_proposals p") && sql.includes("JOIN approvals a")) {
+      return { rows: [{
+        proposal_id: proposal, grant_payload: grant, proposal_sha256: digest,
+        proposal_status: "approved", approval_status: "approved",
+        requester_subject: "requester-subject",
+      }] as Row[] };
+    }
+    if (sql.includes("FROM approval_stages s")) {
+      return { rows: [
+        { stage_number: 1, decision: "approved", decided_by_subject: "approver-one" },
+        { stage_number: 2, decision: "pending", decided_by_subject: null },
+      ] as Row[] };
+    }
+    return { rows: [] as Row[] };
+  };
+  const tx: ApprovalTransaction = { query };
+  const db: ApprovalDatabase = { query, transaction: async (work) => work(tx) };
+  const repo = new PostgresIdFinderGrantProposalRepository(db);
+  await assert.rejects(
+    () => repo.getApprovedCapabilityEvidence(
+      { organisationId: org, actorSubject: "approver-one", roles: ["super_admin"] }, approval,
+    ),
+    /idfinder_grant_two_distinct_approvals_not_confirmed/,
+  );
+});
