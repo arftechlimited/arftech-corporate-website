@@ -82,3 +82,17 @@ export function setIdFinderGrantCapabilityDispatch(dispatch: IdFinderGrantCapabi
 export function getIdFinderGrantCapabilityDispatch(): IdFinderGrantCapabilityDispatch | undefined {
   return idFinderGrantCapabilityDispatch;
 }
+
+
+/** Private read-only grant inspection through the dedicated ID Finder Staff Worker. */
+export type IdFinderGrantInspection = (
+  grantId: string,
+  organisationId: string,
+) => Promise<{ grant: Record<string, unknown>; grantSha256: string }>;
+let idFinderGrantInspection: IdFinderGrantInspection | undefined;
+export function setIdFinderGrantInspection(inspect: IdFinderGrantInspection | undefined): void {
+  idFinderGrantInspection = inspect;
+}
+export function getIdFinderGrantInspection(): IdFinderGrantInspection | undefined {
+  return idFinderGrantInspection;
+}
