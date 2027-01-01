@@ -257,8 +257,8 @@ test("ID Finder second grant stage rejects the first Super Admin approving twice
   if(sql.includes("SELECT u.id")) return [{id:actorId}];
   if(sql.includes("FROM approvals")) return [pending];
   if(sql.includes("FROM approval_policies")) return [{approver_roles:["super_admin"],active:true}];
-  if(sql.includes("FROM approval_stages")) return [{id:"123e4567-e89b-42d3-a456-426614174010",stage_number:2,approver_roles:["super_admin"],assigned_to_user_id:null}];
   if(sql.includes("SELECT decided_by_user_id FROM approval_stages")) return [{decided_by_user_id:actorId}];
+  if(sql.includes("FROM approval_stages")) return [{id:"123e4567-e89b-42d3-a456-426614174010",stage_number:2,approver_roles:["super_admin"],assigned_to_user_id:null}];
   return [];
  });
  const repo=new PostgresApprovalRepository(db);
