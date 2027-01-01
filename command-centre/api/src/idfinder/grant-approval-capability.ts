@@ -1,9 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { importPKCS8, SignJWT } from "jose";
+import { createHmac, randomUUID } from "node:crypto";
 
-export const IDFINDER_GRANT_CAPABILITY_ISSUER = "https://command-centre.arftech.com.ng";
-export const IDFINDER_GRANT_CAPABILITY_AUDIENCE = "arftech-platform-api:idfinder-grant-capability";
-export const IDFINDER_GRANT_CAPABILITY_PURPOSE = "idfinder-grant-approved-action";
+export const IDFINDER_GRANT_CAPABILITY_VERSION = "arftech-idfinder-grant-capability-v2";
 export const IDFINDER_GRANT_CAPABILITY_LIFETIME_SECONDS = 30;
 
 export interface IdFinderApprovedGrantEvidence {
@@ -16,11 +13,37 @@ export interface IdFinderApprovedGrantEvidence {
   staffSubject: string;
   permission: string;
   customerSubject: string | null;
+  reason: string;
+  approvalReference: string;
+  effectiveAt: string;
+  expiresAt: string;
   approvalStatus: "approved";
   stageDecisions: readonly [
     { decision: "approved"; decidedBySubject: string },
     { decision: "approved"; decidedBySubject: string },
   ];
+}
+
+export interface IdFinderGrantCapabilityEnvelope {
+  version: typeof IDFINDER_GRANT_CAPABILITY_VERSION;
+  jti: string;
+  action: "grant.create";
+  organisationId: string;
+  proposalId: string;
+  proposalSha256: string;
+  requesterSubject: string;
+  firstApproverSubject: string;
+  secondApproverSubject: string;
+  staffSubject: string;
+  permission: string;
+  customerSubject: string | null;
+  reason: string;
+  approvalReference: string;
+  effectiveAt: string;
+  grantExpiresAt: string;
+  issuedAt: number;
+  expiresAt: number;
+  signatureHex: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -36,30 +59,58 @@ const PERMISSIONS = new Set([
 
 function validText(value: unknown, max: number): value is string {
   return typeof value === "string" && value.length > 0 &&
-    value.length <= max && value.trim() === value;
+    value.length <= max && value.trim() === value && !/[\\r\\n]/.test(value);
+}
+
+/** Canonical UTF-8 format mirrored exactly by the PostgreSQL verifier. */
+export function canonicalIdFinderGrantCapability(envelope: Omit<IdFinderGrantCapabilityEnvelope, "signatureHex">): string {
+  return [
+    IDFINDER_GRANT_CAPABILITY_VERSION,
+    envelope.jti,
+    envelope.action,
+    envelope.organisationId,
+    envelope.proposalId,
+    envelope.proposalSha256,
+    envelope.requesterSubject,
+    envelope.firstApproverSubject,
+    envelope.secondApproverSubject,
+    envelope.staffSubject,
+    envelope.permission,
+    envelope.customerSubject ?? "",
+    envelope.reason,
+    envelope.approvalReference,
+    envelope.effectiveAt,
+    envelope.grantExpiresAt,
+    String(envelope.issuedAt),
+    String(envelope.expiresAt),
+  ].join("\\n");
 }
 
 /**
- * Signs a narrowly scoped, short-lived capability only from evidence loaded
- * and locked by the Command Centre proposal repository after final approval.
- * Never call this with request-body or browser-supplied approval evidence.
+ * Produces an opaque, short-lived HMAC capability for a future database-side
+ * verifier. The HMAC key belongs only to the Command Centre and protected DB
+ * verifier; never pass it to the Staff Worker or accept it from a request.
  */
-export async function createIdFinderGrantApprovalCapability(
+export function createIdFinderGrantApprovalCapability(
   evidence: IdFinderApprovedGrantEvidence,
-  privateKeyPem: string | undefined,
+  hmacKeyBase64Url: string | undefined,
   now = Date.now(),
-): Promise<string | null> {
+): IdFinderGrantCapabilityEnvelope | null {
   if (!evidence || evidence.approvalStatus !== "approved" ||
-      !UUID.test(evidence.proposalId) ||
-      !validText(evidence.organisationId, 160) ||
+      !UUID.test(evidence.proposalId) || !validText(evidence.organisationId, 160) ||
       !SHA256.test(evidence.proposalSha256) ||
-      !validText(evidence.requesterSubject, 255) ||
-      !validText(evidence.firstApproverSubject, 255) ||
-      !validText(evidence.secondApproverSubject, 255) ||
+      !validText(evidence.requesterSubject, 160) ||
+      !validText(evidence.firstApproverSubject, 160) ||
+      !validText(evidence.secondApproverSubject, 160) ||
       !validText(evidence.staffSubject, 160) ||
       !PERMISSIONS.has(evidence.permission) ||
       (evidence.customerSubject !== null && !validText(evidence.customerSubject, 160)) ||
       (evidence.permission === "idfinder.policy.read" ? evidence.customerSubject !== null : evidence.customerSubject === null) ||
+      !validText(evidence.reason, 500) || !validText(evidence.approvalReference, 160) ||
+      !validText(evidence.effectiveAt, 40) || !validText(evidence.expiresAt, 40) ||
+      !Number.isFinite(Date.parse(evidence.effectiveAt)) ||
+      !Number.isFinite(Date.parse(evidence.expiresAt)) ||
+      Date.parse(evidence.expiresAt) <= Date.parse(evidence.effectiveAt) ||
       evidence.requesterSubject === evidence.firstApproverSubject ||
       evidence.requesterSubject === evidence.secondApproverSubject ||
       evidence.firstApproverSubject === evidence.secondApproverSubject ||
@@ -71,35 +122,37 @@ export async function createIdFinderGrantApprovalCapability(
       evidence.stageDecisions[1]?.decision !== "approved" ||
       evidence.stageDecisions[0]?.decidedBySubject !== evidence.firstApproverSubject ||
       evidence.stageDecisions[1]?.decidedBySubject !== evidence.secondApproverSubject ||
-      !validText(privateKeyPem, 16384) || !privateKeyPem.includes("BEGIN PRIVATE KEY") ||
-      !Number.isSafeInteger(now) || now < 0) {
-    return null;
-  }
+      !validText(hmacKeyBase64Url, 128) || !/^[A-Za-z0-9_-]{43}$/.test(hmacKeyBase64Url) ||
+      !Number.isSafeInteger(now) || now < 0) return null;
 
   try {
-    const key = await importPKCS8(privateKeyPem, "RS256");
+    const key = Buffer.from(hmacKeyBase64Url, "base64url");
+    if (key.length !== 32) return null;
     const issuedAt = Math.floor(now / 1000);
-    return await new SignJWT({
-      purpose: IDFINDER_GRANT_CAPABILITY_PURPOSE,
-      action: "grant.create",
-      organisation_id: evidence.organisationId,
-      proposal_id: evidence.proposalId,
-      proposal_sha256: evidence.proposalSha256,
-      requester_subject: evidence.requesterSubject,
-      first_approver_subject: evidence.firstApproverSubject,
-      second_approver_subject: evidence.secondApproverSubject,
-      staff_subject: evidence.staffSubject,
+    const unsigned = {
+      version: IDFINDER_GRANT_CAPABILITY_VERSION,
+      jti: randomUUID(),
+      action: "grant.create" as const,
+      organisationId: evidence.organisationId,
+      proposalId: evidence.proposalId,
+      proposalSha256: evidence.proposalSha256,
+      requesterSubject: evidence.requesterSubject,
+      firstApproverSubject: evidence.firstApproverSubject,
+      secondApproverSubject: evidence.secondApproverSubject,
+      staffSubject: evidence.staffSubject,
       permission: evidence.permission,
-      customer_subject: evidence.customerSubject,
-    })
-      .setProtectedHeader({ alg: "RS256", typ: "JWT" })
-      .setIssuer(IDFINDER_GRANT_CAPABILITY_ISSUER)
-      .setAudience(IDFINDER_GRANT_CAPABILITY_AUDIENCE)
-      .setSubject(evidence.staffSubject)
-      .setJti(randomUUID())
-      .setIssuedAt(issuedAt)
-      .setExpirationTime(issuedAt + IDFINDER_GRANT_CAPABILITY_LIFETIME_SECONDS)
-      .sign(key);
+      customerSubject: evidence.customerSubject,
+      reason: evidence.reason,
+      approvalReference: evidence.approvalReference,
+      effectiveAt: new Date(evidence.effectiveAt).toISOString(),
+      grantExpiresAt: new Date(evidence.expiresAt).toISOString(),
+      issuedAt,
+      expiresAt: issuedAt + IDFINDER_GRANT_CAPABILITY_LIFETIME_SECONDS,
+    };
+    const signatureHex = createHmac("sha256", key)
+      .update(canonicalIdFinderGrantCapability(unsigned), "utf8")
+      .digest("hex");
+    return { ...unsigned, signatureHex };
   } catch {
     return null;
   }
