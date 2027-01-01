@@ -36,9 +36,10 @@ function fakeDatabase(policyRows = [
 test("proposal and two approval stages are created in one transaction with a bound digest", async () => {
   const { db, calls } = fakeDatabase();
   let id = 0;
+  const ids = [proposal, approval, "123e4567-e89b-42d3-a456-426614174004", "123e4567-e89b-42d3-a456-426614174005", "123e4567-e89b-42d3-a456-426614174006", "123e4567-e89b-42d3-a456-426614174007"];
   const repo = new PostgresIdFinderGrantProposalRepository(
     db,
-    () => [proposal, approval, "123e4567-e89b-42d3-a456-426614174004", "123e4567-e89b-42d3-a456-426614174005"][id++]!,
+    () => ids[id++]!,
     () => new Date("2027-01-01T00:00:00Z"),
   );
   const result = await repo.create(
