@@ -122,32 +122,45 @@ if (root) {
   async function load() {
     if (typeof window.arftechIdFinderRequest !== "function") {
       policyStatus.textContent = "Secure customer session is not ready. Reopen this account after signing in.";
+      renderCatalogue({ services: [] });
+      historyNode.replaceChildren(element("div", "dash-empty", "Sign in to view your private request history."));
       return;
     }
     refreshButton.disabled = true;
     policyStatus.textContent = "Checking policy and request availability…";
-    try {
-      const [catalogue, history, ninConsent, bvnConsent] = await Promise.all([
-        window.arftechIdFinderRequest("/api/customer/idfinder/requests?catalogue=verification"),
-        window.arftechIdFinderRequest("/api/customer/idfinder/requests?limit=20&offset=0"),
-        window.arftechIdFinderRequest("/api/customer/idfinder/consent?service=nin"),
-        window.arftechIdFinderRequest("/api/customer/idfinder/consent?service=bvn"),
-      ]);
-      renderCatalogue(catalogue);
-      renderHistory(history);
-      const released = ninConsent?.policyReleased === true && bvnConsent?.policyReleased === true;
+    const results = await Promise.allSettled([
+      window.arftechIdFinderRequest("/api/customer/idfinder/requests?catalogue=verification"),
+      window.arftechIdFinderRequest("/api/customer/idfinder/requests?limit=20&offset=0"),
+      window.arftechIdFinderRequest("/api/customer/idfinder/consent?service=nin"),
+      window.arftechIdFinderRequest("/api/customer/idfinder/consent?service=bvn"),
+    ]);
+    const [catalogue, history, ninConsent, bvnConsent] = results;
+    if (catalogue.status === "fulfilled") {
+      renderCatalogue(catalogue.value);
+    } else {
+      // Keep the non-submitting preview available even when no signed tariff
+      // snapshot has been published. Never invent or display a fallback price.
+      renderCatalogue({ services: [] });
+      policyStatus.textContent = "Verified prices are unavailable. Service preview remains available; no customer submission or charge is enabled.";
+    }
+    if (history.status === "fulfilled") {
+      renderHistory(history.value);
+    } else {
+      historyNode.replaceChildren(element("div", "dash-empty", "Could not load identity request history. Your other account services are unaffected."));
+    }
+    if (ninConsent.status === "fulfilled" && bvnConsent.status === "fulfilled") {
+      const released = ninConsent.value?.policyReleased === true && bvnConsent.value?.policyReleased === true;
       policyStatus.textContent = released
         ? "The consent notice is published. Customer request submission remains separately controlled."
         : "Consent policy is pending final review. Customer consent and live submissions are disabled.";
-      noticeNode.textContent = ninConsent?.notice || bvnConsent?.notice || "The identity verification notice is not currently available.";
-    } catch (error) {
-      policyStatus.textContent = "Identity service information is temporarily unavailable. Your wallet and other services are unaffected.";
-      catalogueNode.replaceChildren(element("div", "dash-empty", "Could not load approved identity service prices."));
-      historyNode.replaceChildren(element("div", "dash-empty", "Could not load identity request history."));
-      noticeNode.textContent = "The notice could not be loaded.";
-    } finally {
-      refreshButton.disabled = false;
+      noticeNode.textContent = ninConsent.value?.notice || bvnConsent.value?.notice || "The identity verification notice is not currently available.";
+    } else if (catalogue.status === "fulfilled") {
+      policyStatus.textContent = "Consent policy status could not be confirmed. Customer consent and live submissions remain disabled.";
+      noticeNode.textContent = "The identity verification notice could not be loaded.";
+    } else {
+      noticeNode.textContent = "The identity verification notice could not be loaded.";
     }
+    refreshButton.disabled = false;
   }
   refreshButton?.addEventListener("click", load);
   load();
