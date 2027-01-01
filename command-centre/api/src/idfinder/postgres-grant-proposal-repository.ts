@@ -267,4 +267,81 @@ export class PostgresIdFinderGrantProposalRepository {
       };
     });
   }
+
+  /**
+   * Re-reads and locks the final approved proposal and both approval-stage
+   * records before returning the minimum evidence required by the signer.
+   * This method never accepts approval evidence from the caller.
+   */
+  async getApprovedCapabilityEvidence(scope: IdFinderGrantProposalScope, approvalId: string) {
+    return this.db.transaction(async (tx) => {
+      const result = await tx.query<{
+        proposal_id: string;
+        grant_payload: IdFinderGrantProposal;
+        proposal_sha256: string;
+        proposal_status: string;
+        approval_status: string;
+        requester_subject: string;
+      }>(
+        `SELECT p.id AS proposal_id,p.grant_payload,p.proposal_sha256,
+                p.status AS proposal_status,a.status AS approval_status,
+                requester.identity_subject AS requester_subject
+         FROM idfinder_grant_proposals p
+         JOIN approvals a ON a.id=p.approval_id AND a.organisation_id=p.organisation_id
+         JOIN platform_users requester ON requester.id=p.requested_by_user_id
+         WHERE p.organisation_id=$1::uuid AND p.approval_id=$2::uuid
+           AND a.approval_type='idfinder_staff_grant'
+           AND a.resource_type='idfinder_grant_proposal'
+         FOR SHARE OF p,a,requester`,
+        [scope.organisationId, approvalId],
+      );
+      const proposal = result.rows[0];
+      if (!proposal || proposal.proposal_status !== "approved" || proposal.approval_status !== "approved") {
+        throw new Error("idfinder_grant_final_approval_not_confirmed");
+      }
+      const expected = createIdFinderGrantProposalSha256({
+        proposalId: proposal.proposal_id,
+        organisationId: scope.organisationId,
+        grant: proposal.grant_payload,
+      });
+      if (expected !== proposal.proposal_sha256) throw new Error("idfinder_grant_proposal_digest_mismatch");
+
+      const stages = await tx.query<{
+        stage_number: number;
+        decision: string | null;
+        decided_by_subject: string | null;
+      }>(
+        `SELECT s.stage_number,s.decision,u.identity_subject AS decided_by_subject
+         FROM approval_stages s
+         LEFT JOIN platform_users u ON u.id=s.decided_by_user_id
+         WHERE s.organisation_id=$1::uuid AND s.approval_id=$2::uuid
+         ORDER BY s.stage_number FOR SHARE OF s`,
+        [scope.organisationId, approvalId],
+      );
+      if (stages.rows.length !== 2 ||
+          stages.rows[0]?.stage_number !== 1 || stages.rows[0]?.decision !== "approved" ||
+          stages.rows[1]?.stage_number !== 2 || stages.rows[1]?.decision !== "approved" ||
+          !stages.rows[0]?.decided_by_subject || !stages.rows[1]?.decided_by_subject ||
+          stages.rows[0].decided_by_subject === stages.rows[1].decided_by_subject) {
+        throw new Error("idfinder_grant_two_distinct_approvals_not_confirmed");
+      }
+      return {
+        proposalId: proposal.proposal_id,
+        organisationId: scope.organisationId,
+        proposalSha256: expected,
+        requesterSubject: proposal.requester_subject,
+        firstApproverSubject: stages.rows[0].decided_by_subject,
+        secondApproverSubject: stages.rows[1].decided_by_subject,
+        staffSubject: proposal.grant_payload.staffSubject,
+        permission: proposal.grant_payload.permission,
+        customerSubject: proposal.grant_payload.customerSubject ?? null,
+        approvalStatus: "approved" as const,
+        stageDecisions: [
+          { decision: "approved" as const, decidedBySubject: stages.rows[0].decided_by_subject },
+          { decision: "approved" as const, decidedBySubject: stages.rows[1].decided_by_subject },
+        ] as const,
+      };
+    });
+  }
+
 }
