@@ -26,23 +26,27 @@ const evidence = {
   ] as const,
 };
 
-
-test("signs a 30-second, proposal- and digest-bound capability from two distinct approved stages", async () => {
-    const pair = await generateKeyPair("RS256");
-    const privateKeyPem = await exportPKCS8(pair.privateKey);
-    const publicKeyPem = await exportSPKI(pair.publicKey);
-    const token = await createIdFinderGrantApprovalCapability(evidence, privateKeyPem, now);
-    assert.ok(token);
-    const key = await importSPKI(publicKeyPem, "RS256");
-    const verified = await jwtVerify(token!, key, {
-      issuer: IDFINDER_GRANT_CAPABILITY_ISSUER,
-      audience: IDFINDER_GRANT_CAPABILITY_AUDIENCE,
-      algorithms: ["RS256"],
-      currentDate: new Date(now),
-      clockTolerance: 0,
+test("signs a 30-second proposal- and digest-bound capability after two distinct approvals", async () => {
+  const pair = await generateKeyPair("RS256");
+  const privateKeyPem = await exportPKCS8(pair.privateKey);
+  const publicKeyPem = await exportSPKI(pair.publicKey);
+  const token = await createIdFinderGrantApprovalCapability(evidence, privateKeyPem, now);
+  assert.ok(token);
+  const key = await importSPKI(publicKeyPem, "RS256");
+  const verified = await jwtVerify(token, key, {
+    issuer: IDFINDER_GRANT_CAPABILITY_ISSUER,
+    audience: IDFINDER_GRANT_CAPABILITY_AUDIENCE,
+    algorithms: ["RS256"],
+    currentDate: new Date(now),
+    clockTolerance: 0,
   });
-    assert.deepEqual({ alg: verified.protectedHeader.alg, typ: verified.protectedHeader.typ }, { alg: "RS256", typ: "JWT" });
-    assert.deepEqual({ ...verified.payload, jti: undefined }, {
+  assert.deepEqual(
+    { alg: verified.protectedHeader.alg, typ: verified.protectedHeader.typ },
+    { alg: "RS256", typ: "JWT" },
+  );
+  assert.deepEqual(
+    { ...verified.payload, jti: undefined },
+    {
       purpose: IDFINDER_GRANT_CAPABILITY_PURPOSE,
       action: "grant.create",
       proposal_id: evidence.proposalId,
@@ -55,54 +59,60 @@ test("signs a 30-second, proposal- and digest-bound capability from two distinct
       customer_subject: null,
       iat: Math.floor(now / 1000),
       exp: Math.floor(now / 1000) + 30,
-    });
-    assert.equal(typeof verified.payload.jti, "string");
-  });
+    },
+  );
+  assert.equal(typeof verified.payload.jti, "string");
+});
 
-  it("fails closed if either approval is absent or rejected", async () => {
-    const pair = await generateKeyPair("RS256");
-    const privateKeyPem = await exportPKCS8(pair.privateKey);
-    assert.equal(await createIdFinderGrantApprovalCapability({
-      ...evidence, stageDecisions: [evidence.stageDecisions[0], { decision: "rejected", decidedBySubject: "admin-approver-two" }] as never,
-    }, privateKeyPem, now), null);
-  });
+test("fails closed if either stage is not approved", async () => {
+  const pair = await generateKeyPair("RS256");
+  const privateKeyPem = await exportPKCS8(pair.privateKey);
+  const invalidEvidence = {
+    ...evidence,
+    stageDecisions: [
+      evidence.stageDecisions[0],
+      { decision: "rejected" as const, decidedBySubject: "admin-approver-two" },
+    ] as never,
+  };
+  assert.equal(await createIdFinderGrantApprovalCapability(invalidEvidence, privateKeyPem, now), null);
+});
 
-  it("rejects the same administrator approving both stages", async () => {
-    const pair = await generateKeyPair("RS256");
-    const privateKeyPem = await exportPKCS8(pair.privateKey);
-    expect(await createIdFinderGrantApprovalCapability({
-      ...evidence,
-      secondApproverSubject: evidence.firstApproverSubject,
-      stageDecisions: [
-        evidence.stageDecisions[0],
-        { decision: "approved", decidedBySubject: evidence.firstApproverSubject },
-      ],
-    }, privateKeyPem, now)).toBeNull();
-  });
+test("rejects the same administrator approving both stages", async () => {
+  const pair = await generateKeyPair("RS256");
+  const privateKeyPem = await exportPKCS8(pair.privateKey);
+  const invalidEvidence = {
+    ...evidence,
+    secondApproverSubject: evidence.firstApproverSubject,
+    stageDecisions: [
+      evidence.stageDecisions[0],
+      { decision: "approved" as const, decidedBySubject: evidence.firstApproverSubject },
+    ] as const,
+  };
+  assert.equal(await createIdFinderGrantApprovalCapability(invalidEvidence, privateKeyPem, now), null);
+});
 
-  it("rejects requester or recipient overlap with an approver", async () => {
-    const pair = await generateKeyPair("RS256");
-    const privateKeyPem = await exportPKCS8(pair.privateKey);
-    expect(await createIdFinderGrantApprovalCapability({
-      ...evidence, staffSubject: evidence.firstApproverSubject,
-    }, privateKeyPem, now)).toBeNull();
-    expect(await createIdFinderGrantApprovalCapability({
-      ...evidence, requesterSubject: evidence.secondApproverSubject,
-    }, privateKeyPem, now)).toBeNull();
-  });
+test("rejects requester or recipient overlap with an approver", async () => {
+  const pair = await generateKeyPair("RS256");
+  const privateKeyPem = await exportPKCS8(pair.privateKey);
+  assert.equal(await createIdFinderGrantApprovalCapability({
+    ...evidence, staffSubject: evidence.firstApproverSubject,
+  }, privateKeyPem, now), null);
+  assert.equal(await createIdFinderGrantApprovalCapability({
+    ...evidence, requesterSubject: evidence.secondApproverSubject,
+  }, privateKeyPem, now), null);
+});
 
-  it("rejects customer-scope mismatch and malformed digest", async () => {
-    const pair = await generateKeyPair("RS256");
-    const privateKeyPem = await exportPKCS8(pair.privateKey);
-    expect(await createIdFinderGrantApprovalCapability({
-      ...evidence, permission: "idfinder.workflow_metadata.read",
-    }, privateKeyPem, now)).toBeNull();
-    expect(await createIdFinderGrantApprovalCapability({
-      ...evidence, proposalSha256: "not-a-digest",
-    }, privateKeyPem, now)).toBeNull();
-  });
+test("rejects customer-scope mismatch and malformed digest", async () => {
+  const pair = await generateKeyPair("RS256");
+  const privateKeyPem = await exportPKCS8(pair.privateKey);
+  assert.equal(await createIdFinderGrantApprovalCapability({
+    ...evidence, permission: "idfinder.workflow_metadata.read",
+  }, privateKeyPem, now), null);
+  assert.equal(await createIdFinderGrantApprovalCapability({
+    ...evidence, proposalSha256: "not-a-digest",
+  }, privateKeyPem, now), null);
+});
 
-  it("does not sign when the dedicated private key is unavailable", async () => {
-    assert.equal(await createIdFinderGrantApprovalCapability(evidence, undefined, now), null);
-  });
+test("does not sign when the dedicated private key is unavailable", async () => {
+  assert.equal(await createIdFinderGrantApprovalCapability(evidence, undefined, now), null);
 });
