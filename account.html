@@ -334,6 +334,15 @@ body:has(#signed-in-view) .account-site-header .brand-copy small{display:block!i
 </section>
 <section class="dash-section" id="idfinder-customer">
   <div class="dash-section-head"><div><h2>Identity verification</h2><p class="account-legal">NIN and BVN services from ARFTECH. Identity information is sensitive and must only be submitted by its owner or an authorised representative.</p></div><button id="idfinder-refresh" class="signout" type="button">Refresh</button></div>
+  <div class="dash-stat" style="margin:0 0 14px;border-color:#b8d7c1;background:#f5faf6">
+    <strong>Customer test preview</strong>
+    <p class="account-legal">NIN and BVN service options are visible for testing. This preview does not accept identity numbers, create requests, contact ID Finder or charge your wallet.</p>
+    <div class="dash-actions" style="margin-top:12px">
+      <article class="account-order"><div class="account-order-head"><strong>NIN verification</strong><span class="order-status">Preview only</span></div><p>Explore the NIN service information. Customer submission is locked during this test.</p></article>
+      <article class="account-order"><div class="account-order-head"><strong>BVN verification</strong><span class="order-status">Preview only</span></div><p>Explore the BVN service information. Customer submission is locked during this test.</p></article>
+    </div>
+    <p class="account-note" role="status">Test mode is ready. No customer data or payment is being processed.</p>
+  </div>
   <div id="idfinder-catalogue" class="orders-list" aria-live="polite"><div class="dash-empty"><p>Loading approved verification services…</p></div></div>
   <div id="idfinder-policy" class="dash-stat" style="margin-top:14px">
     <strong>Customer submissions are not yet open</strong>
