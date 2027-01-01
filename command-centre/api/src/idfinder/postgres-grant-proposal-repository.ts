@@ -71,6 +71,12 @@ export class PostgresIdFinderGrantProposalRepository {
       if (policy.rows.some((stage) => stage.assigned_to_user_id === actorId)) {
         throw new Error("idfinder_grant_requester_cannot_be_assigned_approver");
       }
+      const assignedApprovers = policy.rows
+        .map((stage) => stage.assigned_to_user_id)
+        .filter((userId): userId is string => userId !== null);
+      if (new Set(assignedApprovers).size !== assignedApprovers.length) {
+        throw new Error("idfinder_grant_stage_approvers_must_be_distinct");
+      }
 
       await tx.query(
         `INSERT INTO approvals
