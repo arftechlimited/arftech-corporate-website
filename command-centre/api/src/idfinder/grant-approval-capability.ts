@@ -157,3 +157,95 @@ export function createIdFinderGrantApprovalCapability(
     return null;
   }
 }
+
+
+export interface IdFinderApprovedRevocationEvidence {
+  grantId: string;
+  organisationId: string;
+  grantSha256: string;
+  actorSubject: string;
+  reason: string;
+  approvalReference: string;
+  approvalStatus: "approved";
+}
+
+/** A revocation is a separate action and cannot be replayed as grant.create. */
+export interface IdFinderGrantRevocationCapabilityEnvelope {
+  version: typeof IDFINDER_GRANT_CAPABILITY_VERSION;
+  jti: string;
+  action: "grant.revoke";
+  grantId: string;
+  organisationId: string;
+  grantSha256: string;
+  actorSubject: string;
+  reason: string;
+  approvalReference: string;
+  issuedAt: number;
+  expiresAt: number;
+  signatureHex: string;
+}
+
+export function canonicalIdFinderGrantRevocationCapability(
+  envelope: Omit<IdFinderGrantRevocationCapabilityEnvelope, "signatureHex">,
+): string {
+  return [
+    IDFINDER_GRANT_CAPABILITY_VERSION,
+    envelope.jti,
+    envelope.action,
+    envelope.grantId,
+    envelope.organisationId,
+    envelope.grantSha256,
+    envelope.actorSubject,
+    envelope.reason,
+    envelope.approvalReference,
+    String(envelope.issuedAt),
+    String(envelope.expiresAt),
+  ].join("\\n");
+}
+
+/**
+ * Signs a one-use revocation instruction. The database must independently
+ * verify this exact canonical message, bind it to the stored grant digest,
+ * consume its JTI and append the revocation event in the same transaction.
+ */
+export function createIdFinderGrantRevocationCapability(
+  evidence: IdFinderApprovedRevocationEvidence,
+  hmacKeyBase64Url: string | undefined,
+  now = Date.now(),
+): IdFinderGrantRevocationCapabilityEnvelope | null {
+  if (!evidence || evidence.approvalStatus !== "approved" ||
+      !UUID.test(evidence.grantId) ||
+      !validText(evidence.organisationId, 160) ||
+      !SHA256.test(evidence.grantSha256) ||
+      !validText(evidence.actorSubject, 160) ||
+      !validText(evidence.reason, 500) ||
+      !validText(evidence.approvalReference, 160) ||
+      !validText(hmacKeyBase64Url, 128) ||
+      !/^[A-Za-z0-9_-]{43}$/.test(hmacKeyBase64Url) ||
+      !Number.isSafeInteger(now) || now < 0) return null;
+
+  try {
+    const key = Buffer.from(hmacKeyBase64Url, "base64url");
+    if (key.length !== 32) return null;
+    const issuedAt = Math.floor(now / 1000);
+    const unsigned = {
+      version: IDFINDER_GRANT_CAPABILITY_VERSION,
+      jti: randomUUID(),
+      action: "grant.revoke" as const,
+      grantId: evidence.grantId,
+      organisationId: evidence.organisationId,
+      grantSha256: evidence.grantSha256,
+      actorSubject: evidence.actorSubject,
+      reason: evidence.reason,
+      approvalReference: evidence.approvalReference,
+      issuedAt,
+      expiresAt: issuedAt + IDFINDER_GRANT_CAPABILITY_LIFETIME_SECONDS,
+    };
+    const signatureHex = createHmac("sha256", key)
+      .update(canonicalIdFinderGrantRevocationCapability(unsigned), "utf8")
+      .digest("hex");
+    return { ...unsigned, signatureHex };
+  } catch {
+    return null;
+  }
+}
