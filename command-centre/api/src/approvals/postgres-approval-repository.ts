@@ -310,6 +310,28 @@ export class PostgresApprovalRepository implements ApprovalRepository {
          WHERE organisation_id=$1::uuid AND approval_id=$2::uuid AND decided_at IS NULL
          ORDER BY stage_number ASC LIMIT 1 FOR UPDATE`,[scope.organisationId,approvalId]);
       const activeStage = stageResult.rows[0];
+      // ID Finder grants require two independently authenticated Super Admins.
+      // Keep this domain invariant scoped so existing approval workflows retain
+      // their current role and staged-approval behaviour.
+      if (pending.approval_type === "idfinder_staff_grant") {
+        if (!scope.roles.includes("super_admin")) {
+          throw new Error("idfinder_grant_super_admin_required");
+        }
+        if (activeStage && activeStage.stage_number > 1) {
+          const priorDecision = await tx.query<{ decided_by_user_id: string | null }>(
+            `SELECT decided_by_user_id
+             FROM approval_stages
+             WHERE organisation_id = $1::uuid AND approval_id = $2::uuid
+               AND stage_number < $3 AND decision = 'approved'
+             ORDER BY stage_number DESC LIMIT 1`,
+            [scope.organisationId, approvalId, activeStage.stage_number],
+          );
+          const firstApproverId = priorDecision.rows[0]?.decided_by_user_id;
+          if (!firstApproverId || firstApproverId === actorId) {
+            throw new Error("idfinder_grant_requires_two_distinct_super_admins");
+          }
+        }
+      }
       const financialTiers = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(`SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_tiers WHERE organisation_id=$1::uuid AND approval_type=$2 ORDER BY currency,max_amount`,
         [scope.organisationId,pending.approval_type]);
       const financialLimits = await tx.query<{currency:string;max_amount:string;required_roles:string[]}>(`SELECT currency,max_amount::text AS max_amount,required_roles FROM approval_policy_financial_limits WHERE organisation_id=$1::uuid AND approval_type=$2`,
