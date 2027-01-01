@@ -187,11 +187,11 @@ test("a completed approval cannot be decided again", async () => {
 
 
 test("requester cannot approve their own proposal even with a Super Admin role", async () => {
-  const { repo, calls } = decisionDatabase();
-  const requesterDatabase = decisionDatabase();
   const approvalId = approval;
+  const calls: string[] = [];
   // Override the actor lookup in a focused database fake so the approver resolves to the requester.
   const query = async <Row>(sql: string, values: readonly unknown[] = []) => {
+    calls.push(sql);
     if (sql.includes("SELECT u.id")) return { rows: [{ id: requester }] as Row[] };
     if (sql.includes("FROM approvals") && sql.includes("FOR UPDATE")) return { rows: [{ id: approvalId, status: "pending", requested_by_user_id: requester, resource_id: proposal }] as Row[] };
     if (sql.includes("FROM idfinder_grant_proposals")) return { rows: [{ id: proposal, grant_payload: grant, proposal_sha256: createIdFinderGrantProposalSha256({ proposalId: proposal, organisationId: org, grant }), status: "pending", expires_at: "2027-01-08T00:00:00Z", requested_by_user_id: requester }] as Row[] };
@@ -204,8 +204,7 @@ test("requester cannot approve their own proposal even with a Super Admin role",
     () => ownRepo.decide({ organisationId: org, actorSubject: "requester", roles: ["super_admin"] }, approval, { decision: "approved", note: "Attempted self-approval" }),
     /idfinder_grant_requester_cannot_approve/,
   );
-  assert.equal(calls.some((call) => call.sql.startsWith("UPDATE approval_stages")), false);
-  void requesterDatabase;
+  assert.equal(calls.some((sql) => sql.startsWith("UPDATE approval_stages")), false);
 });
 
 test("a first-stage rejection closes the approval and proposal immediately", async () => {
